@@ -2899,7 +2899,7 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
             { "rhodesGroove", "a46b04d844cb0491" },
             { "gospelSoul", "a6d5b4f3ff5f6bec" },
             { "jazzComp", "4f2c1af047505304" },
-            { "synthPad", "5a9ef445d052c4ba" },
+            { "synthPad", "0c49a76eeefcd381" },
             { "reggaeSkank", "9ee28b74cfa09ae5" },
             { "funkClav", "62ca88342205b8f6" },
             { "latinMontuno", "794d5288947be8dc" },

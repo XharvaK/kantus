@@ -1,5 +1,6 @@
 #include "engine/TempoMapController.h"
 #include "engine/AutomationController.h"
+#include "engine/PlayerController.h"
 
 #include "engine/TempoGrid.h"
 #include "engine/UndoScope.h"
@@ -475,6 +476,7 @@ TempoMapController::Result TempoMapController::setTempoAtBeat(double beat, doubl
 
     normaliseOrder();
     restoreMusicalPositions(snapshot);
+    PlayerController::regenerateAll(edit, false);
 
     const int index = findTempoIndexAtBeatInternal(beat);
     juce::String message = (merged ? "Tempo updated at beat " : "Tempo change added at beat ")
@@ -510,6 +512,7 @@ TempoMapController::Result TempoMapController::setTempoAtIndex(int index, double
     undo::beginTransaction(edit, "Edit Tempo");
     tempo->set(tempo->getStartBeat(), clampedBpm, appliedCurve, false);
     restoreMusicalPositions(snapshot);
+    PlayerController::regenerateAll(edit, false);
 
     juce::String message = "Tempo point " + juce::String(index) + " set to "
                           + juce::String(clampedBpm, 2) + " BPM.";
@@ -558,6 +561,7 @@ TempoMapController::Result TempoMapController::moveTempoPoint(int index, double 
     tempo->set(toBeat(newStartBeat), tempo->getBpm(), tempo->getCurve(), false);
     normaliseOrder();
     restoreMusicalPositions(snapshot);
+    PlayerController::regenerateAll(edit, false);
 
     return Result::success(id,
                            "Tempo change moved to beat " + juce::String(newStartBeat, 3) + ".",
@@ -585,6 +589,7 @@ TempoMapController::Result TempoMapController::removeTempoPoint(int index)
     undo::beginTransaction(edit, "Delete Tempo Change");
     edit.tempoSequence.removeTempo(index, false);
     restoreMusicalPositions(snapshot);
+    PlayerController::regenerateAll(edit, false);
 
     return Result::success(id,
                            "Tempo change at beat " + juce::String(removedBeat, 3) + " deleted.",
@@ -655,6 +660,7 @@ TempoMapController::Result TempoMapController::setSignatureAtBeat(double beat, i
 
     normaliseOrder();
     restoreMusicalPositions(snapshot);
+    PlayerController::regenerateAll(edit, false);
 
     juce::String message = (merged ? "Time signature updated to " : "Time signature change added: ")
                           + juce::String(clampedNumerator) + "/" + juce::String(denominator)
@@ -690,6 +696,7 @@ TempoMapController::Result TempoMapController::setSignatureAtIndex(int index, in
     sig->numerator = clampedNumerator;
     sig->denominator = denominator;
     restoreMusicalPositions(snapshot);
+    PlayerController::regenerateAll(edit, false);
 
     juce::String message = "Time signature point " + juce::String(index) + " set to "
                           + juce::String(clampedNumerator) + "/" + juce::String(denominator) + ".";
@@ -739,6 +746,7 @@ TempoMapController::Result TempoMapController::moveSignaturePoint(int index, dou
     sig->startBeatNumber = toBeat(target);
     normaliseOrder();
     restoreMusicalPositions(snapshot);
+    PlayerController::regenerateAll(edit, false);
 
     return Result::success(id,
                            "Time signature change moved to beat " + juce::String(target, 0) + ".",
@@ -766,6 +774,7 @@ TempoMapController::Result TempoMapController::removeSignaturePoint(int index)
     undo::beginTransaction(edit, "Delete Time Signature Change");
     edit.tempoSequence.removeTimeSig(index);
     restoreMusicalPositions(snapshot);
+    PlayerController::regenerateAll(edit, false);
 
     return Result::success(id,
                            "Time signature change at beat " + juce::String(removedBeat, 3) + " deleted.",

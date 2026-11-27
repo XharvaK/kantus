@@ -1343,7 +1343,13 @@ CommandResult handleMidiAddNotes(CommandService& service, const juce::var& args)
     if (added <= 0)
         return badArgsResult("the engine did not add any MIDI notes", "notes");
 
-    session.getProjectController().syncAliasGroup(*clip, &undoManager);
+    service.getSession().getProjectController().syncAliasGroup(*clip, &undoManager);
+    if (auto* ownerTrack = clip->getTrack()) {
+        const auto pos = clip->getPosition();
+        const double s = edit.tempoSequence.toBeats(pos.getStart()).inBeats();
+        const double e = edit.tempoSequence.toBeats(pos.getEnd()).inBeats();
+        PlayerController::regenerateFollowers(edit, *ownerTrack, s, e);
+    }
 
     auto entry = appliedEntry("midi.addNotes");
     setProp(entry, "clipId", clipId);
@@ -4085,12 +4091,25 @@ CommandResult handleClipSplit(CommandService& service, const juce::var& args)
     if (clipTrack == nullptr)
         return rejectedResult("rejected.bad_args", "The clip has no editable track.");
 
+    auto* ownerTrack = dynamic_cast<te::AudioTrack*>(clipTrack);
+    const auto clipPos = clip->getPosition();
+    const double spanStart = edit.tempoSequence.toBeats(clipPos.getStart()).inBeats();
+    const double spanEnd = edit.tempoSequence.toBeats(clipPos.getEnd()).inBeats();
     const auto leftId = clip->itemID.toString();
     undo::beginTransaction(edit, "Split Clip");
     auto* right = clipTrack->splitClip(*clip, edit.tempoSequence.toTime(te::BeatPosition::fromBeats(atBeat)));
 
     if (right == nullptr)
         return badArgsResult("the split point must be inside the clip", "atBeat");
+
+    if (auto* leftMidi = dynamic_cast<te::MidiClip*>(clip))
+        if (PlayerController::isPlayerRegion(*leftMidi))
+            PlayerController::syncAfterClipGeometryChange(*leftMidi, false);
+    if (auto* rightMidi = dynamic_cast<te::MidiClip*>(right))
+        if (PlayerController::isPlayerRegion(*rightMidi))
+            PlayerController::syncAfterClipGeometryChange(*rightMidi, false);
+    if (ownerTrack != nullptr)
+        PlayerController::regenerateFollowers(edit, *ownerTrack, spanStart, spanEnd);
 
     auto entry = appliedEntry("clip.split");
     setProp(entry, "clipId", leftId);
@@ -4117,10 +4136,16 @@ CommandResult handleClipDelete(CommandService& service, const juce::var& args)
         return rejectedResult("rejected.not_found", "No clip with that id.");
 
     const auto clipId = clip->itemID.toString();
-    const auto trackId = clip->getTrack() != nullptr ? clip->getTrack()->itemID.toString() : juce::String();
+    auto* ownerTrack = clip->getTrack();
+    const auto trackId = ownerTrack != nullptr ? ownerTrack->itemID.toString() : juce::String();
+    const auto clipPos = clip->getPosition();
+    const double spanStart = edit.tempoSequence.toBeats(clipPos.getStart()).inBeats();
+    const double spanEnd = edit.tempoSequence.toBeats(clipPos.getEnd()).inBeats();
 
     undo::beginTransaction(edit, "Delete Clip");
     clip->removeFromParent();
+    if (ownerTrack != nullptr)
+        PlayerController::regenerateFollowers(edit, *ownerTrack, spanStart, spanEnd);
 
     auto entry = appliedEntry("clip.delete");
     setProp(entry, "clipId", clipId);
@@ -4178,6 +4203,12 @@ CommandResult handleMidiRemoveNotes(CommandService& service, const juce::var& ar
         sequence.removeNote(*note, &undoManager);
 
     service.getSession().getProjectController().syncAliasGroup(*clip, &undoManager);
+    if (auto* ownerTrack = clip->getTrack()) {
+        const auto pos = clip->getPosition();
+        const double s = edit.tempoSequence.toBeats(pos.getStart()).inBeats();
+        const double e = edit.tempoSequence.toBeats(pos.getEnd()).inBeats();
+        PlayerController::regenerateFollowers(edit, *ownerTrack, s, e);
+    }
 
     auto entry = appliedEntry("midi.removeNotes");
     setProp(entry, "clipId", clip->itemID.toString());
@@ -4223,6 +4254,12 @@ CommandResult handleMidiTranspose(CommandService& service, const juce::var& args
     }
 
     service.getSession().getProjectController().syncAliasGroup(*clip, &undoManager);
+    if (auto* ownerTrack = clip->getTrack()) {
+        const auto pos = clip->getPosition();
+        const double s = edit.tempoSequence.toBeats(pos.getStart()).inBeats();
+        const double e = edit.tempoSequence.toBeats(pos.getEnd()).inBeats();
+        PlayerController::regenerateFollowers(edit, *ownerTrack, s, e);
+    }
 
     auto entry = appliedEntry("midi.transpose");
     setProp(entry, "clipId", clip->itemID.toString());
@@ -4268,6 +4305,12 @@ CommandResult handleMidiQuantize(CommandService& service, const juce::var& args)
     }
 
     service.getSession().getProjectController().syncAliasGroup(*clip, &undoManager);
+    if (auto* ownerTrack = clip->getTrack()) {
+        const auto pos = clip->getPosition();
+        const double s = edit.tempoSequence.toBeats(pos.getStart()).inBeats();
+        const double e = edit.tempoSequence.toBeats(pos.getEnd()).inBeats();
+        PlayerController::regenerateFollowers(edit, *ownerTrack, s, e);
+    }
 
     auto entry = appliedEntry("midi.quantize");
     setProp(entry, "clipId", clip->itemID.toString());

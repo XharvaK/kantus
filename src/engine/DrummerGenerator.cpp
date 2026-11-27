@@ -3038,15 +3038,16 @@ std::vector<DrumNote> materialise (const std::vector<RawHit>& hits,
 
     for (std::size_t i = 0; i < hits.size(); ++i)
     {
-        if (removed[i] || hits[i].beat >= limitBeats - 1e-9)
+        if (removed[i] || hits[i].beat >= limitBeats - 0.01)
             continue;
 
         const auto& hit = hits[i];
+        const double maxAvail = juce::jmax (0.01, limitBeats - hit.beat);
 
         DrumNote note;
         note.pitch = hit.pitch;
         note.startBeats = hit.beat;
-        note.lengthBeats = hit.length <= 0.0 ? 0.0 : std::max (0.03125, hit.length);
+        note.lengthBeats = hit.length <= 0.0 ? 0.0 : juce::jmin (maxAvail, std::max (0.03125, hit.length));
         // 2H-A11: every written hit stays audible; a sparse measured slot cannot fall under
         // the floor (UNVERIFIED floor, shared with the measured velocity fallback).
         note.velocity = juce::jlimit (kMeasuredVelocityFloor, 127, hit.velocity);

@@ -1,5 +1,6 @@
 ﻿#include "ui/views/SessionPlayerEditorView.h"
 
+#include "engine/ChordController.h"
 #include "engine/DrumGrooveEngine.h"
 #include "engine/DrummerGenerator.h"
 #include "engine/SessionPlayerPatch.h"
@@ -1065,11 +1066,16 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
         addControl(Kind::toggle, "swingLock", "Swing Lock", 0.0, 1.0, true);
     } else if (playerType == "synth") {
         detailsSection = "Pattern";
-        addControl(Kind::integer, "rate", "Rate", 1.0, 8.0, false);
+        auto& rateCtrl = addControl(Kind::combo, "rate", "Rate", 1.0, 8.0, false);
+        addChoice(rateCtrl, "1/4 (1)", juce::var(1));
+        addChoice(rateCtrl, "1/8 (2)", juce::var(2));
+        addChoice(rateCtrl, "1/16 (4)", juce::var(4));
+        addChoice(rateCtrl, "1/32 (8)", juce::var(8));
         addControl(Kind::slider, "gate", "Gate", 0.05, 1.5, false);
+        addControl(Kind::slider, "complexity", "Complexity", 0.0, 1.0, false);
         addControl(Kind::integer, "octaveRange", "Octave Range", 1.0, 4.0, false);
         addControl(Kind::integer, "phraseLength", "Phrase Length", 1.0, 8.0, false);
-        addControl(Kind::slider, "slideTime", "Slide Time", 0.0, 8.0, false);
+        addControl(Kind::slider, "slideTime", "Slide Time", 0.0, 1.0, false);
         addControl(Kind::toggle, "legato", "Legato", 0.0, 1.0, false);
 
         detailsSection = "Variation";
@@ -1095,8 +1101,8 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
         addChoice(lfoSync, "Free", juce::var("free"));
         addChoice(lfoSync, "Random", juce::var("random"));
 
-        addControl(Kind::slider, "lfoRate", "LFO Rate", 0.0, 20.0, false);
-        addControl(Kind::integer, "lfoDepth", "LFO Depth", -1.0, 127.0, false);
+        addControl(Kind::slider, "lfoRate", "LFO Rate", 0.0, 16.0, false);
+        addControl(Kind::integer, "lfoDepth", "LFO Depth", 0.0, 127.0, false);
         addControl(Kind::integer, "lfoController", "LFO CC", 0.0, 127.0, false);
 
         detailsSection = "Feel";
@@ -1193,6 +1199,57 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
     auditionToggle.setTooltip("Loop the region while you edit");
     auditionToggle.onClick = [this] { toggleAudition(); };
     addAndMakeVisible(auditionToggle);
+
+    extractChordsBtn.setWantsKeyboardFocus(true);
+    extractChordsBtn.setComponentID("extractChords");
+    extractChordsBtn.setTooltip("Extract chords from followed melodic MIDI track to Chord Track");
+    extractChordsBtn.onClick = [this] {
+        auto* clip = resolveClip();
+        if (clip == nullptr)
+            return;
+
+        auto& edit = session.getEdit();
+        te::AudioTrack* sourceTrack = nullptr;
+        const auto followId = PlayerController::resolvedFollowTrack(*clip);
+        if (followId.isValid())
+            sourceTrack = te::findAudioTrackForID(edit, followId);
+
+        auto trackHasMelodicMidi = [](const te::AudioTrack* t) {
+            if (t == nullptr)
+                return false;
+            for (auto* c : t->getClips()) {
+                if (auto* mc = dynamic_cast<te::MidiClip*>(c))
+                    if (!mc->isMuted() && !PlayerController::isDrummerRegion(*mc)
+                        && mc->getMidiChannel().getChannelNumber() != 10
+                        && mc->getSequence().getNumNotes() > 0)
+                        return true;
+            }
+            return false;
+        };
+
+        if (!trackHasMelodicMidi(sourceTrack)) {
+            sourceTrack = nullptr;
+            for (auto* t : te::getAudioTracks(edit)) {
+                if (trackHasMelodicMidi(t)) {
+                    sourceTrack = t;
+                    break;
+                }
+            }
+        }
+
+        if (sourceTrack == nullptr)
+            return;
+
+        const auto pos = clip->getPosition();
+        const double startBeat = edit.tempoSequence.toBeats(pos.getStart()).inBeats();
+        const double endBeat = edit.tempoSequence.toBeats(pos.getEnd()).inBeats();
+        if (ChordController::extractChordsFromTrack(edit, *sourceTrack, startBeat, endBeat) > 0) {
+            refreshFromClip();
+            if (onChanged)
+                onChanged();
+        }
+    };
+    addAndMakeVisible(extractChordsBtn);
 
     // U-05: the take strip controls.
     takeA.setComponentID("takeA");
@@ -1403,6 +1460,40 @@ void SessionPlayerEditorView::buildMainControls()
         addAndMakeVisible(editChordsBtn);
     } else if (playerType == "synth") {
         setupMainKnob(mainKnobs[0], "rate", "Rate", 1.0, 8.0, 1.0, true);
+        // SynthPlayerGenerator::normalised only accepts rates 1, 2, 4, 8; map step slider or snap in onValueChange
+        if (mainKnobs[0].knob != nullptr) {
+            auto snapRate = [](double v) {
+                if (v < 1.5) return 1.0;
+                if (v < 3.0) return 2.0;
+                if (v < 6.0) return 4.0;
+                return 8.0;
+            };
+            mainKnobs[0].knob->setValueFormatter([snapRate](double v) {
+                const int r = juce::roundToInt(snapRate(v));
+                if (r == 1) return juce::String("1/4");
+                if (r == 2) return juce::String("1/8");
+                if (r == 4) return juce::String("1/16");
+                return juce::String("1/32");
+            });
+            mainKnobs[0].knob->onValueChange = [this, snapRate] {
+                if (updatingTopControls || mainKnobs[0].knob == nullptr)
+                    return;
+                const int snapped = juce::roundToInt(snapRate(mainKnobs[0].knob->getValue()));
+                const juce::String txt = snapped == 1 ? "1/4" : (snapped == 2 ? "1/8" : (snapped == 4 ? "1/16" : "1/32"));
+                mainKnobs[0].valueLabel.setText(txt, juce::dontSendNotification);
+                requestParams(makeParams("rate", juce::var(snapped), true));
+            };
+            mainKnobs[0].knob->onDragEnd = [this, snapRate] {
+                if (mainKnobs[0].knob != nullptr) {
+                    const int snapped = juce::roundToInt(snapRate(mainKnobs[0].knob->getValue()));
+                    mainKnobs[0].knob->setValue(static_cast<double>(snapped), juce::dontSendNotification);
+                    requestParams(makeParams("rate", juce::var(snapped), true));
+                }
+                flushPendingChanges();
+                dragGestureActive = false;
+                dragTransactionOpened = false;
+            };
+        }
         setupMainKnob(mainKnobs[1], "gate", "Gate", 0.05, 1.5, 0.01);
         setupMainKnob(mainKnobs[2], "octaveRange", "Octaves", 1.0, 4.0, 1.0, true);
         setupMainKnob(mainKnobs[3], "intensity", "Intensity", 0.0, 1.0, 0.01);
@@ -1778,7 +1869,7 @@ SessionPlayerEditorView::buildVoicingPreview (const te::MidiClip& clip)
         return steps;
 
     const auto type = PlayerController::playerType(clip);
-    if (type != "bass" && type != "keys")
+    if (type != "bass" && type != "keys" && type != "synth")
         return steps;
 
     const auto recipe = PlayerController::getRecipe(clip);
@@ -2278,6 +2369,7 @@ void SessionPlayerEditorView::updateComponentVisibility()
     mainToggleB.setVisible(isMain && playerType != "drummer");
     keysVoicingBox.setVisible(isMain && playerType == "keys");
     editChordsBtn.setVisible(isMain && playerType != "drummer");
+    extractChordsBtn.setVisible(isMain);
     auditionToggle.setVisible(isMain);
     whyLabel.setVisible(isMain);
     followStatusLabel.setVisible(isMain);
@@ -2428,6 +2520,28 @@ void SessionPlayerEditorView::refreshFromClip()
             if (c.symbol.isNotEmpty() && symbols.size() < 8)
                 symbols.add(c.symbol);
         currentChordSummary = symbols.isEmpty() ? "Chords: C (Global)" : ("Chords: " + symbols.joinIntoString("  |  "));
+    }
+
+    {
+        auto& currentEdit = session.getEdit();
+        bool hasMelodicSource = false;
+        for (auto* t : te::getAudioTracks(currentEdit)) {
+            if (t == nullptr)
+                continue;
+            for (auto* c : t->getClips()) {
+                if (auto* mc = dynamic_cast<te::MidiClip*>(c)) {
+                    if (!mc->isMuted() && !PlayerController::isDrummerRegion(*mc)
+                        && mc->getMidiChannel().getChannelNumber() != 10
+                        && mc->getSequence().getNumNotes() > 0) {
+                        hasMelodicSource = true;
+                        break;
+                    }
+                }
+            }
+            if (hasMelodicSource)
+                break;
+        }
+        extractChordsBtn.setEnabled(editable && hasMelodicSource);
     }
 
     updatingTopControls = false;
@@ -2977,6 +3091,8 @@ void SessionPlayerEditorView::resized()
 
         auditionToggle.setBounds(feelRow.removeFromRight(px(norma::core::space::s48 * 1.7f))
                                      .withSizeKeepingCentre(px(norma::core::space::s48 * 1.7f), ctrlSm));
+        feelRow.removeFromRight(gap6);
+        extractChordsBtn.setBounds(feelRow.removeFromRight(px(norma::core::space::s48 * 2.5f)));
 
         rightPane.removeFromTop(gap6);
         auto knobsCol = rightPane.removeFromRight(px(norma::core::space::s48 * 7.2f));
@@ -2986,6 +3102,8 @@ void SessionPlayerEditorView::resized()
     } else {
         auto bottomChordRow = rightPane.removeFromBottom(ctrlSm);
         editChordsBtn.setBounds(bottomChordRow.removeFromRight(px(norma::core::space::s48 * 2.5f)));
+        bottomChordRow.removeFromRight(gap6);
+        extractChordsBtn.setBounds(bottomChordRow.removeFromRight(px(norma::core::space::s48 * 2.5f)));
         bottomChordRow.removeFromRight(gap6);
         auditionToggle.setBounds(bottomChordRow.removeFromRight(px(norma::core::space::s48 * 1.7f))
                                      .withSizeKeepingCentre(px(norma::core::space::s48 * 1.7f), ctrlSm));

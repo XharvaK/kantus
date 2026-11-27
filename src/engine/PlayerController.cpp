@@ -263,6 +263,7 @@ juce::var commonDefaults(const juce::String& type, const juce::String& style, do
     setKey(v, "followChords", true);
     setKey(v, "chordSource", "global");
     setKey(v, "presetId", juce::String());
+    setKey(v, "lengthBeats", 0.0);              // 0 lets bars * beatsPerBar decide the region length
 
     // Plan 22 Z8: every recipe key the later waves use, with the defaults that reproduce
     // today's behaviour. Nothing reads them yet, except the validator and describeParams.
@@ -339,6 +340,7 @@ juce::var normaliseRecipe(const juce::String& type, const juce::var& recipe)
             result.getDynamicObject()->setProperty(p.name, p.value);
 
     setKey(result, "bars", juce::jlimit(1, 64, static_cast<int>(std::lround(number(getKey(result, "bars"), 4.0)))));
+    setKey(result, "lengthBeats", juce::jlimit(0.0, 1024.0, number(getKey(result, "lengthBeats"), 0.0)));
     setKey(result, "swing", juce::jlimit(0.0, 1.0, number(getKey(result, "swing"), 0.0)));
     setKey(result, "feel", juce::jlimit(-1.0, 1.0, number(getKey(result, "feel"), 0.0)));
     setKey(result, "humanize", juce::jlimit(0.0, 1.0, number(getKey(result, "humanize"), 0.5)));
@@ -398,6 +400,33 @@ juce::String validateParams(const juce::String& type, const juce::var& params, c
                 return "followTrackId names no track";
             if (track == ownTrack)
                 return "a region cannot follow its own track";
+
+            // Reject indirect follow cycles (A follows B follows A)
+            if (ownTrack != nullptr) {
+                std::set<juce::String> seen;
+                seen.insert(ownTrack->itemID.toString());
+                juce::String cursor = track->itemID.toString();
+                for (int hops = 0; hops < 32 && cursor.isNotEmpty(); ++hops) {
+                    if (!seen.insert(cursor).second)
+                        return "followTrackId would create a follow cycle";
+
+                    juce::String nextFollow;
+                    if (auto* t = dynamic_cast<te::ClipTrack*>(te::findTrackForID(edit, te::EditItemID::fromString(cursor)))) {
+                        for (auto* c : t->getClips()) {
+                            if (auto* mc = dynamic_cast<te::MidiClip*>(c)) {
+                                if (PlayerController::isPlayerRegion(*mc)) {
+                                    const auto resolved = PlayerController::resolvedFollowTrack(*mc);
+                                    if (resolved.isValid()) {
+                                        nextFollow = resolved.toString();
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    cursor = nextFollow;
+                }
+            }
         }
     }
 
@@ -676,7 +705,8 @@ struct WriteStats {
 };
 
 WriteStats writeEvents(te::MidiClip& clip, const juce::String& type,
-                       const std::vector<PlayerEvent>& events, juce::UndoManager* um)
+                       const std::vector<PlayerEvent>& events, double regionLengthBeats,
+                       double bpm, juce::UndoManager* um)
 {
     KANTUS_ZONE("Player writeEvents");
     WriteStats stats;
@@ -685,20 +715,24 @@ WriteStats writeEvents(te::MidiClip& clip, const juce::String& type,
     // A2-05 and 2H-A01: a region outside a kit still reads its map through drumMapFor, so the
     // SFZ kit calibration applies to the velocities written into the clip.
     const auto kit = PlayerController::drumMapFor(clip);
+    const double limitBeats = juce::jmax(0.25, regionLengthBeats);
+    const double minNoteGapBeats = players::msToBeats(8.0, juce::jmax(20.0, bpm));
 
     // A note must not ring into the next note of the same pitch: a sustained Keys or external
-    // VST3 voice cuts early when it does. This runs where the notes are built, on the message
-    // thread, and trims each note just before the next same-pitch start. 2H-A09: a hit that
-    // starts within 30 ms of the next same-pitch hit is a flam, so the earlier one is dropped
-    // instead of being stretched past the next start.
+    // VST3 voice cuts early when it does. Keep keyswitches separate from notes so they do not
+    // cancel real pitched notes, and preserve corpus snare flams wider than 8 ms while
+    // trimming lengths strictly inside [0, limitBeats].
     std::vector<double> noteLengths(events.size(), 0.01);
     std::vector<bool> droppedSamePitch(events.size(), false);
+    std::vector<bool> eventDropped(events.size(), false);
     {
         struct SamePitchNote {
             std::size_t index;
+            bool isKeyswitch;
             int pitch;
             double start;
             double length;
+            int velocity;
         };
 
         std::vector<SamePitchNote> samePitch;
@@ -708,6 +742,12 @@ WriteStats writeEvents(te::MidiClip& clip, const juce::String& type,
             if (e.kind != PlayerEvent::Kind::note && e.kind != PlayerEvent::Kind::keyswitch)
                 continue;
 
+            const double start = juce::jmax(0.0, e.startBeats);
+            if (start >= limitBeats - 0.01) {
+                eventDropped[i] = true;
+                continue;
+            }
+
             int pitch = e.pitch;
             if (drums && e.kind == PlayerEvent::Kind::note) {
                 pitch = kitNoteFor(kit, gm.pieceFor(e.pitch), e.pitch);
@@ -715,14 +755,17 @@ WriteStats writeEvents(te::MidiClip& clip, const juce::String& type,
                     continue;
             }
 
-            const auto length = juce::jmax(0.01, e.lengthBeats);
+            const double maxAvail = juce::jmax(0.01, limitBeats - start);
+            const auto length = juce::jmin(maxAvail, juce::jmax(0.01, e.lengthBeats));
             noteLengths[i] = length;
-            samePitch.push_back({ i, juce::jlimit(0, 127, pitch),
-                                  juce::jmax(0.0, e.startBeats), length });
+            samePitch.push_back({ i, e.kind == PlayerEvent::Kind::keyswitch,
+                                  juce::jlimit(0, 127, pitch), start, length, e.velocity });
         }
 
         std::stable_sort(samePitch.begin(), samePitch.end(),
                          [](const SamePitchNote& a, const SamePitchNote& b) {
+                             if (a.isKeyswitch != b.isKeyswitch)
+                                 return !a.isKeyswitch && b.isKeyswitch;
                              if (a.pitch != b.pitch)
                                  return a.pitch < b.pitch;
                              return a.start < b.start;
@@ -730,17 +773,23 @@ WriteStats writeEvents(te::MidiClip& clip, const juce::String& type,
 
         for (std::size_t i = 0; i + 1 < samePitch.size(); ++i) {
             auto& note = samePitch[i];
-            if (note.pitch != samePitch[i + 1].pitch)
+            const auto& nextNote = samePitch[i + 1];
+            if (note.isKeyswitch != nextNote.isKeyswitch || note.pitch != nextNote.pitch)
                 continue;
 
-            const double gap = samePitch[i + 1].start - note.start;
+            const double gap = nextNote.start - note.start;
 
-            if (gap < 0.03) {
-                droppedSamePitch[note.index] = true;
+            if (gap < minNoteGapBeats) {
+                // Keep the louder hit (or the later one on equal velocity).
+                if (note.velocity > nextNote.velocity) {
+                    droppedSamePitch[nextNote.index] = true;
+                } else {
+                    droppedSamePitch[note.index] = true;
+                }
                 continue;
             }
 
-            const double maxEnd = samePitch[i + 1].start - 0.01;
+            const double maxEnd = nextNote.start - 0.01;
             noteLengths[note.index] = juce::jmax(0.01, juce::jmin(note.start + note.length, maxEnd) - note.start);
         }
     }
@@ -764,11 +813,11 @@ WriteStats writeEvents(te::MidiClip& clip, const juce::String& type,
     int pendingControllers = 0;
 
     for (std::size_t eventIndex = 0; eventIndex < events.size(); ++eventIndex) {
-        if (droppedSamePitch[eventIndex])
+        if (eventDropped[eventIndex] || droppedSamePitch[eventIndex])
             continue;
 
         const auto& e = events[eventIndex];
-        const auto start = juce::jmax(0.0, e.startBeats);
+        const auto start = juce::jmin(juce::jmax(0.0, limitBeats - 0.005), juce::jmax(0.0, e.startBeats));
 
         switch (e.kind) {
         case PlayerEvent::Kind::note:
@@ -788,7 +837,7 @@ WriteStats writeEvents(te::MidiClip& clip, const juce::String& type,
             write.note = true;
             write.pitch = juce::jlimit(0, 127, pitch);
             write.start = start;
-            write.length = noteLengths[eventIndex];
+            write.length = juce::jmin(juce::jmax(0.01, limitBeats - start), noteLengths[eventIndex]);
             write.velocity = juce::jlimit(1, 127, velocity);
             pending.push_back(write);
             ++pendingNotes;
@@ -823,6 +872,56 @@ WriteStats writeEvents(te::MidiClip& clip, const juce::String& type,
             ++stats.pitchBends;
             break;
         }
+        }
+    }
+
+    if (regionLengthBeats > 0.02) {
+        const double resetBeat = juce::jmax(0.0, regionLengthBeats - 0.005);
+        int lastCc11 = -1;
+        int lastCc74 = -1;
+        int lastCc1 = -1;
+        int lastPb = -1;
+        bool sawNonDefaultRpnRange = false;
+
+        for (const auto& pw : pending) {
+            if (pw.note)
+                continue;
+            const int v7 = pw.value >> 7;
+            if (pw.controller == 11) lastCc11 = v7;
+            else if (pw.controller == 74) lastCc74 = v7;
+            else if (pw.controller == 1) lastCc1 = v7;
+            else if (pw.controller == te::MidiControllerEvent::pitchWheelType) lastPb = pw.value;
+            else if (pw.controller == 6 && v7 != 2) sawNonDefaultRpnRange = true;
+        }
+
+        auto appendCcReset = [&](int cc, int val14) {
+            PendingEvent reset;
+            reset.note = false;
+            reset.start = resetBeat;
+            reset.controller = cc;
+            reset.value = val14;
+            pending.push_back(reset);
+            ++pendingControllers;
+            ++stats.controllers;
+        };
+
+        if (lastCc11 >= 0 && lastCc11 != 127)
+            appendCcReset(11, 127 << 7);
+        if (lastCc74 >= 0 && lastCc74 != 64)
+            appendCcReset(74, 64 << 7);
+        if (lastCc1 >= 0 && lastCc1 != 0)
+            appendCcReset(1, 0);
+        if (lastPb >= 0 && std::abs(lastPb - 8192) > 16) {
+            appendCcReset(te::MidiControllerEvent::pitchWheelType, 8192);
+            ++stats.pitchBends;
+        }
+        if (sawNonDefaultRpnRange) {
+            appendCcReset(101, 0);
+            appendCcReset(100, 0);
+            appendCcReset(6, 2 << 7);
+            appendCcReset(38, 0);
+            appendCcReset(101, 127 << 7);
+            appendCcReset(100, 127 << 7);
         }
     }
 
@@ -1583,6 +1682,8 @@ juce::var PlayerController::describeParams(const juce::String& rawType)
             setKey(entry, "range", juce::Array<juce::var> { 0.25, 8.0 });
         else if (key == "lfo.rate")
             setKey(entry, "range", juce::Array<juce::var> { 0.0, 20.0 });
+        else if (key == "lengthBeats")
+            setKey(entry, "range", juce::Array<juce::var> { 0.0, 1024.0 });
         else if (key == "rate")
             setKey(entry, "range", juce::Array<juce::var> { 1, 8 });
         else if (key == "gate")
@@ -1592,7 +1693,7 @@ juce::var PlayerController::describeParams(const juce::String& rawType)
         else if (key == "phraseLength")
             setKey(entry, "range", juce::Array<juce::var> { 1, 8 });
         else if (key == "slideTime")
-            setKey(entry, "range", juce::Array<juce::var> { 0.0, 8.0 });
+            setKey(entry, "range", juce::Array<juce::var> { 0.0, 1.0 });
         else if (value.isDouble() && key != "seed")
             setKey(entry, "range", juce::Array<juce::var> { 0.0, 1.0 });
 
@@ -1746,6 +1847,8 @@ juce::String PlayerController::validateParamValues(const juce::String& type, con
     if (const auto problem = rangeError("rhythmVariation", 0.0, 1.0); problem.isNotEmpty()) return problem;
     if (const auto problem = rangeError("octaveVariation", 0.0, 1.0); problem.isNotEmpty()) return problem;
     if (const auto problem = rangeError("melodyVariation", 0.0, 1.0); problem.isNotEmpty()) return problem;
+    if (const auto problem = rangeError("complexity", 0.0, 1.0); problem.isNotEmpty()) return problem;
+    if (const auto problem = rangeError("lengthBeats", 0.0, 1024.0); problem.isNotEmpty()) return problem;
 
     if (hasValue("hatRollWindow")) {
         double window = 0.0;
@@ -1973,6 +2076,9 @@ BandContext PlayerController::contextFor(const te::MidiClip& clip)
     const auto recipe = nodeToVar(node);
     const double start = clipStartBeat(clip);
     const int bars = juce::jlimit(1, 64, static_cast<int>(std::lround(number(getKey(recipe, "bars"), 4.0))));
+    const double explicitLength = number(getKey(recipe, "lengthBeats"), 0.0);
+    const double lengthBeats = explicitLength >= 0.25 ? explicitLength
+                                                      : static_cast<double>(bars) * beatsPerBarAt(clip.edit, start);
 
     BandContextBuilder::Options options;
     options.playerType = playerType(clip);
@@ -1987,7 +2093,7 @@ BandContext PlayerController::contextFor(const te::MidiClip& clip)
     options.humanize = number(getKey(recipe, "humanize"), 0.5);
     options.self = &clip;
 
-    return BandContextBuilder::build(clip.edit, start, bars * beatsPerBarAt(clip.edit, start), options);
+    return BandContextBuilder::build(clip.edit, start, lengthBeats, options);
 }
 
 bool PlayerController::regenerate(te::MidiClip& clip, const juce::String& label, bool beginTransaction)
@@ -2025,7 +2131,13 @@ bool PlayerController::regenerate(te::MidiClip& clip, const juce::String& label,
 
     const auto recipe = nodeToVar(node);
     const double start = clipStartBeat(clip);
-    const int bars = juce::jlimit(1, 64, static_cast<int>(std::lround(number(getKey(recipe, "bars"), 4.0))));
+    const double bpb = beatsPerBarAt(edit, start);
+    const double explicitLength = number(getKey(recipe, "lengthBeats"), 0.0);
+    const int bars = explicitLength >= 0.25
+                         ? juce::jlimit(1, 64, static_cast<int>(std::ceil(explicitLength / bpb - 1.0e-6)))
+                         : juce::jlimit(1, 64, static_cast<int>(std::lround(number(getKey(recipe, "bars"), 4.0))));
+    const double lengthBeats = explicitLength >= 0.25 ? explicitLength
+                                                      : static_cast<double>(bars) * bpb;
     const auto context = contextFor(clip);
     auto generated = generateEvents(type, recipe, context, bars);
 
@@ -2033,30 +2145,26 @@ bool PlayerController::regenerate(te::MidiClip& clip, const juce::String& label,
         // U-01 (R20 DR12): the post render pattern rule, classified through the same DrumMap
         // roles writeEvents bakes with.
         std::vector<PlayerEvent> patterned;
-        applyPatternToEvents(type, recipe, generated.events, patterned, bars,
-                             beatsPerBarAt(edit, start));
+        applyPatternToEvents(type, recipe, generated.events, patterned, bars, bpb);
         std::vector<PlayerEvent> moded;
-        applyKitModeRules(type, recipe, patterned, moded, beatsPerBarAt(edit, start));
+        applyKitModeRules(type, recipe, patterned, moded, bpb);
         generated.events = std::move(moded);
 
         // U-06: a fill seed renders a second candidate and replaces only the bars the previous
         // receipt called fills, so every note outside them stays exactly as it was.
         const int fillSeed = static_cast<int>(std::lround(number(getKey(recipe, "fillSeed"), -1.0)));
         if (fillSeed >= 0) {
-            const auto fillBars = fillBarsOfEvents(generated.events, beatsPerBarAt(edit, start));
+            const auto fillBars = fillBarsOfEvents(generated.events, bpb);
             if (! fillBars.empty()) {
                 auto fillRecipe = copyObject(recipe);
                 setKey(fillRecipe, "seed", fillSeed);
                 setKey(fillRecipe, "fillSeed", -1);
                 auto candidate = generateEvents(type, fillRecipe, context, bars);
                 std::vector<PlayerEvent> candidatePatterned;
-                applyPatternToEvents(type, fillRecipe, candidate.events, candidatePatterned, bars,
-                                     beatsPerBarAt(edit, start));
+                applyPatternToEvents(type, fillRecipe, candidate.events, candidatePatterned, bars, bpb);
                 std::vector<PlayerEvent> candidateModed;
-                applyKitModeRules(type, fillRecipe, candidatePatterned, candidateModed,
-                                  beatsPerBarAt(edit, start));
-                generated.events = spliceFillEvents(generated.events, candidateModed, fillBars,
-                                                    beatsPerBarAt(edit, start));
+                applyKitModeRules(type, fillRecipe, candidatePatterned, candidateModed, bpb);
+                generated.events = spliceFillEvents(generated.events, candidateModed, fillBars, bpb);
             }
         }
     }
@@ -2065,22 +2173,26 @@ bool PlayerController::regenerate(te::MidiClip& clip, const juce::String& label,
     if (clip.getPosition().getOffset() > te::TimeDuration())
         clip.setOffset(te::TimeDuration());
 
-    const auto stats = writeEvents(clip, type, generated.events, um);
+    const auto stats = writeEvents(clip, type, generated.events, lengthBeats, context.pocket.bpm, um);
 
     // Hits the kit has no pad for (after fallbacks) are dropped; the receipt says how many.
     if (type == "drummer") {
         node.setProperty("lastDroppedForKit", stats.droppedForKit, um);
-        node.setProperty("lastFillBars", fillBarsText(generated.events, beatsPerBarAt(edit, start)), um);
+        node.setProperty("lastFillBars", fillBarsText(generated.events, bpb), um);
         node.setProperty("lastFillSpans",
-                         juce::JSON::toString(fillSpansOf(generated.events, beatsPerBarAt(edit, start)), true), um);
+                         juce::JSON::toString(fillSpansOf(generated.events, bpb), true), um);
         node.setProperty("measuredSwing", measuredSwingOfEvents(generated.events), um);
         // A3-07: the exposed 16th swing value, as an MPC style percentage (UNVERIFIED).
         node.setProperty("lastSwingPercent",
                          mpcSwingPercent(number(getKey(recipe, "swing"), 0.0)), um);
     }
 
-    const double lengthBeats = static_cast<double>(bars) * beatsPerBarAt(edit, start);
-    clip.setEnd(edit.tempoSequence.toTime(te::BeatPosition::fromBeats(start + lengthBeats)), false);
+    if (clip.isLooping()) {
+        clip.setLoopRangeBeats({ te::BeatPosition::fromBeats(0.0),
+                                 te::BeatPosition::fromBeats(lengthBeats) });
+    } else {
+        clip.setEnd(edit.tempoSequence.toTime(te::BeatPosition::fromBeats(start + lengthBeats)), false);
+    }
 
     node.setProperty("lastSource", generated.source, um);
     node.setProperty("lastWriteMode", stats.batched ? "batched" : "incremental", um);
@@ -2092,21 +2204,110 @@ bool PlayerController::regenerate(te::MidiClip& clip, const juce::String& label,
     return true;
 }
 
+bool PlayerController::resizeRegion(te::MidiClip& clip, double newStartBeat, double newLengthBeats,
+                                    bool beginTransaction)
+{
+    if (!isPlayerRegion(clip))
+        return false;
+
+    auto& edit = clip.edit;
+    if (beginTransaction)
+        undo::beginTransaction(edit, "Resize Session Player");
+
+    auto* um = &edit.getUndoManager();
+    auto node = findPlayerNode(clip);
+    const double clampedStart = juce::jmax(0.0, newStartBeat);
+    const double clampedLen = juce::jlimit(0.25, 1024.0, newLengthBeats);
+    const double oldStart = clipStartBeat(clip);
+    const double oldEnd = clipEndBeat(clip);
+    const double bpb = beatsPerBarAt(edit, clampedStart);
+    const int bars = juce::jlimit(1, 64, static_cast<int>(std::ceil(clampedLen / bpb - 1.0e-6)));
+
+    clip.setStart(edit.tempoSequence.toTime(te::BeatPosition::fromBeats(clampedStart)), false, true);
+    clip.setOffset(te::TimeDuration());
+    node.setProperty("bars", bars, um);
+    node.setProperty("lengthBeats", clampedLen, um);
+    regenerate(clip, {}, false);
+
+    if (auto* track = clip.getTrack()) {
+        const double unionStart = juce::jmin(oldStart, clampedStart);
+        const double unionEnd = juce::jmax(oldEnd, clampedStart + clampedLen);
+        regenerateFollowers(edit, *track, unionStart, unionEnd);
+    }
+    return true;
+}
+
+bool PlayerController::syncAfterClipGeometryChange(te::MidiClip& clip, bool beginTransaction)
+{
+    if (!isPlayerRegion(clip))
+        return false;
+
+    auto& edit = clip.edit;
+    if (beginTransaction)
+        undo::beginTransaction(edit, "Update Session Player Region");
+
+    auto* um = &edit.getUndoManager();
+    auto node = findPlayerNode(clip);
+    const double start = clipStartBeat(clip);
+    const double totalLen = juce::jlimit(0.25, 1024.0, clipEndBeat(clip) - start);
+    const double bpb = beatsPerBarAt(edit, start);
+
+    // Preserve self-follow suppression if the clip was moved onto its own follow target.
+    if (const auto follow = resolvedFollowTrack(clip);
+        follow.isValid() && clip.getTrack() != nullptr && clip.getTrack()->itemID == follow)
+        node.setProperty("followTrackId", "", um);
+
+    if (clip.isLooping()) {
+        // Keep the source loop length and followers in sync without collapsing the loop tail.
+        regenerate(clip, {}, false);
+    } else {
+        const int bars = juce::jlimit(1, 64, static_cast<int>(std::ceil(totalLen / bpb - 1.0e-6)));
+        clip.setOffset(te::TimeDuration());
+        node.setProperty("bars", bars, um);
+        node.setProperty("lengthBeats", totalLen, um);
+        regenerate(clip, {}, false);
+    }
+
+    if (auto* track = clip.getTrack())
+        regenerateFollowers(edit, *track, start, start + totalLen);
+    return true;
+}
+
+int PlayerController::regenerateAll(te::Edit& edit, bool beginTransaction)
+{
+    auto regions = playerRegions(edit);
+    if (regions.empty())
+        return 0;
+
+    if (beginTransaction)
+        undo::beginTransaction(edit, "Regenerate Session Players");
+
+    sortBandOrder(regions);
+    int count = 0;
+    for (auto* clip : regions)
+        if (regenerate(*clip, {}, false))
+            ++count;
+    return count;
+}
+
 int PlayerController::regenerateFollowers(te::Edit& edit, const te::Track& changedTrack,
                                           double startBeat, double endBeat)
 {
     std::set<juce::String> visited { changedTrack.itemID.toString() };
     std::vector<juce::String> frontier { changedTrack.itemID.toString() };
+    double minBeat = startBeat;
+    double maxBeat = endBeat;
     int count = 0;
+    const int maxDepth = juce::jmax(8, te::getAudioTracks(edit).size() + 2);
 
-    for (int depth = 0; depth < 3 && !frontier.empty(); ++depth) {
+    for (int depth = 0; depth < maxDepth && !frontier.empty(); ++depth) {
         std::vector<te::MidiClip*> candidates;
 
         for (auto* clip : playerRegions(edit)) {
             const auto* track = clip->getTrack();
             if (track == nullptr || visited.count(track->itemID.toString()) > 0)
                 continue;
-            if (clipEndBeat(*clip) <= startBeat || clipStartBeat(*clip) >= endBeat)
+            if (clipEndBeat(*clip) <= minBeat || clipStartBeat(*clip) >= maxBeat)
                 continue;
             const auto follow = resolvedFollowTrack(*clip);
             if (follow.isValid()
@@ -2118,6 +2319,8 @@ int PlayerController::regenerateFollowers(te::Edit& edit, const te::Track& chang
         std::vector<juce::String> next;
 
         for (auto* clip : candidates) {
+            minBeat = juce::jmin(minBeat, clipStartBeat(*clip));
+            maxBeat = juce::jmax(maxBeat, clipEndBeat(*clip));
             if (regenerate(*clip, {}, false))
                 ++count;
             const auto id = clip->getTrack()->itemID.toString();
@@ -2141,7 +2344,8 @@ int PlayerController::regenerateChordFollowers(te::Edit& edit, double startBeat,
             continue;
         if (node.getProperty("chordSource", "global").toString() == "region")
             continue;
-        if (clipEndBeat(*clip) <= startBeat || clipStartBeat(*clip) >= endBeat)
+        // Include immediately preceding regions because their nextChord lookahead depends on [startBeat, endBeat].
+        if (clipEndBeat(*clip) < startBeat - 1.0e-4 || clipStartBeat(*clip) >= endBeat + 1.0e-4)
             continue;
         targets.push_back(clip);
     }
@@ -2154,9 +2358,13 @@ int PlayerController::regenerateChordFollowers(te::Edit& edit, double startBeat,
 
     sortBandOrder(targets);
     int count = 0;
-    for (auto* clip : targets)
-        if (regenerate(*clip, {}, false))
+    for (auto* clip : targets) {
+        if (regenerate(*clip, {}, false)) {
             ++count;
+            if (auto* track = clip->getTrack())
+                regenerateFollowers(edit, *track, clipStartBeat(*clip), clipEndBeat(*clip));
+        }
+    }
     return count;
 }
 
@@ -2280,7 +2488,7 @@ te::MidiClip* PlayerController::insertRegion(te::AudioTrack& selected, const Ins
 
     juce::ValueTree node(kPlayerNode);
     writeRecipe(node, recipe, nullptr);
-    clip->state.appendChild(node, nullptr);
+    clip->state.appendChild(node, um);
 
     regenerate(*clip, {}, false);
     regenerateFollowers(edit, track, start, start + lengthBeats);
@@ -2368,12 +2576,15 @@ bool PlayerController::setParams(te::MidiClip& clip, const juce::var& params, ju
     const auto current = nodeToVar(node);
     const double start = clipStartBeat(clip);
     auto next = recipeWithParams(type, current, params, clip.edit, start);
+    if (hasKey(params, "bars") && !hasKey(params, "lengthBeats"))
+        setKey(next, "lengthBeats", 0.0);
 
     if (beginTransaction)
         undo::beginTransaction(clip.edit, label.isNotEmpty() ? label : "Adjust " + displayName(type));
     writeRecipe(node, next, &clip.edit.getUndoManager());
     regenerate(clip, {}, false);
-    regenerateFollowers(clip.edit, *clip.getTrack(), start, clipEndBeat(clip));
+    if (auto* track = clip.getTrack())
+        regenerateFollowers(clip.edit, *track, start, clipEndBeat(clip));
     return true;
 }
 
@@ -2457,8 +2668,13 @@ bool PlayerController::convertToMidi(te::MidiClip& clip, const juce::String& lab
 
     const auto txLabel = label.isNotEmpty() ? label
                                             : ("Convert " + displayName(playerType(clip)) + " to MIDI");
+    const auto* track = clip.getTrack();
+    const double s = clipStartBeat(clip);
+    const double e = clipEndBeat(clip);
     undo::beginTransaction(clip.edit, txLabel);
     clip.state.removeChild(node, &clip.edit.getUndoManager());
+    if (track != nullptr)
+        regenerateFollowers(clip.edit, *track, s, e);
     return true;
 }
 

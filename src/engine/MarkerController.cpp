@@ -2,6 +2,7 @@
 
 #include "engine/AudioSession.h"
 #include "engine/CycleController.h"
+#include "engine/PlayerController.h"
 #include "engine/SessionSafety.h"
 #include "engine/UndoScope.h"
 
@@ -189,6 +190,7 @@ MarkerController::Result MarkerController::add(te::Edit& edit,
         return Result::failure("kantus.marker.add", "createFailed", "Could not create the marker clip.");
 
     marker->setName(name.isNotEmpty() ? name : "Marker " + juce::String(nextId));
+    PlayerController::regenerateAll(edit, false);
     return Result::success("kantus.marker.add", "Add Marker", marker->getMarkerID(), beat);
 }
 
@@ -204,6 +206,7 @@ MarkerController::Result MarkerController::rename(te::Edit& edit, int markerId, 
 
     undo::beginTransaction(edit, "Rename Marker");
     marker->setName(trimmed);
+    PlayerController::regenerateAll(edit, false);
     return Result::success("kantus.marker.rename", "Rename Marker", markerId,
                            edit.tempoSequence.toBeats(marker->getPosition().getStart()).inBeats());
 }
@@ -295,6 +298,7 @@ MarkerController::Result MarkerController::move(te::Edit& edit, int markerId, do
     const auto position = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat));
     undo::beginTransaction(edit, "Move Marker");
     marker->setStart(position, true, true);
+    PlayerController::regenerateAll(edit, false);
     return Result::success("kantus.marker.move", "Move Marker", markerId, startBeat);
 }
 
@@ -316,6 +320,7 @@ MarkerController::Result MarkerController::resize(te::Edit& edit, int markerId, 
 
     undo::beginTransaction(edit, "Resize Marker");
     marker->setEnd(edit.tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat + beats)), true);
+    PlayerController::regenerateAll(edit, false);
     return Result::success("kantus.marker.resize", "Resize Marker", markerId, startBeat);
 }
 
@@ -328,6 +333,7 @@ MarkerController::Result MarkerController::remove(te::Edit& edit, int markerId)
     const double beat = edit.tempoSequence.toBeats(marker->getPosition().getStart()).inBeats();
     undo::beginTransaction(edit, "Delete Marker");
     marker->removeFromParent();
+    PlayerController::regenerateAll(edit, false);
     return Result::success("kantus.marker.remove", "Delete Marker", markerId, beat);
 }
 

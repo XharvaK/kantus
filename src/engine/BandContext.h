@@ -291,7 +291,8 @@ struct BandContext
     std::vector<RhythmOnset> followRhythm; // sorted by beat, may be empty
 
     bool hasFollowTrack = false;
-    bool audioFollowUnavailable = false;   // following an audio track before audio analysis exists
+    bool audioFollowUnavailable = false;   // following a track with no overlapping MIDI or audio clips
+    bool chordsFromFollowTrack = false;    // harmony auto-detected from followed melodic MIDI track
     bool previousRegionEndedWithFill = false;
     bool regionEndsAtSectionChange = false;
 

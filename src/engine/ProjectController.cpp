@@ -2604,6 +2604,41 @@ juce::String ProjectController::getUndoDescription() const
     return edit->getUndoManager().getUndoDescription();
 }
 
+namespace {
+
+double clipBeatStart(const te::Edit& edit, const te::Clip& clip)
+{
+    return edit.tempoSequence.toBeats(clip.getPosition().getStart()).inBeats();
+}
+
+double clipBeatEnd(const te::Edit& edit, const te::Clip& clip)
+{
+    return edit.tempoSequence.toBeats(clip.getPosition().getEnd()).inBeats();
+}
+
+void syncAfterMutatedClip(te::Edit& edit, te::Clip* clip, te::Track* prevTrack,
+                          double prevStartBeat, double prevEndBeat)
+{
+    if (clip != nullptr) {
+        if (auto* midi = dynamic_cast<te::MidiClip*>(clip))
+            if (PlayerController::isPlayerRegion(*midi))
+                PlayerController::syncAfterClipGeometryChange(*midi, false);
+
+        if (auto* track = clip->getTrack()) {
+            const double curStart = clipBeatStart(edit, *clip);
+            const double curEnd = clipBeatEnd(edit, *clip);
+            const double s = prevTrack == track ? std::min(prevStartBeat, curStart) : curStart;
+            const double e = prevTrack == track ? std::max(prevEndBeat, curEnd) : curEnd;
+            PlayerController::regenerateFollowers(edit, *track, s, e);
+        }
+    }
+
+    if (prevTrack != nullptr && (clip == nullptr || clip->getTrack() != prevTrack))
+        PlayerController::regenerateFollowers(edit, *prevTrack, prevStartBeat, prevEndBeat);
+}
+
+} // namespace
+
 void ProjectController::splitClipsAtPlayhead(const juce::Array<te::Clip*>& clips)
 {
     if (edit == nullptr || clips.isEmpty())
@@ -2612,25 +2647,47 @@ void ProjectController::splitClipsAtPlayhead(const juce::Array<te::Clip*>& clips
     const auto playhead = edit->getTransport().getPosition();
     const auto edgeMargin = te::TimeDuration::fromSeconds(kSplitEdgeMarginSec);
 
-    juce::Array<te::Clip::Ptr> targets;
+    struct SplitTarget {
+        te::Clip::Ptr clip;
+        te::Track* track = nullptr;
+        double startBeat = 0.0;
+        double endBeat = 0.0;
+    };
+
+    std::vector<SplitTarget> targets;
     for (auto* clip : clips) {
         if (clip == nullptr)
             continue;
         const auto pos = clip->getPosition();
-        if (playhead > pos.getStart() + edgeMargin && playhead < pos.getEnd() - edgeMargin)
-            targets.add(te::Clip::Ptr(clip));
+        if (playhead > pos.getStart() + edgeMargin && playhead < pos.getEnd() - edgeMargin) {
+            targets.push_back({
+                te::Clip::Ptr(clip),
+                clip->getTrack(),
+                clipBeatStart(*edit, *clip),
+                clipBeatEnd(*edit, *clip)
+            });
+        }
     }
 
-    if (targets.isEmpty())
+    if (targets.empty())
         return;
 
     undo::beginTransaction(*edit, "Split Clips at Playhead");
-    for (auto& clipPtr : targets) {
-        if (clipPtr == nullptr)
+    for (auto& entry : targets) {
+        if (entry.clip == nullptr)
             continue;
         // Region automation is clip-local and Tracktion copies it on split.
-        if (auto* track = clipPtr->getClipTrack())
-            track->splitClip(*clipPtr, playhead);
+        if (auto* track = entry.clip->getClipTrack()) {
+            auto* rightHalf = track->splitClip(*entry.clip, playhead);
+            if (auto* leftMidi = dynamic_cast<te::MidiClip*>(entry.clip.get()))
+                if (PlayerController::isPlayerRegion(*leftMidi))
+                    PlayerController::syncAfterClipGeometryChange(*leftMidi, false);
+            if (auto* rightMidi = dynamic_cast<te::MidiClip*>(rightHalf))
+                if (PlayerController::isPlayerRegion(*rightMidi))
+                    PlayerController::syncAfterClipGeometryChange(*rightMidi, false);
+            if (entry.track != nullptr)
+                PlayerController::regenerateFollowers(*edit, *entry.track, entry.startBeat, entry.endBeat);
+        }
     }
 }
 
@@ -2677,6 +2734,8 @@ te::Clip* ProjectController::duplicateClip(te::Clip& clip)
     // te::duplicateClip copies the clip's automation curves with it, so region
     // automation needs no extra work here.
     dup->setStart(originalEnd, false, true);
+    syncAfterMutatedClip(*edit, dup.get(), dup->getTrack(),
+                         clipBeatStart(*edit, *dup), clipBeatEnd(*edit, *dup));
     return dup.get();
 }
 
@@ -2812,10 +2871,20 @@ bool ProjectController::cutClips(const juce::Array<te::Clip*>& clips)
     if (edit == nullptr || !copyClips(clips))
         return false;
 
+    struct RemovedSpan {
+        te::Track* track = nullptr;
+        double startBeat = 0.0;
+        double endBeat = 0.0;
+    };
+    std::vector<RemovedSpan> spans;
+    spans.reserve(static_cast<std::size_t>(clips.size()));
+
     juce::Array<te::Clip::Ptr> toRemove;
     for (auto* clip : clips) {
-        if (clip != nullptr && &clip->edit == edit)
+        if (clip != nullptr && &clip->edit == edit) {
+            spans.push_back({ clip->getTrack(), clipBeatStart(*edit, *clip), clipBeatEnd(*edit, *clip) });
             toRemove.add(te::Clip::Ptr(clip));
+        }
     }
 
     if (toRemove.isEmpty())
@@ -2825,6 +2894,10 @@ bool ProjectController::cutClips(const juce::Array<te::Clip*>& clips)
     for (auto& clipPtr : toRemove) {
         if (clipPtr != nullptr)
             clipPtr->removeFromParent();
+    }
+    for (const auto& sp : spans) {
+        if (sp.track != nullptr)
+            PlayerController::regenerateFollowers(*edit, *sp.track, sp.startBeat, sp.endBeat);
     }
 
     return true;
@@ -2908,6 +2981,8 @@ std::vector<te::EditItemID> ProjectController::pasteClipsAtPlayhead(te::AudioTra
         if (auto* pasted = te::insertClipCopy(*destTrack, copy)) {
             pasted->setStart(pasteTime, false, true);
             pastedIds.push_back(pasted->itemID);
+            syncAfterMutatedClip(*edit, pasted, pasted->getTrack(),
+                                 clipBeatStart(*edit, *pasted), clipBeatEnd(*edit, *pasted));
         }
     }
 
@@ -2961,6 +3036,8 @@ std::vector<te::EditItemID> ProjectController::repeatClips(const juce::Array<te:
         if (auto* created = te::insertClipCopy(*src.track, copy)) {
             created->setStart(newStartTime, false, true);
             createdIds.push_back(created->itemID);
+            syncAfterMutatedClip(*edit, created, created->getTrack(),
+                                 clipBeatStart(*edit, *created), clipBeatEnd(*edit, *created));
         }
     }
 
@@ -2991,8 +3068,13 @@ void ProjectController::toggleClipLooping(const juce::Array<te::Clip*>& clips)
         if (clipPtr == nullptr)
             continue;
 
+        const double oldS = clipBeatStart(*edit, *clipPtr);
+        const double oldE = clipBeatEnd(*edit, *clipPtr);
+        auto* ownerTrack = clipPtr->getTrack();
+
         if (!anyUnlooped) {
             clipPtr->disableLooping();
+            syncAfterMutatedClip(*edit, clipPtr.get(), ownerTrack, oldS, oldE);
             continue;
         }
 
@@ -3000,7 +3082,7 @@ void ProjectController::toggleClipLooping(const juce::Array<te::Clip*>& clips)
         if (!clipPtr->isLooping()) {
             if (auto* midiClip = dynamic_cast<te::MidiClip*>(clipPtr.get())) {
                 const auto lenBeats = midiClip->getLengthInBeats();
-                if (lenBeats > te::BeatDuration::fromBeats(kBeatEpsilon)) {
+                if (lenBeats > te::BeatDuration::fromBeats(0.0001)) {
                     const auto startBeat = te::BeatPosition::fromBeats(
                         pos.getOffset().inSeconds() * edit->tempoSequence.getBeatsPerSecondAt(pos.getStart()));
                     midiClip->setLoopRangeBeats({ startBeat, startBeat + lenBeats });
@@ -3019,6 +3101,7 @@ void ProjectController::toggleClipLooping(const juce::Array<te::Clip*>& clips)
                 }
             }
         }
+        syncAfterMutatedClip(*edit, clipPtr.get(), ownerTrack, oldS, oldE);
     }
 }
 
@@ -3042,8 +3125,13 @@ void ProjectController::toggleClipMute(const juce::Array<te::Clip*>& clips)
 
     undo::beginTransaction(*edit, "Mute/Unmute Clips");
     for (auto& clipPtr : targets) {
-        if (clipPtr != nullptr)
+        if (clipPtr != nullptr) {
             clipPtr->setMuted(anyUnmuted);
+            if (auto* ownerTrack = clipPtr->getTrack())
+                PlayerController::regenerateFollowers(*edit, *ownerTrack,
+                                                      clipBeatStart(*edit, *clipPtr),
+                                                      clipBeatEnd(*edit, *clipPtr));
+        }
     }
 }
 
@@ -3101,9 +3189,21 @@ te::MidiClip* ProjectController::joinMidiClips(const juce::Array<te::Clip*>& cli
         bool muted = false;
     };
 
+    struct MergedCc {
+        int type = 0;
+        double beat = 0.0;
+        int value = 0;
+        int metadata = 0;
+    };
+
     std::vector<MergedNote> notes;
+    std::vector<MergedCc> ccs;
     for (auto* mc : midiClips) {
         const auto clipPos = mc->getPosition();
+        const double mcOffsetB = mc->getOffsetInBeats().inBeats();
+        const double mcStartB = edit->tempoSequence.toBeats(clipPos.getStart()).inBeats();
+        const double mcEndB = edit->tempoSequence.toBeats(clipPos.getEnd()).inBeats();
+
         for (auto* note : mc->getSequence().getNotes()) {
             if (note == nullptr)
                 continue;
@@ -3126,6 +3226,22 @@ te::MidiClip* ProjectController::joinMidiClips(const juce::Array<te::Clip*>& cli
                 note->getVelocity(),
                 note->getColour(),
                 note->isMute()
+            });
+        }
+
+        for (auto* cc : mc->getSequence().getControllerEvents()) {
+            if (cc == nullptr)
+                continue;
+
+            const double absBeat = mcStartB - mcOffsetB + cc->getBeatPosition().inBeats();
+            if (absBeat < mcStartB - kBeatEpsilon || absBeat > mcEndB + kBeatEpsilon)
+                continue;
+
+            ccs.push_back({
+                cc->getType(),
+                std::max(0.0, absBeat - mergedStartBeat),
+                cc->getControllerValue(),
+                cc->getMetadata()
             });
         }
     }
@@ -3155,11 +3271,22 @@ te::MidiClip* ProjectController::joinMidiClips(const juce::Array<te::Clip*>& cli
                 added->setMute(true, &um);
         }
     }
+    for (const auto& c : ccs) {
+        seq.addControllerEvent(te::BeatPosition::fromBeats(c.beat),
+                               c.type,
+                               c.value,
+                               c.metadata,
+                               &um);
+    }
 
     for (auto& oldClip : toRemove) {
         if (oldClip != nullptr)
             oldClip->removeFromParent();
     }
+
+    PlayerController::regenerateFollowers(*edit, *ownerTrack,
+                                          clipBeatStart(*edit, *merged),
+                                          clipBeatEnd(*edit, *merged));
 
     return merged.get();
 }
@@ -3182,10 +3309,13 @@ void ProjectController::nudgeClips(const juce::Array<te::Clip*>& clips, double b
     for (auto& clipPtr : targets) {
         if (clipPtr == nullptr)
             continue;
-        const double currentBeat = edit->tempoSequence.toBeats(clipPtr->getPosition().getStart()).inBeats();
-        const double nextBeat = std::max(0.0, currentBeat + beatDelta);
+        auto* ownerTrack = clipPtr->getTrack();
+        const double oldS = clipBeatStart(*edit, *clipPtr);
+        const double oldE = clipBeatEnd(*edit, *clipPtr);
+        const double nextBeat = std::max(0.0, oldS + beatDelta);
         const auto nextTime = edit->tempoSequence.toTime(te::BeatPosition::fromBeats(nextBeat));
         clipPtr->setStart(nextTime, false, true);
+        syncAfterMutatedClip(*edit, clipPtr.get(), ownerTrack, oldS, oldE);
     }
 }
 
@@ -4767,18 +4897,33 @@ bool ProjectController::deleteClipByPolicy(te::Clip& clip)
     const auto removedEnd = clip.getPosition().getEnd();
     const auto removedLength = removedEnd - clip.getPosition().getStart();
 
+    auto* ownerTrack = clip.getTrack();
+    const double oldS = clipBeatStart(*edit, clip);
+    const double oldE = clipBeatEnd(*edit, clip);
+
     undo::beginTransaction(*edit, "Delete Clip");
     clip.removeFromParent();
 
+    double maxNotifiedEnd = oldE;
     if (policy == DragModePolicy::shuffleLeft) {
         for (auto* other : track->getClips()) {
             if (other == nullptr)
                 continue;
 
-            if (other->getPosition().getStart() >= removedEnd)
+            if (other->getPosition().getStart() >= removedEnd) {
+                maxNotifiedEnd = std::max(maxNotifiedEnd, clipBeatEnd(*edit, *other));
                 other->setStart(other->getPosition().getStart() - removedLength, false, true);
+            }
+        }
+        for (auto* other : track->getClips()) {
+            if (auto* midi = dynamic_cast<te::MidiClip*>(other))
+                if (PlayerController::isPlayerRegion(*midi))
+                    PlayerController::syncAfterClipGeometryChange(*midi, false);
         }
     }
+
+    if (ownerTrack != nullptr)
+        PlayerController::regenerateFollowers(*edit, *ownerTrack, oldS, maxNotifiedEnd);
 
     return true;
 }

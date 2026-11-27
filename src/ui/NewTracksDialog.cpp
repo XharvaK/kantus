@@ -569,6 +569,7 @@ const juce::StringArray& roleGenreNames(const NewTracksOptions& o, const juce::S
 {
     if (role == "bass" && ! o.bassGenreNames.isEmpty())       return o.bassGenreNames;
     if (role == "keys" && ! o.keysGenreNames.isEmpty())       return o.keysGenreNames;
+    if (role == "synth" && ! o.synthGenreNames.isEmpty())     return o.synthGenreNames;
     if (role == "section" && ! o.sectionGenreNames.isEmpty()) return o.sectionGenreNames;
     if (role == "drummer" && ! o.drummerGenreNames.isEmpty()) return o.drummerGenreNames;
     return o.genreNames;
@@ -578,6 +579,7 @@ const juce::StringArray& roleGenreIds(const NewTracksOptions& o, const juce::Str
 {
     if (role == "bass" && ! o.bassGenreIds.isEmpty())       return o.bassGenreIds;
     if (role == "keys" && ! o.keysGenreIds.isEmpty())       return o.keysGenreIds;
+    if (role == "synth" && ! o.synthGenreIds.isEmpty())     return o.synthGenreIds;
     if (role == "section" && ! o.sectionGenreIds.isEmpty()) return o.sectionGenreIds;
     if (role == "drummer" && ! o.drummerGenreIds.isEmpty()) return o.drummerGenreIds;
     return o.genreIds;
@@ -851,6 +853,7 @@ void NewTracksDialog::syncSessionPlayerPage()
 
     const int patchIndex = indexOfId(options.patchIds, request.patchId);
     playerPatchBox.setSelectedId(patchIndex >= 0 ? patchIndex + 1 : 1, juce::dontSendNotification);
+    playerPatchBox.setEnabled(request.playerRole != "section" && options.patchNames.size() > 0);
 
     loopToggle.setToggleState(request.loopWithCycle, juce::dontSendNotification);
     openEditorToggle.setToggleState(request.openSessionPlayerEditor, juce::dontSendNotification);

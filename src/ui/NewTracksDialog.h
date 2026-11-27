@@ -66,6 +66,8 @@ struct NewTracksOptions {
     juce::StringArray bassGenreIds;
     juce::StringArray keysGenreNames;
     juce::StringArray keysGenreIds;
+    juce::StringArray synthGenreNames;
+    juce::StringArray synthGenreIds;
     juce::StringArray sectionGenreNames;
     juce::StringArray sectionGenreIds;
     juce::StringArray patchNames;        // first entry "None" or "Auto (Style Match)"

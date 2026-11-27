@@ -42,6 +42,15 @@ public:
                                      double rangeStartBeat,
                                      double rangeEndBeat,
                                      const juce::String& transactionName = "Detect Chords");
+
+    /** Extracts chords from non-muted MIDI clips on `track` using MidiChordDetector and
+        replaces overlapping Chord track clips in [startBeat, endBeat). When endBeat <= startBeat,
+        spans all non-muted MIDI clips on `track`. Returns the number of chords written. */
+    static int extractChordsFromTrack(te::Edit& edit,
+                                      const te::AudioTrack& track,
+                                      double startBeat = 0.0,
+                                      double endBeat = -1.0,
+                                      const juce::String& transactionName = "Extract Chords to Chord Track");
 };
 
 } // namespace kantus

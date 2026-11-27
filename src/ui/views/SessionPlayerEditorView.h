@@ -252,6 +252,7 @@ private:
     juce::TextButton mainToggleB; // Follow Chords (bass) / Sustain Pedal (keys)
     juce::ComboBox keysVoicingBox;
     juce::TextButton editChordsBtn { "Edit Chords..." };
+    juce::TextButton extractChordsBtn { "Extract Chords" };
     std::array<RotarySlot, 4> mainKnobs;
     juce::uint32 currentPieceMask = 0xffffffffu;
     int currentLeftPos = 45;

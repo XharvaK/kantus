@@ -1598,12 +1598,13 @@ void applyTargets (const Plan& p, std::vector<Note>& notes)
         const double change = plan.changeBeat;
         bool anyInWindow = false;
         bool pushInWindow = false;
-        Note* slot = nullptr;
-        Note* windowNote = nullptr;
-        Note* changeNote = nullptr;
+        int slotIdx = -1;
+        int windowNoteIdx = -1;
+        int changeNoteIdx = -1;
 
-        for (auto& n : notes)
+        for (std::size_t idx = 0; idx < notes.size(); ++idx)
         {
+            const auto& n = notes[idx];
             if (n.deleted || n.fill || n.dead)
                 continue;
 
@@ -1627,29 +1628,29 @@ void applyTargets (const Plan& p, std::vector<Note>& notes)
                 continue;
             }
 
-            if (changeNote == nullptr && std::abs (n.straight - change) <= kEps)
-                changeNote = &n;
+            if (changeNoteIdx < 0 && std::abs (n.straight - change) <= kEps)
+                changeNoteIdx = static_cast<int> (idx);
 
             if (n.straight < change - pulse + kEps || n.straight >= change - kEps)
                 continue;
 
             anyInWindow = true;
 
-            if (windowNote == nullptr || n.straight > windowNote->straight)
-                windowNote = &n;
+            if (windowNoteIdx < 0 || n.straight > notes[static_cast<std::size_t> (windowNoteIdx)].straight)
+                windowNoteIdx = static_cast<int> (idx);
 
             if (n.straight + n.rawLength <= change + kEps)
-                slot = &n;
+                slotIdx = static_cast<int> (idx);
         }
 
         // K-02: the last pulse must carry the approach. If the cell note inside the pulse
         // rings over the change, it still becomes the approach and moves to the pulse start.
-        if (slot == nullptr && p.ctx.isOddMeter() && windowNote != nullptr)
-            slot = windowNote;
+        if (slotIdx < 0 && p.ctx.isOddMeter() && windowNoteIdx >= 0)
+            slotIdx = windowNoteIdx;
 
-        if (changeNote != nullptr)
+        if (changeNoteIdx >= 0)
         {
-            changeNote->pitch = plan.targetPitch;
+            notes[static_cast<std::size_t> (changeNoteIdx)].pitch = plan.targetPitch;
         }
         else if (p.ctx.isOddMeter())
         {
@@ -1673,28 +1674,32 @@ void applyTargets (const Plan& p, std::vector<Note>& notes)
             }
         }
 
-        if (pushInWindow && slot == nullptr)
+        if (pushInWindow && slotIdx < 0)
             continue;
 
-        if (slot != nullptr)
+        if (slotIdx >= 0)
         {
+            const auto slotSizeT = static_cast<std::size_t> (slotIdx);
+
             // K-02: in an odd meter the approach speaks from the start of the last pulse,
             // so a cell note later inside that pulse moves to the pulse start.
-            if (p.ctx.isOddMeter() && slot->straight > change - pulse + kEps)
-                slot->straight = change - pulse;
+            if (p.ctx.isOddMeter() && notes[slotSizeT].straight > change - pulse + kEps)
+                notes[slotSizeT].straight = change - pulse;
 
-            slot->pitch = plan.approachPitch;
-            slot->approach = true;
+            notes[slotSizeT].pitch = plan.approachPitch;
+            notes[slotSizeT].approach = true;
+            const double slotStraight = notes[slotSizeT].straight;
+            const int slotAbsBar = notes[slotSizeT].absBar;
 
             if (plan.firstPitch != 0)
             {
                 const double firstBeat = p.ctx.isOddMeter()
-                                             ? slot->straight - juce::jmax (0.25, 0.5 * pulse)
-                                             : slot->straight - 0.25;
+                                             ? slotStraight - juce::jmax (0.25, 0.5 * pulse)
+                                             : slotStraight - 0.25;
                 bool occupied = false;
 
-                for (const auto& other : notes)
-                    if (&other != slot && std::abs (other.straight - firstBeat) < 0.01)
+                for (std::size_t otherIdx = 0; otherIdx < notes.size(); ++otherIdx)
+                    if (otherIdx != slotSizeT && std::abs (notes[otherIdx].straight - firstBeat) < 0.01)
                         occupied = true;
 
                 if (! occupied && firstBeat > change - pulse - kEps)
@@ -1703,7 +1708,7 @@ void applyTargets (const Plan& p, std::vector<Note>& notes)
                     enclosure.straight = firstBeat;
                     enclosure.rawLength = 0.25;
                     enclosure.role = 'A';
-                    enclosure.absBar = slot->absBar;
+                    enclosure.absBar = slotAbsBar;
                     enclosure.approach = true;
                     enclosure.pitch = plan.firstPitch;
                     notes.push_back (enclosure);
@@ -3257,7 +3262,11 @@ std::vector<PlayerEvent> finishEvents (const Plan& p, std::vector<Note> notes)
     {
         const auto& n = kept[i];
         const double start = n.performed;
-        const double end = keptEnds[i];
+        if (start >= regionEnd - 0.01)
+            continue;
+        const double end = juce::jmin (regionEnd, keptEnds[i]);
+        if (end - start < 0.01)
+            continue;
 
         PlayerEvent note;
         note.kind = PlayerEvent::Kind::note;
@@ -3272,10 +3281,13 @@ std::vector<PlayerEvent> finishEvents (const Plan& p, std::vector<Note> notes)
         if (! n.slid || ! bendSlides)
             continue;
 
+        const double maxBendBeat = juce::jmax (0.0, regionEnd - 0.005);
         const double nextStart = i + 1 < kept.size() ? kept[i + 1].performed : kInf;
         const double rampStart = juce::jmax (0.0, start - players::msToBeats (1.0, p.bpm));
         const double rampEnd = start + players::msToBeats (kSlideTimeMs, p.bpm);
-        const double cut = juce::jmin (rampEnd, nextStart - players::msToBeats (1.0, p.bpm));
+        const double cut = juce::jmin (maxBendBeat, juce::jmin (rampEnd, nextStart - players::msToBeats (1.0, p.bpm)));
+        if (cut <= rampStart + 1.0e-5)
+            continue;
         // The wheel range was declared with RPN 0 above: synth styles bend a full octave,
         // everything else the usual two semitones, or the recipe's own slideRange. The slide
         // starts at the signed interval and clamps to the nearest reachable bend when the
@@ -3323,7 +3335,7 @@ std::vector<PlayerEvent> finishEvents (const Plan& p, std::vector<Note> notes)
         events.push_back (centre);
 
         PlayerEvent atEnd = centre;
-        atEnd.startBeats = end;
+        atEnd.startBeats = juce::jmin (maxBendBeat, end);
         events.push_back (atEnd);
     }
 

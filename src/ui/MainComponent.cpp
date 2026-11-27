@@ -1801,6 +1801,8 @@ void MainComponent::refreshAfterCommand()
         mixerView->refreshTracks();
     if (pianoRollView != nullptr)
         pianoRollView->refreshFromClip();
+    if (dockedPlayerView != nullptr && dockedPlayerView->hasClip())
+        dockedPlayerView->refreshFromClip();
 
     updatePaneButtonStates();
     syncFromSession();
@@ -2299,31 +2301,50 @@ void MainComponent::setupCommands()
 
         refreshAfterCommand();
     });
-    bind("kantus.player.regenerate", [this] {
-        if (auto* track = getSelectedTrack()) {
-            for (auto* clip : track->getClips()) {
-                if (auto* midi = dynamic_cast<te::MidiClip*>(clip)) {
-                    if (PlayerController::isPlayerRegion(*midi)) {
-                        PlayerController::setParameter(*midi, "seed",
-                                                       static_cast<juce::int64>(juce::Time::currentTimeMillis()));
-                        break;
-                    }
+    auto resolveTargetPlayerClip = [this](te::AudioTrack* track) -> te::MidiClip* {
+        if (track == nullptr)
+            return nullptr;
+
+        if (auto* target = DrumMachineKitController::resolveDrummerTarget(*track))
+            track = target;
+
+        if (arrangeView != nullptr) {
+            for (auto* c : arrangeView->getSelectedClipsSnapshot()) {
+                if (auto* midi = dynamic_cast<te::MidiClip*>(c))
+                    if (midi->getTrack() == track && PlayerController::isPlayerRegion(*midi))
+                        return midi;
+            }
+        }
+
+        const auto playhead = session.getEdit().getTransport().getPosition();
+        for (auto* c : track->getClips()) {
+            if (auto* midi = dynamic_cast<te::MidiClip*>(c)) {
+                if (PlayerController::isPlayerRegion(*midi)) {
+                    const auto pos = midi->getPosition();
+                    if (playhead >= pos.getStart() && playhead <= pos.getEnd())
+                        return midi;
                 }
             }
+        }
+
+        for (auto* c : track->getClips())
+            if (auto* midi = dynamic_cast<te::MidiClip*>(c))
+                if (PlayerController::isPlayerRegion(*midi))
+                    return midi;
+
+        return nullptr;
+    };
+
+    bind("kantus.player.regenerate", [this, resolveTargetPlayerClip] {
+        if (auto* midi = resolveTargetPlayerClip(getSelectedTrack())) {
+            PlayerController::setParameter(*midi, "seed",
+                                           static_cast<juce::int64>(juce::Time::currentTimeMillis()));
         }
         refreshAfterCommand();
     }, selectedTrackHasPlayerRegion);
-    bind("kantus.player.convertToMidi", [this] {
-        if (auto* track = getSelectedTrack()) {
-            for (auto* clip : track->getClips()) {
-                if (auto* midi = dynamic_cast<te::MidiClip*>(clip)) {
-                    if (PlayerController::isPlayerRegion(*midi)) {
-                        PlayerController::convertToMidi(*midi);
-                        break;
-                    }
-                }
-            }
-        }
+    bind("kantus.player.convertToMidi", [this, resolveTargetPlayerClip] {
+        if (auto* midi = resolveTargetPlayerClip(getSelectedTrack()))
+            PlayerController::convertToMidi(*midi);
         refreshAfterCommand();
     }, selectedTrackHasPlayerRegion);
     bind("kantus.track.delete",
@@ -4007,6 +4028,18 @@ void MainComponent::setupSubViews()
 
     // Docked / Pop-out Piano Roll View
     pianoRollView = std::make_unique<PianoRollComponent>(edit, laf);
+    pianoRollView->onNotesChanged = [this] {
+        if (auto* clip = pianoRollView->getTargetClip()) {
+            if (auto* ownerTrack = clip->getTrack()) {
+                auto& currentEdit = session.getEdit();
+                const auto pos = clip->getPosition();
+                const double s = currentEdit.tempoSequence.toBeats(pos.getStart()).inBeats();
+                const double e = currentEdit.tempoSequence.toBeats(pos.getEnd()).inBeats();
+                PlayerController::regenerateFollowers(currentEdit, *ownerTrack, s, e);
+            }
+        }
+        refreshAfterCommand();
+    };
     pianoRollView->setShortcutTextProvider([this](const juce::String& id) { return commandRegistry.shortcutText(id); });
     pianoRollView->setPopOutCallback([this] {
         popOutPianoRollWindow();
@@ -5224,9 +5257,8 @@ void MainComponent::openNewTracksSheet()
 {
     NewTracksOptions options;
 
-    options.playerRoleNames = { "Drummer", "Bass Player", "Keyboard Player",
-                                "Full Rhythm Section" };
-    options.playerRoleIds = { "drummer", "bass", "keys", "section" };
+    options.playerRoleNames = { "Drummer", "Bass", "Keys", "Synth", "Full Band" };
+    options.playerRoleIds = { "drummer", "bass", "keys", "synth", "section" };
 
     auto collectPlayerStyles = [](const juce::String& role,
                                   juce::StringArray& namesOut,
@@ -5248,6 +5280,7 @@ void MainComponent::openNewTracksSheet()
     collectPlayerStyles("drummer", options.drummerGenreNames, options.drummerGenreIds);
     collectPlayerStyles("bass", options.bassGenreNames, options.bassGenreIds);
     collectPlayerStyles("keys", options.keysGenreNames, options.keysGenreIds);
+    collectPlayerStyles("synth", options.synthGenreNames, options.synthGenreIds);
 
     if (const auto genres = SessionPlayerJam::describeGenres();
         auto* list = genres.getArray()) {
@@ -5255,7 +5288,9 @@ void MainComponent::openNewTracksSheet()
             auto* obj = entry.getDynamicObject();
             if (obj == nullptr)
                 continue;
-            const auto g = obj->getProperty("genre").toString();
+            auto g = obj->getProperty("name").toString();
+            if (g.isEmpty())
+                g = obj->getProperty("genre").toString();
             if (g.isNotEmpty()) {
                 options.sectionGenreNames.add(g.substring(0, 1).toUpperCase() + g.substring(1));
                 options.sectionGenreIds.add(g);
@@ -5404,8 +5439,6 @@ void MainComponent::applyNewTracksRequest(const NewTracksRequest& request)
                         if (auto* t = dynamic_cast<te::AudioTrack*>(te::findTrackForID(edit, te::EditItemID::fromString(tid)))) {
                             if (firstTrack == nullptr)
                                 firstTrack = t;
-                            if (request.patchId.isNotEmpty() && request.patchId != "__auto__")
-                                loadPatchOn(*t, request.patchId);
                         }
                     }
                 }
@@ -5415,7 +5448,7 @@ void MainComponent::applyNewTracksRequest(const NewTracksRequest& request)
                 insert.type = role;
                 insert.startBeat = 0.0;
                 insert.bars = bars;
-                insert.instrument = (request.patchId == "none" || request.patchId.isEmpty() || request.patchId == "__auto__")
+                insert.instrument = (request.patchId == "__auto__")
                                         ? juce::String("auto")
                                         : juce::String("keep");
                 if (request.styleId.isNotEmpty()) {
@@ -5428,18 +5461,32 @@ void MainComponent::applyNewTracksRequest(const NewTracksRequest& request)
                 undo::BatchScope scope;
                 SessionPlayerPatch::InsertResult res;
                 juce::String err;
-                if (SessionPlayerPatch::insertPlayer(session, insert, res, err) == nullptr) {
+                auto* insertedClip = SessionPlayerPatch::insertPlayer(session, insert, res, err);
+                if (insertedClip == nullptr) {
                     if (err.isNotEmpty())
                         showNotice(err);
                 } else {
                     firstTrack = res.track;
-                    if (firstTrack != nullptr && request.patchId.isNotEmpty() && request.patchId != "__auto__")
+                    if (firstTrack != nullptr && request.patchId.isNotEmpty()
+                        && request.patchId != "__auto__" && request.patchId != "none") {
                         loadPatchOn(*firstTrack, request.patchId);
+                        if (role == "drummer") {
+                            if (const auto* patch = patchLibrary.findPatch(request.patchId);
+                                patch != nullptr && patch->drumMap.isNotEmpty()) {
+                                PlayerController::setParameter(*insertedClip, "drumMap", patch->drumMap);
+                            }
+                        }
+                    }
                 }
             }
 
-            if (request.loopWithCycle && firstTrack != nullptr)
-                CycleController::setRange(edit, nullptr, 0.0, bars * 4.0, true);
+            if (request.loopWithCycle && firstTrack != nullptr) {
+                const auto& sig = edit.tempoSequence.getTimeSigAt(te::TimePosition());
+                const double bpb = juce::jmax(1.0,
+                                              static_cast<double>(sig.numerator.get()) * 4.0
+                                                  / static_cast<double>(juce::jmax(1, static_cast<int>(sig.denominator.get()))));
+                CycleController::setRange(edit, nullptr, 0.0, bars * bpb, true);
+            }
 
             if (firstTrack != nullptr) {
                 selectTrack(te::getAudioTracks(edit).indexOf(firstTrack));
@@ -6527,6 +6574,8 @@ void MainComponent::syncFromSession()
     }
     if (inspectorMasterStrip != nullptr)
         inspectorMasterStrip->refreshFromTrack();
+    if (dockedPlayerView != nullptr && dockedPlayerView->hasClip())
+        dockedPlayerView->refreshFromClip();
     if (mixerView != nullptr)
         mixerView->setSelectedTrackIndex(selectedTrackIndex);
     if (arrangeView != nullptr)

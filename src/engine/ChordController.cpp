@@ -1,5 +1,10 @@
 #include "engine/ChordController.h"
+#include "engine/ChordDetector.h"
+#include "engine/PlayerController.h"
 #include "engine/UndoScope.h"
+
+#include <cmath>
+#include <limits>
 
 namespace kantus {
 
@@ -180,7 +185,158 @@ bool ChordController::replaceChordsInRange(te::Edit& edit,
             added = true;
     }
 
-    return added || ! existing.empty();
+    if (added || ! existing.empty()) {
+        PlayerController::regenerateChordFollowers(edit, rangeStartBeat, rangeEndBeat, {}, false);
+        return true;
+    }
+
+    return false;
+}
+
+int ChordController::extractChordsFromTrack(te::Edit& edit,
+                                            const te::AudioTrack& track,
+                                            double startBeat,
+                                            double endBeat,
+                                            const juce::String& transactionName)
+{
+    double rangeStart = juce::jmax(0.0, startBeat);
+    double rangeEnd = endBeat;
+
+    if (rangeEnd <= rangeStart + 1.0e-6) {
+        double minBeat = std::numeric_limits<double>::max();
+        double maxBeat = 0.0;
+
+        for (auto* clip : track.getClips()) {
+            auto* midi = dynamic_cast<te::MidiClip*>(clip);
+            if (midi == nullptr || midi->isMuted() || PlayerController::isDrummerRegion(*midi))
+                continue;
+
+            const auto pos = midi->getPosition();
+            minBeat = juce::jmin(minBeat, edit.tempoSequence.toBeats(pos.getStart()).inBeats());
+            maxBeat = juce::jmax(maxBeat, edit.tempoSequence.toBeats(pos.getEnd()).inBeats());
+        }
+
+        if (maxBeat <= minBeat + 1.0e-6)
+            return 0;
+
+        rangeStart = minBeat;
+        rangeEnd = maxBeat;
+    }
+
+    const double rangeLength = rangeEnd - rangeStart;
+    if (rangeLength <= 0.25)
+        return 0;
+
+    std::vector<ChordDetectorNote> detectorNotes;
+
+    for (auto* clip : track.getClips()) {
+        auto* midi = dynamic_cast<te::MidiClip*>(clip);
+        if (midi == nullptr || midi->isMuted() || PlayerController::isDrummerRegion(*midi))
+            continue;
+        if (midi->getMidiChannel().getChannelNumber() == 10)
+            continue;
+
+        const auto pos = midi->getPosition();
+        const double clipStartB = edit.tempoSequence.toBeats(pos.getStart()).inBeats();
+        const double clipEndB = edit.tempoSequence.toBeats(pos.getEnd()).inBeats();
+        if (clipEndB <= rangeStart + 1.0e-6 || clipStartB >= rangeEnd - 1.0e-6)
+            continue;
+
+        const auto& seq = midi->getSequence();
+        if (seq.getNumNotes() == 0)
+            continue;
+
+        const bool looping = midi->isLooping();
+        const double loopStartB = looping ? midi->getLoopStartBeats().inBeats() : 0.0;
+        const double loopLenB = looping ? midi->getLoopLengthBeats().inBeats() : 0.0;
+        const double offsetB = midi->getOffsetInBeats().inBeats();
+
+        if (looping && loopLenB > 1.0e-4) {
+            const double winStartInClip = juce::jmax(0.0, rangeStart - clipStartB) + offsetB;
+            const double winEndInClip = juce::jmin(clipEndB - clipStartB, rangeEnd - clipStartB) + offsetB;
+            const int firstRep = static_cast<int>(std::floor((winStartInClip - loopStartB) / loopLenB));
+            const int lastRep = static_cast<int>(std::ceil((winEndInClip - loopStartB) / loopLenB));
+
+            for (int rep = juce::jmax(0, firstRep); rep <= lastRep; ++rep) {
+                const double cycleStartInClip = rep * loopLenB;
+
+                for (auto* note : seq.getNotes()) {
+                    if (note == nullptr || note->isMute())
+                        continue;
+
+                    const double noteInLoop = note->getStartBeat().inBeats() - loopStartB;
+                    if (noteInLoop < -1.0e-4 || noteInLoop >= loopLenB - 1.0e-4)
+                        continue;
+
+                    const double absStart = clipStartB + (cycleStartInClip - offsetB) + noteInLoop;
+                    const double maxLen = juce::jmin(note->getLengthBeats().inBeats(), loopLenB - noteInLoop);
+                    const double clampedStart = juce::jmax(rangeStart, juce::jmax(clipStartB, absStart));
+                    const double clampedEnd = juce::jmin(rangeEnd, juce::jmin(clipEndB, absStart + maxLen));
+                    if (clampedEnd <= clampedStart + 1.0e-4)
+                        continue;
+
+                    detectorNotes.push_back({
+                        clampedStart - rangeStart,
+                        clampedEnd - clampedStart,
+                        note->getNoteNumber(),
+                        juce::jlimit(0.05f, 1.0f, static_cast<float>(note->getVelocity()) / 127.0f)
+                    });
+                }
+            }
+        } else {
+            for (auto* note : seq.getNotes()) {
+                if (note == nullptr || note->isMute())
+                    continue;
+
+                const double absStart = clipStartB - offsetB + note->getStartBeat().inBeats();
+                const double absEnd = absStart + note->getLengthBeats().inBeats();
+                const double clampedStart = juce::jmax(rangeStart, juce::jmax(clipStartB, absStart));
+                const double clampedEnd = juce::jmin(rangeEnd, juce::jmin(clipEndB, absEnd));
+                if (clampedEnd <= clampedStart + 1.0e-4)
+                    continue;
+
+                detectorNotes.push_back({
+                    clampedStart - rangeStart,
+                    clampedEnd - clampedStart,
+                    note->getNoteNumber(),
+                    juce::jlimit(0.05f, 1.0f, static_cast<float>(note->getVelocity()) / 127.0f)
+                });
+            }
+        }
+    }
+
+    if (detectorNotes.empty())
+        return 0;
+
+    const auto& sig = edit.tempoSequence.getTimeSigAt(
+        edit.tempoSequence.toTime(te::BeatPosition::fromBeats(rangeStart)));
+    const double bpb = juce::jmax(1.0,
+                                  static_cast<double>(sig.numerator.get()) * 4.0
+                                      / static_cast<double>(juce::jmax(1, static_cast<int>(sig.denominator.get()))));
+
+    ChordDetectorOptions opts;
+    opts.grid = ChordSegmentGrid::halfBar;
+    opts.beatsPerBar = bpb;
+
+    auto detected = mergeAdjacentChords(MidiChordDetector::detect(detectorNotes, rangeLength, opts));
+    std::vector<ChordInfo> infos;
+    infos.reserve(detected.size());
+
+    for (const auto& dc : detected) {
+        if (dc.name.isEmpty() || dc.endBeat <= dc.startBeat + 1.0e-4)
+            continue;
+        ChordInfo info;
+        info.name = dc.name;
+        info.startBeat = rangeStart + dc.startBeat;
+        info.lengthBeats = dc.endBeat - dc.startBeat;
+        infos.push_back(info);
+    }
+
+    if (infos.empty())
+        return 0;
+
+    replaceChordsInRange(edit, infos, rangeStart, rangeEnd, transactionName);
+    return static_cast<int>(infos.size());
 }
 
 juce::var ChordController::toJson(const te::Edit& edit)

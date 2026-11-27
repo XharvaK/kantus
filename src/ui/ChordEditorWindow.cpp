@@ -1,6 +1,8 @@
 #include "ui/ChordEditorWindow.h"
 
 #include "engine/AudioSession.h"
+#include "engine/ComposeEngine.h"
+#include "engine/PlayerController.h"
 
 #include <cmath>
 
@@ -157,12 +159,23 @@ bool ChordEditorWindow::addChord(const juce::String& name, double startBeat, dou
         return false;
     }
 
-    auto* clip = ChordController::addChord(session.getEdit(), chord, startBeat, lengthBeats);
+    if (!chord.equalsIgnoreCase("N.C.") && !chord.equalsIgnoreCase("NC")
+        && !ComposeEngine::parseChordSymbol(chord).has_value()) {
+        status.setText("Unrecognized chord symbol: " + chord, juce::dontSendNotification);
+        return false;
+    }
+
+    auto& edit = session.getEdit();
+    auto* clip = ChordController::addChord(edit, chord, startBeat, lengthBeats);
 
     if (clip == nullptr) {
         status.setText("Could not create the chord.", juce::dontSendNotification);
         return false;
     }
+
+    const double spanStart = juce::jmax(0.0, startBeat);
+    const double spanEnd = spanStart + juce::jmax(0.25, lengthBeats);
+    PlayerController::regenerateChordFollowers(edit, spanStart, spanEnd, {}, false);
 
     // refreshList() writes its own count line, so the result text comes after it.
     refreshList();
@@ -188,8 +201,14 @@ bool ChordEditorWindow::updateSelectedChord(const juce::String& name, double sta
         return false;
     }
 
+    if (!chord.equalsIgnoreCase("N.C.") && !chord.equalsIgnoreCase("NC")
+        && !ComposeEngine::parseChordSymbol(chord).has_value()) {
+        status.setText("Unrecognized chord symbol: " + chord, juce::dontSendNotification);
+        return false;
+    }
+
     auto& edit = session.getEdit();
-    const auto& info = chords[static_cast<std::size_t>(row)];
+    const auto info = chords[static_cast<std::size_t>(row)];
 
     // setChord opens the "Edit Chord" undo transaction; the move below joins it.
     if (! ChordController::setChord(edit, info.clipId, chord, lengthBeats)) {
@@ -204,6 +223,11 @@ bool ChordEditorWindow::updateSelectedChord(const juce::String& name, double sta
             chordClip->setStart(edit.tempoSequence.toTime(te::BeatPosition::fromBeats(newStart)),
                                 false, true);
     }
+
+    const double appliedLength = lengthBeats > 0.0 ? lengthBeats : info.lengthBeats;
+    const double unionStart = juce::jmin(info.startBeat, newStart);
+    const double unionEnd = juce::jmax(info.startBeat + info.lengthBeats, newStart + appliedLength);
+    PlayerController::regenerateChordFollowers(edit, unionStart, unionEnd, {}, false);
 
     // refreshList() writes its own count line, so the result text comes after it.
     refreshList();
@@ -220,10 +244,12 @@ bool ChordEditorWindow::removeChordAt(int index)
     if (index < 0 || index >= static_cast<int>(chords.size()))
         return false;
 
-    const auto id = chords[static_cast<std::size_t>(index)].clipId;
-    const bool removed = ChordController::removeChord(session.getEdit(), id);
+    const auto info = chords[static_cast<std::size_t>(index)];
+    auto& edit = session.getEdit();
+    const bool removed = ChordController::removeChord(edit, info.clipId);
 
     if (removed) {
+        PlayerController::regenerateChordFollowers(edit, info.startBeat, info.startBeat + info.lengthBeats, {}, false);
         refreshList();
         status.setText("Chord removed.", juce::dontSendNotification);
 
@@ -270,7 +296,7 @@ void ChordEditorWindow::paintListBoxItem(int row, juce::Graphics& g, int width, 
     const auto& theme = laf.theme();
 
     if (rowIsSelected)
-        g.fillAll(NormaLookAndFeel::colour(theme.surface_sunken));
+        g.fillAll(NormaLookAndFeel::colour(theme.state_selected));
 
     auto area = juce::Rectangle<int>(0, 0, width, height)
                     .reduced(px(norma::core::space::s8), 0);
@@ -280,10 +306,15 @@ void ChordEditorWindow::paintListBoxItem(int row, juce::Graphics& g, int width, 
     g.drawText(chord.name, area.removeFromLeft(px(norma::core::space::s48 * 1.5f)),
                juce::Justification::centredLeft, true);
 
+    const auto barBeat = session.getEdit().tempoSequence.toBarsAndBeats(
+        session.getEdit().tempoSequence.toTime(te::BeatPosition::fromBeats(chord.startBeat)));
+    const int barNum = barBeat.bars + 1;
+    const double beatNum = barBeat.beats.inBeats() + 1.0;
+
     g.setFont(laf.makeFont(norma::core::text::meta));
     g.setColour(NormaLookAndFeel::colour(theme.text_secondary));
-    g.drawText("Beat " + juce::String(chord.startBeat, 0) + "  ·  "
-                   + juce::String(chord.lengthBeats, 0) + " beats",
+    g.drawText("Bar " + juce::String(barNum) + ":" + juce::String(beatNum, 1) + "  ·  "
+                   + juce::String(chord.lengthBeats, 1) + " beats",
                area, juce::Justification::centredRight, true);
 }
 

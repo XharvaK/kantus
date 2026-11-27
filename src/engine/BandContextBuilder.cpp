@@ -1,9 +1,11 @@
 #include "engine/BandContextBuilder.h"
 
 #include "engine/ChordController.h"
+#include "engine/ChordDetector.h"
 #include "engine/ComposeEngine.h"
 #include "engine/DrumMachineKitController.h"
 #include "engine/DrumMap.h"
+#include "engine/FlexController.h"
 #include "engine/MarkerController.h"
 
 #include <algorithm>
@@ -173,6 +175,121 @@ std::vector<FillSpan> drummerFillSpans (const te::Edit& edit, te::EditItemID tra
     return merged;
 }
 
+bool clipLooksLikeDrums (const te::MidiClip& midi, bool drummerClip)
+{
+    if (drummerClip)
+        return true;
+
+    if (auto* track = const_cast<te::Track*> (midi.getTrack()))
+        if (DrumMachineKitController::findKitForTrack (*track) != nullptr)
+            return true;
+
+    int drumKeys = 0, total = 0;
+    double lenSum = 0.0;
+
+    for (auto* note : midi.getSequence().getNotes())
+    {
+        if (note == nullptr || note->isMute())
+            continue;
+
+        ++total;
+        const int p = note->getNoteNumber();
+        lenSum += note->getLengthBeats().inBeats();
+
+        if (p >= 35 && p <= 59)
+            ++drumKeys;
+    }
+
+    if (total == 0)
+        return false;
+
+    const bool ch10 = midi.getMidiChannel().getChannelNumber() == 10;
+    const bool shortPercussive = (lenSum / static_cast<double> (total)) <= 0.55;
+    return drumKeys * 4 >= total * 3 && (ch10 || shortPercussive);
+}
+
+struct UnrolledMidiNote
+{
+    int pitch = 60;
+    double absBeat = 0.0;
+    double lengthBeats = 0.25;
+    int velocity = 90;
+};
+
+std::vector<UnrolledMidiNote> unrollMidiClipNotes (const te::MidiClip& midi,
+                                                   double startBeat,
+                                                   double endBeat)
+{
+    std::vector<UnrolledMidiNote> notes;
+    const double cStart = clipStartBeat (midi);
+    const double cEnd = clipEndBeat (midi);
+    const double winStart = juce::jmax (startBeat, cStart);
+    const double winEnd = juce::jmin (endBeat, cEnd);
+
+    if (winEnd <= winStart + 1.0e-6)
+        return notes;
+
+    const auto& rawNotes = midi.getSequence().getNotes();
+
+    if (midi.isLooping())
+    {
+        const double clipLenB = juce::jmax (1.0e-4, midi.getLengthInBeats().inBeats());
+        const double loopLenB = juce::jmax (0.0625, midi.getLoopLengthBeats().inBeats());
+        const double loopStartB = midi.getLoopStartBeats().inBeats();
+        int iterations = 0;
+
+        for (double repOffset = 0.0; repOffset < clipLenB && iterations < 512; repOffset += loopLenB, ++iterations)
+        {
+            const double repAbsStart = cStart + repOffset;
+            const double repAbsEnd = juce::jmin (cEnd, repAbsStart + loopLenB);
+
+            if (repAbsEnd <= winStart + 1.0e-6 || repAbsStart >= winEnd - 1.0e-6)
+                continue;
+
+            for (auto* note : rawNotes)
+            {
+                if (note == nullptr || note->isMute())
+                    continue;
+
+                const double relStart = note->getStartBeat().inBeats() - loopStartB;
+
+                if (relStart < -1.0e-6 || relStart >= loopLenB - 1.0e-6)
+                    continue;
+
+                const double absBeat = repAbsStart + relStart;
+
+                if (absBeat < winStart - 1.0e-6 || absBeat >= winEnd - 1.0e-6)
+                    continue;
+
+                const double availLen = juce::jmax (0.05, juce::jmin (loopLenB - relStart, winEnd - absBeat));
+                const double lenB = juce::jmin (availLen, juce::jmax (0.05, note->getLengthBeats().inBeats()));
+                notes.push_back ({ note->getNoteNumber(), absBeat, lenB, juce::jlimit (1, 127, note->getVelocity()) });
+            }
+        }
+
+        return notes;
+    }
+
+    const double contentStart = midi.getContentStartBeat().inBeats();
+
+    for (auto* note : rawNotes)
+    {
+        if (note == nullptr || note->isMute())
+            continue;
+
+        const double absBeat = contentStart + note->getStartBeat().inBeats();
+
+        if (absBeat < winStart - 1.0e-6 || absBeat >= winEnd - 1.0e-6)
+            continue;
+
+        const double lenB = juce::jmin (juce::jmax (0.05, winEnd - absBeat),
+                                        juce::jmax (0.05, note->getLengthBeats().inBeats()));
+        notes.push_back ({ note->getNoteNumber(), absBeat, lenB, juce::jlimit (1, 127, note->getVelocity()) });
+    }
+
+    return notes;
+}
+
 } // namespace
 
 const juce::Identifier& BandContextBuilder::bandBrainNode() { return kBandBrain; }
@@ -230,103 +347,247 @@ std::vector<RhythmOnset> BandContextBuilder::rhythmFromTrack (const te::Edit& ed
                                                               const te::MidiClip* exclude)
 {
     std::vector<RhythmOnset> result;
-    auto* track = dynamic_cast<te::ClipTrack*> (te::findTrackForID (edit, trackId));
+    auto* rawTrack = te::findTrackForID (edit, trackId);
+
+    if (rawTrack != nullptr)
+        if (auto* conductor = DrumMachineKitController::resolveDrummerTarget (*rawTrack))
+            rawTrack = conductor;
+
+    auto* track = dynamic_cast<te::ClipTrack*> (rawTrack);
 
     if (track == nullptr)
         return result;
 
     const double bpm = juce::jmax (20.0, frame.pocket.bpm);
+    const double clusterWindowBeats = players::msToBeats (25.0, bpm);
 
     for (auto* clip : track->getClips())
     {
-        auto* midi = dynamic_cast<te::MidiClip*> (clip);
-
-        if (midi == nullptr || midi == exclude)
+        if (clip == nullptr || clip->isMuted())
             continue;
 
-        const double cStart = clipStartBeat (*midi);
-        const double cEnd = clipEndBeat (*midi);
+        const double cStart = clipStartBeat (*clip);
+        const double cEnd = clipEndBeat (*clip);
 
         if (cEnd <= startBeat || cStart >= endBeat)
             continue;
 
-        const auto player = playerNodeOf (*midi);
-        const bool drummerClip = player.getProperty ("type").toString() == "drummer";
-        // A Drummer on a drum machine kit wrote the kit's pad notes, so read its hits with the kit's map.
-        const auto* kit = drummerClip && midi->getTrack() != nullptr
-                              ? DrumMachineKitController::findKitForTrack (*midi->getTrack())
-                              : nullptr;
-        const auto map = kit != nullptr ? DrumMachineKitController::buildKitDrumMap (*kit)
-                                        : DrumMap::byId (player.getProperty ("drumMap", "gm").toString());
-        const double contentStart = midi->getContentStartBeat().inBeats();
-
-        // A plain MIDI clip counts as drums when most notes sit on GM drum keys on channel 10.
-        bool looksLikeDrums = drummerClip;
-
-        if (! looksLikeDrums)
+        if (auto* midi = dynamic_cast<te::MidiClip*> (clip))
         {
-            int drumKeys = 0, total = 0;
-
-            for (auto* note : midi->getSequence().getNotes())
-            {
-                ++total;
-                const int p = note->getNoteNumber();
-
-                if (p >= 35 && p <= 59)
-                    ++drumKeys;
-            }
-
-            looksLikeDrums = total > 0 && midi->getMidiChannel().getChannelNumber() == 10
-                             && drumKeys * 4 >= total * 3;
-        }
-
-        for (auto* note : midi->getSequence().getNotes())
-        {
-            const double absolute = contentStart + note->getStartBeat().inBeats();
-
-            if (absolute < juce::jmax (startBeat, cStart) - 1.0e-6 || absolute >= juce::jmin (endBeat, cEnd) - 1.0e-6)
+            if (midi == exclude)
                 continue;
 
-            RhythmOnset onset;
-            onset.beat = absolute - startBeat;
-            onset.gridBeat = std::round (straightenSwing (onset.beat, frame) * 4.0) / 4.0;
-            onset.offsetMs = players::beatsToMs (onset.beat - frame.swungBeat (onset.gridBeat), bpm);
-            onset.velocity = note->getVelocity();
+            const auto player = playerNodeOf (*midi);
+            const bool drummerClip = player.getProperty ("type").toString() == "drummer";
+            const auto* kit = drummerClip && midi->getTrack() != nullptr
+                                  ? DrumMachineKitController::findKitForTrack (*midi->getTrack())
+                                  : nullptr;
+            const auto map = kit != nullptr ? DrumMachineKitController::buildKitDrumMap (*kit)
+                                            : DrumMap::byId (player.getProperty ("drumMap", "gm").toString());
 
-            const int pitch = note->getNoteNumber();
-            const float strength = juce::jlimit (0.25f, 1.0f, static_cast<float> (onset.velocity) / 110.0f);
+            const bool looksLikeDrums = clipLooksLikeDrums (*midi, drummerClip);
+            auto notes = unrollMidiClipNotes (*midi, startBeat, endBeat);
 
             if (looksLikeDrums)
             {
-                switch (map.pieceFor (pitch))
+                for (const auto& note : notes)
                 {
-                    case DrumPiece::kick:       onset.kick = juce::jmax (0.55f, strength); break;
-                    case DrumPiece::snare:
-                    case DrumPiece::snareGhost:
-                    case DrumPiece::sideStick:
-                    case DrumPiece::clap:
-                    case DrumPiece::rim:        onset.snare = onset.velocity < 50 ? 0.3f : juce::jmax (0.6f, strength); break;
-                    case DrumPiece::hatClosed:
-                    case DrumPiece::hatPedal:
-                    case DrumPiece::hatOpen:
-                    case DrumPiece::ride:
-                    case DrumPiece::rideBell:   onset.hat = strength; break;
-                    case DrumPiece::crash:
-                    case DrumPiece::china:      onset.cymbal = strength; break;
-                    default:
-                        if (pitch == 40) onset.snare = juce::jmax (0.6f, strength);
-                        else onset.hat = 0.3f * strength;
-                        break;
+                    RhythmOnset onset;
+                    onset.beat = note.absBeat - startBeat;
+                    onset.gridBeat = std::round (straightenSwing (onset.beat, frame) * 4.0) / 4.0;
+                    onset.offsetMs = players::beatsToMs (onset.beat - frame.swungBeat (onset.gridBeat), bpm);
+                    onset.velocity = note.velocity;
+
+                    const int pitch = note.pitch;
+                    const float strength = juce::jlimit (0.25f, 1.0f, static_cast<float> (onset.velocity) / 110.0f);
+
+                    switch (map.pieceFor (pitch))
+                    {
+                        case DrumPiece::kick:       onset.kick = juce::jmax (0.55f, strength); break;
+                        case DrumPiece::snare:
+                        case DrumPiece::snareGhost:
+                        case DrumPiece::sideStick:
+                        case DrumPiece::clap:
+                        case DrumPiece::rim:        onset.snare = onset.velocity < 50 ? 0.3f : juce::jmax (0.6f, strength); break;
+                        case DrumPiece::hatClosed:
+                        case DrumPiece::hatPedal:
+                        case DrumPiece::hatOpen:
+                        case DrumPiece::ride:
+                        case DrumPiece::rideBell:   onset.hat = strength; break;
+                        case DrumPiece::crash:
+                        case DrumPiece::china:      onset.cymbal = strength; break;
+                        default:
+                            if (pitch == 40) onset.snare = juce::jmax (0.6f, strength);
+                            else onset.hat = 0.3f * strength;
+                            break;
+                    }
+
+                    result.push_back (onset);
                 }
             }
-            else
+            else if (! notes.empty())
             {
-                // A melodic track: low notes act like kicks, the rest as light pulse.
-                if (pitch < 48) onset.kick = 0.6f * strength;
-                else onset.hat = 0.3f * strength;
-            }
+                std::sort (notes.begin(), notes.end(), [] (const UnrolledMidiNote& a, const UnrolledMidiNote& b)
+                {
+                    if (a.absBeat != b.absBeat)
+                        return a.absBeat < b.absBeat;
+                    return a.pitch < b.pitch;
+                });
 
-            result.push_back (onset);
+                std::vector<int> vels;
+                vels.reserve (notes.size());
+                for (const auto& n : notes)
+                    vels.push_back (n.velocity);
+                std::sort (vels.begin(), vels.end());
+                const int medianVel = vels[vels.size() / 2];
+
+                struct MelodicCluster
+                {
+                    double beat = 0.0;
+                    double maxLen = 0.0;
+                    int count = 0;
+                    int lowPitch = 127;
+                    int highPitch = 0;
+                    int maxVel = 1;
+                };
+
+                std::vector<MelodicCluster> clusters;
+                for (const auto& n : notes)
+                {
+                    if (! clusters.empty() && std::abs (n.absBeat - clusters.back().beat) <= clusterWindowBeats)
+                    {
+                        auto& cur = clusters.back();
+                        cur.maxLen = juce::jmax (cur.maxLen, n.lengthBeats);
+                        ++cur.count;
+                        cur.lowPitch = juce::jmin (cur.lowPitch, n.pitch);
+                        cur.highPitch = juce::jmax (cur.highPitch, n.pitch);
+                        cur.maxVel = juce::jmax (cur.maxVel, n.velocity);
+                    }
+                    else
+                    {
+                        clusters.push_back ({ n.absBeat, n.lengthBeats, 1, n.pitch, n.pitch, n.velocity });
+                    }
+                }
+
+                const double bpb = juce::jmax (1.0, frame.beatsPerBar());
+
+                for (std::size_t ci = 0; ci < clusters.size(); ++ci)
+                {
+                    const auto& c = clusters[ci];
+                    const double regBeat = c.beat - startBeat;
+                    const double grid = std::round (straightenSwing (regBeat, frame) * 4.0) / 4.0;
+                    const double nextGap = (ci + 1 < clusters.size())
+                                               ? (clusters[ci + 1].beat - c.beat)
+                                               : (endBeat - c.beat);
+                    const double beatInBar = std::fmod (juce::jmax (0.0, grid), bpb);
+                    const double frac = beatInBar - std::floor (beatInBar + 1.0e-6);
+                    const bool isDownbeat = beatInBar < 0.06 || std::abs (beatInBar - 2.0) < 0.06;
+                    const bool isSyncopatedPush = frac > 0.2 && nextGap >= 0.45;
+                    const bool isSustained = c.maxLen >= 0.70 || nextGap >= 0.48;
+                    const bool isChordHit = c.count >= 2;
+                    const bool isLowBass = c.lowPitch < 48;
+                    const bool isDynamicPeak = c.maxVel >= medianVel + 8;
+
+                    RhythmOnset onset;
+                    onset.beat = regBeat;
+                    onset.gridBeat = grid;
+                    onset.offsetMs = players::beatsToMs (onset.beat - frame.swungBeat (onset.gridBeat), bpm);
+                    onset.velocity = c.maxVel;
+
+                    const float velNorm = juce::jlimit (0.4f, 1.0f, static_cast<float> (c.maxVel) / 105.0f);
+
+                    if (isChordHit || isLowBass || isDownbeat || isSyncopatedPush || isSustained)
+                    {
+                        const float salience = isDownbeat ? 0.92f
+                                             : (isChordHit || isSyncopatedPush ? 0.84f
+                                                                               : (isSustained ? 0.74f : 0.64f));
+                        onset.kick = juce::jlimit (0.55f, 1.0f, salience * velNorm);
+                    }
+                    else
+                    {
+                        onset.hat = juce::jlimit (0.3f, 0.7f, 0.55f * velNorm);
+                    }
+
+                    const bool isBackbeatZone = std::abs (beatInBar - 1.0) < 0.1 || std::abs (beatInBar - 3.0) < 0.1;
+                    if (isBackbeatZone && (isChordHit || isDynamicPeak))
+                        onset.snare = juce::jlimit (0.5f, 0.9f, 0.75f * velNorm);
+                    else if (isDynamicPeak && (isSyncopatedPush || beatInBar < 0.06))
+                        onset.cymbal = juce::jlimit (0.5f, 0.85f, 0.72f * velNorm);
+
+                    result.push_back (onset);
+                }
+            }
+        }
+        else if (auto* wave = dynamic_cast<te::WaveAudioClip*> (clip))
+        {
+            const auto transients = FlexController::detectTransients (*wave);
+            if (transients.empty())
+                continue;
+
+            const double cStartSec = wave->getPosition().getStart().inSeconds();
+            const double cEndSec = wave->getPosition().getEnd().inSeconds();
+            const double clipLenSec = juce::jmax (1.0e-4, cEndSec - cStartSec);
+            const double offsetSec = wave->getPosition().getOffset().inSeconds();
+            const double speed = juce::jmax (0.01, wave->getSpeedRatio());
+            const auto loopRange = wave->getLoopRange();
+            const bool looping = wave->isLooping() && loopRange.getLength().inSeconds() > 1.0e-3;
+            const double loopStartSec = looping ? loopRange.getStart().inSeconds() : offsetSec;
+            const double loopLenSec = looping ? loopRange.getLength().inSeconds() : clipLenSec;
+            const double winStartBeat = juce::jmax (startBeat, cStart);
+            const double winEndBeat = juce::jmin (endBeat, cEnd);
+            const double bpb = juce::jmax (1.0, frame.beatsPerBar());
+
+            int iterations = 0;
+            for (double repSec = 0.0; repSec < clipLenSec && iterations < 512; repSec += loopLenSec, ++iterations)
+            {
+                for (const auto& t : transients)
+                {
+                    const double clipRelSec = (t.seconds / speed) - loopStartSec;
+
+                    if (looping)
+                    {
+                        if (clipRelSec < -1.0e-6 || clipRelSec >= loopLenSec - 1.0e-6)
+                            continue;
+                    }
+                    else
+                    {
+                        if (clipRelSec < -1.0e-6 || clipRelSec >= clipLenSec - 1.0e-6)
+                            continue;
+                    }
+
+                    const double absSec = cStartSec + repSec + clipRelSec;
+                    if (absSec < cStartSec - 1.0e-6 || absSec >= cEndSec - 1.0e-6)
+                        continue;
+
+                    const double absBeat = edit.tempoSequence.toBeats (te::TimePosition::fromSeconds (absSec)).inBeats();
+                    if (absBeat < winStartBeat - 1.0e-6 || absBeat >= winEndBeat - 1.0e-6)
+                        continue;
+
+                    const double regBeat = absBeat - startBeat;
+                    const double grid = std::round (straightenSwing (regBeat, frame) * 4.0) / 4.0;
+                    const double beatInBar = std::fmod (juce::jmax (0.0, grid), bpb);
+                    const float str = juce::jlimit (0.25f, 1.0f, static_cast<float> (t.strength));
+
+                    RhythmOnset onset;
+                    onset.beat = regBeat;
+                    onset.gridBeat = grid;
+                    onset.offsetMs = players::beatsToMs (onset.beat - frame.swungBeat (onset.gridBeat), bpm);
+                    onset.velocity = juce::jlimit (35, 127, static_cast<int> (std::lround (45.0f + 78.0f * str)));
+
+                    if (str >= 0.45f)
+                        onset.kick = juce::jlimit (0.55f, 1.0f, str);
+                    else
+                        onset.hat = str;
+
+                    if (str >= 0.6f && (std::abs (beatInBar - 1.0) < 0.15 || std::abs (beatInBar - 3.0) < 0.15))
+                        onset.snare = str;
+
+                    result.push_back (onset);
+                }
+
+                if (! looping)
+                    break;
+            }
         }
     }
 
@@ -350,7 +611,7 @@ BandContext BandContextBuilder::build (const te::Edit& edit, double regionStartB
     context.pocket.beatsPerBar = juce::jmax (1, static_cast<int> (sig.numerator.get()));
     context.pocket.beatUnit = 4.0 / juce::jmax (1, static_cast<int> (sig.denominator.get()));
     context.pocket.bpm = edit.tempoSequence.getTempoAt (startPos).getBpm();
-    context.regionStartBar = static_cast<int> (std::floor (start / context.beatsPerBar() + 1.0e-6));
+    context.regionStartBar = edit.tempoSequence.toBarsAndBeats (edit.tempoSequence.toTime (startPos)).bars;
 
     // R20 BA8 and K10: the meter grouping every player reads. The two named variants of an
     // asymmetric meter alternate with the absolute bar parity, so a region that starts on an
@@ -428,6 +689,70 @@ BandContext BandContextBuilder::build (const te::Edit& edit, double regionStartB
                     context.nextChord = spanFromSymbol (info.name, end - start, ce - start);
                     context.hasNextChord = true;
                     break;
+                }
+            }
+
+            // If the global Chord Track is empty in this region and we follow a melodic MIDI track,
+            // auto-detect chords from the followed MIDI notes so Bass/Keys/Synth track its harmony.
+            if (context.chords.empty() && options.followTrackId.isValid())
+            {
+                auto* followRaw = te::findTrackForID (edit, options.followTrackId);
+                if (auto* followTrack = dynamic_cast<te::ClipTrack*> (followRaw))
+                {
+                    std::vector<ChordDetectorNote> detectorNotes;
+                    bool isDrumTrack = DrumMachineKitController::findKitForTrack (*followTrack) != nullptr;
+                    const double extendedEnd = end + juce::jmax (4.0, context.beatsPerBar());
+
+                    for (auto* clip : followTrack->getClips())
+                    {
+                        if (clip == nullptr || clip->isMuted())
+                            continue;
+
+                        auto* midi = dynamic_cast<te::MidiClip*> (clip);
+                        if (midi == nullptr || midi == options.self)
+                            continue;
+
+                        const auto node = playerNodeOf (*midi);
+                        if (node.getProperty ("type").toString() == "drummer" || clipLooksLikeDrums (*midi, false))
+                        {
+                            isDrumTrack = true;
+                            continue;
+                        }
+
+                        for (const auto& n : unrollMidiClipNotes (*midi, start, extendedEnd))
+                            detectorNotes.push_back ({ n.absBeat - start, n.lengthBeats, n.pitch,
+                                                       static_cast<float> (n.velocity) / 127.0f });
+                    }
+
+                    if (! isDrumTrack && detectorNotes.size() >= 2)
+                    {
+                        ChordDetectorOptions chordOpts;
+                        chordOpts.beatsPerBar = context.beatsPerBar();
+                        chordOpts.grid = ChordSegmentGrid::halfBar;
+                        const auto detected = mergeAdjacentChords (
+                            MidiChordDetector::detect (detectorNotes, extendedEnd - start, chordOpts));
+
+                        for (const auto& d : detected)
+                        {
+                            if (d.endBeat <= 1.0e-6)
+                                continue;
+
+                            if (d.startBeat < context.regionLengthBeats - 1.0e-6)
+                            {
+                                context.chords.push_back (spanFromSymbol (
+                                    d.name,
+                                    juce::jmax (0.0, d.startBeat),
+                                    juce::jmin (context.regionLengthBeats, d.endBeat)));
+                            }
+                            else if (! context.hasNextChord && d.startBeat <= context.regionLengthBeats + 1.0e-6)
+                            {
+                                context.nextChord = spanFromSymbol (d.name, context.regionLengthBeats, d.endBeat);
+                                context.hasNextChord = true;
+                            }
+                        }
+
+                        context.chordsFromFollowTrack = ! context.chords.empty();
+                    }
                 }
             }
         }
@@ -542,13 +867,33 @@ BandContext BandContextBuilder::build (const te::Edit& edit, double regionStartB
 
         context.followRhythm = rhythmFromTrack (edit, options.followTrackId, start, end, context, options.self);
 
-        bool anyMidi = false;
-        if (auto* track = dynamic_cast<te::ClipTrack*> (te::findTrackForID (edit, options.followTrackId)))
-            for (auto* clip : track->getClips())
-                if (dynamic_cast<te::MidiClip*> (clip) != nullptr)
-                    anyMidi = true;
+        bool anyOverlappingSource = false;
+        if (auto* rawFollow = te::findTrackForID (edit, options.followTrackId))
+        {
+            if (auto* conductor = DrumMachineKitController::resolveDrummerTarget (*rawFollow))
+                rawFollow = conductor;
 
-        context.audioFollowUnavailable = ! anyMidi;
+            if (auto* track = dynamic_cast<te::ClipTrack*> (rawFollow))
+            {
+                for (auto* clip : track->getClips())
+                {
+                    if (clip == nullptr || clip->isMuted() || clip == options.self)
+                        continue;
+
+                    if (clipEndBeat (*clip) <= start || clipStartBeat (*clip) >= end)
+                        continue;
+
+                    if (dynamic_cast<te::MidiClip*> (clip) != nullptr
+                        || dynamic_cast<te::WaveAudioClip*> (clip) != nullptr)
+                    {
+                        anyOverlappingSource = true;
+                        break;
+                    }
+                }
+            }
+        }
+
+        context.audioFollowUnavailable = ! anyOverlappingSource;
     }
 
     // R20 S4: resolve the shared band decisions once, from the same seed and the same

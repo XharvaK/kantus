@@ -1738,6 +1738,9 @@ public:
 
         for (const auto* hit : live)
         {
+            if (hit->beat >= context.regionLengthBeats - 0.01)
+                continue;
+
             DrumNote note;
             note.pitch = pitchForPiece (hit->piece);
             note.startBeats = hit->beat;
@@ -1745,7 +1748,8 @@ public:
             note.channel = kDrumChannel;
             note.muted = false;
             note.articulation = articulationOf (*hit);
-            note.lengthBeats = lengthOf (*hit, note.articulation, hatBeats);
+            const double maxAvail = juce::jmax (0.01, context.regionLengthBeats - hit->beat);
+            note.lengthBeats = juce::jmin (maxAvail, lengthOf (*hit, note.articulation, hatBeats));
             notes.push_back (note);
 
             if (hit->piece == GroovePiece::hatClosed || hit->piece == GroovePiece::hatOpen)

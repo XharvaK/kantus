@@ -829,7 +829,7 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
             { "drummer", "trap", 203, "5c0ac7736938a795" },
             // M4: hatWithSnare multiplies snare timing residual by style.humanizeScale.
             { "drummer", "boombap", 204, "d08b10ac71616acb" },
-            { "drummer", "ukgarage", 205, "46b455eb5132fe16" },
+            { "drummer", "ukgarage", 205, "12cb2a4d888ba6bf" },
             { "drummer", "drumandbass", 206, "6694338593a0aee0" },
             { "bass", "rockFinger", 103, "7cfc2a518ff1b6c1" },
             { "bass", "motownSoul", 104, "28099aeeff95a002" },

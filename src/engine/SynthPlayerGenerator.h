@@ -38,6 +38,7 @@ struct SynthPlayerRequest
     int lfoController = 74;
     double lfoVelocity = -1.0;
     double lfoLength = -1.0;
+    double complexity = 0.5;
     double intensity = 0.5;
     double humanize = 0.3;
     juce::uint32 seed = 1;

@@ -2124,7 +2124,8 @@ void Engine::emitNotes (std::vector<Hit> hits, double beat, double length, const
                 if (prev.isNote() && prev.pitch == hit.pitch && prev.articulation == "chord"
                     && prev.endBeats() >= beat - 0.02)
                 {
-                    const double newEnd = outBeat + juce::jmax (length, players::msToBeats (30.0, bpm));
+                    const double maxNewEnd = juce::jmax (outBeat, regionLen);
+                    const double newEnd = juce::jmin (maxNewEnd, outBeat + juce::jmax (length, players::msToBeats (30.0, bpm)));
                     prev.lengthBeats = juce::jmax (prev.endBeats(), newEnd) - prev.startBeats;
                     tied = true;
                     break;
@@ -3536,6 +3537,25 @@ std::vector<PlayerEvent> KeysGenerator::generate (const KeysRequest& requestIn, 
     auto result = std::move (engine.events);
     result.insert (result.end(), lfoEvents.begin(), lfoEvents.end());
     clipEventsToGroupBoundaries (result, context);
+
+    const double regionLen = context.regionLengthBeats;
+    result.erase (std::remove_if (result.begin(), result.end(),
+                                  [regionLen] (PlayerEvent& e)
+                                  {
+                                      if (e.isNote())
+                                      {
+                                          if (e.startBeats >= regionLen - 0.01)
+                                              return true;
+                                          e.lengthBeats = juce::jmin (juce::jmax (0.01, e.lengthBeats),
+                                                                      juce::jmax (0.01, regionLen - e.startBeats));
+                                      }
+                                      else if (e.startBeats > regionLen - 0.005)
+                                      {
+                                          e.startBeats = juce::jmax (0.0, regionLen - 0.005);
+                                      }
+                                      return false;
+                                  }),
+                  result.end());
 
     std::stable_sort (result.begin(), result.end(), [] (const PlayerEvent& a, const PlayerEvent& b)
     {

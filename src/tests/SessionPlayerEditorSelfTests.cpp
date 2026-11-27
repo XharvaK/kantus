@@ -652,7 +652,7 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
 
             ok = drummerControls && drummerStored && bassControls && bassStored && keysControls && keysStored
                  && synthControls && synthStored
-                 && drummerCount == 15 && bassCount == 21 && keysCount == 21 && synthCount == 20;
+                 && drummerCount == 15 && bassCount == 21 && keysCount == 21 && synthCount == 21;
             detail = "d " + juce::String(drummerCount) + " b " + juce::String(bassCount)
                      + " k " + juce::String(keysCount) + " s " + juce::String(synthCount)
                      + " dOk " + juce::String(drummerControls && drummerStored ? 1 : 0)

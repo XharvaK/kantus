@@ -304,6 +304,7 @@ SynthPlayerRequest SynthPlayerGenerator::normalised (const SynthPlayerRequest& r
     r.octaveVariation = clamp01 (r.octaveVariation);
     r.melodyVariation = clamp01 (r.melodyVariation);
     r.slideTime = juce::jlimit (0.0, 1.0, r.slideTime);
+    r.complexity = clamp01 (r.complexity);
     r.intensity = clamp01 (r.intensity);
     r.humanize = clamp01 (r.humanize);
     r.channel = clampInt (r.channel, 1, 16);
@@ -406,6 +407,7 @@ juce::var SynthPlayerGenerator::requestToVar (const SynthPlayerRequest& request)
     o->setProperty ("lfoController", r.lfoController);
     o->setProperty ("lfoVelocity", r.lfoVelocity);
     o->setProperty ("lfoLength", r.lfoLength);
+    o->setProperty ("complexity", r.complexity);
     o->setProperty ("intensity", r.intensity);
     o->setProperty ("humanize", r.humanize);
     o->setProperty ("seed", static_cast<juce::int64> (r.seed));
@@ -441,6 +443,7 @@ SynthPlayerRequest SynthPlayerGenerator::requestFromVar (const juce::var& value)
     r.lfoController = readInt (value, "lfoController", d.lfoController);
     r.lfoVelocity = readDouble (value, "lfoVelocity", d.lfoVelocity);
     r.lfoLength = readDouble (value, "lfoLength", d.lfoLength);
+    r.complexity = readDouble (value, "complexity", d.complexity);
     r.intensity = readDouble (value, "intensity", d.intensity);
     r.humanize = readDouble (value, "humanize", d.humanize);
     r.seed = static_cast<juce::uint32> (readInt64 (value, "seed", static_cast<juce::int64> (d.seed)));
@@ -731,7 +734,12 @@ struct SynthEngine
         if (request.legato)
             length = stepBeats * stepSpan;
 
-        length = juce::jmin (juce::jmax (0.03, length), context.regionLengthBeats - start);
+        const double regionLen = context.regionLengthBeats;
+        const double maxNoteEnd = juce::jmax (0.0, regionLen - start);
+        if (maxNoteEnd <= 0.01)
+            return;
+
+        length = juce::jmin (juce::jmax (0.01, length), maxNoteEnd);
 
         const int velocity = velocityFor (bar, step, absStep);
         juce::String articulation = style.id;
@@ -742,11 +750,25 @@ struct SynthEngine
 
         for (int pitch : pitches)
         {
-            if (request.slideTime > 0.0 && previousPitch > 0 && pitches.size() == 1)
+            if (request.slideTime > 0.0 && previousPitch > 0 && pitches.size() == 1 && previousPitch != pitch)
             {
                 const int delta = juce::jlimit (-2, 2, previousPitch - pitch);
-                addPitchBend (start, 8192 + delta * 4096);
-                addPitchBend (start + request.slideTime, 8192);
+                const double slideEnd = juce::jmin (start + request.slideTime,
+                                                    juce::jmin (start + length, juce::jmax (start, regionLen - 0.005)));
+                if (slideEnd > start + 1.0e-4)
+                {
+                    constexpr int kRampSteps = 6;
+                    const int startBend = 8192 + delta * 4096;
+                    addPitchBend (start, startBend);
+                    for (int s = 1; s < kRampSteps; ++s)
+                    {
+                        const double frac = static_cast<double> (s) / static_cast<double> (kRampSteps);
+                        const double at = start + (slideEnd - start) * frac;
+                        const int val = startBend + static_cast<int> (std::lround ((8192 - startBend) * frac));
+                        addPitchBend (at, val);
+                    }
+                    addPitchBend (slideEnd, 8192);
+                }
             }
 
             PlayerEvent event;
@@ -802,7 +824,10 @@ struct SynthEngine
 
             const auto& chord = context.chordAt (landing + 0.01);
             const auto pitches = padVoicingOf (chord, style.baseNote);
-            const double length = juce::jmin (0.4, context.regionLengthBeats - pushBeat);
+            const double maxAvail = juce::jmax (0.0, context.regionLengthBeats - pushBeat);
+            if (maxAvail < 0.01)
+                continue;
+            const double length = juce::jmin (0.4, maxAvail);
 
             for (int pitch : pitches)
             {
@@ -810,7 +835,7 @@ struct SynthEngine
                 event.kind = PlayerEvent::Kind::note;
                 event.pitch = juce::jlimit (0, 127, pitch);
                 event.startBeats = pushBeat;
-                event.lengthBeats = juce::jmax (0.03, length);
+                event.lengthBeats = juce::jmin (maxAvail, juce::jmax (0.01, length));
                 event.velocity = juce::jlimit (1, 127, velocityFor (bar, 0, 0) + 4);
                 event.value = 0;
                 event.channel = request.channel;
@@ -826,6 +851,9 @@ struct SynthEngine
 
         for (double beat : landingBeatsInBar (bar))
         {
+            const double maxAvail = juce::jmax (0.0, context.regionLengthBeats - beat);
+            if (maxAvail < 0.01)
+                continue;
             const auto& chord = context.chordAt (beat + 0.01);
             const auto pitches = padVoicingOf (chord, style.baseNote);
 
@@ -835,7 +863,7 @@ struct SynthEngine
                 event.kind = PlayerEvent::Kind::note;
                 event.pitch = juce::jlimit (0, 127, pitch);
                 event.startBeats = beat;
-                event.lengthBeats = juce::jmax (0.03, juce::jmin (0.9, context.regionLengthBeats - beat));
+                event.lengthBeats = juce::jmin (maxAvail, juce::jmax (0.01, juce::jmin (0.9, maxAvail)));
                 event.velocity = juce::jlimit (1, 127, velocityFor (bar, 0, 0) + 10);
                 event.value = 0;
                 event.channel = request.channel;
@@ -916,6 +944,15 @@ struct SynthEngine
 
             if (beatInFillSpan (beat))
                 continue;
+
+            // complexity 0..1 thins non-downbeat subdivisions gracefully on sparser settings
+            if (request.complexity < 0.48 && step > 0 && (step % juce::jmax (1, request.rate) != 0))
+            {
+                const double keepChance = juce::jlimit (0.15, 1.0, request.complexity / 0.48);
+                if (players::unit (request.seed, static_cast<std::uint32_t> (absBar),
+                                   static_cast<std::uint32_t> (step), players::tag ("cxThin")) >= keepChance)
+                    continue;
+            }
 
             bool isLanding = false;
 

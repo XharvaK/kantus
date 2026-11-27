@@ -204,6 +204,12 @@ public:
                            const juce::String& label = "Regenerate Session Player",
                            bool beginTransaction = true);
 
+    /** Updates start/bars/lengthBeats after a clip resize, trim, or split and regenerates
+        both this region and any followers cleanly inside the caller's undo step. */
+    static bool resizeRegion(te::MidiClip& clip, double newStartBeat, double newLengthBeats,
+                             bool beginTransaction = false);
+    static bool syncAfterClipGeometryChange(te::MidiClip& clip, bool beginTransaction = false);
+
     /** Regenerates the player regions that follow `changedTrack` and overlap [startBeat, endBeat),
         then the regions that follow those, in band order (drummer, bass, keys). No transaction of
         its own: call it inside the caller's. Returns how many regions changed. */
@@ -214,6 +220,10 @@ public:
         followers) overlapping [startBeat, endBeat). Opens its own transaction when asked. */
     static int regenerateChordFollowers(te::Edit& edit, double startBeat, double endBeat,
                                         const juce::String& label = {}, bool beginTransaction = false);
+
+    /** Regenerates every Session Player region in the Edit in band order (after tempo,
+        meter, or marker edits). */
+    static int regenerateAll(te::Edit& edit, bool beginTransaction = false);
 
     /** Region chords: an array of { symbol, startBeat, lengthBeats } with starts relative to the
         region. A non empty array also sets chordSource to region; an empty one clears them and
@@ -275,7 +285,7 @@ public:
     static constexpr int generatorVersion = 3;
     // The orchestrator increments this once per phase, in the merge step, after the players
     // streams of that phase have rebaselined. Streams never touch it.
-    static constexpr int kGeneratorRevision = 5;
+    static constexpr int kGeneratorRevision = 6;
 };
 
 } // namespace kantus
