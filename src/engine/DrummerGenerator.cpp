@@ -596,6 +596,23 @@ int hatContour (int subdivision, double position) noexcept
     return offset;
 }
 
+/** UNVERIFIED: brush taps sit under the stick backbeat by this many velocity units. */
+constexpr int kBrushTapSoften = 10;
+
+/** R20 DR9: brush taps replace the stick snare; auto chooses brushes for a ballad. */
+bool brushUsesTaps (const DrummerRequest& request, const StyleProfile& style)
+{
+    return request.brushMode == "taps"
+           || (request.brushMode == "auto" && style.id == "ballad");
+}
+
+/** R20 DR9: a brush sweep runs under the taps; auto adds it for a ballad only. */
+bool brushUsesSweeps (const DrummerRequest& request, const StyleProfile& style)
+{
+    return request.brushMode == "sweep"
+           || (request.brushMode == "auto" && style.id == "ballad");
+}
+
 /** Ghost likelihood by 16th position: a 1.0, e 0.8 and and 0.6 for rock and funk. */
 double ghostWeight (const StyleProfile& style, double position) noexcept
 {
@@ -640,7 +657,9 @@ void appendSkeleton (std::vector<RawHit>& hits,
     const double barLength = static_cast<double> (request.beatsPerBar);
     const double scale = timeScaleFor (request);
     const bool fourFour = request.beatsPerBar == 4;
-    const int snareAccent = style.snareVelocity + intensityShift (request.intensity, 1.0);
+    const bool brushTaps = brushUsesTaps (request, style);
+    const int snareAccent = (brushTaps ? style.snareVelocity - kBrushTapSoften : style.snareVelocity)
+                            + intensityShift (request.intensity, 1.0);
     const auto liftStream = players::stream (request.seed, players::tag ("drum.lift"));
     const auto compStream = players::stream (request.seed, players::tag ("drum.comp"));
     const auto openStream = players::stream (request.seed, players::tag ("drum.open"));
@@ -756,7 +775,8 @@ void appendSkeleton (std::vector<RawHit>& hits,
             if (position >= barLength - kEpsilon)
                 continue;
 
-            add (DrumPiece::snare, kSnarePitch, barStart + position, 0.25, snareAccent, "accent", true);
+            add (DrumPiece::snare, kSnarePitch, barStart + position, 0.25, snareAccent,
+                 brushTaps ? "brush.tap" : "accent", true);
         }
 
         // Comping accents, used by jazz and funk.
@@ -769,7 +789,8 @@ void appendSkeleton (std::vector<RawHit>& hits,
                                   * (0.4 + 0.6 * request.intensity);
 
             if (players::unit (compStream, absBar, static_cast<std::uint32_t> (slotTickOf (position))) < chance)
-                add (DrumPiece::snare, kSnarePitch, barStart + position, 0.22, snareAccent - 4, "accent", true);
+                add (DrumPiece::snare, kSnarePitch, barStart + position, 0.22, snareAccent - 4,
+                     brushTaps ? "brush.tap" : "accent", true);
         }
 
         // Ghost layer. Ghost Amount sets how often it appears, never how loud the accent is.
@@ -1521,6 +1542,43 @@ void appendClaps (std::vector<RawHit>& hits, const DrummerRequest& request,
 }
 
 // ---------------------------------------------------------------------------
+// R20 DR9: brush sweeps.
+// ---------------------------------------------------------------------------
+
+/** A sweep runs under the taps on every beat. The brush ballad kit maps no sweep pad in
+    the DrumMap, so the closest available articulation (the snare) plays it unless a pad
+    note is supplied. */
+void appendBrushSweeps (std::vector<RawHit>& hits, const DrummerRequest& request,
+                        const StyleProfile& style, double scale)
+{
+    if (! brushUsesSweeps (request, style))
+        return;
+
+    const double barLength = static_cast<double> (request.beatsPerBar);
+    const int grooveBars = grooveBarsFor (request);
+    const bool mapped = request.sweepNote >= 0;
+    const int pitch = mapped ? request.sweepNote : kSnarePitch;
+    const auto piece = mapped ? DrumPiece::other : DrumPiece::snare;
+
+    for (int bar = 0; bar < grooveBars; ++bar)
+    {
+        for (double position = 0.0; position < barLength - kEpsilon; position += 1.0)
+        {
+            RawHit hit;
+            hit.piece = piece;
+            hit.pitch = pitch;
+            hit.beat = (static_cast<double> (bar) * barLength + position) * scale;
+            hit.length = 0.9 * scale;
+            hit.velocity = juce::jlimit (1, 127, style.hatNormalVelocity + 24
+                                                   + intensityShift (request.intensity, 0.5));
+            hit.swingable = true;
+            hit.articulation = "brush.sweep";
+            hits.push_back (hit);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
 // R20 I3: the band's decided pushes.
 // ---------------------------------------------------------------------------
 
@@ -2236,6 +2294,7 @@ std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawReque
 
     appendPushes (hits, request, style, context, scale);
     appendPercussion (hits, request, style, context, scale, spans);
+    appendBrushSweeps (hits, request, style, scale);
 
     applyPerformanceTiming (hits, request, context, style, family, stats);
     applyFillStickingFloor (hits, bpm);

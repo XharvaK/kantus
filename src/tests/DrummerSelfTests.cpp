@@ -1811,6 +1811,36 @@ void runDrummerSelfTests (const CheckFn& check)
                    && sweepSource.isNotEmpty());
     }
 
+    // A3-06: the generator names the brush articulations, and a mapped sweep pad writes
+    // its own note instead of the snare fallback.
+    {
+        auto request = baseRequest();
+        request.style = "rock";
+        request.bars = 2;
+        request.fills = 0.0;
+        request.humanize = 0.0;
+        request.brushMode = "sweep";
+        request.sweepNote = 60;
+
+        int sweepAt60 = 0;
+
+        for (const auto& note : DrummerGenerator::generate (request))
+            if (note.pitch == 60 && note.articulation == "brush.sweep")
+                ++sweepAt60;
+
+        request.brushMode = "taps";
+        request.sweepNote = -1;
+        int tapOnSnare = 0;
+
+        for (const auto& note : DrummerGenerator::generate (request))
+            if (note.pitch == 38 && note.articulation == "brush.tap")
+                ++tapOnSnare;
+
+        check ("A3-06 BrushSweepUsesTheMappedSweepPadAndTapsKeepTheSnare (sweep "
+                   + juce::String (sweepAt60) + ", taps " + juce::String (tapOnSnare) + ")",
+               sweepAt60 >= 6 && tapOnSnare >= 4);
+    }
+
     checkHardening (check);
 }
 

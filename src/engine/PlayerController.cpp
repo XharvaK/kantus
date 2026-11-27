@@ -30,7 +30,8 @@ const juce::Identifier kChordNode("CHORD");
 
 // DrummerRequest fields that come from the Edit or are GM constants, never from the recipe.
 const juce::StringArray kDerivedDrummerKeys { "bpm", "beatsPerBar", "crashNote", "rideNote",
-                                              "openHatNote", "closedHatNote", "pedalHatNote" };
+                                              "openHatNote", "closedHatNote", "pedalHatNote",
+                                              "sweepNote" };
 
 // Keys that steer one write and are never stored.
 const juce::StringArray kControlKeys { "keepSettingsOnStyleChange", "changePatch" };
@@ -1787,6 +1788,14 @@ juce::var PlayerController::inspect(const te::MidiClip& clip)
 
     if (type == "drummer") {
         setKey(result, "droppedForKit", getKey(recipe, "lastDroppedForKit", 0));
+
+        // R20 DR9: the DrumMap has no brush sweep role, so the sweep falls back to the
+        // snare and inspect says so. A mapped pad note arrives through the generator.
+        const auto brushMode = getKey(recipe, "brushMode", "off").toString();
+        if (brushMode == "sweep" || brushMode == "auto") {
+            setKey(result, "brushSweepSource", "snare fallback");
+            setKey(result, "brushSweepNote", 38);
+        }
 
         // On a drum machine kit the pads decide the notes, whatever the recipe's drumMap says.
         if (auto* kit = drumKitFor(clip)) {
