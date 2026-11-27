@@ -18,6 +18,7 @@
 #include "engine/PunchController.h"
 #include "engine/TempoGrid.h"
 #include "engine/TempoMapController.h"
+#include "engine/TrackStacks.h"
 #include "engine/UndoScope.h"
 #include "ui/TextFit.h"
 
@@ -234,8 +235,17 @@ std::uint32_t trackAccentColor(const te::Track& track, const norma::kantus::DawC
 
 juce::String trackTypeBadge(const te::Track& track)
 {
-    if (track.isFolderTrack())
+    if (track.isFolderTrack()) {
+        if (const auto kind = TrackStacks::kindOf(&track)) {
+            switch (*kind) {
+                case TrackStacks::Kind::folder: return "Folder";
+                case TrackStacks::Kind::audioSumming: return "Sum";
+                case TrackStacks::Kind::midiSumming: return "MIDI Sum";
+            }
+        }
+
         return "Stack";
+    }
 
     if (const auto* audioTrack = dynamic_cast<const te::AudioTrack*>(&track)) {
         if (ProjectController::isAuxBusTrack(*audioTrack))
@@ -258,6 +268,12 @@ juce::String trackTypeBadgeTooltip(const te::Track& track)
 
     if (badge == "Stack")
         return "Track stack: a folder that groups tracks.";
+    if (badge == "Folder")
+        return "Folder stack: groups tracks without a mix strip.";
+    if (badge == "Sum")
+        return "Summing stack: its children mix into one stack strip.";
+    if (badge == "MIDI Sum")
+        return "MIDI summing stack: a conductor carries the MIDI for its child instruments.";
     if (badge == "Aux")
         return "Aux channel strip: receives audio from a bus.";
     if (badge == "MIDI")
@@ -2890,7 +2906,8 @@ juce::Rectangle<int> ArrangeTimelineComponent::getTrackLaneBounds(int audioTrack
 {
     const int scrollY = px(static_cast<float>(verticalScrollPx));
     for (const auto& row : displayRows) {
-        if (row.kind != RowKind::audioTrack || row.audioTrackIndex != audioTrackIndex)
+        if ((row.kind != RowKind::audioTrack && row.kind != RowKind::midiConductor)
+            || row.audioTrackIndex != audioTrackIndex)
             continue;
         return { timelineBounds.getX(), timelineBounds.getY() + row.yTop - scrollY,
                  timelineBounds.getWidth(), row.height };
@@ -2995,8 +3012,13 @@ void ArrangeTimelineComponent::rebuildRows()
 
             const bool collapsed = isStackCollapsed(*folder);
             if (!collapsed) {
+                auto* conductor = TrackStacks::findConductor(*folder);
+
+                if (conductor != nullptr)
+                    appendTrack(*conductor, depth + 1);
+
                 for (auto* sub : folder->getAllSubTracks(false)) {
-                    if (sub != nullptr)
+                    if (sub != nullptr && sub != conductor)
                         appendTrack(*sub, depth + 1);
                 }
             }
@@ -3005,17 +3027,18 @@ void ArrangeTimelineComponent::rebuildRows()
 
         if (auto* audioTrack = dynamic_cast<te::AudioTrack*>(&track)) {
             DisplayRow row;
-            row.kind = RowKind::audioTrack;
+            row.kind = TrackStacks::isConductorTrack(audioTrack) ? RowKind::midiConductor
+                                                                 : RowKind::audioTrack;
             row.trackId = audioTrack->itemID;
             if (auto it = audioIndexMap.find(audioTrack->itemID.getRawID()); it != audioIndexMap.end())
                 row.audioTrackIndex = it->second;
             row.depth = depth;
             row.yTop = cursorY;
-            row.height = trackRowHeight;
+            row.height = row.kind == RowKind::midiConductor ? px(kTakeLaneH) : trackRowHeight;
             displayRows.push_back(row);
             cursorY += row.height;
 
-            if (controller != nullptr) {
+            if (row.kind == RowKind::audioTrack && controller != nullptr) {
                 for (const auto& folder : controller->getTakeFolders(*audioTrack)) {
                     if (!folder.expanded)
                         continue;
@@ -7196,7 +7219,8 @@ juce::String ArrangeTimelineComponent::headerTooltipAt(juce::Point<int> pos)
         // Elsewhere on the row the badge and name tooltips below still apply.
     }
 
-    const bool hasBadge = row->kind == RowKind::folderStack || row->kind == RowKind::audioTrack;
+    const bool hasBadge = row->kind == RowKind::folderStack || row->kind == RowKind::audioTrack
+                          || row->kind == RowKind::midiConductor;
     if (hasBadge && getTrackBadgeBounds(rowRect).contains(pos)) {
         if (auto* track = te::findTrackForID(*edit, row->trackId))
             return trackTypeBadgeTooltip(*track);
@@ -7477,16 +7501,33 @@ void ArrangeTimelineComponent::showAutomationParameterMenu(te::Track& track, juc
 //==============================================================================
 void ArrangeTimelineComponent::selectHeaderRow(const DisplayRow& row)
 {
-    if (row.kind == RowKind::audioTrack && row.audioTrackIndex >= 0) {
+    if ((row.kind == RowKind::audioTrack || row.kind == RowKind::midiConductor)
+        && row.audioTrackIndex >= 0) {
         selectedTrackIndex = row.audioTrackIndex;
+
+        if (row.kind == RowKind::midiConductor && controller != nullptr && edit != nullptr) {
+            if (auto* conductor = dynamic_cast<te::AudioTrack*>(
+                    te::findTrackForID(*edit, row.trackId))) {
+                controller->prepareLiveMidiForTrack(*conductor);
+                lastLiveMidiTargetId = conductor->itemID;
+            }
+        }
+
         if (onTrackSelected)
             onTrackSelected(selectedTrackIndex);
     } else if (row.kind == RowKind::folderStack && edit != nullptr) {
         // A kit folder behaves like Logic's Drum Machine Designer stack: selecting the
-        // folder aims the live keyboard at its conductor. The folder itself stays
-        // unselectable as an audio track.
+        // folder aims the live keyboard at its conductor. A MIDI summing stack aims the
+        // keyboard at the stack conductor that carries its MIDI clips.
         if (auto* folder = dynamic_cast<te::FolderTrack*>(te::findTrackForID(*edit, row.trackId))) {
-            if (auto* conductor = DrumMachineKitController::resolveDrummerTarget(*folder)) {
+            if (TrackStacks::kindOf(folder) == TrackStacks::Kind::midiSumming) {
+                if (auto* conductor = TrackStacks::findConductor(*folder)) {
+                    if (controller != nullptr) {
+                        controller->prepareLiveMidiForStack(*folder);
+                        lastLiveMidiTargetId = conductor->itemID;
+                    }
+                }
+            } else if (auto* conductor = DrumMachineKitController::resolveDrummerTarget(*folder)) {
                 if (controller != nullptr) {
                     controller->prepareLiveMidiForTrack(*conductor);
                     lastLiveMidiTargetId = conductor->itemID;

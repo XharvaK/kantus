@@ -985,6 +985,8 @@ void runArrangeStackProjectionTests(const CheckFn& check)
     auto* synthB = controller.addMidiTrack("Synth B");
     auto* audioA = controller.addAudioTrack("Audio A");
     auto* folderA = controller.addAudioTrack("Folder A");
+    auto* plainA = controller.addAudioTrack("Plain A");
+    auto* plainB = controller.addAudioTrack("Plain B");
 
     auto addStarter = [&edit](te::AudioTrack* track, int preset) {
         if (track == nullptr)
@@ -1027,17 +1029,22 @@ void runArrangeStackProjectionTests(const CheckFn& check)
 
     const auto midiCreated = createStack(synthA, synthB, "midiSumming", "Midi Stack");
     const auto audioCreated = createStack(audioA, folderA, "audioSumming", "Audio Bus");
+    const auto folderCreated = createStack(plainA, plainB, "folder", "Folder Bus");
     auto* midiStack = dynamic_cast<te::FolderTrack*>(te::findTrackForID(
         edit, te::EditItemID::fromString(propertyOf(midiCreated.readback, "stackId").toString())));
     auto* audioStack = dynamic_cast<te::FolderTrack*>(te::findTrackForID(
         edit, te::EditItemID::fromString(propertyOf(audioCreated.readback, "stackId").toString())));
+    auto* plainStack = dynamic_cast<te::FolderTrack*>(te::findTrackForID(
+        edit, te::EditItemID::fromString(propertyOf(folderCreated.readback, "stackId").toString())));
     auto* conductor = midiStack != nullptr ? TrackStacks::findConductor(*midiStack) : nullptr;
 
     check("Workflow I-02C stack projection creates a MIDI summing stack with a conductor",
           midiCreated.status == "applied_verified" && midiStack != nullptr && conductor != nullptr
-              && audioCreated.status == "applied_verified" && audioStack != nullptr);
+              && audioCreated.status == "applied_verified" && audioStack != nullptr
+              && folderCreated.status == "applied_verified" && plainStack != nullptr);
 
-    if (midiStack == nullptr || conductor == nullptr || audioStack == nullptr)
+    if (midiStack == nullptr || conductor == nullptr || audioStack == nullptr
+        || plainStack == nullptr)
         return;
 
     NormaLookAndFeel laf;
@@ -1047,6 +1054,7 @@ void runArrangeStackProjectionTests(const CheckFn& check)
 
     const bool badgesOk = arrange.getTrackTypeBadgeForTest(*midiStack) == "MIDI Sum"
                           && arrange.getTrackTypeBadgeForTest(*audioStack) == "Sum"
+                          && arrange.getTrackTypeBadgeForTest(*plainStack) == "Folder"
                           && arrange.getTrackTypeBadgeForTest(*conductor) == "MIDI";
 
     check("Workflow I-02C arrange headers show the stack kind and the conductor MIDI badge",
@@ -1097,8 +1105,12 @@ void runArrangeStackProjectionTests(const CheckFn& check)
         if (state.startsWith(stackWidgetPrefix))
             headerWidgetMatch = true;
 
-    check("Workflow I-02C the mixer strip and the arrange header stay in sync",
-          mixer.getStripCountForTest() == 3 && stackStrips == 1 && ! conductorStrip
+    check("Workflow I-02C the mixer strip and the arrange header stay in sync (strips "
+              + juce::String(mixer.getStripCountForTest()) + " stackStrips "
+              + juce::String(stackStrips) + " conductor " + (conductorStrip ? "yes" : "no")
+              + " stripMatch " + (headerStripMatch ? "yes" : "no") + " widgetMatch "
+              + (headerWidgetMatch ? "yes" : "no") + ")",
+          mixer.getStripCountForTest() == 9 && stackStrips == 1 && ! conductorStrip
               && headerStripMatch && headerWidgetMatch);
 }
 
