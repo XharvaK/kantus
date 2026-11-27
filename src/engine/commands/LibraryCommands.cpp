@@ -44,6 +44,97 @@ CommandResult handleLibraryHealth(CommandService&, const juce::var&)
     return result;
 }
 
+juce::var appliedEntry(const char* op)
+{
+    auto entry = makeObject();
+    setProp(entry, "op", op);
+    return entry;
+}
+
+te::AudioTrack* findTrackById(te::Edit& edit, const juce::String& id)
+{
+    const auto wanted = te::EditItemID::fromString(id);
+
+    if (wanted.isInvalid())
+        return nullptr;
+
+    for (auto* track : te::getAudioTracks(edit))
+        if (track != nullptr && track->itemID == wanted)
+            return track;
+
+    return nullptr;
+}
+
+juce::StringArray readTags(const juce::var& args)
+{
+    juce::StringArray tags;
+    const auto value = argValue(args, "tags");
+
+    if (const auto* array = value.getArray())
+    {
+        for (const auto& item : *array)
+        {
+            const auto tag = item.toString().trim();
+
+            if (tag.isNotEmpty())
+                tags.add(tag);
+        }
+    }
+    else
+    {
+        tags.addTokens(value.toString(), ",", {});
+    }
+
+    tags.trim();
+    tags.removeEmptyStrings();
+    return tags;
+}
+
+/** Saves the track as a user .kpatch under Patches/User. channelStrip leaves the instrument
+    out, so the patch carries only the FX chain. */
+CommandResult handleLibrarySavePatch(CommandService& service, const juce::var& args,
+                                     bool channelStrip)
+{
+    auto& session = service.getSession();
+    auto& edit = session.getEdit();
+    const auto trackId = argValue(args, "trackId").toString();
+    auto* track = findTrackById(edit, trackId);
+
+    if (track == nullptr)
+        return rejectedResult("rejected.not_found", "No track with id " + trackId);
+
+    SavePatchOptions options;
+    options.name = argValue(args, "name").toString().trim();
+    options.category = argValue(args, "category").toString().trim();
+    options.tags = readTags(args);
+    options.includeInstrument = ! channelStrip;
+
+    if (! channelStrip && hasArg(args, "includeInstrument"))
+        options.includeInstrument = static_cast<bool>(argValue(args, "includeInstrument"));
+
+    juce::String error;
+    PatchLibrary library;
+    const auto saved = library.savePatchFromTrack(edit, *track, options, &error);
+
+    if (! saved.file.existsAsFile())
+        return rejectedResult("rejected.bad_args",
+                              error.isNotEmpty() ? error : juce::String("The patch could not be saved."));
+
+    auto readback = makeObject();
+    setProp(readback, "trackId", track->itemID.toString());
+    setProp(readback, "patchId", saved.patchId);
+    setProp(readback, "name", saved.name);
+    setProp(readback, "path", saved.file.getFullPathName());
+    setProp(readback, "channelStrip", channelStrip);
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(appliedEntry(channelStrip ? "kantus.library.saveChannelStrip"
+                                                 : "kantus.library.savePatch"));
+    result.readback = readback;
+    return result;
+}
+
 } // namespace
 
 // library, content and essentials commands.
@@ -62,6 +153,32 @@ void appendLibrarySpecs(std::vector<CommandSpec>& list)
                      {
                          return handleLibraryHealth(service, args);
                      } });
+
+    list.push_back({ "kantus.library.savePatch", "Save Track as Patch", "reversible", "session",
+                     objectSchema({ { "trackId", stringSchema(1) },
+                                    { "name", stringSchema(1) },
+                                    { "category", stringSchema() },
+                                    { "tags", arraySchema(stringSchema()) },
+                                    { "includeInstrument", booleanSchema() } },
+                                  { "trackId", "name" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleLibrarySavePatch(service, args, false);
+                     },
+                     false, false });
+
+    list.push_back({ "kantus.library.saveChannelStrip", "Save Channel Strip", "reversible",
+                     "session",
+                     objectSchema({ { "trackId", stringSchema(1) },
+                                    { "name", stringSchema(1) },
+                                    { "category", stringSchema() },
+                                    { "tags", arraySchema(stringSchema()) } },
+                                  { "trackId", "name" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleLibrarySavePatch(service, args, true);
+                     },
+                     false, false });
 }
 
 } // namespace kantus

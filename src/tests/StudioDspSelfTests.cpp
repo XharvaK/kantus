@@ -1659,12 +1659,35 @@ void testSaveAsPatch(AudioSession& session, const CheckFn& check)
                                  && std::abs(loadedDrive->getAutomatableParameterByID("drive")->getCurrentValue() - 60.0f) < 0.01f
                                  && loadedDrive->getAutomatableParameterByID("mode")->getCurrentValue() == 2.0f;
 
-        roundTripped = loaded && originalTypes.size() == 4 && loadedTypes == originalTypes && paramsMatch;
+        auto fxOrder = [] (std::vector<juce::String> types) {
+            types.erase(std::remove(types.begin(), types.end(),
+                                    juce::String(StarterInstrumentPlugin::xmlTypeName)),
+                        types.end());
+            return types;
+        };
 
-        if (! roundTripped)
+        const bool sameFxOrder = fxOrder(originalTypes) == fxOrder(loadedTypes);
+        const bool midiBeforeInstrument = loadedTypes.size() == 4
+                                          && loadedTypes[0] == KantusArpeggiatorPlugin::xmlTypeName
+                                          && loadedTypes[1] == StarterInstrumentPlugin::xmlTypeName;
+
+        roundTripped = loaded && originalTypes.size() == 4 && sameFxOrder
+                       && midiBeforeInstrument && paramsMatch;
+
+        if (! roundTripped) {
+            juce::String originalText, loadedText;
+            for (const auto& t : originalTypes) originalText << t << ",";
+            for (const auto& t : loadedTypes) loadedText << t << ",";
             roundTripDetail = " loaded=" + juce::String(static_cast<int>(loaded))
-                              + " original=" + juce::String(static_cast<int>(originalTypes.size()))
-                              + " loadedTypes=" + juce::String(static_cast<int>(loadedTypes.size()));
+                              + " original=" + originalText
+                              + " loadedTypes=" + loadedText
+                              + " params=" + juce::String(static_cast<int>(paramsMatch))
+                              + " arpMode=" + juce::String(loadedArp != nullptr && loadedArp->getAutomatableParameterByID("mode") != nullptr
+                                                               ? loadedArp->getAutomatableParameterByID("mode")->getCurrentValue() : -1.0f)
+                              + " preset=" + juce::String(loadedStarter != nullptr ? loadedStarter->getPreset() : -1)
+                              + " cutoff=" + juce::String(loadedFilter != nullptr && loadedFilter->getAutomatableParameterByID("cutoffHz") != nullptr
+                                                              ? loadedFilter->getAutomatableParameterByID("cutoffHz")->getCurrentValue() : -1.0f);
+        }
     }
 
     check("StudioDsp_SavePatchRoundTripsInstrumentAndFx"

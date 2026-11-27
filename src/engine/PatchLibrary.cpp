@@ -10,7 +10,7 @@
 #include "engine/BuiltInPluginPresets.h"
 #include "engine/PluginHostManager.h"
 #include "engine/UndoScope.h"
-
+#include "engine/BuiltInEffects.h"
 #include <algorithm>
 #include <array>
 #include <utility>
@@ -152,6 +152,7 @@ bool parseFxList (const juce::var& value,
         PatchFx fx;
         fx.xmlType = object->getProperty ("xmlType").toString().trim();
         fx.preset = object->getProperty ("preset").toString().trim();
+        fx.stateFile = object->getProperty ("stateFile").toString().trim();
 
         if (fx.xmlType.isEmpty())
             return fail (itemName + " has no xmlType.");
@@ -381,7 +382,7 @@ void applyFxSettings (te::Plugin& plugin,
             else if (k.equalsIgnoreCase ("highShelfGain") || k.equalsIgnoreCase ("High-pass gain"))
                 setBandField (6, ChannelEqPlugin::HighShelf, false, v);
         }
-        return;
+        
     }
 
     if (auto* dyn = dynamic_cast<ChannelDynamicsPlugin*> (&plugin))
@@ -414,7 +415,7 @@ void applyFxSettings (te::Plugin& plugin,
                 p.ceilingDb = v;
         }
         dyn->setParams (p);
-        return;
+        
     }
 
     if (auto* lim = dynamic_cast<MasterLimiterPlugin*> (&plugin))
@@ -433,7 +434,7 @@ void applyFxSettings (te::Plugin& plugin,
                 p.releaseMs = v;
         }
         lim->setParams (p);
-        return;
+        
     }
 
     if (auto* util = dynamic_cast<UtilityTunerPlugin*> (&plugin))
@@ -452,7 +453,7 @@ void applyFxSettings (te::Plugin& plugin,
             else if (k.equalsIgnoreCase ("polarityInvert"))
                 util->setPolarityInvert (v >= 0.5f);
         }
-        return;
+        
     }
 
     for (const auto& overrideValue : settings.params)
@@ -1007,6 +1008,20 @@ bool PatchLibrary::parsePatch (const juce::String& jsonText,
     if (! parseInstrument (object->getProperty ("instrument"), info, error))
         return false;
 
+    if (const auto savedInstrument = object->getProperty ("instrumentFx");
+        savedInstrument.isObject())
+    {
+        juce::Array<juce::var> single;
+        single.add (savedInstrument);
+        std::vector<PatchFx> parsed;
+
+        if (! parseFxList (juce::var (single), "instrumentFx", parsed, error))
+            return false;
+
+        if (! parsed.empty())
+            info.instrumentFx = std::move (parsed.front());
+    }
+
     if (! parseFxList (object->getProperty ("midiFx"), "midiFx", info.midiFx, error))
         return false;
 
@@ -1032,6 +1047,13 @@ void PatchLibrary::reload()
 
     if (root.isDirectory())
         root.findChildFiles (files, juce::File::findFiles, true, "*.kpatch");
+
+    // User patches are scanned after the factory library, so a duplicate id keeps the
+    // factory patch and the user file is reported in the log.
+    const auto userRoot = userPatchesRoot();
+
+    if (userRoot.isDirectory() && userRoot != root)
+        userRoot.findChildFiles (files, juce::File::findFiles, true, "*.kpatch");
 
     // Display order follows the numbered folder, then the file name.
     std::sort (files.begin(), files.end(), [] (const juce::File& a, const juce::File& b)
@@ -1176,6 +1198,200 @@ std::vector<std::pair<juce::String, int>> PatchLibrary::categories() const
 }
 
 //==============================================================================
+// Saving a track as a user patch
+
+namespace {
+
+juce::String slugForPatchName (const juce::String& name)
+{
+    juce::String slug;
+
+    for (const auto character : name.toLowerCase())
+        slug << (juce::CharacterFunctions::isLetterOrDigit (character) ? character : '_');
+
+    while (slug.contains ("__"))
+        slug = slug.replace ("__", "_");
+
+    slug = slug.trimCharactersAtStart ("_").trimCharactersAtEnd ("_");
+    return slug.isNotEmpty() ? slug : juce::String ("patch");
+}
+
+juce::var parametersToVar (const te::Plugin& plugin)
+{
+    juce::DynamicObject::Ptr params (new juce::DynamicObject());
+
+    for (auto* parameter : plugin.getAutomatableParameters())
+        if (parameter != nullptr && parameter->paramID.isNotEmpty())
+            params->setProperty (parameter->paramID, static_cast<double> (parameter->getCurrentValue()));
+
+    return params->getProperties().size() > 0 ? juce::var (params.get()) : juce::var();
+}
+
+juce::var fxToVar (te::Plugin& plugin, const juce::File& patchFile, int index)
+{
+    juce::DynamicObject::Ptr object (new juce::DynamicObject());
+    object->setProperty ("xmlType", plugin.getPluginType());
+
+    if (auto params = parametersToVar (plugin); ! params.isVoid())
+        object->setProperty ("params", params);
+
+    // A hosted plugin cannot be rebuilt from parameters alone: keep its full state in a
+    // sibling file that travels with the .kpatch.
+    if (dynamic_cast<te::ExternalPlugin*> (&plugin) != nullptr)
+    {
+        if (auto state = plugin.state.createXml())
+        {
+            const auto fileName = patchFile.getFileNameWithoutExtension()
+                                  + ".plugin" + juce::String (index) + ".xml";
+            const auto stateFile = patchFile.getParentDirectory().getChildFile (fileName);
+
+            if (state->writeTo (stateFile))
+                object->setProperty ("stateFile", fileName);
+        }
+    }
+
+    return juce::var (object.get());
+}
+
+} // namespace
+
+SavedPatch PatchLibrary::savePatchFromTrack (te::Edit& edit, te::AudioTrack& track,
+                                              const SavePatchOptions& options,
+                                              juce::String* error)
+{
+    auto fail = [error] (const juce::String& message)
+    {
+        if (error != nullptr)
+            *error = message;
+
+        return SavedPatch {};
+    };
+
+    if (! te::containsTrack (edit, track))
+        return fail ("The track is not part of this edit.");
+
+    const auto name = options.name.trim();
+
+    if (name.isEmpty())
+        return fail ("A patch name is required.");
+
+    const auto root = userPatchesRoot();
+
+    if (! root.isDirectory() && ! root.createDirectory())
+        return fail ("The user patch folder is unavailable.");
+
+    const auto category = options.category.trim().isNotEmpty() ? options.category.trim()
+                                                               : juce::String ("User");
+    const auto folder = root.getChildFile (category);
+
+    if (! folder.createDirectory())
+        return fail ("The user patch folder could not be created.");
+
+    const auto slug = slugForPatchName (name);
+    juce::File patchFile = folder.getChildFile (slug + ".kpatch");
+    int suffix = 1;
+
+    while (patchFile.existsAsFile())
+        patchFile = folder.getChildFile (slug + "_" + juce::String (++suffix) + ".kpatch");
+
+    const auto patchId = "user." + slug + (suffix > 1 ? "_" + juce::String (suffix) : juce::String());
+
+    te::Plugin* instrument = nullptr;
+    juce::Array<juce::var> midiFx, audioFx, sendList;
+    int fxIndex = 0;
+
+    for (auto* plugin : track.pluginList)
+    {
+        if (plugin == nullptr || shouldKeepPlugin (*plugin))
+            continue;
+
+        if (auto* send = dynamic_cast<te::AuxSendPlugin*> (plugin))
+        {
+            juce::String role;
+
+            switch (send->busNumber)
+            {
+                case 0: role = "room"; break;
+                case 1: role = "plate"; break;
+                case 2: role = "delay"; break;
+                default: continue;
+            }
+
+            juce::DynamicObject::Ptr entry (new juce::DynamicObject());
+            entry->setProperty ("busRole", role);
+            entry->setProperty ("levelDb", static_cast<double> (send->getGainDb()));
+            sendList.add (juce::var (entry.get()));
+            continue;
+        }
+
+        if (plugin->isSynth())
+        {
+            if (instrument == nullptr)
+                instrument = plugin;
+
+            continue;
+        }
+
+        const auto* info = findBuiltInEffect (plugin->getPluginType());
+        const bool isMidi = info != nullptr && info->category == "MIDI FX";
+        auto entry = fxToVar (*plugin, patchFile, fxIndex++);
+
+        if (isMidi)
+            midiFx.add (entry);
+        else
+            audioFx.add (entry);
+    }
+
+    juce::var instrumentVar;
+
+    if (options.includeInstrument && instrument != nullptr)
+    {
+        instrumentVar = fxToVar (*instrument, patchFile, fxIndex++);
+
+        if (auto* starter = dynamic_cast<StarterInstrumentPlugin*> (instrument))
+        {
+            const auto names = StarterInstrumentPlugin::getPresetNames();
+            const int preset = starter->getPreset();
+
+            if (preset >= 0 && preset < names.size())
+                if (auto* object = instrumentVar.getDynamicObject())
+                    object->setProperty ("preset", names[preset]);
+        }
+    }
+
+    juce::Array<juce::var> tagArray;
+
+    for (const auto& tag : options.tags)
+        if (tag.trim().isNotEmpty())
+            tagArray.add (tag.trim());
+
+    juce::DynamicObject::Ptr rootObject (new juce::DynamicObject());
+    rootObject->setProperty ("id", patchId);
+    rootObject->setProperty ("name", name);
+    rootObject->setProperty ("category", "User");
+    rootObject->setProperty ("subcategory", category);
+    rootObject->setProperty ("trackType",
+                             instrumentVar.isVoid() ? juce::String ("audio")
+                                                    : juce::String ("instrument"));
+    rootObject->setProperty ("tags", juce::var (tagArray));
+    rootObject->setProperty ("midiFx", juce::var (midiFx));
+    rootObject->setProperty ("audioFx", juce::var (audioFx));
+    rootObject->setProperty ("sends", juce::var (sendList));
+
+    if (! instrumentVar.isVoid())
+        rootObject->setProperty ("instrumentFx", instrumentVar);
+
+    if (! patchFile.replaceWithText (juce::JSON::toString (juce::var (rootObject.get()), true)))
+        return fail ("The patch file could not be written.");
+
+    SavedPatch saved;
+    saved.file = patchFile;
+    saved.patchId = patchId;
+    saved.name = name;
+    return saved;
+}
+
+//==============================================================================
 // Loading
 
 bool PatchLibrary::loadPatchInto (te::Edit& edit,
@@ -1194,10 +1410,13 @@ bool PatchLibrary::loadPatchInto (te::Edit& edit,
     if (! te::containsTrack (edit, track))
         return fail ("The track is not part of this edit.");
 
-    const bool wantsInstrument = patch.fallbackSynthPreset.isNotEmpty();
-    const int presetIndex = wantsInstrument ? starterPresetIndex (patch.fallbackSynthPreset) : -1;
+    const bool hasSavedInstrument = patch.instrumentFx.xmlType.isNotEmpty();
+    const bool wantsInstrument = hasSavedInstrument || patch.fallbackSynthPreset.isNotEmpty();
+    const int presetIndex = patch.fallbackSynthPreset.isNotEmpty()
+                                ? starterPresetIndex (patch.fallbackSynthPreset)
+                                : -1;
 
-    if (wantsInstrument && presetIndex < 0)
+    if (patch.fallbackSynthPreset.isNotEmpty() && presetIndex < 0)
         return fail ("The patch names an unknown fallback preset '"
                      + patch.fallbackSynthPreset + "'.");
 
@@ -1209,7 +1428,15 @@ bool PatchLibrary::loadPatchInto (te::Edit& edit,
     // Resolve the whole chain before the track changes, so a failure cannot leave it half built.
     te::Plugin::Ptr instrument;
 
-    if (wantsInstrument)
+    if (hasSavedInstrument)
+    {
+        instrument = createOptionalPluginInCache (edit, normaliseXmlType (patch.instrumentFx.xmlType));
+
+        if (instrument == nullptr)
+            return fail ("The saved instrument '" + patch.instrumentFx.xmlType
+                         + "' is not available in this build.");
+    }
+    else if (wantsInstrument)
     {
         instrument = edit.getPluginCache().createNewPlugin (StarterInstrumentPlugin::create());
 
@@ -1247,7 +1474,14 @@ bool PatchLibrary::loadPatchInto (te::Edit& edit,
 
     for (auto* plugin : track.pluginList)
         if (plugin != nullptr && ! shouldKeepPlugin (*plugin))
+        {
+            // A channel strip or audio patch has no instrument section: keep the synth the
+            // track already has instead of clearing it.
+            if (! wantsInstrument && plugin->isSynth())
+                continue;
+
             oldChain.add (plugin);
+        }
 
     juce::Array<te::Plugin*> inserted;
     int index = 0;
@@ -1314,15 +1548,56 @@ bool PatchLibrary::loadPatchInto (te::Edit& edit,
         }
 
     // Settings go on after insertion so they land on the instance the list owns.
+    const auto applySavedState = [&patch] (te::Plugin& plugin, const PatchFx& settings)
+    {
+        if (settings.stateFile.isEmpty())
+            return;
+
+        const auto stateFile = patch.sourceFile.getParentDirectory().getChildFile (settings.stateFile);
+
+        if (! stateFile.existsAsFile())
+            return;
+
+        if (auto xml = juce::XmlDocument::parse (stateFile))
+            plugin.state.copyPropertiesAndChildrenFrom (juce::ValueTree::fromXml (*xml), nullptr);
+    };
+
     for (auto& fx : midiFx)
         if (fx.plugin != nullptr && track.pluginList.contains (fx.plugin.get()))
+        {
             applyFxSettings (*fx.plugin, fx.settings.xmlType, fx.settings);
+            applySavedState (*fx.plugin, fx.settings);
+        }
 
     for (auto& fx : audioFx)
         if (fx.plugin != nullptr && track.pluginList.contains (fx.plugin.get()))
+        {
             applyFxSettings (*fx.plugin, fx.settings.xmlType, fx.settings);
+            applySavedState (*fx.plugin, fx.settings);
+        }
 
-    if (auto* starter = dynamic_cast<StarterInstrumentPlugin*> (instrumentInstance))
+    if (instrumentInstance != nullptr && hasSavedInstrument)
+    {
+        if (auto* starter = dynamic_cast<StarterInstrumentPlugin*> (instrumentInstance))
+        {
+            const auto names = StarterInstrumentPlugin::getPresetNames();
+            const int savedPreset = names.indexOf (patch.instrumentFx.preset);
+
+            if (savedPreset >= 0)
+                starter->setPreset (savedPreset);
+        }
+
+        applyFxSettings (*instrumentInstance, patch.instrumentFx.xmlType, patch.instrumentFx);
+        applySavedState (*instrumentInstance, patch.instrumentFx);
+
+        if (auto* starter = dynamic_cast<StarterInstrumentPlugin*> (instrumentInstance))
+        {
+            juce::String instrumentNote;
+            tryLoadPreferredInstrument (*starter, patch, &instrumentNote);
+            instrumentNotes[patch.id] = instrumentNote;
+        }
+    }
+    else if (auto* starter = dynamic_cast<StarterInstrumentPlugin*> (instrumentInstance))
     {
         starter->setPreset (presetIndex);
         juce::String instrumentNote;

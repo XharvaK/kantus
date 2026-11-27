@@ -45,6 +45,8 @@ struct PatchSend {
 struct PatchFx {
     juce::String xmlType;
     juce::String preset;
+    /** Sibling file that holds a hosted plugin's full state, relative to the .kpatch. */
+    juce::String stateFile;
     std::vector<std::pair<juce::String, double>> params;
 };
 
@@ -63,10 +65,28 @@ struct PatchInfo {
     juce::String preferredKind, preferredRelPath;
     juce::String preferredNoneReason;
     juce::String fallbackKind, fallbackSynthPreset;
-    /** A saved instrument device. Empty xmlType means the patch has no instrument section. */
+    /** A saved instrument device (built-in or hosted). Empty xmlType means the patch has
+        no instrument section, as every factory audio/bus patch does. */
     PatchFx instrumentFx;
     std::vector<PatchFx> midiFx, audioFx;
     std::vector<PatchSend> sends;
+};
+
+/** Options for saving a track as a user patch. */
+struct SavePatchOptions {
+    juce::String name;
+    /** Subcategory folder under Patches/User. The library category is always "User". */
+    juce::String category;
+    juce::StringArray tags;
+    /** False saves the FX chain only (Save Channel Strip). */
+    bool includeInstrument = true;
+};
+
+/** The file and id written by a save. */
+struct SavedPatch {
+    juce::File file;
+    juce::String patchId;
+    juce::String name;
 };
 
 /**
@@ -170,22 +190,31 @@ public:
 
     /** Applies instrument + MIDI FX + audio FX + sends to a track inside ONE undo
         transaction. Never touches clips. Returns false and fills error on failure.
-        Clears the track's own plugin chain first (keeps VolumeAndPan, LevelMeter, Trim and
-        an aux bus return). */
+        Clears the track's own plugin chain first (keeps VolumeAndPan, LevelMeter, Trim,
+        an aux bus return, and an existing instrument when the patch has none). */
     bool loadPatchInto (te::Edit& edit, te::AudioTrack& track, const PatchInfo& patch,
                         juce::String* error);
 
-    static bool parsePatch (const juce::String& jsonText, const juce::File& source, PatchInfo& out,
-                            juce::String* error);
-
     //==============================================================================
-    // Content layout and legacy aliases
+    // Saving a track as a user patch
 
     /** Documents/Kantus/Patches/User, or the test override. */
     static juce::File userPatchesRoot();
 
     /** Test hook. An empty or non-existent folder clears the override. */
     static void setUserPatchesRootForTests (const juce::File& root);
+
+    /** Serializes the track's instrument, MIDI FX, audio FX, plugin state and sends into
+        Patches/User/<category>/<slug>.kpatch. A hosted plugin's state is written as a
+        sibling .plugin<N>.xml file. Never touches clips or the undo history. */
+    SavedPatch savePatchFromTrack (te::Edit& edit, te::AudioTrack& track,
+                                   const SavePatchOptions& options, juce::String* error);
+
+    static bool parsePatch (const juce::String& jsonText, const juce::File& source, PatchInfo& out,
+                            juce::String* error);
+
+    //==============================================================================
+    // Content layout and legacy aliases
 
     /** Recursive content root: Documents/Kantus/Content, or the test override. */
     static juce::File contentRoot();
