@@ -1646,7 +1646,7 @@ void ChannelStripComponent::paint(juce::Graphics& g)
 
     // Track classification stripe along top edge
     auto* track = audioTrack.get();
-    const TrackKind kind = masterStrip
+    const TrackKind kind = (masterStrip || folderTrack.get() != nullptr)
                                ? TrackKind::master
                                : (track != nullptr ? classifyTrack(*track) : TrackKind::audio);
 
@@ -2593,6 +2593,8 @@ void ChannelStripComponent::handleEqThumbnailClick()
         inserted = pluginHost.insertBuiltInOnMaster(*edit, ChannelEqPlugin::xmlTypeName).get();
     } else if (auto* track = audioTrack.get()) {
         inserted = pluginHost.insertBuiltInOnTrack(*track, ChannelEqPlugin::xmlTypeName, getPreFaderInsertIndex()).get();
+    } else if (auto* folder = folderTrack.get(); folder != nullptr && folder->isSubmixFolder()) {
+        inserted = pluginHost.insertBuiltInOnTrack(*folder, ChannelEqPlugin::xmlTypeName, getPreFaderInsertIndex()).get();
     }
 
     refreshFromTrack();
@@ -3571,6 +3573,10 @@ void ChannelStripComponent::showFxMenu(juce::PopupMenu menu, const juce::Array<j
                                } else if (auto* safeTrack = safeThis->audioTrack.get()) {
                                    inserted = safeThis->pluginHost.insertBuiltInOnTrack(
                                        *safeTrack, xmlType, safeThis->getPreFaderInsertIndex()).get();
+                               } else if (auto* safeFolder = safeThis->folderTrack.get();
+                                          safeFolder != nullptr && safeFolder->isSubmixFolder()) {
+                                   inserted = safeThis->pluginHost.insertBuiltInOnTrack(
+                                       *safeFolder, xmlType, safeThis->getPreFaderInsertIndex()).get();
                                }
                            };
 
@@ -3583,9 +3589,15 @@ void ChannelStripComponent::showFxMenu(juce::PopupMenu menu, const juce::Array<j
                                        p->setParameter(static_cast<float>(modMode), juce::sendNotificationSync);
                                }
                            } else if (result >= 450 && result < 450 + static_cast<int>(stockChainPresets().size())) {
+                               const auto& preset = stockChainPresets()[static_cast<size_t>(result - 450)];
                                if (auto* safeTrack = safeThis->audioTrack.get()) {
-                                   const auto& preset = stockChainPresets()[static_cast<size_t>(result - 450)];
                                    safeThis->pluginHost.insertEffectsOnTrack(*safeTrack,
+                                                                             preset.xmlTypeNames,
+                                                                             "Insert " + preset.name + " Chain",
+                                                                             safeThis->getPreFaderInsertIndex());
+                               } else if (auto* safeFolder = safeThis->folderTrack.get();
+                                          safeFolder != nullptr && safeFolder->isSubmixFolder()) {
+                                   safeThis->pluginHost.insertEffectsOnTrack(*safeFolder,
                                                                              preset.xmlTypeNames,
                                                                              "Insert " + preset.name + " Chain",
                                                                              safeThis->getPreFaderInsertIndex());
@@ -3597,6 +3609,10 @@ void ChannelStripComponent::showFxMenu(juce::PopupMenu menu, const juce::Array<j
                                } else if (auto* safeTrack = safeThis->audioTrack.get()) {
                                    inserted = safeThis->pluginHost.insertVst3OnTrack(
                                        *safeTrack, desc, safeThis->getPreFaderInsertIndex()).get();
+                               } else if (auto* safeFolder = safeThis->folderTrack.get();
+                                          safeFolder != nullptr && safeFolder->isSubmixFolder()) {
+                                   inserted = safeThis->pluginHost.insertVst3OnTrack(
+                                       *safeFolder, desc, safeThis->getPreFaderInsertIndex()).get();
                                }
                            }
 

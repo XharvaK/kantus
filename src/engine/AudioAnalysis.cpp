@@ -1,7 +1,9 @@
 #include "engine/AudioAnalysis.h"
 
+#include "engine/AudioSession.h"
 #include "engine/ProjectController.h"
 #include "engine/RenderThreading.h"
+#include "engine/TrackStacks.h"
 
 #include <ebur128.h>
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -592,6 +594,7 @@ bool renderTrackToFile(te::Edit& edit,
     }
 
     dest.deleteFile();
+    const AudioSession::ScopedOfflineRenderGuard singleThreadRender;
 
     try {
         te::Renderer::RenderTask task("Kantus measure", params, nullptr, nullptr);
@@ -664,7 +667,9 @@ MeasurementReport measureEdit(te::Edit& edit,
         const auto audioTracks = te::getAudioTracks(edit);
         int index = 0;
         for (auto* track : audioTracks) {
-            if (track == nullptr || track->getClips().isEmpty()) {
+            const bool inMidiStack = track != nullptr
+                                     && TrackStacks::findMidiSummingStackForTrack(*track) != nullptr;
+            if (track == nullptr || (track->getClips().isEmpty() && ! inMidiStack)) {
                 ++index;
                 continue;
             }

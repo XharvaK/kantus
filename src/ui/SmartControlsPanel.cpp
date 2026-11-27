@@ -184,9 +184,6 @@ void SmartControlsPanel::timerCallback()
         return;
 
     refresh();
-
-    if (auto* track = getSelectedTrack())
-        SmartControls::followNativeMacros(*edit, *track);
 }
 
 void SmartControlsPanel::refreshTrackList()
@@ -197,7 +194,7 @@ void SmartControlsPanel::refreshTrackList()
 
     if (edit != nullptr)
         for (auto* track : te::getAllTracks(*edit)) {
-            if (track == nullptr)
+            if (track == nullptr || ! SmartControls::isControllableTrack(*track))
                 continue;
 
             juce::String label = track->getName();
@@ -255,7 +252,12 @@ void SmartControlsPanel::updateRow(MacroRow& row)
     }
 
     const auto macro = SmartControls::readMacro(*track, row.index);
-    const int mapped = static_cast<int>(macro.mappings.size());
+    int mapped = 0;
+    if (edit != nullptr) {
+        for (const auto& m : macro.mappings)
+            if (SmartControls::findParameter(*edit, m.parameterId, m.pluginId) != nullptr)
+                ++mapped;
+    }
 
     row.name.setText(macro.name, juce::dontSendNotification);
     row.value.setText(juce::String(juce::roundToInt(macro.value * 100.0f)) + "%  /  "

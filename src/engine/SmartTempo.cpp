@@ -24,14 +24,18 @@ struct Fit {
     double score = 0.0;
 };
 
-Fit fitPeriod(const std::vector<double>& onsets, double candidate)
+struct AnchorCandidate {
+    double first = 0.0;
+    Fit fit;
+};
+
+Fit fitPeriodFromAnchor(const std::vector<double>& onsets, double first, double candidate)
 {
     Fit fit;
 
     if (onsets.size() < 2 || candidate <= 0.0)
         return fit;
 
-    const double first = onsets.front();
     double period = candidate;
 
     for (int iteration = 0; iteration < 8; ++iteration) {
@@ -90,27 +94,65 @@ Fit fitPeriod(const std::vector<double>& onsets, double candidate)
     return fit;
 }
 
+Fit fitPeriod(const std::vector<double>& onsets, double candidate)
+{
+    Fit best;
+    best.score = -1.0;
+
+    if (onsets.empty())
+        return best;
+
+    const std::size_t anchorLimit = std::min<std::size_t>(3, onsets.size());
+
+    for (std::size_t a = 0; a < anchorLimit; ++a) {
+        const auto f = fitPeriodFromAnchor(onsets, onsets[a], candidate);
+        if (f.matched > best.matched || (f.matched == best.matched && f.score > best.score))
+            best = f;
+    }
+
+    return best;
+}
+
 } // namespace
 
 std::optional<SmartTempo::Analysis> SmartTempo::analyseOnsets(
     const std::vector<double>& onsetSeconds, int beatsPerBar,
     const std::vector<double>* strengths)
 {
+    struct OnsetSample {
+        double time = 0.0;
+        double strength = 1.0;
+    };
+
+    std::vector<OnsetSample> rawSamples;
+    rawSamples.reserve(onsetSeconds.size());
+
+    for (std::size_t i = 0; i < onsetSeconds.size(); ++i) {
+        const double onset = onsetSeconds[i];
+        if (std::isfinite(onset) && onset >= 0.0) {
+            const double strength = strengths != nullptr && i < strengths->size() && std::isfinite((*strengths)[i])
+                                        ? juce::jmax(0.0, (*strengths)[i])
+                                        : 1.0;
+            rawSamples.push_back({ onset, strength });
+        }
+    }
+
+    std::sort(rawSamples.begin(), rawSamples.end(),
+              [](const OnsetSample& a, const OnsetSample& b) { return a.time < b.time; });
+
     std::vector<double> onsets;
+    std::vector<double> alignedStrengths;
+    onsets.reserve(rawSamples.size());
+    alignedStrengths.reserve(rawSamples.size());
 
-    for (const double onset : onsetSeconds)
-        if (std::isfinite(onset) && onset >= 0.0)
-            onsets.push_back(onset);
-
-    std::sort(onsets.begin(), onsets.end());
-    std::vector<double> uniqueOnsets;
-
-    for (const double onset : onsets)
-        if (uniqueOnsets.empty()
-            || onset - uniqueOnsets.back() >= kMinOnsetGapSeconds)
-            uniqueOnsets.push_back(onset);
-
-    onsets = std::move(uniqueOnsets);
+    for (const auto& sample : rawSamples) {
+        if (onsets.empty() || sample.time - onsets.back() >= kMinOnsetGapSeconds) {
+            onsets.push_back(sample.time);
+            alignedStrengths.push_back(sample.strength);
+        } else {
+            alignedStrengths.back() = juce::jmax(alignedStrengths.back(), sample.strength);
+        }
+    }
 
     if (onsets.size() < 4)
         return std::nullopt;
@@ -132,8 +174,8 @@ std::optional<SmartTempo::Analysis> SmartTempo::analyseOnsets(
     const double mean = std::accumulate(intervals.begin(), intervals.end(), 0.0)
                         / static_cast<double>(intervals.size());
 
-    std::vector<double> candidates { median, median * 0.5, median * 2.0, median * 2.0 / 3.0,
-                                     mean, mean * 0.5, mean * 2.0 };
+    std::vector<double> candidates { median, median * 0.5, median * 2.0, median * 4.0, median * 2.0 / 3.0,
+                                     mean, mean * 0.5, mean * 2.0, mean * 4.0 };
 
     Fit best;
     best.score = -1.0;
@@ -173,10 +215,7 @@ std::optional<SmartTempo::Analysis> SmartTempo::analyseOnsets(
         int beatClass = static_cast<int>(static_cast<long long>(k)
                                          % analysis.beatsPerBar);
         beatClass = (beatClass + analysis.beatsPerBar) % analysis.beatsPerBar;
-        const double strength = strengths != nullptr && i < strengths->size()
-                                    ? (*strengths)[i]
-                                    : 1.0;
-        beatStrengths[static_cast<std::size_t>(beatClass)] += juce::jmax(0.0, strength);
+        beatStrengths[static_cast<std::size_t>(beatClass)] += alignedStrengths[i];
     }
 
     int downbeatClass = 0;
@@ -215,8 +254,24 @@ std::optional<SmartTempo::Analysis> SmartTempo::analyseTransients(
 std::optional<SmartTempo::Analysis> SmartTempo::analyseClip(te::WaveAudioClip& clip,
                                                             int beatsPerBar)
 {
-    // Offline file read on the calling background or message thread.
-    const auto transients = FlexController::detectTransients(clip, 9.0, 0.05);
+    // Offline file read on the calling background or message thread, sliced to clip offset/length.
+    auto transients = FlexController::detectTransients(clip, 9.0, 0.05);
+    const double offsetSec = juce::jmax(0.0, clip.getPosition().getOffset().inSeconds());
+    const double lengthSec = juce::jmax(0.0, clip.getPosition().getLength().inSeconds());
+
+    if (offsetSec > 1.0e-6 || lengthSec > 1.0e-6) {
+        std::vector<FlexController::Transient> clipped;
+        clipped.reserve(transients.size());
+        const double endSec = lengthSec > 1.0e-6 ? offsetSec + lengthSec : 1.0e9;
+
+        for (auto t : transients) {
+            if (t.seconds >= offsetSec - 1.0e-4 && t.seconds <= endSec + 1.0e-4) {
+                t.seconds = juce::jmax(0.0, t.seconds - offsetSec);
+                clipped.push_back(t);
+            }
+        }
+        transients = std::move(clipped);
+    }
 
     if (transients.size() < 4)
         return std::nullopt;
@@ -261,13 +316,22 @@ bool SmartTempo::conformClip(te::WaveAudioClip& clip, const Analysis& analysis,
     }
 
     undo::beginTransaction(clip.edit, "Conform Clip");
+    clip.getLoopInfo().setBpm(analysis.bpm, clip.getWaveInfo());
     clip.setAutoTempo(true);
 
     if (analysis.firstDownbeatSeconds > 1.0e-4) {
-        const auto currentStart = clip.getPosition().getStart();
-        const double newStart = currentStart.inSeconds() - analysis.firstDownbeatSeconds;
-        const auto target = te::TimePosition::fromSeconds(juce::jmax(0.0, newStart));
-        clip.setStart(target, true, true);
+        const auto pos = clip.getPosition();
+        const double currentStart = pos.getStart().inSeconds();
+        const double newStart = currentStart - analysis.firstDownbeatSeconds;
+
+        if (newStart >= 0.0) {
+            clip.setStart(te::TimePosition::fromSeconds(newStart), true, true);
+        } else {
+            const double advanceOffset = -newStart;
+            if (currentStart > 1.0e-4)
+                clip.setStart(te::TimePosition::fromSeconds(0.0), true, true);
+            clip.setOffset(pos.getOffset() + te::TimeDuration::fromSeconds(advanceOffset));
+        }
     }
 
     return true;

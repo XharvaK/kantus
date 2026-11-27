@@ -1,5 +1,6 @@
 #include "engine/ExportController.h"
 
+#include "engine/AudioSession.h"
 #include "engine/AutomationController.h"
 #include "engine/DrumMachineKitController.h"
 #include "engine/Mp3Encoder.h"
@@ -551,6 +552,7 @@ bool ExportController::renderRange(const te::TimeRange& range,
     }
 
     destination.deleteFile();
+    const AudioSession::ScopedOfflineRenderGuard singleThreadRender;
     bool cancelled = false;
     juce::String taskError;
     {
@@ -926,6 +928,7 @@ bool ExportController::exportMidi(const juce::File& destination,
     params.checkNodesForAudio = false;
 
     destination.deleteFile();
+    const AudioSession::ScopedOfflineRenderGuard singleThreadRender;
     try {
         te::Renderer::RenderTask task("Kantus MIDI export", params, nullptr, nullptr);
         while (task.runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {

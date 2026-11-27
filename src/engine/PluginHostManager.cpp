@@ -942,6 +942,32 @@ void PluginHostManager::cancelAsyncRescan()
         (void) rescanThread.release();
 }
 
+namespace {
+int resolvePluginListInsertIndex(te::PluginList& pluginList, int requestedIndex, bool isInstrument)
+{
+    const int count = pluginList.size();
+    if (requestedIndex >= 0)
+        return std::clamp(requestedIndex, 0, count);
+
+    if (isInstrument) {
+        if (count > 0 && dynamic_cast<KitPadFilterPlugin*>(pluginList[0]) != nullptr)
+            return 1;
+        return 0;
+    }
+
+    for (int i = 0; i < count; ++i) {
+        if (auto* p = pluginList[i]) {
+            if (dynamic_cast<te::VolumeAndPanPlugin*>(p) != nullptr
+                || dynamic_cast<te::LevelMeterPlugin*>(p) != nullptr) {
+                return i;
+            }
+        }
+    }
+
+    return count;
+}
+} // namespace
+
 te::Plugin::Ptr PluginHostManager::insertVst3OnTrack(te::AudioTrack& track,
                                                      const juce::PluginDescription& description,
                                                      int insertIndex)
@@ -960,8 +986,38 @@ te::Plugin::Ptr PluginHostManager::insertVst3OnTrack(te::AudioTrack& track,
 
     plugin->initialiseFully();
 
-    const int resolvedIndex = resolveInsertIndex(track, insertIndex, description.isInstrument);
+    const int resolvedIndex = resolvePluginListInsertIndex(track.pluginList, insertIndex, description.isInstrument);
     // PluginList::insertPlugin(ValueTree) records into &track.edit.getUndoManager() via getUndoManager().
+    undo::beginTransaction(track.edit, "Insert " + plugin->getName());
+    auto inserted = track.pluginList.insertPlugin(plugin->state, resolvedIndex);
+    if (inserted == nullptr || !track.pluginList.contains(inserted.get()))
+        return {};
+
+    return inserted;
+}
+
+te::Plugin::Ptr PluginHostManager::insertVst3OnTrack(te::FolderTrack& track,
+                                                     const juce::PluginDescription& description,
+                                                     int insertIndex)
+{
+    if (! track.isSubmixFolder())
+        return {};
+
+    if (description.fileOrIdentifier.isNotEmpty()
+        && isFileBlacklisted(juce::File(description.fileOrIdentifier)))
+        return {};
+
+    const auto state = te::ExternalPlugin::create(engine, description);
+    if (!state.isValid())
+        return {};
+
+    auto plugin = track.edit.getPluginCache().createNewPlugin(state);
+    if (plugin == nullptr)
+        return {};
+
+    plugin->initialiseFully();
+
+    const int resolvedIndex = resolvePluginListInsertIndex(track.pluginList, insertIndex, description.isInstrument);
     undo::beginTransaction(track.edit, "Insert " + plugin->getName());
     auto inserted = track.pluginList.insertPlugin(plugin->state, resolvedIndex);
     if (inserted == nullptr || !track.pluginList.contains(inserted.get()))
@@ -984,7 +1040,30 @@ te::Plugin::Ptr PluginHostManager::insertBuiltInOnTrack(te::AudioTrack& track,
 
     plugin->initialiseFully();
 
-    const int resolvedIndex = resolveInsertIndex(track, insertIndex, plugin->isSynth());
+    const int resolvedIndex = resolvePluginListInsertIndex(track.pluginList, insertIndex, plugin->isSynth());
+    undo::beginTransaction(track.edit, "Insert " + plugin->getName());
+    auto inserted = track.pluginList.insertPlugin(plugin->state, resolvedIndex);
+    if (inserted == nullptr || !track.pluginList.contains(inserted.get()))
+        return {};
+
+    return inserted;
+}
+
+te::Plugin::Ptr PluginHostManager::insertBuiltInOnTrack(te::FolderTrack& track,
+                                                        const juce::String& xmlTypeName,
+                                                        int insertIndex)
+{
+    if (! track.isSubmixFolder() || xmlTypeName.isEmpty())
+        return {};
+
+    const auto state = te::createValueTree(te::IDs::PLUGIN, te::IDs::type, xmlTypeName);
+    auto plugin = track.edit.getPluginCache().createNewPlugin(state);
+    if (plugin == nullptr)
+        return {};
+
+    plugin->initialiseFully();
+
+    const int resolvedIndex = resolvePluginListInsertIndex(track.pluginList, insertIndex, plugin->isSynth());
     undo::beginTransaction(track.edit, "Insert " + plugin->getName());
     auto inserted = track.pluginList.insertPlugin(plugin->state, resolvedIndex);
     if (inserted == nullptr || !track.pluginList.contains(inserted.get()))
@@ -1015,7 +1094,43 @@ bool PluginHostManager::insertEffectsOnTrack(te::AudioTrack& track,
         }
 
         plugin->initialiseFully();
-        const int resolvedIndex = resolveInsertIndex(track, nextIndex, plugin->isSynth());
+        const int resolvedIndex = resolvePluginListInsertIndex(track.pluginList, nextIndex, plugin->isSynth());
+        auto inserted = track.pluginList.insertPlugin(plugin->state, resolvedIndex);
+        if (inserted == nullptr || !track.pluginList.contains(inserted.get())) {
+            allInserted = false;
+            continue;
+        }
+
+        if (nextIndex >= 0)
+            nextIndex = resolvedIndex + 1;
+    }
+
+    return allInserted;
+}
+
+bool PluginHostManager::insertEffectsOnTrack(te::FolderTrack& track,
+                                             const std::vector<juce::String>& xmlTypeNames,
+                                             const juce::String& transactionName,
+                                             int insertIndex)
+{
+    if (! track.isSubmixFolder() || xmlTypeNames.empty())
+        return false;
+
+    undo::beginTransaction(track.edit, transactionName);
+
+    int nextIndex = insertIndex;
+    bool allInserted = true;
+
+    for (const auto& xmlTypeName : xmlTypeNames) {
+        const auto state = te::createValueTree(te::IDs::PLUGIN, te::IDs::type, xmlTypeName);
+        auto plugin = track.edit.getPluginCache().createNewPlugin(state);
+        if (plugin == nullptr) {
+            allInserted = false;
+            continue;
+        }
+
+        plugin->initialiseFully();
+        const int resolvedIndex = resolvePluginListInsertIndex(track.pluginList, nextIndex, plugin->isSynth());
         auto inserted = track.pluginList.insertPlugin(plugin->state, resolvedIndex);
         if (inserted == nullptr || !track.pluginList.contains(inserted.get())) {
             allInserted = false;

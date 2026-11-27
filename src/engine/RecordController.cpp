@@ -4,6 +4,7 @@
 #include "engine/DrumMachineKitController.h"
 #include "engine/ProjectController.h"
 #include "engine/SessionSafety.h"
+#include "engine/TrackStacks.h"
 #include "engine/UndoScope.h"
 
 #include <algorithm>
@@ -174,6 +175,9 @@ RecordController::TargetResolution RecordController::resolveRecordTarget(const t
 
             if (auto* conductor = DrumMachineKitController::resolveDrummerTarget(*preferred))
                 recordTarget = conductor;
+            else if (auto* stack = TrackStacks::findMidiSummingStackForTrack(*preferred))
+                if (auto* stackConductor = TrackStacks::findConductor(*stack))
+                    recordTarget = stackConductor;
 
             if (isRecordableTrack(*recordTarget)) {
                 resolution.trackIndex = tracks.indexOf(recordTarget);

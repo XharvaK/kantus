@@ -71,22 +71,30 @@ constexpr int kDefaultExportBitDepth = 24;
 constexpr double kDefaultBounceFallbackBeats = 16.0;
 constexpr int kMaxAuxBusCount = 32;
 
-/** A kit pad or the kit folder takes its live MIDI and its recordings on the conductor. */
+/** A kit pad, kit folder, or MIDI summing stack takes its live MIDI and recordings on the conductor. */
 te::AudioTrack& resolveLiveMidiTarget(te::AudioTrack& track)
 {
     if (auto* conductor = DrumMachineKitController::resolveDrummerTarget(track))
         return *conductor;
 
+    if (auto* stack = TrackStacks::findMidiSummingStackForTrack(track))
+        if (auto* conductor = TrackStacks::findConductor(*stack))
+            return *conductor;
+
     return track;
 }
 
-/** The conductor's mute and solo act on the kit folder, which the engine applies to every
-    child track. Soloing or muting a pad still acts on that pad alone. */
+/** The conductor's mute and solo act on the kit/stack folder, which the engine applies to every
+    child track. Soloing or muting a child track still acts on that track alone. */
 te::Track& resolveKitMainTrack(te::Track& track)
 {
     if (auto* kit = DrumMachineKitController::findKitForTrack(track))
         if (DrumMachineKitController::findConductor(*kit) == &track)
             return *kit;
+
+    if (auto* stack = TrackStacks::findMidiSummingStackForTrack(track))
+        if (TrackStacks::findConductor(*stack) == &track)
+            return *stack;
 
     return track;
 }
@@ -690,41 +698,49 @@ bool ProjectController::deleteTrack(te::Track& track)
     if (!te::containsTrack(*edit, track) || te::TrackList::isFixedTrack(track.state))
         return false;
 
-    // Disable monitoring on any input device assigned to the track being deleted.
-    if (auto* audioTrack = dynamic_cast<te::AudioTrack*>(&track)) {
-        for (auto* instance : edit->getAllInputDevices()) {
-            if (instance != nullptr && te::isOnTargetTrack(*instance, *audioTrack, 0)) {
-                instance->setRecordingEnabled(audioTrack->itemID, false);
-                instance->getInputDevice().setMonitorMode(te::InputDevice::MonitorMode::off);
-            }
-        }
-    }
-
-    // Drop saved track-MIDI routing that names this track, so a deleted conductor or pad
-    // leaves no stale destination behind (headless Edits have no playback context to clean it).
-    if (auto devices = edit->state.getChildWithName(te::IDs::INPUTDEVICES); devices.isValid()) {
-        for (int i = devices.getNumChildren(); --i >= 0;) {
-            auto deviceState = devices.getChild(i);
-
-            if (deviceState.hasProperty(te::IDs::sourceTrack)
-                && te::EditItemID::fromVar(deviceState[te::IDs::sourceTrack]) == track.itemID) {
-                devices.removeChild(i, nullptr);
-                continue;
-            }
-
-            for (int j = deviceState.getNumChildren(); --j >= 0;)
-                if (deviceState.getChild(j).hasType(te::IDs::INPUTDEVICEDESTINATION)
-                    && te::EditItemID::fromVar(deviceState.getChild(j)[te::IDs::targetID])
-                           == track.itemID)
-                    deviceState.removeChild(j, nullptr);
-        }
+    std::vector<te::Track*> dyingTracks { &track };
+    if (auto* folder = dynamic_cast<te::FolderTrack*>(&track)) {
+        for (auto* child : folder->getAllSubTracks(true))
+            if (child != nullptr)
+                dyingTracks.push_back(child);
     }
 
     undo::beginTransaction(*edit, "Delete Track");
+    auto* um = &edit->getUndoManager();
 
-    // Clear every plugin that keys from this track inside the same transaction, so undo
-    // brings the track and its key references back together (plan 22 item 2H-M02).
-    PluginHostManager::cleanupSidechainForDeletedTrack(*edit, track.itemID);
+    // Disable monitoring and clear saved track-MIDI routing inside the transaction so undo
+    // restores stack conductor-to-child MIDI routes as well as sidechain key references.
+    for (auto* dying : dyingTracks) {
+        if (auto* audioTrack = dynamic_cast<te::AudioTrack*>(dying)) {
+            for (auto* instance : edit->getAllInputDevices()) {
+                if (instance != nullptr && te::isOnTargetTrack(*instance, *audioTrack, 0)) {
+                    instance->setRecordingEnabled(audioTrack->itemID, false);
+                    instance->getInputDevice().setMonitorMode(te::InputDevice::MonitorMode::off);
+                }
+            }
+        }
+
+        if (auto devices = edit->state.getChildWithName(te::IDs::INPUTDEVICES); devices.isValid()) {
+            for (int i = devices.getNumChildren(); --i >= 0;) {
+                auto deviceState = devices.getChild(i);
+
+                if (deviceState.hasProperty(te::IDs::sourceTrack)
+                    && te::EditItemID::fromVar(deviceState[te::IDs::sourceTrack]) == dying->itemID) {
+                    devices.removeChild(i, um);
+                    continue;
+                }
+
+                for (int j = deviceState.getNumChildren(); --j >= 0;)
+                    if (deviceState.getChild(j).hasType(te::IDs::INPUTDEVICEDESTINATION)
+                        && te::EditItemID::fromVar(deviceState.getChild(j)[te::IDs::targetID])
+                               == dying->itemID)
+                        deviceState.removeChild(j, um);
+            }
+        }
+
+        PluginHostManager::cleanupSidechainForDeletedTrack(*edit, dying->itemID);
+    }
+
     edit->deleteTrack(&track);
     recalculatePlayInStopEnabled();
     return true;

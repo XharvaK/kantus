@@ -1,11 +1,14 @@
 #include "engine/SmartControls.h"
 
+#include "engine/DrumMachineKitController.h"
 #include "engine/ProjectController.h"
+#include "engine/TrackStacks.h"
 #include "engine/UndoScope.h"
 #include "engine/UserSettingsStore.h"
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace kantus {
 
@@ -37,7 +40,7 @@ bool isValidMacroIndex(int index) noexcept
 
 float clamp01(float value) noexcept
 {
-    return juce::jlimit(0.0f, 1.0f, value);
+    return std::isfinite(value) ? juce::jlimit(0.0f, 1.0f, value) : 0.0f;
 }
 
 juce::ValueTree findMacroNode(const juce::ValueTree& state, int index)
@@ -178,24 +181,31 @@ bool readPatchMacro(const juce::var& entry, SmartControlMacro& macro){
     return true;
 }
 
-te::AutomatableParameter* findParameterOnTrack(te::Track& track, const juce::String& parameterId)
+te::AutomatableParameter* findParameterInList(te::PluginList& list,
+                                              const juce::String& parameterId,
+                                              const juce::String& pluginId,
+                                              te::VolumeAndPanPlugin* vol)
 {
-    auto* audioTrack = dynamic_cast<te::AudioTrack*>(&track);
-    if (audioTrack == nullptr)
-        return nullptr;
-
-    if (auto* volume = audioTrack->getVolumePlugin()) {
-        if (volume->volParam != nullptr && volume->volParam->paramID == parameterId)
-            return volume->volParam.get();
-
-        if (volume->panParam != nullptr && volume->panParam->paramID == parameterId)
-            return volume->panParam.get();
+    if (pluginId.isNotEmpty()) {
+        for (auto* plugin : list) {
+            if (plugin == nullptr || plugin->itemID.toString() != pluginId)
+                continue;
+            for (auto* parameter : plugin->getAutomatableParameters())
+                if (parameter != nullptr && parameter->paramID == parameterId)
+                    return parameter;
+        }
     }
 
-    for (auto* plugin : audioTrack->pluginList) {
+    if (vol != nullptr) {
+        if (vol->volParam != nullptr && vol->volParam->paramID == parameterId)
+            return vol->volParam.get();
+        if (vol->panParam != nullptr && vol->panParam->paramID == parameterId)
+            return vol->panParam.get();
+    }
+
+    for (auto* plugin : list) {
         if (plugin == nullptr)
             continue;
-
         for (auto* parameter : plugin->getAutomatableParameters())
             if (parameter != nullptr && parameter->paramID == parameterId)
                 return parameter;
@@ -204,7 +214,57 @@ te::AutomatableParameter* findParameterOnTrack(te::Track& track, const juce::Str
     return nullptr;
 }
 
+te::AutomatableParameter* findParameterOnTrack(te::Track& track,
+                                               const juce::String& parameterId,
+                                               const juce::String& pluginId = {})
+{
+    if (auto* audioTrack = dynamic_cast<te::AudioTrack*>(&track))
+        return findParameterInList(audioTrack->pluginList, parameterId, pluginId,
+                                   audioTrack->getVolumePlugin());
+
+    if (auto* folderTrack = dynamic_cast<te::FolderTrack*>(&track))
+        return findParameterInList(folderTrack->pluginList, parameterId, pluginId,
+                                   folderTrack->getVolumePlugin());
+
+    return nullptr;
+}
+
+bool setMacroValueWithUndo(te::Edit& edit, te::Track& track, int index,
+                           float normalisedValue, juce::UndoManager* undoManager)
+{
+    if (index < 1 || index > SmartControls::kMacroCount)
+        return false;
+
+    const float value = clamp01(normalisedValue);
+    auto node = ensureMacroNode(track, index, undoManager);
+    node.setProperty(kValueProp, static_cast<double>(value), undoManager);
+
+    applyValueToMappings(edit, track, index, value);
+
+    if (auto* audioTrack = dynamic_cast<te::AudioTrack*>(&track))
+        SmartControls::syncNativeMacro(*audioTrack, index, value);
+
+    return true;
+}
+
 } // namespace
+
+bool SmartControls::isControllableTrack(te::Track& track)
+{
+    if (te::TrackList::isFixedTrack(track.state))
+        return false;
+
+    if (auto* folder = dynamic_cast<te::FolderTrack*>(&track))
+        return TrackStacks::isStackFolder(folder);
+
+    if (auto* audio = dynamic_cast<te::AudioTrack*>(&track))
+        return ! TrackStacks::isConductorTrack(audio)
+            && ! DrumMachineKitController::isPadTrack(*audio)
+            && ! DrumMachineKitController::isConductor(*audio)
+            && ! audio->state.hasProperty(juce::Identifier("kantusSidechainKeyFor"));
+
+    return false;
+}
 
 const juce::Identifier& SmartControls::stateType()
 {
@@ -278,7 +338,7 @@ juce::var SmartControls::tracksToJson(te::Edit& edit)
     juce::Array<juce::var> tracks;
 
     for (auto* track : te::getAllTracks(edit))
-        if (track != nullptr)
+        if (track != nullptr && isControllableTrack(*track))
             tracks.add(toJson(*track));
 
     auto object = std::make_unique<juce::DynamicObject>();
@@ -319,10 +379,6 @@ bool SmartControls::mapParameter(te::Edit& edit, te::Track& track, int index,
     SmartControlMapping stored = mapping;
     stored.minNormalised = clamp01(stored.minNormalised);
     stored.maxNormalised = clamp01(stored.maxNormalised);
-
-    if (stored.minNormalised > stored.maxNormalised)
-        std::swap(stored.minNormalised, stored.maxNormalised);
-
     stored.curve = clamp01(stored.curve);
 
     undo::beginTransaction(edit, "Map Smart Control " + juce::String(index));
@@ -410,20 +466,13 @@ void SmartControls::beginGesture(te::Edit& edit, te::Track& track, int index)
 bool SmartControls::setMacroValue(te::Edit& edit, te::Track& track, int index,
                                   float normalisedValue)
 {
-    if (! isValidMacroIndex(index))
-        return false;
+    return setMacroValueWithUndo(edit, track, index, normalisedValue, &edit.getUndoManager());
+}
 
-    const float value = clamp01(normalisedValue);
-    auto* undoManager = &edit.getUndoManager();
-    auto node = ensureMacroNode(track, index, undoManager);
-    node.setProperty(kValueProp, static_cast<double>(value), undoManager);
-
-    applyValueToMappings(edit, track, index, value);
-
-    if (auto* audioTrack = dynamic_cast<te::AudioTrack*>(&track))
-        syncNativeMacro(*audioTrack, index, value);
-
-    return true;
+bool SmartControls::setMacroValueLive(te::Edit& edit, te::Track& track, int index,
+                                      float normalisedValue)
+{
+    return setMacroValueWithUndo(edit, track, index, normalisedValue, nullptr);
 }
 
 void SmartControls::endGesture(te::Edit& edit)
@@ -542,9 +591,8 @@ int SmartControls::followNativeMacros(te::Edit& edit, te::Track& track)
         if (std::abs(nativeValue - macros[static_cast<std::size_t>(position)].value) < 1.0e-4f)
             continue;
 
-        undo::beginTransaction(edit, "Smart Control " + juce::String(position + 1) + " Automation");
-        setMacroValue(edit, track, position + 1, nativeValue);
-        undo::sealOpenTransaction(edit);
+        // Apply native macro automation without polluting UndoManager at timer rate.
+        setMacroValueLive(edit, track, position + 1, nativeValue);
         ++applied;
     }
 
@@ -600,12 +648,9 @@ bool SmartControls::applyPatchVar(te::Edit& edit, te::Track& track, const juce::
                 node.removeChild(child, undoManager);
 
         for (const auto& mapping : macro.mappings) {
-            // A patch moves between tracks, so resolve the parameter on the target
-            // track first and store that owner, then fall back to the saved owner.
-            auto* parameter = findParameterOnTrack(track, mapping.parameterId);
-
-            if (parameter == nullptr)
-                parameter = findParameter(edit, mapping.parameterId, mapping.pluginId);
+            // A patch moves between tracks, so resolve the parameter strictly on the target
+            // track (never falling back across unrelated Edit tracks).
+            auto* parameter = findParameterOnTrack(track, mapping.parameterId, mapping.pluginId);
 
             if (parameter == nullptr)
                 continue;
@@ -697,12 +742,8 @@ void applyMidiLearnBinding(AudioSession& session, const MidiLearnBinding& bindin
     const bool on = event.isNote || event.value >= 64;
 
     if (binding.target == "transport.play") {
-        if (event.isNote || on) {
-            if (! session.isPlaying())
-                session.togglePlay();
-        } else if (session.isPlaying()) {
-            session.stop(false);
-        }
+        if ((event.isNote || on) && ! session.isPlaying())
+            session.togglePlay();
 
         return;
     }
@@ -726,14 +767,15 @@ void applyMidiLearnBinding(AudioSession& session, const MidiLearnBinding& bindin
         return;
 
     if (binding.target == "smart") {
-        SmartControls::applyMacroOnce(edit, *track, binding.macro, value,
-                                      "Smart Control " + juce::String(binding.macro) + " MIDI");
+        SmartControls::setMacroValueLive(edit, *track, binding.macro, value);
         return;
     }
 
     if (binding.target == "fader") {
         if (auto* audioTrack = dynamic_cast<te::AudioTrack*>(track))
             session.getProjectController().setTrackVolumeNormalized(*audioTrack, value);
+        else if (auto* folderTrack = dynamic_cast<te::FolderTrack*>(track))
+            session.getProjectController().setStackVolumeNormalized(*folderTrack, value);
 
         return;
     }
@@ -868,8 +910,13 @@ bool MidiLearnMap::fromJson(const juce::var& json, juce::String* error)
                 return false;
             }
 
-            if (binding.id.isEmpty())
+            if (binding.id.isEmpty()) {
                 binding.id = "ml-" + juce::String(nextId++);
+            } else if (binding.id.startsWith("ml-")) {
+                const int parsed = binding.id.fromFirstOccurrenceOf("ml-", false, false).getIntValue();
+                if (parsed >= nextId)
+                    nextId = parsed + 1;
+            }
 
             loaded.push_back(std::move(binding));
         }
@@ -934,8 +981,13 @@ bool MidiLearnMap::load(const juce::File& settingsFile)
             if (! isValidBinding(binding, &entryError))
                 return false;
 
-            if (binding.id.isEmpty())
+            if (binding.id.isEmpty()) {
                 binding.id = "ml-" + juce::String(nextId++);
+            } else if (binding.id.startsWith("ml-")) {
+                const int parsed = binding.id.fromFirstOccurrenceOf("ml-", false, false).getIntValue();
+                if (parsed >= nextId)
+                    nextId = parsed + 1;
+            }
 
             loaded.push_back(std::move(binding));
         }
@@ -953,6 +1005,7 @@ MidiLearnController& MidiLearnController::instance()
 void MidiLearnController::setSettingsFile(const juce::File& file)
 {
     settingsFile = file;
+    loadedOnce = false;
 }
 
 juce::File MidiLearnController::getSettingsFile() const
@@ -962,6 +1015,7 @@ juce::File MidiLearnController::getSettingsFile() const
 
 bool MidiLearnController::load()
 {
+    loadedOnce = true;
     return map.load(getSettingsFile());
 }
 
@@ -1006,6 +1060,9 @@ void MidiLearnController::disarm() noexcept
 
 bool MidiLearnController::bind(const MidiLearnBinding& binding, juce::String* error)
 {
+    if (! loadedOnce)
+        load();
+
     const auto before = map.bindings().size();
 
     if (! map.add(binding, error))
@@ -1055,6 +1112,10 @@ void MidiLearnController::processEvent(AudioSession& session,
 
 void MidiLearnController::install(AudioSession& session)
 {
+    auto& controller = MidiLearnController::instance();
+    if (! controller.loadedOnce)
+        controller.load();
+
     session.setMidiLearnEventSink([&session](const AudioSession::MidiLearnEvent& event) {
         MidiLearnController::instance().processEvent(session, event);
     });

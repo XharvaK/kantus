@@ -58,6 +58,7 @@
 #include "engine/RecordController.h"
 #include "engine/TakeController.h"
 #include "engine/TempoGrid.h"
+#include "engine/SmartControls.h"
 #include "engine/TempoMapController.h"
 #include "ui/KantusIcons.h"
 #include "ui/KeyCommandsWindow.h"
@@ -1196,6 +1197,8 @@ MainComponent::MainComponent(AudioSession& audioSession, Appearance appearance)
     session.setScreenshotProvider([this](const juce::File& file, int width, int height, float scale) {
         return renderToPng(file, width, height, scale);
     });
+    MidiLearnController::instance().load();
+    MidiLearnController::install(session);
     noticeBanner = std::make_unique<NoticeBanner>(laf);
     addChildComponent(*noticeBanner);
     juce::Desktop::getInstance().addFocusChangeListener(this);
@@ -8921,6 +8924,11 @@ void MainComponent::timerCallback(){
     // fighting a control the user is holding or a name being typed.
     if (nowMs - lastRegionPollMs >= 120) {
         lastRegionPollMs = nowMs;
+
+        auto& edit = session.getEdit();
+        for (auto* track : te::getAudioTracks(edit))
+            if (track != nullptr && track->state.getChildWithName(SmartControls::stateType()).isValid())
+                SmartControls::followNativeMacros(edit, *track);
 
         if (regionInspector != nullptr && arrangeView != nullptr) {
             auto selected = arrangeView->getSelectedClipsSnapshot();

@@ -225,6 +225,8 @@ double headSquaredError(const juce::AudioBuffer<float>& ringWindow, int ringChan
     return sum;
 }
 
+std::atomic<int> gOfflineRenderDepth { 0 };
+
 class KantusEngineBehaviour final : public te::EngineBehaviour {
 public:
     KantusEngineBehaviour(const std::atomic<int>& threadOverride, bool openDeviceManager)
@@ -241,6 +243,9 @@ public:
     // only after the Owner's measurement shows equal or fewer xruns and lower CPU.
     int getNumberOfCPUsToUseForAudio() override
     {
+        if (gOfflineRenderDepth.load(std::memory_order_acquire) > 0)
+            return 1;
+
         const int allCpus = juce::jmax(1, juce::SystemStats::getNumCpus());
         const int wanted = overrideThreads.load(std::memory_order_relaxed);
 
@@ -305,7 +310,9 @@ AudioSession::AudioSession(bool openHardwareDevices)
     audioThreadsOverride.store(readPersistedAudioThreads(), std::memory_order_relaxed);
     // The capture rings exist before any callback can run. The device start only grows them.
     retrospectiveMidi = std::make_unique<std::array<RetrospectiveMidiEvent, kRetrospectiveMidiCapacity>>();
-    midiLearnQueue = std::make_unique<std::array<MidiLearnEvent, kMidiLearnQueueCapacity>>();
+    midiLearnQueue = std::make_unique<std::array<MidiLearnSlot, kMidiLearnQueueCapacity>>();
+    for (std::size_t i = 0; i < kMidiLearnQueueCapacity; ++i)
+        (*midiLearnQueue)[i].sequence.store(static_cast<std::uint64_t>(i), std::memory_order_relaxed);
     growCaptureRings(quickPunchSampleRate);
 
     if (openHardwareDevices) {
@@ -2911,7 +2918,17 @@ void AudioSession::handleIncomingMidiMessage(juce::MidiInput*, const juce::MidiM
     }
 }
 
-void AudioSession::setMidiLearnCaptureEnabled(bool enabled) noexcept
+AudioSession::ScopedOfflineRenderGuard::ScopedOfflineRenderGuard() noexcept
+{
+    gOfflineRenderDepth.fetch_add(1, std::memory_order_acq_rel);
+}
+
+AudioSession::ScopedOfflineRenderGuard::~ScopedOfflineRenderGuard()
+{
+    gOfflineRenderDepth.fetch_sub(1, std::memory_order_acq_rel);
+}
+
+void AudioSession::setMidiLearnCaptureEnabled(bool enabled)
 {
     midiLearnCaptureEnabled.store(enabled, std::memory_order_release);
 
@@ -2947,14 +2964,28 @@ void AudioSession::writeMidiLearnEvent(const juce::MidiMessage& message)
         return;
     }
 
-    // The MIDI callback is the only producer, so a relaxed read of reserved sees this
-    // thread's own last store. total is published after the slot is written.
-    const auto index = midiLearnReserved.load(std::memory_order_relaxed);
-    midiLearnReserved.store(index + 1, std::memory_order_relaxed);
-    std::atomic_thread_fence(std::memory_order_release);
+    // Bounded MPSC Vyukov ring: supports multiple concurrent WinMM/WinRT producer threads
+    // with zero heap allocations, zero mutexes, and clean full-ring drop without UB.
+    constexpr std::uint64_t mask = kMidiLearnQueueCapacity - 1;
+    std::uint64_t pos = midiLearnTail.load(std::memory_order_relaxed);
 
-    (*midiLearnQueue)[static_cast<std::size_t>(index % kMidiLearnQueueCapacity)] = event;
-    midiLearnTotal.store(index + 1, std::memory_order_release);
+    for (;;) {
+        auto& slot = (*midiLearnQueue)[static_cast<std::size_t>(pos & mask)];
+        const auto seq = slot.sequence.load(std::memory_order_acquire);
+        const auto diff = static_cast<std::int64_t>(seq - pos);
+
+        if (diff == 0) {
+            if (midiLearnTail.compare_exchange_weak(pos, pos + 1, std::memory_order_relaxed)) {
+                slot.event = event;
+                slot.sequence.store(pos + 1, std::memory_order_release);
+                return;
+            }
+        } else if (diff < 0) {
+            return;
+        } else {
+            pos = midiLearnTail.load(std::memory_order_relaxed);
+        }
+    }
 }
 
 std::size_t AudioSession::drainMidiLearnEvents(std::vector<MidiLearnEvent>& out,
@@ -2965,20 +2996,25 @@ std::size_t AudioSession::drainMidiLearnEvents(std::vector<MidiLearnEvent>& out,
     if (midiLearnQueue == nullptr || maxEvents == 0)
         return 0;
 
-    const auto total = midiLearnTotal.load(std::memory_order_acquire);
-    const auto consumed = midiLearnConsumed.load(std::memory_order_relaxed);
-    const auto available = total >= consumed ? total - consumed : 0;
-    const auto count = std::min<std::size_t>(static_cast<std::size_t>(available),
-                                             std::min<std::size_t>(maxEvents,
-                                                                   kMidiLearnQueueCapacity));
+    constexpr std::uint64_t mask = kMidiLearnQueueCapacity - 1;
+    const auto limit = std::min<std::size_t>(maxEvents, kMidiLearnQueueCapacity);
+    out.reserve(limit);
 
-    out.reserve(count);
+    std::uint64_t pos = midiLearnHead.load(std::memory_order_relaxed);
 
-    for (std::size_t i = 0; i < count; ++i)
-        out.push_back((*midiLearnQueue)[static_cast<std::size_t>((consumed + i) % kMidiLearnQueueCapacity)]);
+    for (std::size_t i = 0; i < limit; ++i) {
+        auto& slot = (*midiLearnQueue)[static_cast<std::size_t>(pos & mask)];
+        const auto seq = slot.sequence.load(std::memory_order_acquire);
+        if (seq != pos + 1)
+            break;
 
-    midiLearnConsumed.store(consumed + count, std::memory_order_release);
-    return count;
+        out.push_back(slot.event);
+        slot.sequence.store(pos + kMidiLearnQueueCapacity, std::memory_order_release);
+        ++pos;
+    }
+
+    midiLearnHead.store(pos, std::memory_order_release);
+    return out.size();
 }
 
 void AudioSession::setMidiLearnEventSink(MidiLearnSink sink)
@@ -2988,9 +3024,9 @@ void AudioSession::setMidiLearnEventSink(MidiLearnSink sink)
 
 std::size_t AudioSession::getMidiLearnQueuePendingForTest() const noexcept
 {
-    const auto total = midiLearnTotal.load(std::memory_order_acquire);
-    const auto consumed = midiLearnConsumed.load(std::memory_order_relaxed);
-    const auto available = total >= consumed ? total - consumed : 0;
+    const auto tail = midiLearnTail.load(std::memory_order_acquire);
+    const auto head = midiLearnHead.load(std::memory_order_acquire);
+    const auto available = tail >= head ? tail - head : 0;
     return std::min<std::size_t>(static_cast<std::size_t>(available), kMidiLearnQueueCapacity);
 }
 

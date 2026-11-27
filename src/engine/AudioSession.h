@@ -386,8 +386,18 @@ public:
 
     static constexpr std::size_t kMidiLearnQueueCapacity = 4096;
 
+    /** RAII guard that keeps offline renders single-threaded on the render thread, eliminating
+        worker-thread spawn/teardown contention during cold-graph offline bounces. */
+    class ScopedOfflineRenderGuard final {
+    public:
+        ScopedOfflineRenderGuard() noexcept;
+        ~ScopedOfflineRenderGuard();
+        ScopedOfflineRenderGuard(const ScopedOfflineRenderGuard&) = delete;
+        ScopedOfflineRenderGuard& operator=(const ScopedOfflineRenderGuard&) = delete;
+    };
+
     /** True when the MIDI callback writes the learn queue. */
-    void setMidiLearnCaptureEnabled(bool enabled) noexcept;
+    void setMidiLearnCaptureEnabled(bool enabled);
     bool isMidiLearnCaptureEnabled() const noexcept;
 
     /** Copies at most maxEvents pending events. Message thread only. */
@@ -515,14 +525,17 @@ private:
     void writeRetrospectiveBlock(const float* const* channels, int numChannels, int numSamples);
     void writeRetrospectiveMidiEvent(const RetrospectiveMidiEvent& event);
 
-    // MIDI Learn FIFO. The MIDI callback is the only producer; the message thread drains it.
+    // MIDI Learn FIFO: bounded multi-producer / single-consumer lock-free ring.
+    struct MidiLearnSlot {
+        std::atomic<std::uint64_t> sequence { 0 };
+        MidiLearnEvent event;
+    };
     void writeMidiLearnEvent(const juce::MidiMessage& message);
     int processMidiLearnQueue();
-    std::unique_ptr<std::array<MidiLearnEvent, kMidiLearnQueueCapacity>> midiLearnQueue;
+    std::unique_ptr<std::array<MidiLearnSlot, kMidiLearnQueueCapacity>> midiLearnQueue;
     std::atomic<bool> midiLearnCaptureEnabled { false };
-    std::atomic<std::uint64_t> midiLearnReserved { 0 };
-    std::atomic<std::uint64_t> midiLearnConsumed { 0 };
-    std::atomic<std::uint64_t> midiLearnTotal { 0 };
+    alignas(64) std::atomic<std::uint64_t> midiLearnTail { 0 };
+    alignas(64) std::atomic<std::uint64_t> midiLearnHead { 0 };
     MidiLearnSink midiLearnSink;
     std::array<std::vector<float>, 2> retrospectiveRing;
     std::atomic<std::int64_t> retrospectiveReservedSamples { 0 };

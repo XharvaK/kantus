@@ -7520,17 +7520,29 @@ void ArrangeTimelineComponent::selectHeaderRow(const DisplayRow& row)
         // folder aims the live keyboard at its conductor. A MIDI summing stack aims the
         // keyboard at the stack conductor that carries its MIDI clips.
         if (auto* folder = dynamic_cast<te::FolderTrack*>(te::findTrackForID(*edit, row.trackId))) {
+            te::AudioTrack* targetConductor = nullptr;
             if (TrackStacks::kindOf(folder) == TrackStacks::Kind::midiSumming) {
                 if (auto* conductor = TrackStacks::findConductor(*folder)) {
                     if (controller != nullptr) {
                         controller->prepareLiveMidiForStack(*folder);
                         lastLiveMidiTargetId = conductor->itemID;
                     }
+                    targetConductor = conductor;
                 }
             } else if (auto* conductor = DrumMachineKitController::resolveDrummerTarget(*folder)) {
                 if (controller != nullptr) {
                     controller->prepareLiveMidiForTrack(*conductor);
                     lastLiveMidiTargetId = conductor->itemID;
+                }
+                targetConductor = conductor;
+            }
+
+            if (targetConductor != nullptr) {
+                const int conductorIdx = te::getAudioTracks(*edit).indexOf(targetConductor);
+                if (conductorIdx >= 0) {
+                    selectedTrackIndex = conductorIdx;
+                    if (onTrackSelected)
+                        onTrackSelected(selectedTrackIndex);
                 }
             }
         }

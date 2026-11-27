@@ -335,6 +335,40 @@ juce::var SessionStateSerializer::serializeTempoMap(const te::Edit& edit)
     return juce::var(root.release());
 }
 
+namespace {
+
+void populateStackCommon(const te::FolderTrack& folder, juce::DynamicObject& obj)
+{
+    obj.setProperty("id", folder.itemID.toString());
+    obj.setProperty("name", folder.getName());
+    obj.setProperty("kind", "stack");
+    if (const auto kind = TrackStacks::kindOf(&folder))
+        obj.setProperty("stackKind", TrackStacks::kindToString(*kind));
+    if (auto* conductor = TrackStacks::findConductor(folder))
+        obj.setProperty("conductorTrackId", conductor->itemID.toString());
+
+    juce::Array<juce::var> childIds;
+    for (auto* child : const_cast<te::FolderTrack&>(folder).getAllSubTracks(false)) {
+        if (child != nullptr && !TrackStacks::isConductorTrack(child))
+            childIds.add(child->itemID.toString());
+    }
+    obj.setProperty("childTrackIds", childIds);
+    obj.setProperty("muted", const_cast<te::FolderTrack&>(folder).isMuted(false));
+    obj.setProperty("soloed", const_cast<te::FolderTrack&>(folder).isSolo(false));
+
+    auto& mutableFolder = const_cast<te::FolderTrack&>(folder);
+    if (auto* vol = mutableFolder.getVolumePlugin()) {
+        obj.setProperty("volumeDb", static_cast<double>(vol->getVolumeDb()));
+        obj.setProperty("volumeNormalized", static_cast<double>(vol->getSliderPos()));
+        obj.setProperty("pan", static_cast<double>(vol->getPan()));
+    } else if (auto* vca = mutableFolder.getVCAPlugin()) {
+        obj.setProperty("volumeDb", static_cast<double>(vca->getVolumeDb()));
+        obj.setProperty("volumeNormalized", static_cast<double>(vca->getSliderPos()));
+    }
+}
+
+} // namespace
+
 juce::var SessionStateSerializer::serializeTracks(const te::Edit& edit, const ProjectController& controller)
 {
     auto tracksById = std::make_unique<juce::DynamicObject>();
@@ -471,6 +505,39 @@ juce::var SessionStateSerializer::serializeTracks(const te::Edit& edit, const Pr
         tracksById->setProperty(trackId, juce::var(trackObj.release()));
     }
 
+    int stackTrackIdx = audioTracks.size();
+    for (auto* t : te::getAllTracks(edit)) {
+        auto* folder = dynamic_cast<te::FolderTrack*>(t);
+        if (folder == nullptr || !TrackStacks::isStackFolder(folder))
+            continue;
+
+        const juce::String stackId = folder->itemID.toString();
+        trackOrder.add(stackId);
+
+        auto stackObj = std::make_unique<juce::DynamicObject>();
+        stackObj->setProperty("index", stackTrackIdx++);
+        populateStackCommon(*folder, *stackObj);
+
+        auto pluginsById = std::make_unique<juce::DynamicObject>();
+        juce::Array<juce::var> pluginOrder;
+        int pluginSlot = 0;
+        for (auto* plugin : folder->pluginList) {
+            if (plugin == nullptr
+                || dynamic_cast<te::VolumeAndPanPlugin*>(plugin) != nullptr
+                || dynamic_cast<te::VCAPlugin*>(plugin) != nullptr
+                || dynamic_cast<te::LevelMeterPlugin*>(plugin) != nullptr) {
+                continue;
+            }
+            const juce::String pluginId = plugin->itemID.toString();
+            pluginOrder.add(pluginId);
+            pluginsById->setProperty(pluginId, serializePluginSummary(*plugin, pluginSlot++));
+        }
+        stackObj->setProperty("pluginOrder", pluginOrder);
+        stackObj->setProperty("plugins", juce::var(pluginsById.release()));
+
+        tracksById->setProperty(stackId, juce::var(stackObj.release()));
+    }
+
     auto result = std::make_unique<juce::DynamicObject>();
     result->setProperty("order", trackOrder);
     result->setProperty("byId", juce::var(tracksById.release()));
@@ -549,6 +616,60 @@ juce::var SessionStateSerializer::serializeMixer(const te::Edit& edit, const Pro
         stripObj->setProperty("sends", juce::var(sendsById.release()));
 
         channelsById->setProperty(trackId, juce::var(stripObj.release()));
+    }
+
+    int stackMixerIdx = audioTracks.size();
+    for (auto* t : te::getAllTracks(edit)) {
+        auto* folder = dynamic_cast<te::FolderTrack*>(t);
+        if (folder == nullptr || !TrackStacks::isStackFolder(folder))
+            continue;
+
+        const juce::String stackId = folder->itemID.toString();
+        channelOrder.add(stackId);
+
+        auto stripObj = std::make_unique<juce::DynamicObject>();
+        stripObj->setProperty("index", stackMixerIdx++);
+        populateStackCommon(*folder, *stripObj);
+        stripObj->setProperty("armed", false);
+        stripObj->setProperty("monitoring", false);
+
+        auto insertsById = std::make_unique<juce::DynamicObject>();
+        juce::Array<juce::var> insertOrder;
+        auto sendsById = std::make_unique<juce::DynamicObject>();
+        juce::Array<juce::var> sendOrder;
+
+        int insertSlot = 0;
+        for (auto* plugin : folder->pluginList) {
+            if (plugin == nullptr
+                || dynamic_cast<te::VolumeAndPanPlugin*>(plugin) != nullptr
+                || dynamic_cast<te::VCAPlugin*>(plugin) != nullptr
+                || dynamic_cast<te::LevelMeterPlugin*>(plugin) != nullptr
+                || dynamic_cast<te::AuxReturnPlugin*>(plugin) != nullptr) {
+                continue;
+            }
+            if (auto* auxSend = dynamic_cast<te::AuxSendPlugin*>(plugin)) {
+                const juce::String sendId = auxSend->itemID.toString();
+                sendOrder.add(sendId);
+                auto sObj = std::make_unique<juce::DynamicObject>();
+                sObj->setProperty("id", sendId);
+                sObj->setProperty("busNumber", auxSend->getBusNumber());
+                sObj->setProperty("busName", edit.getAuxBusName(auxSend->getBusNumber()));
+                sObj->setProperty("gainDb", static_cast<double>(auxSend->getGainDb()));
+                sObj->setProperty("enabled", auxSend->isEnabled());
+                sendsById->setProperty(sendId, juce::var(sObj.release()));
+            } else {
+                const juce::String pluginId = plugin->itemID.toString();
+                insertOrder.add(pluginId);
+                insertsById->setProperty(pluginId, serializePluginSummary(*plugin, insertSlot++));
+            }
+        }
+
+        stripObj->setProperty("insertOrder", insertOrder);
+        stripObj->setProperty("inserts", juce::var(insertsById.release()));
+        stripObj->setProperty("sendOrder", sendOrder);
+        stripObj->setProperty("sends", juce::var(sendsById.release()));
+
+        channelsById->setProperty(stackId, juce::var(stripObj.release()));
     }
 
     // Master bus serialization

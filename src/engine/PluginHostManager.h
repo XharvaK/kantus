@@ -123,8 +123,11 @@ public:
     bool startAsyncManagedPluginRescan(const juce::File& file,
                                        std::function<void(int, juce::String)> onFinished = {});
 
-    /** Inserts a VST3 plugin on the track. insertIndex == -1 places instruments at slot 0 and FX pre-fader. */
+    /** Inserts a VST3 plugin on the track or summing stack folder. insertIndex == -1 places instruments at slot 0 and FX pre-fader. */
     te::Plugin::Ptr insertVst3OnTrack(te::AudioTrack& track,
+                                      const juce::PluginDescription& description,
+                                      int insertIndex = -1);
+    te::Plugin::Ptr insertVst3OnTrack(te::FolderTrack& track,
                                       const juce::PluginDescription& description,
                                       int insertIndex = -1);
 
@@ -132,9 +135,16 @@ public:
     te::Plugin::Ptr insertBuiltInOnTrack(te::AudioTrack& track,
                                          const juce::String& xmlTypeName,
                                          int insertIndex = -1);
+    te::Plugin::Ptr insertBuiltInOnTrack(te::FolderTrack& track,
+                                         const juce::String& xmlTypeName,
+                                         int insertIndex = -1);
 
     /** Inserts several effects as one undo transaction, in order. Returns false if any insert fails. */
     bool insertEffectsOnTrack(te::AudioTrack& track,
+                              const std::vector<juce::String>& xmlTypeNames,
+                              const juce::String& transactionName,
+                              int insertIndex = -1);
+    bool insertEffectsOnTrack(te::FolderTrack& track,
                               const std::vector<juce::String>& xmlTypeNames,
                               const juce::String& transactionName,
                               int insertIndex = -1);

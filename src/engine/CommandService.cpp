@@ -1419,8 +1419,9 @@ CommandResult handleMixerSet(CommandService& service, const juce::var& args)
     auto* volumePlugin = audioTrack != nullptr
                              ? audioTrack->getVolumePlugin()
                              : (folderTrack != nullptr ? folderTrack->getVolumePlugin() : nullptr);
+    auto* vcaPlugin = folderTrack != nullptr ? folderTrack->getVCAPlugin() : nullptr;
 
-    if (volumePlugin == nullptr)
+    if (volumePlugin == nullptr && vcaPlugin == nullptr)
         return rejectedResult("rejected.not_found", "Track " + trackId + " has no volume plugin");
 
     if ((hasArg(args, "arm") || hasArg(args, "monitor")) && audioTrack == nullptr)
@@ -1456,12 +1457,14 @@ CommandResult handleMixerSet(CommandService& service, const juce::var& args)
 
         if (audioTrack != nullptr)
             controller.setTrackVolumeNormalized(*audioTrack, normalized);
-        else
-            volumePlugin->state.setProperty(te::IDs::volume, normalized, &edit.getUndoManager());
+        else if (folderTrack != nullptr)
+            controller.setStackVolumeNormalized(*folderTrack, normalized);
         setProp(entry, "volumeDb", volumeDb);
 
-        if (volumePlugin->volParam != nullptr
-            && volumePlugin->volParam->getCurve().getNumPoints() > 0)
+        auto* volAutoParam = volumePlugin != nullptr ? volumePlugin->volParam.get()
+                                                     : (vcaPlugin != nullptr ? vcaPlugin->volParam.get() : nullptr);
+        if (volAutoParam != nullptr
+            && volAutoParam->getCurve().getNumPoints() > 0)
             addWarning(result, "mix.automation-shadow",
                        "volumeDb is shadowed by the Volume automation curve on this track. "
                        "Use mixer.setTrim for a static pre-fader gain that leaves automation untouched.",
@@ -5716,10 +5719,12 @@ CommandResult handlePluginInsert(CommandService& service, const juce::var& args)
     auto& edit = session.getEdit();
     auto& host = session.getPluginHostManager();
 
-    auto* track = findAudioTrackById(edit, argValue(args, "trackId").toString());
+    auto* targetTrack = findTrackById(edit, argValue(args, "trackId").toString());
+    auto* audioTrack = dynamic_cast<te::AudioTrack*>(targetTrack);
+    auto* folderTrack = dynamic_cast<te::FolderTrack*>(targetTrack);
 
-    if (track == nullptr)
-        return rejectedResult("rejected.not_found", "No track with that id.");
+    if (targetTrack == nullptr || (audioTrack == nullptr && (folderTrack == nullptr || ! folderTrack->isSubmixFolder())))
+        return rejectedResult("rejected.not_found", "No track or summing stack with that id.");
 
     const auto type = argValue(args, "type").toString();
     const int insertIndex = hasArg(args, "insertIndex")
@@ -5736,7 +5741,9 @@ CommandResult handlePluginInsert(CommandService& service, const juce::var& args)
         if (xmlTypeName.isEmpty())
             return badArgsResult("xmlTypeName is required", "xmlTypeName");
 
-        installed = host.insertBuiltInOnTrack(*track, xmlTypeName, insertIndex);
+        installed = audioTrack != nullptr
+                        ? host.insertBuiltInOnTrack(*audioTrack, xmlTypeName, insertIndex)
+                        : host.insertBuiltInOnTrack(*folderTrack, xmlTypeName, insertIndex);
     }
     else if (type == "vst3")
     {
@@ -5770,7 +5777,9 @@ CommandResult handlePluginInsert(CommandService& service, const juce::var& args)
         if (! found)
             return rejectedResult("rejected.not_found", "No installed VST3 matches that id or name.");
 
-        installed = host.insertVst3OnTrack(*track, description, insertIndex);
+        installed = audioTrack != nullptr
+                        ? host.insertVst3OnTrack(*audioTrack, description, insertIndex)
+                        : host.insertVst3OnTrack(*folderTrack, description, insertIndex);
     }
     else
     {
@@ -5783,12 +5792,13 @@ CommandResult handlePluginInsert(CommandService& service, const juce::var& args)
     auto entry = appliedEntry("plugin.insert");
     setProp(entry, "pluginId", installed->itemID.toString());
 
+    auto& pluginList = audioTrack != nullptr ? audioTrack->pluginList : folderTrack->pluginList;
     auto readback = makeObject();
     setProp(readback, "pluginId", installed->itemID.toString());
-    setProp(readback, "trackId", track->itemID.toString());
+    setProp(readback, "trackId", targetTrack->itemID.toString());
     setProp(readback, "name", installed->getDisplayName());
     setProp(readback, "type", installed->getPluginType());
-    setProp(readback, "slotIndex", track->pluginList.indexOf(installed.get()));
+    setProp(readback, "slotIndex", pluginList.indexOf(installed.get()));
 
     CommandResult result;
     result.status = "applied_verified";

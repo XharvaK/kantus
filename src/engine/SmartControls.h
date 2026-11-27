@@ -80,6 +80,10 @@ public:
     /** Writes the value and moves every mapped parameter inside the open transaction. */
     static bool setMacroValue(te::Edit& edit, te::Track& track, int index,
                               float normalisedValue);
+    /** Writes the value and moves every mapped parameter without creating undo entries
+        (for background automation follow and live MIDI Learn CC sweeps). */
+    static bool setMacroValueLive(te::Edit& edit, te::Track& track, int index,
+                                  float normalisedValue);
     /** Seals the transaction beginGesture opened. */
     static void endGesture(te::Edit& edit);
     /** One complete change as one undo step, for a click on a knob or a command. */
@@ -110,6 +114,12 @@ public:
     static juce::var toPatchVar(te::Track& track);
     static bool applyPatchVar(te::Edit& edit, te::Track& track, const juce::var& patch,
                               bool replaceExisting);
+
+    /** Excludes internal/fixed/conductor/pad/aux tracks from Smart Controls listings. */
+    static bool isControllableTrack(te::Track& track);
+
+private:
+    SmartControls() = delete;
 };
 
 //==============================================================================
@@ -185,6 +195,7 @@ private:
 
     MidiLearnMap map;
     juce::File settingsFile;
+    bool loadedOnce = false;
     bool armed = false;
     juce::String armedTarget;
     juce::String armedTrackId;

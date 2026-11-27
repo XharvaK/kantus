@@ -256,14 +256,16 @@ te::FolderTrack* TrackStacks::createStack(te::Edit& edit,
                                                                                    : "Folder Stack")));
     folder->state.setProperty(kindProperty(), kindToString(kind), &um);
 
-    te::Track* preceding = nullptr;
-    te::AudioTrack* conductor = nullptr;
+    const te::EditItemID folderId = folder->itemID;
+    te::EditItemID conductorId;
+    te::EditItemID precedingId;
 
     if (kind == Kind::midiSumming) {
-        conductor = edit.insertNewAudioTrack(te::TrackInsertPoint(folder.get(), nullptr),
-                                             nullptr, true).get();
+        auto* conductor = edit.insertNewAudioTrack(te::TrackInsertPoint(folder.get(), nullptr),
+                                                   nullptr, true).get();
 
         if (conductor == nullptr) {
+            edit.deleteTrack(folder.get());
             failWith(error, "The engine could not create the MIDI conductor.");
             return nullptr;
         }
@@ -273,26 +275,38 @@ te::FolderTrack* TrackStacks::createStack(te::Edit& edit,
         conductor->state.setProperty(juce::Identifier("kantusTrackKind"), "midi", &um);
         // Soloing one child must not mute the conductor that feeds it.
         conductor->setSoloIsolate(true);
-        preceding = conductor;
+        conductorId = conductor->itemID;
+        precedingId = conductorId;
     }
 
-    for (auto* track : children) {
-        if (track == folder.get())
+    // Track IDs only: Edit::moveTrack rebuilds TrackList ValueTree objects and invalidates raw pointers.
+    std::vector<te::EditItemID> childIds;
+    childIds.reserve(static_cast<std::size_t>(children.size()));
+    for (auto* track : children)
+        if (track != nullptr)
+            childIds.push_back(track->itemID);
+
+    for (const auto& childId : childIds) {
+        auto* folderNow = dynamic_cast<te::FolderTrack*>(te::findTrackForID(edit, folderId));
+        auto* trackNow = te::findTrackForID(edit, childId);
+        if (folderNow == nullptr || trackNow == nullptr
+            || trackNow == folderNow || folderNow->isAChildOf(*trackNow))
             continue;
 
-        if (folder->isAChildOf(*track))
-            continue;
-
-        edit.moveTrack(te::Track::Ptr(track), te::TrackInsertPoint(folder.get(), preceding));
-        preceding = track;
+        auto* precNow = precedingId.isValid() ? te::findTrackForID(edit, precedingId) : nullptr;
+        edit.moveTrack(te::Track::Ptr(trackNow), te::TrackInsertPoint(folderNow, precNow));
+        precedingId = childId;
     }
 
-    if (conductor != nullptr)
-        for (auto* track : children)
-            if (auto* audio = dynamic_cast<te::AudioTrack*>(track))
-                assignSavedMidiInput(*audio, *conductor, &um);
+    if (conductorId.isValid()) {
+        if (auto* conductorNow = te::findAudioTrackForID(edit, conductorId)) {
+            for (const auto& childId : childIds)
+                if (auto* audioNow = te::findAudioTrackForID(edit, childId))
+                    assignSavedMidiInput(*audioNow, *conductorNow, &um);
+        }
+    }
 
-    return folder.get();
+    return dynamic_cast<te::FolderTrack*>(te::findTrackForID(edit, folderId));
 }
 
 bool TrackStacks::flattenStack(te::Edit& edit, te::FolderTrack& stack, juce::String* error)
@@ -306,29 +320,55 @@ bool TrackStacks::flattenStack(te::Edit& edit, te::FolderTrack& stack, juce::Str
     auto& um = edit.getUndoManager();
     undo::beginTransaction(edit, "Flatten Track Stack");
 
+    const te::EditItemID stackId = stack.itemID;
     auto* parent = stack.getParentFolderTrack();
-    te::Track* preceding = stack.getSiblingTrack(-1, true);
+    const te::EditItemID parentId = parent != nullptr ? parent->itemID : te::EditItemID{};
+    auto* preceding = stack.getSiblingTrack(-1, true);
+    te::EditItemID precedingId = preceding != nullptr ? preceding->itemID : te::EditItemID{};
     auto* conductor = kind == Kind::midiSumming ? findConductor(stack) : nullptr;
+    const te::EditItemID conductorId = conductor != nullptr ? conductor->itemID : te::EditItemID{};
 
     const auto children = stack.getAllSubTracks(false);
+    std::vector<te::EditItemID> childIds;
+    childIds.reserve(static_cast<std::size_t>(children.size()));
+    for (auto* child : children)
+        if (child != nullptr && ! isConductorTrack(child))
+            childIds.push_back(child->itemID);
 
-    if (conductor != nullptr)
-        for (auto* child : children)
-            if (auto* audio = dynamic_cast<te::AudioTrack*>(child))
+    if (conductor != nullptr) {
+        for (const auto& childId : childIds)
+            if (auto* audio = te::findAudioTrackForID(edit, childId))
                 clearSavedMidiInput(*audio, *conductor, &um);
 
-    for (auto* child : children) {
-        if (child == nullptr || isConductorTrack(child))
-            continue;
-
-        edit.moveTrack(te::Track::Ptr(child), te::TrackInsertPoint(parent, preceding));
-        preceding = child;
+        auto inputDevices = edit.state.getChildWithName(te::IDs::INPUTDEVICES);
+        for (int i = inputDevices.getNumChildren(); --i >= 0;) {
+            const auto dev = inputDevices.getChild(i);
+            if (dev.hasType(te::IDs::INPUTDEVICE)
+                && te::EditItemID::fromVar(dev[te::IDs::sourceTrack]) == conductorId)
+                inputDevices.removeChild(i, &um);
+        }
     }
 
-    if (conductor != nullptr)
-        edit.deleteTrack(conductor);
+    for (const auto& childId : childIds) {
+        auto* childNow = te::findTrackForID(edit, childId);
+        if (childNow == nullptr)
+            continue;
 
-    edit.deleteTrack(&stack);
+        auto* parentNow = parentId.isValid() ? te::findTrackForID(edit, parentId) : nullptr;
+        auto* precNow = precedingId.isValid() ? te::findTrackForID(edit, precedingId) : nullptr;
+        edit.moveTrack(te::Track::Ptr(childNow), te::TrackInsertPoint(parentNow, precNow));
+        precedingId = childId;
+    }
+
+    if (conductorId.isValid()) {
+        if (auto* conductorNow = te::findAudioTrackForID(edit, conductorId)) {
+            conductorNow->getMidiInputDevice().setEnabled(false);
+            edit.deleteTrack(conductorNow);
+        }
+    }
+
+    if (auto* stackNow = te::findTrackForID(edit, stackId))
+        edit.deleteTrack(stackNow);
     return true;
 }
 

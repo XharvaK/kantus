@@ -1,5 +1,6 @@
 #include "engine/FreezeController.h"
 
+#include "engine/AudioSession.h"
 #include "engine/RenderThreading.h"
 #include "engine/UndoScope.h"
 
@@ -334,6 +335,7 @@ bool FreezeController::freezeTrack(te::AudioTrack& track,
         params.checkNodesForAudio = false;
 
         file.deleteFile();
+        const AudioSession::ScopedOfflineRenderGuard singleThreadRender;
         juce::String taskError;
         try {
             te::Renderer::RenderTask task("Freeze Track", params, nullptr, nullptr);
@@ -595,6 +597,7 @@ void FreezeController::Work::run()
             params.checkNodesForAudio = false;
 
             file.deleteFile();
+            const AudioSession::ScopedOfflineRenderGuard singleThreadRender;
             std::unique_ptr<te::Renderer::RenderTask> task;
             try {
                 task = std::make_unique<te::Renderer::RenderTask>("Freeze Track", params, nullptr, nullptr);

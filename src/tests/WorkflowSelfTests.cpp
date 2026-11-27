@@ -336,6 +336,9 @@ void runAudioStackTests(const CheckFn& check)
     auto* first = controller.addAudioTrack("Stack A");
     auto* second = controller.addAudioTrack("Stack B");
     auto* third = controller.addAudioTrack("Stack C");
+    const auto firstId = first != nullptr ? first->itemID : te::EditItemID{};
+    const auto secondId = second != nullptr ? second->itemID : te::EditItemID{};
+    const auto thirdId = third != nullptr ? third->itemID : te::EditItemID{};
 
     const auto tone = temp.dir.getChildFile("stack-tone.wav");
     const bool toneOk = first != nullptr && writeStackTone(tone, 3.0, 220.0, 0.3)
@@ -416,8 +419,10 @@ void runAudioStackTests(const CheckFn& check)
 
     bool childrenFree = true;
 
-    for (auto* track : { first, second, third })
-        childrenFree = childrenFree && track != nullptr && track->getParentFolderTrack() == nullptr;
+    for (const auto& cid : { firstId, secondId, thirdId }) {
+        auto* tr = te::findAudioTrackForID(edit, cid);
+        childrenFree = childrenFree && tr != nullptr && tr->getParentFolderTrack() == nullptr;
+    }
 
     const bool flattenOk = flattened.status == "applied_verified"
                            && foldersAfter == 0
@@ -1129,6 +1134,8 @@ void runMidiStackTests(const CheckFn& check)
 
     auto* synthA = controller.addMidiTrack("Synth A");
     auto* synthB = controller.addMidiTrack("Synth B");
+    const auto synthAId = synthA != nullptr ? synthA->itemID : te::EditItemID{};
+    const auto synthBId = synthB != nullptr ? synthB->itemID : te::EditItemID{};
 
     auto addStarter = [&edit](te::AudioTrack* track, int preset) {
         if (track == nullptr)
@@ -1169,15 +1176,18 @@ void runMidiStackTests(const CheckFn& check)
     auto* conductor = findStackConductorForTest(edit);
     const auto conductorId = conductor != nullptr ? conductor->itemID : te::EditItemID{};
 
+    auto* synthANow = te::findAudioTrackForID(edit, synthAId);
+    auto* synthBNow = te::findAudioTrackForID(edit, synthBId);
+
     const bool createdOk = synthsOk
                            && created.status == "applied_verified"
                            && stack != nullptr
                            && stack->isSubmixFolder()
                            && conductor != nullptr
                            && stack->getAllSubTracks(false).size() == 3
-                           && synthA != nullptr && synthB != nullptr
-                           && hasStackMidiDestinationForTest(edit, *synthA, conductorId)
-                           && hasStackMidiDestinationForTest(edit, *synthB, conductorId)
+                           && synthANow != nullptr && synthBNow != nullptr
+                           && hasStackMidiDestinationForTest(edit, *synthANow, conductorId)
+                           && hasStackMidiDestinationForTest(edit, *synthBNow, conductorId)
                            && edit.getUndoManager().getUndoDescriptions().size()
                                   == createUndoBefore + 1;
 
@@ -1199,19 +1209,15 @@ void runMidiStackTests(const CheckFn& check)
     double onlyBPeak = -200.0;
 
     if (createdOk && clipOk) {
-        // The first offline render in a fresh Edit builds the graph and can come back
-        // silent on a loaded machine; one warm-up pass keeps the measured peaks steady.
-        juce::ignoreUnused(renderPeakDb(edit, temp.dir.getChildFile("midi-warm.wav"), 0.0, 1.0));
-
         bothPeak = renderPeakDb(edit, temp.dir.getChildFile("midi-both.wav"), 0.0, 4.0);
 
-        controller.setTrackMuted(*synthB, true);
+        controller.setTrackMuted(*te::findAudioTrackForID(edit, synthBId), true);
         onlyAPeak = renderPeakDb(edit, temp.dir.getChildFile("midi-a.wav"), 0.0, 4.0);
-        controller.setTrackMuted(*synthB, false);
+        controller.setTrackMuted(*te::findAudioTrackForID(edit, synthBId), false);
 
-        controller.setTrackMuted(*synthA, true);
+        controller.setTrackMuted(*te::findAudioTrackForID(edit, synthAId), true);
         onlyBPeak = renderPeakDb(edit, temp.dir.getChildFile("midi-b.wav"), 0.0, 4.0);
-        controller.setTrackMuted(*synthA, false);
+        controller.setTrackMuted(*te::findAudioTrackForID(edit, synthAId), false);
     }
 
     const bool playsBoth = bothPeak > -20.0 && onlyAPeak > -35.0 && onlyBPeak > -35.0;
@@ -1250,15 +1256,20 @@ void runMidiStackTests(const CheckFn& check)
         if (dynamic_cast<te::FolderTrack*>(track) != nullptr)
             ++foldersAfter;
 
+    auto* synthAFlat = te::findAudioTrackForID(edit, synthAId);
+    auto* synthBFlat = te::findAudioTrackForID(edit, synthBId);
+
     const bool linksCleared = findStackConductorForTest(edit) == nullptr
-                              && ! hasStackMidiDestinationForTest(edit, *synthA, conductorId)
-                              && ! hasStackMidiDestinationForTest(edit, *synthB, conductorId);
+                              && synthAFlat != nullptr && synthBFlat != nullptr
+                              && ! hasStackMidiDestinationForTest(edit, *synthAFlat, conductorId)
+                              && ! hasStackMidiDestinationForTest(edit, *synthBFlat, conductorId);
 
     const bool flattenOk = flattened.status == "applied_verified"
                            && foldersAfter == 0
                            && te::getAudioTracks(edit).size() == 2
-                           && synthA->getParentFolderTrack() == nullptr
-                           && synthB->getParentFolderTrack() == nullptr
+                           && synthAFlat != nullptr && synthBFlat != nullptr
+                           && synthAFlat->getParentFolderTrack() == nullptr
+                           && synthBFlat->getParentFolderTrack() == nullptr
                            && linksCleared
                            && edit.getUndoManager().getUndoDescriptions().size()
                                   == flattenUndoBefore + 1;
@@ -1272,20 +1283,32 @@ void runMidiStackTests(const CheckFn& check)
             te::findTrackForID(edit, te::EditItemID::fromString(stackId)));
         auto* restoredConductor = dynamic_cast<te::AudioTrack*>(
             te::findTrackForID(edit, conductorId));
+        auto* restoredSynthA = te::findAudioTrackForID(edit, synthAId);
+        auto* restoredSynthB = te::findAudioTrackForID(edit, synthBId);
 
         undoOk = undoOk
                  && restored != nullptr
                  && restored->getAllSubTracks(false).size() == 3
                  && restoredConductor != nullptr
                  && ! restoredConductor->getClips().isEmpty()
-                 && hasStackMidiDestinationForTest(edit, *synthA, conductorId)
-                 && hasStackMidiDestinationForTest(edit, *synthB, conductorId);
+                 && restoredSynthA != nullptr && restoredSynthB != nullptr
+                 && hasStackMidiDestinationForTest(edit, *restoredSynthA, conductorId)
+                 && hasStackMidiDestinationForTest(edit, *restoredSynthB, conductorId);
     }
 
+    const bool allOk = createdOk && clipOk && playsBoth && mixerOk && flattenOk && undoOk;
     check("Workflow I-02B MIDI summing stack plays a clip from its conductor on two synths and flattens cleanly"
               + juce::String(" (both ") + juce::String(bothPeak, 1) + " dB, a "
-              + juce::String(onlyAPeak, 1) + ", b " + juce::String(onlyBPeak, 1) + ")",
-          createdOk && clipOk && playsBoth && mixerOk && flattenOk && undoOk);
+              + juce::String(onlyAPeak, 1) + ", b " + juce::String(onlyBPeak, 1)
+              + (allOk ? juce::String()
+                       : juce::String(" [c=") + (createdOk ? "1" : "0")
+                             + " cl=" + (clipOk ? "1" : "0")
+                             + " p=" + (playsBoth ? "1" : "0")
+                             + " m=" + (mixerOk ? "1" : "0")
+                             + " f=" + (flattenOk ? "1" : "0")
+                             + " u=" + (undoOk ? "1" : "0") + "]")
+              + ")",
+          allOk);
 }
 
 } // namespace
