@@ -1741,6 +1741,76 @@ void runDrummerSelfTests (const CheckFn& check)
                modes && autoMode && kitDrops);
     }
 
+    // A3-06 (R20 DR9, Owner Q8 a): brush mode reaches the region. Taps soften the snare
+    // backbeat without changing its rhythm, sweeps add a note on every beat, and inspect
+    // names the articulation the sweep falls back to.
+    {
+        DrummerTestEditFixture fixture;
+        auto& edit = fixture.get();
+        auto* track = te::getAudioTracks (edit).getFirst();
+
+        auto insertBrush = [track] (double startBeat, const juce::String& mode) -> te::MidiClip*
+        {
+            if (track == nullptr)
+                return nullptr;
+
+            PlayerController::InsertOptions options;
+            options.type = "drummer";
+            options.startBeat = startBeat;
+            options.bars = 4;
+            options.params = testObject ({ { "style", "rock" }, { "seed", 29 }, { "engine", "rules" },
+                                           { "fills", 0.0 }, { "humanize", 0.05 }, { "swing", 0.0 },
+                                           { "followTrackId", "" }, { "drumMap", "gm" },
+                                           { "brushMode", mode } });
+            return PlayerController::insertRegion (*track, options);
+        };
+
+        auto* plain = insertBrush (0.0, "off");
+        auto* taps = insertBrush (16.0, "taps");
+        auto* sweeps = insertBrush (32.0, "sweep");
+
+        struct SnareStats
+        {
+            int count = 0;
+            double sum = 0.0;
+        };
+
+        auto snareStats = [] (const te::MidiClip* clip)
+        {
+            SnareStats stats;
+
+            if (clip != nullptr)
+                for (const auto& note : bakedNotesOf (*clip))
+                    if (note.pitch == 38)
+                    {
+                        ++stats.count;
+                        stats.sum += note.velocity;
+                    }
+
+            return stats;
+        };
+
+        const auto plainStats = snareStats (plain);
+        const auto tapStats = snareStats (taps);
+        const auto sweepStats = snareStats (sweeps);
+        const double plainMean = plainStats.count > 0
+                                     ? plainStats.sum / static_cast<double> (plainStats.count) : 0.0;
+        const double tapMean = tapStats.count > 0
+                                   ? tapStats.sum / static_cast<double> (tapStats.count) : 0.0;
+        const auto sweepDigest = sweeps != nullptr ? PlayerController::inspect (*sweeps) : juce::var();
+        const auto sweepSource = sweepDigest.getProperty (juce::Identifier ("brushSweepSource"),
+                                                          juce::var()).toString();
+
+        check ("A3-06 BrushTapsSoftenTheSnareAndSweepsAddBeatNotes (snares "
+                   + juce::String (plainStats.count) + " to " + juce::String (tapStats.count)
+                   + " to " + juce::String (sweepStats.count) + ", mean "
+                   + juce::String (plainMean, 1) + " to " + juce::String (tapMean, 1)
+                   + ", source " + sweepSource + ")",
+               plainStats.count > 0 && tapStats.count == plainStats.count
+                   && tapMean <= plainMean - 4.0 && sweepStats.count > plainStats.count
+                   && sweepSource.isNotEmpty());
+    }
+
     checkHardening (check);
 }
 
