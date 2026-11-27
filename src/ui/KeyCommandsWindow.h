@@ -80,6 +80,7 @@ private:
                             bool rowIsSelected) override;
     void paintCell(juce::Graphics& g, int rowNumber, int columnId, int width, int height,
                    bool rowIsSelected) override;
+    void selectedRowsChanged(int lastRowSelected) override;
 
     commands::CommandRegistry& registry;
     juce::File settingsFile;
