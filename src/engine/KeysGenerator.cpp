@@ -1,5 +1,7 @@
 #include "engine/KeysGenerator.h"
 
+#include "engine/PlayerLfo.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -42,11 +44,20 @@ struct KeysStyle
     KeysTierCells tiers[3];
     const char* turnRh;
     const char* turnLh;
+
+    // C3-02 R20 K9: the optional PlayerLfo and the velocity and length targets it moves.
+    bool lfo = false;
+    const char* lfoShape = "sine";
+    const char* lfoSync = "beats";
+    int lfoDepth = 0;
+    double lfoRate = 1.0;
+    double lfoVelocity = 0.0;
+    double lfoLength = 0.0;
 };
 
-const std::array<KeysStyle, 11>& styles()
+const std::array<KeysStyle, 14>& styles()
 {
-    static const std::array<KeysStyle, 11> table {{
+    static const std::array<KeysStyle, 14> table {{
         { "blockChords", "Block Chords",
           "Full chords on the beat with a sustained bass, classic piano comping.",
           0, false, 3, 64, 45, 0.90, 2,
@@ -123,7 +134,31 @@ const std::array<KeysStyle, 11>& styles()
           { { "O-.T-.O-.T-.O-..", "................", "O---T---O---T---", "................" },
             { "O.T.3.TO.3.T.3.T", "................", ".T.O.3.T.O.T.3.O", "................" },
             { "O.T3.TO.3.TO.3T.", "................", "OT.3T.O3.TO.3T.O", "................" } },
-          "O.T.3.T.O.T.O.T.", "................" }
+          "O.T.3.T.O.T.O.T.", "................" },
+        { "simplePad", "Simple Pad",
+          "A plain sustained pad with a slow, calm filter movement.",
+          89, true, 4, 64, 41, 1.00, 0,
+          { { "C---------------", "R---------------", "C---------------", "O---------------" },
+            { "C-------C-------", "O-------O-------", "C-------C-------", "O-------O-------" },
+            { "C-------C-------", "O-------O-------", "C-------C-------", "O-------O-------" } },
+          "C-------C-------", "O-------O-------",
+          true, "sine", "region", 10, 1.0, 0.0, 0.0 },
+        { "modulatedPad", "Modulated Pad",
+          "A wide pad whose filter, velocity and note length breathe with the band.",
+          89, true, 4, 64, 41, 1.00, 0,
+          { { "C-------C-------", "R---------------", "C-------C-------", "O---------------" },
+            { "C-----C---C-----", "O-----O---O-----", "C-----C---C-----", "O-----O---O-----" },
+            { "C--C---C--C---C-", "O---O---O---O---", "C--C---C--C---C-", "O---O---O---O---" } },
+          "C--C---C--C---C-", "O---O---O---O---",
+          true, "sine", "beats", 45, 0.5, 18.0, 0.35 },
+        { "rhythmicChords", "Rhythmic Chords",
+          "Gated sixteenth note chord stabs with a moving filter.",
+          4, false, 3, 64, 45, 0.50, 0,
+          { { "cccccccccccccccc", "................", "cccccccccccccccc", "................" },
+            { "cccccccccccccccc", "................", "cccccccccccccccc", "................" },
+            { "cccccccccccccccc", "................", "cccccccccccccccc", "................" } },
+          "cccccccccccccccc", "................",
+          true, "triangle", "beats", 30, 1.0, 8.0, 0.5 }
     }};
 
     return table;
@@ -291,6 +326,35 @@ KeysRequest KeysGenerator::normalised (const KeysRequest& request)
     if (r.rhMode != "commonTone" && r.rhMode != "fixedInversion")
         r.rhMode = "commonTone";
 
+    // C3-02 R20 K9: the LFO overrides. -1 and 0 keep the style's own value.
+    static const std::array<const char*, 6> lfoShapes { "auto", "sine", "triangle", "saw", "square",
+                                                        "random" };
+    bool knownShape = false;
+
+    for (const char* s : lfoShapes)
+        if (r.lfoShape == s)
+            knownShape = true;
+
+    if (! knownShape)
+        r.lfoShape = "auto";
+
+    static const std::array<const char*, 6> lfoSyncs { "auto", "region", "chord", "beats", "free",
+                                                       "random" };
+    bool knownSync = false;
+
+    for (const char* s : lfoSyncs)
+        if (r.lfoSync == s)
+            knownSync = true;
+
+    if (! knownSync)
+        r.lfoSync = "auto";
+
+    r.lfoRate = juce::jlimit (0.0, 16.0, r.lfoRate);
+    r.lfoDepth = r.lfoDepth < 0 ? -1 : juce::jlimit (0, 127, r.lfoDepth);
+    r.lfoController = juce::jlimit (0, 127, r.lfoController);
+    r.lfoVelocity = r.lfoVelocity < 0.0 ? -1.0 : juce::jlimit (0.0, 63.0, r.lfoVelocity);
+    r.lfoLength = r.lfoLength < 0.0 ? -1.0 : juce::jlimit (0.0, 1.0, r.lfoLength);
+
     return r;
 }
 
@@ -311,6 +375,9 @@ KeysRequest KeysGenerator::defaultsForStyle (const juce::String& styleId)
     if (id == "gospelSoul")   r.extensions = 0.7;
     if (id == "synthPad")   { r.extensions = 0.6; r.complexity = 0.3; }
     if (id == "balladPiano")  r.complexity = 0.4;
+    if (id == "simplePad")    r.complexity = 0.2;
+    if (id == "modulatedPad") r.complexity = 0.25;
+    if (id == "rhythmicChords") r.complexity = 0.7;
 
     return normalised (r);
 }
@@ -473,6 +540,17 @@ KeysRequest KeysGenerator::requestFromVar (const juce::var& value)
     r.channel = readInt (value, "channel", d.channel);
     r.lhStyle = readString (value, "lhStyle", d.lhStyle);
     r.rhMode = readString (value, "rhMode", d.rhMode);
+
+    // C3-02: read the LFO overrides when a caller supplies them; requestToVar leaves them out
+    // because the shared recipe schema is owned by PlayerController::describeParams.
+    r.synthLfo = readBool (value, "lfoEnabled", d.synthLfo);
+    r.lfoShape = readString (value, "lfoShape", d.lfoShape);
+    r.lfoSync = readString (value, "lfoSync", d.lfoSync);
+    r.lfoRate = readDouble (value, "lfoRate", d.lfoRate);
+    r.lfoDepth = readInt (value, "lfoDepth", d.lfoDepth);
+    r.lfoController = readInt (value, "lfoController", d.lfoController);
+    r.lfoVelocity = readDouble (value, "lfoVelocity", d.lfoVelocity);
+    r.lfoLength = readDouble (value, "lfoLength", d.lfoLength);
 
     return normalised (r);
 }
@@ -1567,6 +1645,13 @@ struct Engine
     void fillApproach (double bs, std::uint32_t absBar, double ix, int fillStartStep);
     void generateBar (int bar);
     void addPedal();
+
+    // C3-02 R20 K9: the optional LFO and the velocity and length targets it moves.
+    bool lfoActive() const;
+    PlayerLfoSpec lfoSpec() const;
+    double lfoVelocityTarget() const;
+    double lfoLengthTarget() const;
+    void applyLfoTargets (const std::vector<PlayerEvent>& controllerEvents);
 
     // C3-01 (R20 K6 part 2, I2..I5): the shared band decisions. Every reader is neutral when
     // the matching vector is empty, so the generator output is unchanged without a band brain.
@@ -2672,6 +2757,99 @@ void Engine::followDrumVelocity (int bar, std::size_t firstEvent)
     }
 }
 
+//==============================================================================
+// C3-02 R20 K9: the LFO curve and its velocity and length targets.
+
+bool Engine::lfoActive() const
+{
+    return request.synthLfo && style.lfo;
+}
+
+PlayerLfoSpec Engine::lfoSpec() const
+{
+    PlayerLfoSpec spec;
+
+    const juce::String shape = request.lfoShape != "auto" ? request.lfoShape : juce::String (style.lfoShape);
+    const juce::String sync = request.lfoSync != "auto" ? request.lfoSync : juce::String (style.lfoSync);
+
+    if (shape == "triangle") spec.shape = PlayerLfoShape::triangle;
+    else if (shape == "saw") spec.shape = PlayerLfoShape::saw;
+    else if (shape == "square") spec.shape = PlayerLfoShape::square;
+    else if (shape == "random") spec.shape = PlayerLfoShape::random;
+    else spec.shape = PlayerLfoShape::sine;
+
+    if (sync == "region") spec.sync = PlayerLfoSync::region;
+    else if (sync == "chord") spec.sync = PlayerLfoSync::chord;
+    else if (sync == "free") spec.sync = PlayerLfoSync::free;
+    else if (sync == "random") spec.sync = PlayerLfoSync::random;
+    else spec.sync = PlayerLfoSync::beats;
+
+    spec.controller = request.lfoController;
+    spec.channel = request.channel;
+    spec.centre = 64;
+    spec.depth = request.lfoDepth >= 0 ? request.lfoDepth : style.lfoDepth;
+    spec.rate = request.lfoRate > 0.0 ? request.lfoRate : style.lfoRate;
+    spec.seed = players::stream (request.seed, players::tag ("lfo"));
+    return spec;
+}
+
+double Engine::lfoVelocityTarget() const
+{
+    return request.lfoVelocity >= 0.0 ? request.lfoVelocity : style.lfoVelocity;
+}
+
+double Engine::lfoLengthTarget() const
+{
+    return request.lfoLength >= 0.0 ? request.lfoLength : style.lfoLength;
+}
+
+void Engine::applyLfoTargets (const std::vector<PlayerEvent>& controllerEvents)
+{
+    const double velocityTarget = lfoVelocityTarget();
+    const double lengthTarget = lfoLengthTarget();
+
+    if (controllerEvents.empty() || (velocityTarget <= 0.0 && lengthTarget <= 0.0))
+        return;
+
+    const double regionLen = context.regionLengthBeats;
+
+    for (auto& e : events)
+    {
+        if (! e.isNote())
+            continue;
+
+        int value = 64;
+
+        for (const auto& cc : controllerEvents)
+        {
+            if (cc.startBeats > e.startBeats + 1.0e-6)
+                break;
+
+            value = cc.value;
+        }
+
+        const double norm = juce::jlimit (-1.0, 1.0, static_cast<double> (value - 64) / 63.0);
+
+        if (velocityTarget > 0.0)
+        {
+            const int delta = static_cast<int> (std::lround (velocityTarget * norm));
+
+            if (std::abs (delta) >= 1)
+                e.velocity = juce::jlimit (1, 127, e.velocity + delta);
+        }
+
+        if (lengthTarget > 0.0)
+        {
+            const double target = e.lengthBeats * (1.0 + lengthTarget * norm);
+
+            // The same thin rule as the controller: a change under one 1/32 does not count.
+            if (std::abs (target - e.lengthBeats) >= 0.03125)
+                e.lengthBeats = juce::jmin (juce::jmax (0.03, target),
+                                            juce::jmax (0.03, regionLen - e.startBeats));
+        }
+    }
+}
+
 /** I5: another player owns the bar, so the keys keep only the half bar anchors. */
 void Engine::simplifyToHalfBarAnchors (std::string& rhCell, std::string& lhCell) const
 {
@@ -3103,6 +3281,11 @@ std::vector<PlayerEvent> KeysGenerator::generate (const KeysRequest& requestIn, 
     Engine engine (request, context);
     engine.computeVoicings();
 
+    std::vector<PlayerEvent> lfoEvents;
+
+    if (engine.lfoActive())
+        lfoEvents = playerLfoEvents (context, engine.lfoSpec(), 0.0, context.regionLengthBeats);
+
     for (int bar = 0; bar < request.bars; ++bar)
     {
         if (bar * engine.beatsPerBar >= context.regionLengthBeats - 1.0e-6)
@@ -3113,7 +3296,11 @@ std::vector<PlayerEvent> KeysGenerator::generate (const KeysRequest& requestIn, 
 
     engine.addPedal();
 
+    if (! lfoEvents.empty())
+        engine.applyLfoTargets (lfoEvents);
+
     auto result = std::move (engine.events);
+    result.insert (result.end(), lfoEvents.begin(), lfoEvents.end());
 
     std::stable_sort (result.begin(), result.end(), [] (const PlayerEvent& a, const PlayerEvent& b)
     {

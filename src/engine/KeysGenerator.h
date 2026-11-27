@@ -40,6 +40,19 @@ struct KeysRequest
     juce::uint32 seed = 1;
     int channel = 1;
 
+    /** C3-02 R20 K9: the synth pad and rhythmic chord LFO. The style supplies the defaults;
+        auto, 0 or -1 means use the style. The controller defaults to CC74. These fields are read
+        from a recipe when present but not written by requestToVar, because the recipe schema
+        lives in PlayerController::describeParams (outside this generator's file). */
+    bool synthLfo = true;
+    juce::String lfoShape = "auto";   // auto, sine, triangle, saw, square, random
+    juce::String lfoSync = "auto";    // auto, region, chord, beats, free, random
+    double lfoRate = 0.0;             // cycles: 0 uses the style rate
+    int lfoDepth = -1;                // CC peak deviation: -1 uses the style depth
+    int lfoController = 74;
+    double lfoVelocity = -1.0;        // velocity target depth: -1 uses the style target
+    double lfoLength = -1.0;          // note length target depth: -1 uses the style target
+
     /** C2-07 R20 K6: the left hand style recipe key (Z8 already validates these values).
         "auto" keeps the style's own left hand cells. */
     juce::String lhStyle = "auto";   // auto, followRightHand, sustainOnly, rootFifthOctave, broken
