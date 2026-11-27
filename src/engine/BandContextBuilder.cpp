@@ -629,6 +629,45 @@ void BandContextBuilder::populateDecisions (BandContext& context, juce::uint32 s
             || (bar == 0 && section->role == SectionRole::intro))
             decisions.layOut[static_cast<std::size_t> (bar)] = true;
     }
+
+    // I1 and I4: the followed drums give the accent of every 16th (kick 1, snare 2,
+    // crash 3) and the mean velocity of every bar.
+    if (! context.followRhythm.empty())
+    {
+        const int stepsPerBar = juce::jmax (1, static_cast<int> (std::lround (barLength * 4.0)));
+        decisions.accentMap.assign (static_cast<std::size_t> (bars * stepsPerBar), 0);
+        decisions.drumBarVelocity.assign (static_cast<std::size_t> (bars), 0.0);
+        std::vector<double> velocitySums (static_cast<std::size_t> (bars), 0.0);
+        std::vector<int> velocityCounts (static_cast<std::size_t> (bars), 0);
+
+        for (const auto& onset : context.followRhythm)
+        {
+            if (onset.gridBeat < 0.0 || onset.gridBeat >= static_cast<double> (bars) * barLength)
+                continue;
+
+            const int bar = barOfBeat (onset.gridBeat);
+            velocitySums[static_cast<std::size_t> (bar)] += onset.velocity;
+            ++velocityCounts[static_cast<std::size_t> (bar)];
+
+            const int piece = onset.cymbal > 0.2f ? 3
+                            : (onset.snare > 0.2f ? 2 : (onset.kick > 0.2f ? 1 : 0));
+
+            if (piece == 0)
+                continue;
+
+            const double inBar = onset.gridBeat - static_cast<double> (bar) * barLength;
+            const int step = juce::jlimit (0, stepsPerBar - 1,
+                                           static_cast<int> (std::llround (inBar * 4.0)));
+            auto& cell = decisions.accentMap[static_cast<std::size_t> (bar * stepsPerBar + step)];
+            cell = juce::jmax (cell, piece);
+        }
+
+        for (int bar = 0; bar < bars; ++bar)
+            if (velocityCounts[static_cast<std::size_t> (bar)] > 0)
+                decisions.drumBarVelocity[static_cast<std::size_t> (bar)]
+                    = velocitySums[static_cast<std::size_t> (bar)]
+                      / static_cast<double> (velocityCounts[static_cast<std::size_t> (bar)]);
+    }
 }
 
 juce::var BandContextBuilder::bandBrainToVar (const te::Edit& edit)
