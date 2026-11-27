@@ -159,6 +159,193 @@ std::vector<int> noteOnNumbers(const te::MidiMessageArray& midi)
     return notes;
 }
 
+/** Sets the edit tempo for one scope and restores it on exit, so a test never leaks
+    tempo state into the shared session. */
+struct ScopedEditTempo {
+    ScopedEditTempo(te::Edit& target, double bpm)
+        : edit(target),
+          previous(edit.tempoSequence.getTempo(0) != nullptr
+                       ? edit.tempoSequence.getTempo(0)->getBpm()
+                       : 120.0)
+    {
+        if (auto* tempo = edit.tempoSequence.getTempo(0))
+            tempo->setBpm(bpm);
+    }
+
+    ~ScopedEditTempo()
+    {
+        if (auto* tempo = edit.tempoSequence.getTempo(0))
+            tempo->setBpm(previous);
+    }
+
+    ScopedEditTempo(const ScopedEditTempo&) = delete;
+    ScopedEditTempo& operator=(const ScopedEditTempo&) = delete;
+
+    te::Edit& edit;
+    double previous = 120.0;
+};
+
+int arpNoteOnsAtTempo(te::Edit& edit, double bpm)
+{
+    auto plugin = createPlugin(edit, KantusArpeggiatorPlugin::xmlTypeName);
+    auto* arpeggiator = dynamic_cast<KantusArpeggiatorPlugin*>(plugin.get());
+
+    if (arpeggiator == nullptr)
+        return -1;
+
+    ScopedEditTempo tempo(edit, bpm);
+    arpeggiator->baseClassInitialise(kInitInfo);
+    setParameter(*arpeggiator, "mode", 0.0f);          // Up
+    setParameter(*arpeggiator, "rate", 2.0f);          // 1/8
+    setParameter(*arpeggiator, "octaveRange", 1.0f);
+    setParameter(*arpeggiator, "gatePct", 50.0f);
+    setParameter(*arpeggiator, "swingPct", 50.0f);
+    setParameter(*arpeggiator, "velocityMode", 0.0f);
+    setParameter(*arpeggiator, "latch", 0.0f);
+    arpeggiator->reset();
+
+    int noteOns = 0;
+    const int blocks = juce::roundToInt(2.0 * kSampleRate / static_cast<double>(kBlockSize));
+    juce::AudioBuffer<float> audio(2, kBlockSize);
+
+    for (int block = 0; block < blocks; ++block) {
+        audio.clear();
+        te::MidiMessageArray midi;
+
+        if (block == 0)
+            midi.addMidiMessage(juce::MidiMessage::noteOn(1, kMiddleC, static_cast<juce::uint8>(100)), 0.0, {});
+
+        render(*arpeggiator, audio, &midi);
+        noteOns += countNoteOns(midi);
+    }
+
+    arpeggiator->baseClassDeinitialise();
+    return noteOns;
+}
+
+int tapeDelayEchoSampleAtTempo(te::Edit& edit, double bpm)
+{
+    auto plugin = createPlugin(edit, TapeDelayPlugin::xmlTypeName);
+
+    if (plugin == nullptr)
+        return -1;
+
+    ScopedEditTempo tempo(edit, bpm);
+    setParameter(*plugin, "syncDivision", 6.0f);       // 1/4
+    setParameter(*plugin, "timeMs", 375.0f);
+    setParameter(*plugin, "feedback", 0.0f);
+    setParameter(*plugin, "lowCutHz", 20.0f);
+    setParameter(*plugin, "highCutHz", 20000.0f);
+    setParameter(*plugin, "pingPong", 0.0f);
+    setParameter(*plugin, "wowFlutter", 0.0f);
+    setParameter(*plugin, "ducking", 0.0f);
+    setParameter(*plugin, "saturation", 0.0f);
+    setParameter(*plugin, "mix", 100.0f);
+    plugin->baseClassInitialise(kInitInfo);
+
+    juce::AudioBuffer<float> audio(2, kBlockSize);
+    audio.clear();
+    render(*plugin, audio);
+
+    // The delay time is smoothed from its initial value; reset now that the first block
+    // has read the edit tempo, so the impulse sees the settled target.
+    plugin->reset();
+
+    const int totalSamples = static_cast<int>(kSampleRate);
+    int written = 0;
+    int peakIndex = -1;
+    float peak = 0.0f;
+    bool impulseSent = false;
+
+    while (written < totalSamples) {
+        audio.clear();
+
+        if (! impulseSent) {
+            audio.setSample(0, 0, 0.5f);
+            audio.setSample(1, 0, 0.5f);
+            impulseSent = true;
+        }
+
+        const auto before = written;
+        render(*plugin, audio);
+
+        for (int i = 0; i < audio.getNumSamples(); ++i) {
+            const float value = std::abs(audio.getSample(0, i));
+
+            if (value > peak) {
+                peak = value;
+                peakIndex = before + i;
+            }
+        }
+
+        written += audio.getNumSamples();
+    }
+
+    plugin->baseClassDeinitialise();
+    return peak > 1.0e-4f ? peakIndex : -1;
+}
+
+int tremoloPeriodSamplesAtTempo(te::Edit& edit, double bpm)
+{
+    auto plugin = createPlugin(edit, StudioModulationPlugin::xmlTypeName);
+
+    if (plugin == nullptr)
+        return -1;
+
+    ScopedEditTempo tempo(edit, bpm);
+    setParameter(*plugin, "mode", 3.0f);               // Tremolo
+    setParameter(*plugin, "sync", 1.0f);
+    setParameter(*plugin, "syncDivision", 0.0f);       // 1/4
+    setParameter(*plugin, "depth", 100.0f);
+    setParameter(*plugin, "feedback", 0.0f);
+    setParameter(*plugin, "warmth", 0.0f);
+    setParameter(*plugin, "stereoPhase", 0.0f);
+    setParameter(*plugin, "mix", 100.0f);
+    plugin->baseClassInitialise(kInitInfo);
+    plugin->reset();
+
+    const int totalSamples = static_cast<int>(4.0 * kSampleRate);
+    std::vector<float> output;
+    output.reserve(static_cast<std::size_t>(totalSamples));
+    juce::AudioBuffer<float> audio(2, kBlockSize);
+
+    while (static_cast<int>(output.size()) < totalSamples) {
+        audio.clear();
+        std::fill(audio.getWritePointer(0), audio.getWritePointer(0) + audio.getNumSamples(), 1.0f);
+        std::fill(audio.getWritePointer(1), audio.getWritePointer(1) + audio.getNumSamples(), 1.0f);
+        render(*plugin, audio);
+
+        for (int i = 0; i < audio.getNumSamples(); ++i)
+            output.push_back(audio.getSample(0, i));
+    }
+
+    plugin->baseClassDeinitialise();
+
+    // The tremolo envelope swings between 0 and 1 and crosses 0.5 once per period going up.
+    std::vector<int> risingCrossings;
+    bool above = false;
+
+    for (int i = 0; i < static_cast<int>(output.size()); ++i) {
+        const bool nowAbove = output[static_cast<std::size_t>(i)] > 0.5f;
+
+        if (nowAbove && ! above)
+            risingCrossings.push_back(i);
+
+        above = nowAbove;
+    }
+
+    // Skip the first crossing so the filter warm-up does not bias the interval.
+    if (risingCrossings.size() < 3)
+        return -1;
+
+    double totalGap = 0.0;
+
+    for (std::size_t i = 2; i < risingCrossings.size(); ++i)
+        totalGap += static_cast<double>(risingCrossings[i] - risingCrossings[i - 1]);
+
+    return juce::roundToInt(totalGap / static_cast<double>(risingCrossings.size() - 2));
+}
+
 int transposedNoteFor(const char* xmlTypeName, int inputNote, float semitones, te::Edit& edit)
 {
     auto plugin = createPlugin(edit, xmlTypeName);
@@ -538,6 +725,39 @@ void testMidiTransposer(te::Edit& edit, const CheckFn& check)
 }
 
 //==============================================================================
+// 2F-01: tempo sync reads the edit tempo in applyToBuffer instead of staying at 120 BPM.
+void testTempoFollowsEdit(te::Engine& engine, const CheckFn& check)
+{
+    auto edit = te::Edit::createSingleTrackEdit(engine);
+
+    if (edit == nullptr) {
+        check("StudioDsp_ArpeggiatorFollowsEditTempo", false);
+        check("StudioDsp_TapeDelayFollowsEditTempo", false);
+        check("StudioDsp_StudioModulationFollowsEditTempo", false);
+        return;
+    }
+
+    const int arp90 = arpNoteOnsAtTempo(*edit, 90.0);
+    const int arp150 = arpNoteOnsAtTempo(*edit, 150.0);
+    check("StudioDsp_ArpeggiatorFollowsEditTempo",
+          arp90 >= 5 && arp90 <= 7 && arp150 >= 9 && arp150 <= 11 && arp150 > arp90 + 2);
+
+    const int delay90 = tapeDelayEchoSampleAtTempo(*edit, 90.0);
+    const int delay150 = tapeDelayEchoSampleAtTempo(*edit, 150.0);
+    const int expected90 = juce::roundToInt(60.0 / 90.0 * kSampleRate);
+    const int expected150 = juce::roundToInt(60.0 / 150.0 * kSampleRate);
+    check("StudioDsp_TapeDelayFollowsEditTempo",
+          std::abs(delay90 - expected90) <= 64 && std::abs(delay150 - expected150) <= 64);
+
+    const int period90 = tremoloPeriodSamplesAtTempo(*edit, 90.0);
+    const int period150 = tremoloPeriodSamplesAtTempo(*edit, 150.0);
+    const int expectedPeriod90 = juce::roundToInt(60.0 / 90.0 * kSampleRate);
+    const int expectedPeriod150 = juce::roundToInt(60.0 / 150.0 * kSampleRate);
+    check("StudioDsp_StudioModulationFollowsEditTempo",
+          std::abs(period90 - expectedPeriod90) <= expectedPeriod90 / 50
+              && std::abs(period150 - expectedPeriod150) <= expectedPeriod150 / 50);
+}
+
 void testEffectAllocatesNothing(te::Edit& edit, const char* xmlTypeName, const juce::String& label,
                                 const CheckFn& check)
 {
@@ -751,6 +971,9 @@ void runStudioDspSelfTests(AudioSession& session, const CheckFn& check)
     testArpeggiator(edit, check);
     testChordTrigger(edit, check);
     testMidiTransposer(edit, check);
+
+    // 2F-01: tempo sync follows the edit tempo.
+    testTempoFollowsEdit(session.getEngine(), check);
 
     testEffectAllocatesNothing(edit, StudioReverbPlugin::xmlTypeName, "StudioReverb", check);
     testEffectAllocatesNothing(edit, TapeDelayPlugin::xmlTypeName, "TapeDelay", check);
