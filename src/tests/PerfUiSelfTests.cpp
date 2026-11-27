@@ -5,10 +5,12 @@
 #include "engine/ProjectController.h"
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
+#include "dsp/StudioModulationPlugin.h"
 #include "ui/NormaLookAndFeel.h"
 #include "ui/RightPaneHost.h"
 #include "ui/TextFit.h"
 #include "ui/views/ArrangeTimelineComponent.h"
+#include "ui/views/BuiltInPluginViews.h"
 #include "ui/views/ChannelStripComponent.h"
 #include "ui/views/MixerViewComponent.h"
 #include "ui/views/PianoRollComponent.h"
@@ -528,6 +530,37 @@ void runPerfUiSelfTests(AudioSession& session, const CheckFn& check)
 
         check("Perf UI E-10 the event list repaints only the changed row",
               clip != nullptr && rowCount >= 8 && touchedOneRow);
+    }
+
+    // 2F-02: the modulation display phase must not move while the plugin is idle, so a
+    // screenshot of the editor is deterministic.
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        NormaLookAndFeel laf;
+        auto plugin = edit != nullptr
+                          ? edit->getPluginCache().createNewPlugin(StudioModulationPlugin::xmlTypeName, {})
+                          : te::Plugin::Ptr{};
+        std::unique_ptr<juce::Component> editor;
+
+        if (plugin != nullptr) {
+            editor = createBuiltInEditorComponent(*plugin, laf);
+
+            if (editor != nullptr) {
+                editor->setSize(620, 360);
+                editor->resized();
+            }
+        }
+
+        bool stable = false;
+
+        if (editor != nullptr) {
+            const auto before = renderComponent(*editor);
+            juce::MessageManager::getInstance()->runDispatchLoopUntil(140);
+            const auto after = renderComponent(*editor);
+            stable = imagesEqual(before, after);
+        }
+
+        check("Perf UI 2F-02 modulation display stays frozen while the plugin is idle", stable);
     }
 
     // E-08: header widgets and mixer strips are diffed by track id, so a command rebuilds or

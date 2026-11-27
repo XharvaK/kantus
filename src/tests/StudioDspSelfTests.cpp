@@ -725,7 +725,195 @@ void testMidiTransposer(te::Edit& edit, const CheckFn& check)
 }
 
 //==============================================================================
-// 2F-01: tempo sync reads the edit tempo in applyToBuffer instead of staying at 120 BPM.
+// 2F-02: Up, Down and Up & Down follow MIDI pitch, not key-down order.
+void collectDescendants(juce::Component& root, std::vector<juce::Component*>& out)
+{
+    for (auto* child : root.getChildren()) {
+        if (child == nullptr)
+            continue;
+
+        out.push_back(child);
+        collectDescendants(*child, out);
+    }
+}
+
+juce::ComboBox* findComboBoxWithItem(juce::Component& root, const juce::String& itemText)
+{
+    std::vector<juce::Component*> all;
+    collectDescendants(root, all);
+
+    for (auto* component : all)
+        if (auto* box = dynamic_cast<juce::ComboBox*>(component))
+            for (int i = 0; i < box->getNumItems(); ++i)
+                if (box->getItemText(i) == itemText)
+                    return box;
+
+    return nullptr;
+}
+
+juce::TextButton* findTextButton(juce::Component& root, const juce::String& text)
+{
+    std::vector<juce::Component*> all;
+    collectDescendants(root, all);
+
+    for (auto* component : all)
+        if (auto* button = dynamic_cast<juce::TextButton*>(component))
+            if (button->getButtonText() == text)
+                return button;
+
+    return nullptr;
+}
+
+std::vector<int> collectArpStepNotes(te::Edit& edit, int mode,
+                                     const std::vector<int>& heldNotes, int wantedSteps)
+{
+    auto plugin = createPlugin(edit, KantusArpeggiatorPlugin::xmlTypeName);
+    auto* arpeggiator = dynamic_cast<KantusArpeggiatorPlugin*>(plugin.get());
+
+    if (arpeggiator == nullptr)
+        return {};
+
+    arpeggiator->baseClassInitialise(kInitInfo);
+    setParameter(*arpeggiator, "mode", static_cast<float>(mode));
+    setParameter(*arpeggiator, "rate", 2.0f);          // 1/8
+    setParameter(*arpeggiator, "octaveRange", 1.0f);
+    setParameter(*arpeggiator, "gatePct", 50.0f);
+    setParameter(*arpeggiator, "swingPct", 50.0f);
+    setParameter(*arpeggiator, "velocityMode", 0.0f);
+    setParameter(*arpeggiator, "latch", 0.0f);
+    arpeggiator->reset();
+
+    std::vector<int> steps;
+    juce::AudioBuffer<float> audio(2, kBlockSize);
+    const int maxBlocks = static_cast<int>(4.0 * kSampleRate / static_cast<double>(kBlockSize));
+
+    for (int block = 0; block < maxBlocks && static_cast<int>(steps.size()) < wantedSteps; ++block) {
+        audio.clear();
+        te::MidiMessageArray midi;
+
+        if (block == 0)
+            for (const int note : heldNotes)
+                midi.addMidiMessage(juce::MidiMessage::noteOn(1, note, static_cast<juce::uint8>(100)), 0.0, {});
+
+        render(*arpeggiator, audio, &midi);
+
+        for (const auto& message : midi)
+            if (message.isNoteOn(false) && static_cast<int>(steps.size()) < wantedSteps)
+                steps.push_back(message.getNoteNumber());
+    }
+
+    arpeggiator->baseClassDeinitialise();
+    return steps;
+}
+
+void testArpeggiatorPitchOrder(te::Edit& edit, const CheckFn& check)
+{
+    const std::vector<int> held { 64, 60, 67 };
+    const auto up = collectArpStepNotes(edit, 0, held, 3);
+    const auto down = collectArpStepNotes(edit, 1, held, 3);
+    const auto upDown = collectArpStepNotes(edit, 2, held, 3);
+
+    const bool upSorted = up.size() == 3 && up[0] == 60 && up[1] == 64 && up[2] == 67;
+    const bool downSorted = down.size() == 3 && down[0] == 67 && down[1] == 64 && down[2] == 60;
+    const bool upDownSorted = upDown.size() == 3 && upDown[0] == 60 && upDown[1] == 64
+                              && upDown[2] == 67;
+    check("StudioDsp_ArpeggiatorSortsHeldNotesByPitch", upSorted && downSorted && upDownSorted);
+}
+
+void testArpeggiatorEditorControls(te::Edit& edit, const CheckFn& check)
+{
+    auto plugin = createPlugin(edit, KantusArpeggiatorPlugin::xmlTypeName);
+    auto* arpeggiator = dynamic_cast<KantusArpeggiatorPlugin*>(plugin.get());
+
+    if (arpeggiator == nullptr) {
+        check("StudioDsp_ArpeggiatorEditorVelocityModeAndPanic", false);
+        return;
+    }
+
+    NormaLookAndFeel laf;
+    auto editor = createBuiltInEditorComponent(*plugin, laf);
+
+    if (editor == nullptr) {
+        check("StudioDsp_ArpeggiatorEditorVelocityModeAndPanic", false);
+        return;
+    }
+
+    editor->setSize(560, 320);
+    editor->resized();
+
+    auto* velocityBox = findComboBoxWithItem(*editor, "Fixed");
+    auto* panicButton = findTextButton(*editor, "Panic");
+    const bool controlsPresent = velocityBox != nullptr && panicButton != nullptr
+                                 && ! velocityBox->getBounds().isEmpty()
+                                 && ! panicButton->getBounds().isEmpty()
+                                 && editor->getLocalBounds().contains(velocityBox->getBounds())
+                                 && editor->getLocalBounds().contains(panicButton->getBounds());
+
+    bool velocityModeApplied = false;
+    if (velocityBox != nullptr) {
+        velocityBox->setSelectedId(2, juce::sendNotificationSync);
+        if (auto param = arpeggiator->getAutomatableParameterByID("velocityMode"))
+            velocityModeApplied = param->getCurrentValue() >= 0.5f;
+    }
+
+    arpeggiator->baseClassInitialise(kInitInfo);
+    setParameter(*arpeggiator, "mode", 0.0f);
+    setParameter(*arpeggiator, "rate", 2.0f);
+    setParameter(*arpeggiator, "octaveRange", 1.0f);
+    setParameter(*arpeggiator, "gatePct", 50.0f);
+    setParameter(*arpeggiator, "fixedVelocity", 90.0f);
+    setParameter(*arpeggiator, "latch", 0.0f);
+    arpeggiator->reset();
+
+    juce::AudioBuffer<float> audio(2, kBlockSize);
+    int fixedVelocitySeen = -1;
+    {
+        audio.clear();
+        te::MidiMessageArray midi;
+        midi.addMidiMessage(juce::MidiMessage::noteOn(1, kMiddleC, static_cast<juce::uint8>(100)), 0.0, {});
+        render(*arpeggiator, audio, &midi);
+
+        for (const auto& message : midi)
+            if (message.isNoteOn(false) && fixedVelocitySeen < 0)
+                fixedVelocitySeen = static_cast<int>(message.getVelocity());
+    }
+
+    setParameter(*arpeggiator, "latch", 1.0f);
+    arpeggiator->reset();
+    int notesBeforePanic = 0;
+    {
+        audio.clear();
+        te::MidiMessageArray midi;
+        midi.addMidiMessage(juce::MidiMessage::noteOn(1, kMiddleC, static_cast<juce::uint8>(100)), 0.0, {});
+        render(*arpeggiator, audio, &midi);
+        for (const auto& message : midi)
+            if (message.isNoteOn(false))
+                ++notesBeforePanic;
+    }
+
+    if (panicButton != nullptr) {
+        panicButton->onClick();
+        juce::MessageManager::getInstance()->runDispatchLoopUntil(10);
+    }
+
+    int notesAfterPanic = 0;
+    for (int block = 0; block < 48; ++block) {
+        audio.clear();
+        te::MidiMessageArray midi;
+        render(*arpeggiator, audio, &midi);
+        for (const auto& message : midi)
+            if (message.isNoteOn(false))
+                ++notesAfterPanic;
+    }
+
+    arpeggiator->baseClassDeinitialise();
+
+    check("StudioDsp_ArpeggiatorEditorVelocityModeAndPanic",
+          controlsPresent && velocityModeApplied && fixedVelocitySeen == 90
+              && notesBeforePanic > 0 && notesAfterPanic == 0);
+}
+
+//==============================================================================
 void testTempoFollowsEdit(te::Engine& engine, const CheckFn& check)
 {
     auto edit = te::Edit::createSingleTrackEdit(engine);
@@ -974,6 +1162,10 @@ void runStudioDspSelfTests(AudioSession& session, const CheckFn& check)
 
     // 2F-01: tempo sync follows the edit tempo.
     testTempoFollowsEdit(session.getEngine(), check);
+
+    // 2F-02: pitch order and the velocity mode / panic controls.
+    testArpeggiatorPitchOrder(edit, check);
+    testArpeggiatorEditorControls(edit, check);
 
     testEffectAllocatesNothing(edit, StudioReverbPlugin::xmlTypeName, "StudioReverb", check);
     testEffectAllocatesNothing(edit, TapeDelayPlugin::xmlTypeName, "TapeDelay", check);
