@@ -707,6 +707,9 @@ public:
     int performanceBpm = 120;
     double busyRank = 0.5;
     double velRank = 0.5;
+    double kickComplexity = -1.0;
+    double snareComplexity = -1.0;
+    double hatComplexity = -1.0;
     double followStrength = 0.0;
     int familyIndex = -1;                 // the corpus family of the chosen performance
     const GrooveStats* stats = nullptr;   // measured tables, for conform velocities
@@ -910,12 +913,20 @@ public:
                 const auto b = static_cast<size_t> (bar);
                 const double ix = ixBar[b];
 
-                if (simplifyBar[b] && event.piece == GroovePiece::kick && eOrA
+                const double barKickCx = kickComplexity >= 0.0 ? clamp01 (kickComplexity) : cxBar[b];
+                const double barHatCx = hatComplexity >= 0.0 ? clamp01 (hatComplexity) : cxBar[b];
+                const bool simpKicks = simplifyBar[b] || (kickComplexity >= 0.0 && barKickCx < 0.35);
+
+                if (simpKicks && event.piece == GroovePiece::kick && eOrA
                     && players::unit (seed, u32 (absBar), u32 (event.tick), players::tag ("simpKick")) < 0.6)
                     continue;
 
-                // Sparse grooves: 16th hats become 8ths, and kick embellishments go.
-                if (thinBar[b] && isHatPiece (event.piece) && ! onEighthGrid (frac))
+                if (kickComplexity >= 0.0 && barKickCx < 0.2 && event.piece == GroovePiece::kick && ! keepsSparseKick (inBar))
+                    continue;
+
+                // Sparse grooves and explicit low Hat Complexity thin 16th hats to 8ths.
+                if ((thinBar[b] || (hatComplexity >= 0.0 && barHatCx < 0.35))
+                    && isHatPiece (event.piece) && ! onEighthGrid (frac))
                     continue;
 
                 if (thinBar[b] && event.piece == GroovePiece::kick && ! keepsSparseKick (inBar))
@@ -932,6 +943,12 @@ public:
                 GroovePiece piece = event.piece;
                 int openness = normalisedOpenness (event.piece, event.openness, restOpenness);
 
+                if (request.hatOpenness < 0.25 && piece == GroovePiece::hatOpen)
+                {
+                    piece = GroovePiece::hatClosed;
+                    openness = 0;
+                }
+
                 if (piece == GroovePiece::hatClosed && liftBar[b])
                 {
                     const double liftChance = juce::jlimit (0.0, 1.0, 0.5 + 0.4 * (request.hatOpenness - 0.5));
@@ -943,13 +960,23 @@ public:
                 }
 
                 // A-06: Hat Openness shifts the per bar probability of semi and open hats.
-                if (piece == GroovePiece::hatClosed && ! thinBar[b])
+                if (piece == GroovePiece::hatClosed && ! thinBar[b] && request.hatOpenness >= 0.05)
                 {
                     const double openBias = juce::jlimit (-0.5, 0.5, request.hatOpenness - 0.5);
                     const double semiChance = juce::jlimit (0.0, 0.5, 0.10 + 0.4 * openBias);
 
                     if (players::unit (seed, u32 (absBar), u32 (event.tick), players::tag ("hatSemi")) < semiChance)
                         openness = kSemiOpenness;
+
+                    if (request.hatOpenness > 0.65 && std::abs (frac - 0.5) < 1.0e-3)
+                    {
+                        const double fullOpenChance = juce::jlimit (0.0, 0.4, (request.hatOpenness - 0.65) * 0.75);
+                        if (players::unit (seed, u32 (absBar), u32 (event.tick), players::tag ("hatFullOpen")) < fullOpenChance)
+                        {
+                            piece = GroovePiece::hatOpen;
+                            openness = 95;
+                        }
+                    }
                 }
 
                 int velocity = performedVelocity (event.velocity, phrase.meanVelocity, ix);
@@ -1171,7 +1198,10 @@ public:
                   * (static_cast<double> (spanBars) / 2.0);
         }
 
-        const int target = static_cast<int> (std::lround (GrooveStats::ghostTarget (g0, g90, ghostAmount)));
+        const double effectiveGhost = snareComplexity >= 0.0
+                                          ? clamp01 (ghostAmount + (clamp01 (snareComplexity) - 0.5) * 0.6)
+                                          : ghostAmount;
+        const int target = static_cast<int> (std::lround (GrooveStats::ghostTarget (g0, g90, effectiveGhost)));
 
         if (target < have)
         {
@@ -1462,6 +1492,31 @@ public:
             if (players::unit (seed, u32 (hit.bar), u32 (hit.tick), players::tag ("conformDrop")) < 0.5 * followStrength)
                 hit.dead = true;
         }
+
+        if (followStrength >= 0.4)
+        {
+            for (const auto& onset : context.followRhythm)
+            {
+                if (onset.cymbal < 0.65f)
+                    continue;
+
+                const int bar = static_cast<int> (std::floor (onset.gridBeat / kBarBeats + 1.0e-9));
+                if (bar < 0 || bar >= bars || barLaysOut (bar))
+                    continue;
+
+                const bool nearCrash = std::any_of (hits.begin(), hits.end(), [&onset] (const Hit& existing) {
+                    return ! existing.dead && isCrashPiece (existing.piece)
+                           && std::abs (existing.beat - onset.gridBeat) < 0.5;
+                });
+                if (! nearCrash)
+                {
+                    const int slotInBar = ((static_cast<int> (std::llround (onset.gridBeat * 4.0)) % 16) + 16) % 16;
+                    if (players::unit (seed, u32 (bar), u32 (slotInBar), players::tag ("conformStab")) < followStrength)
+                        addFixed (GroovePiece::crash, bar, onset.gridBeat,
+                                  juce::jlimit (78, 122, onset.velocity), 0, false);
+                }
+            }
+        }
     }
 
     void applyFills()
@@ -1510,8 +1565,8 @@ public:
                 length = fillAmount < 0.4 ? (draw ("fill8Len") < 0.5 ? 1 : 2)
                        : (fillAmount < 0.85 ? 2 : 4);
             }
-            else if (fillAmount >= 0.4 && inSection % 4 == 3
-                     && (fillAmount >= 0.65 || draw ("fill4") < 0.2 + 0.8 * (fillAmount - 0.4)))
+            else if (fillAmount >= 0.30 && inSection % 4 == 3
+                     && (fillAmount >= 0.65 || draw ("fill4") < 0.2 + 0.8 * (fillAmount - 0.30)))
             {
                 length = 2;
             }
@@ -2413,6 +2468,9 @@ std::vector<DrumNote> DrumGrooveEngine::generate (const DrummerRequest& request,
     renderer.performanceBpm = perf.bpm;
     renderer.busyRank = pick.busyRank;
     renderer.velRank = pick.velRank;
+    renderer.kickComplexity = request.kickComplexity;
+    renderer.snareComplexity = request.snareComplexity;
+    renderer.hatComplexity = request.hatComplexity;
     renderer.familyStyles = familyStyles;
     renderer.stats = &GrooveStats::shared();
     renderer.restOpenness = closedHatRestOpenness (library, pick.performance);

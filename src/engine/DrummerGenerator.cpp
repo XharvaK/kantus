@@ -824,6 +824,56 @@ StyleProfile makeTurkishPop()
     return s;
 }
 
+StyleProfile makeAfrobeat()
+{
+    StyleProfile s;
+    s.id = "afrobeat";
+    s.kick = { 0.0, 1.5, 2.75 };
+    s.kickVariation = { 0.0, 0.75, 1.5, 2.75, 3.5 };
+    s.snare = { 1.0, 3.0 };
+    s.snareComp = { 0.75, 1.75, 2.25, 3.75 };
+    s.ghostSlots = offBeatSixteenths();
+    s.hatAccents = { 0.0, 0.75, 1.5, 2.25, 3.0 };
+    s.hatSubdivision = 4;
+    s.allowSixteenthHats = true;
+    s.weightedGhosts = true;
+    s.kickVelocity = 108;
+    s.snareVelocity = 100;
+    s.hatAccentVelocity = 84;
+    s.hatNormalVelocity = 62;
+    s.accentGap = 64.0;
+    s.ghostBase = 0.45;
+    s.compChance = 0.55;
+    s.openHatChance = 0.25;
+    s.velocityCorrelation = 0.45;
+    return s;
+}
+
+StyleProfile makeDisco()
+{
+    StyleProfile s;
+    s.id = "disco";
+    s.kick = { 0.0, 1.0, 2.0, 3.0 };
+    s.kickVariation = { 0.0, 1.0, 2.0, 3.0, 3.75 };
+    s.snare = { 1.0, 3.0 };
+    s.clapWithSnare = true;
+    s.ghostSlots = eAndASlots();
+    s.hatAccents = { 0.5, 1.5, 2.5, 3.5 };
+    s.hatSubdivision = 4;
+    s.openOffbeatHats = true;
+    s.allowSixteenthHats = true;
+    s.kickVelocity = 114;
+    s.snareVelocity = 104;
+    s.clapVelocity = 96;
+    s.hatAccentVelocity = 86;
+    s.hatNormalVelocity = 66;
+    s.accentGap = 58.0;
+    s.ghostBase = 0.15;
+    s.openHatChance = 0.35;
+    s.velocityCorrelation = 0.2;
+    return s;
+}
+
 StyleProfile styleProfileFor (const juce::String& styleName)
 {
     auto id = styleName.trim().toLowerCase();
@@ -848,6 +898,8 @@ StyleProfile styleProfileFor (const juce::String& styleName)
     if (id == "lofi")       return makeLoFi();
     if (id == "minimal")    return makeMinimal();
     if (id == "turkishpop") return makeTurkishPop();
+    if (id == "afrobeat")   return makeAfrobeat();
+    if (id == "disco")      return makeDisco();
     if (id == "gospel")     return makeGospel();
     if (id == "blues")      return makeBlues();
     if (id == "soul")       return makeSoul();
@@ -1106,10 +1158,16 @@ void appendSkeleton (std::vector<RawHit>& hits,
         const double kickComplexity = pieceComplexity (request.kickComplexity, barComplexity);
         const double snareComplexity = pieceComplexity (request.snareComplexity, barComplexity);
         const double hatComplexity = pieceComplexity (request.hatComplexity, barComplexity);
-        const int subdivision = hatSubdivisionFor (style, hatComplexity, request.hatComplexity >= 0.0);
+        const int denom = context.meterDenominator();
+        const bool compoundSixEight = denom == 8 && context.pocket.beatsPerBar == 6;
+        const bool compoundTwelveEight = denom == 8 && context.pocket.beatsPerBar == 12;
+        const bool threeFour = denom == 4 && context.pocket.beatsPerBar == 3;
+        const int subdivision = (compoundSixEight || compoundTwelveEight)
+                                    ? 2
+                                    : hatSubdivisionFor (style, hatComplexity, request.hatComplexity >= 0.0);
         const double hatStep = 1.0 / static_cast<double> (subdivision);
 
-        // Kick: two-bar variation, with a generic fallback for meters other than 4/4.
+        // Kick: two-bar variation, with dedicated 3/4, 6/8 and 12/8 skeletons.
         // A3-07: an explicit Kick Complexity under 0.5 thins the variation bar to the main
         // figure; -1 keeps the shipped two-bar variation.
         const bool thinKicks = request.kickComplexity >= 0.0 && request.kickComplexity < 0.5;
@@ -1118,45 +1176,129 @@ void appendSkeleton (std::vector<RawHit>& hits,
         if (kicks.empty())
             kicks = style.kick;
 
-        if (! fourFour)
+        if (compoundSixEight)
+        {
+            kicks = (variationBar && ! thinKicks && kickComplexity >= 0.4)
+                        ? std::vector<double> { 0.0, 1.0 }
+                        : std::vector<double> { 0.0 };
+        }
+        else if (compoundTwelveEight)
+        {
+            kicks = (variationBar && ! thinKicks && kickComplexity >= 0.4)
+                        ? std::vector<double> { 0.0, 2.5, 3.0, 5.5 }
+                        : std::vector<double> { 0.0, 3.0 };
+        }
+        else if (threeFour)
+        {
+            kicks = (variationBar && ! thinKicks && kickComplexity >= 0.45)
+                        ? std::vector<double> { 0.0, 2.5 }
+                        : std::vector<double> { 0.0 };
+        }
+        else if (! fourFour)
         {
             kicks.clear();
             kicks.push_back (0.0);
 
-            if (barLength >= 3.0)
+            if (barLength >= 4.0)
                 kicks.push_back (std::floor (barLength * 0.5));
         }
 
-        // Follow Track alignment: when the Drummer follows another track's rhythm,
-        // lock kick placements onto quantized onsets from context.followRhythm.
-        if (! context.followRhythm.empty() && request.followStrength > 0.0)
+        // Follow Track alignment: continuous blend between style kicks and followed onsets,
+        // plus chord-stab cymbal/snare accents driven by followStrength.
+        const double followStr = clamp01 (request.followStrength);
+        if (! context.followRhythm.empty() && followStr > 0.0)
         {
-            std::vector<double> followed;
+            const auto followStream = players::stream (request.seed, players::tag ("drum.follow"));
+            const double invScale = 1.0 / juce::jmax (0.25, scale);
+            std::vector<std::pair<double, float>> followed;
+
             for (const auto& onset : context.followRhythm)
             {
-                // 2H-A09: only a real kick steers the pattern, and the followed grid is in
-                // output beats, so it is divided back into the groove bar's own beats.
                 if (onset.kick <= 0.3f)
                     continue;
 
-                const double rel = (onset.gridBeat - barStart) / juce::jmax (0.25, scale);
+                const double rel = (onset.gridBeat - barStart * scale) * invScale;
                 if (rel < -0.125 || rel >= barLength - 0.125)
                     continue;
                 const double q = std::round (std::clamp (rel, 0.0, barLength - 0.25) * 4.0) / 4.0;
                 const bool onBackbeat = sameGrid (q, 1.0) || sameGrid (q, 3.0);
                 if (onBackbeat && request.complexity < 0.75)
                     continue;
-                if (! containsPosition (followed, q))
-                    followed.push_back (q);
+                if (std::none_of (followed.begin(), followed.end(), [q] (const auto& p) { return sameGrid (p.first, q); }))
+                    followed.emplace_back (q, onset.kick);
                 if (followed.size() >= 5)
                     break;
             }
+
             if (! followed.empty())
             {
-                if (! containsPosition (followed, 0.0))
-                    followed.insert (followed.begin(), 0.0);
-                std::sort (followed.begin(), followed.end());
-                kicks = std::move (followed);
+                if (followStr >= 0.75)
+                {
+                    kicks.clear();
+                    for (const auto& f : followed)
+                        kicks.push_back (f.first);
+                }
+                else
+                {
+                    for (auto& k : kicks)
+                    {
+                        if (sameGrid (k, 0.0))
+                            continue;
+                        for (const auto& f : followed)
+                        {
+                            if (std::abs (k - f.first) <= 0.25 + kEpsilon)
+                            {
+                                const auto slot = static_cast<std::uint32_t> (slotTickOf (k));
+                                if (players::unit (followStream, absBar, slot, players::tag ("snap")) < followStr)
+                                    k = f.first;
+                                break;
+                            }
+                        }
+                    }
+
+                    for (const auto& f : followed)
+                    {
+                        if (kicks.size() >= 5)
+                            break;
+                        if (containsPosition (kicks, f.first) || f.second < 0.5f)
+                            continue;
+                        const auto slot = static_cast<std::uint32_t> (slotTickOf (f.first));
+                        if (players::unit (followStream, absBar, slot, players::tag ("add")) < followStr * static_cast<double> (f.second))
+                            kicks.push_back (f.first);
+                    }
+                }
+
+                if (! containsPosition (kicks, 0.0))
+                    kicks.insert (kicks.begin(), 0.0);
+                std::sort (kicks.begin(), kicks.end());
+            }
+
+            if (followStr >= 0.35 && barComplexity >= 0.3)
+            {
+                for (const auto& onset : context.followRhythm)
+                {
+                    if (onset.cymbal < 0.55f && !(onset.kick >= 0.8f && onset.snare >= 0.7f))
+                        continue;
+
+                    const double rel = (onset.gridBeat - barStart * scale) * invScale;
+                    if (rel < -0.05 || rel >= barLength - 0.1)
+                        continue;
+
+                    const double q = std::round (std::clamp (rel, 0.0, barLength - 0.25) * 4.0) / 4.0;
+                    const double outBeat = (barStart + q) * scale;
+                    const bool nearCrash = std::any_of (hits.begin(), hits.end(), [outBeat] (const RawHit& h) {
+                        return (h.piece == DrumPiece::crash || h.piece == DrumPiece::china)
+                               && std::abs (h.beat - outBeat) < 0.5;
+                    });
+                    if (! nearCrash)
+                    {
+                        const auto slot = static_cast<std::uint32_t> (slotTickOf (q));
+                        if (players::unit (followStream, absBar, slot, players::tag ("stab")) < followStr)
+                            add (DrumPiece::crash, request.crashNote, barStart + q, 0.85,
+                                 juce::jlimit (75, 124, style.snareVelocity + intensityShift (request.intensity, 0.8)),
+                                 "crash", false);
+                    }
+                }
             }
         }
 
@@ -1182,10 +1324,22 @@ void appendSkeleton (std::vector<RawHit>& hits,
                      kickVelocityAt (style, request, barLength - 0.25), "normal", true);
         }
 
-        // Snare backbeat. Other meters place the backbeat on 1 and the last beat.
+        // Snare backbeat. Compound 6/8 and 12/8 place snare on dotted-quarter backbeats; 3/4 avoids beat 1 collision.
         std::vector<double> backbeats = style.snare;
 
-        if (! fourFour)
+        if (compoundSixEight)
+        {
+            backbeats = { 1.5 };
+        }
+        else if (compoundTwelveEight)
+        {
+            backbeats = { 1.5, 4.5 };
+        }
+        else if (threeFour)
+        {
+            backbeats = { 1.0 };
+        }
+        else if (! fourFour)
         {
             backbeats.clear();
 
@@ -1261,13 +1415,19 @@ void appendSkeleton (std::vector<RawHit>& hits,
 
                 const bool accent = containsPosition (style.hatAccents, position);
                 const bool lastStep = position + hatStep >= barLength - kEpsilon;
-                const bool openCandidate = style.offbeatHatsOnly ? isOffbeatEighth (position) : lastStep;
+                const bool openCandidate = (style.offbeatHatsOnly || request.hatOpenness > 0.55)
+                                               ? isOffbeatEighth (position)
+                                               : lastStep;
                 const int slot = slotTickOf (position);
                 // 2H-A09: Hat Openness scales the open hat share; 0.5 keeps the old amount.
-                const double openChance = style.openHatChance * (0.35 + 0.9 * request.intensity)
-                                          * juce::jlimit (0.0, 1.0, request.hatOpenness * 2.0);
+                double openChance = style.openHatChance * (0.35 + 0.9 * request.intensity)
+                                    * juce::jlimit (0.0, 1.0, request.hatOpenness * 2.0);
+                if (request.hatOpenness > 0.55)
+                    openChance = juce::jmax (openChance, (request.hatOpenness - 0.5) * 0.90);
+                if (request.hatOpenness < 0.05)
+                    openChance = 0.0;
                 // A3-07: an electronic profile can open every offbeat eighth.
-                const bool open = (style.openOffbeatHats && isOffbeatEighth (position))
+                const bool open = (style.openOffbeatHats && isOffbeatEighth (position) && request.hatOpenness >= 0.05)
                                   || (openCandidate
                                       && players::unit (openStream, absBar, static_cast<std::uint32_t> (slot)) < openChance);
 
@@ -1306,18 +1466,18 @@ void appendSkeleton (std::vector<RawHit>& hits,
             const double window = request.hatRollWindow > 0.0 ? request.hatRollWindow : style.hatRollWindow;
             const int rate = (request.hatRollRate == 24 || request.hatRollRate == 32)
                                  ? request.hatRollRate : style.hatRollRate;
-            const double start = barStart + barLength - window;
+            const double startOut = (barStart + barLength - window) * scale;
+            const double windowOut = window * scale;
 
-            hits.erase (std::remove_if (hits.begin(), hits.end(), [start, window, barStart] (const RawHit& hit)
+            hits.erase (std::remove_if (hits.begin(), hits.end(), [startOut, windowOut, barStart, scale] (const RawHit& hit)
             {
                 const bool hat = hit.piece == DrumPiece::hatClosed || hit.piece == DrumPiece::hatOpen;
-                return hat && hit.beat >= barStart - kEpsilon && hit.beat >= start - kEpsilon
-                       && hit.beat < start + window - kEpsilon;
+                return hat && hit.beat >= barStart * scale - kEpsilon && hit.beat >= startOut - kEpsilon
+                       && hit.beat < startOut + windowOut - kEpsilon;
             }), hits.end());
 
-            const double beatScale = request.halfTime ? 2.0 : (request.doubleTime ? 0.5 : 1.0);
-            const double step = (4.0 / static_cast<double> (rate)) * beatScale;
-            const int count = std::max (1, static_cast<int> (std::llround (window / step)));
+            const double stepOut = (4.0 / static_cast<double> (rate)) * scale;
+            const int count = std::max (1, static_cast<int> (std::llround (windowOut / stepOut)));
             const int base = style.hatNormalVelocity + intensityShift (request.intensity, 0.5);
             const auto velocities = DrummerGenerator::hatRollVelocities (base, style.hatRollDelta, count);
 
@@ -1326,8 +1486,8 @@ void appendSkeleton (std::vector<RawHit>& hits,
                 RawHit roll;
                 roll.piece = DrumPiece::hatClosed;
                 roll.pitch = request.closedHatNote;
-                roll.beat = start + static_cast<double> (i) * step;
-                roll.length = step * 0.6;
+                roll.beat = startOut + static_cast<double> (i) * stepOut;
+                roll.length = stepOut * 0.6;
                 roll.velocity = velocities[static_cast<std::size_t> (i)];
                 roll.swingable = false;
                 roll.articulation = "hat.roll";
@@ -1438,8 +1598,34 @@ void appendGroupedSkeleton (std::vector<RawHit>& hits,
         const auto starts = groupStartsFor (context, bar);
         const double backbeat = backbeatGroupOf (starts, barLength);
         const bool brushTaps = brushUsesTaps (request, style);
-        const double openChance = style.openHatChance * (0.35 + 0.9 * request.intensity)
-                                  * juce::jlimit (0.0, 1.0, request.hatOpenness * 2.0);
+        const double openChance = request.hatOpenness < 0.05
+                                    ? 0.0
+                                    : juce::jmax (style.openHatChance * (0.35 + 0.9 * request.intensity)
+                                                      * juce::jlimit (0.0, 1.0, request.hatOpenness * 2.0),
+                                                  request.hatOpenness > 0.55 ? (request.hatOpenness - 0.5) * 0.90 : 0.0);
+
+        // Odd-meter follow-rhythm kicks: align kicks with followed track onsets in output beats.
+        std::vector<double> extraFollowKicks;
+        if (! context.followRhythm.empty() && request.followStrength > 0.0)
+        {
+            const double invScale = 1.0 / juce::jmax (0.25, scale);
+            const auto followStream = players::stream (request.seed, players::tag ("drum.oddFollow"));
+            for (const auto& onset : context.followRhythm)
+            {
+                if (onset.kick <= 0.3f)
+                    continue;
+                const double rel = (onset.gridBeat - barStart * scale) * invScale;
+                if (rel < -0.1 || rel >= barLength - 0.1)
+                    continue;
+                const double q = std::round (std::clamp (rel, 0.0, barLength - 0.25) * 2.0) / 2.0;
+                if (! containsPosition (starts, q) && ! containsPosition (extraFollowKicks, q))
+                {
+                    const auto slot = static_cast<std::uint32_t> (slotTickOf (q));
+                    if (players::unit (followStream, absBar, slot, players::tag ("oddKick")) < request.followStrength)
+                        extraFollowKicks.push_back (q);
+                }
+            }
+        }
 
         // Group starts: kick on every group except the backbeat group, a snare on the
         // backbeat group, an accented hat (or ride) on every group, a crash on the downbeat.
@@ -1493,6 +1679,9 @@ void appendGroupedSkeleton (std::vector<RawHit>& hits,
                 add (DrumPiece::tambourine, 54, barStart + group, 0.1,
                      juce::jlimit (1, 127, hatAccent - 6), "percussion.tambourine", true);
         }
+
+        for (double fk : extraFollowKicks)
+            add (DrumPiece::kick, kKickPitch, barStart + fk, 0.25, kickNormal, "normal", true);
 
         // The eighth grid between the groups keeps the pulse flowing, unaccented.
         for (double position = 0.5; position < barLength - kEpsilon; position += 0.5)
@@ -1843,6 +2032,7 @@ double fillStepFor (const StyleProfile& style, double fills, double fillComplexi
 }
 
 std::vector<FillSpan> fillSpansFor (const DrummerRequest& request, const StyleProfile& style,
+                                    const BandContext& context,
                                     int grooveBars, double scale, double barLengthOverride = 0.0)
 {
     std::vector<FillSpan> spans;
@@ -1857,11 +2047,15 @@ std::vector<FillSpan> fillSpansFor (const DrummerRequest& request, const StylePr
     const double step = fillStepFor (style, request.fills, request.fillComplexity);
     const double endFillBeats = 1.0 + 1.5 * request.fills;
     const double midFactor = request.fills > 0.66 ? 0.5 : 0.4;
-    const bool heavy = request.fills > 0.66;
+    const bool heavy = request.fills >= 0.35;
     const int phraseBars = 4;
 
     auto addSpan = [&spans, barLength, step, heavy, scale] (int bar, double length, bool phraseEnd)
     {
+        for (const auto& existing : spans)
+            if (existing.bar == bar)
+                return;
+
         const double snapped = std::max (step, std::floor (length / step + 1e-6) * step);
         const double safeLength = std::min (snapped, barLength - step * 0.5);
 
@@ -1888,6 +2082,14 @@ std::vector<FillSpan> fillSpansFor (const DrummerRequest& request, const StylePr
             addSpan (phraseStart + 1, endFillBeats * midFactor, false);
     }
 
+    for (int bar = 0; bar < grooveBars; ++bar)
+    {
+        const int outBar = static_cast<int> (std::floor (static_cast<double> (bar) * scale + 0.5));
+        if (context.isTransitionBar (outBar))
+            addSpan (bar, endFillBeats, true);
+    }
+
+    std::sort (spans.begin(), spans.end(), [] (const FillSpan& a, const FillSpan& b) { return a.bar < b.bar; });
     return spans;
 }
 
@@ -2263,7 +2465,7 @@ void appendBrushSweeps (std::vector<RawHit>& hits, const DrummerRequest& request
     const int grooveBars = grooveBarsFor (request);
     const bool mapped = request.sweepNote >= 0;
     const int pitch = mapped ? request.sweepNote : kSnarePitch;
-    const auto piece = mapped ? DrumPiece::other : DrumPiece::snare;
+    const auto piece = mapped ? DrumPiece::other : DrumPiece::snareGhost;
 
     for (int bar = 0; bar < grooveBars; ++bar)
     {
@@ -2272,13 +2474,25 @@ void appendBrushSweeps (std::vector<RawHit>& hits, const DrummerRequest& request
 
         for (double position = 0.0; position < barLength - kEpsilon; position += 1.0)
         {
+            const double outBeat = (static_cast<double> (bar) * barLength + position) * scale;
+            if (! mapped)
+            {
+                const bool snareHere = std::any_of (hits.begin(), hits.end(), [outBeat] (const RawHit& h) {
+                    return (h.piece == DrumPiece::snare || h.piece == DrumPiece::snareRim)
+                           && std::abs (h.beat - outBeat) < 1.0e-4;
+                });
+                if (snareHere)
+                    continue;
+            }
+
             RawHit hit;
             hit.piece = piece;
             hit.pitch = pitch;
-            hit.beat = (static_cast<double> (bar) * barLength + position) * scale;
+            hit.beat = outBeat;
             hit.length = 0.9 * scale;
-            hit.velocity = juce::jlimit (1, 127, style.hatNormalVelocity + 24
-                                                   + intensityShift (request.intensity, 0.5));
+            hit.velocity = mapped ? juce::jlimit (1, 127, style.hatNormalVelocity + 24
+                                                              + intensityShift (request.intensity, 0.5))
+                                  : juce::jlimit (20, 44, style.hatNormalVelocity / 2 + 6);
             hit.swingable = true;
             hit.articulation = "brush.sweep";
             hits.push_back (hit);
@@ -2748,11 +2962,14 @@ void applyPerformanceTiming (std::vector<RawHit>& hits,
         // The measured per phrase means are applied at leanDepth of their size (UNVERIFIED),
         // and never to a hit on the beat itself.
         const int q = ((static_cast<int> (std::llround (inBar * 4.0)) % 4) + 4) % 4;
+        const bool exactZeroHumanize = request.humanize <= 1.0e-9;
         const double sixteenthLeanMs = (q != 0 && (correlatedVelocity (hit.piece) || snareFamily (hit.piece)))
                                            ? kLeanDepth * leanAtQ (q, hit.piece)
                                            : 0.0;
 
-        const double shiftMs = -feelMs + leanMs + sixteenthLeanMs + driftMs + leadMs + residual;
+        const double shiftMs = exactZeroHumanize
+                                   ? (-feelMs + leanMs + sixteenthLeanMs)
+                                   : (-feelMs + leanMs + sixteenthLeanMs + driftMs + leadMs + residual);
 
         hit.beat = juce::jmax (0.0, swung + players::msToBeats (shiftMs, bpm));
 
@@ -2950,7 +3167,7 @@ void applyLimbWindow (std::vector<RawHit>& hits, std::vector<bool>& removed, dou
     std::vector<std::size_t> hand;
 
     for (std::size_t i = 0; i < hits.size(); ++i)
-        if (isHandPiece (hits[i].piece))
+        if (isHandPiece (hits[i].piece) && hits[i].articulation != "brush.sweep")
             hand.push_back (i);
 
     std::stable_sort (hand.begin(), hand.end(), [&hits] (std::size_t a, std::size_t b)
@@ -3184,7 +3401,7 @@ std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawReque
                                   : static_cast<double> (request.bars) * static_cast<double> (request.beatsPerBar);
     const double bpm = juce::jmax (20.0, request.bpm);
     const double fillBarLength = oddMeter ? juce::jmax (0.25, context.beatsPerBar()) : 0.0;
-    const auto spans = fillSpansFor (request, style, grooveBars, scale, fillBarLength);
+    const auto spans = fillSpansFor (request, style, context, grooveBars, scale, fillBarLength);
 
     // Receipt for inspect and tests. An odd meter consults no corpus table, so it can never
     // report a corpus choice or a rock profile fallback.
@@ -3346,9 +3563,9 @@ std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawReque
         if (hits[i].beat >= limitBeats - 1e-9)
             removed[i] = true;
 
+    applyPieceMask (hits, removed, request);
     applyCrashAndTomRule (hits, removed, bpm);
     applyLimbWindow (hits, removed, bpm);
-    applyPieceMask (hits, removed, request);
 
     auto notes = materialise (hits, removed, limitBeats, map, bpm);
     gLastGenerationInfo = info;
@@ -3630,6 +3847,7 @@ bool DrummerGenerator::hasDedicatedProfile (const juce::String& style)
            || id == "soul" || id == "hiphop" || id == "latin" || id == "reggae"
            || id == "country" || id == "shuffle" || id == "halftimerock" || id == "motown"
            || id == "neosoul" || id == "bossa" || id == "samba"
+           || id == "afrobeat" || id == "disco"
            || id == "house" || id == "techno" || id == "trap" || id == "boombap"
            || id == "ukgarage" || id == "drumandbass" || id == "dnb" || id == "electro"
            || id == "lofi" || id == "minimal" || id == "turkishpop";

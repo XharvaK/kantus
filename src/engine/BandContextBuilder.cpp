@@ -817,9 +817,30 @@ BandContext BandContextBuilder::build (const te::Edit& edit, double regionStartB
             const double cs = clipStartBeat (*midi);
             const double ce = clipEndBeat (*midi);
 
-            if (track == selfTrack && std::abs (ce - start) < 0.02
-                && static_cast<double> (node.getProperty ("fills", 0.0)) >= 0.45)
-                context.previousRegionEndedWithFill = true;
+            if (track == selfTrack && std::abs (ce - start) < 0.02)
+            {
+                const auto spansRaw = node.getProperty ("lastFillSpans").toString();
+                if (spansRaw.isNotEmpty())
+                {
+                    const double prevLen = juce::jmax (0.25, ce - cs);
+                    if (const auto* list = juce::JSON::parse (spansRaw).getArray())
+                    {
+                        for (const auto& entry : *list)
+                        {
+                            if (! entry.isObject())
+                                continue;
+                            const double s = static_cast<double> (entry.getProperty (juce::Identifier ("startBeats"), 0.0));
+                            const double l = static_cast<double> (entry.getProperty (juce::Identifier ("lengthBeats"), 0.0));
+                            if (s + l >= prevLen - 0.5)
+                                context.previousRegionEndedWithFill = true;
+                        }
+                    }
+                }
+                else if (static_cast<double> (node.getProperty ("fills", 0.0)) >= 0.45)
+                {
+                    context.previousRegionEndedWithFill = true;
+                }
+            }
 
             if (ce <= start || cs >= end || track == selfTrack)
                 continue;

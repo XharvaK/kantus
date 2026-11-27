@@ -608,9 +608,9 @@ Generated generateEvents(const juce::String& type, const juce::var& recipe, cons
     const auto engine = getKey(recipe, "engine", "rules").toString();
     std::vector<DrumNote> notes;
 
-    // R20 DR8 and DR9: the corpus renderer brings its own hats and snare, so a requested
-    // percussion or brush layer plays through the rules profile instead of being dropped.
-    const bool layeredRules = request.percussion != "off" || request.brushMode != "off";
+    // R20 DR9: the corpus renderer brings its own hats and snare, so a requested brush layer
+    // plays through the rules profile; percussion layers on top of either engine.
+    const bool layeredRules = request.brushMode != "off";
 
     // A-05 (R20 DR2): no auto to rules switch. Auto tries the corpus first for every style
     // the library covers, following or not, and only the explicit "rules" engine skips it.
@@ -624,6 +624,90 @@ Generated generateEvents(const juce::String& type, const juce::var& recipe, cons
             notes = DrumGrooveEngine::generate(request, context, library, options, &choice);
             out.source = "groove";
             out.choice = choice.toVar();
+
+            if (request.percussion != "off") {
+                const double barLength = juce::jmax(1.0, context.beatsPerBar());
+                const double limitBeats = context.regionLengthBeats > 0.0 ? context.regionLengthBeats
+                                                                          : static_cast<double>(bars) * barLength;
+                const auto intensityShift = static_cast<int>(std::lround((request.intensity - 0.5) * 20.0));
+                std::set<int> fillBars;
+                for (const auto& n : notes)
+                    if (n.articulation.startsWith("fill"))
+                        fillBars.insert(static_cast<int>(std::floor(juce::jmax(0.0, n.startBeats) / barLength + 1.0e-9)));
+
+                const auto isMasked = [&](DrumPiece p) {
+                    const auto bit = static_cast<unsigned int>(p);
+                    return bit < 32u && ((request.pieceMask >> bit) & 1u) == 0u;
+                };
+
+                for (int bar = 0; bar < bars; ++bar) {
+                    if (static_cast<std::size_t>(bar) < context.decisions.layOut.size()
+                        && context.decisions.layOut[static_cast<std::size_t>(bar)])
+                        continue;
+                    if (fillBars.count(bar) > 0)
+                        continue;
+
+                    const double barStart = static_cast<double>(bar) * barLength;
+                    juce::String mode = request.percussion;
+                    if (mode == "auto") {
+                        const double energy = juce::jlimit(0.0, 1.0, context.energyAt(barStart + 0.5 * barLength));
+                        mode = energy >= 0.78 ? "claps" : (energy >= 0.60 ? "tambourine" : "off");
+                    }
+
+                    if (mode == "shaker" && !isMasked(DrumPiece::shaker)) {
+                        const double cx = request.percComplexity >= 0.0 ? request.percComplexity : request.complexity;
+                        const double step = request.percComplexity < 0.0 ? 0.25 : (cx >= 0.66 ? 0.25 : (cx >= 0.33 ? 0.5 : 1.0));
+                        for (double pos = 0.0; pos < barLength - 1.0e-6; pos += step) {
+                            const double beat = barStart + pos;
+                            if (beat >= limitBeats - 0.01)
+                                break;
+                            DrumNote pn;
+                            pn.pitch = 70;
+                            pn.startBeats = beat;
+                            pn.lengthBeats = 0.1;
+                            pn.velocity = juce::jlimit(25, 118, 62 + intensityShift);
+                            pn.channel = 10;
+                            pn.articulation = "percussion.shaker";
+                            notes.push_back(pn);
+                        }
+                    } else if (mode == "tambourine" && !isMasked(DrumPiece::tambourine)) {
+                        const auto* sec = context.sectionAt(barStart);
+                        const bool chorus = sec != nullptr && sec->role == SectionRole::chorus;
+                        const double step = chorus ? 0.5 : 1.0;
+                        for (double pos = chorus ? 0.0 : 1.0; pos < barLength - 1.0e-6; pos += step) {
+                            if (!chorus && std::abs(pos - 1.0) > 1.0e-4 && std::abs(pos - (barLength - 1.0)) > 1.0e-4)
+                                continue;
+                            const double beat = barStart + pos;
+                            if (beat >= limitBeats - 0.01)
+                                break;
+                            DrumNote pn;
+                            pn.pitch = 54;
+                            pn.startBeats = beat;
+                            pn.lengthBeats = 0.12;
+                            pn.velocity = juce::jlimit(28, 122, 86 + intensityShift);
+                            pn.channel = 10;
+                            pn.articulation = "percussion.tambourine";
+                            notes.push_back(pn);
+                        }
+                    } else if (mode == "claps" && !isMasked(DrumPiece::clap)) {
+                        for (double pos : { 1.0, barLength >= 4.0 ? 3.0 : barLength - 1.0 }) {
+                            if (pos >= barLength - 1.0e-6)
+                                continue;
+                            const double beat = barStart + pos;
+                            if (beat >= limitBeats - 0.01)
+                                break;
+                            DrumNote pn;
+                            pn.pitch = 39;
+                            pn.startBeats = beat;
+                            pn.lengthBeats = 0.15;
+                            pn.velocity = juce::jlimit(32, 124, 96 + intensityShift);
+                            pn.channel = 10;
+                            pn.articulation = "percussion.clap";
+                            notes.push_back(pn);
+                        }
+                    }
+                }
+            }
         } else {
             auto why = makeObject();
             setKey(why, "served", false);
@@ -649,7 +733,7 @@ Generated generateEvents(const juce::String& type, const juce::var& recipe, cons
 
         auto reason = getKey(out.choice, "reason").toString();
         if (reason.isEmpty())
-            reason = layeredRules ? "the percussion or brush layer only plays on the rules profile"
+            reason = layeredRules ? "the brush layer only plays on the rules profile"
                                   : "the corpus cannot serve " + request.style;
         reason += dedicated ? (context.isOddMeter() && ! DrummerGenerator::hasDedicatedProfile(request.style)
                                    ? juce::String("; the odd-meter rules layer plays it")
@@ -1240,7 +1324,8 @@ void applyPatternToEvents(const juce::String& type, const juce::var& recipe,
                 continue;
 
             for (int cell = 0; cell < kPatternCellCount; ++cell) {
-                if (symbolAt(group, bar, cell) != '2')
+                const char sym = symbolAt(group, bar, cell);
+                if (sym != '2' && !(sym == '1' && drawPasses(group, bar, cell)))
                     continue;
                 if (present.count({ bar, group, cell }) > 0)
                     continue;
@@ -1253,11 +1338,12 @@ void applyPatternToEvents(const juce::String& type, const juce::var& recipe,
                 PlayerEvent event;
                 event.kind = PlayerEvent::Kind::note;
                 event.pitch = pitch;
-                event.startBeats = static_cast<double>(bar) * barLength
-                                   + static_cast<double>(cell) * barLength / kPatternCellCount;
+                event.startBeats = juce::jlimit(0.0, static_cast<double>(bars) * barLength - 0.01,
+                                                static_cast<double>(bar) * barLength
+                                                    + static_cast<double>(cell) * barLength / kPatternCellCount);
                 event.lengthBeats = group == 1 ? 0.12 : 0.25;
                 event.velocity = kPatternAccentVelocity;
-                event.articulation = "pattern.main";
+                event.articulation = sym == '2' ? "pattern.main" : "pattern.probable";
                 kept.push_back(event);
             }
         }
@@ -1391,7 +1477,7 @@ void applyKitModeRules(const juce::String& type, const juce::var& recipe,
                 continue;
         }
 
-        if (snareMode != "auto") {
+        if (snareMode != "auto" && event.articulation != "ghost" && event.velocity > 45) {
             if (snareMode == "center" && (piece == DrumPiece::snareRim || piece == DrumPiece::sideStick))
                 event.pitch = gm.noteFor(DrumPiece::snare, 38);
             else if (snareMode == "sideStick" && (piece == DrumPiece::snare || piece == DrumPiece::snareRim))
