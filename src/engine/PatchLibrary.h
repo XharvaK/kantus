@@ -63,6 +63,8 @@ struct PatchInfo {
     juce::String preferredKind, preferredRelPath;
     juce::String preferredNoneReason;
     juce::String fallbackKind, fallbackSynthPreset;
+    /** A saved instrument device. Empty xmlType means the patch has no instrument section. */
+    PatchFx instrumentFx;
     std::vector<PatchFx> midiFx, audioFx;
     std::vector<PatchSend> sends;
 };
@@ -178,6 +180,12 @@ public:
 
     //==============================================================================
     // Content layout and legacy aliases
+
+    /** Documents/Kantus/Patches/User, or the test override. */
+    static juce::File userPatchesRoot();
+
+    /** Test hook. An empty or non-existent folder clears the override. */
+    static void setUserPatchesRootForTests (const juce::File& root);
 
     /** Recursive content root: Documents/Kantus/Content, or the test override. */
     static juce::File contentRoot();

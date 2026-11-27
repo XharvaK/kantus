@@ -602,6 +602,19 @@ juce::CriticalSection& contentRootLock()
     static juce::CriticalSection lock;
     return lock;
 }
+
+/** The user patch root test override, same single-slot scheme as the content root. */
+juce::File& testUserPatchRoot()
+{
+    static juce::File root;
+    return root;
+}
+
+juce::CriticalSection& userPatchRootLock()
+{
+    static juce::CriticalSection lock;
+    return lock;
+}
 }
 
 juce::File PatchLibrary::contentRoot()
@@ -618,6 +631,25 @@ void PatchLibrary::setContentRootForTests (const juce::File& root)
 {
     const juce::ScopedLock sl (contentRootLock());
     testContentRoot() = root.isDirectory() ? root : juce::File();
+}
+
+juce::File PatchLibrary::userPatchesRoot()
+{
+    const juce::ScopedLock sl (userPatchRootLock());
+
+    if (testUserPatchRoot().isDirectory())
+        return testUserPatchRoot();
+
+    return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory)
+        .getChildFile ("Kantus")
+        .getChildFile ("Patches")
+        .getChildFile ("User");
+}
+
+void PatchLibrary::setUserPatchesRootForTests (const juce::File& root)
+{
+    const juce::ScopedLock sl (userPatchRootLock());
+    testUserPatchRoot() = root.isDirectory() ? root : juce::File();
 }
 
 const std::vector<ContentAlias>& PatchLibrary::contentAliases()

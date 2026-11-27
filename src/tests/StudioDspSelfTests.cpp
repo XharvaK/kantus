@@ -13,9 +13,11 @@
 #include "engine/AudioSession.h"
 #include "engine/BuiltInEffects.h"
 #include "engine/BuiltInPluginPresets.h"
+#include "engine/CommandService.h"
 #include "engine/DrummerGenerator.h"
 #include "engine/PatchLibrary.h"
 #include "engine/PlayerController.h"
+#include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "tests/RtAllocationProbe.h"
 #include "ui/NewTracksDialog.h"
@@ -1511,6 +1513,216 @@ void testNewMidiEffects(te::Edit& edit, const CheckFn& check)
     }
 }
 
+//==============================================================================
+// 2F-07: save a track as a user patch and load it back onto a new track.
+struct ScopedUserPatchRoot {
+    explicit ScopedUserPatchRoot(const juce::File& root)
+    {
+        PatchLibrary::setUserPatchesRootForTests(root);
+    }
+
+    ~ScopedUserPatchRoot()
+    {
+        PatchLibrary::setUserPatchesRootForTests({});
+    }
+
+    ScopedUserPatchRoot(const ScopedUserPatchRoot&) = delete;
+    ScopedUserPatchRoot& operator=(const ScopedUserPatchRoot&) = delete;
+};
+
+std::vector<juce::String> savedChainTypes(te::AudioTrack& track)
+{
+    std::vector<juce::String> types;
+
+    for (auto* plugin : track.pluginList) {
+        if (plugin == nullptr)
+            continue;
+
+        const auto type = plugin->getPluginType();
+
+        if (type == KantusArpeggiatorPlugin::xmlTypeName
+            || type == StarterInstrumentPlugin::xmlTypeName
+            || type == StudioFilterPlugin::xmlTypeName
+            || type == StudioDrivePlugin::xmlTypeName)
+            types.push_back(type);
+    }
+
+    return types;
+}
+
+void testSaveAsPatch(AudioSession& session, const CheckFn& check)
+{
+    const auto tempRoot = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                              .getChildFile("KantusSavePatchSelfTest_"
+                                            + juce::String(juce::Time::currentTimeMillis()));
+    tempRoot.createDirectory();
+    ScopedUserPatchRoot rootGuard(tempRoot);
+
+    auto& edit = session.getEdit();
+    auto& ctrl = session.getProjectController();
+    auto& host = session.getPluginHostManager();
+
+    auto* source = ctrl.addMidiTrack("SavePatch Source");
+    te::Plugin::Ptr arp, instrument, filter, drive;
+
+    if (source != nullptr) {
+        arp = host.insertBuiltInOnTrack(*source, KantusArpeggiatorPlugin::xmlTypeName);
+        instrument = host.insertBuiltInOnTrack(*source, StarterInstrumentPlugin::xmlTypeName);
+        filter = host.insertBuiltInOnTrack(*source, StudioFilterPlugin::xmlTypeName);
+        drive = host.insertBuiltInOnTrack(*source, StudioDrivePlugin::xmlTypeName);
+    }
+
+    if (arp != nullptr) {
+        setParameter(*arp, "mode", 1.0f);
+        setParameter(*arp, "rate", 3.0f);
+    }
+
+    if (auto* starter = dynamic_cast<StarterInstrumentPlugin*>(instrument.get()))
+        starter->setPreset(2);
+
+    if (filter != nullptr) {
+        setParameter(*filter, "cutoffHz", 900.0f);
+        setParameter(*filter, "resonance", 42.0f);
+    }
+
+    if (drive != nullptr) {
+        setParameter(*drive, "drive", 60.0f);
+        setParameter(*drive, "mode", 2.0f);
+    }
+
+    const auto originalTypes = source != nullptr ? savedChainTypes(*source)
+                                                 : std::vector<juce::String>{};
+
+    CommandService service(session);
+
+    auto makeSaveArgs = [&](const char* name) {
+        juce::DynamicObject::Ptr args(new juce::DynamicObject());
+        args->setProperty("trackId", source != nullptr ? source->itemID.toString() : juce::String());
+        args->setProperty("name", name);
+        args->setProperty("category", "Keys");
+        juce::Array<juce::var> tags;
+        tags.add("roundtrip");
+        tags.add("test");
+        args->setProperty("tags", juce::var(tags));
+        return juce::var(args.get());
+    };
+
+    const auto saveResult = service.execute("kantus.library.savePatch",
+                                            makeSaveArgs("Round Trip Keys"), "2f07-save");
+    juce::String patchId;
+    juce::String savedPath;
+
+    if (auto* readback = saveResult.readback.getDynamicObject()) {
+        patchId = readback->getProperty("patchId").toString();
+        savedPath = readback->getProperty("path").toString();
+    }
+
+    PatchLibrary library;
+    library.reload();
+    const auto* patch = patchId.isNotEmpty() ? library.findPatch(patchId) : nullptr;
+    const bool listedUnderUser = patch != nullptr
+                                 && patch->category == "User"
+                                 && patch->subcategory == "Keys"
+                                 && patch->tags.contains("roundtrip")
+                                 && juce::File(savedPath).isAChildOf(tempRoot);
+
+    bool roundTripped = false;
+    juce::String roundTripDetail;
+
+    if (patch != nullptr) {
+        auto* target = ctrl.addMidiTrack("SavePatch Target");
+        juce::String error;
+        const bool loaded = target != nullptr && library.loadPatchInto(edit, *target, *patch, &error);
+        const auto loadedTypes = target != nullptr ? savedChainTypes(*target)
+                                                   : std::vector<juce::String>{};
+
+        auto* loadedArp = target != nullptr
+                              ? target->pluginList.findFirstPluginOfType<KantusArpeggiatorPlugin>()
+                              : nullptr;
+        auto* loadedStarter = target != nullptr
+                                  ? target->pluginList.findFirstPluginOfType<StarterInstrumentPlugin>()
+                                  : nullptr;
+        auto* loadedFilter = target != nullptr
+                                 ? target->pluginList.findFirstPluginOfType<StudioFilterPlugin>()
+                                 : nullptr;
+        auto* loadedDrive = target != nullptr
+                                ? target->pluginList.findFirstPluginOfType<StudioDrivePlugin>()
+                                : nullptr;
+
+        const bool paramsMatch = loadedArp != nullptr && loadedStarter != nullptr
+                                 && loadedFilter != nullptr && loadedDrive != nullptr
+                                 && loadedArp->getAutomatableParameterByID("mode")->getCurrentValue() == 1.0f
+                                 && loadedArp->getAutomatableParameterByID("rate")->getCurrentValue() == 3.0f
+                                 && loadedStarter->getPreset() == 2
+                                 && std::abs(loadedFilter->getAutomatableParameterByID("cutoffHz")->getCurrentValue() - 900.0f) < 0.01f
+                                 && std::abs(loadedFilter->getAutomatableParameterByID("resonance")->getCurrentValue() - 42.0f) < 0.01f
+                                 && std::abs(loadedDrive->getAutomatableParameterByID("drive")->getCurrentValue() - 60.0f) < 0.01f
+                                 && loadedDrive->getAutomatableParameterByID("mode")->getCurrentValue() == 2.0f;
+
+        roundTripped = loaded && originalTypes.size() == 4 && loadedTypes == originalTypes && paramsMatch;
+
+        if (! roundTripped)
+            roundTripDetail = " loaded=" + juce::String(static_cast<int>(loaded))
+                              + " original=" + juce::String(static_cast<int>(originalTypes.size()))
+                              + " loadedTypes=" + juce::String(static_cast<int>(loadedTypes.size()));
+    }
+
+    check("StudioDsp_SavePatchRoundTripsInstrumentAndFx"
+              " ok=" + juce::String(static_cast<int>(roundTripped))
+              + " listed=" + juce::String(static_cast<int>(listedUnderUser))
+              + " patch=" + patchId + roundTripDetail,
+          saveResult.status == "applied_verified" && listedUnderUser && roundTripped);
+
+    // Save Channel Strip: no instrument section, and loading keeps the target instrument.
+    const auto stripResult = service.execute("kantus.library.saveChannelStrip",
+                                             makeSaveArgs("Round Trip Strip"), "2f07-strip");
+    juce::String stripId;
+
+    if (auto* readback = stripResult.readback.getDynamicObject())
+        stripId = readback->getProperty("patchId").toString();
+
+    library.reload();
+    const auto* stripPatch = stripId.isNotEmpty() ? library.findPatch(stripId) : nullptr;
+    bool stripOk = false;
+
+    if (stripPatch != nullptr) {
+        auto* target = ctrl.addMidiTrack("Strip Target");
+        auto keptInstrument = target != nullptr
+                                  ? host.insertBuiltInOnTrack(*target, StarterInstrumentPlugin::xmlTypeName)
+                                  : te::Plugin::Ptr{};
+
+        if (auto* starter = dynamic_cast<StarterInstrumentPlugin*>(keptInstrument.get()))
+            starter->setPreset(3);
+
+        juce::String error;
+        const bool loaded = target != nullptr && library.loadPatchInto(edit, *target, *stripPatch, &error);
+        auto* surviving = target != nullptr
+                              ? target->pluginList.findFirstPluginOfType<StarterInstrumentPlugin>()
+                              : nullptr;
+        auto* stripFilter = target != nullptr
+                                ? target->pluginList.findFirstPluginOfType<StudioFilterPlugin>()
+                                : nullptr;
+        auto* stripDrive = target != nullptr
+                               ? target->pluginList.findFirstPluginOfType<StudioDrivePlugin>()
+                               : nullptr;
+        int synthCount = 0;
+
+        if (target != nullptr)
+            for (auto* plugin : target->pluginList)
+                if (plugin != nullptr && plugin->isSynth())
+                    ++synthCount;
+
+        stripOk = loaded && stripPatch->instrumentFx.xmlType.isEmpty()
+                  && surviving != nullptr && surviving->getPreset() == 3 && synthCount == 1
+                  && stripFilter != nullptr && stripDrive != nullptr;
+    }
+
+    check("StudioDsp_SaveChannelStripKeepsTheTrackInstrument",
+          stripResult.status == "applied_verified" && stripPatch != nullptr && stripOk);
+
+    tempRoot.deleteRecursively();
+}
+
 void testEffectAllocatesNothing(te::Edit& edit, const char* xmlTypeName, const juce::String& label,
                                 const CheckFn& check)
 {
@@ -1730,6 +1942,9 @@ void runStudioDspSelfTests(AudioSession& session, const CheckFn& check)
 
     // 2F-05: the five added MIDI effects.
     testNewMidiEffects(edit, check);
+
+    // 2F-07: save a track as a user patch and load it back.
+    testSaveAsPatch(session, check);
 
     // 2F-01: tempo sync follows the edit tempo.
     testTempoFollowsEdit(session.getEngine(), check);
