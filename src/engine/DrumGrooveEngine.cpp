@@ -145,6 +145,12 @@ constexpr StyleFamilies kStyleFamilies[] =
     { "ballad",      { "rock", "soul", "pop", "blues" } },
     { "country",     { "country", "rock", nullptr, nullptr } },
     { "disco",       { "dance", "funk", nullptr, nullptr } },
+    { "shuffle",     { "blues", "neworleans", "rock", nullptr } },
+    { "halftimerock", { "rock", "pop", nullptr, nullptr } },
+    { "motown",      { "soul", "funk", "pop", nullptr } },
+    { "neosoul",     { "soul", "hiphop", "funk", "gospel" } },
+    { "bossa",       { "latin", "afrocuban", nullptr, nullptr } },
+    { "samba",       { "latin", "afrocuban", nullptr, nullptr } },
 };
 
 std::vector<juce::String> familyNamesFor (const juce::String& style)
@@ -2291,8 +2297,10 @@ std::vector<DrumNote> DrumGrooveEngine::generate (const DrummerRequest& request,
     Renderer renderer (request, context, library);
     renderer.seed = seed;
     renderer.bars = juce::jmax (1, request.bars);
-    renderer.spanBars = request.halfTime ? 4 : (request.doubleTime ? 1 : 2);
-    renderer.timeScale = request.halfTime ? 2.0 : (request.doubleTime ? 0.5 : 1.0);
+    // R20 Sec 10: the half time rock style renders the corpus take at half speed.
+    const bool styleHalfTime = lowerTrimmed (request.style) == "halftimerock";
+    renderer.spanBars = (request.halfTime || styleHalfTime) ? 4 : (request.doubleTime ? 1 : 2);
+    renderer.timeScale = (request.halfTime || styleHalfTime) ? 2.0 : (request.doubleTime ? 0.5 : 1.0);
     renderer.realBpm = juce::jmax (20.0, context.pocket.bpm);
     renderer.humanScale = juce::jlimit (0.0, 1.6, request.humanize / 0.5);
     renderer.feelMs = context.feelOffsetMs();

@@ -445,6 +445,151 @@ StyleProfile makeCountry()
     return s;
 }
 
+StyleProfile makeShuffle()
+{
+    // Shuffle: even written eighths, the band swing bends them into the triplet lilt.
+    StyleProfile s;
+    s.id = "shuffle";
+    s.kick = { 0.0, 2.0 };
+    s.kickVariation = { 0.0, 1.5, 2.5 };
+    s.snare = { 1.0, 3.0 };
+    s.ghostSlots = eAndASlots();
+    s.hatAccents = { 0.5, 1.5, 2.5, 3.5 };
+    s.allowSixteenthHats = false;
+    s.tripletFills = true;
+    s.kickVelocity = 102;
+    s.snareVelocity = 98;
+    s.hatAccentVelocity = 84;
+    s.hatNormalVelocity = 64;
+    s.accentGap = 68.0;
+    s.ghostBase = 0.34;
+    s.compChance = 0.25;
+    s.openHatChance = 0.15;
+    s.velocityCorrelation = 0.6;
+    return s;
+}
+
+StyleProfile makeHalfTimeRock()
+{
+    // Half time rock: the backbeat lands on beat 3 and the hats hold the eighths.
+    StyleProfile s;
+    s.id = "halftimerock";
+    s.kick = { 0.0, 2.5 };
+    s.kickVariation = { 0.0, 3.0 };
+    s.snare = { 2.0 };
+    s.ghostSlots = eAndASlots();
+    s.hatAccents = { 0.0, 2.0 };
+    s.allowSixteenthHats = false;
+    s.kickVelocity = 112;
+    s.snareVelocity = 106;
+    s.hatAccentVelocity = 86;
+    s.hatNormalVelocity = 66;
+    s.accentGap = 72.0;
+    s.ghostBase = 0.25;
+    s.openHatChance = 0.20;
+    s.velocityCorrelation = 0.5;
+    return s;
+}
+
+StyleProfile makeMotown()
+{
+    // Motown: a pushing four, the kick on the and of 1 and the and of 2.
+    StyleProfile s;
+    s.id = "motown";
+    s.kick = { 0.0, 1.5, 2.5 };
+    s.kickVariation = { 0.0, 2.0, 3.5 };
+    s.snare = { 1.0, 3.0 };
+    s.snareComp = { 2.25 };
+    s.ghostSlots = offBeatSixteenths();
+    s.hatAccents = { 0.0, 1.5, 2.0, 3.5 };
+    s.hatSubdivision = 2;
+    s.allowSixteenthHats = false;
+    s.kickVelocity = 106;
+    s.snareVelocity = 102;
+    s.hatAccentVelocity = 86;
+    s.hatNormalVelocity = 66;
+    s.accentGap = 66.0;
+    s.ghostBase = 0.36;
+    s.compChance = 0.4;
+    s.openHatChance = 0.30;
+    s.velocityCorrelation = 0.55;
+    return s;
+}
+
+StyleProfile makeNeoSoul()
+{
+    // Neo soul: 16th hats, a broken kick and a comp on the and of 2.
+    StyleProfile s;
+    s.id = "neosoul";
+    s.kick = { 0.0, 1.5, 2.5, 3.25 };
+    s.kickVariation = { 0.0, 2.0, 3.5 };
+    s.snare = { 1.0, 3.0 };
+    s.snareComp = { 2.5 };
+    s.ghostSlots = offBeatSixteenths();
+    s.hatAccents = { 0.0, 2.0 };
+    s.hatSubdivision = 4;
+    s.weightedGhosts = true;
+    s.kickVelocity = 100;
+    s.snareVelocity = 96;
+    s.hatAccentVelocity = 78;
+    s.hatNormalVelocity = 58;
+    s.accentGap = 64.0;
+    s.ghostBase = 0.50;
+    s.compChance = 0.35;
+    s.openHatChance = 0.25;
+    s.velocityCorrelation = 0.5;
+    return s;
+}
+
+StyleProfile makeBossa()
+{
+    // Bossa: the surdo on the beat and the and of 2, a clave comp, soft 8th hats.
+    StyleProfile s;
+    s.id = "bossa";
+    s.kick = { 0.0, 2.5 };
+    s.kickVariation = { 0.0, 2.0 };
+    s.snare = { 1.0, 3.0 };
+    s.snareComp = { 1.5, 3.0 };
+    s.ghostSlots = { 1.25, 2.25, 3.25 };
+    s.hatAccents = { 0.5, 1.5, 2.5, 3.5 };
+    s.allowSixteenthHats = false;
+    s.kickVelocity = 96;
+    s.snareVelocity = 90;
+    s.hatAccentVelocity = 76;
+    s.hatNormalVelocity = 58;
+    s.accentGap = 60.0;
+    s.ghostBase = 0.30;
+    s.compChance = 0.6;
+    s.openHatChance = 0.10;
+    s.velocityCorrelation = 0.45;
+    return s;
+}
+
+StyleProfile makeSamba()
+{
+    // Samba: a 16th hat feel, the surdo answers and the agogo comps.
+    StyleProfile s;
+    s.id = "samba";
+    s.kick = { 0.0, 1.5, 2.5 };
+    s.kickVariation = { 0.0, 2.0, 3.5 };
+    s.snare = { 1.0, 3.0 };
+    s.snareComp = { 1.5, 2.5 };
+    s.ghostSlots = offBeatSixteenths();
+    s.hatAccents = { 0.0, 1.0, 2.0, 3.0 };
+    s.hatSubdivision = 4;
+    s.weightedGhosts = true;
+    s.kickVelocity = 104;
+    s.snareVelocity = 96;
+    s.hatAccentVelocity = 82;
+    s.hatNormalVelocity = 60;
+    s.accentGap = 62.0;
+    s.ghostBase = 0.45;
+    s.compChance = 0.5;
+    s.openHatChance = 0.15;
+    s.velocityCorrelation = 0.45;
+    return s;
+}
+
 StyleProfile styleProfileFor (const juce::String& styleName)
 {
     const auto id = styleName.trim().toLowerCase();
@@ -462,6 +607,12 @@ StyleProfile styleProfileFor (const juce::String& styleName)
     if (id == "latin")      return makeLatin();
     if (id == "reggae")     return makeReggae();
     if (id == "country")    return makeCountry();
+    if (id == "shuffle")    return makeShuffle();
+    if (id == "halftimerock") return makeHalfTimeRock();
+    if (id == "motown")     return makeMotown();
+    if (id == "neosoul")    return makeNeoSoul();
+    if (id == "bossa")      return makeBossa();
+    if (id == "samba")      return makeSamba();
     if (id == "rock")       return makeRock();
 
     auto fallback = makeRock();
@@ -2377,7 +2528,8 @@ bool DrummerGenerator::hasDedicatedProfile (const juce::String& style)
     return id == "rock" || id == "pop" || id == "funk" || id == "jazz" || id == "ballad"
            || id == "punk" || id == "electronic" || id == "gospel" || id == "blues"
            || id == "soul" || id == "hiphop" || id == "latin" || id == "reggae"
-           || id == "country";
+           || id == "country" || id == "shuffle" || id == "halftimerock" || id == "motown"
+           || id == "neosoul" || id == "bossa" || id == "samba";
 }
 
 juce::var DrummerGenerator::presetToVar (const DrummerRequest& rawRequest)

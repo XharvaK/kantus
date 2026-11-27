@@ -45,7 +45,8 @@ const juce::StringArray kKeptOnStyleChange { "bars", "seed", "followChords", "fo
 
 const juce::StringArray kDrummerStyles { "rock", "pop", "funk", "jazz", "ballad", "punk", "electronic",
                                          "soul", "hiphop", "latin", "reggae", "afrobeat", "disco",
-                                         "country", "gospel", "blues" };
+                                         "country", "gospel", "blues", "shuffle", "halftimerock",
+                                         "motown", "neosoul", "bossa", "samba" };
 
 juce::ValueTree findPlayerNode(const te::MidiClip& clip)
 {
@@ -805,6 +806,10 @@ juce::var PlayerController::getRecipe(const te::MidiClip& clip)
 
 double PlayerController::defaultSwingFor(const juce::String& type, const juce::String& style, double bpm)
 {
+    // R20 Sec 10: a shuffle reads as a lilt even before the user touches the Swing knob.
+    if (type == "drummer" && style.equalsIgnoreCase("shuffle"))
+        return 0.62;   // UNVERIFIED: the swing a shuffle ships with at a medium tempo
+
     const bool jazz = (type == "drummer" && style == "jazz") || (type == "bass" && style == "uprightJazz")
                       || (type == "keys" && style == "jazzComp");
     if (!jazz)
@@ -1089,7 +1094,11 @@ juce::var PlayerController::describeStyles(const juce::String& rawType)
             setKey(entry, "description", KeysGenerator::styleDescription(id));
             setKey(entry, "gmProgram", KeysGenerator::gmProgramForStyle(id));
         } else {
-            setKey(entry, "name", id.substring(0, 1).toUpperCase() + id.substring(1));
+            const bool halfTime = id == "halftimerock";
+            const bool neoSoul = id == "neosoul";
+            setKey(entry, "name", halfTime ? juce::String("Half Time Rock")
+                                    : neoSoul ? juce::String("Neo Soul")
+                                              : id.substring(0, 1).toUpperCase() + id.substring(1));
             setKey(entry, "grooveFamilies", DrumGrooveEngine::familiesForStyle(id));
         }
         styles.add(entry);
