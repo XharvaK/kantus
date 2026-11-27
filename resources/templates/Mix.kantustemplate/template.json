@@ -1,0 +1,49 @@
+{
+  "formatVersion": 1,
+  "id": "mix",
+  "name": "Mix",
+  "description": "Eight-track mix session with drum, guitar, keys, vocal and effect tracks.",
+  "bpm": 124.0,
+  "tracks": [
+    {
+      "name": "Kick",
+      "kind": "audio",
+      "plugins": [ "kantusChannelEq", "kantusChannelDynamics" ]
+    },
+    {
+      "name": "Snare",
+      "kind": "audio",
+      "plugins": [ "kantusChannelEq", "kantusChannelDynamics" ]
+    },
+    {
+      "name": "Bass",
+      "kind": "audio",
+      "plugins": [ "kantusChannelEq", "kantusStudioDrive" ]
+    },
+    {
+      "name": "Guitars",
+      "kind": "audio",
+      "plugins": [ "kantusChannelEq" ]
+    },
+    {
+      "name": "Keys",
+      "kind": "audio",
+      "plugins": [ "kantusChannelEq", "kantusModulation" ]
+    },
+    {
+      "name": "Lead Vocal",
+      "kind": "audio",
+      "plugins": [ "kantusChannelEq", "kantusChannelDynamics", "kantusUtilityTuner" ]
+    },
+    {
+      "name": "Backing Vocals",
+      "kind": "audio",
+      "plugins": [ "kantusChannelEq", "kantusChannelDynamics" ]
+    },
+    {
+      "name": "FX Return",
+      "kind": "audio",
+      "plugins": [ "kantusChannelEq", "kantusStudioReverb", "kantusTapeDelay" ]
+    }
+  ]
+}

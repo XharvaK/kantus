@@ -1,0 +1,41 @@
+{
+  "formatVersion": 1,
+  "id": "band",
+  "name": "Band",
+  "description": "Five-piece band session with drums, bass, guitar, keys and two vocal tracks.",
+  "bpm": 110.0,
+  "tracks": [
+    {
+      "name": "Drums",
+      "kind": "audio",
+      "plugins": [ "kantusChannelEq", "kantusChannelDynamics" ]
+    },
+    {
+      "name": "Bass",
+      "kind": "midi",
+      "preset": 4,
+      "plugins": [ "kantusStarterInstrument", "kantusChannelEq" ]
+    },
+    {
+      "name": "Electric Guitar",
+      "kind": "audio",
+      "plugins": [ "kantusChannelEq", "kantusStudioDrive" ]
+    },
+    {
+      "name": "Keys",
+      "kind": "midi",
+      "preset": 6,
+      "plugins": [ "kantusStarterInstrument", "kantusChannelEq" ]
+    },
+    {
+      "name": "Lead Vocal",
+      "kind": "audio",
+      "plugins": [ "kantusChannelEq", "kantusChannelDynamics", "kantusUtilityTuner" ]
+    },
+    {
+      "name": "Backing Vocal",
+      "kind": "audio",
+      "plugins": [ "kantusChannelEq", "kantusChannelDynamics" ]
+    }
+  ]
+}

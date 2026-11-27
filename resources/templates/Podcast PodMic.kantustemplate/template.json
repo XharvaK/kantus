@@ -1,0 +1,24 @@
+{
+  "formatVersion": 1,
+  "id": "podcast-podmic",
+  "name": "Podcast PodMic",
+  "description": "Two-host podcast session with a music bed, tuned and compressed PodMic voices.",
+  "bpm": 100.0,
+  "tracks": [
+    {
+      "name": "Host",
+      "kind": "audio",
+      "plugins": [ "kantusChannelEq", "kantusChannelDynamics", "kantusUtilityTuner" ]
+    },
+    {
+      "name": "Guest",
+      "kind": "audio",
+      "plugins": [ "kantusChannelEq", "kantusChannelDynamics" ]
+    },
+    {
+      "name": "Music Bed",
+      "kind": "audio",
+      "plugins": [ "kantusChannelEq", "kantusStudioFilter" ]
+    }
+  ]
+}

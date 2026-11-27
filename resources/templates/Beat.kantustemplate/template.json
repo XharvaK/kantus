@@ -1,0 +1,32 @@
+{
+  "formatVersion": 1,
+  "id": "beat",
+  "name": "Beat",
+  "description": "Beat production session with drums, bass, keys and a vocal chop bus.",
+  "bpm": 120.0,
+  "tracks": [
+    {
+      "name": "Drums",
+      "kind": "midi",
+      "preset": 3,
+      "plugins": [ "kantusStarterInstrument" ]
+    },
+    {
+      "name": "Bass",
+      "kind": "midi",
+      "preset": 10,
+      "plugins": [ "kantusStarterInstrument" ]
+    },
+    {
+      "name": "Keys",
+      "kind": "midi",
+      "preset": 2,
+      "plugins": [ "kantusStarterInstrument" ]
+    },
+    {
+      "name": "Vocal Chop",
+      "kind": "audio",
+      "plugins": [ "kantusChannelEq", "kantusTapeDelay" ]
+    }
+  ]
+}

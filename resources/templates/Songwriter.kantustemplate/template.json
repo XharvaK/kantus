@@ -1,0 +1,29 @@
+{
+  "formatVersion": 1,
+  "id": "songwriter",
+  "name": "Songwriter",
+  "description": "Four-track writing session with a vocal chain, guitars, bass and drums.",
+  "bpm": 96.0,
+  "tracks": [
+    {
+      "name": "Vocal",
+      "kind": "audio",
+      "plugins": [ "kantusChannelEq", "kantusChannelDynamics", "kantusUtilityTuner" ]
+    },
+    {
+      "name": "Acoustic Guitar",
+      "kind": "audio",
+      "plugins": [ "kantusChannelEq" ]
+    },
+    {
+      "name": "Bass",
+      "kind": "audio",
+      "plugins": [ "kantusChannelEq", "kantusStudioDrive" ]
+    },
+    {
+      "name": "Drums",
+      "kind": "audio",
+      "plugins": [ "kantusChannelEq", "kantusChannelDynamics" ]
+    }
+  ]
+}
