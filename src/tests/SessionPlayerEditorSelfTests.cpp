@@ -1097,6 +1097,79 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
         check("PlayerEditor_WhyLineVisibleAndUpdates (" + detail + ")", ok);
     }
 
+    // U-09 (R20 E9): the Main tab follow display names the followed track, shows the lock
+    // strength and the measured alignment, and says "not following" when the follow is off.
+    {
+        auto* drumTrack = projects.addMidiTrack("Editor Follow Status Drummer");
+        te::MidiClip* drumClip = nullptr;
+
+        if (drumTrack != nullptr) {
+            auto params = juce::var(new juce::DynamicObject());
+            params.getDynamicObject()->setProperty(juce::Identifier("style"), juce::String("rock"));
+            params.getDynamicObject()->setProperty(juce::Identifier("seed"), 74);
+            params.getDynamicObject()->setProperty(juce::Identifier("engine"), juce::String("rules"));
+            params.getDynamicObject()->setProperty(juce::Identifier("followTrackId"), juce::String());
+
+            PlayerController::InsertOptions options;
+            options.type = "drummer";
+            options.startBeat = 0.0;
+            options.bars = 2;
+            options.params = params;
+            options.name = "Follow status drummer";
+            options.label = "Insert Follow status drummer";
+            drumClip = PlayerController::insertRegion(*drumTrack, options);
+        }
+
+        auto* bassTrack = projects.addMidiTrack("Editor Follow Status Bass");
+        te::MidiClip* bassClip = nullptr;
+
+        if (bassTrack != nullptr) {
+            auto params = juce::var(new juce::DynamicObject());
+            params.getDynamicObject()->setProperty(juce::Identifier("seed"), 74);
+            params.getDynamicObject()->setProperty(juce::Identifier("followTrackId"),
+                                                   drumTrack != nullptr ? drumTrack->itemID.toString()
+                                                                        : juce::String());
+
+            PlayerController::InsertOptions options;
+            options.type = "bass";
+            options.startBeat = 0.0;
+            options.bars = 2;
+            options.params = params;
+            options.name = "Follow status bass";
+            options.label = "Insert Follow status bass";
+            bassClip = PlayerController::insertRegion(*bassTrack, options);
+        }
+
+        bool ok = false;
+        juce::String detail = "no clips";
+
+        if (drumClip != nullptr && bassClip != nullptr) {
+            SessionPlayerEditorView view(session, *bassClip, laf);
+            view.setSize(1024, 680);
+
+            auto* label = dynamic_cast<juce::Label*>(findComponentById(view, "followStatus"));
+            const juce::String text = label != nullptr ? label->getText() : juce::String();
+            const bool named = text.contains(drumTrack->getName());
+            const bool percent = text.containsChar('%');
+            const bool visible = label != nullptr && label->isVisible()
+                                 && view.getViewTabForTest() == 0;
+
+            const bool cleared = view.setControlForTest("followTrackId", juce::var(""));
+            pumpMessages(250);
+            const juce::String clearedText = label != nullptr ? label->getText() : juce::String();
+            const bool notFollowing = cleared && clearedText.containsIgnoreCase("not following");
+
+            ok = named && percent && visible && notFollowing;
+            detail = "named " + juce::String(named ? 1 : 0)
+                     + " percent " + juce::String(percent ? 1 : 0)
+                     + " visible " + juce::String(visible ? 1 : 0)
+                     + " cleared " + juce::String(notFollowing ? 1 : 0)
+                     + " text '" + text + "' cleared '" + clearedText + "'";
+        }
+
+        check("PlayerEditor_FollowStatusDisplay (" + detail + ")", ok);
+    }
+
     // Leave the shared session as this suite found it.
     {
         std::vector<te::Track*> audioTracks, folders;
