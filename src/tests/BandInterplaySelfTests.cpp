@@ -1,10 +1,14 @@
 #include "tests/BandInterplaySelfTests.h"
 
+#include "engine/BandContextBuilder.h"
+#include "engine/MarkerController.h"
+#include "engine/PlayerController.h"
 #include "engine/PlayerLfo.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <memory>
 #include <vector>
 
 namespace kantus::tests {
@@ -62,6 +66,55 @@ bool onTheOneThirtySecondGrid(const std::vector<PlayerEvent>& events)
         if (std::abs(steps - std::round(steps)) > 1.0e-9)
             return false;
     }
+
+    return true;
+}
+
+/** The self-test suite runs without opening an audio device. */
+class BandInterplayHeadlessBehaviour final : public te::EngineBehaviour
+{
+public:
+    bool autoInitialiseDeviceManager() override { return false; }
+};
+
+/** Borrows the running application engine, or builds a headless one for a single Edit. */
+class BandInterplayEditFixture
+{
+public:
+    BandInterplayEditFixture()
+    {
+        auto engines = te::Engine::getEngines();
+
+        if (!engines.isEmpty()) {
+            edit = te::Edit::createSingleTrackEdit(*engines.getFirst());
+        } else {
+            engine = std::make_unique<te::Engine>(juce::String("KantusBandInterplaySelfTest"), nullptr,
+                                                  std::make_unique<BandInterplayHeadlessBehaviour>());
+            edit = te::Edit::createSingleTrackEdit(*engine);
+        }
+    }
+
+    BandInterplayEditFixture(const BandInterplayEditFixture&) = delete;
+    BandInterplayEditFixture& operator=(const BandInterplayEditFixture&) = delete;
+
+    te::Edit& get() { return *edit; }
+
+private:
+    std::unique_ptr<te::Engine> engine;
+    std::unique_ptr<te::Edit> edit;
+};
+
+bool sameDecisions(const BandDecisions& a, const BandDecisions& b)
+{
+    if (a.pushIntoSection != b.pushIntoSection || a.fillOwner != b.fillOwner
+        || a.layOut != b.layOut || a.accentMap != b.accentMap
+        || a.drumBarVelocity != b.drumBarVelocity || a.fillSpans.size() != b.fillSpans.size())
+        return false;
+
+    for (std::size_t i = 0; i < a.fillSpans.size(); ++i)
+        if (std::abs(a.fillSpans[i].startBeat - b.fillSpans[i].startBeat) > 1.0e-9
+            || std::abs(a.fillSpans[i].endBeat - b.fillSpans[i].endBeat) > 1.0e-9)
+            return false;
 
     return true;
 }
@@ -156,6 +209,64 @@ void runBandInterplaySelfTests(const CheckFn& check)
 
     check("2M-03 PlayerLfo thins points whose change is under 1",
           flat.size() == 1 && flat.front().value == 64 && flat.front().startBeats == 0.0);
+
+    // A3-01 (R20 S4, I2): the decisions are populated once per band build from the band
+    // seed and the section map, and the followed drummer's fills arrive as fillSpans.
+    {
+        BandInterplayEditFixture fixture;
+        auto& edit = fixture.get();
+        edit.getUndoManager().clearUndoHistory();
+
+        auto brain = BandContextBuilder::bandBrain(edit, true, nullptr);
+        brain.setProperty(juce::Identifier("bandSeed"), static_cast<juce::int64>(20261127), nullptr);
+
+        MarkerController::add(edit, "Intro", 0.0, 8.0);
+        MarkerController::add(edit, "Verse", 8.0, 16.0);
+        MarkerController::add(edit, "Chorus", 24.0, 8.0);
+
+        auto* track = te::getAudioTracks(edit).getFirst();
+        te::MidiClip* drummerClip = nullptr;
+
+        if (track != nullptr) {
+            PlayerController::Settings settings;
+            settings.request.style = "rock";
+            settings.request.seed = 31;
+            settings.request.fills = 0.9;
+            settings.request.humanize = 0.2;
+            settings.drumMap = "gm";
+            drummerClip = PlayerController::insertDrummerRegion(*track, 0.0, 8, settings);
+        }
+
+        BandContextBuilder::Options options;
+        options.playerType = "bass";
+        options.followChords = false;
+        options.followTrackId = track != nullptr ? track->itemID : te::EditItemID();
+        options.self = nullptr;
+
+        const auto first = BandContextBuilder::build(edit, 0.0, 32.0, options);
+        const auto second = BandContextBuilder::build(edit, 0.0, 32.0, options);
+
+        bool fillsOwned = !first.decisions.fillSpans.empty();
+
+        for (const auto& span : first.decisions.fillSpans) {
+            const int firstBar = juce::jmax(0, static_cast<int>(std::floor(span.startBeat / 4.0)));
+            const int lastBar = juce::jmin(7, static_cast<int>(std::floor((span.endBeat - 1.0e-6) / 4.0)));
+
+            for (int bar = firstBar; bar <= lastBar; ++bar)
+                fillsOwned = fillsOwned
+                             && bar < static_cast<int>(first.decisions.fillOwner.size())
+                             && first.decisions.fillOwner[static_cast<std::size_t>(bar)] == FillOwner::drums;
+        }
+
+        check("A3-01 BandDecisionsRepeatForTheSameSongAndCarryTheDrummerFills",
+              drummerClip != nullptr && sameDecisions(first.decisions, second.decisions)
+                  && first.decisions.fillSpans.size() > 0 && fillsOwned
+                  && static_cast<int>(first.decisions.fillOwner.size()) == 8
+                  && first.decisions.pushIntoSection.size() == first.sections.size()
+                  && first.sections.size() == 3
+                  && static_cast<int>(first.decisions.layOut.size()) == 8
+                  && first.decisions.layOut[0]);
+    }
 }
 
 } // namespace kantus::tests
