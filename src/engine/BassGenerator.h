@@ -75,6 +75,30 @@ struct BassRequest
         the context value wins and this is ignored. */
     double swing = 0.0;
 
+    /** R20 BA9 sequenced style: note length as a fraction of its step, 0.1 to 0.95. */
+    double gate = 0.55;
+
+    /** R20 BA9 808 style: chance an empty eighth right after a note repeats it, 0 to 1. */
+    double repeats = 0.0;
+
+    /** R20 BA9 808 style: chance the last beat of a four bar phrase becomes triplets, 0 to 1. */
+    double triplets = 0.0;
+
+    /** R20 BA9 pump style: ducking depth A of e(phi) = 1 - A (1 - phi)^s, 0 to 1. */
+    double pumpAmount = 0.6;
+
+    /** R20 BA9 pump style: curve s of e(phi) = 1 - A (1 - phi)^s, 0.25 to 8. */
+    double pumpShape = 2.0;
+
+    /** R20 BA9 optional CC LFO, shared with the synth keys. Off by default. */
+    bool lfoEnabled = false;
+    juce::String lfoShape = "sine";    // sine, triangle, saw, square, random
+    juce::String lfoSync = "beats";    // region, chord, beats, free, random
+    int lfoController = 74;
+    int lfoCentre = 64;
+    int lfoDepth = 40;                 // peak deviation in controller units
+    double lfoRate = 1.0;
+
     double humanize = 0.5;        // 0..1, 0.5 is a good player
     juce::uint32 seed = 1;
     bool emitKeyswitches = false; // only for keyswitched bass instruments (MIDI 12..21)
@@ -151,6 +175,10 @@ public:
 
     /** R20 BA4: how many curated cells a style carries in one complexity tier (0 to 2). */
     static int grooveCellCount (const juce::String& styleId, int tier);
+
+    /** R20 BA9 pump CC11 envelope e(phi) = 1 - amount (1 - phi)^shape for the beat phase
+        phi in [0, 1], clamped to [0, 1]. At phi 0 it is 1 - amount, at phi 1 it is 1. */
+    static double pumpEnvelope (double phi, double amount, double shape) noexcept;
 
     /** Style ids in display order, with display names and one line descriptions. */
     static juce::StringArray styleIds();

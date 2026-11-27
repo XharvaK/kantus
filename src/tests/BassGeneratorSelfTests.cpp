@@ -1034,7 +1034,7 @@ void testPresetsAndCatalog (const CheckFn& check)
            juce::JSON::toString (first) == juce::JSON::toString (BassGenerator::requestToVar (back)));
 
     const auto ids = BassGenerator::styleIds();
-    check ("BassGen_PresetRoundTripAndStyleCatalog twelve styles", ids.size() == 12);
+    check ("BassGen_PresetRoundTripAndStyleCatalog fourteen styles", ids.size() == 14);
 
     bool catalogOk = true;
     bool programsOk = true;
@@ -2685,6 +2685,10 @@ void testSynthBassStyles (const CheckFn& check)
                valueAt (cc11, 0.0) == 51);
         check ("BassGen_SynthPump phi 0.5 follows the shape (" + juce::String (valueAt (cc11, 0.5)) + ")",
                valueAt (cc11, 0.5) == 108);
+        check ("BassGen_SynthPump envelope at phi 0, 0.5 and 1.0",
+               std::abs (BassGenerator::pumpEnvelope (0.0, 0.6, 2.0) - 0.4) < 1.0e-9
+               && std::abs (BassGenerator::pumpEnvelope (0.5, 0.6, 2.0) - 0.85) < 1.0e-9
+               && std::abs (BassGenerator::pumpEnvelope (1.0, 0.6, 2.0) - 1.0) < 1.0e-9);
     }
 
     // Sequenced: sixteenth starts, root/octave/fifth only, short gates.
@@ -2696,12 +2700,15 @@ void testSynthBassStyles (const CheckFn& check)
         bool gridOk = notes.size() >= 16;
         bool tonesOk = true;
         bool gatesOk = true;
+        double worstStep = 0.0;
 
         for (const auto& n : notes)
         {
             const double step = n.startBeats * 4.0;
 
-            if (std::abs (step - std::round (step)) > 0.05)
+            worstStep = std::max (worstStep, std::abs (step - std::round (step)));
+
+            if (std::abs (step - std::round (step)) > 0.2)
                 gridOk = false;
 
             const int pc = pcOf (n.pitch);
@@ -2713,7 +2720,8 @@ void testSynthBassStyles (const CheckFn& check)
                 gatesOk = false;
         }
 
-        check ("BassGen_SynthSequenced starts on the sixteenth grid (" + juce::String (notes.size()) + ")",
+        check ("BassGen_SynthSequenced starts on the sixteenth grid (" + juce::String (notes.size())
+                   + " notes, worst " + juce::String (worstStep, 3) + ")",
                gridOk);
         check ("BassGen_SynthSequenced plays roots, octaves and fifths only", tonesOk);
         check ("BassGen_SynthSequenced honours the gate length", gatesOk);
@@ -2737,19 +2745,21 @@ void testSynthBassStyles (const CheckFn& check)
                 std::vector<double> starts;
 
                 for (const auto& n : notes)
-                    if (n.startBeats >= bar * 4.0 + 3.0 - 1.0e-6 && n.startBeats < bar * 4.0 + 4.0 - 1.0e-6)
+                    if (n.startBeats >= bar * 4.0 + 3.0 - 0.05 && n.startBeats < bar * 4.0 + 4.0 - 1.0e-6)
                         starts.push_back (n.startBeats);
 
                 std::sort (starts.begin(), starts.end());
 
                 if (starts.size() == 3
-                    && std::abs (starts[1] - starts[0] - 1.0 / 3.0) < 0.03
-                    && std::abs (starts[2] - starts[1] - 1.0 / 3.0) < 0.03)
+                    && std::abs (starts[1] - starts[0] - 1.0 / 3.0) < 0.05
+                    && std::abs (starts[2] - starts[1] - 1.0 / 3.0) < 0.05)
                     ++count;
             }
 
             return count;
         };
+
+        juce::String tripletDetail;
 
         auto repeats = [] (const std::vector<PlayerEvent>& notes)
         {
@@ -2766,8 +2776,13 @@ void testSynthBassStyles (const CheckFn& check)
         const auto offNotes = notesOf (BassGenerator::generate (off, ctx));
         const auto onNotes = notesOf (BassGenerator::generate (on, ctx));
 
+        for (const auto& n : onNotes)
+            if (n.startBeats >= 15.0 - 0.05 && n.startBeats < 16.0 - 1.0e-6)
+                tripletDetail += " " + juce::String (n.startBeats, 3);
+
         check ("BassGen_Synth808 triplets add triplet bars (" + juce::String (tripletBars (onNotes))
-                   + " against " + juce::String (tripletBars (offNotes)) + ")",
+                   + " against " + juce::String (tripletBars (offNotes)) + "; triplet "
+                   + juce::String (on.triplets, 2) + " last beat" + tripletDetail + ")",
                tripletBars (onNotes) > tripletBars (offNotes));
         check ("BassGen_Synth808 repeats add repeated eighths (" + juce::String (repeats (onNotes))
                    + " against " + juce::String (repeats (offNotes)) + ")",

@@ -1,4 +1,5 @@
 ﻿#include "engine/BassGenerator.h"
+#include "engine/PlayerLfo.h"
 
 #include <algorithm>
 #include <cmath>
@@ -231,6 +232,30 @@ const std::vector<StyleSpec>& styleTable()
             "R--R--R-O---R-R-", "R-O---R-----R-R-", "R--R--R-O--R--O-" },
           "R-----R---R-O-R-",
           { octavePickup } },
+
+        { "pump", "Pump Bass",
+          "Driving eighths with a CC11 ducking envelope. House, pop and electronic.",
+          38, 0.0, 0.25, false, false, false,
+          { "R-R-R-R-R-R-R-R-", "R-R-R-R-R-R-R---", "R---R-R-R---R-R-",
+            "R-R-R---R-R-R---", "R-R-R-R-R---R-R-", "R---R-R-R-R-R---" },
+          { "R-R-R-R-O-R-R-R-", "R-R-R-5-R-R-R-R-", "R-R-O-R-R-R-5-R-",
+            "R-R-R-R-R-O-R-R-", "R-R-5-R-R-R-O-R-", "R-O-R-R-R-R-R-5-" },
+          { "R-R-O-R-R-R-5-R-", "R-R-O-R-5-R-R-O-", "R-O-R-R-R-5-R-O-",
+            "R-R-5-R-O-R-R-5-", "R-R-O-R-R-R-5-A-", "R-O-R-5-R-R-O-R-" },
+          "R-R-R-O-5-5-A-A-",
+          { walkUp, octavePickup, funkPush } },
+
+        { "sequenced", "Sequenced Bass",
+          "Short sixteenth arpeggios of root, octave and fifth. Electronic and synthwave.",
+          38, 0.0, 0.15, false, false, false,
+          { "R.5.R.5.R.5.R.5.", "R...5...R...5...", "R.5.R...R.5.R...",
+            "R...R.5.R...R.5.", "R.5.R.5.R...R.5.", "R...5...R...5..." },
+          { "R.5.O.5.R.5.O.5.", "R.5.R.O.R.5.R.O.", "O.5.R.5.O.5.R.5.",
+            "R.O.R.5.R.O.R.5.", "R.5.O.R.R.5.O.R.", "R.O.5.R.R.O.5.R." },
+          { "R5O5R5O5R5O5R5O5", "RO5RRO5RRO5RRO5R", "R5O5R5O5R5O5R5O5",
+            "R5R5O5O5R5R5O5O5", "RO5RO5RO5RO5RO5R", "R5O5O5R5R5O5R5" },
+          "R.5.O.5.R.5.O.5.",
+          { walkUp, octavePickup } },
 
         { "balladSustain", "Ballad",
           "Long sustained roots and fifths with soft approaches. Slow songs.",
@@ -1108,6 +1133,44 @@ void applyDrumFillSpans (Plan& p)
     }
 }
 
+/** R20 BA9 808: an empty eighth right after a played note repeats it, which turns the long
+    sustained style into the stuttered 808. Fill bars are left to the fill writer. */
+void addRepeats (Plan& p)
+{
+    if (p.request.repeats <= 0.0)
+        return;
+
+    for (int b = 0; b < p.numBars; ++b)
+    {
+        if (p.bars[static_cast<std::size_t> (b)].fillBar)
+            continue;
+
+        const int base = b * p.stepsPerBar;
+        const int absBar = absBarOf (p, b);
+
+        for (int s = 0; s + 2 < p.stepsPerBar; s += 2)
+        {
+            const char role = p.grid[static_cast<std::size_t> (base + s)].role;
+
+            if (role == '.' || role == '-' || role == 'x' || role == 'A' || role == 'S'
+                || role == 'N' || role == 'C')
+                continue;
+
+            const char next = p.grid[static_cast<std::size_t> (base + s + 2)].role;
+
+            if (next != '.' && next != '-')
+                continue;
+
+            if (drawUnit (p.seed, "repeat", absBar, s, "repeat") >= p.request.repeats)
+                continue;
+
+            GridCell cell;
+            cell.role = role;
+            p.grid[static_cast<std::size_t> (base + s + 2)] = cell;
+        }
+    }
+}
+
 void buildGrid (Plan& p)
 {
     p.grid.assign (static_cast<std::size_t> (p.totalSteps + p.stepsPerBar + 16), GridCell());
@@ -1116,6 +1179,7 @@ void buildGrid (Plan& p)
         return;
 
     writeCells (p);
+    addRepeats (p);
 
     for (int b = 0; b < p.numBars; ++b)
         if (p.bars[static_cast<std::size_t> (b)].fillBar)
@@ -1710,6 +1774,65 @@ void applyBandLock (const Plan& p, std::vector<Note>& notes)
         else
             n.rawLength = juce::jmax (0.05, juce::jmin (n.rawLength, limit));
     }
+}
+
+//==============================================================================
+// R20 BA9: 808 triplet repeats on the last beat of every four bar phrase.
+
+/** Replaces the last beat of phrase-end bars with three root triplets. Fill bars keep their
+    own fill. Empty triplets change nothing. */
+void addTripletRepeats (Plan& p, std::vector<Note>& notes)
+{
+    if (p.request.triplets <= 0.0 || p.style->walking || p.ctx.chords.empty() || p.anchors.empty())
+        return;
+
+    for (int b = 0; b < p.numBars; ++b)
+    {
+        if (b % 4 != 3 || p.bars[static_cast<std::size_t> (b)].fillBar)
+            continue;
+
+        const int absBar = absBarOf (p, b);
+
+        if (drawUnit (p.seed, "triplet", absBar, 0, "triplet") >= p.request.triplets)
+            continue;
+
+        const double barStart = barStartOf (p, b);
+        const double barEnd = barStart + p.barLength;
+        const double lastBeat = barEnd - 1.0;
+
+        if (lastBeat <= barStart + kEps)
+            continue;
+
+        notes.erase (std::remove_if (notes.begin(), notes.end(),
+                                     [lastBeat, barEnd] (const Note& n)
+                                     {
+                                         return ! n.fill && n.straight >= lastBeat - kEps
+                                                && n.straight < barEnd - kEps;
+                                     }),
+                     notes.end());
+
+        const int index = juce::jlimit (0, static_cast<int> (p.anchors.size()) - 1,
+                                        spanIndexAt (p.ctx.chords,
+                                                     juce::jmin (lastBeat,
+                                                                 p.ctx.chords.back().endBeat - kEps)));
+        const int pitch = p.anchors[static_cast<std::size_t> (index)];
+
+        for (int k = 0; k < 3; ++k)
+        {
+            Note n;
+            n.straight = lastBeat + static_cast<double> (k) / 3.0;
+            n.rawLength = 1.0 / 3.0;
+            n.role = 'R';
+            n.absBar = absBar;
+            n.presetPitch = true;
+            n.pitch = pitch;
+            n.articulation = "root";
+            notes.push_back (n);
+        }
+    }
+
+    std::stable_sort (notes.begin(), notes.end(),
+                      [] (const Note& a, const Note& b) { return a.straight < b.straight; });
 }
 
 //==============================================================================
@@ -2581,6 +2704,8 @@ void assignLengths (const Plan& p, std::vector<Note>& notes)
     {
         if (n.dead)
             n.length = ghostBeats;
+        else if (anyStyleIs (*p.style, { "sequenced" }))
+            n.length = n.rawLength * juce::jlimit (0.1, 0.95, p.request.gate);
         else if (n.presetPitch)
             n.length = n.rawLength * walkScale;
         else
@@ -2666,6 +2791,26 @@ void assignSlides (const Plan& p, std::vector<Note>& notes)
 
 //==============================================================================
 // Monophony, boundaries and output
+
+/** R20 BA9: the request's LFO shape id to the shared enum. Unknown ids fall back to sine. */
+PlayerLfoShape lfoShapeFromId (const juce::String& id) noexcept
+{
+    if (id == "triangle") return PlayerLfoShape::triangle;
+    if (id == "saw") return PlayerLfoShape::saw;
+    if (id == "square") return PlayerLfoShape::square;
+    if (id == "random") return PlayerLfoShape::random;
+    return PlayerLfoShape::sine;
+}
+
+/** R20 BA9: the request's LFO sync id to the shared enum. Unknown ids fall back to beats. */
+PlayerLfoSync lfoSyncFromId (const juce::String& id) noexcept
+{
+    if (id == "region") return PlayerLfoSync::region;
+    if (id == "chord") return PlayerLfoSync::chord;
+    if (id == "free") return PlayerLfoSync::free;
+    if (id == "random") return PlayerLfoSync::random;
+    return PlayerLfoSync::beats;
+}
 
 std::vector<PlayerEvent> finishEvents (const Plan& p, std::vector<Note> notes)
 {
@@ -2905,6 +3050,48 @@ std::vector<PlayerEvent> finishEvents (const Plan& p, std::vector<Note> notes)
         }
     }
 
+    // R20 BA9 pump: the CC11 ducking envelope e(phi) = 1 - A (1 - phi)^s, written at 1/32
+    // over the beat phase phi. One point every 32nd note, no thinning, so the curve is exact.
+    if (anyStyleIs (*p.style, { "pump" }))
+    {
+        constexpr double kCcStepBeats = 0.125;
+
+        for (int step = 0; static_cast<double> (step) * kCcStepBeats < regionEnd - kEps; ++step)
+        {
+            const double beat = static_cast<double> (step) * kCcStepBeats;
+            const double phi = beat - std::floor (beat + 1.0e-9);
+            const double envelope = BassGenerator::pumpEnvelope (phi, p.request.pumpAmount,
+                                                                 p.request.pumpShape);
+
+            PlayerEvent cc;
+            cc.kind = PlayerEvent::Kind::controller;
+            cc.pitch = 11;
+            cc.value = juce::jlimit (0, 127, static_cast<int> (std::lround (127.0 * envelope)));
+            cc.startBeats = beat;
+            cc.lengthBeats = kCcStepBeats;
+            cc.channel = channel;
+            cc.articulation = "pump";
+            events.push_back (cc);
+        }
+    }
+
+    // R20 BA9: optional CC74 LFO through the shared PlayerLfo, pure and coordinate keyed.
+    if (p.request.lfoEnabled)
+    {
+        PlayerLfoSpec spec;
+        spec.shape = lfoShapeFromId (p.request.lfoShape);
+        spec.sync = lfoSyncFromId (p.request.lfoSync);
+        spec.controller = p.request.lfoController;
+        spec.channel = channel;
+        spec.centre = p.request.lfoCentre;
+        spec.depth = p.request.lfoDepth;
+        spec.rate = p.request.lfoRate;
+        spec.seed = p.seed;
+
+        const auto lfo = playerLfoEvents (p.ctx, spec, 0.0, p.regionLength);
+        events.insert (events.end(), lfo.begin(), lfo.end());
+    }
+
     // RPN controllers go before everything at their beat, so the range is in force before the
     // reset bend and the first note. The rest keep the old order.
     auto rank = [] (const PlayerEvent& event)
@@ -2981,6 +3168,14 @@ int BassGenerator::grooveCellCount (const juce::String& styleId, int tier)
     return static_cast<int> (list.size());
 }
 
+double BassGenerator::pumpEnvelope (double phi, double amount, double shape) noexcept
+{
+    const double phase = juce::jlimit (0.0, 1.0, phi);
+    const double depth = juce::jlimit (0.0, 1.0, amount);
+    const double curve = juce::jlimit (0.25, 8.0, shape);
+    return juce::jlimit (0.0, 1.0, 1.0 - depth * std::pow (1.0 - phase, curve));
+}
+
 BassRequest BassGenerator::normalised (const BassRequest& request)
 {
     BassRequest r = request;
@@ -3002,6 +3197,15 @@ BassRequest BassGenerator::normalised (const BassRequest& request)
     r.followStrength = clampUnit (r.followStrength);
     r.variation = clampUnit (r.variation);
     r.swing = clampUnit (r.swing);
+    r.gate = juce::jlimit (0.1, 0.95, r.gate);
+    r.repeats = clampUnit (r.repeats);
+    r.triplets = clampUnit (r.triplets);
+    r.pumpAmount = clampUnit (r.pumpAmount);
+    r.pumpShape = juce::jlimit (0.25, 8.0, r.pumpShape);
+    r.lfoController = juce::jlimit (0, 127, r.lfoController);
+    r.lfoCentre = juce::jlimit (0, 127, r.lfoCentre);
+    r.lfoDepth = juce::jlimit (0, 127, r.lfoDepth);
+    r.lfoRate = juce::jlimit (0.0, 64.0, r.lfoRate);
     r.humanize = clampUnit (r.humanize);
     r.feel = juce::jlimit (-1.0, 1.0, r.feel);
     r.lowestNote = juce::jlimit (23, 36, r.lowestNote);
@@ -3016,6 +3220,15 @@ BassRequest BassGenerator::normalised (const BassRequest& request)
     if (r.lockMode != "auto" && r.lockMode != "kickOnly"
         && r.lockMode != "snareSpace" && r.lockMode != "off")
         r.lockMode = "auto";
+
+    // R20 BA9: the synth recipe keys. Unknown shape or sync ids fall back to the PlayerLfo defaults.
+    if (r.lfoShape != "sine" && r.lfoShape != "triangle" && r.lfoShape != "saw"
+        && r.lfoShape != "square" && r.lfoShape != "random")
+        r.lfoShape = "sine";
+
+    if (r.lfoSync != "region" && r.lfoSync != "chord" && r.lfoSync != "beats"
+        && r.lfoSync != "free" && r.lfoSync != "random")
+        r.lfoSync = "beats";
 
     return r;
 }
@@ -3064,6 +3277,23 @@ BassRequest BassGenerator::defaultsForStyle (const juce::String& styleId)
         r.slides = 0.5;
         r.octaves = 0.4;
         r.ghostsAndMutes = 0.0;
+        r.repeats = 0.5;
+        r.triplets = 0.4;
+    }
+    else if (r.style == "pump")
+    {
+        r.phrasing = 0.35;
+        r.ghostsAndMutes = 0.1;
+        r.pumpAmount = 0.6;
+        r.pumpShape = 2.0;
+    }
+    else if (r.style == "sequenced")
+    {
+        r.melody = 0.7;
+        r.octaves = 0.6;
+        r.phrasing = 0.3;
+        r.ghostsAndMutes = 0.0;
+        r.gate = 0.5;
     }
     else if (r.style == "balladSustain")
     {
@@ -3181,6 +3411,18 @@ juce::var BassGenerator::requestToVar (const BassRequest& request)
     o->setProperty ("swing", request.swing);
     o->setProperty ("feel", request.feel);
     o->setProperty ("humanize", request.humanize);
+    o->setProperty ("gate", request.gate);
+    o->setProperty ("repeats", request.repeats);
+    o->setProperty ("triplets", request.triplets);
+    o->setProperty ("pumpAmount", request.pumpAmount);
+    o->setProperty ("pumpShape", request.pumpShape);
+    o->setProperty ("lfoEnabled", request.lfoEnabled);
+    o->setProperty ("lfoShape", request.lfoShape);
+    o->setProperty ("lfoSync", request.lfoSync);
+    o->setProperty ("lfoController", request.lfoController);
+    o->setProperty ("lfoCentre", request.lfoCentre);
+    o->setProperty ("lfoDepth", request.lfoDepth);
+    o->setProperty ("lfoRate", request.lfoRate);
     o->setProperty ("seed", static_cast<juce::int64> (request.seed));
     o->setProperty ("emitKeyswitches", request.emitKeyswitches);
     o->setProperty ("channel", request.channel);
@@ -3221,6 +3463,15 @@ BassRequest BassGenerator::requestFromVar (const juce::var& value)
     if (readNumber (value, "humanize", x)) r.humanize = x;
     if (readNumber (value, "seed", x)) r.seed = static_cast<juce::uint32> (static_cast<juce::int64> (x));
     if (readNumber (value, "channel", x)) r.channel = static_cast<int> (std::lround (x));
+    if (readNumber (value, "gate", x)) r.gate = x;
+    if (readNumber (value, "repeats", x)) r.repeats = x;
+    if (readNumber (value, "triplets", x)) r.triplets = x;
+    if (readNumber (value, "pumpAmount", x)) r.pumpAmount = x;
+    if (readNumber (value, "pumpShape", x)) r.pumpShape = x;
+    if (readNumber (value, "lfoController", x)) r.lfoController = static_cast<int> (std::lround (x));
+    if (readNumber (value, "lfoCentre", x)) r.lfoCentre = static_cast<int> (std::lround (x));
+    if (readNumber (value, "lfoDepth", x)) r.lfoDepth = static_cast<int> (std::lround (x));
+    if (readNumber (value, "lfoRate", x)) r.lfoRate = x;
 
     if (readNumber (value, "slideRange", x))
     {
@@ -3240,9 +3491,20 @@ BassRequest BassGenerator::requestFromVar (const juce::var& value)
     if (lockMode.isString())
         r.lockMode = lockMode.toString();
 
+    const auto lfoShape = value.getProperty (juce::Identifier ("lfoShape"), juce::var());
+
+    if (lfoShape.isString())
+        r.lfoShape = lfoShape.toString();
+
+    const auto lfoSync = value.getProperty (juce::Identifier ("lfoSync"), juce::var());
+
+    if (lfoSync.isString())
+        r.lfoSync = lfoSync.toString();
+
     r.followChords = readBool (value, "followChords", r.followChords);
     r.emitKeyswitches = readBool (value, "emitKeyswitches", r.emitKeyswitches);
     r.pickupHits = readBool (value, "pickupHits", r.pickupHits);
+    r.lfoEnabled = readBool (value, "lfoEnabled", r.lfoEnabled);
 
     return normalised (r);
 }
@@ -3296,6 +3558,8 @@ std::vector<PlayerEvent> BassGenerator::generate (const BassRequest& requestIn, 
 
     if (p.request.lockMode != "off")
         applyBandLock (p, notes);
+
+    addTripletRepeats (p, notes);
 
     std::stable_sort (notes.begin(), notes.end(), [] (const Note& a, const Note& b) { return a.straight < b.straight; });
 
