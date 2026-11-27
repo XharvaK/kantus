@@ -30,6 +30,27 @@ struct DrumNote
 };
 
 /**
+    A3-09 (R20 DR12): one per-group pattern. There is one string per group with `.` off,
+    `1` probable and `2` main, and an optional table velocity and piece per cell from the
+    corpus build. The strings tile across the region, bars long.
+*/
+struct DrumPattern
+{
+    static constexpr int groupCount = 5;
+
+    int bars = 2;
+    juce::String cellStrings[groupCount];
+    std::vector<int> velocities[groupCount];      // per cell, 0 means the style's own velocity
+    juce::StringArray pieces[groupCount];         // per cell, a drumPieceId or empty
+
+    bool isEmpty() const noexcept;
+    int cellsPerBar() const noexcept;
+
+    /** Reads one pattern in the patterns.json shape. */
+    static DrumPattern fromVar (const juce::var& pattern, juce::String* error = nullptr);
+};
+
+/**
     The complete recipe for one generated region.
 
     Ranges follow the Player region contract: Complexity, Intensity, Ghost Amount,
@@ -81,6 +102,9 @@ struct DrummerRequest
     // the note denominator (24 or 32).
     double hatRollWindow = 0.0;
     int hatRollRate = 0;
+
+    // A3-09: an optional per-group pattern that forces its mains and clears its off cells.
+    DrumPattern pattern;
 };
 
 /**
@@ -176,6 +200,13 @@ public:
         velocity units and clamped to 1..127. n is the count of notes.
     */
     static std::vector<int> hatRollVelocities (int startVelocity, int delta, int count);
+
+    /** A3-09: the shipped resources/drummer/patterns.json, found from the working directory. */
+    static juce::File locatePatternsFile();
+
+    /** A3-09: one named pattern of one family from the patterns file. */
+    static DrumPattern patternByName (const juce::String& family, const juce::String& name,
+                                      juce::String* error = nullptr);
 
     /** Serialises the recipe to a DynamicObject based var. */
     static juce::var presetToVar (const DrummerRequest& request);

@@ -2382,6 +2382,218 @@ void runDrummerSelfTests (const CheckFn& check)
         }
     }
 
+    // A3-09 (R20 DR12): per group pattern strings with `.` off, `1` probable and `2` main.
+    {
+        auto patternRequest = []
+        {
+            auto request = baseRequest();
+            request.style = "rock";
+            request.bars = 2;
+            request.fills = 0.0;
+            request.humanize = 0.0;
+            request.swing = 0.0;
+            request.complexity = 0.5;
+            request.seed = 91;
+            return request;
+        };
+
+        // 0 kick and snare, 1 hats, 2 cymbals, 3 toms, 4 percussion.
+        auto groupOfPitch = [] (int pitch)
+        {
+            if (pitch == 36 || pitch == 38 || pitch == 39 || pitch == 37 || pitch == 40)
+                return 0;
+            if (pitch == 42 || pitch == 44 || pitch == 46)
+                return 1;
+            if (pitch == 49 || pitch == 51 || pitch == 53 || pitch == 52)
+                return 2;
+            if (pitch == 43 || pitch == 47 || pitch == 50)
+                return 3;
+            if (pitch == 82 || pitch == 70 || pitch == 54)
+                return 4;
+            return -1;
+        };
+
+        auto cellOf = [] (double startBeats)
+        {
+            const int bar = static_cast<int> (std::floor (startBeats / 4.0 + 1.0e-9));
+            const double inBar = startBeats - static_cast<double> (bar) * 4.0;
+            return static_cast<int> (std::llround (inBar * 4.0)) % 16;
+        };
+
+        auto hasCell = [&groupOfPitch, &cellOf] (const std::vector<DrumNote>& notes, int group, int cell)
+        {
+            for (const auto& note : notes)
+                if (note.articulation != "cc4" && groupOfPitch (note.pitch) == group
+                    && cellOf (note.startBeats) == cell)
+                    return true;
+
+            return false;
+        };
+
+        // Main cells always play, off cells never, probable cells follow the complexity.
+        {
+            auto request = patternRequest();
+            DrumPattern pattern;
+            pattern.bars = 1;
+            pattern.cellStrings[0] = "2...1...2...1...";
+            pattern.cellStrings[1] = "2.1.2.1.2.1.2.1.";
+            pattern.cellStrings[2] = "................";
+            pattern.cellStrings[3] = "................";
+            pattern.cellStrings[4] = "................";
+            pattern.velocities[0].assign (16, 0);
+            for (int cell : { 0, 4, 8, 12 })
+                pattern.velocities[0][static_cast<std::size_t> (cell)] = 111;
+            request.pattern = pattern;
+            request.complexity = 0.5;
+            const auto strict = DrummerGenerator::generate (request);
+            request.complexity = 1.0;
+            const auto filled = DrummerGenerator::generate (request);
+
+            bool mainsOk = true;
+            bool offOk = true;
+            bool probableOk = true;
+
+            for (int bar = 0; bar < 2; ++bar)
+            {
+                for (int cell = 0; cell < 16; ++cell)
+                {
+                    const auto main = pattern.cellStrings[0][cell];
+                    const auto hats = pattern.cellStrings[1][cell];
+
+                    if (main == '2')
+                        mainsOk = mainsOk && hasCell (strict, 0, cell)
+                                           && hasCell (filled, 0, cell);
+                    if (hats == '2')
+                        mainsOk = mainsOk && hasCell (strict, 1, cell)
+                                           && hasCell (filled, 1, cell);
+                    if (main == '.')
+                        offOk = offOk && ! hasCell (strict, 0, cell) && ! hasCell (filled, 0, cell);
+                    if (hats == '.')
+                        offOk = offOk && ! hasCell (strict, 1, cell) && ! hasCell (filled, 1, cell);
+                    if (main == '1')
+                        probableOk = probableOk && ! hasCell (strict, 0, cell)
+                                                 && hasCell (filled, 0, cell);
+                    if (hats == '1')
+                        probableOk = probableOk && ! hasCell (strict, 1, cell)
+                                                 && hasCell (filled, 1, cell);
+                }
+            }
+
+            for (int group = 2; group < 5; ++group)
+                for (const auto& note : filled)
+                    if (note.articulation != "cc4" && groupOfPitch (note.pitch) == group)
+                        offOk = false;
+
+            // The table velocity lands on every main kick and snare.
+            bool velocityOk = true;
+            for (const auto& note : strict)
+                if (note.articulation != "cc4" && groupOfPitch (note.pitch) == 0
+                    && (cellOf (note.startBeats) % 4) == 0 && note.velocity != 111)
+                    velocityOk = false;
+
+            // The default mains put a kick on the downbeat and a snare on the backbeat.
+            const bool defaultPieces = hasCell (strict, 0, 0) && hasCell (strict, 0, 4)
+                                       && [&strict, &cellOf] ()
+                                       {
+                                           for (const auto& note : strict)
+                                               if (note.pitch == 38 && cellOf (note.startBeats) % 4 == 0)
+                                                   return true;
+
+                                           return false;
+                                       } ();
+
+            check ("A3-09 PatternMainCellsAlwaysPlayOffCellsNeverProbableFollowComplexity (mains "
+                       + juce::String (static_cast<int> (mainsOk)) + ", off "
+                       + juce::String (static_cast<int> (offOk)) + ", probable "
+                       + juce::String (static_cast<int> (probableOk)) + ", velocity "
+                       + juce::String (static_cast<int> (velocityOk)) + ", defaults "
+                       + juce::String (static_cast<int> (defaultPieces)) + ")",
+                   mainsOk && offOk && probableOk && velocityOk && defaultPieces);
+        }
+
+        // The offline build ships patterns.json with 6 to 10 neutral patterns per family.
+        {
+            const auto file = DrummerGenerator::locatePatternsFile();
+            juce::StringArray problems;
+            int families = 0;
+            int patternCount = 0;
+
+            if (! file.existsAsFile())
+            {
+                problems.add ("patterns.json missing");
+            }
+            else
+            {
+                const auto parsed = juce::JSON::parse (file);
+                auto* root = parsed.getDynamicObject();
+
+                if (root == nullptr)
+                {
+                    problems.add ("patterns.json unreadable");
+                }
+                else
+                {
+                    if (static_cast<int> (root->getProperty ("version")) != 1)
+                        problems.add ("version");
+
+                    if (root->getProperty ("contentHash").toString() != "cb39c8d94974949f")
+                        problems.add ("contentHash '" + root->getProperty ("contentHash").toString() + "'");
+
+                    if (auto* familyList = root->getProperty ("families").getArray())
+                    {
+                        families = familyList->size();
+
+                        for (const auto& familyVar : *familyList)
+                        {
+                            auto* family = familyVar.getDynamicObject();
+
+                            if (family == nullptr)
+                            {
+                                problems.add ("family not an object");
+                                continue;
+                            }
+
+                            auto* patterns = family->getProperty ("patterns").getArray();
+
+                            if (patterns == nullptr || patterns->size() < 6 || patterns->size() > 10)
+                            {
+                                problems.add (family->getProperty ("family").toString() + ": count");
+                                continue;
+                            }
+
+                            for (const auto& patternVar : *patterns)
+                            {
+                                ++patternCount;
+                                juce::String error;
+                                const auto pattern = DrumPattern::fromVar (patternVar, &error);
+
+                                if (error.isNotEmpty() || pattern.isEmpty() || pattern.cellsPerBar() != 16)
+                                    problems.add (family->getProperty ("family").toString() + ": pattern shape");
+
+                                const auto name = patternVar.getDynamicObject() != nullptr
+                                                      ? patternVar.getDynamicObject()->getProperty ("name").toString()
+                                                      : juce::String();
+
+                                if (! name.contains (" "))
+                                    problems.add ("name '" + name + "'");
+                            }
+                        }
+                    }
+                }
+            }
+
+            check ("A3-09 PatternsFileIsDeterministicAndCoversFamilies (families " + juce::String (families)
+                       + ", patterns " + juce::String (patternCount) + ", "
+                       + problems.joinIntoString ("; ") + ")",
+                   problems.isEmpty() && families == 18 && patternCount >= 108);
+
+            juce::String error;
+            const auto rock = DrummerGenerator::patternByName ("rock", "Rock 1", &error);
+            check ("A3-09 PatternByNameReadsTheShippedFile", error.isEmpty() && ! rock.isEmpty()
+                                                               && rock.cellsPerBar() == 16);
+        }
+    }
+
     // A3-04: a requested percussion layer must survive the default auto engine, which
     // otherwise plays a corpus take that has no percussion part.
     {

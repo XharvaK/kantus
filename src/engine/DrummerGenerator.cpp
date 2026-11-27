@@ -2859,6 +2859,31 @@ std::vector<int> DrummerGenerator::hatRollVelocities (int startVelocity, int del
     return velocities;
 }
 
+bool DrumPattern::isEmpty() const noexcept
+{
+    return true;
+}
+
+int DrumPattern::cellsPerBar() const noexcept
+{
+    return 0;
+}
+
+DrumPattern DrumPattern::fromVar (const juce::var&, juce::String*)
+{
+    return {};
+}
+
+juce::File DrummerGenerator::locatePatternsFile()
+{
+    return {};
+}
+
+DrumPattern DrummerGenerator::patternByName (const juce::String&, const juce::String&, juce::String*)
+{
+    return {};
+}
+
 bool DrummerGenerator::hasDedicatedProfile (const juce::String& style)
 {
     auto id = style.trim().toLowerCase();
