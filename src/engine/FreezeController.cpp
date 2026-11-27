@@ -69,6 +69,71 @@ te::TimeRange contentRange(te::Edit& edit, const te::AudioTrack& track)
     return { first, last };
 }
 
+double resolveSessionSampleRate(te::Edit& edit)
+{
+    const double sr = edit.engine.getDeviceManager().getSampleRate();
+    return (std::isfinite(sr) && sr >= 8000.0) ? sr : 48000.0;
+}
+
+/** Temporarily bypasses plugins that must stay post-freeze (post-source chain for sourceOnly,
+    or VolumeAndPan/post-fader sends for preFader) during render, then restores them. */
+struct ScopedRenderBypass final {
+    ScopedRenderBypass(te::AudioTrack& track, bool preFader, bool sourceOnly)
+    {
+        if (!preFader && !sourceOnly)
+            return;
+
+        int sourceEndIndex = -1;
+        if (sourceOnly) {
+            for (int i = 0; i < track.pluginList.size(); ++i) {
+                if (auto* p = track.pluginList[i]; p != nullptr && p->isSynth()) {
+                    sourceEndIndex = i;
+                    break;
+                }
+            }
+        }
+
+        bool seenVolume = false;
+        for (int i = 0; i < track.pluginList.size(); ++i) {
+            auto* plugin = track.pluginList[i];
+            if (plugin == nullptr || !plugin->isEnabled())
+                continue;
+
+            bool shouldBypass = false;
+            if (sourceOnly) {
+                shouldBypass = (sourceEndIndex < 0) || (i > sourceEndIndex);
+            } else if (preFader) {
+                if (dynamic_cast<te::VolumeAndPanPlugin*>(plugin) != nullptr) {
+                    shouldBypass = true;
+                    seenVolume = true;
+                } else if (seenVolume && dynamic_cast<te::AuxSendPlugin*>(plugin) != nullptr) {
+                    shouldBypass = true;
+                }
+            }
+
+            if (shouldBypass) {
+                bypassed.add(plugin);
+                plugin->state.setProperty(te::IDs::enabled, false, nullptr);
+            }
+        }
+    }
+
+    ~ScopedRenderBypass()
+    {
+        restore();
+    }
+
+    void restore()
+    {
+        for (int i = 0; i < bypassed.size(); ++i)
+            if (auto* p = bypassed[i].get())
+                p->state.setProperty(te::IDs::enabled, true, nullptr);
+        bypassed.clear();
+    }
+
+    juce::Array<te::SafeSelectable<te::Plugin>> bypassed;
+};
+
 } // namespace
 
 struct FreezeController::Work final : public juce::Thread {
@@ -89,6 +154,7 @@ struct FreezeController::Work final : public juce::Thread {
         // Never kill the thread. Its render is cancelled through the exit signal and returns on its own.
         signalThreadShouldExit();
         waitForThreadToExit(-1);
+        renderBypass.reset();
         MessageThreadRenderStatus::releaseOrphans();
     }
 
@@ -111,6 +177,9 @@ struct FreezeController::Work final : public juce::Thread {
     std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>>(true);
     /** Resolved on the message thread before the worker starts (plan 22 item 2H-B03). */
     te::TimeRange range;
+    juce::BigInteger tracksToDo;
+    double sampleRate = 48000.0;
+    std::unique_ptr<ScopedRenderBypass> renderBypass;
     State result;
     juce::String error;
 };
@@ -242,6 +311,8 @@ bool FreezeController::freezeTrack(te::AudioTrack& track,
 
     // Render before any state changes, so the frozen audio is the live sound.
     {
+        ScopedRenderBypass scopedBypass(track, preFader, sourceOnly);
+
         const MessageThreadRenderStatus scopedRender(edit);
         if (!scopedRender.isHeld()) {
             if (error != nullptr)
@@ -253,7 +324,7 @@ bool FreezeController::freezeTrack(te::AudioTrack& track,
         params.destFile = file;
         params.audioFormat = edit.engine.getAudioFileFormatManager().getWavFormat();
         params.bitDepth = 24;
-        params.sampleRateForAudio = 48000.0;
+        params.sampleRateForAudio = resolveSessionSampleRate(edit);
         params.blockSizeForAudio = 512;
         params.time = range;
         params.tracksToDo = te::toBitSet(juce::Array<te::Track*> { &track });
@@ -474,10 +545,12 @@ bool FreezeController::freezeAsync(te::AudioTrack& track,
     if (isRunning() || isFrozen(track))
         return false;
 
-    // Resolve the range, the target file and the source hash on the message thread, so
-    // the worker renders exactly the plan it was handed and the hash never runs off the
-    // message thread (plan 22 item 2H-B03).
+    // Resolve the range, target bitset, sample rate, bypass state and source hash on the
+    // message thread so Work::run() never touches ValueTrees or edit helpers off-thread.
     const auto range = contentRange(edit, track);
+    if (range.getLength() <= te::TimeDuration::fromSeconds(0.0))
+        return false;
+
     const auto folder = getFreezeFolder();
     folder.createDirectory();
     const auto file = folder.getChildFile(track.itemID.toString() + "-"
@@ -485,6 +558,8 @@ bool FreezeController::freezeAsync(te::AudioTrack& track,
 
     work = std::make_unique<Work>(*this, track.itemID, preFader, sourceOnly, std::move(callback));
     work->range = range;
+    work->tracksToDo = te::toBitSet(juce::Array<te::Track*> { &track });
+    work->sampleRate = resolveSessionSampleRate(edit);
     work->result.frozen = true;
     work->result.preFader = preFader;
     work->result.sourceOnly = sourceOnly;
@@ -492,24 +567,13 @@ bool FreezeController::freezeAsync(te::AudioTrack& track,
     work->result.startBeat = edit.tempoSequence.toBeats(range.getStart()).inBeats();
     work->result.lengthBeats = edit.tempoSequence.toBeats(range.getEnd()).inBeats() - work->result.startBeat;
     work->result.sourceHash = computeSourceHash(edit, track, preFader, false);
+    work->renderBypass = std::make_unique<ScopedRenderBypass>(track, preFader, sourceOnly);
     work->startThread(juce::Thread::Priority::normal);
     return true;
 }
 
 void FreezeController::Work::run()
 {
-    auto* track = te::findTrackForID(owner.edit, trackId);
-    auto* audioTrack = dynamic_cast<te::AudioTrack*>(track);
-    if (audioTrack == nullptr) {
-        error = "Track not found";
-        if (callback)
-            juce::MessageManager::callAsync([callback = callback, alive = alive] {
-                if (alive->load(std::memory_order_acquire))
-                    callback(false, "Track not found");
-            });
-        return;
-    }
-
     const auto file = result.file;
 
     {
@@ -522,10 +586,10 @@ void FreezeController::Work::run()
             params.destFile = file;
             params.audioFormat = owner.edit.engine.getAudioFileFormatManager().getWavFormat();
             params.bitDepth = 24;
-            params.sampleRateForAudio = 48000.0;
+            params.sampleRateForAudio = sampleRate;
             params.blockSizeForAudio = 512;
             params.time = range;
-            params.tracksToDo = te::toBitSet(juce::Array<te::Track*> { audioTrack });
+            params.tracksToDo = tracksToDo;
             params.usePlugins = true;
             params.useMasterPlugins = false;
             params.checkNodesForAudio = false;
@@ -561,9 +625,11 @@ void FreezeController::Work::run()
             error = taskError.isNotEmpty() ? taskError : "Freeze render produced no audio";
             file.deleteFile();
             if (callback)
-                juce::MessageManager::callAsync([callback = callback, error = error, alive = alive] {
-                    if (alive->load(std::memory_order_acquire))
+                juce::MessageManager::callAsync([this, callback = callback, error = error, alive = alive] {
+                    if (alive->load(std::memory_order_acquire)) {
+                        renderBypass.reset();
                         callback(false, error);
+                    }
                 });
             return;
         }
@@ -575,6 +641,8 @@ void FreezeController::Work::run()
         if (! alive->load(std::memory_order_acquire)
             || cancelled.load(std::memory_order_acquire))
             return;
+
+        renderBypass.reset();
 
         auto* track = te::findTrackForID(owner.edit, trackId);
         auto* audioTrack = dynamic_cast<te::AudioTrack*>(track);

@@ -234,7 +234,17 @@ bool loadImpulseResponseFile(te::Plugin& plugin, const juce::File& file, juce::S
         return false;
     }
 
-    juce::AudioBuffer<float> buffer(juce::jmax(1, static_cast<int>(reader->numChannels)),
+    constexpr juce::int64 kMaxIrSamples = 48000ll * 60ll;
+    constexpr int kMaxIrChannels = 8;
+
+    if (reader->numChannels == 0 || reader->numChannels > kMaxIrChannels
+        || reader->lengthInSamples > kMaxIrSamples) {
+        if (error != nullptr)
+            *error = "The impulse response exceeds the supported channel or length limit.";
+        return false;
+    }
+
+    juce::AudioBuffer<float> buffer(static_cast<int>(reader->numChannels),
                                     static_cast<int>(reader->lengthInSamples));
 
     if (! reader->read(&buffer, 0, buffer.getNumSamples(), 0, true, true)) {
@@ -244,7 +254,6 @@ bool loadImpulseResponseFile(te::Plugin& plugin, const juce::File& file, juce::S
     }
 
     undo::beginTransaction(plugin.edit, "Load Impulse Response");
-    ir->name = file.getFileNameWithoutExtension();
 
     // The buffer overload stores the impulse as FLAC in the plugin state, which is what
     // reloads it after a project load, so a WAV source survives a save and reload.
@@ -255,6 +264,7 @@ bool loadImpulseResponseFile(te::Plugin& plugin, const juce::File& file, juce::S
         return false;
     }
 
+    ir->name = file.getFileNameWithoutExtension();
     return true;
 }
 

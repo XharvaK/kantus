@@ -1269,17 +1269,74 @@ juce::var parametersToVar (const te::Plugin& plugin)
     return params->getProperties().size() > 0 ? juce::var (params.get()) : juce::var();
 }
 
+bool needsSiblingStateFile (te::Plugin& plugin)
+{
+    return dynamic_cast<te::ExternalPlugin*> (&plugin) != nullptr
+        || dynamic_cast<ChannelEqPlugin*> (&plugin) != nullptr
+        || dynamic_cast<ChannelDynamicsPlugin*> (&plugin) != nullptr
+        || dynamic_cast<te::ChorusPlugin*> (&plugin) != nullptr
+        || dynamic_cast<te::PhaserPlugin*> (&plugin) != nullptr
+        || dynamic_cast<te::ImpulseResponsePlugin*> (&plugin) != nullptr
+        || dynamic_cast<StarterInstrumentPlugin*> (&plugin) != nullptr
+        || plugin.state.getNumChildren() > 0;
+}
+
+juce::String safeCategoryFolderName (const juce::String& rawCategory)
+{
+    const auto trimmed = rawCategory.trim();
+    if (trimmed.isEmpty())
+        return "User";
+
+    juce::String clean;
+    for (const auto ch : trimmed)
+        clean << ((juce::CharacterFunctions::isLetterOrDigit (ch) || ch == ' ' || ch == '_' || ch == '-')
+                      ? ch
+                      : '_');
+
+    clean = clean.replace ("..", "_").trim();
+    return clean.isNotEmpty() ? clean : juce::String ("User");
+}
+
+te::Plugin::Ptr createPluginFromSavedFx (te::Edit& edit, const PatchInfo& patch, const PatchFx& fx)
+{
+    if (fx.stateFile.isNotEmpty())
+    {
+        const auto patchDir = patch.sourceFile.getParentDirectory();
+        const auto stateFile = patchDir.getChildFile (fx.stateFile);
+
+        if (stateFile.existsAsFile() && stateFile.isAChildOf (patchDir))
+        {
+            if (auto xml = juce::XmlDocument::parse (stateFile))
+            {
+                auto tree = juce::ValueTree::fromXml (*xml);
+
+                if (tree.isValid())
+                {
+                    te::EditItemID::remapIDs (tree, nullptr, edit);
+
+                    if (auto created = edit.getPluginCache().createNewPlugin (tree))
+                        return created;
+                }
+            }
+        }
+    }
+
+    return createOptionalPluginInCache (edit, normaliseXmlType (fx.xmlType));
+}
+
 juce::var fxToVar (te::Plugin& plugin, const juce::File& patchFile, int index)
 {
+    plugin.flushPluginStateToValueTree();
+
     juce::DynamicObject::Ptr object (new juce::DynamicObject());
     object->setProperty ("xmlType", plugin.getPluginType());
 
     if (auto params = parametersToVar (plugin); ! params.isVoid())
         object->setProperty ("params", params);
 
-    // A hosted plugin cannot be rebuilt from parameters alone: keep its full state in a
-    // sibling file that travels with the .kpatch.
-    if (dynamic_cast<te::ExternalPlugin*> (&plugin) != nullptr)
+    // Hosted plugins and custom-state built-ins (EQ bands, dynamics, IR, SFZ/SF2) cannot
+    // be rebuilt from automatable parameters alone: keep full state in a sibling file.
+    if (needsSiblingStateFile (plugin))
     {
         if (auto state = plugin.state.createXml())
         {
@@ -1322,21 +1379,25 @@ SavedPatch PatchLibrary::savePatchFromTrack (te::Edit& edit, te::AudioTrack& tra
     if (! root.isDirectory() && ! root.createDirectory())
         return fail ("The user patch folder is unavailable.");
 
-    const auto category = options.category.trim().isNotEmpty() ? options.category.trim()
-                                                               : juce::String ("User");
+    const auto category = safeCategoryFolderName (options.category);
     const auto folder = root.getChildFile (category);
+
+    if (! folder.isAChildOf (root) && folder != root)
+        return fail ("Invalid user patch category folder.");
 
     if (! folder.createDirectory())
         return fail ("The user patch folder could not be created.");
 
     const auto slug = slugForPatchName (name);
+    const auto subcatSlug = slugForPatchName (category);
     juce::File patchFile = folder.getChildFile (slug + ".kpatch");
     int suffix = 1;
 
     while (patchFile.existsAsFile())
         patchFile = folder.getChildFile (slug + "_" + juce::String (++suffix) + ".kpatch");
 
-    const auto patchId = "user." + slug + (suffix > 1 ? "_" + juce::String (suffix) : juce::String());
+    const auto patchId = "user." + subcatSlug + "_" + slug
+                         + (suffix > 1 ? "_" + juce::String (suffix) : juce::String());
 
     te::Plugin* instrument = nullptr;
     juce::Array<juce::var> midiFx, audioFx, sendList;
@@ -1475,7 +1536,7 @@ bool PatchLibrary::loadPatchInto (te::Edit& edit,
 
     if (hasSavedInstrument)
     {
-        instrument = createOptionalPluginInCache (edit, normaliseXmlType (patch.instrumentFx.xmlType));
+        instrument = createPluginFromSavedFx (edit, patch, patch.instrumentFx);
 
         if (instrument == nullptr)
             return fail ("The saved instrument '" + patch.instrumentFx.xmlType
@@ -1489,14 +1550,14 @@ bool PatchLibrary::loadPatchInto (te::Edit& edit,
             return fail ("The starter instrument is not available in this edit.");
     }
 
-    auto resolve = [&edit] (const std::vector<PatchFx>& source, std::vector<ResolvedFx>& out)
+    auto resolve = [&edit, &patch] (const std::vector<PatchFx>& source, std::vector<ResolvedFx>& out)
     {
         for (const auto& fx : source)
         {
             const auto xmlType = normaliseXmlType (fx.xmlType);
 
             // Optional engines (sample packs, parallel DSP) may be absent in this build.
-            if (auto plugin = createOptionalPluginInCache (edit, xmlType))
+            if (auto plugin = createPluginFromSavedFx (edit, patch, fx))
             {
                 ResolvedFx resolved;
                 resolved.settings = fx;
@@ -1514,7 +1575,8 @@ bool PatchLibrary::loadPatchInto (te::Edit& edit,
     undo::beginTransaction (edit, "Load Patch");
 
     // The new chain goes in front of the old one and the old one is removed afterwards, so a
-    // failed insertion leaves the track as it was.
+    // failed insertion leaves the track as it was. When keeping an existing instrument, insert
+    // midiFx before the kept synth and audioFx right after it.
     juce::Array<te::Plugin*> oldChain;
 
     for (auto* plugin : track.pluginList)
@@ -1529,19 +1591,19 @@ bool PatchLibrary::loadPatchInto (te::Edit& edit,
         }
 
     juce::Array<te::Plugin*> inserted;
-    int index = 0;
+    int midiInsertIndex = 0;
 
-    auto insert = [&track, &inserted, &index] (te::Plugin::Ptr& plugin) -> te::Plugin*
+    auto insertAt = [&track, &inserted] (te::Plugin::Ptr& plugin, int& at) -> te::Plugin*
     {
         if (plugin == nullptr)
             return nullptr;
 
-        auto result = track.pluginList.insertPlugin (plugin->state, index);
+        auto result = track.pluginList.insertPlugin (plugin->state, at);
 
         if (result == nullptr)
             return nullptr;
 
-        ++index;
+        ++at;
         inserted.add (result.get());
         return result.get();
     };
@@ -1558,17 +1620,18 @@ bool PatchLibrary::loadPatchInto (te::Edit& edit,
     };
 
     for (auto& fx : midiFx)
-        if (insert (fx.plugin) == nullptr)
+        if (insertAt (fx.plugin, midiInsertIndex) == nullptr)
         {
             rollback();
             return fail ("The MIDI effect '" + fx.settings.xmlType + "' could not be inserted.");
         }
 
     te::Plugin* instrumentInstance = nullptr;
+    int audioInsertIndex = midiInsertIndex;
 
     if (wantsInstrument)
     {
-        instrumentInstance = insert (instrument);
+        instrumentInstance = insertAt (instrument, audioInsertIndex);
 
         if (instrumentInstance == nullptr)
         {
@@ -1576,9 +1639,16 @@ bool PatchLibrary::loadPatchInto (te::Edit& edit,
             return fail ("The starter instrument could not be inserted.");
         }
     }
+    else
+    {
+        // Advance past any kept synth so audioFx lands after the instrument.
+        for (int i = audioInsertIndex; i < track.pluginList.size(); ++i)
+            if (auto* p = track.pluginList[i]; p != nullptr && p->isSynth())
+                audioInsertIndex = i + 1;
+    }
 
     for (auto& fx : audioFx)
-        if (insert (fx.plugin) == nullptr)
+        if (insertAt (fx.plugin, audioInsertIndex) == nullptr)
         {
             rollback();
             return fail ("The audio effect '" + fx.settings.xmlType + "' could not be inserted.");
@@ -1593,18 +1663,29 @@ bool PatchLibrary::loadPatchInto (te::Edit& edit,
         }
 
     // Settings go on after insertion so they land on the instance the list owns.
-    const auto applySavedState = [&patch] (te::Plugin& plugin, const PatchFx& settings)
+    const auto applySavedState = [&patch, &edit] (te::Plugin& plugin, const PatchFx& settings)
     {
         if (settings.stateFile.isEmpty())
             return;
 
-        const auto stateFile = patch.sourceFile.getParentDirectory().getChildFile (settings.stateFile);
+        const auto patchDir = patch.sourceFile.getParentDirectory();
+        const auto stateFile = patchDir.getChildFile (settings.stateFile);
 
-        if (! stateFile.existsAsFile())
+        if (! stateFile.existsAsFile() || ! stateFile.isAChildOf (patchDir))
             return;
 
         if (auto xml = juce::XmlDocument::parse (stateFile))
-            plugin.state.copyPropertiesAndChildrenFrom (juce::ValueTree::fromXml (*xml), nullptr);
+        {
+            auto restoredTree = juce::ValueTree::fromXml (*xml);
+
+            if (restoredTree.isValid())
+            {
+                restoredTree.removeProperty (te::IDs::id, nullptr);
+                te::EditItemID::remapIDs (restoredTree, nullptr, edit);
+                restoredTree.setProperty (te::IDs::id, plugin.itemID.toVar(), nullptr);
+                plugin.state.copyPropertiesAndChildrenFrom (restoredTree, &edit.getUndoManager());
+            }
+        }
     };
 
     for (auto& fx : midiFx)

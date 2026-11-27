@@ -1,10 +1,15 @@
 #include "tests/FreezeSelfTests.h"
 
+#include "dsp/StudioFilterPlugin.h"
 #include "engine/AutomationController.h"
+#include "engine/ExportController.h"
 #include "engine/FreezeController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 
+#include <juce_audio_formats/juce_audio_formats.h>
+#include <juce_events/juce_events.h>
+#include <atomic>
 #include <cmath>
 #include <iostream>
 #include <memory>
@@ -250,6 +255,128 @@ void runFreezeSelfTests(AudioSession& session, const CheckFn& check)
         sourceWav2.deleteFile();
 
         check("2H-B03 a sourceOnly freeze leaves the plugin chain enabled", frozen2 && chainStaysLive);
+    }
+
+    // S1: preFader and sourceOnly freeze preserve audio parity and leave undo history clean.
+    {
+        struct RenderWorker final : public juce::Thread {
+            RenderWorker(te::Edit& e, const juce::File& dst)
+                : juce::Thread("FreezeParityExport"), edit(e), dest(dst) {}
+            void run() override
+            {
+                ExportSettings s;
+                s.format = ExportSettings::Format::wav;
+                s.bitDepth = 24;
+                s.rangeMode = ExportSettings::RangeMode::selection;
+                s.useNumericRange = true;
+                s.rangeStartBeat = 0.0;
+                s.rangeEndBeat = 1.0;
+                s.includeMaster = false;
+                ExportController exporter(edit);
+                outcome = exporter.exportTo(dest, s);
+                done.store(true, std::memory_order_release);
+            }
+            te::Edit& edit;
+            juce::File dest;
+            ExportOutcome outcome;
+            std::atomic<bool> done { false };
+        };
+
+        auto renderOneBeatWav = [&](const juce::File& dst, juce::AudioBuffer<float>& out) -> bool {
+            RenderWorker worker(edit, dst);
+            worker.startThread();
+            const double deadline = juce::Time::getMillisecondCounterHiRes() + 15000.0;
+            while (! worker.done.load(std::memory_order_acquire)
+                   && juce::Time::getMillisecondCounterHiRes() < deadline)
+                juce::MessageManager::getInstance()->runDispatchLoopUntil(15);
+            worker.waitForThreadToExit(2000);
+            if (! worker.outcome.success || ! dst.existsAsFile())
+                return false;
+
+            juce::WavAudioFormat wav;
+            std::unique_ptr<juce::AudioFormatReader> reader(wav.createReaderFor(dst.createInputStream().release(), true));
+            if (reader == nullptr || reader->lengthInSamples <= 0)
+                return false;
+            out.setSize(static_cast<int>(reader->numChannels), static_cast<int>(reader->lengthInSamples));
+            reader->read(&out, 0, out.getNumSamples(), 0, true, true);
+            return true;
+        };
+
+        auto maxBufferDiff = [](const juce::AudioBuffer<float>& a, const juce::AudioBuffer<float>& b) -> float {
+            if (a.getNumChannels() != b.getNumChannels() || a.getNumSamples() != b.getNumSamples())
+                return 999.0f;
+            float maxDiff = 0.0f;
+            for (int c = 0; c < a.getNumChannels(); ++c) {
+                const auto* pa = a.getReadPointer(c);
+                const auto* pb = b.getReadPointer(c);
+                for (int i = 0; i < a.getNumSamples(); ++i)
+                    maxDiff = std::max(maxDiff, std::abs(pa[i] - pb[i]));
+            }
+            return maxDiff;
+        };
+
+        auto* parityTrack = controller.addAudioTrack("S1 Freeze Parity");
+        const auto srcWav = tempDir.getChildFile("S1ParitySource.wav");
+        const bool wroteSrc = writeSineWav(srcWav, 330.0, 1.0);
+        const bool importedSrc = parityTrack != nullptr && wroteSrc
+                                 && controller.importAudioFile(*parityTrack, srcWav, 0.0) != nullptr;
+        auto filterPtr = parityTrack != nullptr
+                             ? host.insertBuiltInOnTrack(*parityTrack, StudioFilterPlugin::xmlTypeName)
+                             : te::Plugin::Ptr{};
+        if (filterPtr != nullptr) {
+            if (auto p = filterPtr->getAutomatableParameterByID("cutoffHz"))
+                p->setParameter(520.0f, juce::sendNotificationSync);
+        }
+        if (auto* vol = parityTrack != nullptr ? parityTrack->getVolumePlugin() : nullptr)
+            vol->setVolumeDb(-6.0f);
+
+        juce::AudioBuffer<float> baseBuf, preFaderBuf, sourceOnlyBuf;
+        const auto wavBase = tempDir.getChildFile("S1Base.wav");
+        const auto wavPre = tempDir.getChildFile("S1PreFader.wav");
+        const auto wavSrc = tempDir.getChildFile("S1SourceOnly.wav");
+        const bool baseOk = importedSrc && renderOneBeatWav(wavBase, baseBuf);
+
+        auto& um = edit.getUndoManager();
+        auto* volPlugin = parityTrack != nullptr ? parityTrack->getVolumePlugin() : nullptr;
+        um.clearUndoHistory();
+        FreezeController freezeParity(edit);
+        juce::String freezeErr;
+        const bool frozePre = baseOk && freezeParity.freezeTrack(*parityTrack, true, false, &freezeErr);
+        const bool preRendered = frozePre && renderOneBeatWav(wavPre, preFaderBuf);
+        const float preDiff = preRendered ? maxBufferDiff(baseBuf, preFaderBuf) : 999.0f;
+        const juce::File preFile = frozePre ? FreezeController::getState(*parityTrack).file : juce::File{};
+        const bool preSingleTxn = frozePre && um.getUndoDescription() == "Freeze Track";
+        um.undo();
+        const bool preUndoClean = preSingleTxn && ! um.canUndo() && ! FreezeController::isFrozen(*parityTrack)
+                                  && filterPtr != nullptr && filterPtr->isEnabled()
+                                  && volPlugin != nullptr && volPlugin->isEnabled();
+        if (preFile.existsAsFile())
+            preFile.deleteFile();
+
+        um.clearUndoHistory();
+        const bool frozeSourceOnly = baseOk && freezeParity.freezeTrack(*parityTrack, true, true, &freezeErr);
+        const bool sourceRendered = frozeSourceOnly && renderOneBeatWav(wavSrc, sourceOnlyBuf);
+        const float sourceDiff = sourceRendered ? maxBufferDiff(baseBuf, sourceOnlyBuf) : 999.0f;
+        const juce::File srcFile = frozeSourceOnly ? FreezeController::getState(*parityTrack).file : juce::File{};
+        const bool sourceSingleTxn = frozeSourceOnly && um.getUndoDescription() == "Freeze Track";
+        um.undo();
+        const bool sourceUndoClean = sourceSingleTxn && ! um.canUndo() && ! FreezeController::isFrozen(*parityTrack)
+                                     && filterPtr != nullptr && filterPtr->isEnabled()
+                                     && volPlugin != nullptr && volPlugin->isEnabled();
+        if (srcFile.existsAsFile())
+            srcFile.deleteFile();
+
+        if (parityTrack != nullptr && te::getAllTracks(edit).contains(parityTrack))
+            controller.deleteTrack(*parityTrack);
+        wavBase.deleteFile();
+        wavPre.deleteFile();
+        wavSrc.deleteFile();
+        srcWav.deleteFile();
+
+        check("S1 freeze preFader and sourceOnly preserve audio parity and keep undo clean (preDiff="
+                  + juce::String(preDiff, 6) + " sourceDiff=" + juce::String(sourceDiff, 6) + ")",
+              baseOk && frozePre && frozeSourceOnly && preUndoClean && sourceUndoClean
+                  && preDiff < 1.0e-3f && sourceDiff < 1.0e-3f);
     }
 
     tempDir.deleteRecursively();

@@ -1,9 +1,13 @@
 #include "tests/HostingSelfTests.h"
 
 #include "dsp/ChannelDynamicsProcessor.h"
+#include "dsp/ChannelEqProcessor.h"
+#include "dsp/MidiFxPlugins.h"
+#include "dsp/StudioFilterPlugin.h"
 #include "engine/AudioAnalysis.h"
 #include "engine/CommandService.h"
 #include "engine/ExportController.h"
+#include "engine/PatchLibrary.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "engine/SessionStateSerializer.h"
@@ -2055,6 +2059,132 @@ void testAsyncManagedPluginRescan(const CheckFn& check, AudioSession& session, c
           completedLater && rescanResult.isNotEmpty());
 }
 
+void testWaveS1PatchLibrary(const CheckFn& check, AudioSession& session, const juce::File& tempDir)
+{
+    struct ScopedPatchRoot {
+        explicit ScopedPatchRoot(const juce::File& root)
+        {
+            root.createDirectory();
+            PatchLibrary::setUserPatchesRootForTests(root);
+        }
+        ~ScopedPatchRoot() { PatchLibrary::setUserPatchesRootForTests({}); }
+        ScopedPatchRoot(const ScopedPatchRoot&) = delete;
+        ScopedPatchRoot& operator=(const ScopedPatchRoot&) = delete;
+    };
+
+    const auto patchRoot = tempDir.getChildFile("S1UserPatches");
+    ScopedPatchRoot guard(patchRoot);
+
+    auto& edit = session.getEdit();
+    auto& ctrl = session.getProjectController();
+    auto& host = session.getPluginHostManager();
+
+    auto* src = ctrl.addMidiTrack("S1 Patch Source");
+    te::Plugin::Ptr arp, starter, eq, filter;
+    if (src != nullptr) {
+        arp = host.insertBuiltInOnTrack(*src, KantusArpeggiatorPlugin::xmlTypeName);
+        starter = host.insertBuiltInOnTrack(*src, StarterInstrumentPlugin::xmlTypeName);
+        eq = host.insertBuiltInOnTrack(*src, ChannelEqPlugin::xmlTypeName);
+        filter = host.insertBuiltInOnTrack(*src, StudioFilterPlugin::xmlTypeName);
+    }
+
+    if (auto* ceq = dynamic_cast<ChannelEqPlugin*>(eq.get())) {
+        auto band = ceq->getBand(2);
+        band.enabled = true;
+        band.freqHz = 2400.0f;
+        band.gainDb = 5.5f;
+        band.q = 2.2f;
+        ceq->setBand(2, band);
+    }
+
+    PatchLibrary library;
+    juce::String saveErr;
+    SavePatchOptions opts1;
+    opts1.name = "S1 Eq Patch";
+    opts1.category = "Synths";
+    opts1.includeInstrument = true;
+    const auto savedRes1 = src != nullptr
+                               ? library.savePatchFromTrack(edit, *src, opts1, &saveErr)
+                               : SavedPatch{};
+    const bool savedPatch = savedRes1.patchId.isNotEmpty() && savedRes1.file.existsAsFile();
+    library.reload();
+    const auto* loadedDef = savedPatch ? library.findPatch(savedRes1.patchId) : nullptr;
+
+    auto* dstA = ctrl.addMidiTrack("S1 Patch Dest A");
+    auto* dstB = ctrl.addMidiTrack("S1 Patch Dest B");
+    juce::String loadErr;
+    const bool okA = dstA != nullptr && loadedDef != nullptr && library.loadPatchInto(edit, *dstA, *loadedDef, &loadErr);
+    const bool okB = dstB != nullptr && loadedDef != nullptr && library.loadPatchInto(edit, *dstB, *loadedDef, &loadErr);
+
+    auto* eqA = dstA != nullptr ? dstA->pluginList.findFirstPluginOfType<ChannelEqPlugin>() : nullptr;
+    auto* eqB = dstB != nullptr ? dstB->pluginList.findFirstPluginOfType<ChannelEqPlugin>() : nullptr;
+    const bool eqRoundTrip = eqA != nullptr
+                             && std::abs(eqA->getBand(2).freqHz - 2400.0f) < 1.0f
+                             && std::abs(eqA->getBand(2).gainDb - 5.5f) < 0.05f
+                             && std::abs(eqA->getBand(2).q - 2.2f) < 0.05f;
+    const bool uniqueIds = eqA != nullptr && eqB != nullptr && eqA->itemID != eqB->itemID;
+
+    check("S1 PatchLibrary round-trips ChannelEq custom state and mints unique EditItemIDs across tracks",
+          savedPatch && okA && okB && eqRoundTrip && uniqueIds);
+
+    // Channel strip keeps target synth between midiFx and audioFx.
+    SavePatchOptions optsStrip;
+    optsStrip.name = "S1 Channel Strip";
+    optsStrip.category = "Strips";
+    optsStrip.includeInstrument = false;
+    const auto savedResStrip = src != nullptr
+                                   ? library.savePatchFromTrack(edit, *src, optsStrip, &saveErr)
+                                   : SavedPatch{};
+    const bool savedStrip = savedResStrip.patchId.isNotEmpty() && savedResStrip.file.existsAsFile();
+    library.reload();
+    const auto* stripDef = savedStrip ? library.findPatch(savedResStrip.patchId) : nullptr;
+
+    auto* stripDst = ctrl.addMidiTrack("S1 Strip Dest");
+    auto keptSynth = stripDst != nullptr
+                         ? host.insertBuiltInOnTrack(*stripDst, StarterInstrumentPlugin::xmlTypeName)
+                         : te::Plugin::Ptr{};
+    if (auto* ks = dynamic_cast<StarterInstrumentPlugin*>(keptSynth.get()))
+        ks->setPreset(4);
+    const bool loadedStrip = stripDst != nullptr && stripDef != nullptr
+                             && library.loadPatchInto(edit, *stripDst, *stripDef, &loadErr);
+
+    std::vector<juce::String> order;
+    if (stripDst != nullptr) {
+        for (auto* p : stripDst->pluginList) {
+            if (p == nullptr)
+                continue;
+            const auto t = p->getPluginType();
+            if (t == KantusArpeggiatorPlugin::xmlTypeName
+                || t == StarterInstrumentPlugin::xmlTypeName
+                || t == ChannelEqPlugin::xmlTypeName
+                || t == StudioFilterPlugin::xmlTypeName)
+                order.push_back(t);
+        }
+    }
+    auto* keptAfter = stripDst != nullptr ? stripDst->pluginList.findFirstPluginOfType<StarterInstrumentPlugin>() : nullptr;
+    const bool stripOrderOk = loadedStrip && order.size() == 4
+                              && order[0] == KantusArpeggiatorPlugin::xmlTypeName
+                              && order[1] == StarterInstrumentPlugin::xmlTypeName
+                              && order[2] == ChannelEqPlugin::xmlTypeName
+                              && order[3] == StudioFilterPlugin::xmlTypeName
+                              && keptAfter != nullptr && keptAfter->getPreset() == 4;
+    check("S1 PatchLibrary channel strip inserts midiFx before kept synth and audioFx after",
+          savedStrip && stripOrderOk);
+
+    // Path traversal category sanitization.
+    SavePatchOptions optsTrav;
+    optsTrav.name = "Trav Patch";
+    optsTrav.category = "../../OutsideCategory";
+    optsTrav.includeInstrument = true;
+    const auto savedResTrav = src != nullptr
+                                  ? library.savePatchFromTrack(edit, *src, optsTrav, &saveErr)
+                                  : SavedPatch{};
+    const bool savedTrav = savedResTrav.patchId.isNotEmpty();
+    const auto travFile = savedResTrav.file;
+    check("S1 PatchLibrary sanitizes category traversal inside userPatchesRoot",
+          savedTrav && travFile.existsAsFile() && travFile.isAChildOf(patchRoot));
+}
+
 } // namespace
 
 void runHostingSelfTests(AudioSession& session, const CheckFn& check)
@@ -2080,6 +2210,7 @@ void runHostingSelfTests(AudioSession& session, const CheckFn& check)
     testSidechainStrip(check, session);
     testHostedSidechainBus(check, session, directory);
     testBuiltInRegistrationCount(check, session);
+    testWaveS1PatchLibrary(check, session, directory);
     directory.deleteRecursively();
 }
 
