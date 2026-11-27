@@ -34,6 +34,14 @@ public:
     static bool removeChord(te::Edit& edit, te::EditItemID clipId);
     static std::vector<ChordInfo> getChords(const te::Edit& edit);
     static juce::var toJson(const te::Edit& edit);
+
+    /** Replaces every chord clip that overlaps the beat range with the given chords in one
+        undo transaction. An empty chord list removes the range only. */
+    static bool replaceChordsInRange(te::Edit& edit,
+                                     const std::vector<ChordInfo>& chords,
+                                     double rangeStartBeat,
+                                     double rangeEndBeat,
+                                     const juce::String& transactionName = "Detect Chords");
 };
 
 } // namespace kantus

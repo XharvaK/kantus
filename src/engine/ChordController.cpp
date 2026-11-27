@@ -136,6 +136,53 @@ std::vector<ChordController::ChordInfo> ChordController::getChords(const te::Edi
     return chords;
 }
 
+bool ChordController::replaceChordsInRange(te::Edit& edit,
+                                           const std::vector<ChordInfo>& chords,
+                                           double rangeStartBeat,
+                                           double rangeEndBeat,
+                                           const juce::String& transactionName)
+{
+    if (rangeEndBeat <= rangeStartBeat)
+        return false;
+
+    undo::beginTransaction(edit, transactionName.isNotEmpty() ? transactionName : "Detect Chords");
+
+    auto* track = ensureChordTrack(edit, false);
+
+    if (track == nullptr)
+        return false;
+
+    std::vector<te::ChordClip*> existing;
+
+    for (auto* clip : track->getClips()) {
+        auto* chordClip = dynamic_cast<te::ChordClip*>(clip);
+
+        if (chordClip == nullptr)
+            continue;
+
+        const double start = edit.tempoSequence.toBeats(chordClip->getPosition().getStart()).inBeats();
+        const double end = edit.tempoSequence.toBeats(chordClip->getPosition().getEnd()).inBeats();
+
+        if (end > rangeStartBeat + 1.0e-6 && start < rangeEndBeat - 1.0e-6)
+            existing.push_back(chordClip);
+    }
+
+    for (auto* clip : existing)
+        clip->removeFromParent();
+
+    bool added = false;
+
+    for (const auto& chord : chords) {
+        if (chord.lengthBeats <= 0.0)
+            continue;
+
+        if (addChord(edit, chord.name, chord.startBeat, chord.lengthBeats, false) != nullptr)
+            added = true;
+    }
+
+    return added || ! existing.empty();
+}
+
 juce::var ChordController::toJson(const te::Edit& edit)
 {
     juce::Array<juce::var> array;

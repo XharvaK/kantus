@@ -614,11 +614,15 @@ bool writeWav(const juce::File& file, const juce::AudioBuffer<float>& audio, dou
     return writer->writeFromAudioSampleBuffer(audio, 0, audio.getNumSamples());
 }
 
-bool findSteadyTempoWindow(const te::Edit& edit, double lengthBeats, double& startBeat, double& bpm)
+bool findSteadyWindow(const te::Edit& edit,
+                      double lengthBeats,
+                      double& startBeat,
+                      double& bpm,
+                      double& beatsPerBar)
 {
-    for (double candidate = 64.0; candidate <= 4096.0; candidate += 8.0) {
+    for (double candidate = 64.0; candidate <= 8192.0; candidate += 8.0) {
         const double end = candidate + lengthBeats;
-        bool hasTempoPoint = false;
+        bool hasPointInside = false;
 
         for (auto* tempo : edit.tempoSequence.getTempos()) {
             if (tempo == nullptr)
@@ -627,12 +631,24 @@ bool findSteadyTempoWindow(const te::Edit& edit, double lengthBeats, double& sta
             const double point = tempo->getStartBeat().inBeats();
 
             if (point > candidate + 1.0e-6 && point < end - 1.0e-6) {
-                hasTempoPoint = true;
+                hasPointInside = true;
                 break;
             }
         }
 
-        if (hasTempoPoint)
+        for (auto* signature : edit.tempoSequence.getTimeSigs()) {
+            if (signature == nullptr)
+                continue;
+
+            const double point = signature->getStartBeat().inBeats();
+
+            if (point > candidate + 1.0e-6 && point < end - 1.0e-6) {
+                hasPointInside = true;
+                break;
+            }
+        }
+
+        if (hasPointInside)
             continue;
 
         const double startBpm = edit.tempoSequence.getTempoAt(
@@ -640,11 +656,16 @@ bool findSteadyTempoWindow(const te::Edit& edit, double lengthBeats, double& sta
         const double endBpm = edit.tempoSequence.getTempoAt(
             te::BeatPosition::fromBeats(end)).getBpm();
 
-        if (std::abs(startBpm - endBpm) < 0.01) {
-            startBeat = candidate;
-            bpm = startBpm;
-            return true;
-        }
+        if (std::abs(startBpm - endBpm) >= 0.01)
+            continue;
+
+        const auto& signature = edit.tempoSequence.getTimeSigAt(
+            te::BeatPosition::fromBeats(candidate));
+
+        startBeat = candidate;
+        bpm = startBpm;
+        beatsPerBar = juce::jmax(1.0, static_cast<double>(signature.numerator.get()));
+        return true;
     }
 
     return false;
@@ -668,8 +689,18 @@ void testChordDetectCommand(const CheckFn& check, AudioSession& session)
         return;
     }
 
-    constexpr double kStartBeat = 100.0;
-    constexpr double kEndBeat = 108.0;
+    double kStartBeat = 0.0;
+    double ignoredBpm = 0.0;
+    double beatsPerBar = 4.0;
+
+    if (! findSteadyWindow(edit, 16.0, kStartBeat, ignoredBpm, beatsPerBar)) {
+        check("C3-07 kantus.chord.detect runs dry first and writes the chord track in one undo step",
+              false);
+        return;
+    }
+
+    const double barBeats = beatsPerBar;
+    const double kEndBeat = kStartBeat + barBeats * 2.0;
 
     const auto startTime = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(kStartBeat));
     const auto endTime = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(kEndBeat));
@@ -687,11 +718,11 @@ void testChordDetectCommand(const CheckFn& check, AudioSession& session)
 
     for (int pitch : cMajor)
         clip->getSequence().addNote(pitch, te::BeatPosition::fromBeats(0.0),
-                                    te::BeatDuration::fromBeats(4.0), 100, 1, nullptr);
+                                    te::BeatDuration::fromBeats(barBeats), 100, 1, nullptr);
 
     for (int pitch : gMajor)
-        clip->getSequence().addNote(pitch, te::BeatPosition::fromBeats(4.0),
-                                    te::BeatDuration::fromBeats(4.0), 100, 1, nullptr);
+        clip->getSequence().addNote(pitch, te::BeatPosition::fromBeats(barBeats),
+                                    te::BeatDuration::fromBeats(barBeats), 100, 1, nullptr);
 
     const juce::String clipId = clip->itemID.toString();
     const int beforeChords = static_cast<int>(ChordController::getChords(edit).size());
@@ -741,10 +772,10 @@ void testChordDetectCommand(const CheckFn& check, AudioSession& session)
 
         positionsOk = added.size() == 2
                       && std::abs(added[0].startBeat - kStartBeat) < 1.0e-3
-                      && std::abs(added[0].lengthBeats - 4.0) < 1.0e-3
+                      && std::abs(added[0].lengthBeats - barBeats) < 1.0e-3
                       && added[0].name == "C"
-                      && std::abs(added[1].startBeat - (kStartBeat + 4.0)) < 1.0e-3
-                      && std::abs(added[1].lengthBeats - 4.0) < 1.0e-3
+                      && std::abs(added[1].startBeat - (kStartBeat + barBeats)) < 1.0e-3
+                      && std::abs(added[1].lengthBeats - barBeats) < 1.0e-3
                       && added[1].name == "G";
     }
 
@@ -767,6 +798,11 @@ void testChordDetectCommand(const CheckFn& check, AudioSession& session)
               + ", dry " + juce::String(dryOk ? 1 : 0)
               + ", serviceDry " + juce::String(serviceDryOk ? 1 : 0)
               + ", write " + juce::String(writeOk ? 1 : 0)
+              + " [status " + writeResult.status
+              + ", written " + juce::String(static_cast<int>(written.size()))
+              + ", want " + juce::String(beforeChords + 2)
+              + ", undoDelta " + juce::String(afterUndo - beforeUndo)
+              + ", positions " + juce::String(positionsOk ? 1 : 0) + "]"
               + ", undo " + juce::String(undoOk ? 1 : 0)
               + ", redo " + juce::String(redoOk ? 1 : 0)
               + ", label '" + label + "')",
@@ -778,8 +814,9 @@ void testChordDetectAudioCommand(const CheckFn& check, AudioSession& session)
     auto& edit = session.getEdit();
     double startBeat = 0.0;
     double bpm = 0.0;
+    double beatsPerBar = 4.0;
 
-    if (! findSteadyTempoWindow(edit, 8.0, startBeat, bpm)) {
+    if (! findSteadyWindow(edit, 16.0, startBeat, bpm, beatsPerBar)) {
         check("C3-07 kantus.chord.detect reads an audio clip through an offline render", false);
         return;
     }
@@ -797,12 +834,14 @@ void testChordDetectAudioCommand(const CheckFn& check, AudioSession& session)
         { 7, ChordQuality::major }
     };
 
+    const double lengthBeats = beatsPerBar * 2.0;
     juce::AudioBuffer<float> audio;
-    const bool rendered = renderSynthChords(edit, progression, bpm, 4.0, 48000, 512, audio)
+    const bool rendered = renderSynthChords(edit, progression, bpm, beatsPerBar, 48000, 512, audio)
                           && writeWav(scratchFile.file, audio, 48000.0);
 
     const auto startTime = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat));
-    const auto endTime = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat + 8.0));
+    const auto endTime = edit.tempoSequence.toTime(
+        te::BeatPosition::fromBeats(startBeat + lengthBeats));
     auto clip = rendered ? scratch.track->insertWaveClip("Chord Detect Audio", scratchFile.file,
                                                          te::ClipPosition { { startTime, endTime }, {} },
                                                          false)
@@ -814,7 +853,8 @@ void testChordDetectAudioCommand(const CheckFn& check, AudioSession& session)
         CommandService service(session);
         const auto result = service.execute(
             "kantus.chord.detect",
-            makeDetectArgs(clip->itemID.toString(), "audio", startBeat, startBeat + 8.0, false));
+            makeDetectArgs(clip->itemID.toString(), "audio", startBeat,
+                           startBeat + lengthBeats, false));
         auto* chords = readObjectProperty(result.readback, "chords").getArray();
 
         ok = result.status == "applied"
