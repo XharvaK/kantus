@@ -6,6 +6,7 @@
 #include "engine/DrummerGenerator.h"
 #include "engine/GrooveLibrary.h"
 #include "engine/KeysGenerator.h"
+#include "engine/SessionPlayerPatch.h"
 
 #include <algorithm>
 #include <cmath>
@@ -169,6 +170,25 @@ bool crossesGroupBoundaryBeyondTie (const std::vector<PlayerEvent>& events,
     }
 
     return false;
+}
+
+juce::var genreEntry (const juce::String& name)
+{
+    const auto genres = SessionPlayerJam::describeGenres();
+
+    if (auto* list = genres.getArray())
+        for (const auto& entry : *list)
+            if (entry.getProperty (juce::Identifier ("name"), juce::var()).toString() == name)
+                return entry;
+
+    return {};
+}
+
+juce::var paramsWithStyle (const juce::String& style)
+{
+    auto* object = new juce::DynamicObject();
+    object->setProperty ("style", style);
+    return juce::var (object);
 }
 
 } // namespace
@@ -557,6 +577,71 @@ void runOddMeterSelfTests (const CheckFn& check)
 
         const auto plans = BassGenerator::planApproaches (request, context);
         check ("OddMeter_BassAlignsChangeToSecond9_8Grouping", hasPlanAt (plans, 2.5));
+    }
+
+    // K-03: the Turkish pop jam genre exists, validates through the patch layer, and its
+    // three styles are real. The drummer style is an existing dedicated profile; the
+    // Turkish pop voice comes from the odd meter group layer.
+    {
+        const bool named = SessionPlayerJam::genreNames().contains ("turkishpop");
+        const auto entry = genreEntry ("turkishpop");
+        const auto drummerStyle = entry.getProperty (juce::Identifier ("drummer"), juce::var()).toString();
+        const auto bassStyle = entry.getProperty (juce::Identifier ("bass"), juce::var()).toString();
+        const auto keysStyle = entry.getProperty (juce::Identifier ("keys"), juce::var()).toString();
+
+        check ("OddMeter_TurkishPopGenreIsListed", named && entry.isObject());
+        check ("OddMeter_TurkishPopGenreUsesRealStyles",
+               drummerStyle == "pop" && bassStyle == "turkishPop" && keysStyle == "turkishPop");
+
+        const auto drummerProblem = SessionPlayerPatch::validateParams ("drummer", paramsWithStyle (drummerStyle));
+        const auto bassProblem = SessionPlayerPatch::validateParams ("bass", paramsWithStyle (bassStyle));
+        const auto keysProblem = SessionPlayerPatch::validateParams ("keys", paramsWithStyle (keysStyle));
+
+        check ("OddMeter_TurkishPopGenreValidates",
+               drummerProblem.isEmpty() && bassProblem.isEmpty() && keysProblem.isEmpty());
+        check ("OddMeter_TurkishPopStyleLists",
+               BassGenerator::styleIds().contains (bassStyle)
+               && KeysGenerator::styleIds().contains (keysStyle)
+               && DrummerGenerator::hasDedicatedProfile (drummerStyle)
+               && DrummerGenerator::hasDedicatedProfile ("turkishpop"));
+
+        const auto context = harmonyContext (9, 8, 2, 2.0);
+
+        DrummerRequest drums;
+        drums.style = drummerStyle;
+        drums.bars = 2;
+        drums.beatsPerBar = 5;
+        drums.humanize = 0.0;
+        drums.seed = 6262;
+
+        const auto drumNotes = DrummerGenerator::generate (drums, context);
+        const bool aksakAccents = hasNoteAt (drumNotes, 36, 0.0)
+                                  && hasNoteAt (drumNotes, 36, 1.0)
+                                  && hasNoteAt (drumNotes, 36, 2.0)
+                                  && hasNoteAt (drumNotes, 38, 3.0);
+
+        BassRequest bass;
+        bass.style = bassStyle;
+        bass.bars = 2;
+        bass.melody = 1.0;
+        bass.seed = 6262;
+
+        KeysRequest keys;
+        keys.style = keysStyle;
+        keys.bars = 2;
+        keys.seed = 6262;
+
+        const auto bassEvents = BassGenerator::generate (bass, context);
+        const auto keysEvents = KeysGenerator::generate (keys, context);
+
+        check ("OddMeter_TurkishPopBandFollowsAksak",
+               aksakAccents && ! bassEvents.empty() && ! keysEvents.empty());
+
+        const auto firstDrums = DrummerGenerator::generate (drums, context);
+        check ("OddMeter_TurkishPopIsDeterministic",
+               DrummerGenerator::goldenHash (drumNotes) == DrummerGenerator::goldenHash (firstDrums)
+               && playerEventsHash (bassEvents) == playerEventsHash (BassGenerator::generate (bass, context))
+               && playerEventsHash (keysEvents) == playerEventsHash (KeysGenerator::generate (keys, context)));
     }
 }
 
