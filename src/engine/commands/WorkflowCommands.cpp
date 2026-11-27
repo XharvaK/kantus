@@ -2,6 +2,7 @@
 
 #include "engine/PatternRegion.h"
 #include "engine/ProjectTemplates.h"
+#include "engine/SmartTempo.h"
 #include "engine/TrackStacks.h"
 #include "engine/UndoScope.h"
 #include "engine/commands/CommandSchemaHelpers.h"
@@ -439,6 +440,12 @@ CommandResult handlePatternToMidi(CommandService& service, const juce::var& args
     return result;
 }
 
+CommandResult handleTempoAnalyze(CommandService& service, const juce::var& args)
+{
+    juce::ignoreUnused(service, args);
+    return rejectedResult("rejected.not_implemented", "Smart Tempo is not implemented yet.");
+}
+
 } // namespace
 
 // workflow commands such as templates, stacks and Smart Tempo.
@@ -532,6 +539,17 @@ void appendWorkflowSpecs(std::vector<CommandSpec>& list)
                                   { "clipId" }),
                      [](CommandService& service, const juce::var& args) {
                          return handlePatternToMidi(service, args);
+                     },
+                     false, true });
+
+    list.push_back({ "kantus.tempo.analyze", "Analyze Audio Tempo", "reversible",
+                     "document",
+                     objectSchema({ { "clipId", stringSchema(1) },
+                                    { "beatsPerBar", integerSchema(2, 12) },
+                                    { "apply", enumSchema("string", { "none", "project", "clip" }) } },
+                                  { "clipId" }),
+                     [](CommandService& service, const juce::var& args) {
+                         return handleTempoAnalyze(service, args);
                      },
                      false, true });
 }

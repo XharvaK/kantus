@@ -6,6 +6,8 @@
 #include "engine/PatchLibrary.h"
 #include "engine/PatternRegion.h"
 #include "engine/ProjectController.h"
+#include "engine/SmartTempo.h"
+#include "engine/TempoMapController.h"
 #include "engine/commands/CommandSchemaHelpers.h"
 #include "dsp/StarterInstrumentPlugin.h"
 #include "ui/NormaLookAndFeel.h"
@@ -75,6 +77,53 @@ void deleteAllUserTracks(ProjectController& controller, te::Edit& edit)
     for (int i = tracks.size(); --i >= 0;)
         if (tracks[i] != nullptr && ! te::TrackList::isFixedTrack(tracks[i]->state))
             controller.deleteTrack(*tracks[i]);
+}
+
+/** A stereo 24-bit click track: a short 1 kHz burst on every beat. */
+bool writeClickTrack(const juce::File& file, double bpm, int beats)
+{
+    file.deleteFile();
+    auto fileStream = std::make_unique<juce::FileOutputStream>(file);
+
+    if (! fileStream->openedOk())
+        return false;
+
+    juce::WavAudioFormat wav;
+    std::unique_ptr<juce::OutputStream> stream(std::move(fileStream));
+    std::unique_ptr<juce::AudioFormatWriter> writer(
+        wav.createWriterFor(stream,
+                            juce::AudioFormatWriterOptions()
+                                .withSampleRate(48000.0)
+                                .withNumChannels(2)
+                                .withBitsPerSample(24)));
+
+    if (writer == nullptr)
+        return false;
+
+    const double secondsPerBeat = 60.0 / bpm;
+    const int samples = static_cast<int>(std::lround((static_cast<double>(beats) + 0.5)
+                                                     * secondsPerBeat * 48000.0));
+    juce::AudioBuffer<float> buffer(2, samples);
+    buffer.clear();
+
+    const int clickSamples = static_cast<int>(std::lround(0.006 * 48000.0));
+
+    for (int beat = 0; beat < beats; ++beat) {
+        const int start = static_cast<int>(std::lround(
+            static_cast<double>(beat) * secondsPerBeat * 48000.0));
+
+        for (int i = 0; i < clickSamples && start + i < samples; ++i) {
+            const float value = static_cast<float>(
+                0.6 * std::sin(juce::MathConstants<double>::twoPi * 1000.0
+                               * static_cast<double>(i) / 48000.0))
+                                * (1.0f - static_cast<float>(i) / static_cast<float>(clickSamples));
+
+            buffer.setSample(0, start + i, value);
+            buffer.setSample(1, start + i, value);
+        }
+    }
+
+    return writer->writeFromAudioSampleBuffer(buffer, 0, samples);
 }
 
 /** A stereo 24-bit tone at 220 Hz, long enough for every stack render range. */
@@ -631,6 +680,113 @@ void runPatternTests(const CheckFn& check)
               && ! cell.isEmpty());
 }
 
+void runSmartTempoTests(const CheckFn& check)
+{
+    ScopedTempDir temp("smart-tempo");
+
+    AudioSession session(false);
+    auto& edit = session.getEdit();
+    auto& controller = session.getProjectController();
+    auto& host = session.getPluginHostManager();
+    CommandService service(session);
+
+    controller.resetToEmptyProject(host);
+    deleteAllUserTracks(controller, edit);
+
+    auto* track = controller.addAudioTrack("Click Track");
+    const auto clickFile = temp.dir.getChildFile("click-97.wav");
+    const bool fileOk = track != nullptr && writeClickTrack(clickFile, 97.0, 16);
+    auto* clip = fileOk ? dynamic_cast<te::WaveAudioClip*>(
+                              controller.importAudioFile(*track, clickFile, 0.0))
+                        : nullptr;
+
+    check("Workflow I-04 smart tempo fixture builds a 97 BPM click clip", clip != nullptr);
+
+    if (clip == nullptr)
+        return;
+
+    TempoMapController tempoMap(edit);
+    const double bpmBefore = tempoMap.getBpmAtBeat(0.0);
+    const auto analysed = SmartTempo::analyseClip(*clip, 4);
+
+    const double estimate = analysed.has_value() ? analysed->bpm : 0.0;
+    const double beatSeconds = estimate > 0.0 ? 60.0 / estimate : 1.0;
+
+    const bool estimateOk = analysed.has_value()
+                            && std::abs(estimate - 97.0) <= 0.5
+                            && analysed->confidence >= 0.5
+                            && analysed->transientCount >= 8
+                            && analysed->firstDownbeatSeconds >= 0.0
+                            && analysed->firstDownbeatSeconds < beatSeconds * 1.001;
+
+    check("Workflow I-04 a 97 BPM click is estimated within 0.5 BPM (measured "
+              + juce::String(estimate, 3) + " BPM)",
+          estimateOk);
+
+    auto analyseArgs = makeObject();
+    setProp(analyseArgs, "clipId", clip->itemID.toString());
+    const auto analyseResult = service.execute("kantus.tempo.analyze", analyseArgs,
+                                               "i04-analyze");
+    const double reportedBpm = static_cast<double>(propertyOf(analyseResult.readback, "bpm"));
+    const bool notApplied = analyseResult.status == "applied_verified"
+                            && std::abs(reportedBpm - 97.0) <= 0.5
+                            && std::abs(tempoMap.getBpmAtBeat(0.0) - bpmBefore) < 1.0e-9
+                            && ! clip->getAutoTempo();
+
+    check("Workflow I-04 analyze reports BPM and downbeat and never applies them",
+          notApplied);
+
+    auto projectArgs = makeObject();
+    setProp(projectArgs, "clipId", clip->itemID.toString());
+    setProp(projectArgs, "apply", "project");
+    const int projectUndoBefore = edit.getUndoManager().getUndoDescriptions().size();
+    const auto projectResult = service.execute("kantus.tempo.analyze", projectArgs,
+                                               "i04-adapt-project");
+
+    const bool projectOk = projectResult.status == "applied_verified"
+                           && std::abs(tempoMap.getBpmAtBeat(0.0) - 97.0) <= 0.5
+                           && edit.getUndoManager().getUndoDescriptions().size()
+                                  == projectUndoBefore + 1;
+
+    check("Workflow I-04 Adapt Project Tempo writes the estimated BPM in one undo step",
+          projectOk);
+
+    bool projectUndoOk = false;
+    bool clipUndoOk = false;
+
+    if (projectOk) {
+        projectUndoOk = controller.undo()
+                        && std::abs(tempoMap.getBpmAtBeat(0.0) - bpmBefore) < 1.0e-9;
+
+        if (projectUndoOk)
+            controller.redo();
+    }
+
+    check("Workflow I-04 Adapt Project Tempo undo restores the previous BPM", projectUndoOk);
+
+    auto clipArgs = makeObject();
+    setProp(clipArgs, "clipId", clip->itemID.toString());
+    setProp(clipArgs, "apply", "clip");
+    const int clipUndoBefore = edit.getUndoManager().getUndoDescriptions().size();
+    const auto clipResult = service.execute("kantus.tempo.analyze", clipArgs, "i04-conform-clip");
+
+    const bool clipOk = clipResult.status == "applied_verified"
+                        && clip->getAutoTempo()
+                        && edit.getUndoManager().getUndoDescriptions().size()
+                               == clipUndoBefore + 1;
+
+    check("Workflow I-04 Conform Clip follows the project tempo in one undo step", clipOk);
+
+    if (clipOk) {
+        clipUndoOk = controller.undo() && ! clip->getAutoTempo();
+
+        if (clipUndoOk)
+            controller.redo();
+    }
+
+    check("Workflow I-04 Conform Clip undo restores the clip tempo mode", clipUndoOk);
+}
+
 void runMidiStackTests(const CheckFn& check)
 {
     ScopedTempDir temp("midi-stack");
@@ -809,6 +965,7 @@ void runWorkflowSelfTests(AudioSession& session, const CheckFn& check)
     runAudioStackTests(check);
     runMidiStackTests(check);
     runPatternTests(check);
+    runSmartTempoTests(check);
 }
 
 } // namespace kantus::tests
