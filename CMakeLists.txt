@@ -51,6 +51,7 @@ option(KANTUS_ENABLE_ARA "Build with ARA 2 hosting (needs third_party/ARA_SDK)" 
 # declared in src/engine/Profiling.h; fetch the pinned Tracy release first with
 # scripts/fetch-deps.ps1 -Tracy.
 option(KANTUS_TRACY "Tracy zones" OFF)
+option(KANTUS_LTO "Enable MSVC /GL and /LTCG whole-program optimization" OFF)
 
 add_subdirectory(third_party/JUCE)
 
@@ -641,7 +642,13 @@ target_compile_definitions(Kantus
 )
 
 if(MSVC)
-    target_compile_options(Kantus PRIVATE /W4 /bigobj /utf-8)
+    # Replace juce::juce_recommended_config_flags (/Ox) with explicit /Od vs /O2 so MSVC
+    # never emits D9025 overriding /O2 from RelWithDebInfo flags (Z9).
+    target_compile_options(Kantus PRIVATE /W4 /bigobj /utf-8 $<IF:$<CONFIG:Debug>,/Od,/O2> /MP /EHsc)
+    if(KANTUS_LTO OR CMAKE_BUILD_TYPE STREQUAL "Release")
+        target_compile_options(Kantus PRIVATE $<$<NOT:$<CONFIG:Debug>>:/GL>)
+        target_link_options(Kantus PRIVATE $<$<NOT:$<CONFIG:Debug>>:/LTCG>)
+    endif()
 endif()
 
 if(KANTUS_ENABLE_ARA)
@@ -681,7 +688,7 @@ target_link_libraries(Kantus
         juce::juce_dsp
         juce::juce_gui_basics
         juce::juce_gui_extra
-        juce::juce_recommended_config_flags
+        $<$<NOT:$<CXX_COMPILER_ID:MSVC>>:juce::juce_recommended_config_flags>
         $<$<PLATFORM_ID:Windows>:dwmapi>
 )
 
