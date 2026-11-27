@@ -3703,7 +3703,7 @@ std::unique_ptr<juce::Component> createBuiltInEditorComponent(
             { "ccNumber", "CC" }, { "depth", "Depth" }
         };
         return std::make_unique<MidiUtilityPanelView>(*modulator, laf,
-                                                      "Tempo-synced LFO written as a CC stream",
+                                                      "Tempo-synced LFO written as MIDI CC",
                                                       std::move(combos), std::move(knobs));
     }
 

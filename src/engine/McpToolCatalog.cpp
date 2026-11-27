@@ -22,8 +22,9 @@ const std::vector<ToolDefinition>& toolDefinitions()
         list.reserve(21);
 
         list.push_back(makeTool("kantus.state", "Session State",
-                                "Read state, sheets and summary, undo and redo, or check out and commit Edit XML.",
-                                { "state.get", "state.summary", "history.undo", "history.redo",
+                                "Read state, command schemas, sheets and summary, undo and redo, or check out and commit Edit XML.",
+                                { "state.get", "state.summary", "schema.list", "command.list",
+                                  "history.undo", "history.redo",
                                   "session.checkout", "session.commit",
                                   "session.arrangementSheet", "session.scoreSheet",
                                   "session.setAudioThreads" }));
@@ -92,7 +93,7 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                   "comment.resolve", "comment.reopen", "comment.delete" }));
 
         list.push_back(makeTool("kantus.player", "Players",
-                                "Insert Drummer, Bass and Keys regions, jam a band, change parameters, follow and chords, regenerate or convert to MIDI, manage takes and presets, inspect the band context and explain a region.",
+                                "Insert Drummer, Bass, Keys and Synth regions, jam a band, change parameters, follow and chords, regenerate or convert to MIDI, manage takes and presets, inspect the band context and explain a region.",
                                 { "player.insert", "player.insertDrummer", "player.insertBass",
                                   "player.insertKeys", "player.insertSynth", "player.insertPerMarker", "player.setParam",
                                   "player.setParams", "player.setFollow", "player.setRegionChords",

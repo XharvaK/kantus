@@ -786,21 +786,35 @@ void MixerViewComponent::resized()
     addAuxBusBtn.setBounds(bar.removeFromRight(auxW).withSizeKeepingCentre(auxW, ctrlSm));
     bar.removeFromRight(gap8);
 
-    // Filter buttons: [All | Audio | MIDI | Buses] centered in middle when docked, else left-aligned
+    // Filter buttons: [All | Audio | MIDI | Buses] centered in middle when docked, scaled cleanly when narrow
     const int allW = px(norma::core::space::s48);
     const int audioW = px(norma::core::space::s48 + norma::core::space::s8);
     const int midiW = px(norma::core::space::s48 + norma::core::space::s4);
     const int busesW = px(norma::core::space::s48 + norma::core::space::s16);
     const int filterGroupW = allW + audioW + midiW + busesW;
 
-    auto filterArea = (dockedTabBarVisible && bar.getWidth() > filterGroupW)
-                          ? bar.withSizeKeepingCentre(filterGroupW, ctrlSm)
-                          : bar;
+    const int availW = std::max(0, bar.getWidth());
+    int aW = allW;
+    int auW = audioW;
+    int mW = midiW;
+    int bW = busesW;
+    if (availW < filterGroupW && filterGroupW > 0) {
+        const float scale = static_cast<float>(availW) / static_cast<float>(filterGroupW);
+        aW = juce::jmax(1, static_cast<int>(std::floor(static_cast<float>(allW) * scale)));
+        auW = juce::jmax(1, static_cast<int>(std::floor(static_cast<float>(audioW) * scale)));
+        mW = juce::jmax(1, static_cast<int>(std::floor(static_cast<float>(midiW) * scale)));
+        bW = juce::jmax(1, availW - aW - auW - mW);
+    }
+    const int actualGroupW = aW + auW + mW + bW;
 
-    filterAllBtn.setBounds(filterArea.removeFromLeft(allW).withSizeKeepingCentre(allW, ctrlSm));
-    filterAudioBtn.setBounds(filterArea.removeFromLeft(audioW).withSizeKeepingCentre(audioW, ctrlSm));
-    filterMidiBtn.setBounds(filterArea.removeFromLeft(midiW).withSizeKeepingCentre(midiW, ctrlSm));
-    filterBusesBtn.setBounds(filterArea.removeFromLeft(busesW).withSizeKeepingCentre(busesW, ctrlSm));
+    auto filterArea = (dockedTabBarVisible && availW > actualGroupW)
+                          ? bar.withSizeKeepingCentre(actualGroupW, ctrlSm)
+                          : bar.withWidth(std::min(availW, actualGroupW));
+
+    filterAllBtn.setBounds(filterArea.removeFromLeft(aW).withSizeKeepingCentre(aW, ctrlSm));
+    filterAudioBtn.setBounds(filterArea.removeFromLeft(auW).withSizeKeepingCentre(auW, ctrlSm));
+    filterMidiBtn.setBounds(filterArea.removeFromLeft(mW).withSizeKeepingCentre(mW, ctrlSm));
+    filterBusesBtn.setBounds(filterArea.removeFromLeft(bW).withSizeKeepingCentre(bW, ctrlSm));
 
     // Main mixer body
     auto body = area.reduced(gap12, gap8);

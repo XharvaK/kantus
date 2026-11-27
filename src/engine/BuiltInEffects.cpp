@@ -47,7 +47,7 @@ const std::vector<BuiltInEffectInfo> kKantusMidiEffects {
     { "Randomizer",      KantusRandomizerPlugin::xmlTypeName,    "MIDI FX", "Deterministic pitch and velocity variation per note" },
     { "Velocity Processor", KantusVelocityProcessorPlugin::xmlTypeName, "MIDI FX", "Velocity window mapping with an exponential curve" },
     { "Modifier",        KantusModifierPlugin::xmlTypeName,      "MIDI FX", "CC remap with scale and polarity invert" },
-    { "Modulator",       KantusModulatorPlugin::xmlTypeName,     "MIDI FX", "Tempo-synced LFO written as a CC stream" }
+    { "Modulator",       KantusModulatorPlugin::xmlTypeName,     "MIDI FX", "Tempo-synced LFO written as MIDI CC" }
 };
 
 /** The Tracktion built-ins exposed under the Tracktion group (plan 22, F-06). Tracktion

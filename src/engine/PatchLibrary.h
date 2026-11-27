@@ -39,7 +39,7 @@ struct PatchSend {
     params are values in the parameter's own units, keyed by paramID, and applied after the
     preset so they act as overrides. A key that ends in "Db" and has no exact paramID match
     is applied to the parameter named without the suffix, converted from dB to linear gain
-    (for example "thresholdDb" -> "threshold"). Parameters that the plugin does not expose
+    (for example "thresholdDb" to "threshold"). Parameters that the plugin does not expose
     are skipped.
 */
 struct PatchFx {

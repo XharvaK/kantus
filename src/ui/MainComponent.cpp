@@ -2228,6 +2228,32 @@ void MainComponent::setupCommands()
         }
         refreshAfterCommand();
     });
+    bind("kantus.player.insertSynth", [this, selectNewTrack] {
+        auto& edit = session.getEdit();
+        auto* track = getSelectedTrack();
+        if (track == nullptr || !ProjectController::isMidiTrack(*track)
+            || DrumMachineKitController::findKitForTrack(*track) != nullptr) {
+            edit.getUndoManager().beginNewTransaction("Add Synth Track");
+            track = session.getProjectController().addMidiTrack(
+                "Synth " + juce::String(te::getAudioTracks(edit).size() + 1));
+            if (track != nullptr)
+                SessionPlayerPatch::apply(session, *track, "synth", "arpUp", true);
+        }
+        if (track != nullptr) {
+            const double beat = edit.tempoSequence.toBeats(
+                edit.getTransport().getPosition()).inBeats();
+            PlayerController::InsertOptions options;
+            options.type = "synth";
+            options.startBeat = beat;
+            options.bars = 4;
+            options.params = juce::var(new juce::DynamicObject());
+            options.params.getDynamicObject()->setProperty(
+                "seed", juce::Time::currentTimeMillis() % 0x7ffffffe + 1);
+            PlayerController::insertRegion(*track, options);
+            selectNewTrack(track);
+        }
+        refreshAfterCommand();
+    });
     bind("kantus.player.jam", [this] {
         auto& edit = session.getEdit();
         const double beat = edit.tempoSequence.toBeats(

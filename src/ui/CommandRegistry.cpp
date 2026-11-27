@@ -566,6 +566,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Insert a four bar Bass Player region at the playhead."));
     add(makeCommand("kantus.player.insertKeys", "Insert Keyboard Player Region", "Track",
                     "Insert a four bar Keyboard Player region at the playhead."));
+    add(makeCommand("kantus.player.insertSynth", "Insert Synth Player Region", "Track",
+                    "Insert a four bar Synth Player region at the playhead."));
     add(makeCommand("kantus.player.jam", "Jam (Drums, Bass, Keys)", "Track",
                     "Add a drummer, bass and keyboard player for eight bars at the playhead."));
     add(makeCommand("kantus.player.insertDrummerPerMarker", "Drummer at Markers", "Track",

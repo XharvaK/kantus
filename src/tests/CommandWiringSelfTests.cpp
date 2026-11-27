@@ -475,9 +475,8 @@ void runCommandWiringSelfTests(AudioSession& session,
             for (const auto& op : tool.ops)
                 mcpOps.addIfNotAlreadyThere(op);
 
-        // Commands that are deliberately not MCP tools: they expose the command catalog
-        // itself, which the MCP server already documents through tool.get.
-        const juce::StringArray headlessAllowlist { "schema.list", "command.list" };
+        // Every engine command is reachable through MCP with zero unexposed headless exceptions.
+        const juce::StringArray headlessAllowlist;
 
         const juce::StringArray safetyClasses { "read", "reversible", "destructive",
                                                 "expensive", "runtime" };
@@ -554,7 +553,8 @@ void runCommandWiringSelfTests(AudioSession& session,
 
         const bool uiBound = ! registry.isPlaceholder("kantus.view.smartControls")
                              && ! registry.isPlaceholder("kantus.help.keyCommands")
-                             && ! registry.isPlaceholder("kantus.pattern.edit");
+                             && ! registry.isPlaceholder("kantus.pattern.edit")
+                             && ! registry.isPlaceholder("kantus.player.insertSynth");
         check("3M-02 the Phase 3 UI commands are registered and bound", uiBound);
     }
 

@@ -187,6 +187,7 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.player.insertDrummer"),
         command("kantus.player.insertBass"),
         command("kantus.player.insertKeys"),
+        command("kantus.player.insertSynth"),
         command("kantus.player.insertDrummerPerMarker"),
         command("kantus.player.jam"),
         command("kantus.player.regenerate"),

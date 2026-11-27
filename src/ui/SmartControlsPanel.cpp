@@ -178,7 +178,7 @@ void SmartControlsPanel::resized()
                           .reduced(panePx(norma::core::space::s6));
 
         auto& row = *rows[static_cast<std::size_t>(slot)];
-        auto headerRow = bounds.removeFromTop(panePx(norma::core::space::s20));
+        auto headerRow = bounds.removeFromTop(panePx(norma::core::size::controlSm));
         row.mapButton.setBounds(headerRow.removeFromRight(panePx(norma::core::space::s32 + norma::core::space::s8)));
         headerRow.removeFromRight(panePx(norma::core::space::s4));
         row.name.setBounds(headerRow);
