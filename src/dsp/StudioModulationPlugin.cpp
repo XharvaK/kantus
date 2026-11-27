@@ -462,6 +462,10 @@ void StudioModulationPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     const float stereoPhase = juce::jlimit(0.0f, 180.0f, value(stereoPhaseParam, 90.0f));
     const float mix = juce::jlimit(0.0f, 1.0f, value(mixParam, 50.0f) / 100.0f);
 
+    // A synced modulation rate follows the edit tempo read at the block start.
+    if (value(syncParam, 0.0f) >= 0.5f)
+        setTempoBpm(edit.tempoSequence.getTempoAt(fc.editTime.getStart()).getBpm());
+
     // Warmth closes the tone filter; 0 % is open, 100 % is dark.
     const float warmthCutoff = 18000.0f * std::pow(0.08f, warmth);
     const float warmthCoeff = coefficientForCutoff(warmthCutoff, audioSampleRate);

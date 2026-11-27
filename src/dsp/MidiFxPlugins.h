@@ -5,6 +5,7 @@
 
 #include <array>
 #include <atomic>
+#include <cmath>
 #include <cstdint>
 
 namespace kantus {
@@ -54,6 +55,14 @@ protected:
         return parameter != nullptr ? parameter->getCurrentValue() : fallback;
     }
 
+    /** The edit tempo at the start of the block, read without allocation or locks.
+        A tempo change between blocks is picked up on the next block. */
+    double editTempoBpmAt(const te::PluginRenderContext& fc) const noexcept
+    {
+        const double bpm = edit.tempoSequence.getTempoAt(fc.editTime.getStart()).getBpm();
+        return std::isfinite(bpm) && bpm > 0.0 ? juce::jlimit(20.0, 300.0, bpm) : 120.0;
+    }
+
     double midiSampleRate = 48000.0;
     int midiBlockSize = 512;
 
@@ -92,6 +101,9 @@ public:
 
     void setTempoBpm(double bpm) noexcept;
     double getTempoBpm() const noexcept { return tempoBpm.load(std::memory_order_relaxed); }
+
+    /** Steps are tempo-synced: every block re-reads the edit tempo at its start. */
+    void applyToBuffer(const te::PluginRenderContext& fc) override;
 
     /** Drops every latched note (editor button / panic). */
     void clearHeldNotes() noexcept { heldCount = 0; physicalHeldCount = 0; }

@@ -979,6 +979,11 @@ void runStudioDspSelfTests(AudioSession& session, const CheckFn& check)
     testEffectAllocatesNothing(edit, TapeDelayPlugin::xmlTypeName, "TapeDelay", check);
     testEffectAllocatesNothing(edit, StudioModulationPlugin::xmlTypeName, "StudioModulation", check);
 
+    // 2F-01: the edit tempo read in applyToBuffer allocates nothing.
+    testEffectAllocatesNothing(edit, KantusArpeggiatorPlugin::xmlTypeName, "Arpeggiator", check);
+    testEffectAllocatesNothing(edit, KantusChordTriggerPlugin::xmlTypeName, "ChordTrigger", check);
+    testEffectAllocatesNothing(edit, KantusMidiTransposerPlugin::xmlTypeName, "MidiTransposer", check);
+
     // D-03: settled Studio Filter and Studio Drive op counts.
     testStudioFilterSteadyStateOps(edit, check);
     testStudioDriveTubeTanhConstants(edit, check);

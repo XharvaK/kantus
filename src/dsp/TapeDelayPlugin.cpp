@@ -326,6 +326,12 @@ void TapeDelayPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     const float highPassCoeff = coefficientForCutoff(value(lowCutParam, 120.0f), audioSampleRate);
     const float lowPassCoeff = coefficientForCutoff(value(highCutParam, 9000.0f), audioSampleRate);
 
+    // Tempo-synced divisions follow the edit tempo at the block start; Free is fixed ms.
+    if (syncDivisionParam != nullptr
+        && juce::roundToInt(syncDivisionParam->getCurrentValue()) > kFreeDivision) {
+        setTempoBpm(edit.tempoSequence.getTempoAt(fc.editTime.getStart()).getBpm());
+    }
+
     const float target = targetDelaySamples();
     const float smoothingCoeff = 1.0f - std::exp(-1.0f / static_cast<float>(0.08 * audioSampleRate));
     const float wowDepth = wowAmount * 0.0035f * static_cast<float>(audioSampleRate);

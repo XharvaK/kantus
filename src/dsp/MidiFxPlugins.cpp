@@ -221,6 +221,16 @@ void KantusArpeggiatorPlugin::setTempoBpm(double bpm) noexcept
                    std::memory_order_relaxed);
 }
 
+void KantusArpeggiatorPlugin::applyToBuffer(const te::PluginRenderContext& fc)
+{
+    // The arp rate is always tempo-synced, so the edit tempo is read here, inside the
+    // render call, and never from the message thread.
+    if (isEnabled())
+        setTempoBpm(editTempoBpmAt(fc));
+
+    KantusMidiFxBase::applyToBuffer(fc);
+}
+
 void KantusArpeggiatorPlugin::reset()
 {
     clearHeldNotes();
