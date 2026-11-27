@@ -2902,7 +2902,13 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
             { "synthPad", "5a9ef445d052c4ba" },
             { "reggaeSkank", "9ee28b74cfa09ae5" },
             { "funkClav", "62ca88342205b8f6" },
-            { "latinMontuno", "794d5288947be8dc" }
+            { "latinMontuno", "794d5288947be8dc" },
+            { "simplePad", "d1bebece4afacd7e" },
+            { "modulatedPad", "8c35bd94a90e7abd" },
+            { "rhythmicChords", "2b7d0c66160aea57" },
+            { "neoSoulExtended", "d44b9c66b0b7fa16" },
+            { "houseStabs", "768e6190a512529f" },
+            { "balladArpeggios", "68b262efa4406882" }
         };
 
         const int caseCount = static_cast<int> (sizeof (cases) / sizeof (cases[0]));
