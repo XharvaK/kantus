@@ -2,6 +2,7 @@
 
 #include "engine/BandContext.h"
 #include "engine/DrumMachineKitController.h"
+#include "engine/DrumGrooveEngine.h"
 #include "engine/DrumMap.h"
 #include "engine/DrummerGenerator.h"
 #include "engine/GrooveStats.h"
@@ -1839,6 +1840,41 @@ void runDrummerSelfTests (const CheckFn& check)
         check ("A3-06 BrushSweepUsesTheMappedSweepPadAndTapsKeepTheSnare (sweep "
                    + juce::String (sweepAt60) + ", taps " + juce::String (tapOnSnare) + ")",
                sweepAt60 >= 6 && tapOnSnare >= 4);
+    }
+
+    // A3-08 (R20 Sec 10): six acoustic styles have a dedicated rules profile and the
+    // latin and afrocuban corpus families behind them.
+    {
+        auto rockRequest = baseRequest();
+        rockRequest.style = "rock";
+        rockRequest.fills = 0.0;
+        rockRequest.humanize = 0.0;
+        const auto rockHash = DrummerGenerator::goldenHash (DrummerGenerator::generate (rockRequest));
+        juce::StringArray missing;
+
+        for (const char* style : { "shuffle", "halfTimeRock", "motown", "neoSoul", "bossa", "samba" })
+        {
+            auto request = rockRequest;
+            request.style = style;
+            const auto notes = DrummerGenerator::generate (request);
+
+            if (! DrummerGenerator::hasDedicatedProfile (style))
+                missing.add (juce::String (style) + ":profile");
+
+            if (notes.empty() || DrummerGenerator::goldenHash (notes) == rockHash)
+                missing.add (juce::String (style) + ":notes");
+        }
+
+        const auto bossaFamilies = DrumGrooveEngine::familiesForStyle ("bossa");
+        const auto sambaFamilies = DrumGrooveEngine::familiesForStyle ("samba");
+        const auto neoFamilies = DrumGrooveEngine::familiesForStyle ("neoSoul");
+        const bool families = bossaFamilies.contains ("latin") && bossaFamilies.contains ("afrocuban")
+                              && sambaFamilies.contains ("latin") && sambaFamilies.contains ("afrocuban")
+                              && neoFamilies.contains ("soul");
+
+        check ("A3-08 AcousticStylesHaveDedicatedProfilesAndCorpusFamilies ("
+                   + missing.joinIntoString (",") + ")",
+               missing.isEmpty() && families);
     }
 
     checkHardening (check);
