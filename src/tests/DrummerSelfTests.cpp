@@ -275,6 +275,20 @@ std::vector<BakedNote> bakedNotesOf (const te::MidiClip& clip)
     return notes;
 }
 
+/** A stable hash of the baked note list, for the A3-10 undo comparison. */
+juce::String bakedNotesHash (const te::MidiClip& clip)
+{
+    juce::String text;
+
+    for (auto* note : clip.getSequence().getNotes())
+        text += juce::String (note->getNoteNumber()) + "|"
+              + juce::String (static_cast<juce::int64> (std::llround (note->getStartBeat().inBeats() * 100000.0))) + "|"
+              + juce::String (static_cast<juce::int64> (std::llround (note->getLengthBeats().inBeats() * 100000.0))) + "|"
+              + juce::String (note->getVelocity()) + "\n";
+
+    return fnv1aHex (text);
+}
+
 /** The source tree's resources folder, found from the test working directory. */
 juce::File sourceResourcesDir()
 {
@@ -2604,6 +2618,74 @@ void runDrummerSelfTests (const CheckFn& check)
             check ("A3-09 PatternByNameReadsTheShippedFile", error.isEmpty() && ! rock.isEmpty()
                                                                && rock.cellsPerBar() == 16);
         }
+    }
+
+    // A3-10 (R21 P13): a regenerate replaces the SEQUENCE in one undoable swap, so the
+    // MidiClip rebinds and one undo restores the exact note list. The 64 bar time is the
+    // measured baseline.
+    {
+        DrummerTestEditFixture fixture;
+        auto& edit = fixture.get();
+        pinBandSeed (edit, 9011);
+        auto* track = te::getAudioTracks (edit).getFirst();
+
+        bool swapOk = false;
+        bool rebindOk = false;
+        bool undoOk = false;
+        bool redoOk = false;
+        bool modeOk = false;
+        double microsecondsPerRegenerate = 0.0;
+
+        if (track != nullptr)
+        {
+            PlayerController::InsertOptions options;
+            options.type = "drummer";
+            options.startBeat = 0.0;
+            options.bars = 64;
+            options.params = testObject ({ { "style", "rock" }, { "seed", 7001 }, { "engine", "rules" },
+                                           { "fills", 0.0 }, { "humanize", 0.0 }, { "followTrackId", "" } });
+
+            if (auto* clip = PlayerController::insertRegion (*track, options))
+            {
+                const auto beforeSequence = clip->state.getChildWithName (te::IDs::SEQUENCE);
+                const auto beforeHash = bakedNotesHash (*clip);
+                const int beforeNotes = clip->getSequence().getNumNotes();
+
+                PlayerController::setParameter (*clip, "seed", 7002);
+                const auto afterSequence = clip->state.getChildWithName (te::IDs::SEQUENCE);
+                const auto afterHash = bakedNotesHash (*clip);
+                const int afterNotes = clip->getSequence().getNumNotes();
+
+                swapOk = ! (beforeSequence == afterSequence);
+                rebindOk = afterNotes > 0 && afterNotes == clip->getSequence().getNumNotes()
+                           && afterHash != beforeHash;
+
+                edit.getUndoManager().undo();
+                undoOk = bakedNotesHash (*clip) == beforeHash
+                         && clip->getSequence().getNumNotes() == beforeNotes;
+                edit.getUndoManager().redo();
+                redoOk = bakedNotesHash (*clip) == afterHash
+                         && clip->getSequence().getNumNotes() == afterNotes;
+
+                const auto player = clip->state.getChildWithName (PlayerController::playerNode());
+                modeOk = player.getProperty ("lastWriteMode").toString() == "batched";
+
+                const auto start = juce::Time::getMillisecondCounterHiRes();
+
+                for (int i = 0; i < 5; ++i)
+                    PlayerController::setParameter (*clip, "seed", 7100 + i);
+
+                microsecondsPerRegenerate = (juce::Time::getMillisecondCounterHiRes() - start) * 1000.0 / 5.0;
+            }
+        }
+
+        check ("A3-10 RegenerateSwapsTheSequenceInOneUndoableStep (swap " + juce::String (static_cast<int> (swapOk))
+                   + ", rebind " + juce::String (static_cast<int> (rebindOk))
+                   + ", undo " + juce::String (static_cast<int> (undoOk))
+                   + ", redo " + juce::String (static_cast<int> (redoOk))
+                   + ", mode " + juce::String (static_cast<int> (modeOk))
+                   + ", 64 bar " + juce::String (microsecondsPerRegenerate / 1000.0, 2) + " ms)",
+               swapOk && rebindOk && undoOk && redoOk && modeOk);
     }
 
     // A3-04: a requested percussion layer must survive the default auto engine, which
