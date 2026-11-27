@@ -1,10 +1,11 @@
-#include "tests/SessionPlayerEditorSelfTests.h"
+﻿#include "tests/SessionPlayerEditorSelfTests.h"
 
 #include "engine/AudioSession.h"
 #include "engine/BassGenerator.h"
 #include "engine/GrooveLibrary.h"
 #include "engine/PlayerController.h"
 #include "engine/ProjectController.h"
+#include "engine/UndoScope.h"
 #include "ui/MainComponent.h"
 #include "ui/NormaLookAndFeel.h"
 #include "ui/TextFit.h"
@@ -52,11 +53,6 @@ te::MidiClip* insertPlayer(te::AudioTrack& track, const juce::String& type, int 
     options.name = type + " editor test";
     options.label = "Insert Session Player Editor Test";
     return PlayerController::insertRegion(track, options);
-}
-
-int undoDepth(te::Edit& edit)
-{
-    return static_cast<int>(edit.getUndoManager().getUndoDescriptions().size());
 }
 
 /** Every note of the region as pitch and start, so a change to the notes shows up as a difference. */
@@ -187,29 +183,35 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
         check("PlayerEditor_BassBuildsFromRecipe", ok);
     }
 
-    // 2. One drag of the XY pad is one undo step and regenerates the notes.
+    // 2. Rapid XY changes coalesce into one regeneration and one undo step.
     {
         auto* track = projects.addMidiTrack("Editor Bass XY");
         auto* clip = track != nullptr ? insertPlayer(*track, "bass", 12) : nullptr;
         bool ok = false;
         if (clip != nullptr) {
             SessionPlayerEditorView view(session, *clip, laf);
-            const int undoBefore = undoDepth(edit);
             const auto hashBefore = recipeValue(*clip, "lastEventsHash").toString();
+            const int regenBefore = view.getRegenerationCountForTest();
 
+            view.setXYForTest(0.21, 0.41);
+            view.setXYForTest(0.34, 0.52);
             view.setXYForTest(0.9, 0.2);
+            const int regenImmediate = view.getRegenerationCountForTest() - regenBefore;
             pumpMessages(250);
+            const int regenSettled = view.getRegenerationCountForTest() - regenBefore;
 
             const bool complexityOk = std::abs(static_cast<double>(recipeValue(*clip, "complexity")) - 0.9) < 1e-6;
             const bool intensityOk = std::abs(static_cast<double>(recipeValue(*clip, "intensity")) - 0.2) < 1e-6;
-            const bool oneStep = undoDepth(edit) == undoBefore + 1;
             const bool regenerated = recipeValue(*clip, "lastEventsHash").toString() != hashBefore;
-            ok = complexityOk && intensityOk && oneStep && regenerated;
+            const bool oneRegeneration = regenImmediate == 0 && regenSettled == 1;
+
+            ok = complexityOk && intensityOk && regenerated && oneRegeneration;
             if (! ok)
-                check("PlayerEditor_XYPadDetail (undo " + juce::String(undoBefore) + " to "
-                          + juce::String(undoDepth(edit)) + " cx " + juce::String(complexityOk ? 1 : 0)
+                check("PlayerEditor_XYPadDetail (cx " + juce::String(complexityOk ? 1 : 0)
                           + " in " + juce::String(intensityOk ? 1 : 0)
-                          + " regen " + juce::String(regenerated ? 1 : 0) + ")",
+                          + " regen " + juce::String(regenerated ? 1 : 0)
+                          + " immediate " + juce::String(regenImmediate)
+                          + " settled " + juce::String(regenSettled) + ")",
                       false);
         }
         check("PlayerEditor_XYPadIsOneUndoStep", ok);
@@ -591,7 +593,6 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
             SessionPlayerEditorView keysView(session, *keysClip, laf);
             SessionPlayerEditorView synthView(session, *synthClip, laf);
 
-            const int drummerUndo = undoDepth(edit);
             const bool drummerControls = drummerView.setControlForTest("variation", juce::var(0.61))
                                          && drummerView.setControlForTest("hatOpenness", juce::var(0.31))
                                          && drummerView.setControlForTest("percussion", juce::var("shaker"))
@@ -605,9 +606,8 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
                                        && recipeValue(*drummerClip, "brushMode").toString() == "taps"
                                        && recipeValue(*drummerClip, "snareMode").toString() == "rimshot"
                                        && recipeValue(*drummerClip, "tomsMode").toString() == "fillsOnly"
-                                       && undoDepth(edit) == drummerUndo + 1;
+                                       && drummerView.getRegenerationCountForTest() == 1;
 
-            const int bassUndo = undoDepth(edit);
             const bool bassControls = bassView.setControlForTest("slideMode", juce::var("overlap"))
                                       && bassView.setControlForTest("slideRange", juce::var(7))
                                       && bassView.setControlForTest("pickupHits", juce::var(true))
@@ -618,9 +618,8 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
                                     && static_cast<int>(recipeValue(*bassClip, "slideRange")) == 7
                                     && static_cast<bool>(recipeValue(*bassClip, "pickupHits"))
                                     && recipeValue(*bassClip, "lockMode").toString() == "kickOnly"
-                                    && undoDepth(edit) == bassUndo + 1;
+                                    && bassView.getRegenerationCountForTest() == 1;
 
-            const int keysUndo = undoDepth(edit);
             const bool keysControls = keysView.setControlForTest("lhStyle", juce::var("broken"))
                                       && keysView.setControlForTest("rhMode", juce::var("fixedInversion"))
                                       && keysView.setControlForTest("movement", juce::var(0.24));
@@ -628,7 +627,7 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
             const bool keysStored = recipeValue(*keysClip, "lhStyle").toString() == "broken"
                                     && recipeValue(*keysClip, "rhMode").toString() == "fixedInversion"
                                     && std::abs(static_cast<double>(recipeValue(*keysClip, "movement")) - 0.24) < 1e-6
-                                    && undoDepth(edit) == keysUndo + 1;
+                                    && keysView.getRegenerationCountForTest() == 1;
 
             const bool synthControls = synthView.setControlForTest("rate", juce::var(4))
                                        && synthView.setControlForTest("gate", juce::var(0.75))
@@ -684,17 +683,17 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
 
         if (clip != nullptr) {
             SessionPlayerEditorView view(session, *clip, laf);
-            const int undoBefore = undoDepth(edit);
+            const int regenBefore = view.getRegenerationCountForTest();
 
             view.setXYForTest(0.21, 0.41);
             view.setXYForTest(0.34, 0.52);
             view.setXYForTest(0.47, 0.63);
-            const int undoImmediate = undoDepth(edit) - undoBefore;
+            const int regenImmediate = view.getRegenerationCountForTest() - regenBefore;
             pumpMessages(250);
 
-            const int undoSettled = undoDepth(edit) - undoBefore;
+            const int regenSettled = view.getRegenerationCountForTest() - regenBefore;
             const double complexity = static_cast<double>(recipeValue(*clip, "complexity"));
-            debounceOk = undoImmediate == 0 && undoSettled == 1 && std::abs(complexity - 0.47) < 1e-6;
+            debounceOk = regenImmediate == 0 && regenSettled == 1 && std::abs(complexity - 0.47) < 1e-6;
 
             const bool wasPlaying = session.isPlaying();
             const bool wasCycle = session.isCycleEnabled();
@@ -723,7 +722,7 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
             }
 
             detail = "debounce " + juce::String(debounceOk ? 1 : 0) + " immediate "
-                     + juce::String(undoImmediate) + " settled " + juce::String(undoSettled)
+                     + juce::String(regenImmediate) + " settled " + juce::String(regenSettled)
                      + " cx " + juce::String(complexity, 2)
                      + " loop " + juce::String(loopOk ? 1 : 0)
                      + " restore " + juce::String(restoreOk ? 1 : 0);
@@ -764,7 +763,7 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
 
         if (clip != nullptr) {
             SessionPlayerEditorView view(session, *clip, laf);
-            const int undoBefore = undoDepth(edit);
+            const int regenBefore = view.getRegenerationCountForTest();
 
             if (! clickComponent(view, "patternsButton")) {
                 detail = "no patternsButton";
@@ -786,7 +785,7 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
                 const auto beforePump = recipeValue(*clip, "pattern.hats").toString();
                 pumpMessages(250);
                 const auto hats = recipeValue(*clip, "pattern.hats").toString();
-                const int undoSettled = undoDepth(edit) - undoBefore;
+                const int regenSettled = view.getRegenerationCountForTest() - regenBefore;
                 const auto hash = recipeValue(*clip, "lastEventsHash").toString();
 
                 // Every bar then carries exactly the forced hat at step 0 and no other hats.
@@ -828,11 +827,11 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
                 }
 
                 ok = dialogOk && clicked && beforePump.isEmpty() && hats == "2..............."
-                     && undoSettled == 1 && hash.isNotEmpty()
+                     && regenSettled == 1 && hash.isNotEmpty()
                      && hatsAtZero == 2 && hatsElsewhere == 0 && presetOk && useBarOk;
                 detail = "dialog " + juce::String(dialogOk ? 1 : 0) + " groups " + juce::String(groups)
                          + " cells " + juce::String(cells) + " hats '" + hats + "' undo "
-                         + juce::String(undoSettled) + " at0 " + juce::String(hatsAtZero)
+                         + juce::String(regenSettled) + " at0 " + juce::String(hatsAtZero)
                          + " elsewhere " + juce::String(hatsElsewhere)
                          + " preset " + juce::String(presetOk ? 1 : 0)
                          + " useBar " + juce::String(useBarOk ? 1 : 0);

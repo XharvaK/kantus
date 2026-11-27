@@ -105,6 +105,8 @@ public:
     bool scrollDrumPreviewForTest(int deltaBars);
     /** 2H-A11 test hook: the value of a main knob by recipe key, or -1 when absent. */
     double mainKnobValueForTest(const juce::String& key) const;
+    /** U-04 test hook: how many parameter writes regenerated the region. */
+    int getRegenerationCountForTest() const noexcept { return regenerationCount; }
     /** 2H-M01 test hook: the title label, so a test can assert it fits a narrow header. */
     juce::Label& getTitleLabelForTest() noexcept { return title; }
 
@@ -238,6 +240,7 @@ private:
     bool pendingPatternsDirty = false;
     double pendingSinceMs = 0.0;
     bool patternsOpen = false;
+    int regenerationCount = 0;
 
     // Main tab interactive controls
     std::array<juce::TextButton, 7> kitPadButtons;

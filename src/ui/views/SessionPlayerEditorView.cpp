@@ -1840,6 +1840,8 @@ void SessionPlayerEditorView::applyParams(const juce::var& params)
 
     juce::String error;
     PlayerController::setParams(*clip, params, &error);
+    if (error.isEmpty())
+        ++regenerationCount;
     refreshFromClip();
 
     if (onChanged)
@@ -1945,11 +1947,17 @@ void SessionPlayerEditorView::flushPendingChanges()
     if (! editable || clip == nullptr || ! PlayerController::isPlayerRegion(*clip))
         return;
 
-    if (hasPatterns)
+    if (hasPatterns) {
         PlayerController::setPattern(*clip, patterns, nullptr);
+        ++regenerationCount;
+    }
 
-    if (auto* object = params.getDynamicObject(); object != nullptr && ! object->getProperties().isEmpty())
-        PlayerController::setParams(*clip, params, nullptr);
+    if (auto* object = params.getDynamicObject(); object != nullptr && ! object->getProperties().isEmpty()) {
+        juce::String error;
+        PlayerController::setParams(*clip, params, &error);
+        if (error.isEmpty())
+            ++regenerationCount;
+    }
 
     refreshFromClip();
     if (onChanged)
