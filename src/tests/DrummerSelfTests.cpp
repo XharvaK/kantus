@@ -1,14 +1,17 @@
 #include "tests/DrummerSelfTests.h"
 
 #include "engine/BandContext.h"
+#include "engine/DrumMachineKitController.h"
 #include "engine/DrumMap.h"
 #include "engine/DrummerGenerator.h"
 #include "engine/GrooveStats.h"
+#include "engine/MarkerController.h"
 #include "engine/PlayerController.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 namespace kantus::tests {
@@ -191,6 +194,73 @@ juce::String fnv1aHex (const juce::String& text)
     }
 
     return hex;
+}
+
+/** A plain var object, so a test can call the same public API the editor uses. */
+juce::var testObject (std::initializer_list<std::pair<const char*, juce::var>> values)
+{
+    juce::DynamicObject::Ptr object (new juce::DynamicObject());
+
+    for (const auto& value : values)
+        object->setProperty (juce::Identifier (value.first), value.second);
+
+    return juce::var (object.get());
+}
+
+/** The self-test suite runs without opening an audio device. */
+class DrummerTestHeadlessBehaviour final : public te::EngineBehaviour
+{
+public:
+    bool autoInitialiseDeviceManager() override { return false; }
+};
+
+/** Borrows the running application engine, or builds a headless one for a single Edit. */
+class DrummerTestEditFixture
+{
+public:
+    DrummerTestEditFixture()
+    {
+        auto engines = te::Engine::getEngines();
+
+        if (! engines.isEmpty())
+        {
+            edit = te::Edit::createSingleTrackEdit (*engines.getFirst());
+        }
+        else
+        {
+            engine = std::make_unique<te::Engine> (juce::String ("KantusDrummerSelfTest"), nullptr,
+                                                   std::make_unique<DrummerTestHeadlessBehaviour>());
+            edit = te::Edit::createSingleTrackEdit (*engine);
+        }
+    }
+
+    DrummerTestEditFixture (const DrummerTestEditFixture&) = delete;
+    DrummerTestEditFixture& operator= (const DrummerTestEditFixture&) = delete;
+
+    te::Edit& get() { return *edit; }
+
+private:
+    std::unique_ptr<te::Engine> engine;
+    std::unique_ptr<te::Edit> edit;
+};
+
+struct BakedNote
+{
+    int pitch = 0;
+    double start = 0.0;
+    double length = 0.0;
+    int velocity = 0;
+};
+
+std::vector<BakedNote> bakedNotesOf (const te::MidiClip& clip)
+{
+    std::vector<BakedNote> notes;
+
+    for (auto* note : clip.getSequence().getNotes())
+        notes.push_back ({ note->getNoteNumber(), note->getStartBeat().inBeats(),
+                           note->getLengthBeats().inBeats(), note->getVelocity() });
+
+    return notes;
 }
 
 } // namespace
@@ -1491,6 +1561,184 @@ void runDrummerSelfTests (const CheckFn& check)
                    + juce::String (plainHats) + " to " + juce::String (ownedHats) + ")",
                crashOnPush && kickOnPush && ! crashWithoutPush && plainHats > 0
                    && ownedHats < plainHats);
+    }
+
+    // A3-04 (R20 DR8): percussion writes its own piece per mode, auto joins a high energy
+    // section, and a kit without the piece drops it and reports lastDroppedForKit.
+    {
+        DrummerTestEditFixture fixture;
+        auto& edit = fixture.get();
+        auto* track = te::getAudioTracks (edit).getFirst();
+
+        auto insertMode = [track] (double startBeat, const juce::String& mode) -> te::MidiClip*
+        {
+            if (track == nullptr)
+                return nullptr;
+
+            PlayerController::InsertOptions options;
+            options.type = "drummer";
+            options.startBeat = startBeat;
+            options.bars = 4;
+            options.params = testObject ({ { "style", "rock" }, { "seed", 17 }, { "engine", "rules" },
+                                           { "fills", 0.0 }, { "humanize", 0.08 }, { "swing", 0.0 },
+                                           { "followTrackId", "" }, { "drumMap", "gm" },
+                                           { "percussion", mode } });
+            return PlayerController::insertRegion (*track, options);
+        };
+
+        auto* shakerClip = insertMode (0.0, "shaker");
+        auto* tambourineClip = insertMode (16.0, "tambourine");
+        auto* clapClip = insertMode (32.0, "claps");
+
+        int shakerNotes = 0;
+        bool sixteenths = true;
+
+        if (shakerClip != nullptr)
+            for (const auto& note : bakedNotesOf (*shakerClip))
+                if (note.pitch == 82)
+                {
+                    ++shakerNotes;
+                    const double steps = note.start * 4.0;
+
+                    if (std::abs (steps - std::round (steps)) > 0.05)
+                        sixteenths = false;
+                }
+
+        int tambourineNotes = 0;
+        bool onTwoAndFour = true;
+
+        if (tambourineClip != nullptr)
+            for (const auto& note : bakedNotesOf (*tambourineClip))
+                if (note.pitch == 54)
+                {
+                    ++tambourineNotes;
+                    const double inBar = note.start - std::floor (note.start / 4.0) * 4.0;
+
+                    if (std::abs (inBar - 1.0) > 0.06 && std::abs (inBar - 3.0) > 0.06)
+                        onTwoAndFour = false;
+                }
+
+        int clapNotes = 0;
+        double spreadSum = 0.0;
+        bool spreadInRange = true;
+
+        if (clapClip != nullptr)
+        {
+            const auto notes = bakedNotesOf (*clapClip);
+
+            for (const auto& note : notes)
+            {
+                if (note.pitch != 39)
+                    continue;
+
+                ++clapNotes;
+                double nearest = 1.0;
+
+                for (const auto& snare : notes)
+                    if (snare.pitch == 38)
+                        nearest = std::min (nearest, std::abs (snare.start - note.start));
+
+                const double spreadMs = nearest * 60000.0 / 120.0;
+                spreadSum += spreadMs;
+
+                if (spreadMs < 2.5 || spreadMs > 9.0)
+                    spreadInRange = false;
+            }
+        }
+
+        auto countPercussion = [] (const te::MidiClip* clip)
+        {
+            int count = 0;
+
+            if (clip != nullptr)
+                for (const auto& note : bakedNotesOf (*clip))
+                    if (note.pitch == 39 || note.pitch == 54 || note.pitch == 82)
+                        ++count;
+
+            return count;
+        };
+
+        int loudAuto = 0, quietAuto = 0;
+        {
+            DrummerTestEditFixture loudFixture;
+            auto& loudEdit = loudFixture.get();
+            MarkerController::add (loudEdit, "Chorus", 0.0, 16.0);
+            auto* loudTrack = te::getAudioTracks (loudEdit).getFirst();
+
+            if (loudTrack != nullptr)
+            {
+                PlayerController::InsertOptions options;
+                options.type = "drummer";
+                options.startBeat = 0.0;
+                options.bars = 4;
+                options.params = testObject ({ { "style", "rock" }, { "seed", 19 }, { "engine", "rules" },
+                                               { "fills", 0.0 }, { "humanize", 0.08 }, { "swing", 0.0 },
+                                               { "followTrackId", "" }, { "drumMap", "gm" },
+                                               { "percussion", "auto" } });
+                loudAuto = countPercussion (PlayerController::insertRegion (*loudTrack, options));
+            }
+        }
+        {
+            DrummerTestEditFixture quietFixture;
+            auto& quietEdit = quietFixture.get();
+            MarkerController::add (quietEdit, "Intro", 0.0, 16.0);
+            auto* quietTrack = te::getAudioTracks (quietEdit).getFirst();
+
+            if (quietTrack != nullptr)
+            {
+                PlayerController::InsertOptions options;
+                options.type = "drummer";
+                options.startBeat = 0.0;
+                options.bars = 4;
+                options.params = testObject ({ { "style", "rock" }, { "seed", 19 }, { "engine", "rules" },
+                                               { "fills", 0.0 }, { "humanize", 0.08 }, { "swing", 0.0 },
+                                               { "followTrackId", "" }, { "drumMap", "gm" },
+                                               { "percussion", "auto" } });
+                quietAuto = countPercussion (PlayerController::insertRegion (*quietTrack, options));
+            }
+        }
+
+        DrummerTestEditFixture kitFixture;
+        auto& kitEdit = kitFixture.get();
+        const std::vector<KitPad> pads { KitPad { 36, "Kick", 0, DrumPiece::kick },
+                                         KitPad { 38, "Snare", 0, DrumPiece::snare },
+                                         KitPad { 42, "Closed Hat", 1, DrumPiece::hatClosed } };
+        auto* kit = DrumMachineKitController::createKit (kitEdit, "Percussion Drop Kit", pads);
+        auto* conductor = kit != nullptr ? DrumMachineKitController::findConductor (*kit) : nullptr;
+        int dropped = -1, kitNotes = 0;
+
+        if (conductor != nullptr)
+        {
+            PlayerController::InsertOptions options;
+            options.type = "drummer";
+            options.startBeat = 0.0;
+            options.bars = 4;
+            options.params = testObject ({ { "style", "rock" }, { "seed", 23 }, { "engine", "rules" },
+                                           { "fills", 0.0 }, { "humanize", 0.08 }, { "swing", 0.0 },
+                                           { "followTrackId", "" }, { "percussion", "shaker" } });
+            auto* clip = PlayerController::insertRegion (*conductor, options);
+
+            if (clip != nullptr)
+            {
+                const auto node = clip->state.getChildWithName (PlayerController::playerNode());
+                dropped = static_cast<int> (node.getProperty ("lastDroppedForKit"));
+                kitNotes = static_cast<int> (clip->getSequence().getNotes().size());
+            }
+        }
+
+        const bool modes = shakerNotes >= 60 && sixteenths
+                           && tambourineNotes == 8 && onTwoAndFour
+                           && clapNotes == 8 && spreadInRange;
+        const bool autoMode = loudAuto > 0 && quietAuto == 0;
+        const bool kitDrops = conductor != nullptr && dropped > 0 && kitNotes > 0;
+
+        check ("A3-04 PercussionModesWriteTheirPieceAndMissingKitPiecesDrop (shaker "
+                   + juce::String (shakerNotes) + " tambourine " + juce::String (tambourineNotes)
+                   + " claps " + juce::String (clapNotes) + " spread "
+                   + juce::String (clapNotes > 0 ? spreadSum / static_cast<double> (clapNotes) : 0.0, 2)
+                   + " ms, auto " + juce::String (loudAuto) + "/" + juce::String (quietAuto)
+                   + ", dropped " + juce::String (dropped) + ")",
+               modes && autoMode && kitDrops);
     }
 
     checkHardening (check);
