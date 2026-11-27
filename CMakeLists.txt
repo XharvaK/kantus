@@ -424,8 +424,6 @@ target_sources(Kantus
         src/ui/views/KantusSynthEditorView.cpp
         src/ui/views/QuickSamplerView.h
         src/ui/views/QuickSamplerView.cpp
-        src/ui/views/DrummerEditorView.h
-        src/ui/views/DrummerEditorView.cpp
         src/ui/views/SessionPlayerEditorView.h
         src/ui/views/SessionPlayerEditorView.cpp
         src/ui/views/ChannelStripComponent.h

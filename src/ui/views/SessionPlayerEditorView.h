@@ -239,6 +239,8 @@ private:
     juce::var pendingPatterns;
     bool pendingPatternsDirty = false;
     double pendingSinceMs = 0.0;
+    bool dragGestureActive = false;
+    bool dragTransactionOpened = false;
     bool patternsOpen = false;
     int regenerationCount = 0;
 
@@ -271,6 +273,7 @@ private:
     juce::Label hint;
 
     // U-04 audition state, saved while the loop runs.
+    te::Edit* auditionedEdit = nullptr;
     bool auditioning = false;
     bool auditionSavedPlaying = false;
     bool auditionSavedCycle = false;

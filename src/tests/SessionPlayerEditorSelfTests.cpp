@@ -860,7 +860,7 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
             const int takeCount = static_cast<int>(takeSeedsOf(*clip).size());
             const int activeSeed = static_cast<int>(recipeValue(*clip, "seed"));
             const int stripCount = countComponentsWithPrefix(view, "takeSeed_");
-            const bool twoTakes = first && second && takeCount == 2 && stripCount == 2 && activeSeed != 0;
+            const bool twoTakes = first && second && takeCount == 3 && stripCount == 3 && activeSeed != 0;
 
             const bool clickedA = clickComponent(view, "takeA");
             pumpMessages(30);
@@ -1167,6 +1167,65 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
         }
 
         check("PlayerEditor_FollowStatusDisplay (" + detail + ")", ok);
+    }
+
+    {
+        // Wave S2 (PL-C3, PL-H10): Synth editor Main controls, Take A preservation, and portable presets.
+        auto* synthTrack = session.getProjectController().addMidiTrack("Editor Synth S2");
+        PlayerController::InsertOptions opts;
+        opts.type = "synth";
+        opts.bars = 4;
+        opts.params = juce::var(new juce::DynamicObject());
+        opts.params.getDynamicObject()->setProperty("seed", 1357);
+        opts.params.getDynamicObject()->setProperty("rate", 4);
+        opts.params.getDynamicObject()->setProperty("legato", true);
+        juce::String err;
+        auto* synthClip = synthTrack != nullptr ? PlayerController::insertRegion(*synthTrack, opts, &err) : nullptr;
+
+        bool synthUiOk = false;
+        if (synthClip != nullptr) {
+            {
+                SessionPlayerEditorView view(session, *synthClip, laf);
+                view.setSize(1024, 680);
+                const bool mainKnobSynced = std::abs(view.mainKnobValueForTest("rate") - 4.0) < 1.0e-6
+                                            && view.mainKnobValueForTest("octaveRange") >= 1.0;
+                const bool changedRate = view.setControlForTest("rate", 8);
+                view.setControlForTest("legato", false);
+                synthUiOk = mainKnobSynced && changedRate;
+            }
+            // Destructor flushes pending params before teardown.
+            synthUiOk = synthUiOk && static_cast<int>(recipeValue(*synthClip, "rate")) == 8
+                        && ! static_cast<bool>(recipeValue(*synthClip, "legato"));
+
+            const bool takeOk = PlayerController::newTake(*synthClip);
+            const auto seedsAfterTake = recipeValue(*synthClip, "takeSeeds").toString();
+            const bool savedTakeA = takeOk && seedsAfterTake.startsWith("1357,");
+            const bool recalledA = PlayerController::setActiveTake(*synthClip, 1357)
+                                   && static_cast<int>(recipeValue(*synthClip, "seed")) == 1357;
+
+            synthUiOk = synthUiOk && savedTakeA && recalledA;
+
+            const auto tempRoot = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                      .getChildFile("KantusPresetS2_" + juce::String(juce::Time::currentTimeMillis()));
+            PlayerController::PresetRootGuard guard(tempRoot);
+            PlayerController::setParams(*synthClip, [&] {
+                juce::var o(new juce::DynamicObject());
+                o.getDynamicObject()->setProperty("followTrackId", synthTrack->itemID.toString());
+                return o;
+            }());
+            const bool savedPreset = PlayerController::saveUserPreset(*synthClip, "Portable Synth");
+            auto presets = PlayerController::describeUserPresets("synth");
+            bool portableOk = false;
+            if (auto* arr = presets.getArray(); savedPreset && arr != nullptr && arr->size() > 0) {
+                const auto p = propertyOfVar((*arr)[0], "params");
+                portableOk = propertyOfVar(p, "followTrackId").isVoid()
+                             && propertyOfVar(p, "seed").isVoid()
+                             && propertyOfVar(p, "bars").isVoid();
+            }
+            tempRoot.deleteRecursively();
+            synthUiOk = synthUiOk && portableOk;
+        }
+        check("PlayerEditor_SynthMainTakeAAndPortablePreset", synthUiOk);
     }
 
     // Leave the shared session as this suite found it.

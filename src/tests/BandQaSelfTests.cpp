@@ -4,8 +4,10 @@
 #include "dsp/StarterInstrumentPlugin.h"
 #include "engine/AudioAnalysis.h"
 #include "engine/BandContextBuilder.h"
+#include "engine/ChordController.h"
 #include "engine/CommandService.h"
 #include "engine/ExportController.h"
+#include "engine/MarkerController.h"
 #include "engine/MultiOutRouting.h"
 #include "engine/PlayerController.h"
 #include "engine/PluginHostManager.h"
@@ -187,6 +189,15 @@ juce::String bandClipSignature(const te::MidiClip& clip)
         mix(static_cast<juce::uint64>(note->getVelocity()));
     }
 
+    mix(static_cast<juce::uint64>(sequence.getControllerEvents().size()));
+    for (const auto* cc : sequence.getControllerEvents()) {
+        if (cc == nullptr)
+            continue;
+        mix(static_cast<juce::uint64>(cc->getType()));
+        mix(static_cast<juce::uint64>(std::llround(cc->getBeatPosition().inBeats() * 1.0e6)));
+        mix(static_cast<juce::uint64>(cc->getControllerValue()));
+    }
+
     mix(static_cast<juce::uint64>(std::llround(clip.getPosition().getStart().inSeconds() * 1.0e3)));
     mix(static_cast<juce::uint64>(std::llround(clip.getPosition().getEnd().inSeconds() * 1.0e3)));
     return juce::String::toHexString(static_cast<juce::int64>(hash)).paddedLeft('0', 16);
@@ -223,7 +234,18 @@ void runBandGenerationQa(const CheckFn& check, bool report, juce::StringArray& s
         // differ before any generator runs.
         BandContextBuilder::setBandSeed(edit, 4242u + static_cast<juce::uint32>(meterIndex));
 
+        const double expectedBeats = 8.0 * meter.beatsPerBar;
+        ChordController::addChord(edit, "C", 0.0, expectedBeats * 0.5);
+        ChordController::addChord(edit, "Am", expectedBeats * 0.5, expectedBeats * 0.5);
+        MarkerController::add(edit, "Verse", 0.0, expectedBeats * 0.5);
+        MarkerController::add(edit, "Chorus", expectedBeats * 0.5, expectedBeats * 0.5);
+
         const int keysModeIndex = static_cast<int>(meterIndex % 3);
+        const int styleSlot = static_cast<int>(meterIndex % 3);
+        const char* const kDrummerStyles[] = { "rock", "house", "turkishpop" };
+        const char* const kBassStyles[] = { "rockFinger", "synth808", "uprightJazz" };
+        const char* const kKeysStyles[] = { "blockChords", "balladPiano", "turkishPop" };
+        const char* const kSynthStyles[] = { "arpUp", "pump", "padPulses" };
         signature.add(juce::String(meter.name));
         const char* const types[] = { "drummer", "bass", "keys", "synth" };
         const char* const names[] = { "QA Drummer", "QA Bass", "QA Keys", "QA Synth" };
@@ -243,11 +265,16 @@ void runBandGenerationQa(const CheckFn& check, bool report, juce::StringArray& s
             auto params = juce::var(new juce::DynamicObject());
             params.getDynamicObject()->setProperty("seed", 4242);
 
-            if (juce::String(types[i]) == "keys")
+            if (i == 0)
+                params.getDynamicObject()->setProperty("style", kDrummerStyles[styleSlot]);
+            else if (i == 1)
+                params.getDynamicObject()->setProperty("style", kBassStyles[styleSlot]);
+            else if (i == 2) {
+                params.getDynamicObject()->setProperty("style", kKeysStyles[styleSlot]);
                 params.getDynamicObject()->setProperty("lhStyle", kKeysLeftModes[keysModeIndex]);
-
-            if (juce::String(types[i]) != "drummer")
-                params.getDynamicObject()->setProperty("followTrackId", juce::String());
+            } else if (i == 3) {
+                params.getDynamicObject()->setProperty("style", kSynthStyles[styleSlot]);
+            }
 
             PlayerController::InsertOptions options;
             options.type = types[i];
@@ -269,9 +296,9 @@ void runBandGenerationQa(const CheckFn& check, bool report, juce::StringArray& s
             continue;
         }
 
-        const double expectedBeats = 8.0 * meter.beatsPerBar;
         double firstEnd = -1.0;
         bool aligned = true;
+        bool eachNonEmpty = true;
         int silentHits = 0;
         int overlaps = 0;
         int leftStaccato = 0;
@@ -285,6 +312,8 @@ void runBandGenerationQa(const CheckFn& check, bool report, juce::StringArray& s
 
             const auto& sequence = clip->getSequence();
             notes += sequence.getNumNotes();
+            if (sequence.getNumNotes() <= 0)
+                eachNonEmpty = false;
 
             for (const auto* note : sequence.getNotes()) {
                 if (note == nullptr)
@@ -293,8 +322,10 @@ void runBandGenerationQa(const CheckFn& check, bool report, juce::StringArray& s
                 if (note->getVelocity() <= 1)
                     ++silentHits;
 
+                // Left-hand bass/companion register sits below 55 (G3); right-hand ballad arpeggios
+                // on Am reach A3 (57) with 16th steps and are not left-hand staccato hits.
                 const bool keysLeft = juce::String(types[i]) == "keys"
-                                      && note->getNoteNumber() < 60
+                                      && note->getNoteNumber() < 55
                                       && note->getLengthBeats().inBeats() <= 0.25 + 1.0e-6;
 
                 if (keysLeft) {
@@ -317,6 +348,8 @@ void runBandGenerationQa(const CheckFn& check, bool report, juce::StringArray& s
             if (firstEnd < 0.0)
                 firstEnd = endBeat;
 
+            worstRegionError = juce::jmax(worstRegionError, std::abs(endBeat - expectedBeats));
+
             if (std::abs(endBeat - expectedBeats) > 1.0e-3) {
                 aligned = false;
 
@@ -335,7 +368,7 @@ void runBandGenerationQa(const CheckFn& check, bool report, juce::StringArray& s
                   + juce::String(expectedBeats, 2) + " beats; ends "
                   + endLines.joinIntoString(", ") + (endExample.isNotEmpty() ? "; " + endExample : juce::String())
                   + ")",
-              aligned && notes > 0);
+              aligned && eachNonEmpty && notes > 0);
 
         emit(juce::String("BandQa ") + meter.name
                   + " no silent velocity 1 hit and no overlapping same pitch note (silent "
@@ -352,8 +385,7 @@ void runBandGenerationQa(const CheckFn& check, bool report, juce::StringArray& s
         totalSilentHits += silentHits;
         totalOverlaps += overlaps;
         totalLeftStaccato += leftStaccato;
-        totalAlignedRegions += aligned ? 4 : 0;
-        worstRegionError = juce::jmax(worstRegionError, std::abs(firstEnd - expectedBeats));
+        totalAlignedRegions += (aligned && eachNonEmpty) ? 4 : 0;
         meterLines.add(juce::String(meter.name) + " " + juce::String(notes) + "n");
     }
 

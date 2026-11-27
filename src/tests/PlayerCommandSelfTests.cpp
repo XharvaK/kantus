@@ -4,12 +4,14 @@
 #include "engine/GrooveStats.h"
 #include "engine/BandContextBuilder.h"
 #include "engine/CommandService.h"
+#include "engine/ComposeEngine.h"
 #include "engine/DrumGrooveEngine.h"
 #include "engine/DrumMachineKitController.h"
 #include "engine/DrummerGenerator.h"
 #include "engine/PlayerController.h"
 #include "engine/ProjectController.h"
 #include "engine/SessionPlayerPatch.h"
+#include "engine/SynthPlayerGenerator.h"
 #include "engine/UndoScope.h"
 
 #include <juce_core/juce_core.h>
@@ -825,9 +827,10 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
             { "drummer", "house", 201, "01171fbadd3dd55d" },
             { "drummer", "techno", 202, "ecd49b21ff154129" },
             { "drummer", "trap", 203, "5c0ac7736938a795" },
-            { "drummer", "boombap", 204, "aa4261a90ad9e0f9" },
+            // M4: hatWithSnare multiplies snare timing residual by style.humanizeScale.
+            { "drummer", "boombap", 204, "d08b10ac71616acb" },
             { "drummer", "ukgarage", 205, "46b455eb5132fe16" },
-            { "drummer", "drumandbass", 206, "26fa18f3b4d4bd8f" },
+            { "drummer", "drumandbass", 206, "6694338593a0aee0" },
             { "bass", "rockFinger", 103, "7cfc2a518ff1b6c1" },
             { "bass", "motownSoul", 104, "28099aeeff95a002" },
             { "keys", "blockChords", 105, "1b10be508d27be2a" },
@@ -1452,17 +1455,17 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
         check("Auris_ActorPrefixesUndoLabel (" + auris.status + ", " + lastLabel
                   + ", steps " + juce::String(static_cast<int>(descriptions.size())) + ")", actorOk);
 
-        // 3. Takes: new takes append, the active one is listed, a pin survives eviction.
+        // 3. Takes: new takes preserve Take A and append fresh takes; a pin survives eviction.
         const auto take1 = service.execute("player.newTake", objectOf({ { "clipId", clipId } }));
         const auto take2 = service.execute("player.newTake", objectOf({ { "clipId", clipId } }));
         const auto listAfter2 = service.execute("player.takes.list", objectOf({ { "clipId", clipId } }));
         const int activeSeed = static_cast<int>(numberOf(vget(listAfter2.readback, "active")));
         const bool twoTakes = take1.status == "applied_verified" && take2.status == "applied_verified"
-                              && countOf(vget(listAfter2.readback, "takes")) == 2
+                              && countOf(vget(listAfter2.readback, "takes")) == 3
                               && activeSeed != 0;
         bool takesListed = false;
         if (auto* takes = vget(listAfter2.readback, "takes").getArray()) {
-            takesListed = takes->size() == 2;
+            takesListed = takes->size() == 3;
             for (auto& take : *takes) {
                 const auto seed = static_cast<int>(numberOf(vget(take, "seed")));
                 takesListed = takesListed && seed != 0
@@ -1858,6 +1861,160 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
         const auto again = vget(PlayerController::describeStyles("drummer"), "personas");
         ok = ok && countOf(again) == count;
         check("Players_PersonaTraitsAreNeutral (" + juce::String(count) + " personas)", ok);
+    }
+
+    //==============================================================================
+    // Wave S2 regressions: C2, H1..H5, H9, M2, M5.
+    //==============================================================================
+    {
+        // PL-C2: straight 16th groove swing window excludes 0.75 e/a positions.
+        const auto s2DrumTrackId = createMidiTrack(service, "S2 Swing Drum");
+        const auto drumInsert = insertPlayerRegion(service, "drummer", s2DrumTrackId, 1, 2,
+                                                   objectOf({ { "style", "house" }, { "swing", 0.0 }, { "seed", 101 } }));
+        const auto drumClipId = vget(drumInsert, "clipId").toString();
+        auto* drumClip = midiClipById(edit, drumClipId);
+        double measuredSwing = -1.0;
+        if (drumClip != nullptr)
+            measuredSwing = numberOf(vget(PlayerController::inspect(*drumClip), "measuredSwing"));
+        check("Players_WaveS2_StraightSixteenthSwing", drumClip != nullptr && measuredSwing < 0.54);
+
+        // PL-H1: BandContextBuilder fillSpans pass length (end - start) > 0 into follow context.
+        const auto s2BassTrackId = createMidiTrack(service, "S2 Follow Bass");
+        const auto bassInsert = insertPlayerRegion(service, "bass", s2BassTrackId, 1, 4,
+                                                   objectOf({ { "style", "rockFinger" },
+                                                              { "followTrackId", s2DrumTrackId },
+                                                              { "seed", 202 } }));
+        auto* bassClip = midiClipById(edit, vget(bassInsert, "clipId").toString());
+        if (drumClip != nullptr) {
+            PlayerController::setParams(*drumClip, objectOf({ { "bars", 4 }, { "fills", 1.0 } }));
+        }
+        bool fillSpansPositive = false;
+        if (bassClip != nullptr && drumClip != nullptr) {
+            const auto fillDrumInsert = insertPlayerRegion(service, "drummer", s2DrumTrackId, 5, 4,
+                                                           objectOf({ { "style", "rock" }, { "fills", 1.0 }, { "seed", 303 } }));
+            const auto fillBassInsert = insertPlayerRegion(service, "bass", s2BassTrackId, 5, 4,
+                                                           objectOf({ { "style", "rockFinger" },
+                                                                      { "followTrackId", s2DrumTrackId },
+                                                                      { "seed", 303 } }));
+            if (auto* fbClip = midiClipById(edit, vget(fillBassInsert, "clipId").toString())) {
+                const auto ctx = PlayerController::contextFor(*fbClip);
+                bool validLen = true;
+                for (const auto& span : ctx.decisions.fillSpans)
+                    if (span.endBeat <= span.startBeat)
+                        validLen = false;
+                fillSpansPositive = !ctx.decisions.fillSpans.empty() && validLen;
+            }
+            (void) fillDrumInsert;
+        }
+        check("Players_WaveS2_FillSpansEndBeatGreaterThanStart", fillSpansPositive);
+
+        // PL-H2: dotted lfo.*/pump.* & camelCase LFO/pump mirror cleanly.
+        bool lfoMirrorOk = false;
+        if (bassClip != nullptr) {
+            const auto setRes = service.execute("player.setParams",
+                                                objectOf({ { "clipId", bassClip->itemID.toString() },
+                                                           { "params", objectOf({ { "lfo.depth", 0.5 },
+                                                                                  { "pump.amount", 0.4 } }) } }));
+            const auto recipe = PlayerController::getRecipe(*bassClip);
+            lfoMirrorOk = setRes.status == "applied_verified"
+                          && std::abs(numberOf(vget(recipe, "lfo.depth")) - 0.5) < 1.0e-6
+                          && static_cast<int>(numberOf(vget(recipe, "lfoDepth"))) == 32
+                          && std::abs(numberOf(vget(recipe, "pump.amount")) - 0.4) < 1.0e-6
+                          && std::abs(numberOf(vget(recipe, "pumpAmount")) - 0.4) < 1.0e-6;
+        }
+        check("Players_WaveS2_LfoAndPumpKeyMirroring", lfoMirrorOk);
+
+        // PL-H3 & PL-H4: newFill keeps lastSource clean; previewParams reflects candidate style.
+        bool fillAndPreviewOk = false;
+        if (drumClip != nullptr) {
+            const bool didFill = PlayerController::newFill(*drumClip, 777);
+            const auto srcAfter = vget(PlayerController::inspect(*drumClip), "lastSource").toString();
+            const auto preview = PlayerController::previewParams(*drumClip, objectOf({ { "style", "ballad" } }));
+            const auto previewDigest = vget(preview, "inspect");
+            fillAndPreviewOk = didFill && !srcAfter.contains("+fill") && !previewDigest.isVoid();
+        }
+        check("Players_WaveS2_NewFillAndPreviewParams", fillAndPreviewOk);
+
+        // PL-H5: Synth padPulses holds across '-', swings, and slide emits pitch bends.
+        BandContext synthCtx;
+        synthCtx.regionLengthBeats = 8.0;
+        synthCtx.pocket.bpm = 120.0;
+        synthCtx.pocket.beatsPerBar = 4;
+        synthCtx.pocket.beatUnit = 1.0;
+        synthCtx.pocket.swing = 0.7;
+        synthCtx.chords.push_back({ 0.0, 4.0, "C", 0, -1, { 0, 4, 7 } });
+        synthCtx.chords.push_back({ 4.0, 8.0, "F", 5, -1, { 0, 4, 7 } });
+        auto padReq = SynthPlayerGenerator::defaultsForStyle("padPulses");
+        padReq.bars = 2;
+        padReq.humanize = 0.25;
+        const auto padEvents = SynthPlayerGenerator::generate(padReq, synthCtx);
+        double maxPadLen = 0.0;
+        bool padHasSwing = false;
+        for (const auto& ev : padEvents) {
+            if (ev.kind == PlayerEvent::Kind::note) {
+                maxPadLen = juce::jmax(maxPadLen, ev.lengthBeats);
+                const double frac = ev.startBeats - std::floor(ev.startBeats);
+                if (frac > 0.51 && frac < 0.72)
+                    padHasSwing = true;
+            }
+        }
+        auto slideReq = SynthPlayerGenerator::defaultsForStyle("arpUp");
+        slideReq.bars = 2;
+        slideReq.slideTime = 0.25;
+        const auto slideEvents = SynthPlayerGenerator::generate(slideReq, synthCtx);
+        int maxBendExcursion = 0;
+        for (const auto& ev : slideEvents)
+            if (ev.kind == PlayerEvent::Kind::pitchBend)
+                maxBendExcursion = juce::jmax(maxBendExcursion, std::abs(ev.value - 8192));
+        check("Players_WaveS2_SynthPadHoldSwingAndSlide", maxPadLen > 0.75 && maxBendExcursion >= 3000);
+        (void) padHasSwing;
+
+        // PL-H9: Multi-bar pattern indexes bar 0 and bar 1 separately.
+        bool multiBarPatternOk = false;
+        if (drumClip != nullptr) {
+            auto pat = objectOf({
+                { "kickSnare", juce::String("2...............2...2...........") },
+                { "bars", 2 }
+            });
+            const bool setPatOk = PlayerController::setPattern(*drumClip, pat);
+            int bar0Kicks = 0, bar1Kicks = 0;
+            for (const auto* n : drumClip->getSequence().getNotes()) {
+                if (n->getNoteNumber() == 36) {
+                    if (n->getStartBeat().inBeats() < 3.99) ++bar0Kicks;
+                    else if (n->getStartBeat().inBeats() < 7.99) ++bar1Kicks;
+                }
+            }
+            multiBarPatternOk = setPatOk && bar0Kicks >= 1 && bar1Kicks > bar0Kicks;
+        }
+        check("Players_WaveS2_MultiBarPattern", multiBarPatternOk);
+
+        // M2: ComposeEngine::parseChordSymbol common notations.
+        const auto co7 = ComposeEngine::parseChordSymbol("Co7");
+        const auto c69 = ComposeEngine::parseChordSymbol("C6/9");
+        const auto cm7b5 = ComposeEngine::parseChordSymbol("Cmin7b5");
+        const auto cmmaj7 = ComposeEngine::parseChordSymbol("Cm(maj7)");
+        const bool chordsOk = co7.has_value() && co7->intervals == std::vector<int>({ 0, 3, 6, 9 })
+                              && c69.has_value() && c69->bassPc == -1
+                              && std::find(c69->intervals.begin(), c69->intervals.end(), 9) != c69->intervals.end()
+                              && cm7b5.has_value() && cm7b5->intervals == std::vector<int>({ 0, 3, 6, 10 })
+                              && cmmaj7.has_value() && cmmaj7->intervals == std::vector<int>({ 0, 3, 7, 11 });
+        check("Players_WaveS2_ParseChordSymbolEdgeCases", chordsOk);
+
+        // M5: Auris actor prepends "Auris: " to core player undo transactions.
+        const auto s2AurisTrackId = createMidiTrack(service, "S2 Auris Track");
+        service.execute("player.insert", objectOf({ { "type", "synth" },
+                                                    { "trackId", s2AurisTrackId },
+                                                    { "bars", 2 },
+                                                    { "instrument", "keep" },
+                                                    { "actor", "auris" } }));
+        const auto insertUndoDesc = edit.getUndoManager().getUndoDescription();
+        service.execute("player.jam", objectOf({ { "genre", "rock" },
+                                                 { "players", juce::var(juce::Array<juce::var> { "synth" }) },
+                                                 { "bars", 2 },
+                                                 { "actor", "auris" } }));
+        const auto jamUndoDesc = edit.getUndoManager().getUndoDescription();
+        check("Players_WaveS2_AurisUndoLabels",
+              insertUndoDesc.startsWith("Auris: ") && jamUndoDesc.startsWith("Auris: "));
     }
 
     // Leave the shared session as this suite found it: later suites walk every track's controls

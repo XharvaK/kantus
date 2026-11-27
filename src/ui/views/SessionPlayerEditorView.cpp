@@ -1311,7 +1311,7 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
 
 SessionPlayerEditorView::~SessionPlayerEditorView()
 {
-    stopTimer();
+    flushPendingChanges();
     stopAudition(true);
     setLookAndFeel(nullptr);
 }
@@ -1401,6 +1401,31 @@ void SessionPlayerEditorView::buildMainControls()
                 onEditChords();
         };
         addAndMakeVisible(editChordsBtn);
+    } else if (playerType == "synth") {
+        setupMainKnob(mainKnobs[0], "rate", "Rate", 1.0, 8.0, 1.0, true);
+        setupMainKnob(mainKnobs[1], "gate", "Gate", 0.05, 1.5, 0.01);
+        setupMainKnob(mainKnobs[2], "octaveRange", "Octaves", 1.0, 4.0, 1.0, true);
+        setupMainKnob(mainKnobs[3], "intensity", "Intensity", 0.0, 1.0, 0.01);
+
+        mainToggleA.setButtonText("Follow Chords");
+        mainToggleA.setClickingTogglesState(true);
+        mainToggleA.onClick = [this] {
+            applyParams(makeParams("followChords", juce::var(mainToggleA.getToggleState()), true));
+        };
+        addAndMakeVisible(mainToggleA);
+
+        mainToggleB.setButtonText("Legato");
+        mainToggleB.setClickingTogglesState(true);
+        mainToggleB.onClick = [this] {
+            applyParams(makeParams("legato", juce::var(mainToggleB.getToggleState()), true));
+        };
+        addAndMakeVisible(mainToggleB);
+
+        editChordsBtn.onClick = [this] {
+            if (onEditChords)
+                onEditChords();
+        };
+        addAndMakeVisible(editChordsBtn);
     } else {
         setupMainKnob(mainKnobs[0], "rightVoices", "Voices", 0.0, 5.0, 1.0, true);
         setupMainKnob(mainKnobs[1], "extensions", "Extensions", 0.0, 1.0, 0.01);
@@ -1476,6 +1501,8 @@ void SessionPlayerEditorView::setupMainKnob(RotarySlot& slot,
         // 2H-A11: rightVoices 0 is Auto, not a missing voice count.
         if (key == "rightVoices")
             return v < 0.5 ? juce::String("Auto") : juce::String(juce::roundToInt(v));
+        if (key == "gate")
+            return juce::String(v, 2);
         if (integer)
             return juce::String(juce::roundToInt(v));
         if (signedVal)
@@ -1488,8 +1515,8 @@ void SessionPlayerEditorView::setupMainKnob(RotarySlot& slot,
     slot.knob->setWantsKeyboardFocus(true);
     slot.knob->setValueFormatter(fmt);
     slot.knob->onDragStart = [this] {
-        if (auto* clip = resolveClip())
-            clip->edit.getUndoManager().beginNewTransaction("Adjust Session Player " + playerDisplayName);
+        dragGestureActive = true;
+        dragTransactionOpened = false;
     };
     slot.knob->onValueChange = [this, &slot, fmt, integer] {
         if (updatingTopControls || slot.knob == nullptr)
@@ -1502,6 +1529,9 @@ void SessionPlayerEditorView::setupMainKnob(RotarySlot& slot,
         if (slot.knob != nullptr)
             requestParams(makeParams(slot.key, integer ? juce::var(juce::roundToInt(slot.knob->getValue()))
                                                        : juce::var(slot.knob->getValue()), true));
+        flushPendingChanges();
+        dragGestureActive = false;
+        dragTransactionOpened = false;
     };
     addAndMakeVisible(*slot.knob);
 }
@@ -1838,6 +1868,10 @@ void SessionPlayerEditorView::applyParams(const juce::var& params)
     if (!editable || clip == nullptr || !PlayerController::isPlayerRegion(*clip))
         return;
 
+    pendingParams = makeObject();
+    if (! pendingPatternsDirty)
+        stopTimer();
+
     juce::String error;
     PlayerController::setParams(*clip, params, &error);
     if (error.isEmpty())
@@ -1954,9 +1988,13 @@ void SessionPlayerEditorView::flushPendingChanges()
 
     if (auto* object = params.getDynamicObject(); object != nullptr && ! object->getProperties().isEmpty()) {
         juce::String error;
-        PlayerController::setParams(*clip, params, &error);
-        if (error.isEmpty())
+        const bool beginTx = ! (dragGestureActive && dragTransactionOpened);
+        PlayerController::setParams(*clip, params, &error, {}, beginTx);
+        if (error.isEmpty()) {
             ++regenerationCount;
+            if (dragGestureActive)
+                dragTransactionOpened = true;
+        }
     }
 
     refreshFromClip();
@@ -2062,6 +2100,7 @@ void SessionPlayerEditorView::toggleAudition()
     if (! session.isPlaying())
         session.togglePlay();
 
+    auditionedEdit = &edit;
     auditioning = true;
     auditionToggle.setButtonText("Stop");
     stylePillButton(auditionToggle, laf, true);
@@ -2073,11 +2112,13 @@ void SessionPlayerEditorView::stopAudition(bool restore)
     if (! auditioning)
         return;
 
+    const bool sameEdit = (auditionedEdit == &session.getEdit());
+    auditionedEdit = nullptr;
     auditioning = false;
     auditionToggle.setButtonText("Play");
     stylePillButton(auditionToggle, laf, false);
 
-    if (! restore)
+    if (! restore || ! sameEdit)
         return;
 
     if (! auditionSavedPlaying && session.isPlaying())
@@ -2407,6 +2448,8 @@ void SessionPlayerEditorView::syncMainControls(const juce::var& recipe)
                 slot.valueLabel.setText(num < 0.5 ? juce::String("Auto")
                                                   : juce::String(juce::roundToInt(num)),
                                         juce::dontSendNotification);
+            else if (slot.key == "gate")
+                slot.valueLabel.setText(juce::String(num, 2), juce::dontSendNotification);
             else if (slot.isInteger)
                 slot.valueLabel.setText(juce::String(juce::roundToInt(num)), juce::dontSendNotification);
             else if (slot.isSigned)
@@ -2451,6 +2494,11 @@ void SessionPlayerEditorView::syncMainControls(const juce::var& recipe)
         const bool folChords = static_cast<bool>(propertyOf(recipe, "followChords"));
         stylePillButton(mainToggleA, laf, slidesOn);
         stylePillButton(mainToggleB, laf, folChords);
+    } else if (playerType == "synth") {
+        const bool folChords = static_cast<bool>(propertyOf(recipe, "followChords"));
+        const bool legatoOn = static_cast<bool>(propertyOf(recipe, "legato"));
+        stylePillButton(mainToggleA, laf, folChords);
+        stylePillButton(mainToggleB, laf, legatoOn);
     } else {
         currentLeftPos = static_cast<int>(propertyOf(recipe, "leftPosition"));
         currentRightPos = static_cast<int>(propertyOf(recipe, "rightPosition"));
@@ -2707,7 +2755,7 @@ void SessionPlayerEditorView::paint(juce::Graphics& g)
             g.fillRoundedRectangle(thumbX, static_cast<float>(scrollbar.getY()), thumbW, trackH,
                                    trackH * 0.5f);
         }
-    } else if ((playerType == "keys" || playerType == "bass") && !keysVisualBounds.isEmpty()) {
+    } else if ((playerType == "keys" || playerType == "bass" || playerType == "synth") && !keysVisualBounds.isEmpty()) {
         paintSunken(keysVisualBounds);
 
         auto* clip = resolveClip();
@@ -2720,7 +2768,8 @@ void SessionPlayerEditorView::paint(juce::Graphics& g)
         const int firstStep = drumPreviewFirstBar * 16;
         const int lastStep = firstStep + 32;
 
-        juce::String title = playerType == "bass" ? "Bass Voicing" : "Two Hand Voicing";
+        juce::String title = playerType == "bass" ? "Bass Voicing"
+                           : (playerType == "synth" ? "Synth Pattern" : "Two Hand Voicing");
         if (! steps.empty())
             title += "  " + steps.front().chordSymbol;
         if (barCount > 1)
@@ -2954,6 +3003,10 @@ void SessionPlayerEditorView::resized()
             mainToggleA.setBounds(topCtrlRow.removeFromLeft(px(norma::core::space::s48 * 2.0f)));
             topCtrlRow.removeFromLeft(gap6);
             mainToggleB.setBounds(topCtrlRow.removeFromLeft(px(norma::core::space::s48 * 2.4f)));
+        } else if (playerType == "synth") {
+            mainToggleA.setBounds(topCtrlRow.removeFromLeft(px(norma::core::space::s48 * 2.4f)));
+            topCtrlRow.removeFromLeft(gap6);
+            mainToggleB.setBounds(topCtrlRow.removeFromLeft(px(norma::core::space::s48 * 2.0f)));
         } else {
             keysVoicingBox.setBounds(topCtrlRow.removeFromLeft(px(norma::core::space::s48 * 3.0f)));
             topCtrlRow.removeFromLeft(gap8);
