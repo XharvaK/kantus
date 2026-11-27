@@ -99,6 +99,14 @@ int typeRank(const juce::String& type)
     return 2;
 }
 
+/** Style keys ignore case, spaces and hyphens, so "Boom Bap" and "boombap" agree. */
+juce::String styleKeyOf(const juce::String& style)
+{
+    auto key = style.trim().toLowerCase();
+    key.retainCharacters("abcdefghijklmnopqrstuvwxyz0123456789");
+    return key;
+}
+
 juce::String displayName(const juce::String& type)
 {
     if (type == "bass") return "Bass Player";
@@ -212,7 +220,8 @@ juce::var styleDefaults(const juce::String& type, const juce::String& style)
 
     DrummerRequest request;
     request.style = style;
-    request.humanize = kDefaultHumanize;
+    // A3-07: the electronic rules profiles ship at Humanize 0.1; every other player at 0.35.
+    request.humanize = DrummerGenerator::isElectronicStyle(style) ? 0.1 : kDefaultHumanize;
     request.fills = 0.35;
     auto v = drummerRequestVar(request);
     setKey(v, "drumMap", "gm");
@@ -229,7 +238,10 @@ juce::var commonDefaults(const juce::String& type, const juce::String& style, do
     setKey(v, "generatorVersion", PlayerController::generatorVersion);
     setKey(v, "generatorRevision", PlayerController::kGeneratorRevision);
     setKey(v, "swing", PlayerController::defaultSwingFor(type, style, bpm));
-    setKey(v, "swingSixteenths", false);
+    // A3-07: boom bap and UK garage expose their swing on the 16th grid.
+    const auto drummerStyle = styleKeyOf(style);
+    setKey(v, "swingSixteenths", type == "drummer"
+                                 && (drummerStyle == "boombap" || drummerStyle == "ukgarage"));
     setKey(v, "swingLock", false);
     setKey(v, "fillLock", false);
     setKey(v, "followTrackId", type == "drummer" ? juce::String() : juce::String("auto"));
@@ -815,8 +827,18 @@ juce::var PlayerController::getRecipe(const te::MidiClip& clip)
 
 double PlayerController::defaultSwingFor(const juce::String& type, const juce::String& style, double bpm)
 {
+    // A3-07: the 16th swing the electronic pockets ship with. UNVERIFIED MPC style
+    // percentages: 0.30 reads about 55 percent and 0.50 about 58 percent on the MPC scale.
+    const auto drummerStyle = styleKeyOf(style);
+
+    if (type == "drummer" && drummerStyle == "boombap")
+        return 0.30;
+
+    if (type == "drummer" && drummerStyle == "ukgarage")
+        return 0.50;
+
     // R20 Sec 10: a shuffle reads as a lilt even before the user touches the Swing knob.
-    if (type == "drummer" && style.equalsIgnoreCase("shuffle"))
+    if (type == "drummer" && drummerStyle == "shuffle")
         return 0.62;   // UNVERIFIED: the swing a shuffle ships with at a medium tempo
 
     const bool jazz = (type == "drummer" && style == "jazz") || (type == "bass" && style == "uprightJazz")
@@ -833,8 +855,10 @@ double PlayerController::defaultSwingFor(const juce::String& type, const juce::S
 //==============================================================================
 double PlayerController::mpcSwingPercent (double swing)
 {
-    juce::ignoreUnused (swing);
-    return 50.0;
+    // BandContext::swungBeat delays the off position by swing * grid / 3. On the 16th
+    // grid a full swing (1.0) is a 1/12 beat delay, the triplet, which an MPC calls
+    // 66.7 percent. UNVERIFIED mapping: no MPC hardware was measured.
+    return juce::jlimit (50.0, 75.0, 50.0 + juce::jlimit (0.0, 1.0, swing) / 0.06);
 }
 
 juce::var PlayerController::describeParams(const juce::String& rawType)
@@ -1003,6 +1027,20 @@ juce::String PlayerController::validateParamValues(const juce::String& type, con
     if (const auto problem = integerError("lfo.cc", 0, 127); problem.isNotEmpty()) return problem;
     if (const auto problem = integerError("fillSeed", -1, 2147483647); problem.isNotEmpty()) return problem;
 
+    if (hasValue("hatRollWindow")) {
+        double window = 0.0;
+        if (!asNumber(valueOf("hatRollWindow"), window)
+            || (window != 0.0 && window != 0.25 && window != 0.5))
+            return "hatRollWindow must be 0, 0.25 or 0.5";
+    }
+
+    if (hasValue("hatRollRate")) {
+        double rate = 0.0;
+        if (!asNumber(valueOf("hatRollRate"), rate)
+            || (rate != 0.0 && rate != 24.0 && rate != 32.0))
+            return "hatRollRate must be 0, 24 or 32";
+    }
+
     if (const auto problem = enumError("percussion", { "off", "tambourine", "shaker", "claps", "auto" });
         problem.isNotEmpty())
         return problem;
@@ -1114,6 +1152,10 @@ juce::var PlayerController::describeStyles(const juce::String& rawType)
             const bool neoSoul = id == "neosoul";
             setKey(entry, "name", halfTime ? juce::String("Half Time Rock")
                                     : neoSoul ? juce::String("Neo Soul")
+                                    : id == "boombap" ? juce::String("Boom Bap")
+                                    : id == "ukgarage" ? juce::String("UK Garage")
+                                    : id == "drumandbass" ? juce::String("Drum and Bass")
+                                    : id == "lofi" ? juce::String("Lo-Fi")
                                               : id.substring(0, 1).toUpperCase() + id.substring(1));
             setKey(entry, "grooveFamilies", DrumGrooveEngine::familiesForStyle(id));
         }
@@ -1226,6 +1268,9 @@ bool PlayerController::regenerate(te::MidiClip& clip, const juce::String& label,
         node.setProperty("lastFillSpans",
                          juce::JSON::toString(fillSpansOf(generated.events, beatsPerBarAt(edit, start)), true), um);
         node.setProperty("measuredSwing", measuredSwingOfEvents(generated.events), um);
+        // A3-07: the exposed 16th swing value, as an MPC style percentage (UNVERIFIED).
+        node.setProperty("lastSwingPercent",
+                         mpcSwingPercent(number(getKey(recipe, "swing"), 0.0)), um);
     }
 
     const double lengthBeats = static_cast<double>(bars) * beatsPerBarAt(edit, start);
@@ -1691,7 +1736,7 @@ te::MidiClip* PlayerController::insertDrummerRegion(te::AudioTrack& track, doubl
     }
     // Legacy callers expect the kit map to follow the style when none is named.
     if (settingsIn.drumMap.isEmpty())
-        setKey(params, "drumMap", settingsIn.request.style.equalsIgnoreCase("electronic") ? "808" : "avl");
+        setKey(params, "drumMap", (DrummerGenerator::isElectronicStyle (settingsIn.request.style) || settingsIn.request.style.equalsIgnoreCase ("electronic")) ? "808" : "avl");
     setKey(params, "bars", juce::jmax(1, bars));
     setKey(params, "engine", "rules");
 
@@ -1713,7 +1758,7 @@ int PlayerController::insertDrummerRegionsPerMarker(te::Edit& edit, te::AudioTra
         o->removeProperty("generatorVersion");
     }
     if (settings.drumMap.isEmpty())
-        setKey(params, "drumMap", settings.request.style.equalsIgnoreCase("electronic") ? "808" : "avl");
+        setKey(params, "drumMap", (DrummerGenerator::isElectronicStyle (settings.request.style) || settings.request.style.equalsIgnoreCase ("electronic")) ? "808" : "avl");
     setKey(params, "engine", "rules");
     return insertRegionsPerMarker(edit, track, "drummer", params);
 }
@@ -2044,6 +2089,13 @@ juce::String PlayerController::resolvedTempoMode(const juce::var& recipe, const 
 
     if (doubleTimeFlag)
         return "double";
+
+    // A3-07: drum and bass is written at 170, so its own breakbeat stays at 1x and is not
+    // halved against the hiphop and funk source medians. UNVERIFIED range, Owner A/B.
+    const double bpmValue = bpm;
+
+    if (styleKeyOf(style) == "drumandbass" && bpmValue >= 150.0 && bpmValue <= 190.0)
+        return "normal";
 
     const auto& stats = GrooveStats::shared();
 

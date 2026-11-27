@@ -114,6 +114,13 @@ struct StyleProfile
     bool weightedGhosts = false;       // rock and funk weight the ghosts by 16th position
     bool tripletFills = false;         // shuffle and jazz fills use the 1/12 beat grid
     bool fallback = false;             // true when the style has no profile and rock answered
+    bool openOffbeatHats = false;      // A3-07: every offbeat eighth is an open hat
+    bool clapWithSnare = false;        // A3-07: a clap layers every backbeat snare
+    bool rideOnOffbeats = false;       // A3-07: a ride marks every offbeat eighth
+    bool hatRolls = false;             // A3-07: a hat roll closes the last window of each bar
+    int hatRollRate = 32;              // notes per quarter: 24 or 32
+    double hatRollWindow = 0.5;        // beats the roll spans: 0.25 or 0.5
+    int hatRollDelta = 24;             // v_i = v0 + delta * i / n
 
     int kickVelocity = 110;
     int snareVelocity = 104;
@@ -590,9 +597,212 @@ StyleProfile makeSamba()
     return s;
 }
 
+StyleProfile makeHouse()
+{
+    // A3-07: four on the floor, an open hat on every offbeat eighth and a clap on 2 and 4.
+    StyleProfile s;
+    s.id = "house";
+    s.kick = { 0.0, 1.0, 2.0, 3.0 };
+    s.kickVariation = { 0.0, 1.0, 2.0, 3.0 };
+    s.clapBackbeat = true;
+    s.hatAccents = { 0.5, 1.5, 2.5, 3.5 };
+    s.hatSubdivision = 2;
+    s.offbeatHatsOnly = true;
+    s.openOffbeatHats = true;
+    s.allowSixteenthHats = false;
+    s.kickVelocity = 118;
+    s.snareVelocity = 104;
+    s.clapVelocity = 108;
+    s.hatAccentVelocity = 84;
+    s.hatNormalVelocity = 70;
+    s.accentGap = 56.0;
+    s.ghostBase = 0.05;
+    s.openHatChance = 0.0;
+    s.velocityCorrelation = 0.0;
+    s.humanizeScale = 0.5;
+    return s;
+}
+
+StyleProfile makeTechno()
+{
+    // A3-07: as house, with rides on the offbeats and 16th hats on top.
+    StyleProfile s = makeHouse();
+    s.id = "techno";
+    s.offbeatHatsOnly = false;
+    s.hatSubdivision = 4;
+    s.allowSixteenthHats = true;
+    s.rideOnOffbeats = true;
+    s.rideAccentVelocity = 82;
+    s.rideNormalVelocity = 70;
+    s.hatAccentVelocity = 82;
+    s.hatNormalVelocity = 64;
+    return s;
+}
+
+StyleProfile makeTrap()
+{
+    // A3-07: a half time snare on beat 3, sparse 808 kicks and a hat roll in each bar.
+    StyleProfile s;
+    s.id = "trap";
+    s.kick = { 0.0, 0.75, 2.5, 3.5 };
+    s.kickVariation = { 0.0, 1.5, 2.5, 3.25 };
+    s.snare = { 2.0 };
+    s.clapWithSnare = true;
+    s.hatAccents = { 0.0, 1.0, 2.0, 3.0 };
+    s.hatSubdivision = 4;
+    s.allowSixteenthHats = true;
+    s.hatRolls = true;
+    s.hatRollWindow = 0.5;
+    s.hatRollRate = 32;
+    s.kickVelocity = 118;
+    s.snareVelocity = 104;
+    s.clapVelocity = 102;
+    s.hatAccentVelocity = 76;
+    s.hatNormalVelocity = 62;
+    s.accentGap = 56.0;
+    s.ghostBase = 0.05;
+    s.openHatChance = 0.1;
+    s.velocityCorrelation = 0.1;
+    s.humanizeScale = 0.25;
+    return s;
+}
+
+StyleProfile makeBoomBap()
+{
+    // A3-07: a 16th swing pocket with a lazy kick and a snare on 2 and 4. The swing
+    // amount itself comes from the region's swing value (style default 0.3, UNVERIFIED).
+    StyleProfile s;
+    s.id = "boombap";
+    s.kick = { 0.0, 2.5, 3.5 };
+    s.kickVariation = { 0.0, 1.5, 2.5 };
+    s.snare = { 1.0, 3.0 };
+    s.snareComp = { 2.75 };
+    s.ghostSlots = eAndASlots();
+    s.hatAccents = { 0.0, 2.0 };
+    s.hatSubdivision = 2;
+    s.allowSixteenthHats = false;
+    s.kickVelocity = 112;
+    s.snareVelocity = 104;
+    s.hatAccentVelocity = 84;
+    s.hatNormalVelocity = 64;
+    s.accentGap = 62.0;
+    s.ghostBase = 0.30;
+    s.compChance = 0.35;
+    s.openHatChance = 0.12;
+    s.velocityCorrelation = 0.4;
+    s.humanizeScale = 0.8;
+    return s;
+}
+
+StyleProfile makeUkGarage()
+{
+    // A3-07: a 2 step kick and snare with swung 16th hats and a clap on the backbeat.
+    StyleProfile s;
+    s.id = "ukgarage";
+    s.kick = { 0.0, 2.5 };
+    s.kickVariation = { 0.0, 1.5, 3.5 };
+    s.snare = { 1.0, 3.0 };
+    s.clapWithSnare = true;
+    s.hatAccents = { 0.5, 1.5, 2.5, 3.5 };
+    s.hatSubdivision = 4;
+    s.allowSixteenthHats = true;
+    s.kickVelocity = 112;
+    s.snareVelocity = 100;
+    s.clapVelocity = 100;
+    s.hatAccentVelocity = 80;
+    s.hatNormalVelocity = 60;
+    s.accentGap = 60.0;
+    s.ghostBase = 0.18;
+    s.openHatChance = 0.1;
+    s.velocityCorrelation = 0.2;
+    s.humanizeScale = 0.7;
+    return s;
+}
+
+StyleProfile makeDrumAndBass()
+{
+    // A3-07: a breakbeat written at 170 BPM, kick on the and of 2 and 16th hats.
+    StyleProfile s;
+    s.id = "drumandbass";
+    s.kick = { 0.0, 1.5, 2.75 };
+    s.kickVariation = { 0.0, 2.5, 3.25 };
+    s.snare = { 1.0, 3.0 };
+    s.snareComp = { 2.5 };
+    s.ghostSlots = eAndASlots();
+    s.hatAccents = { 0.0, 1.5, 2.0, 3.5 };
+    s.hatSubdivision = 4;
+    s.allowSixteenthHats = true;
+    s.kickVelocity = 116;
+    s.snareVelocity = 104;
+    s.hatAccentVelocity = 82;
+    s.hatNormalVelocity = 62;
+    s.accentGap = 60.0;
+    s.ghostBase = 0.15;
+    s.compChance = 0.3;
+    s.openHatChance = 0.08;
+    s.velocityCorrelation = 0.2;
+    s.humanizeScale = 0.4;
+    return s;
+}
+
+StyleProfile makeElectro()
+{
+    // A3-07: an 808 electro break, kick on 1 and the and of 2, claps on 2 and 4.
+    StyleProfile s;
+    s.id = "electro";
+    s.kick = { 0.0, 1.5, 2.5 };
+    s.kickVariation = { 0.0, 2.5, 3.5 };
+    s.snare = { 1.0, 3.0 };
+    s.clapWithSnare = true;
+    s.hatAccents = { 0.0, 2.0 };
+    s.hatSubdivision = 4;
+    s.allowSixteenthHats = true;
+    s.kickVelocity = 114;
+    s.snareVelocity = 102;
+    s.clapVelocity = 104;
+    s.hatAccentVelocity = 84;
+    s.hatNormalVelocity = 64;
+    s.accentGap = 58.0;
+    s.ghostBase = 0.10;
+    s.openHatChance = 0.2;
+    s.velocityCorrelation = 0.1;
+    s.humanizeScale = 0.4;
+    return s;
+}
+
+StyleProfile makeLoFi()
+{
+    // A3-07 and A3-05: a dusty boom bap pocket with softer velocities.
+    StyleProfile s = makeBoomBap();
+    s.id = "lofi";
+    s.kickVelocity = 100;
+    s.snareVelocity = 94;
+    s.hatAccentVelocity = 72;
+    s.hatNormalVelocity = 54;
+    s.humanizeScale = 1.4;
+    return s;
+}
+
+StyleProfile makeMinimal()
+{
+    // A3-07 and A3-05: four on the floor with one clap and a single offbeat hat.
+    StyleProfile s = makeHouse();
+    s.id = "minimal";
+    s.kickVariation = { 0.0, 1.0, 2.0, 3.0 };
+    s.hatAccentVelocity = 78;
+    s.hatNormalVelocity = 64;
+    s.openOffbeatHats = true;
+    s.humanizeScale = 0.3;
+    return s;
+}
+
 StyleProfile styleProfileFor (const juce::String& styleName)
 {
-    const auto id = styleName.trim().toLowerCase();
+    auto id = styleName.trim().toLowerCase();
+    id.retainCharacters ("abcdefghijklmnopqrstuvwxyz0123456789");
+
+    if (id == "dnb")
+        id = "drumandbass";
 
     if (id == "pop")        return makePop();
     if (id == "funk")       return makeFunk();
@@ -600,6 +810,15 @@ StyleProfile styleProfileFor (const juce::String& styleName)
     if (id == "ballad")     return makeBallad();
     if (id == "punk")       return makePunk();
     if (id == "electronic") return makeElectronic();
+    if (id == "house")      return makeHouse();
+    if (id == "techno")     return makeTechno();
+    if (id == "trap")       return makeTrap();
+    if (id == "boombap")    return makeBoomBap();
+    if (id == "ukgarage")   return makeUkGarage();
+    if (id == "drumandbass") return makeDrumAndBass();
+    if (id == "electro")    return makeElectro();
+    if (id == "lofi")       return makeLoFi();
+    if (id == "minimal")    return makeMinimal();
     if (id == "gospel")     return makeGospel();
     if (id == "blues")      return makeBlues();
     if (id == "soul")       return makeSoul();
@@ -703,9 +922,13 @@ double complexityForBar (const BandContext& context, int bar, double complexity)
     return complexity;
 }
 
-int hatSubdivisionFor (const StyleProfile& style, double complexity) noexcept
+int hatSubdivisionFor (const StyleProfile& style, double complexity, bool thin) noexcept
 {
     int subdivision = style.hatSubdivision;
+
+    // A3-07: an explicit low Hat Complexity thins a busy hat line.
+    if (thin && complexity < 0.34 && subdivision > 2)
+        subdivision = 2;
 
     if (style.allowSixteenthHats && complexity > 0.62)
         subdivision = std::max (subdivision, 4);
@@ -714,6 +937,12 @@ int hatSubdivisionFor (const StyleProfile& style, double complexity) noexcept
         subdivision = 2;
 
     return subdivision;
+}
+
+/** A3-07: a per piece complexity, or the global value when the key is -1. */
+double pieceComplexity (double pieceValue, double global) noexcept
+{
+    return pieceValue >= 0.0 ? clamp01 (pieceValue) : global;
 }
 
 int gapUnits (const StyleProfile& style, double dynamics) noexcept
@@ -836,11 +1065,17 @@ void appendSkeleton (std::vector<RawHit>& hits,
         const bool variationBar = (bar % 2) == 1;
         const auto absBar = static_cast<std::uint32_t> (context.regionStartBar + bar);
         const double barComplexity = complexityForBar (context, bar, request.complexity);
-        const int subdivision = hatSubdivisionFor (style, barComplexity);
+        const double kickComplexity = pieceComplexity (request.kickComplexity, barComplexity);
+        const double snareComplexity = pieceComplexity (request.snareComplexity, barComplexity);
+        const double hatComplexity = pieceComplexity (request.hatComplexity, barComplexity);
+        const int subdivision = hatSubdivisionFor (style, hatComplexity, request.hatComplexity >= 0.0);
         const double hatStep = 1.0 / static_cast<double> (subdivision);
 
         // Kick: two-bar variation, with a generic fallback for meters other than 4/4.
-        std::vector<double> kicks = variationBar ? style.kickVariation : style.kick;
+        // A3-07: an explicit Kick Complexity under 0.5 thins the variation bar to the main
+        // figure; -1 keeps the shipped two-bar variation.
+        const bool thinKicks = request.kickComplexity >= 0.0 && request.kickComplexity < 0.5;
+        std::vector<double> kicks = (variationBar && ! thinKicks) ? style.kickVariation : style.kick;
 
         if (kicks.empty())
             kicks = style.kick;
@@ -901,8 +1136,10 @@ void appendSkeleton (std::vector<RawHit>& hits,
         if ((bar % 4) == 3 && barComplexity > 0.35)
         {
             const double lift = players::unit (liftStream, absBar);
+            const double pickupComplexity = request.kickComplexity >= 0.0 ? kickComplexity
+                                                                          : request.complexity;
 
-            if (lift < 0.35 + 0.5 * request.complexity)
+            if (lift < 0.35 + 0.5 * pickupComplexity)
                 add (DrumPiece::kick, kKickPitch, barStart + barLength - 0.25, 0.2,
                      kickVelocityAt (style, request, barLength - 0.25), "normal", true);
         }
@@ -936,7 +1173,7 @@ void appendSkeleton (std::vector<RawHit>& hits,
             if (position >= barLength - kEpsilon)
                 continue;
 
-            const double chance = style.compChance * (0.35 + 0.9 * barComplexity)
+            const double chance = style.compChance * (0.35 + 0.9 * snareComplexity)
                                   * (0.4 + 0.6 * request.intensity);
 
             if (players::unit (compStream, absBar, static_cast<std::uint32_t> (slotTickOf (position))) < chance)
@@ -991,8 +1228,10 @@ void appendSkeleton (std::vector<RawHit>& hits,
                 // 2H-A09: Hat Openness scales the open hat share; 0.5 keeps the old amount.
                 const double openChance = style.openHatChance * (0.35 + 0.9 * request.intensity)
                                           * juce::jlimit (0.0, 1.0, request.hatOpenness * 2.0);
-                const bool open = openCandidate
-                                  && players::unit (openStream, absBar, static_cast<std::uint32_t> (slot)) < openChance;
+                // A3-07: an electronic profile can open every offbeat eighth.
+                const bool open = (style.openOffbeatHats && isOffbeatEighth (position))
+                                  || (openCandidate
+                                      && players::unit (openStream, absBar, static_cast<std::uint32_t> (slot)) < openChance);
 
                 const int base = (accent ? style.hatAccentVelocity : style.hatNormalVelocity)
                                  + intensityShift (request.intensity, accent ? 0.8 : 0.6);
@@ -1014,6 +1253,49 @@ void appendSkeleton (std::vector<RawHit>& hits,
             }
         }
 
+        // A3-07: an electronic profile can mark every offbeat eighth with a ride.
+        if (style.rideOnOffbeats)
+        {
+            for (double position = 0.5; position < barLength - kEpsilon; position += 1.0)
+                add (DrumPiece::ride, request.rideNote, barStart + position, 0.3,
+                     style.rideNormalVelocity + intensityShift (request.intensity, 0.6), "ride", true);
+        }
+
+        // A3-07: the hat roll closes the bar. It replaces the hats inside its window with a
+        // 1/24 or 1/32 grid whose velocities rise by v_i = v0 + D * i / n.
+        if (style.hatRolls && barLength >= 4.0)
+        {
+            const double window = request.hatRollWindow > 0.0 ? request.hatRollWindow : style.hatRollWindow;
+            const int rate = (request.hatRollRate == 24 || request.hatRollRate == 32)
+                                 ? request.hatRollRate : style.hatRollRate;
+            const double start = barStart + barLength - window;
+
+            hits.erase (std::remove_if (hits.begin(), hits.end(), [start, window, barStart] (const RawHit& hit)
+            {
+                const bool hat = hit.piece == DrumPiece::hatClosed || hit.piece == DrumPiece::hatOpen;
+                return hat && hit.beat >= barStart - kEpsilon && hit.beat >= start - kEpsilon
+                       && hit.beat < start + window - kEpsilon;
+            }), hits.end());
+
+            const double step = 4.0 / static_cast<double> (rate);
+            const int count = std::max (1, static_cast<int> (std::llround (window / step)));
+            const int base = style.hatNormalVelocity + intensityShift (request.intensity, 0.5);
+            const auto velocities = DrummerGenerator::hatRollVelocities (base, style.hatRollDelta, count);
+
+            for (int i = 0; i < count; ++i)
+            {
+                RawHit roll;
+                roll.piece = DrumPiece::hatClosed;
+                roll.pitch = request.closedHatNote;
+                roll.beat = start + static_cast<double> (i) * step;
+                roll.length = step * 0.6;
+                roll.velocity = velocities[static_cast<std::size_t> (i)];
+                roll.swingable = false;
+                roll.articulation = "hat.roll";
+                hits.push_back (roll);
+            }
+        }
+
         // Electronic backbeat is a clap.
         if (style.clapBackbeat)
         {
@@ -1022,6 +1304,15 @@ void appendSkeleton (std::vector<RawHit>& hits,
             for (double position : claps)
                 add (DrumPiece::clap, kClapPitch, barStart + position, 0.25,
                      style.clapVelocity + intensityShift (request.intensity, 0.9), "clap", true);
+        }
+
+        // A3-07: trap, garage and electro layer a clap on every backbeat snare.
+        if (style.clapWithSnare)
+        {
+            for (double position : backbeats)
+                if (position < barLength - kEpsilon)
+                    add (DrumPiece::clap, kClapPitch, barStart + position, 0.25,
+                         style.clapVelocity + intensityShift (request.intensity, 0.7), "clap", true);
         }
     }
 }
@@ -1115,7 +1406,9 @@ void applyGhostTarget (std::vector<RawHit>& hits,
 
     const double barLength = static_cast<double> (request.beatsPerBar);
     const double scale = timeScaleFor (request);
-    const double baseChance = clamp01 (style.ghostBase * (0.55 + 0.9 * request.complexity)
+    // A3-07: Snare Complexity steers the ghost layer when the region sets it.
+    const double snareComplexity = pieceComplexity (request.snareComplexity, request.complexity);
+    const double baseChance = clamp01 (style.ghostBase * (0.55 + 0.9 * snareComplexity)
                                        * (0.8 + 0.4 * request.intensity)
                                        * (1.0 + 0.6 * clamp01 (request.variation)));
     const double amount = clamp01 (request.ghostAmount);
@@ -1591,7 +1884,15 @@ void appendPercussion (std::vector<RawHit>& hits, const DrummerRequest& request,
 
         if (mode == "shaker")
         {
-            for (double position = 0.0; position < barLength - kEpsilon; position += 0.25)
+            // A3-07: Perc Complexity thins or fills the percussion layer. Without the key
+            // (-1) the layer keeps its shipped 16th grid.
+            const double percComplexity = pieceComplexity (request.percComplexity, request.complexity);
+            const double step = request.percComplexity < 0.0
+                                    ? 0.25
+                                    : (percComplexity >= 0.66 ? 0.25
+                                                              : (percComplexity >= 0.33 ? 0.5 : 1.0));
+
+            for (double position = 0.0; position < barLength - kEpsilon; position += step)
             {
                 const double beat = (barStart + position) * scale;
 
@@ -2292,6 +2593,12 @@ DrummerRequest normalised (const DrummerRequest& input)
     r.followStrength = clamp01 (r.followStrength);
     r.variation = clamp01 (r.variation);
     r.hatOpenness = clamp01 (r.hatOpenness);
+    r.kickComplexity = juce::jlimit (-1.0, 1.0, r.kickComplexity);
+    r.snareComplexity = juce::jlimit (-1.0, 1.0, r.snareComplexity);
+    r.hatComplexity = juce::jlimit (-1.0, 1.0, r.hatComplexity);
+    r.percComplexity = juce::jlimit (-1.0, 1.0, r.percComplexity);
+    r.hatRollWindow = (r.hatRollWindow == 0.25 || r.hatRollWindow == 0.5) ? r.hatRollWindow : 0.0;
+    r.hatRollRate = (r.hatRollRate == 24 || r.hatRollRate == 32) ? r.hatRollRate : 0;
 
     const auto percussionId = input.percussion.trim().toLowerCase();
     r.percussion = (percussionId == "tambourine" || percussionId == "shaker"
@@ -2522,24 +2829,49 @@ double DrummerGenerator::accentGapForStyle (const juce::String& style, double dy
     return profile.accentGap * (0.8 + 0.2 * clamp01 (dynamics));
 }
 
-bool DrummerGenerator::isElectronicStyle (const juce::String&)
+bool DrummerGenerator::isElectronicStyle (const juce::String& style)
 {
-    return false;
+    auto id = style.trim().toLowerCase();
+    id.retainCharacters ("abcdefghijklmnopqrstuvwxyz0123456789");
+
+    return id == "house" || id == "techno" || id == "trap" || id == "boombap"
+           || id == "ukgarage" || id == "drumandbass" || id == "electro"
+           || id == "lofi" || id == "minimal";
 }
 
-std::vector<int> DrummerGenerator::hatRollVelocities (int, int, int)
+std::vector<int> DrummerGenerator::hatRollVelocities (int startVelocity, int delta, int count)
 {
-    return {};
+    std::vector<int> velocities;
+
+    if (count <= 0)
+        return velocities;
+
+    velocities.reserve (static_cast<std::size_t> (count));
+
+    for (int i = 0; i < count; ++i)
+    {
+        const double value = static_cast<double> (startVelocity)
+                             + static_cast<double> (delta) * static_cast<double> (i)
+                                   / static_cast<double> (count);
+        velocities.push_back (juce::jlimit (1, 127, static_cast<int> (std::llround (value))));
+    }
+
+    return velocities;
 }
 
 bool DrummerGenerator::hasDedicatedProfile (const juce::String& style)
 {
-    const auto id = style.trim().toLowerCase();
+    auto id = style.trim().toLowerCase();
+    id.retainCharacters ("abcdefghijklmnopqrstuvwxyz0123456789");
+
     return id == "rock" || id == "pop" || id == "funk" || id == "jazz" || id == "ballad"
            || id == "punk" || id == "electronic" || id == "gospel" || id == "blues"
            || id == "soul" || id == "hiphop" || id == "latin" || id == "reggae"
            || id == "country" || id == "shuffle" || id == "halftimerock" || id == "motown"
-           || id == "neosoul" || id == "bossa" || id == "samba";
+           || id == "neosoul" || id == "bossa" || id == "samba"
+           || id == "house" || id == "techno" || id == "trap" || id == "boombap"
+           || id == "ukgarage" || id == "drumandbass" || id == "electro"
+           || id == "lofi" || id == "minimal";
 }
 
 juce::var DrummerGenerator::presetToVar (const DrummerRequest& rawRequest)
@@ -2564,6 +2896,12 @@ juce::var DrummerGenerator::presetToVar (const DrummerRequest& rawRequest)
     object->setProperty ("followStrength", request.followStrength);
     object->setProperty ("variation", request.variation);
     object->setProperty ("hatOpenness", request.hatOpenness);
+    object->setProperty ("kickComplexity", request.kickComplexity);
+    object->setProperty ("snareComplexity", request.snareComplexity);
+    object->setProperty ("hatComplexity", request.hatComplexity);
+    object->setProperty ("percComplexity", request.percComplexity);
+    object->setProperty ("hatRollWindow", request.hatRollWindow);
+    object->setProperty ("hatRollRate", request.hatRollRate);
     object->setProperty ("percussion", request.percussion);
     object->setProperty ("brushMode", request.brushMode);
     object->setProperty ("sweepNote", request.sweepNote);
@@ -2668,6 +3006,12 @@ DrummerRequest DrummerGenerator::presetFromVar (const juce::var& preset)
     request.followStrength = readDouble ("followStrength", request.followStrength);
     request.variation = readDouble ("variation", request.variation);
     request.hatOpenness = readDouble ("hatOpenness", request.hatOpenness);
+    request.kickComplexity = readDouble ("kickComplexity", request.kickComplexity);
+    request.snareComplexity = readDouble ("snareComplexity", request.snareComplexity);
+    request.hatComplexity = readDouble ("hatComplexity", request.hatComplexity);
+    request.percComplexity = readDouble ("percComplexity", request.percComplexity);
+    request.hatRollWindow = readDouble ("hatRollWindow", request.hatRollWindow);
+    request.hatRollRate = readInt ("hatRollRate", request.hatRollRate);
     request.percussion = readString ("percussion", request.percussion);
     request.brushMode = readString ("brushMode", request.brushMode);
     request.sweepNote = readInt ("sweepNote", request.sweepNote);

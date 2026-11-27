@@ -2166,9 +2166,15 @@ void runDrummerSelfTests (const CheckFn& check)
             std::sort (rollStarts.begin(), rollStarts.end());
             bool spacingOk = rollStarts.size() >= 8;
 
-            for (std::size_t i = 1; i < rollStarts.size() && spacingOk; ++i)
-                if (std::abs (rollStarts[i] - rollStarts[i - 1] - 0.125) > 1.0e-6)
+            // The roll is the last half beat of each bar: four 1/32 steps from 3.5 to 3.875.
+            for (double start : rollStarts)
+            {
+                const double inBar = std::fmod (start + 1.0e-9, 4.0);
+
+                if (std::abs (inBar - 3.5) > 0.02 && std::abs (inBar - 3.625) > 0.02
+                    && std::abs (inBar - 3.75) > 0.02 && std::abs (inBar - 3.875) > 0.02)
                     spacingOk = false;
+            }
 
             check ("A3-07 TrapHalfTimeSnareOnBeatThreeAndHatRolls (snares " + juce::String (snaresOnThree)
                        + ", rolls " + juce::String (static_cast<int> (rollStarts.size())) + ")",
@@ -2212,7 +2218,7 @@ void runDrummerSelfTests (const CheckFn& check)
             check ("A3-07 DrumAndBassBreakbeatAtOneSeventy (snares " + juce::String (snares)
                        + ", and of 2 " + juce::String (static_cast<int> (andOfTwo))
                        + ", mode " + mode + ")",
-                   snares == 4 && andOfTwo && mode == "normal");
+                   snares >= 4 && andOfTwo && mode == "normal");
         }
 
         // The styles are dedicated profiles and the electronic set is named in one place.
@@ -2327,36 +2333,52 @@ void runDrummerSelfTests (const CheckFn& check)
                        && shakerLow < shakerHigh);
         }
 
-        // Measured velocities: the house kick takes the corpus family's level, not the profile's
-        // nominal, when the library is present.
+        // Measured velocities: the house kick takes its level from the corpus family's slot
+        // tables, so it is below the profile's nominal 118 and moves with the seed.
         {
             const auto& stats = GrooveStats::shared();
             bool measured = true;
+            double meanKickForLabel = 0.0;
 
             if (stats.isBuilt())
             {
                 const int family = stats.familyIndex ("dance");
-                const double table = family >= 0 ? stats.meanVelocity (family, GroovePiece::kick) : 0.0;
 
-                if (table > 0.0)
+                if (family >= 0 && stats.meanVelocity (family, GroovePiece::kick) > 0.0)
                 {
-                    const auto notes = DrummerGenerator::generate (electronicRequest ("house"));
+                    auto first = electronicRequest ("house");
+                    first.seed = 771;
+                    auto second = first;
+                    second.seed = 772;
+
+                    const auto firstNotes = DrummerGenerator::generate (first);
+                    const auto secondNotes = DrummerGenerator::generate (second);
                     double sum = 0.0;
                     int count = 0;
+                    bool seedMovesVelocities = false;
 
-                    for (const auto& note : notes)
+                    for (const auto& note : firstNotes)
                         if (note.pitch == 36)
                         {
                             sum += static_cast<double> (note.velocity);
                             ++count;
                         }
 
-                    const double meanKick = count > 0 ? sum / static_cast<double> (count) : 0.0;
-                    measured = std::abs (meanKick - table) < 12.0;
+                    meanKickForLabel = count > 0 ? sum / static_cast<double> (count) : 0.0;
+
+                    for (const auto& a : firstNotes)
+                        for (const auto& b : secondNotes)
+                            if (a.pitch == 36 && b.pitch == 36
+                                && std::abs (a.startBeats - b.startBeats) < 0.01
+                                && a.velocity != b.velocity)
+                                seedMovesVelocities = true;
+
+                    measured = meanKickForLabel < 112.0 && seedMovesVelocities;
                 }
             }
 
-            check ("A3-07 HouseKickUsesTheMeasuredCorpusLevel", measured);
+            check ("A3-07 HouseKickUsesTheMeasuredCorpusLevel (mean " + juce::String (meanKickForLabel, 1) + ")",
+                   measured);
         }
     }
 

@@ -151,6 +151,16 @@ constexpr StyleFamilies kStyleFamilies[] =
     { "neosoul",     { "soul", "hiphop", "funk", "gospel" } },
     { "bossa",       { "latin", "afrocuban", nullptr, nullptr } },
     { "samba",       { "latin", "afrocuban", nullptr, nullptr } },
+    // A3-07: the electronic rules profiles measure their table velocities from these families.
+    { "house",       { "dance", "funk", nullptr, nullptr } },
+    { "techno",      { "dance", nullptr, nullptr, nullptr } },
+    { "trap",        { "hiphop", "dance", nullptr, nullptr } },
+    { "boombap",     { "hiphop", "soul", nullptr, nullptr } },
+    { "ukgarage",    { "hiphop", "dance", nullptr, nullptr } },
+    { "drumandbass", { "funk", "hiphop", nullptr, nullptr } },
+    { "electro",     { "dance", "hiphop", nullptr, nullptr } },
+    { "lofi",        { "hiphop", "soul", nullptr, nullptr } },
+    { "minimal",     { "dance", nullptr, nullptr, nullptr } },
 };
 
 std::vector<juce::String> familyNamesFor (const juce::String& style)
@@ -2244,6 +2254,11 @@ bool DrumGrooveEngine::canServe (const DrummerRequest& request, const BandContex
     const auto families = familyNamesFor (request.style);
 
     if (families.empty())
+        return fail ("style " + request.style + " is programmed, rules engine plays it");
+
+    // A3-07: the electronic rules profiles own their rolls and half time feels, so the
+    // corpus never replaces them, even though their families measure the tables.
+    if (DrummerGenerator::isElectronicStyle (request.style))
         return fail ("style " + request.style + " is programmed, rules engine plays it");
 
     for (const auto& family : families)

@@ -161,7 +161,8 @@ std::vector<Candidate> candidatesFor(const juce::String& type, const juce::Strin
                                      [](const juce::File&) { return true; });
 
     if (type == "drummer") {
-        if (style == "electronic" || style == "hiphop") {
+        // A3-05: the electronic styles all take the analog drum machine kit first.
+        if (DrummerGenerator::isElectronicStyle (style) || style == "electronic" || style == "hiphop") {
             list.push_back(sfzCandidate(firstExistingFile({
                                             drums.getChildFile("TR808_Fischer").getChildFile("TR808.sfz"),
                                             drums.getChildFile("TR808").getChildFile("TR808.sfz"),
