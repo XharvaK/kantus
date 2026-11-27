@@ -678,8 +678,9 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
         const juce::StringArray names { "Block Chords", "Broken Chords", "Ballad Piano", "Pop Stabs",
                                         "Rhodes Groove", "Gospel Soul", "Jazz Comping", "Synth Pad",
                                         "Reggae Skank", "Funk Clav", "Latin Montuno", "Simple Pad",
-                                        "Modulated Pad", "Rhythmic Chords" };
-        bool catalogue = ids.size() == 14;
+                                        "Modulated Pad", "Rhythmic Chords", "Neo Soul Extended",
+                                        "House Stabs", "Ballad Arpeggios" };
+        bool catalogue = ids.size() == 17;
 
         for (int i = 0; i < ids.size() && catalogue; ++i)
         {
@@ -696,7 +697,7 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
                 catalogue = false;
         }
 
-        check ("Keys_PresetRoundTripAndStyleCatalog: 14 styles with names, descriptions, GM programs and notes",
+        check ("Keys_PresetRoundTripAndStyleCatalog: 17 styles with names, descriptions, GM programs and notes",
                catalogue);
     }
 
@@ -2782,6 +2783,97 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
 
         check ("Keys_RhythmicChordsAreGatedSixteenths: at least 12 short 16ths per bar",
                gated >= 12 && shortNotes);
+    }
+
+    // C3-03 (R20 section 10): the neo soul, house and ballad arpeggio keys styles.
+    {
+        const auto context = cMajorContext (16.0);
+        const juce::StringArray added { "neoSoulExtended", "houseStabs", "balladArpeggios" };
+        bool catalogOk = true;
+        juce::String detail;
+
+        for (const auto& id : added) {
+            auto request = KeysGenerator::defaultsForStyle (id);
+            request.seed = 9;
+            request.humanize = 0.0;
+            request.fills = 0.0;
+            request.strum = 0.0;
+            const auto notes = notesOf (KeysGenerator::generate (request, context));
+            int inFirstBar = 0;
+
+            for (const auto& e : notes)
+                if (e.startBeats >= -0.06 && e.startBeats < 3.94)
+                    ++inFirstBar;
+
+            if (! KeysGenerator::styleIds().contains (id) || KeysGenerator::styleDisplayName (id).isEmpty()
+                || KeysGenerator::styleDescription (id).isEmpty()
+                || notes.size() < 8 || inFirstBar < 3) {
+                catalogOk = false;
+                detail << id << " " << static_cast<int> (notes.size()) << " notes, " << inFirstBar
+                       << " in bar one | ";
+            }
+        }
+
+        check ("Keys_NewStylesSmoke: neoSoulExtended, houseStabs and balladArpeggios play (" + detail + ")",
+               catalogOk);
+
+        auto stabs = KeysGenerator::defaultsForStyle ("houseStabs");
+        stabs.seed = 9;
+        stabs.humanize = 0.0;
+        stabs.fills = 0.0;
+        const auto stabNotes = notesOf (KeysGenerator::generate (stabs, context));
+        int stabCount = 0;
+        bool shortStabs = true;
+
+        for (const auto& e : stabNotes)
+            if (e.articulation != "left" && e.startBeats >= -0.06 && e.startBeats < 3.94) {
+                ++stabCount;
+
+                if (e.lengthBeats > 0.25)
+                    shortStabs = false;
+            }
+
+        check ("Keys_HouseStabsAreShortOffbeats: four short stabs in the first bar",
+               stabCount >= 4 && shortStabs);
+
+        auto ballad = KeysGenerator::defaultsForStyle ("balladArpeggios");
+        ballad.seed = 9;
+        ballad.humanize = 0.0;
+        ballad.fills = 0.0;
+        ballad.strum = 0.0;
+        const auto balladNotes = notesOf (KeysGenerator::generate (ballad, context));
+        std::vector<double> arpStarts;
+
+        for (const auto& e : balladNotes)
+            if (e.articulation != "left" && e.startBeats >= -0.06 && e.startBeats < 3.94
+                && (arpStarts.empty() || e.startBeats > arpStarts.back() + 0.05))
+                arpStarts.push_back (e.startBeats);
+
+        check ("Keys_BalladArpeggiosRollChordTones: at least six onsets in the first bar",
+               arpStarts.size() >= 6);
+
+        // Stride is optional: root bass note on the beat, the lower chord on the half bar.
+        auto stride = ballad;
+        stride.lhStyle = "stride";
+        const auto strideNotes = notesOf (KeysGenerator::generate (stride, context));
+        int rootNotes = 0;
+        int chordNotes = 0;
+        int rootPitch = -1;
+        int chordPitch = -1;
+
+        for (const auto& e : strideNotes)
+            if (e.articulation == "left" && e.startBeats >= -0.06 && e.startBeats < 3.94) {
+                if (std::abs (e.startBeats) <= 0.06) {
+                    ++rootNotes;
+                    rootPitch = e.pitch;
+                } else if (std::abs (e.startBeats - 2.0) <= 0.06) {
+                    ++chordNotes;
+                    chordPitch = e.pitch;
+                }
+            }
+
+        check ("Keys_BalladArpeggiosStride: a bass note then a chord on the half bar",
+               rootNotes == 1 && chordNotes >= 2 && rootPitch >= 0 && chordPitch > rootPitch);
     }
 
     // C-04 R20 W1 row 30: the style golden hashes pin the generated events. The table was
