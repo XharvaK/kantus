@@ -892,6 +892,7 @@ juce::StringArray KantusMidiTransposerPlugin::getScaleNames()
 KantusMidiTransposerPlugin::KantusMidiTransposerPlugin(te::PluginCreationInfo info)
     : KantusMidiFxBase(info)
 {
+    activeOutNote.fill(-1);
     auto* um = getUndoManager();
 
     const auto scaleToString = [](float value) {
@@ -948,10 +949,12 @@ KantusMidiTransposerPlugin::~KantusMidiTransposerPlugin()
 
 void KantusMidiTransposerPlugin::reset()
 {
+    activeOutNote.fill(-1);
 }
 
 void KantusMidiTransposerPlugin::midiPanic()
 {
+    activeOutNote.fill(-1);
 }
 
 void KantusMidiTransposerPlugin::flushPluginStateToValueTree()
@@ -972,8 +975,9 @@ int KantusMidiTransposerPlugin::snapToScale(int note, int rootKey, int scale) no
     if (scale <= 0 || scale >= kNumScales)
         return note;
 
-    const auto& pattern = kScalePatterns[scale];
-    const int toneCount = kScaleToneCounts[scale];
+    // Index 0 of the tables is Major and scale 1 is the first named scale (Major).
+    const auto& pattern = kScalePatterns[scale - 1];
+    const int toneCount = kScaleToneCounts[scale - 1];
     const int relative = ((note - rootKey) % 12 + 12) % 12;
     int best = pattern[0];
     int bestDistance = 128;
@@ -993,6 +997,7 @@ int KantusMidiTransposerPlugin::snapToScale(int note, int rootKey, int scale) no
 void KantusMidiTransposerPlugin::releaseAllNotes(te::MidiMessageArray* midi, double timeSeconds)
 {
     juce::ignoreUnused(midi, timeSeconds);
+    activeOutNote.fill(-1);
 }
 
 void KantusMidiTransposerPlugin::processMidiBuffer(te::MidiMessageArray& midi, int numSamples, double blockSeconds)
@@ -1020,11 +1025,20 @@ void KantusMidiTransposerPlugin::processMidiBuffer(te::MidiMessageArray& midi, i
         auto& message = midi[i];
 
         if (message.isNoteOn(false)) {
-            message.setNoteNumber(transposeNote(message.getNoteNumber()));
+            const int inputNote = message.getNoteNumber();
+            const int outputNote = transposeNote(inputNote);
+            activeOutNote[static_cast<std::size_t>(juce::jlimit(0, 127, inputNote))] = outputNote;
+            message.setNoteNumber(outputNote);
             message.setVelocity(static_cast<juce::uint8>(juce::jlimit(lowVelocity, highVelocity,
                                                                        static_cast<int>(message.getVelocity()))));
         } else if (message.isNoteOff(true)) {
-            message.setNoteNumber(transposeNote(message.getNoteNumber()));
+            const int inputNote = juce::jlimit(0, 127, message.getNoteNumber());
+            const int remembered = activeOutNote[static_cast<std::size_t>(inputNote)];
+            const int outputNote = remembered >= 0 ? remembered : transposeNote(inputNote);
+            activeOutNote[static_cast<std::size_t>(inputNote)] = -1;
+            message.setNoteNumber(outputNote);
+        } else if (message.isAllNotesOff() || message.isAllSoundOff()) {
+            activeOutNote.fill(-1);
         }
     }
 }

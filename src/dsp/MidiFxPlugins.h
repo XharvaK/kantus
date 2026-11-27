@@ -296,6 +296,10 @@ protected:
 private:
     static int snapToScale(int note, int rootKey, int scale) noexcept;
 
+    /** The note this plugin actually sent for each input note, so a note-off still
+        reaches it after semitones or scale change mid-hold. -1 means not held. */
+    std::array<int, 128> activeOutNote {};
+
     te::AutomatableParameter::Ptr semitonesParam;
     te::AutomatableParameter::Ptr rootKeyParam;
     te::AutomatableParameter::Ptr scaleSnapParam;
