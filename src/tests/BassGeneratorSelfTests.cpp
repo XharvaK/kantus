@@ -2402,6 +2402,213 @@ void testWalkingMeters (const CheckFn& check)
            metersOk && g7OnBeatThree);
 }
 
+// R20 I2..I5: a fixture band brain with a drum fill, a pushed chorus, an owned bar and
+// measured drum bar velocities. The bass must read it and leave room for the others.
+BandContext makeDecisionContext (bool withFillSpan, double fillStart = 4.0, double fillEnd = 6.0)
+{
+    BandContext ctx = makeContext (16.0);
+    ctx.chords = { makeChord (0.0, 4.0, 0, -1, { 0, 4, 7 }),
+                   makeChord (4.0, 8.0, 5, -1, { 0, 4, 7 }),
+                   makeChord (8.0, 12.0, 7, -1, { 0, 4, 7, 10 }),
+                   makeChord (12.0, 16.0, 0, -1, { 0, 4, 7 }) };
+
+    SectionSpan verse;
+    verse.name = "Verse";
+    verse.role = SectionRole::verse;
+    verse.startBeat = 0.0;
+    verse.endBeat = 8.0;
+    verse.energy = 0.4;
+
+    SectionSpan chorus;
+    chorus.name = "Chorus";
+    chorus.role = SectionRole::chorus;
+    chorus.startBeat = 8.0;
+    chorus.endBeat = 16.0;
+    chorus.energy = 0.8;
+
+    ctx.sections = { verse, chorus };
+    ctx.normalise();
+
+    ctx.decisions.pushIntoSection = { false, true };
+    ctx.decisions.fillOwner = { FillOwner::none, FillOwner::none, FillOwner::none, FillOwner::none };
+    ctx.decisions.drumBarVelocity = { 40.0, 127.0, 60.0, 110.0 };
+
+    if (withFillSpan)
+        ctx.decisions.fillSpans = { FillSpan { fillStart, fillEnd } };
+
+    return ctx;
+}
+
+int ghostCountInBar (const std::vector<PlayerEvent>& notes, int bar)
+{
+    int count = 0;
+
+    for (const auto& n : notes)
+        if (n.articulation == "ghost" && n.startBeats >= bar * 4.0 - 1.0e-6
+            && n.startBeats < (bar + 1) * 4.0 - 1.0e-6)
+            ++count;
+
+    return count;
+}
+
+void testBandDecisions (const CheckFn& check)
+{
+    // Empty decisions are neutral: the same events as a context that never had any.
+    {
+        BandContext a = makeDecisionContext (false);
+        a.decisions = BandDecisions();
+        BandContext b = a;
+        auto r = request ("rockFinger", 501);
+        r.fills = 0.0;
+
+        check ("BassGen_BandDecisions empty decisions stay neutral",
+               playerEventsToCanonicalText (BassGenerator::generate (r, a))
+               == playerEventsToCanonicalText (BassGenerator::generate (r, b)));
+    }
+
+    // A drum fill ending mid bar gets a bass approach run into the landing.
+    {
+        BandContext ctx = makeDecisionContext (true, 4.0, 6.0);
+        auto r = request ("rockFinger", 502);
+        r.fills = 0.0;
+        r.humanize = 0.0;
+        r.complexity = 0.5;
+
+        int leads = 0;
+
+        for (const auto& n : notesOf (BassGenerator::generate (r, ctx)))
+            if (n.articulation == "approach" && n.startBeats >= 4.999 && n.startBeats < 5.999)
+                ++leads;
+
+        check ("BassGen_BandDecisions drum fill plays an approach run into the landing ("
+                   + juce::String (leads) + ")",
+               leads > 0);
+    }
+
+    // A large energy jump into the fill rests its first half.
+    {
+        BandContext ctx = makeDecisionContext (true, 6.0, 8.0);
+        auto r = request ("rockFinger", 503);
+        r.fills = 0.0;
+        r.humanize = 0.0;
+        r.complexity = 0.5;
+
+        int inFirstHalf = 0;
+
+        for (const auto& n : notesOf (BassGenerator::generate (r, ctx)))
+            if (n.startBeats >= 6.0 - 1.0e-6 && n.startBeats < 7.0 - 1.0e-6)
+                ++inFirstHalf;
+
+        check ("BassGen_BandDecisions large energy jump rests the first half of the fill ("
+                   + juce::String (inFirstHalf) + " notes)",
+               inFirstHalf == 0);
+    }
+
+    // A pushed section is anticipated on the last eighth with its own root.
+    {
+        BandContext ctx = makeDecisionContext (false);
+        auto r = request ("rockFinger", 504);
+        r.fills = 0.0;
+        r.humanize = 0.0;
+
+        int pushes = 0;
+        bool pitchOk = false;
+
+        for (const auto& n : notesOf (BassGenerator::generate (r, ctx)))
+            if (n.articulation == "push")
+            {
+                ++pushes;
+
+                if (n.startBeats >= 7.49 && n.startBeats < 8.0 && pcOf (n.pitch) == 7)
+                    pitchOk = true;
+            }
+
+        check ("BassGen_BandDecisions pushIntoSection anticipates the next root ("
+                   + juce::String (pushes) + ")",
+               pushes > 0 && pitchOk);
+    }
+
+    // The line follows the drummer's bar velocity within plus or minus 8.
+    {
+        BandContext ctx = makeDecisionContext (false);
+        auto r = request ("rockFinger", 505);
+        r.fills = 0.0;
+        r.humanize = 0.0;
+        r.ghostsAndMutes = 0.0;
+
+        const auto notes = notesOf (BassGenerator::generate (r, ctx));
+        bool tracked = true;
+        juce::String detail;
+
+        for (int bar = 0; bar < 4; ++bar)
+        {
+            double sum = 0.0;
+            int count = 0;
+
+            for (const auto& n : notes)
+                if (n.startBeats >= bar * 4.0 - 1.0e-6 && n.startBeats < (bar + 1) * 4.0 - 1.0e-6)
+                {
+                    sum += static_cast<double> (n.velocity);
+                    ++count;
+                }
+
+            const double target = ctx.decisions.drumBarVelocity[static_cast<std::size_t> (bar)];
+            const double mean = count > 0 ? sum / static_cast<double> (count) : target;
+            detail += " " + juce::String (bar) + ":" + juce::String (mean, 1)
+                      + "/" + juce::String (target, 0);
+
+            if (std::abs (mean - target) > 8.0 + 1.0e-6)
+                tracked = false;
+        }
+
+        check ("BassGen_BandDecisions drumBarVelocity tracked within 8 (" + detail + ")", tracked);
+    }
+
+    // When keys own a bar the bass simplifies one tier; a bass-owned bar keeps its tier.
+    {
+        bool neutralDeadFound = false;
+        bool ownedClean = true;
+        bool bassKept = true;
+
+        for (std::uint32_t seed = 1; seed <= 40; ++seed)
+        {
+            BandContext ctx = makeDecisionContext (false);
+            ctx.decisions.fillOwner = { FillOwner::none, FillOwner::keys,
+                                        FillOwner::bass, FillOwner::none };
+
+            auto r = request ("rockFinger", seed);
+            r.fills = 0.0;
+            r.complexity = 0.9;
+            r.ghostsAndMutes = 0.0;
+            r.humanize = 0.0;
+            r.variation = 0.0;
+
+            const auto owned = notesOf (BassGenerator::generate (r, ctx));
+
+            BandContext neutral = ctx;
+            neutral.decisions.fillOwner.assign (4, FillOwner::none);
+            const auto base = notesOf (BassGenerator::generate (r, neutral));
+
+            const int baseDead = ghostCountInBar (base, 1);
+
+            if (baseDead > 0)
+            {
+                neutralDeadFound = true;
+
+                if (ghostCountInBar (owned, 1) > 0)
+                    ownedClean = false;
+            }
+
+            if (ghostCountInBar (owned, 2) != ghostCountInBar (base, 2))
+                bassKept = false;
+        }
+
+        check ("BassGen_BandDecisions another player owns the bar simplifies one tier",
+               neutralDeadFound && ownedClean);
+        check ("BassGen_BandDecisions a bass-owned bar keeps its own tier", bassKept);
+    }
+}
+
 } // namespace
 
 void runBassGeneratorSelfTests (const CheckFn& check)
@@ -2432,6 +2639,7 @@ void runBassGeneratorSelfTests (const CheckFn& check)
     testPublishedSwing (check);
     testHardening (check);
     testWalkingMeters (check);
+    testBandDecisions (check);
 }
 
 } // namespace kantus::tests
