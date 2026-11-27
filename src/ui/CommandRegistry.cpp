@@ -45,6 +45,34 @@ bool addUniqueCommand(std::vector<CommandSpec>& catalog, CommandSpec spec)
     return true;
 }
 
+/** True when candidate is the effective key of a command other than ignoreId. A command's
+    effective key is its mapping when it has one, else its catalog shortcuts. */
+bool keyConflicts(const std::vector<CommandSpec>& commands,
+                  const std::map<juce::String, juce::KeyPress>& mappings,
+                  const juce::KeyPress& candidate,
+                  const juce::String& ignoreId)
+{
+    for (const auto& spec : commands) {
+        if (spec.id == ignoreId)
+            continue;
+
+        const auto mapping = mappings.find(spec.id);
+
+        if (mapping != mappings.end()) {
+            if (mapping->second == candidate)
+                return true;
+
+            continue;
+        }
+
+        for (const auto& shortcut : spec.shortcuts)
+            if (shortcut == candidate)
+                return true;
+    }
+
+    return false;
+}
+
 } // namespace
 
 bool CommandRegistry::add(CommandSpec spec)
@@ -66,6 +94,10 @@ bool CommandRegistry::add(CommandSpec spec)
                     return false;
             }
         }
+
+        for (const auto& mapping : mappedKeys)
+            if (mapping.second == candidate)
+                return false;
     }
 
     commandList.push_back(std::move(spec));
@@ -166,6 +198,17 @@ bool CommandRegistry::handleKeyPress(const juce::KeyPress& pressed,
     for (const auto& spec : commandList) {
         if (filter && !filter(spec))
             continue;
+
+        const auto mapping = mappedKeys.find(spec.id);
+
+        if (mapping != mappedKeys.end()) {
+            // A mapping replaces the catalog shortcuts of its command.
+            if (mapping->second == pressed && isEnabled(spec.id))
+                return invoke(spec.id);
+
+            continue;
+        }
+
         for (const auto& shortcut : spec.shortcuts) {
             if (shortcut == pressed && isEnabled(spec.id))
                 return invoke(spec.id);
@@ -176,6 +219,10 @@ bool CommandRegistry::handleKeyPress(const juce::KeyPress& pressed,
 
 juce::String CommandRegistry::shortcutText(const juce::String& id) const
 {
+    const auto mapping = mappedKeys.find(id);
+    if (mapping != mappedKeys.end())
+        return keyPressToText(mapping->second);
+
     const auto* spec = find(id);
     if (spec == nullptr || spec->shortcuts.empty())
         return {};
@@ -188,31 +235,98 @@ juce::String CommandRegistry::shortcutText(const juce::String& id) const
 
 bool CommandRegistry::setKeyMapping(const juce::String& id, const juce::KeyPress& mapping)
 {
-    juce::ignoreUnused(id, mapping);
-    return false;
+    if (find(id) == nullptr || mapping.getKeyCode() == 0)
+        return false;
+
+    if (keyConflicts(commandList, mappedKeys, mapping, id))
+        return false;
+
+    mappedKeys[id] = mapping;
+    return true;
 }
 
 bool CommandRegistry::clearKeyMapping(const juce::String& id)
 {
-    juce::ignoreUnused(id);
-    return false;
+    if (find(id) == nullptr)
+        return false;
+
+    return mappedKeys.erase(id) > 0;
 }
 
 juce::KeyPress CommandRegistry::keyMappingFor(const juce::String& id) const
 {
+    const auto mapping = mappedKeys.find(id);
+    if (mapping != mappedKeys.end())
+        return mapping->second;
+
     const auto* spec = find(id);
     return spec != nullptr && !spec->shortcuts.empty() ? spec->shortcuts.front() : juce::KeyPress();
 }
 
 juce::var CommandRegistry::exportKeyMappings() const
 {
-    return juce::var(new juce::DynamicObject());
+    auto* object = new juce::DynamicObject();
+
+    for (const auto& mapping : mappedKeys)
+        object->setProperty(mapping.first, mapping.second.getTextDescription());
+
+    return juce::var(object);
 }
 
 bool CommandRegistry::importKeyMappings(const juce::var& mappings)
 {
-    juce::ignoreUnused(mappings);
-    return false;
+    auto* object = mappings.getDynamicObject();
+
+    if (object == nullptr)
+        return false;
+
+    std::map<juce::String, juce::KeyPress> loaded;
+
+    for (const auto& property : object->getProperties()) {
+        const auto id = property.name.toString();
+
+        if (find(id) == nullptr)
+            return false;
+
+        const auto parsed = juce::KeyPress::createFromDescription(property.value.toString());
+
+        if (parsed.getKeyCode() == 0)
+            return false;
+
+        loaded[id] = parsed;
+    }
+
+    // Validate the final effective set, so the order of the entries cannot mask a conflict.
+    std::map<juce::String, juce::String> usedKeys;
+
+    for (const auto& spec : commandList) {
+        const auto mapping = loaded.find(spec.id);
+
+        auto claim = [&usedKeys, &spec](const juce::KeyPress& shortcut) {
+            const auto text = shortcut.getTextDescription();
+            const auto existing = usedKeys.find(text);
+
+            if (existing != usedKeys.end() && existing->second != spec.id)
+                return false;
+
+            usedKeys[text] = spec.id;
+            return true;
+        };
+
+        if (mapping != loaded.end()) {
+            if (! claim(mapping->second))
+                return false;
+
+            continue;
+        }
+
+        for (const auto& shortcut : spec.shortcuts)
+            if (! claim(shortcut))
+                return false;
+    }
+
+    mappedKeys = std::move(loaded);
+    return true;
 }
 
 juce::String CommandRegistry::keyPressToText(const juce::KeyPress& pressed)
@@ -283,6 +397,7 @@ bool CommandRegistry::isSingleKeyShortcut(const juce::KeyPress& pressed)
 void CommandRegistry::clear()
 {
     commandList.clear();
+    mappedKeys.clear();
 }
 
 std::vector<CommandSpec> makeCoreCommandCatalog()
