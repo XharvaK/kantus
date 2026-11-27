@@ -1167,6 +1167,13 @@ void ProjectController::prepareLiveMidiForTrack(te::AudioTrack& track)
     if (edit == nullptr || isAuxBusTrack(track))
         return;
 
+    // A MIDI summing stack child sends the keyboard to the stack conductor, which copied
+    // its MIDI to every child as a saved track-MIDI destination.
+    if (auto* stack = TrackStacks::findMidiSummingStackForTrack(track)) {
+        prepareLiveMidiForStack(*stack);
+        return;
+    }
+
     // Only kit tracks: selecting a pad or the conductor puts the keyboard on the conductor.
     if (&resolveLiveMidiTarget(track) == &track
         && DrumMachineKitController::findKitForTrack(track) == nullptr)
@@ -1183,6 +1190,24 @@ void ProjectController::prepareLiveMidiForTrack(te::AudioTrack& track)
     if (auto* keyboard = findPreferredInputDeviceForTrack(target))
         if (!keyboard->getTargets().contains(target.itemID))
             [[maybe_unused]] auto added = keyboard->setTarget(target.itemID, false, nullptr, 0);
+}
+
+void ProjectController::prepareLiveMidiForStack(te::FolderTrack& stack)
+{
+    if (edit == nullptr || TrackStacks::kindOf(&stack) != TrackStacks::Kind::midiSumming)
+        return;
+
+    auto* conductor = TrackStacks::findConductor(stack);
+
+    if (conductor == nullptr)
+        return;
+
+    if (! conductor->getMidiInputDevice().isEnabled())
+        conductor->getMidiInputDevice().setEnabled(true);
+
+    if (auto* keyboard = findPreferredInputDeviceForTrack(*conductor))
+        if (! keyboard->getTargets().contains(conductor->itemID))
+            [[maybe_unused]] auto added = keyboard->setTarget(conductor->itemID, false, nullptr, 0);
 }
 
 te::Track& ProjectController::getMuteSoloTarget(te::Track& track)

@@ -53,6 +53,52 @@ bool failWith(juce::String* error, const juce::String& message)
     return false;
 }
 
+const juce::Identifier& alwaysMonitorProperty()
+{
+    static const juce::Identifier property("kantusAlwaysMonitor");
+    return property;
+}
+
+/** Writes the saved conductor-to-child track MIDI destination the engine patch reads for
+    live monitoring and offline renders. The source device is enabled first so its live MIDI
+    send node exists. */
+void assignSavedMidiInput(te::AudioTrack& destination, te::AudioTrack& source, juce::UndoManager* um)
+{
+    auto& edit = destination.edit;
+    source.getMidiInputDevice().setEnabled(true);
+
+    auto deviceState = edit.getEditInputDevices().getInstanceStateForInputDevice(
+        source.getMidiInputDevice());
+    juce::ValueTree existing;
+
+    for (auto target : deviceState)
+        if (target.hasType(te::IDs::INPUTDEVICEDESTINATION)
+            && te::EditItemID::fromVar(target[te::IDs::targetID]) == destination.itemID)
+            existing = target;
+
+    if (! existing.isValid()) {
+        existing = juce::ValueTree(te::IDs::INPUTDEVICEDESTINATION);
+        existing.setProperty(te::IDs::targetID, destination.itemID.toVar(), nullptr);
+        deviceState.appendChild(existing, um);
+    }
+
+    existing.setProperty(alwaysMonitorProperty(), true, um);
+}
+
+void clearSavedMidiInput(te::AudioTrack& destination, te::AudioTrack& source, juce::UndoManager* um)
+{
+    auto deviceState = destination.edit.getEditInputDevices().getInstanceStateForInputDevice(
+        source.getMidiInputDevice());
+
+    for (int i = deviceState.getNumChildren(); --i >= 0;) {
+        const auto target = deviceState.getChild(i);
+
+        if (target.hasType(te::IDs::INPUTDEVICEDESTINATION)
+            && te::EditItemID::fromVar(target[te::IDs::targetID]) == destination.itemID)
+            deviceState.removeChild(i, um);
+    }
+}
+
 } // namespace
 
 const juce::Identifier& TrackStacks::kindProperty()
@@ -149,19 +195,28 @@ te::FolderTrack* TrackStacks::createStack(te::Edit& edit,
                                           const juce::String& name,
                                           juce::String* error)
 {
-    if (kind == Kind::midiSumming)
-        return failWith(error, "MIDI summing stacks are not available in this build."), nullptr;
-
     juce::Array<te::Track*> children;
     std::set<std::uint64_t> seen;
 
     for (auto* track : tracks) {
-        if (track == nullptr || ! te::containsTrack(edit, *track))
-            return failWith(error, "A stack member is not in this Edit."), nullptr;
+        if (track == nullptr || ! te::containsTrack(edit, *track)) {
+            failWith(error, "A stack member is not in this Edit.");
+            return nullptr;
+        }
 
-        if (! track->isMovable() || ! isUsableChildTrack(*track))
-            return failWith(error, "A stack member is not a movable audio or instrument track."),
-                   nullptr;
+        if (! track->isMovable() || ! isUsableChildTrack(*track)) {
+            failWith(error, "A stack member is not a movable audio or instrument track.");
+            return nullptr;
+        }
+
+        if (kind == Kind::midiSumming) {
+            auto* audio = dynamic_cast<te::AudioTrack*>(track);
+
+            if (audio == nullptr || ! ProjectController::isMidiTrack(*audio)) {
+                failWith(error, "Every MIDI summing stack member must be a MIDI track.");
+                return nullptr;
+            }
+        }
 
         if (! seen.insert(track->itemID.getRawID()).second)
             continue;
@@ -169,12 +224,16 @@ te::FolderTrack* TrackStacks::createStack(te::Edit& edit,
         children.add(track);
     }
 
-    if (children.isEmpty())
-        return failWith(error, "A stack needs at least one track."), nullptr;
+    if (children.isEmpty()) {
+        failWith(error, "A stack needs at least one track.");
+        return nullptr;
+    }
 
     auto& um = edit.getUndoManager();
-    const juce::String label = kind == Kind::audioSumming ? "Create Summing Stack"
-                                                          : "Create Folder Stack";
+    const juce::String label = kind == Kind::audioSumming
+                                   ? "Create Summing Stack"
+                                   : (kind == Kind::midiSumming ? "Create MIDI Summing Stack"
+                                                                : "Create Folder Stack");
     undo::beginTransaction(edit, label);
 
     te::Track* firstMovable = children.getFirst();
@@ -182,18 +241,40 @@ te::FolderTrack* TrackStacks::createStack(te::Edit& edit,
                                                  ? te::TrackInsertPoint(*firstMovable, true)
                                                  : te::TrackInsertPoint::getEndOfTracks(edit);
 
-    auto folder = edit.insertNewFolderTrack(insertPoint, nullptr, kind == Kind::audioSumming);
+    auto folder = edit.insertNewFolderTrack(insertPoint, nullptr, kind != Kind::folder);
 
-    if (folder == nullptr)
-        return failWith(error, "The engine could not create the stack folder."), nullptr;
+    if (folder == nullptr) {
+        failWith(error, "The engine could not create the stack folder.");
+        return nullptr;
+    }
 
     const auto trimmedName = name.trim();
-    folder->setName(trimmedName.isNotEmpty() ? trimmedName
-                                             : (kind == Kind::audioSumming ? "Summing Stack"
-                                                                           : "Folder Stack"));
+    folder->setName(trimmedName.isNotEmpty()
+                        ? trimmedName
+                        : (kind == Kind::audioSumming ? "Summing Stack"
+                                                      : (kind == Kind::midiSumming ? "MIDI Summing Stack"
+                                                                                   : "Folder Stack")));
     folder->state.setProperty(kindProperty(), kindToString(kind), &um);
 
     te::Track* preceding = nullptr;
+    te::AudioTrack* conductor = nullptr;
+
+    if (kind == Kind::midiSumming) {
+        conductor = edit.insertNewAudioTrack(te::TrackInsertPoint(folder.get(), nullptr),
+                                             nullptr, true).get();
+
+        if (conductor == nullptr) {
+            failWith(error, "The engine could not create the MIDI conductor.");
+            return nullptr;
+        }
+
+        conductor->setName("Conductor");
+        conductor->state.setProperty(roleProperty(), conductorRole(), &um);
+        conductor->state.setProperty(juce::Identifier("kantusTrackKind"), "midi", &um);
+        // Soloing one child must not mute the conductor that feeds it.
+        conductor->setSoloIsolate(true);
+        preceding = conductor;
+    }
 
     for (auto* track : children) {
         if (track == folder.get())
@@ -206,26 +287,35 @@ te::FolderTrack* TrackStacks::createStack(te::Edit& edit,
         preceding = track;
     }
 
+    if (conductor != nullptr)
+        for (auto* track : children)
+            if (auto* audio = dynamic_cast<te::AudioTrack*>(track))
+                assignSavedMidiInput(*audio, *conductor, &um);
+
     return folder.get();
 }
 
 bool TrackStacks::flattenStack(te::Edit& edit, te::FolderTrack& stack, juce::String* error)
 {
-    if (! isStackFolder(&stack))
-        return failWith(error, "The track is not a user track stack.");
+    if (! isStackFolder(&stack)) {
+        failWith(error, "The track is not a user track stack.");
+        return false;
+    }
 
     const auto kind = kindOf(&stack);
-
-    if (kind == Kind::midiSumming)
-        return failWith(error, "MIDI summing stacks are not available in this build.");
-
     auto& um = edit.getUndoManager();
     undo::beginTransaction(edit, "Flatten Track Stack");
 
     auto* parent = stack.getParentFolderTrack();
     te::Track* preceding = stack.getSiblingTrack(-1, true);
+    auto* conductor = kind == Kind::midiSumming ? findConductor(stack) : nullptr;
 
     const auto children = stack.getAllSubTracks(false);
+
+    if (conductor != nullptr)
+        for (auto* child : children)
+            if (auto* audio = dynamic_cast<te::AudioTrack*>(child))
+                clearSavedMidiInput(*audio, *conductor, &um);
 
     for (auto* child : children) {
         if (child == nullptr || isConductorTrack(child))
@@ -234,6 +324,9 @@ bool TrackStacks::flattenStack(te::Edit& edit, te::FolderTrack& stack, juce::Str
         edit.moveTrack(te::Track::Ptr(child), te::TrackInsertPoint(parent, preceding));
         preceding = child;
     }
+
+    if (conductor != nullptr)
+        edit.deleteTrack(conductor);
 
     edit.deleteTrack(&stack);
     return true;

@@ -119,6 +119,8 @@ public:
     /** Puts the live MIDI keyboard on a kit's conductor when a kit track is selected, so
         playing the keyboard triggers the pads while stopped and during playback. */
     void prepareLiveMidiForTrack(te::AudioTrack& track);
+    /** Puts the live MIDI keyboard on a MIDI summing stack's conductor. */
+    void prepareLiveMidiForStack(te::FolderTrack& stack);
 
     void recalculatePlayInStopEnabled();
 
