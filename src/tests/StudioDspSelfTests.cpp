@@ -346,6 +346,77 @@ int tremoloPeriodSamplesAtTempo(te::Edit& edit, double bpm)
     return juce::roundToInt(totalGap / static_cast<double>(risingCrossings.size() - 2));
 }
 
+int scaleSnappedNoteFor(te::Edit& edit, int inputNote, float semitones, float scale, float rootKey)
+{
+    auto plugin = createPlugin(edit, KantusMidiTransposerPlugin::xmlTypeName);
+
+    if (plugin == nullptr)
+        return -1;
+
+    plugin->baseClassInitialise(kInitInfo);
+    setParameter(*plugin, "semitones", semitones);
+    setParameter(*plugin, "rootKey", rootKey);
+    setParameter(*plugin, "scaleSnap", scale);
+    setParameter(*plugin, "velMin", 1.0f);
+    setParameter(*plugin, "velMax", 127.0f);
+
+    juce::AudioBuffer<float> audio(2, kBlockSize);
+    audio.clear();
+    te::MidiMessageArray midi;
+    midi.addMidiMessage(juce::MidiMessage::noteOn(1, inputNote, static_cast<juce::uint8>(100)), 0.0, {});
+    render(*plugin, audio, &midi);
+
+    const auto notes = noteOnNumbers(midi);
+    plugin->baseClassDeinitialise();
+
+    return notes.empty() ? -1 : notes.front();
+}
+
+/** Runs one transposer across a held note, changes a parameter mid-hold, then releases the
+    key. Returns every note-off number the plugin emitted after the change. */
+std::vector<int> noteOffsAfterMidHoldChange(te::Edit& edit, float firstSemitones,
+                                            float secondSemitones, float scale)
+{
+    auto plugin = createPlugin(edit, KantusMidiTransposerPlugin::xmlTypeName);
+
+    if (plugin == nullptr)
+        return {};
+
+    plugin->baseClassInitialise(kInitInfo);
+    setParameter(*plugin, "semitones", firstSemitones);
+    setParameter(*plugin, "rootKey", 0.0f);
+    setParameter(*plugin, "scaleSnap", 0.0f);
+    setParameter(*plugin, "velMin", 1.0f);
+    setParameter(*plugin, "velMax", 127.0f);
+
+    juce::AudioBuffer<float> audio(2, kBlockSize);
+
+    {
+        audio.clear();
+        te::MidiMessageArray midi;
+        midi.addMidiMessage(juce::MidiMessage::noteOn(1, kMiddleC, static_cast<juce::uint8>(100)), 0.0, {});
+        render(*plugin, audio, &midi);
+    }
+
+    setParameter(*plugin, "semitones", secondSemitones);
+    setParameter(*plugin, "scaleSnap", scale);
+
+    std::vector<int> offs;
+    {
+        audio.clear();
+        te::MidiMessageArray midi;
+        midi.addMidiMessage(juce::MidiMessage::noteOff(1, kMiddleC), 0.0, {});
+        render(*plugin, audio, &midi);
+
+        for (const auto& message : midi)
+            if (message.isNoteOff(true))
+                offs.push_back(message.getNoteNumber());
+    }
+
+    plugin->baseClassDeinitialise();
+    return offs;
+}
+
 int transposedNoteFor(const char* xmlTypeName, int inputNote, float semitones, te::Edit& edit)
 {
     auto plugin = createPlugin(edit, xmlTypeName);
@@ -722,6 +793,24 @@ void testMidiTransposer(te::Edit& edit, const CheckFn& check)
     // pin the exact semitone behaviour.
     check("StudioDsp_MidiTransposerPlus12EmitsC5", plusTwelve == 72);
     check("StudioDsp_MidiTransposerPlus2EmitsD4", plusTwo == 62);
+
+    // 2F-03: the named scale must be the table row the names promise.
+    const int majorE = scaleSnappedNoteFor(edit, 64, 0.0f, 1.0f, 0.0f);   // E in Major
+    const int majorGSharp = scaleSnappedNoteFor(edit, 68, 0.0f, 1.0f, 0.0f); // G# in Major
+    const int pentatonicF = scaleSnappedNoteFor(edit, 65, 0.0f, 6.0f, 0.0f); // F in Major Pentatonic
+    check("StudioDsp_MidiTransposerScaleSnapUsesTheNamedScale",
+          majorE == 64 && majorGSharp == 67 && pentatonicF == 64);
+
+    // A held note keeps its transposed note-off when the parameters change mid-hold.
+    const auto offsSemitones = noteOffsAfterMidHoldChange(edit, 7.0f, 2.0f, 0.0f);
+    const auto offsScale = noteOffsAfterMidHoldChange(edit, 7.0f, 7.0f, 1.0f);
+    const bool semitoneOffKeepsG = std::find(offsSemitones.begin(), offsSemitones.end(), 67)
+                                   != offsSemitones.end()
+                                   && std::find(offsSemitones.begin(), offsSemitones.end(), 62)
+                                          == offsSemitones.end();
+    const bool scaleOffKeepsG = std::find(offsScale.begin(), offsScale.end(), 67)
+                                != offsScale.end();
+    check("StudioDsp_MidiTransposerKeepsNoteOffsAfterParamChange", semitoneOffKeepsG && scaleOffKeepsG);
 }
 
 //==============================================================================
