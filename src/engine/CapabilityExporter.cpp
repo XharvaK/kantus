@@ -145,6 +145,11 @@ juce::String relativeFolderFor(const juce::String& key)
 
 void writeText(const juce::File& file, const juce::String& text)
 {
+    // A launch with unchanged content must not touch the file: the write churns its mtime
+    // and invalidates every mtime based cache that reads the capabilities folder.
+    if (file.existsAsFile() && file.loadFileAsString() == text)
+        return;
+
     file.replaceWithText(text, false, false, "\n");
 }
 
@@ -841,7 +846,13 @@ void CapabilityExporter::exportContent(const juce::File& root)
              << (entry.isInstrument ? "instrument" : "patch") << " |\n";
 
     // Channel strip patches: the categories an agent browses first with library.listPatches.
-    PatchLibrary library;
+    // One parsed library serves every export, and refresh() only rescans when a patches
+    // folder changed. The lock lets the startup thread and the scan thread share it.
+    static juce::CriticalSection contentLibraryLock;
+    const juce::ScopedLock contentLibraryGuard(contentLibraryLock);
+    static PatchLibrary library;
+    library.refresh();
+
     const auto patchCategories = library.categories();
 
     if (! patchCategories.empty()) {

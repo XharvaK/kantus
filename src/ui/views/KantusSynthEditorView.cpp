@@ -1,5 +1,7 @@
 #include "ui/views/KantusSynthEditorView.h"
 
+#include "engine/LibraryManifest.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -402,6 +404,7 @@ void KantusSynthEditorView::rebuildSoundCatalog()
 
     // Instrument .kpatch entries
     PatchLibrary patchLib;
+    patchLib.refresh();
     for (const auto* info : patchLib.listPatches({}, {}, "instrument")) {
         if (info == nullptr)
             continue;
@@ -420,24 +423,31 @@ void KantusSynthEditorView::rebuildSoundCatalog()
         allSounds.push_back(std::move(entry));
     }
 
-    // Discovered SFZ / SF2 banks under the content root
+    // Discovered SFZ / SF2 banks under the content root. The shared cached scan builds the
+    // list once per content change instead of once per editor build.
     const auto contentRoot = PatchLibrary::contentRoot();
-    if (contentRoot.isDirectory()) {
-        const auto files = contentRoot.findChildFiles(juce::File::findFiles, true, "*.sfz;*.sf2");
-        const int cap = std::min(128, files.size());
-        for (int i = 0; i < cap; ++i) {
-            const auto& file = files.getReference(i);
-            allSounds.push_back({
-                SoundEntry::Kind::sampleBank,
-                file.getFileNameWithoutExtension(),
-                "Sample Banks",
-                file.getParentDirectory().getFileName() + " (" + file.getFileExtension().toUpperCase().substring(1) + ")",
-                -1,
-                {},
-                file,
-                0
-            });
-        }
+    const auto contentFiles = LibraryManifest::contentFiles(contentRoot);
+    int bankCount = 0;
+
+    for (const auto& file : contentFiles) {
+        const auto extension = file.getFileExtension().toLowerCase();
+
+        if (extension != ".sfz" && extension != ".sf2")
+            continue;
+
+        if (++bankCount > 128)
+            break;
+
+        allSounds.push_back({
+            SoundEntry::Kind::sampleBank,
+            file.getFileNameWithoutExtension(),
+            "Sample Banks",
+            file.getParentDirectory().getFileName() + " (" + file.getFileExtension().toUpperCase().substring(1) + ")",
+            -1,
+            {},
+            file,
+            0
+        });
     }
 }
 

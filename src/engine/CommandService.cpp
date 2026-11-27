@@ -6006,13 +6006,22 @@ CommandResult handlePluginLoadPreset(CommandService& service, const juce::var& a
     return result;
 }
 
+/** One parsed library for the library commands. A throwaway instance re-parsed every
+    .kpatch file on each call; refresh() only rescans when a patches folder changed. */
+PatchLibrary& commandPatchLibrary()
+{
+    static PatchLibrary library;
+    library.refresh();
+    return library;
+}
+
 CommandResult handleLibraryListPatches(CommandService& service, const juce::var& args)
 {
     const auto category = argValue(args, "category").toString();
     const auto query = argValue(args, "query").toString();
     const auto trackType = argValue(args, "trackType").toString();
 
-    PatchLibrary library;
+    auto& library = commandPatchLibrary();
     const auto matches = library.listPatches(category, query, trackType);
 
     auto patches = makeArray();
@@ -6061,7 +6070,7 @@ CommandResult handleLibraryLoadPatch(CommandService& service, const juce::var& a
     if (ProjectController::isAuxBusTrack(*track) && ! hasArg(args, "patchId"))
         return badArgsResult("patchId is required", "patchId");
 
-    PatchLibrary library;
+    auto& library = commandPatchLibrary();
     const auto* patch = library.findPatch(argValue(args, "patchId").toString());
 
     if (patch == nullptr)

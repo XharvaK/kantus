@@ -3798,6 +3798,9 @@ void MainComponent::rebuildLibraryRows()
 
     contentRoot = getContentRoot();
 
+    // Picks up patches saved since the last build without re-parsing an unchanged library.
+    patchLibrary.refresh();
+
     for (const auto& patch : patchLibrary.allPatches()) {
         LibraryRow row;
         row.name = patch.name;
@@ -3836,11 +3839,14 @@ void MainComponent::rebuildLibraryRows()
         libraryManifest.saveToFile(manifestFile);
     } else {
         // Pick up content downloaded after the first run. Ids are stable, so a
-        // rescan adds new items and leaves existing rows alone.
+        // rescan adds new items and leaves existing rows alone. An unchanged content
+        // root is skipped by its directory stamp and saves nothing.
         const auto before = static_cast<int>(libraryManifest.items().size());
+        const auto stampBefore = libraryManifest.scanStamp();
         const auto added = libraryManifest.scanContentRoot(contentRoot);
 
-        if (added > 0 || static_cast<int>(libraryManifest.items().size()) != before)
+        if (added > 0 || static_cast<int>(libraryManifest.items().size()) != before
+            || libraryManifest.scanStamp() != stampBefore)
             libraryManifest.saveToFile(manifestFile);
     }
 
@@ -4829,7 +4835,7 @@ void MainComponent::openNewTracksSheet()
     options.patchNames.add("None");
     options.patchIds.add({});
 
-    PatchLibrary library;
+    PatchLibrary& library = patchLibrary;
     for (const auto* patch : library.listPatches({}, {}, "instrument")) {
         if (patch == nullptr)
             continue;
@@ -4863,7 +4869,7 @@ void MainComponent::applyNewTracksRequest(const NewTracksRequest& request)
         if (patchId.isEmpty() || patchId == "__auto__")
             return;
 
-        PatchLibrary library;
+        PatchLibrary& library = patchLibrary;
         const auto* patch = library.findPatch(patchId);
         juce::String error;
 

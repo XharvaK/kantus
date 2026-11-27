@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 
 namespace kantus {
 
@@ -9,6 +10,7 @@ namespace {
 
 constexpr const char* kVersionKey = "version";
 constexpr const char* kItemsKey = "items";
+constexpr const char* kScanStampKey = "scanStamp";
 constexpr const char* kIdKey = "id";
 constexpr const char* kNameKey = "name";
 constexpr const char* kCategoryKey = "category";
@@ -191,6 +193,10 @@ juce::var LibraryManifest::toVar() const
     auto* root = new juce::DynamicObject();
     root->setProperty(kVersionKey, kCurrentVersion);
 
+    // Hex text keeps a 64 bit stamp exact through every JSON parser.
+    if (scannedStamp != 0)
+        root->setProperty(kScanStampKey, juce::String::toHexString(scannedStamp));
+
     juce::Array<juce::var> itemVars;
     itemVars.ensureStorageAllocated(static_cast<int>(entries.size()));
     for (const auto& entry : entries)
@@ -211,6 +217,9 @@ bool LibraryManifest::fromVar(const juce::var& manifest)
         return false;
 
     LibraryManifest loaded;
+
+    if (obj->hasProperty(kScanStampKey))
+        loaded.scannedStamp = obj->getProperty(kScanStampKey).toString().getHexValue64();
 
     if (obj->hasProperty(kItemsKey)) {
         auto* itemVars = obj->getProperty(kItemsKey).getArray();
@@ -267,19 +276,106 @@ bool LibraryManifest::saveToFile(const juce::File& file) const
     return true;
 }
 
+juce::int64 LibraryManifest::directoryStamp(const juce::File& root)
+{
+    if (root == juce::File{} || !root.isDirectory())
+        return 0;
+
+    juce::Array<juce::File> folders;
+    root.findChildFiles(folders, juce::File::findDirectories, true, "*");
+
+    juce::StringArray paths;
+    paths.ensureStorageAllocated(folders.size() + 1);
+    paths.add(root.getFullPathName());
+
+    for (const auto& folder : folders)
+        paths.add(folder.getFullPathName());
+
+    paths.sort(true);
+
+    // FNV-1a over each directory's path and mtime. A file added to a folder updates that
+    // folder's mtime, so any content change moves the stamp.
+    std::uint64_t hash = 14695981039346656037ull;
+
+    auto mix = [&hash](std::uint64_t value) {
+        hash ^= value;
+        hash *= 1099511628211ull;
+    };
+
+    for (const auto& path : paths) {
+        for (int i = 0; i < path.length(); ++i)
+            mix(static_cast<std::uint64_t>(path[i]));
+
+        mix(static_cast<std::uint64_t>(juce::File(path).getLastModificationTime().toMilliseconds()));
+    }
+
+    return static_cast<juce::int64>(hash & 0x7fffffffffffffffull);
+}
+
+std::vector<juce::File> LibraryManifest::contentFiles(const juce::File& root)
+{
+    struct Cache {
+        juce::CriticalSection lock;
+        juce::String rootPath;
+        juce::int64 stamp = -1;
+        std::vector<juce::File> files;
+    };
+
+    static Cache cache;
+
+    const auto stamp = directoryStamp(root);
+    const auto rootPath = root.getFullPathName();
+
+    {
+        const juce::ScopedLock lock(cache.lock);
+
+        if (cache.stamp == stamp && cache.rootPath == rootPath)
+            return cache.files;
+    }
+
+    std::vector<juce::File> files;
+
+    if (root != juce::File{} && root.isDirectory()) {
+        // Wildcard matching is case insensitive on every platform the app ships on, so
+        // the mixed case sample extensions are found without collecting every file.
+        juce::Array<juce::File> found;
+        root.findChildFiles(found, juce::File::findFiles, true,
+                            "*.sfz;*.sf2;*.vst3preset;*.mid");
+
+        files.reserve(static_cast<std::size_t>(found.size()));
+
+        for (const auto& file : found)
+            files.push_back(file);
+
+        std::sort(files.begin(), files.end(), [](const juce::File& a, const juce::File& b) {
+            return a.getFullPathName().compareIgnoreCase(b.getFullPathName()) < 0;
+        });
+    }
+
+    {
+        const juce::ScopedLock lock(cache.lock);
+        cache.rootPath = rootPath;
+        cache.stamp = stamp;
+        cache.files = files;
+    }
+
+    return files;
+}
+
 int LibraryManifest::scanContentRoot(const juce::File& root, const juce::String& category)
 {
     if (root == juce::File{} || !root.isDirectory())
         return 0;
 
-    // One wildcard pass, filtered in code, so mixed case extensions are found on every
-    // platform the same way (Windows wildcards are case insensitive, POSIX ones are not).
-    juce::Array<juce::File> files;
-    root.findChildFiles(files, juce::File::findFiles, true, "*");
+    const auto stamp = directoryStamp(root);
 
-    std::sort(files.begin(), files.end(), [](const juce::File& a, const juce::File& b) {
-        return a.getFullPathName().compareIgnoreCase(b.getFullPathName()) < 0;
-    });
+    // Equality covers every directory under the root, so no file can have been added,
+    // removed or renamed since the stored scan. The stamp is persisted in the manifest,
+    // so this also skips the walk on a launch with unchanged content.
+    if (stamp != 0 && stamp == scannedStamp)
+        return 0;
+
+    const auto files = contentFiles(root);
 
     const auto explicitCategory = category.trim();
     int added = 0;
@@ -317,6 +413,7 @@ int LibraryManifest::scanContentRoot(const juce::File& root, const juce::String&
             ++added;
     }
 
+    scannedStamp = stamp;
     return added;
 }
 

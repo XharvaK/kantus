@@ -72,8 +72,25 @@ public:
     /** Adds an item for every .sfz, .sf2, .vst3preset and .mid under root.
         Ids come from the lower cased relative path, so a rescan is stable. When category
         is empty the top level folder name is used. Returns the number of items added;
-        ids that are already present are skipped. */
+        ids that are already present are skipped. A root whose directory stamp matches the
+        stored stamp is not walked again. */
     int scanContentRoot(const juce::File& root, const juce::String& category = {});
+
+    /** A stamp of the directory tree under root: every directory's path and modification
+        time. A file added, removed or renamed anywhere in the tree changes its folder's
+        mtime and therefore the stamp. Directory attributes only, so it is much cheaper
+        than a full file scan. */
+    static juce::int64 directoryStamp(const juce::File& root);
+
+    /** Every library file under root (.sfz, .sf2, .vst3preset, .mid), sorted by path and
+        cached by directoryStamp. Shared with the sampler browser so the content root is
+        walked once per change instead of once per caller. */
+    static std::vector<juce::File> contentFiles(const juce::File& root);
+
+    /** The directory stamp the current entries were scanned under, or 0 before the first
+        scan. Persisted with the manifest, so an unchanged content root is skipped on the
+        next launch. */
+    juce::int64 scanStamp() const noexcept { return scannedStamp; }
 
     struct MissingReport {
         juce::StringArray missingIds;
@@ -145,6 +162,7 @@ public:
 private:
     std::vector<LibraryItem> entries;
     juce::StringArray retiredIds;
+    juce::int64 scannedStamp = 0;
 };
 
 } // namespace kantus

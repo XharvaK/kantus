@@ -180,6 +180,10 @@ public:
     const std::vector<PatchInfo>& allPatches();
     void reload();
 
+    /** Rescans only when a factory or user patches folder changed since the last load.
+        Cheap enough to call before a list, a load or an editor build. */
+    void refresh();
+
     std::vector<const PatchInfo*> listPatches (const juce::String& category,
                                                const juce::String& query,
                                                const juce::String& trackType) const;
@@ -257,6 +261,7 @@ private:
     mutable juce::CriticalSection cacheLock;
     mutable std::vector<PatchInfo> patches;
     mutable bool hasLoaded = false;
+    mutable juce::int64 loadedStamp = -1;
     mutable std::map<juce::String, juce::String> instrumentNotes;
 };
 

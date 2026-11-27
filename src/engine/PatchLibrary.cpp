@@ -8,11 +8,13 @@
 #include "dsp/TrimProcessor.h"
 #include "dsp/UtilityTunerProcessor.h"
 #include "engine/BuiltInPluginPresets.h"
+#include "engine/LibraryManifest.h"
 #include "engine/PluginHostManager.h"
 #include "engine/UndoScope.h"
 #include "engine/BuiltInEffects.h"
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <utility>
 
 namespace kantus {
@@ -584,6 +586,17 @@ juce::File tryLoadPreferredInstrument (te::Plugin& plugin, const PatchInfo& patc
     return file;
 }
 
+/** Combined directory stamp of the factory and user patch roots. Adding, removing or
+    renaming a .kpatch moves it. */
+juce::int64 patchesDirectoryStamp()
+{
+    const auto factory = LibraryManifest::directoryStamp (PatchLibrary::locatePatchesRoot());
+    const auto user = LibraryManifest::directoryStamp (PatchLibrary::userPatchesRoot());
+    const auto mixed = static_cast<std::uint64_t> (factory)
+                       ^ (static_cast<std::uint64_t> (user) * 1099511628211ull);
+    return static_cast<juce::int64> (mixed & 0x7fffffffffffffffull);
+}
+
 } // namespace
 
 //==============================================================================
@@ -1040,6 +1053,7 @@ bool PatchLibrary::parsePatch (const juce::String& jsonText,
 
 void PatchLibrary::reload()
 {
+    const auto stamp = patchesDirectoryStamp();
     std::vector<PatchInfo> loaded;
     juce::StringArray seenIds;
     const auto root = locatePatchesRoot();
@@ -1092,16 +1106,31 @@ void PatchLibrary::reload()
     const juce::ScopedLock lock (cacheLock);
     patches = std::move (loaded);
     hasLoaded = true;
+    loadedStamp = stamp;
+}
+
+void PatchLibrary::refresh()
+{
+    const auto stamp = patchesDirectoryStamp();
+
+    {
+        const juce::ScopedLock lock (cacheLock);
+
+        if (hasLoaded && loadedStamp == stamp)
+            return;
+    }
+
+    reload();
 }
 
 void PatchLibrary::ensureLoaded() const
 {
-    {
-        const juce::ScopedLock lock (cacheLock);
+    // reload() takes the same recursive lock, so a first load happens once even when two
+    // callers ask at the same time.
+    const juce::ScopedLock lock (cacheLock);
 
-        if (hasLoaded)
-            return;
-    }
+    if (hasLoaded)
+        return;
 
     const_cast<PatchLibrary*> (this)->reload();
 }
