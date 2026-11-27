@@ -19,6 +19,7 @@
 #include "engine/ScreensetStore.h"
 #include "engine/LibraryCatalog.h"
 #include "engine/LoopbackServer.h"
+#include "engine/UserSettingsStore.h"
 #include "engine/MarkerController.h"
 #include "engine/MixSnapshotController.h"
 #include "engine/DrumMachineKitController.h"
@@ -52,12 +53,14 @@
 #include "ui/TunerWindow.h"
 #include "ui/views/AudioTrackEditorView.h"
 #include "ui/views/SessionPlayerEditorView.h"
+#include "ui/views/StepSequencerView.h"
 #include "engine/PunchController.h"
 #include "engine/RecordController.h"
 #include "engine/TakeController.h"
 #include "engine/TempoGrid.h"
 #include "engine/TempoMapController.h"
 #include "ui/KantusIcons.h"
+#include "ui/KeyCommandsWindow.h"
 #include "ui/TextFit.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -1082,6 +1085,52 @@ public:
         }
         return false;
     }
+
+private:
+    NormaLookAndFeel& laf;
+};
+
+/** Step sequencer dialog content for one pattern region. */
+class PatternEditorContent final : public juce::Component
+{
+public:
+    PatternEditorContent(NormaLookAndFeel& lookAndFeel,
+                         const PatternRegion::Pattern& pattern)
+        : laf(lookAndFeel), sequencer(lookAndFeel)
+    {
+        setLookAndFeel(&laf);
+        sequencer.setPattern(pattern);
+        addAndMakeVisible(sequencer);
+
+        convertButton.setButtonText("Convert to MIDI Region");
+        convertButton.onClick = [this] { if (onConvert) onConvert(); };
+        addAndMakeVisible(convertButton);
+
+        setSize(px(norma::core::space::s48 * 21.0f), px(norma::core::space::s48 * 10.0f));
+    }
+
+    ~PatternEditorContent() override
+    {
+        setLookAndFeel(nullptr);
+    }
+
+    void paint(juce::Graphics& g) override
+    {
+        g.fillAll(NormaLookAndFeel::colour(laf.theme().surface_base));
+    }
+
+    void resized() override
+    {
+        auto area = getLocalBounds().reduced(px(norma::core::space::s12));
+        auto bottom = area.removeFromBottom(px(norma::core::size::controlMd));
+        area.removeFromBottom(px(norma::core::space::s8));
+        convertButton.setBounds(bottom.removeFromRight(px(norma::core::space::s48 * 5.0f)));
+        sequencer.setBounds(area);
+    }
+
+    StepSequencerView sequencer;
+    juce::TextButton convertButton;
+    std::function<void()> onConvert;
 
 private:
     NormaLookAndFeel& laf;
@@ -2659,6 +2708,11 @@ void MainComponent::setupCommands()
          [this] { return showBottomPane && activeBottomTab == BottomTab::editor; });
     bind("kantus.view.customizeControlBar", [this] { showCustomizeControlBar(); });
     bind("kantus.view.composer", [this] { toggleComposerPane(); });
+    bind("kantus.view.smartControls", [this] {
+        if (rightPane != nullptr)
+            rightPane->openPane(RightPaneHost::Pane::smartControls);
+    });
+    bind("kantus.pattern.edit", [this] { showPatternEditor(); });
     bind("kantus.view.musicalTyping", [this] { toggleMusicalTyping(); });
     bind("kantus.view.toggleLists",
          [this] { toggleRightPane(); },
@@ -2911,8 +2965,134 @@ void MainComponent::setupCommands()
     bind("kantus.audio.setBufferSize", [this] { openAudioMidiSettings(); });
 
     // Help
+    bind("kantus.help.keyCommands", [this] { showKeyCommandsWindow(); });
     bind("kantus.help.keyboardShortcuts", [this] { showKeyboardShortcutsWindow(); });
     bind("kantus.help.about", [this] { showAboutWindow(); });
+}
+
+void MainComponent::loadSavedKeyMappings()
+{
+    // J-02: restore saved key remaps once every command is registered and bound. The
+    // application calls this on startup; self-tests construct the view without it, so
+    // their default-key assertions never depend on the developer's settings file.
+    if (const auto stored = UserSettingsStore::readChildCopy(ui_settings::file(), "KEY_MAPPINGS");
+        stored != nullptr)
+    {
+        auto object = std::make_unique<juce::DynamicObject>();
+
+        for (auto* entry : stored->getChildIterator())
+            if (entry->hasTagName("MAPPING"))
+                object->setProperty(entry->getStringAttribute("command"),
+                                    entry->getStringAttribute("key"));
+
+        commandRegistry.importKeyMappings(juce::var(object.release()));
+    }
+}
+
+void MainComponent::showPatternEditor()
+{
+    if (patternEditorWindow != nullptr) {
+        patternEditorWindow->toFront(true);
+        return;
+    }
+
+    te::Clip* selected = nullptr;
+
+    if (arrangeView != nullptr)
+        for (auto* clip : arrangeView->getSelectedClipsSnapshot())
+            if (clip != nullptr && PatternRegion::isPatternClip(*clip)) {
+                selected = clip;
+                break;
+            }
+
+    if (selected == nullptr) {
+        showNotice("Select a pattern region to edit its steps.");
+        return;
+    }
+
+    const auto pattern = PatternRegion::patternOf(*selected);
+
+    if (! pattern.has_value()) {
+        showNotice("The selected clip is not a pattern region.");
+        return;
+    }
+
+    const auto clipId = selected->itemID.toString();
+    auto* content = new PatternEditorContent(laf, *pattern);
+
+    content->sequencer.setStepChangedCallback(
+        [this, clipId, content](int row, int step, const PatternRegion::Step& next) {
+            auto args = commands::makeObject();
+            commands::setProp(args, "clipId", clipId);
+            commands::setProp(args, "row", row);
+            commands::setProp(args, "step", step);
+            commands::setProp(args, "enabled", next.enabled);
+            commands::setProp(args, "velocity", next.velocity);
+            commands::setProp(args, "gate", static_cast<double>(next.gate));
+            commands::setProp(args, "probability", static_cast<double>(next.probability));
+            commands::setProp(args, "ratchet", next.ratchet);
+            commands::setProp(args, "repeat", next.repeat);
+
+            CommandService service(session);
+            service.execute("kantus.pattern.setStep", args, {}, std::nullopt, false, true);
+
+            if (auto* clip = te::findClipForID(session.getEdit(),
+                                              te::EditItemID::fromString(clipId)))
+                if (const auto updated = PatternRegion::patternOf(*clip))
+                    content->sequencer.setPattern(*updated);
+
+            refreshAfterCommand();
+        });
+
+    content->onConvert = [this, clipId] {
+        auto args = commands::makeObject();
+        commands::setProp(args, "clipId", clipId);
+        CommandService service(session);
+        service.execute("kantus.pattern.toMidi", args, {}, std::nullopt, false, true);
+        refreshAfterCommand();
+    };
+
+    patternEditorWindow = std::make_unique<InfoDialogWindow>(
+        "Pattern Editor",
+        NormaLookAndFeel::colour(laf.theme().surface_chrome),
+        [this] { patternEditorWindow.reset(); });
+
+    patternEditorWindow->setLookAndFeel(&laf);
+    patternEditorWindow->setContentOwned(content, true);
+    patternEditorWindow->centreAroundComponent(this, content->getWidth(), content->getHeight());
+    patternEditorWindow->setResizable(true, true);
+    patternEditorWindow->setVisible(true);
+    window_chrome::setTitleBarDark(*patternEditorWindow, laf.isDark());
+}
+
+void MainComponent::showKeyCommandsWindow()
+{
+    if (keyCommandsWindow != nullptr) {
+        keyCommandsWindow->toFront(true);
+        return;
+    }
+
+    auto* sheet = new KeyCommandsWindow(commandRegistry, ui_settings::file(), laf);
+    sheet->onMappingsChanged = [this] {
+        if (menuModel != nullptr)
+            menuModel->refresh();
+    };
+
+    const int width = px(norma::core::space::s48 * 18.0f);
+    const int height = px(norma::core::space::s48 * 12.0f);
+    sheet->setSize(width, height);
+
+    keyCommandsWindow = std::make_unique<InfoDialogWindow>(
+        "Key Commands",
+        NormaLookAndFeel::colour(laf.theme().surface_chrome),
+        [this] { keyCommandsWindow.reset(); });
+
+    keyCommandsWindow->setLookAndFeel(&laf);
+    keyCommandsWindow->setContentOwned(sheet, true);
+    keyCommandsWindow->centreAroundComponent(this, width, height);
+    keyCommandsWindow->setResizable(true, true);
+    keyCommandsWindow->setVisible(true);
+    window_chrome::setTitleBarDark(*keyCommandsWindow, laf.isDark());
 }
 
 void MainComponent::showKeyboardShortcutsWindow()
@@ -9142,6 +9322,14 @@ void MainComponent::configureForScreenshotView(const juce::String& viewMode)
                 break;
             }
         }
+    } else if (mode == "smart-controls") {
+        showLibrary = false;
+        showInspector = true;
+        showBottomPane = false;
+        selectTrack(0);
+
+        if (rightPane != nullptr)
+            rightPane->openPane(RightPaneHost::Pane::smartControls);
     } else if (mode == "lists" || mode.startsWith("lists-")) {
         showLibrary = false;
         showInspector = true;

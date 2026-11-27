@@ -701,6 +701,14 @@ add_custom_command(TARGET Kantus POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:Kantus>/resources/drummer"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "${CMAKE_CURRENT_SOURCE_DIR}/resources/drummer/groove_library.bin"
+            "${CMAKE_CURRENT_SOURCE_DIR}/resources/drummer/patterns.json"
             "${CMAKE_CURRENT_SOURCE_DIR}/resources/drummer/ATTRIBUTION.md"
             "$<TARGET_FILE_DIR:Kantus>/resources/drummer/"
+    VERBATIM)
+
+# The built-in .kantustemplate folders ship next to the app for installed builds.
+add_custom_command(TARGET Kantus POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${CMAKE_CURRENT_SOURCE_DIR}/resources/templates"
+            "$<TARGET_FILE_DIR:Kantus>/resources/templates"
     VERBATIM)

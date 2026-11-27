@@ -19,7 +19,7 @@ const std::vector<ToolDefinition>& toolDefinitions()
 
     static const std::vector<ToolDefinition> tools = [makeTool] {
         std::vector<ToolDefinition> list;
-        list.reserve(20);
+        list.reserve(21);
 
         list.push_back(makeTool("kantus.state", "Session State",
                                 "Read state, sheets and summary, undo and redo, or check out and commit Edit XML.",
@@ -103,7 +103,7 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                 "Edit tempo and time signature points, the chord track, and detect chords from MIDI or audio.",
                                 { "tempo.add", "tempo.set", "tempo.remove", "tempo.signatureAdd",
                                   "chord.add", "chord.set", "chord.remove", "chord.list",
-                                  "kantus.chord.detect" }));
+                                  "kantus.chord.detect", "kantus.tempo.analyze" }));
 
         list.push_back(makeTool("kantus.render", "Render",
                                 "Start an offline export and poll its job status.",
@@ -138,6 +138,11 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                 { "kantus.smart.list", "kantus.smart.map", "kantus.smart.set",
                                   "kantus.midiLearn.arm", "kantus.midiLearn.bind",
                                   "kantus.midiLearn.clear", "kantus.midiLearn.list" }));
+
+        list.push_back(makeTool("kantus.pattern", "Patterns",
+                                "Create and edit 16 row step pattern regions and convert them to MIDI regions.",
+                                { "kantus.pattern.create", "kantus.pattern.setStep", "kantus.pattern.setRow",
+                                  "kantus.pattern.toMidi" }));
 
         list.push_back(makeTool("kantus.batch", "Batch",
                                 "Apply several ops atomically in one undo step, with dry run and confirmation.",

@@ -35,6 +35,7 @@
 #include "engine/SessionSafety.h"
 #include "engine/SessionPlayerPatch.h"
 #include "engine/SessionStateSerializer.h"
+#include "engine/TrackStacks.h"
 #include "engine/TempoMapController.h"
 #include "engine/ToolSettings.h"
 #include "engine/UndoScope.h"
@@ -377,7 +378,7 @@ bool validateArguments(const juce::var& args,
 // Session lookup helpers
 //==============================================================================
 
-te::AudioTrack* findTrackById(te::Edit& edit, const juce::String& id)
+te::AudioTrack* findAudioTrackById(te::Edit& edit, const juce::String& id)
 {
     const auto wanted = te::EditItemID::fromString(id);
 
@@ -389,6 +390,13 @@ te::AudioTrack* findTrackById(te::Edit& edit, const juce::String& id)
             return track;
 
     return nullptr;
+}
+
+/** Resolves an audio track, a stack master or a stack conductor, so commands that only
+    need a track (rename, delete, mixer, automation) can address a stack by its id. */
+te::Track* findTrackById(te::Edit& edit, const juce::String& id)
+{
+    return TrackStacks::findAnyTrackById(edit, id);
 }
 
 te::MidiClip* findMidiClipById(te::Edit& edit,
@@ -1132,7 +1140,7 @@ CommandResult handleClipCreateMidi(CommandService& service, const juce::var& arg
     auto& edit = session.getEdit();
 
     const auto trackId = argValue(args, "trackId").toString();
-    auto* track = findTrackById(edit, trackId);
+    auto* track = findAudioTrackById(edit, trackId);
 
     if (track == nullptr)
         return rejectedResult("rejected.not_found", "No track with id " + trackId);
@@ -1397,10 +1405,20 @@ CommandResult handleMixerSet(CommandService& service, const juce::var& args)
     if (track == nullptr)
         return rejectedResult("rejected.not_found", "No track with id " + trackId);
 
-    auto* volumePlugin = track->getVolumePlugin();
+    auto* audioTrack = dynamic_cast<te::AudioTrack*>(track);
+    auto* folderTrack = dynamic_cast<te::FolderTrack*>(track);
+    auto* volumePlugin = audioTrack != nullptr
+                             ? audioTrack->getVolumePlugin()
+                             : (folderTrack != nullptr ? folderTrack->getVolumePlugin() : nullptr);
 
     if (volumePlugin == nullptr)
         return rejectedResult("rejected.not_found", "Track " + trackId + " has no volume plugin");
+
+    if ((hasArg(args, "arm") || hasArg(args, "monitor")) && audioTrack == nullptr)
+        return badArgsResult("arm and monitor apply to audio tracks only", "arm");
+
+    if ((hasArg(args, "sendDb") || hasArg(args, "sendIndex")) && audioTrack == nullptr)
+        return badArgsResult("sends apply to audio tracks only", "sendDb");
 
     if (! hasArg(args, "volumeDb") && ! hasArg(args, "pan")
         && ! hasArg(args, "mute") && ! hasArg(args, "solo")
@@ -1425,8 +1443,12 @@ CommandResult handleMixerSet(CommandService& service, const juce::var& args)
                            + juce::String(volumeDb, 2) + " dB.",
                        "volumeDb");
 
-        controller.setTrackVolumeNormalized(*track,
-                                            te::decibelsToVolumeFaderPosition(static_cast<float>(volumeDb)));
+        const float normalized = te::decibelsToVolumeFaderPosition(static_cast<float>(volumeDb));
+
+        if (audioTrack != nullptr)
+            controller.setTrackVolumeNormalized(*audioTrack, normalized);
+        else
+            volumePlugin->state.setProperty(te::IDs::volume, normalized, &edit.getUndoManager());
         setProp(entry, "volumeDb", volumeDb);
 
         if (volumePlugin->volParam != nullptr
@@ -1469,11 +1491,11 @@ CommandResult handleMixerSet(CommandService& service, const juce::var& args)
         }
     }
 
-    if (hasArg(args, "arm"))
-        controller.setTrackArmed(*track, static_cast<bool>(argValue(args, "arm")));
+    if (hasArg(args, "arm") && audioTrack != nullptr)
+        controller.setTrackArmed(*audioTrack, static_cast<bool>(argValue(args, "arm")));
 
-    if (hasArg(args, "monitor"))
-        controller.setTrackMonitoring(*track, static_cast<bool>(argValue(args, "monitor")));
+    if (hasArg(args, "monitor") && audioTrack != nullptr)
+        controller.setTrackMonitoring(*audioTrack, static_cast<bool>(argValue(args, "monitor")));
 
     te::AuxSendPlugin* send = nullptr;
 
@@ -1482,23 +1504,25 @@ CommandResult handleMixerSet(CommandService& service, const juce::var& args)
         const int sendIndex = hasArg(args, "sendIndex")
                                   ? juce::jlimit(0, 63, static_cast<int>(argValue(args, "sendIndex")))
                                   : 0;
-        send = track->getAuxSendPlugin(sendIndex, te::AuxPosition::byBus);
+        send = audioTrack != nullptr
+                   ? audioTrack->getAuxSendPlugin(sendIndex, te::AuxPosition::byBus)
+                   : nullptr;
 
-        if (send == nullptr)
+        if (send == nullptr && audioTrack != nullptr)
         {
             if (auto plugin = edit.getPluginCache().createNewPlugin(te::AuxSendPlugin::xmlTypeName, {}))
             {
-                int insertIndex = track->pluginList.size();
+                int insertIndex = audioTrack->pluginList.size();
 
-                if (auto* volume = track->getVolumePlugin())
+                if (auto* volume = audioTrack->getVolumePlugin())
                 {
-                    const int volumeIndex = track->pluginList.indexOf(volume);
+                    const int volumeIndex = audioTrack->pluginList.indexOf(volume);
 
                     if (volumeIndex >= 0)
                         insertIndex = volumeIndex + 1;
                 }
 
-                track->pluginList.insertPlugin(plugin, insertIndex, nullptr);
+                audioTrack->pluginList.insertPlugin(plugin, insertIndex, nullptr);
                 send = dynamic_cast<te::AuxSendPlugin*>(plugin.get());
 
                 if (send != nullptr)
@@ -1520,8 +1544,8 @@ CommandResult handleMixerSet(CommandService& service, const juce::var& args)
     setProp(readback, "pan", static_cast<double>(volumePlugin->getPan()));
     setProp(readback, "muted", static_cast<bool>(track->state.getProperty(te::IDs::mute)));
     setProp(readback, "soloed", static_cast<bool>(track->state.getProperty(te::IDs::solo)));
-    setProp(readback, "armed", controller.isTrackArmed(*track));
-    setProp(readback, "monitoring", controller.isTrackMonitoring(*track));
+    setProp(readback, "armed", audioTrack != nullptr && controller.isTrackArmed(*audioTrack));
+    setProp(readback, "monitoring", audioTrack != nullptr && controller.isTrackMonitoring(*audioTrack));
 
     if (send != nullptr)
     {
@@ -1736,7 +1760,12 @@ CommandResult handleAutomationClear(CommandService& service, const juce::var& ar
 
         cleared = automation.clear(*parameter) ? 1 : 0;
     } else {
-        cleared = automation.clearAll(*track);
+        auto* audioTrack = dynamic_cast<te::AudioTrack*>(track);
+
+        if (audioTrack == nullptr)
+            return badArgsResult("automation.clear needs an audio track id", "trackId");
+
+        cleared = automation.clearAll(*audioTrack);
     }
 
     auto readback = makeObject();
@@ -2665,7 +2694,7 @@ CommandResult handleComposeClip(CommandService& service, const juce::var& args, 
 {
     auto& session = service.getSession();
     auto& edit = session.getEdit();
-    auto* track = findTrackById(edit, argValue(args, "trackId").toString());
+    auto* track = findAudioTrackById(edit, argValue(args, "trackId").toString());
 
     if (track == nullptr)
         return rejectedResult("rejected.not_found", "No track with that id.");
@@ -3882,7 +3911,7 @@ CommandResult handleClipCreateAudio(CommandService& service, const juce::var& ar
     auto& session = service.getSession();
     auto& edit = session.getEdit();
 
-    auto* track = findTrackById(edit, argValue(args, "trackId").toString());
+    auto* track = findAudioTrackById(edit, argValue(args, "trackId").toString());
 
     if (track == nullptr)
         return rejectedResult("rejected.not_found", "No audio track with that id.");
@@ -5652,7 +5681,7 @@ CommandResult handlePluginInsert(CommandService& service, const juce::var& args)
     auto& edit = session.getEdit();
     auto& host = session.getPluginHostManager();
 
-    auto* track = findTrackById(edit, argValue(args, "trackId").toString());
+    auto* track = findAudioTrackById(edit, argValue(args, "trackId").toString());
 
     if (track == nullptr)
         return rejectedResult("rejected.not_found", "No track with that id.");
@@ -6062,7 +6091,7 @@ CommandResult handleLibraryLoadPatch(CommandService& service, const juce::var& a
     auto& edit = session.getEdit();
 
     const auto trackId = argValue(args, "trackId").toString();
-    auto* track = findTrackById(edit, trackId);
+    auto* track = findAudioTrackById(edit, trackId);
 
     if (track == nullptr)
         return rejectedResult("rejected.not_found", "No track with id " + trackId);
@@ -6287,7 +6316,10 @@ juce::String destructiveSummary(const CommandService& service,
 
         if (auto* track = findTrackById(edit, trackId))
         {
-            const auto clipCount = track->getClips().size();
+            auto* audioTrack = dynamic_cast<te::AudioTrack*>(track);
+            const auto clipCount = audioTrack != nullptr
+                                       ? audioTrack->getClips().size()
+                                       : 0;
             int pluginCount = 0;
 
             for (auto* plugin : track->pluginList)

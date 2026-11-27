@@ -170,6 +170,7 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.edit.toggleLoopRegions"),
         command("kantus.edit.cycleToSelection"),
         separator(),
+        command("kantus.pattern.edit"),
         command("kantus.edit.quantize"),
         command("kantus.edit.normalizeClip")
     } });
@@ -280,6 +281,7 @@ std::vector<MenuDefinition> buildMainMenu()
         command("kantus.view.toggleMixer"),
         command("kantus.view.togglePianoRoll"),
         command("kantus.view.toggleLists"),
+        command("kantus.view.smartControls"),
         command("kantus.view.composer"),
         command("kantus.view.musicalTyping"),
         command("kantus.view.customizeControlBar"),
@@ -320,6 +322,7 @@ std::vector<MenuDefinition> buildMainMenu()
     } });
 
     menus.push_back({ "Help", {
+        command("kantus.help.keyCommands"),
         command("kantus.help.keyboardShortcuts"),
         command("kantus.help.essentials"),
         separator(),

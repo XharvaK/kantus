@@ -32,7 +32,7 @@ $AllViews = @(
     "arrange", "arrange34", "empty", "tempo", "cycle", "punch", "markers", "comments",
     "automation", "snapshots", "tools", "headers", "takes", "takes-expanded", "takes-menu",
     "region", "region-midi", "chords", "mixer", "eq", "pianoroll", "pianoroll-empty",
-    "library", "library-v2", "library-empty", "lists", "lists-regions", "lists-marker",
+    "library", "library-v2", "library-empty", "smart-controls", "lists", "lists-regions", "lists-marker",
     "lists-tempo", "lists-signature", "palette", "customize", "controlbar-all",
     "lcd-beatstime", "lcd-beats", "lcd-time", "lcd-custom", "settings", "bounce", "history",
     "focus", "tooltip", "player-editor", "alert", "arrange-default"

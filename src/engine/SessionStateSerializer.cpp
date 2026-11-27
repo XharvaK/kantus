@@ -18,6 +18,7 @@
 #include "engine/RecordController.h"
 #include "engine/TempoGrid.h"
 #include "engine/TempoMapController.h"
+#include "engine/TrackStacks.h"
 #include "engine/SessionSafety.h"
 #include "ui/RightPaneHost.h"
 
@@ -34,6 +35,28 @@ juce::String trackKindString(const te::AudioTrack& track)
     if (ProjectController::isMidiTrack(track))
         return "midi";
     return "audio";
+}
+
+/** The nearest enclosing user stack kind, so agents can see that a track belongs to a
+    folder, an audio summing stack or a MIDI summing stack. */
+std::optional<TrackStacks::Kind> enclosingStackKind(const te::Track& track)
+{
+    for (auto* parent = track.getParentFolderTrack(); parent != nullptr;
+         parent = parent->getParentFolderTrack())
+        if (const auto kind = TrackStacks::kindOf(parent))
+            return kind;
+
+    return std::nullopt;
+}
+
+/** Writes stackKind and stackRole onto a per-track report object. */
+void addStackMetadata(juce::DynamicObject& object, const te::AudioTrack& track)
+{
+    if (const auto kind = enclosingStackKind(track))
+        object.setProperty("stackKind", TrackStacks::kindToString(*kind));
+
+    if (TrackStacks::isConductorTrack(&track))
+        object.setProperty("stackRole", TrackStacks::conductorRole());
 }
 
 juce::var serializePluginSummary(te::Plugin& plugin, int slotIndex)
@@ -332,6 +355,7 @@ juce::var SessionStateSerializer::serializeTracks(const te::Edit& edit, const Pr
         trackObj->setProperty("index", trackIdx);
         trackObj->setProperty("name", track->getName());
         trackObj->setProperty("kind", trackKindString(*track));
+        addStackMetadata(*trackObj, *track);
 
         // G-02 multi-out routes carry their source plugin and return bus index on the track
         // state; expose them so agents can rebuild or reason about the pairing
@@ -472,6 +496,7 @@ juce::var SessionStateSerializer::serializeMixer(const te::Edit& edit, const Pro
         stripObj->setProperty("index", trackIdx);
         stripObj->setProperty("name", track->getName());
         stripObj->setProperty("kind", trackKindString(*track));
+        addStackMetadata(*stripObj, *track);
         stripObj->setProperty("muted", track->isMuted(false));
         stripObj->setProperty("soloed", track->isSolo(false));
         stripObj->setProperty("armed", controller.isTrackArmed(*track));

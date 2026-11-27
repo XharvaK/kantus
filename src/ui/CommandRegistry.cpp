@@ -526,6 +526,10 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
     add(makeCommand("kantus.view.musicalTyping", "Musical Typing", "View",
                     "Open the Musical Typing keyboard palette.",
                     { key('K', static_cast<Flags>(juce::ModifierKeys::ctrlModifier)) }));
+    add(makeCommand("kantus.view.smartControls", "Smart Controls", "View",
+                    "Show the eight Smart Control macros of the selected track or stack."));
+    add(makeCommand("kantus.pattern.edit", "Edit Pattern Region...", "Edit",
+                    "Open the step sequencer for the selected pattern region and convert it to MIDI."));
     add(makeCommand("kantus.view.composer", "Composer", "View",
                     "Show or hide the agent composer pane.",
                     { key('C', static_cast<Flags>(juce::ModifierKeys::altModifier)) }));;
@@ -813,6 +817,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Set the audio buffer size in samples. Arguments: bufferSize."));
 
     // Help
+    add(makeCommand("kantus.help.keyCommands", "Key Commands...", "Help",
+                    "Remap keyboard shortcuts, clear them, and export or import the mapping file."));
     add(makeCommand("kantus.help.keyboardShortcuts", "Keyboard Shortcuts", "Help",
                     "List every command and its shortcut.",
                     { key(juce::KeyPress::F1Key) }));

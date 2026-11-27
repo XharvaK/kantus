@@ -1521,6 +1521,10 @@ public:
 
         session = std::make_unique<kantus::AudioSession>(true);
         mainWindow = std::make_unique<MainWindow>(getApplicationName(), *session);
+
+        if (auto* content = dynamic_cast<kantus::MainComponent*>(mainWindow->getContentComponent()))
+            content->loadSavedKeyMappings();
+
         loopbackServer = std::make_unique<kantus::LoopbackServer>(*session);
 
         if (! loopbackServer->start())

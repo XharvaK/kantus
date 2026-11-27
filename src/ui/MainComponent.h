@@ -231,11 +231,15 @@ public:
 
     /** Creates a new empty project after the unsaved changes prompt. */
     void newProject();
+    void showPatternEditor();
+    void showKeyCommandsWindow();
     void showKeyboardShortcutsWindow();
     void showAboutWindow();
 
     // Command backbone (agent-native seam). Every menu item and shortcut resolves here.
     const commands::CommandRegistry& getCommandRegistry() const noexcept { return commandRegistry; }
+    /** Restores saved key remaps; the app calls this once after construction. */
+    void loadSavedKeyMappings();
     menus::MainMenuModel* getMenuModel() const noexcept { return menuModel.get(); }
     juce::MenuBarComponent& getMenuBar() noexcept { return menuBar; }
     juce::TooltipWindow* getTooltipWindow() const noexcept { return tooltipWindow.get(); }
@@ -577,6 +581,8 @@ private:
     juce::File screenshotTempRoot;
     juce::File makeScreenshotTempDir(const juce::String& tag);
     std::unique_ptr<juce::DialogWindow> builtInPluginWindow;
+    std::unique_ptr<juce::DialogWindow> patternEditorWindow;
+    std::unique_ptr<juce::DialogWindow> keyCommandsWindow;
     std::unique_ptr<juce::DialogWindow> shortcutsWindow;
     std::unique_ptr<juce::DialogWindow> aboutWindow;
     std::unique_ptr<juce::DialogWindow> customizeWindow;
