@@ -534,6 +534,24 @@ int grooveBarsFor (const DrummerRequest& request) noexcept
     return std::max (1, static_cast<int> (std::ceil (totalBeats / outputBarLength - kEpsilon)));
 }
 
+/** R20 I5: one complexity tier is a quarter of the 0..1 range. */
+constexpr double kComplexityTier = 0.25;
+
+/** The complexity the drummer plays in a bar: one tier lower when the bass or the keys
+    own the fill there, so the drummer leaves room without a hard mute. */
+double complexityForBar (const BandContext& context, int bar, double complexity) noexcept
+{
+    if (bar < 0 || bar >= static_cast<int> (context.decisions.fillOwner.size()))
+        return complexity;
+
+    const auto owner = context.decisions.fillOwner[static_cast<std::size_t> (bar)];
+
+    if (owner == FillOwner::bass || owner == FillOwner::keys)
+        return juce::jlimit (0.0, 1.0, complexity - kComplexityTier);
+
+    return complexity;
+}
+
 int hatSubdivisionFor (const StyleProfile& style, double complexity) noexcept
 {
     int subdivision = style.hatSubdivision;
@@ -622,8 +640,6 @@ void appendSkeleton (std::vector<RawHit>& hits,
     const double barLength = static_cast<double> (request.beatsPerBar);
     const double scale = timeScaleFor (request);
     const bool fourFour = request.beatsPerBar == 4;
-    const int subdivision = hatSubdivisionFor (style, request.complexity);
-    const double hatStep = 1.0 / static_cast<double> (subdivision);
     const int snareAccent = style.snareVelocity + intensityShift (request.intensity, 1.0);
     const auto liftStream = players::stream (request.seed, players::tag ("drum.lift"));
     const auto compStream = players::stream (request.seed, players::tag ("drum.comp"));
@@ -649,6 +665,9 @@ void appendSkeleton (std::vector<RawHit>& hits,
         const double barStart = static_cast<double> (bar) * barLength;
         const bool variationBar = (bar % 2) == 1;
         const auto absBar = static_cast<std::uint32_t> (context.regionStartBar + bar);
+        const double barComplexity = complexityForBar (context, bar, request.complexity);
+        const int subdivision = hatSubdivisionFor (style, barComplexity);
+        const double hatStep = 1.0 / static_cast<double> (subdivision);
 
         // Kick: two-bar variation, with a generic fallback for meters other than 4/4.
         std::vector<double> kicks = variationBar ? style.kickVariation : style.kick;
@@ -709,7 +728,7 @@ void appendSkeleton (std::vector<RawHit>& hits,
         }
 
         // Four-bar variation: a seeded late pickup on the last bar of the phrase.
-        if ((bar % 4) == 3 && request.complexity > 0.35)
+        if ((bar % 4) == 3 && barComplexity > 0.35)
         {
             const double lift = players::unit (liftStream, absBar);
 
@@ -746,7 +765,7 @@ void appendSkeleton (std::vector<RawHit>& hits,
             if (position >= barLength - kEpsilon)
                 continue;
 
-            const double chance = style.compChance * (0.35 + 0.9 * request.complexity)
+            const double chance = style.compChance * (0.35 + 0.9 * barComplexity)
                                   * (0.4 + 0.6 * request.intensity);
 
             if (players::unit (compStream, absBar, static_cast<std::uint32_t> (slotTickOf (position))) < chance)
@@ -1331,6 +1350,70 @@ void appendFillNotes (std::vector<RawHit>& hits,
                 kick.articulation = "fill." + shapeText + ".kick";
                 hits.push_back (kick);
             }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// R20 I3: the band's decided pushes.
+// ---------------------------------------------------------------------------
+
+/** A push plays a kick and a crash on the eighth before the section. The anticipation is
+    measured in written beats, so half time keeps the same eighth, and the crash is the
+    lead hand while the kick is the foot. */
+void appendPushes (std::vector<RawHit>& hits,
+                   const DrummerRequest& request,
+                   const StyleProfile& style,
+                   const BandContext& context,
+                   double scale)
+{
+    const auto& pushes = context.decisions.pushIntoSection;
+
+    for (std::size_t i = 0; i < context.sections.size() && i < pushes.size(); ++i)
+    {
+        if (! pushes[i])
+            continue;
+
+        const double anticipation = context.sections[i].startBeat - 0.5;
+
+        if (anticipation < 0.0 || anticipation >= context.regionLengthBeats - kEpsilon)
+            continue;
+
+        bool hasKick = false, hasCrash = false;
+
+        for (const auto& hit : hits)
+        {
+            if (std::abs (hit.beat - anticipation) > 0.02)
+                continue;
+
+            hasKick = hasKick || hit.piece == DrumPiece::kick;
+            hasCrash = hasCrash || hit.piece == DrumPiece::crash;
+        }
+
+        if (! hasKick)
+        {
+            RawHit kick;
+            kick.piece = DrumPiece::kick;
+            kick.pitch = kKickPitch;
+            kick.beat = anticipation;
+            kick.length = 0.25 * scale;
+            kick.velocity = style.kickVelocity + intensityShift (request.intensity, 1.0);
+            kick.swingable = true;
+            kick.articulation = "push";
+            hits.push_back (kick);
+        }
+
+        if (! hasCrash)
+        {
+            RawHit crash;
+            crash.piece = DrumPiece::crash;
+            crash.pitch = request.crashNote;
+            crash.beat = anticipation;
+            crash.length = 1.0 * scale;
+            crash.velocity = 116 + juce::roundToInt (6.0 * clamp01 (request.intensity));
+            crash.swingable = true;
+            crash.articulation = "push";
+            hits.push_back (crash);
         }
     }
 }
@@ -1969,6 +2052,8 @@ std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawReque
             hits.push_back (kick);
         }
     }
+
+    appendPushes (hits, request, style, context, scale);
 
     applyPerformanceTiming (hits, request, context, style, family, stats);
     applyFillStickingFloor (hits, bpm);
