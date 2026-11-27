@@ -42,6 +42,12 @@ const std::vector<BuiltInEffectInfo>& effectPickerCatalog();
 /** Resolves an id from the native audio/MIDI catalog. Returns nullptr for unknown ids. */
 const BuiltInEffectInfo* findBuiltInEffect(const juce::String& xmlTypeName);
 
+/** Creates a Kantus MIDI effect by type name without going through the plugin cache.
+    This is the shared creation point for the MIDI FX picker, patches and headless callers,
+    so a new MIDI effect is reachable even before the host registers its type.
+    Returns nullptr for an unknown or non-MIDI type. */
+te::Plugin::Ptr createKantusMidiEffect(te::Edit& edit, const juce::String& xmlTypeName);
+
 /** Native FX chain presets, inserted in order on one track. */
 struct StockChainPreset {
     juce::String name;

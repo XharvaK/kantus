@@ -1144,6 +1144,370 @@ void testChordTriggerStrumSpansBlocks(te::Edit& edit, const CheckFn& check)
     check("StudioDsp_ChordTriggerStrumAllocatesNothing", allocations == 0);
 }
 
+//==============================================================================
+// 2F-05: the five added MIDI effects.
+struct MidiFxHarness {
+    MidiFxHarness(te::Plugin& target, int blockSizeIn)
+        : plugin(target), blockSize(blockSizeIn), audio(2, blockSizeIn)
+    {
+    }
+
+    template <typename Fill>
+    te::MidiMessageArray renderBlock(Fill&& fill)
+    {
+        audio.clear();
+        te::MidiMessageArray midi;
+        fill(midi);
+        const te::TimeRange range(te::TimePosition::fromSeconds(0.0),
+                                  te::TimePosition::fromSeconds(static_cast<double>(blockSize) / kSampleRate));
+        te::PluginRenderContext context(&audio, 0, blockSize, &midi, 0.0, range, true, false, false, false);
+        plugin.applyToBuffer(context);
+        return midi;
+    }
+
+    te::Plugin& plugin;
+    int blockSize = 512;
+    juce::AudioBuffer<float> audio;
+};
+
+std::vector<int> absoluteTimesOf(const te::MidiMessageArray& midi, int blockIndex, int blockSize,
+                                 bool noteOns)
+{
+    std::vector<int> times;
+
+    for (const auto& message : midi)
+        if (noteOns ? message.isNoteOn(false) : message.isNoteOff(true))
+            times.push_back(blockIndex * blockSize
+                            + juce::roundToInt(message.getTimeStamp() * kSampleRate));
+
+    return times;
+}
+
+std::uint64_t midiFxAllocations(te::Plugin& plugin, bool feedNote, int blockSize)
+{
+    MidiFxHarness harness(plugin, blockSize);
+    auto render = [&](bool withNote) {
+        return harness.renderBlock([&](te::MidiMessageArray& midi) {
+            if (withNote)
+                midi.addMidiMessage(juce::MidiMessage::noteOn(1, kMiddleC,
+                                                              static_cast<juce::uint8>(100)),
+                                    0.0, {});
+        });
+    };
+
+    for (int block = 0; block < 8; ++block)
+        (void) render(block == 0 && feedNote);
+
+    std::uint64_t allocations = 0;
+    {
+        ScopedAllocationCounter counter;
+
+        for (int block = 0; block < 32; ++block)
+            (void) render(block == 0 && feedNote);
+
+        allocations = counter.getCount();
+    }
+
+    return allocations;
+}
+
+void testNewMidiEffects(te::Edit& edit, const CheckFn& check)
+{
+    const char* ids[] { "kantusNoteRepeater", "kantusRandomizer", "kantusVelocityProcessor",
+                        "kantusModifier", "kantusModulator" };
+    bool registered = true;
+
+    for (const char* id : ids)
+        registered = registered && findBuiltInEffect(id) != nullptr
+                     && createKantusMidiEffect(edit, id) != nullptr;
+
+    check("StudioDsp_NewMidiEffectsRegistered", registered);
+
+    // Note Repeater: one key plays three repeats at 1/8 with a 50 percent gate.
+    {
+        auto plugin = createKantusMidiEffect(edit, "kantusNoteRepeater");
+        std::vector<int> ons, offs;
+
+        if (plugin != nullptr) {
+            plugin->baseClassInitialise(kInitInfo);
+            setParameter(*plugin, "rate", 1.0f);       // 1/8
+            setParameter(*plugin, "repeats", 3.0f);
+            setParameter(*plugin, "gate", 50.0f);
+            setParameter(*plugin, "decay", 0.0f);
+            plugin->reset();
+            MidiFxHarness harness(*plugin, kBlockSize);
+            constexpr int kBlocks = static_cast<int>(kSampleRate / kBlockSize) + 2;
+
+            for (int block = 0; block < kBlocks; ++block) {
+                const auto midi = harness.renderBlock([&](te::MidiMessageArray& buffer) {
+                    if (block == 0)
+                        buffer.addMidiMessage(juce::MidiMessage::noteOn(1, kMiddleC,
+                                                                        static_cast<juce::uint8>(100)),
+                                              0.0, {});
+                });
+
+                const auto blockOns = absoluteTimesOf(midi, block, kBlockSize, true);
+                const auto blockOffs = absoluteTimesOf(midi, block, kBlockSize, false);
+                ons.insert(ons.end(), blockOns.begin(), blockOns.end());
+                offs.insert(offs.end(), blockOffs.begin(), blockOffs.end());
+            }
+
+            plugin->baseClassDeinitialise();
+        }
+
+        const std::vector<int> expectedOns { 0, 12000, 24000 };
+        const std::vector<int> expectedOffs { 6000, 18000, 30000 };
+        bool timesOk = ons.size() == expectedOns.size() && offs.size() == expectedOffs.size();
+
+        for (std::size_t i = 0; timesOk && i < ons.size(); ++i)
+            timesOk = std::abs(ons[i] - expectedOns[i]) <= 2
+                      && std::abs(offs[i] - expectedOffs[i]) <= 2;
+
+        check("StudioDsp_NoteRepeaterRepeatsAtTheRate", plugin != nullptr && timesOk);
+    }
+
+    // Randomizer: coordinate keyed, so the two block splits produce the same output.
+    {
+        auto collect = [&](int blockSize) {
+            std::vector<std::pair<int, int>> result;
+            auto plugin = createKantusMidiEffect(edit, "kantusRandomizer");
+
+            if (plugin == nullptr)
+                return result;
+
+            plugin->baseClassInitialise(kInitInfo);
+            setParameter(*plugin, "pitchRange", 12.0f);
+            setParameter(*plugin, "velocityRange", 20.0f);
+            setParameter(*plugin, "probability", 100.0f);
+            setParameter(*plugin, "seed", 7.0f);
+            plugin->reset();
+            MidiFxHarness harness(*plugin, blockSize);
+            const int blocks = (2 * static_cast<int>(kSampleRate)) / blockSize;
+            const int positions[] { 0, 1000, 2500 };
+
+            for (int block = 0; block < blocks; ++block) {
+                const auto midi = harness.renderBlock([&](te::MidiMessageArray& buffer) {
+                    for (const int position : positions) {
+                        const int start = block * blockSize;
+
+                        if (position >= start && position < start + blockSize)
+                            buffer.addMidiMessage(juce::MidiMessage::noteOn(1, kMiddleC,
+                                                                            static_cast<juce::uint8>(100)),
+                                                  static_cast<double>(position - start) / kSampleRate, {});
+                    }
+                });
+
+                for (const auto& message : midi)
+                    if (message.isNoteOn(false))
+                        result.emplace_back(message.getNoteNumber(),
+                                            static_cast<int>(message.getVelocity()));
+            }
+
+            plugin->baseClassDeinitialise();
+            return result;
+        };
+
+        const auto split256 = collect(256);
+        const auto split512 = collect(512);
+        bool inRange = split256.size() == 3;
+
+        for (const auto& entry : split256)
+            inRange = inRange && entry.first >= kMiddleC - 12 && entry.first <= kMiddleC + 12
+                      && entry.second >= 80 && entry.second <= 120;
+
+        check("StudioDsp_RandomizerIsDeterministicAcrossBlockSplits",
+              split256.size() == 3 && split256 == split512 && inRange);
+
+        auto probabilityOff = createKantusMidiEffect(edit, "kantusRandomizer");
+        bool unchanged = false;
+
+        if (probabilityOff != nullptr) {
+            probabilityOff->baseClassInitialise(kInitInfo);
+            setParameter(*probabilityOff, "probability", 0.0f);
+            probabilityOff->reset();
+            MidiFxHarness harness(*probabilityOff, kBlockSize);
+            const auto midi = harness.renderBlock([](te::MidiMessageArray& buffer) {
+                buffer.addMidiMessage(juce::MidiMessage::noteOn(1, kMiddleC,
+                                                                static_cast<juce::uint8>(100)),
+                                      0.0, {});
+            });
+            unchanged = midi.size() == 1 && midi[0].isNoteOn(false)
+                        && midi[0].getNoteNumber() == kMiddleC
+                        && static_cast<int>(midi[0].getVelocity()) == 100;
+            probabilityOff->baseClassDeinitialise();
+        }
+
+        check("StudioDsp_RandomizerProbabilityZeroPassesThrough", unchanged);
+    }
+
+    // Velocity Processor: linear map, fixed output window and a harder curve.
+    {
+        auto velocityOut = [&](float inLow, float inHigh, float outLow, float outHigh,
+                               float curve, int inputVelocity) {
+            auto plugin = createKantusMidiEffect(edit, "kantusVelocityProcessor");
+
+            if (plugin == nullptr)
+                return -1;
+
+            plugin->baseClassInitialise(kInitInfo);
+            setParameter(*plugin, "inLow", inLow);
+            setParameter(*plugin, "inHigh", inHigh);
+            setParameter(*plugin, "outLow", outLow);
+            setParameter(*plugin, "outHigh", outHigh);
+            setParameter(*plugin, "curve", curve);
+            plugin->reset();
+            MidiFxHarness harness(*plugin, kBlockSize);
+            const auto midi = harness.renderBlock([&](te::MidiMessageArray& buffer) {
+                buffer.addMidiMessage(juce::MidiMessage::noteOn(1, kMiddleC,
+                                                                static_cast<juce::uint8>(inputVelocity)),
+                                      0.0, {});
+            });
+            int result = -1;
+
+            for (const auto& message : midi)
+                if (message.isNoteOn(false))
+                    result = static_cast<int>(message.getVelocity());
+
+            plugin->baseClassDeinitialise();
+            return result;
+        };
+
+        const int fixedWindow = velocityOut(1.0f, 127.0f, 100.0f, 100.0f, 0.0f, 30);
+        const int linear = velocityOut(1.0f, 127.0f, 1.0f, 127.0f, 0.0f, 64);
+        const int curved = velocityOut(1.0f, 127.0f, 1.0f, 127.0f, 50.0f, 64);
+        check("StudioDsp_VelocityProcessorMapsAndShapes",
+              fixedWindow == 100 && linear == 64 && curved == 33);
+    }
+
+    // Modifier: CC remap with scale and invert.
+    {
+        auto plugin = createKantusMidiEffect(edit, "kantusModifier");
+        std::vector<std::pair<int, int>> controllers;
+
+        if (plugin != nullptr) {
+            plugin->baseClassInitialise(kInitInfo);
+            setParameter(*plugin, "sourceCC", 1.0f);
+            setParameter(*plugin, "targetCC", 11.0f);
+            setParameter(*plugin, "scale", 100.0f);
+            setParameter(*plugin, "invert", 0.0f);
+            plugin->reset();
+            MidiFxHarness harness(*plugin, kBlockSize);
+            const auto midi = harness.renderBlock([](te::MidiMessageArray& buffer) {
+                buffer.addMidiMessage(juce::MidiMessage::controllerEvent(1, 1, 64), 0.0, {});
+                buffer.addMidiMessage(juce::MidiMessage::controllerEvent(1, 20, 64), 0.0, {});
+            });
+
+            for (const auto& message : midi)
+                if (message.isController())
+                    controllers.emplace_back(message.getControllerNumber(),
+                                             message.getControllerValue());
+
+            plugin->baseClassDeinitialise();
+        }
+
+        const bool remapped = controllers.size() == 2
+                              && controllers[0].first == 11 && controllers[0].second == 64
+                              && controllers[1].first == 20 && controllers[1].second == 64;
+
+        auto inverted = createKantusMidiEffect(edit, "kantusModifier");
+        int invertedValue = -1;
+
+        if (inverted != nullptr) {
+            inverted->baseClassInitialise(kInitInfo);
+            setParameter(*inverted, "sourceCC", 1.0f);
+            setParameter(*inverted, "targetCC", 11.0f);
+            setParameter(*inverted, "scale", 50.0f);
+            setParameter(*inverted, "invert", 1.0f);
+            inverted->reset();
+            MidiFxHarness harness(*inverted, kBlockSize);
+            const auto midi = harness.renderBlock([](te::MidiMessageArray& buffer) {
+                buffer.addMidiMessage(juce::MidiMessage::controllerEvent(1, 1, 64), 0.0, {});
+            });
+
+            for (const auto& message : midi)
+                if (message.isController() && message.getControllerNumber() == 11)
+                    invertedValue = message.getControllerValue();
+
+            inverted->baseClassDeinitialise();
+        }
+
+        check("StudioDsp_ModifierRemapsScaleAndInvert",
+              plugin != nullptr && remapped && invertedValue == 95);
+    }
+
+    // Modulator: tempo synced square LFO writes CC 11 at 2 Hz at 120 BPM.
+    {
+        auto plugin = createKantusMidiEffect(edit, "kantusModulator");
+        std::vector<int> values;
+
+        if (plugin != nullptr) {
+            plugin->baseClassInitialise(kInitInfo);
+            setParameter(*plugin, "ccNumber", 11.0f);
+            setParameter(*plugin, "rate", 0.0f);       // 1/4
+            setParameter(*plugin, "shape", 3.0f);      // Square
+            setParameter(*plugin, "depth", 127.0f);
+            plugin->reset();
+            MidiFxHarness harness(*plugin, kBlockSize);
+            const int blocks = (2 * static_cast<int>(kSampleRate)) / kBlockSize;
+
+            for (int block = 0; block < blocks; ++block) {
+                const auto midi = harness.renderBlock([](te::MidiMessageArray&) {});
+                bool found = false;
+                int value = -1;
+
+                for (const auto& message : midi)
+                    if (message.isController() && message.getControllerNumber() == 11) {
+                        found = true;
+                        value = message.getControllerValue();
+                    }
+
+                if (found)
+                    values.push_back(value);
+            }
+
+            plugin->baseClassDeinitialise();
+        }
+
+        int transitions = 0;
+        bool extremes = ! values.empty();
+
+        for (std::size_t i = 0; i < values.size(); ++i) {
+            extremes = extremes && (values[i] == 0 || values[i] == 127);
+
+            if (i > 0 && ((values[i - 1] < 32 && values[i] > 96)
+                          || (values[i - 1] > 96 && values[i] < 32)))
+                ++transitions;
+        }
+
+        // 2 Hz over 2 s: four full periods, at least six level changes.
+        check("StudioDsp_ModulatorTempoSyncedSquareWritesCC",
+              plugin != nullptr && values.size() > 100 && extremes && transitions >= 6);
+    }
+
+    // Every added MIDI effect must be allocation free on the audio thread.
+    {
+        std::uint64_t allocations = 0;
+        bool allCreated = true;
+
+        for (const char* id : ids) {
+            auto plugin = createKantusMidiEffect(edit, id);
+
+            if (plugin == nullptr) {
+                allCreated = false;
+                continue;
+            }
+
+            plugin->baseClassInitialise(kInitInfo);
+            plugin->reset();
+            allocations += midiFxAllocations(*plugin, true, kBlockSize);
+            plugin->baseClassDeinitialise();
+        }
+
+        check("StudioDsp_NewMidiEffectsApplyToBufferAllocateNothing",
+              allCreated && allocations == 0);
+    }
+}
+
 void testEffectAllocatesNothing(te::Edit& edit, const char* xmlTypeName, const juce::String& label,
                                 const CheckFn& check)
 {
@@ -1360,6 +1724,9 @@ void runStudioDspSelfTests(AudioSession& session, const CheckFn& check)
 
     // 2F-04: chord strum crosses block boundaries.
     testChordTriggerStrumSpansBlocks(edit, check);
+
+    // 2F-05: the five added MIDI effects.
+    testNewMidiEffects(edit, check);
 
     // 2F-01: tempo sync follows the edit tempo.
     testTempoFollowsEdit(session.getEngine(), check);

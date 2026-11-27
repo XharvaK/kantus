@@ -163,6 +163,15 @@ const BuiltInEffectInfo* findBuiltInEffect(const juce::String& xmlTypeName)
     return nullptr;
 }
 
+te::Plugin::Ptr createKantusMidiEffect(te::Edit& edit, const juce::String& xmlTypeName)
+{
+    for (const auto& info : kantusMidiEffects())
+        if (info.xmlTypeName == xmlTypeName)
+            return edit.getPluginCache().createNewPlugin(xmlTypeName, {});
+
+    return {};
+}
+
 const std::vector<StockChainPreset>& stockChainPresets()
 {
     return kStockChains;
