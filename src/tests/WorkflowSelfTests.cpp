@@ -1199,6 +1199,10 @@ void runMidiStackTests(const CheckFn& check)
     double onlyBPeak = -200.0;
 
     if (createdOk && clipOk) {
+        // The first offline render in a fresh Edit builds the graph and can come back
+        // silent on a loaded machine; one warm-up pass keeps the measured peaks steady.
+        juce::ignoreUnused(renderPeakDb(edit, temp.dir.getChildFile("midi-warm.wav"), 0.0, 1.0));
+
         bothPeak = renderPeakDb(edit, temp.dir.getChildFile("midi-both.wav"), 0.0, 4.0);
 
         controller.setTrackMuted(*synthB, true);
@@ -1278,7 +1282,9 @@ void runMidiStackTests(const CheckFn& check)
                  && hasStackMidiDestinationForTest(edit, *synthB, conductorId);
     }
 
-    check("Workflow I-02B MIDI summing stack plays a clip from its conductor on two synths and flattens cleanly",
+    check("Workflow I-02B MIDI summing stack plays a clip from its conductor on two synths and flattens cleanly"
+              + juce::String(" (both ") + juce::String(bothPeak, 1) + " dB, a "
+              + juce::String(onlyAPeak, 1) + ", b " + juce::String(onlyBPeak, 1) + ")",
           createdOk && clipOk && playsBoth && mixerOk && flattenOk && undoOk);
 }
 
