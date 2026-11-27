@@ -1052,6 +1052,51 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
         check("PlayerEditor_VoicingPreviewsBassAndKeys (" + detail + ")", ok);
     }
 
+    // U-08 (R20 E8): the why line is on the Main tab by default, names the source, updates
+    // after a style change and fits at 1024 px without overlapping the header.
+    {
+        auto* track = projects.addMidiTrack("Editor Why Line");
+        te::MidiClip* clip = track != nullptr ? insertPlayer(*track, "drummer", 73) : nullptr;
+        bool ok = false;
+        juce::String detail = "no clip";
+
+        if (clip != nullptr) {
+            SessionPlayerEditorView view(session, *clip, laf);
+            view.setSize(1024, 680);
+
+            auto* label = dynamic_cast<juce::Label*>(findComponentById(view, "whyLabel"));
+            const bool visible = label != nullptr && label->isVisible()
+                                 && view.getViewTabForTest() == 0;
+            const juce::String before = label != nullptr ? label->getText() : juce::String();
+            const bool hasSource = before.containsIgnoreCase("rules")
+                                   || before.containsIgnoreCase("corpus");
+            const bool fits = labelTextFits(label);
+            const bool belowHeader = label != nullptr
+                                     && label->getY() >= view.getTitleLabelForTest().getBottom();
+
+            const auto currentStyle = recipeValue(*clip, "style").toString();
+            const juce::String next = currentStyle == "funk" ? juce::String("rock")
+                                                              : juce::String("funk");
+
+            const bool changed = view.setStyleForTest(next);
+            const juce::String after = label != nullptr ? label->getText() : juce::String();
+            const bool updated = changed && after != before
+                                 && (after.containsIgnoreCase(next)
+                                     || after.containsIgnoreCase("rules")
+                                     || after.containsIgnoreCase("corpus"));
+
+            ok = visible && hasSource && fits && belowHeader && updated;
+            detail = "visible " + juce::String(visible ? 1 : 0)
+                     + " source " + juce::String(hasSource ? 1 : 0)
+                     + " fits " + juce::String(fits ? 1 : 0)
+                     + " below " + juce::String(belowHeader ? 1 : 0)
+                     + " updated " + juce::String(updated ? 1 : 0)
+                     + " text '" + before + "' to '" + after + "'";
+        }
+
+        check("PlayerEditor_WhyLineVisibleAndUpdates (" + detail + ")", ok);
+    }
+
     // Leave the shared session as this suite found it.
     {
         std::vector<te::Track*> audioTracks, folders;
