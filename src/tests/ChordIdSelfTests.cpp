@@ -869,6 +869,23 @@ void testChordDetectAudioCommand(const CheckFn& check, AudioSession& session)
     check("C3-07 kantus.chord.detect reads an audio clip through an offline render", ok);
 }
 
+void testSilence(const CheckFn& check)
+{
+    const auto midi = MidiChordDetector::detect({}, 4.0);
+
+    juce::AudioBuffer<float> silent(2, 48000);
+    silent.clear();
+
+    AudioChordRequest request;
+    request.audio = &silent;
+    request.sampleRate = 48000.0;
+    request.lengthBeats = 4.0;
+    const auto audio = AudioChordDetector::detect(request);
+
+    check("C3-05 and C3-06 silence never invents a chord",
+          midi.empty() && audio.chords.empty() && audio.framesAnalysed == 0);
+}
+
 void testNames(const CheckFn& check)
 {
     const bool namesOk = chordDisplayName(0, ChordQuality::major) == "C"
@@ -894,6 +911,7 @@ void runChordIdSelfTests(AudioSession& session, const CheckFn& check)
     testAudioTuning(check);
     testChordDetectCommand(check, session);
     testChordDetectAudioCommand(check, session);
+    testSilence(check);
     testNames(check);
 }
 
