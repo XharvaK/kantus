@@ -2503,6 +2503,124 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
                parsedSeed.seed == 1u);
     }
 
+    // C3-01 (R20 K6 part 2, I2..I5): the keys listen to the shared band decisions.
+    {
+        const auto band = makeContext (16.0, { makeChord (0.0, 8.0, 0, { 0, 4, 7 }, "C"),
+                                               makeChord (8.0, 16.0, 5, { 0, 4, 7 }, "F") });
+
+        auto request = KeysGenerator::defaultsForStyle ("blockChords");
+        request.seed = 31;
+        request.fills = 0.0;
+        request.humanize = 0.0;
+        request.strum = 0.0;
+
+        // I2: the keys rest where the followed drummer fills, then land the chord with a crash.
+        BandContext filled = band;
+        filled.decisions.fillSpans.push_back ({ 4.0, 8.0 });
+        const auto filledEvents = KeysGenerator::generate (request, filled);
+
+        bool rests = true;
+        bool landing = false;
+
+        for (const auto& e : filledEvents) {
+            if (! e.isNote())
+                continue;
+
+            if (e.startBeats > 4.0 - 1.0e-6 && e.startBeats < 8.0 - 1.0e-6)
+                rests = false;
+
+            if (e.articulation == "landing" && std::abs (e.startBeats - 8.0) <= 0.05)
+                landing = true;
+        }
+
+        check ("Keys_RestsDuringDrumFillsAndLandsTheChord: no note starts inside the fill span", rests);
+        check ("Keys_RestsDuringDrumFillsAndLandsTheChord: the landing chord sounds at the fill end",
+               landing);
+
+        // I3: a section the band pushes into gets the anticipation chord at the eighth before it.
+        BandContext pushed = band;
+        SectionSpan verse;
+        verse.name = "Verse";
+        verse.role = SectionRole::verse;
+        verse.startBeat = 0.0;
+        verse.endBeat = 8.0;
+        verse.energy = 0.4;
+        SectionSpan chorus;
+        chorus.name = "Chorus";
+        chorus.role = SectionRole::chorus;
+        chorus.startBeat = 8.0;
+        chorus.endBeat = 16.0;
+        chorus.energy = 0.9;
+        pushed.sections = { verse, chorus };
+        pushed.decisions.pushIntoSection = { false, true };
+        const auto pushedEvents = KeysGenerator::generate (request, pushed);
+
+        bool pushAtEight = false;
+
+        for (const auto& e : pushedEvents)
+            if (e.isNote() && e.articulation == "push" && std::abs (e.startBeats - 7.5) <= 0.06)
+                pushAtEight = true;
+
+        check ("Keys_PushesIntoSectionOnPushIntoSection: a push chord sounds an eighth early",
+               pushAtEight);
+
+        // I4: the keys follow the followed drummer's bar velocity within plus or minus 8.
+        BandContext dynamic = band;
+        dynamic.decisions.drumBarVelocity = { 72.0, 104.0, 88.0, 116.0 };
+        const auto dynamicEvents = KeysGenerator::generate (request, dynamic);
+        bool velocityOk = true;
+
+        for (int bar = 0; bar < 4; ++bar) {
+            const double from = bar * 4.0;
+            const double to = from + 4.0;
+            double sum = 0.0;
+            int count = 0;
+
+            for (const auto& e : dynamicEvents)
+                if (e.isNote() && e.articulation != "left" && e.startBeats >= from - 0.06
+                    && e.startBeats < to - 0.06) {
+                    sum += static_cast<double> (e.velocity);
+                    ++count;
+                }
+
+            if (count == 0
+                || std::abs (sum / static_cast<double> (count) - dynamic.decisions.drumBarVelocity[static_cast<std::size_t> (bar)]) > 8.0)
+                velocityOk = false;
+        }
+
+        check ("Keys_FollowsTheDrumBarVelocity: every bar mean is within 8 of the drummer", velocityOk);
+
+        // I5: when the drums or the bass own the bar, the keys simplify to the half bar anchors.
+        BandContext owned = band;
+        owned.decisions.fillOwner = { FillOwner::drums, FillOwner::none, FillOwner::bass, FillOwner::none };
+        auto dense = KeysGenerator::defaultsForStyle ("funkClav");
+        dense.seed = 31;
+        dense.fills = 0.0;
+        dense.humanize = 0.0;
+        dense.strum = 0.0;
+        const auto ownedEvents = KeysGenerator::generate (dense, owned);
+        int denseNeutral = 0;
+        int denseOwned = 0;
+        bool anchorsOnly = true;
+
+        for (const auto& e : KeysGenerator::generate (dense, band))
+            if (e.isNote() && e.articulation != "left" && e.startBeats >= -0.06 && e.startBeats < 3.94)
+                ++denseNeutral;
+
+        for (const auto& e : ownedEvents)
+            if (e.isNote() && e.articulation != "left" && e.startBeats >= -0.06 && e.startBeats < 3.94) {
+                ++denseOwned;
+
+                const double steps = std::round (e.startBeats * 4.0);
+
+                if (std::abs (steps - std::round (steps / 8.0) * 8.0) > 0.1)
+                    anchorsOnly = false;
+            }
+
+        check ("Keys_SimplifiesWhenAnotherPlayerOwnsTheBar: fewer hits, only half bar anchors",
+               denseNeutral > denseOwned && denseOwned > 0 && anchorsOnly);
+    }
+
     // C-04 R20 W1 row 30: the style golden hashes pin the generated events. The table was
     // rebaselined in the dedicated C2-09 commit that brought the W4 voicings, top line, lead,
     // meter cells and comping. A later change either keeps it or comes with its own Rebaseline.
