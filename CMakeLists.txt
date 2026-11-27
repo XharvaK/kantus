@@ -190,6 +190,8 @@ target_sources(Kantus
         src/engine/AgentBridgeClient.cpp
         src/engine/CommandService.h
         src/engine/CommandService.cpp
+        src/engine/McpToolCatalog.h
+        src/engine/McpToolCatalog.cpp
         src/engine/commands/CommandModules.h
         src/engine/commands/CommandSchemaHelpers.h
         src/engine/commands/CommandSchemaHelpers.cpp

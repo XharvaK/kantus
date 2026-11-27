@@ -3,6 +3,7 @@
 #include "engine/AudioSession.h"
 #include "engine/CommandService.h"
 #include "engine/MarkerController.h"
+#include "engine/McpToolCatalog.h"
 #include "engine/ProjectController.h"
 #include "engine/SessionSafety.h"
 #include "engine/TempoMapController.h"
@@ -463,6 +464,61 @@ void runCommandWiringSelfTests(AudioSession& session,
         check("2M-04 key mappings round trip through JSON",
               restoredAdded && imported && restoredRunsOnNewKey && restoredRuns == 1
                   && !restored.handleKeyPress(key('K', ctrl), true));
+    }
+
+    // 14. 2M-05: every engine command is reachable through MCP or listed in the explicit
+    // headless allowlist, and every safety class is one of the five documented values.
+    {
+        juce::StringArray mcpOps;
+
+        for (const auto& tool : mcp::toolDefinitions())
+            for (const auto& op : tool.ops)
+                mcpOps.addIfNotAlreadyThere(op);
+
+        // Commands that are deliberately not MCP tools: they expose the command catalog
+        // itself, which the MCP server already documents through tool.get.
+        const juce::StringArray headlessAllowlist { "schema.list", "command.list" };
+
+        const juce::StringArray safetyClasses { "read", "reversible", "destructive",
+                                                "expensive", "runtime" };
+
+        juce::StringArray missingOps;
+        juce::StringArray badSafety;
+
+        const auto& specs = CommandService::specs();
+
+        for (const auto& spec : specs) {
+            if (! mcpOps.contains(spec.id) && ! headlessAllowlist.contains(spec.id))
+                missingOps.add(spec.id);
+
+            if (! safetyClasses.contains(spec.safetyClass))
+                badSafety.add(spec.id + "=" + spec.safetyClass);
+        }
+
+        juce::StringArray unknownMcpOps;
+
+        for (const auto& op : mcpOps) {
+            const bool exists = std::any_of(specs.begin(), specs.end(),
+                                            [&op](const auto& spec) { return spec.id == op; });
+
+            if (! exists)
+                unknownMcpOps.add(op);
+        }
+
+        check("2M-05 every command is reachable through MCP or the documented headless allowlist"
+                  + (missingOps.isEmpty() ? juce::String()
+                                          : " (missing " + missingOps.joinIntoString(", ") + ")"),
+              missingOps.isEmpty());
+
+        check("2M-05 every command safetyClass is read, reversible, destructive, expensive or runtime"
+                  + (badSafety.isEmpty() ? juce::String()
+                                         : " (bad " + badSafety.joinIntoString(", ") + ")"),
+              badSafety.isEmpty());
+
+        check("2M-05 every MCP op exists in the engine command catalog"
+                  + (unknownMcpOps.isEmpty() ? juce::String()
+                                             : " (unknown " + unknownMcpOps.joinIntoString(", ") + ")"),
+              unknownMcpOps.isEmpty());
     }
 }
 

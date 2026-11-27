@@ -6,6 +6,7 @@
 #include "engine/ExportController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
+#include "engine/SessionStateSerializer.h"
 #include "engine/commands/CommandSchemaHelpers.h"
 #include "dsp/StarterInstrumentPlugin.h"
 #include "tests/RtAllocationProbe.h"
@@ -660,6 +661,33 @@ void testSidechainCommands(const CheckFn& check, AudioSession& session)
     const bool redone = PluginHostManager::getPluginSidechainSourceName(*dynamics) == source->getName();
     check("G05 undo and redo move the key with the one labelled step", undone && redone);
 
+    // 2M-05: agent state reports the key source without reading the Edit XML.
+    auto sidechainSummary = [&]() -> juce::DynamicObject* {
+        const auto tracksState = SessionStateSerializer::serializeTracks(
+            edit, session.getProjectController());
+        auto* ownerState = tracksState.getProperty(juce::Identifier(owner->itemID.toString()), {})
+                               .getDynamicObject();
+
+        if (ownerState == nullptr)
+            return nullptr;
+
+        auto* plugins = ownerState->getProperty(juce::Identifier("plugins")).getDynamicObject();
+
+        if (plugins == nullptr)
+            return nullptr;
+
+        return plugins->getProperty(juce::Identifier(dynamics->itemID.toString())).getDynamicObject();
+    };
+
+    auto* setSummary = sidechainSummary();
+    const bool stateExposesSidechain =
+        setSummary != nullptr
+        && setSummary->getProperty(juce::Identifier("sidechainSourceId")).toString()
+               == source->itemID.toString()
+        && ! static_cast<bool>(setSummary->getProperty(juce::Identifier("sidechainPreFader")));
+
+    check("2M-05 state exposes the sidechain source and fader tap", stateExposesSidechain);
+
     const int undoBeforeClear = undoManager.getUndoDescriptions().size();
     auto clearArgs = makePluginObject();
     setProp(clearArgs, "pluginId", dynamics->itemID.toString());
@@ -670,6 +698,13 @@ void testSidechainCommands(const CheckFn& check, AudioSession& session)
                          && ! dynamics->getSidechainSourceID().isValid();
     const bool clearOneStep = undoManager.getUndoDescriptions().size() == undoBeforeClear + 1
                               && undoManager.getUndoDescription() == "Clear Sidechain Source";
+
+    auto* clearSummary = sidechainSummary();
+    const bool stateDropsSidechain =
+        clearSummary != nullptr
+        && ! clearSummary->hasProperty(juce::Identifier("sidechainSourceId"));
+
+    check("2M-05 state drops the sidechain source after clear", stateDropsSidechain);
 
     check("G05 plugin.sidechain.clear removes the key as one undo step (status '"
               + clearResult.status + "', label '" + undoManager.getUndoDescription()

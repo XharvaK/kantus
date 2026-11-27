@@ -1,0 +1,147 @@
+#include "engine/McpToolCatalog.h"
+
+namespace kantus::mcp {
+
+const std::vector<ToolDefinition>& toolDefinitions()
+{
+    auto makeTool = [](const char* name, const char* title, const char* description,
+                       std::initializer_list<const char*> ops) {
+        ToolDefinition definition;
+        definition.name = name;
+        definition.title = title;
+        definition.description = description;
+
+        for (const auto* op : ops)
+            definition.ops.add(op);
+
+        return definition;
+    };
+
+    static const std::vector<ToolDefinition> tools = [makeTool] {
+        std::vector<ToolDefinition> list;
+        list.reserve(18);
+
+        list.push_back(makeTool("kantus.state", "Session State",
+                                "Read state, sheets and summary, undo and redo, or check out and commit Edit XML.",
+                                { "state.get", "state.summary", "history.undo", "history.redo",
+                                  "session.checkout", "session.commit",
+                                  "session.arrangementSheet", "session.scoreSheet" }));
+
+        list.push_back(makeTool("kantus.transport", "Transport",
+                                "Runtime transport control: play, stop, playhead, cycle and punch settings.",
+                                { "transport.play", "transport.stop", "transport.setPosition",
+                                  "cycle.set", "cycle.toggle", "punch.get",
+                                  "punch.setAllowQuickPunchIn", "record.captureLastTake" }));
+
+        list.push_back(makeTool("kantus.track", "Tracks",
+                                "Create, rename or delete a track.",
+                                { "track.create", "track.rename", "track.delete" }));
+
+        list.push_back(makeTool("kantus.clip", "Clips",
+                                "Create, move, split, trim or delete MIDI and audio clips, create alias clips and convert them to real copies.",
+                                { "clip.createMidi", "clip.createAudio", "clip.move", "clip.split",
+                                  "clip.trim", "clip.delete", "clip.createAlias", "clip.convertAliasToReal" }));
+
+        list.push_back(makeTool("kantus.region", "Regions",
+                                "Read and edit region parameters.",
+                                { "region.read", "region.setGain", "region.setFades",
+                                  "region.setTranspose", "region.setLoop", "region.setMute",
+                                  "region.rename" }));
+
+        list.push_back(makeTool("kantus.midi", "MIDI Notes",
+                                "Add, list, remove, transpose or quantize MIDI notes.",
+                                { "midi.addNotes", "midi.list", "midi.removeNotes",
+                                  "midi.transpose", "midi.quantize" }));
+
+        list.push_back(makeTool("kantus.mixer", "Mixer",
+                                "Set volume, pan, trim, mute, solo, arm, monitoring, sends and Dim Solo.",
+                                { "mixer.set", "mixer.setTrim", "mixer.setDimSolo" }));
+
+        list.push_back(makeTool("kantus.automation", "Automation",
+                                "Read and write track automation modes, points and region automation.",
+                                { "automation.setTrackMode", "automation.getTrackMode",
+                                  "automation.addPoint", "automation.clear",
+                                  "automation.regionSetPoints", "automation.convertScope" }));
+
+        list.push_back(makeTool("kantus.plugin", "Plugins",
+                                "List and insert built-in or VST3 plugins, read and set parameters, list and load presets, bypass or remove, and manage scanned plugins.",
+                                { "plugin.listCatalog", "plugin.insert", "plugin.listParams",
+                                  "plugin.setParams", "plugin.listPresets", "plugin.loadPreset",
+                                  "plugin.bypass", "plugin.remove", "plugin.list",
+                                  "plugin.enable", "plugin.rescan", "plugin.hide",
+                                  "plugin.outputs.add", "plugin.outputs.remove",
+                                  "plugin.ir.load" }));
+
+        list.push_back(makeTool("kantus.library", "Channel Strip Library",
+                                "List and load whole channel strip patches (instrument, MIDI FX, audio FX and sends in one step), and read content health.",
+                                { "library.listPatches", "library.loadPatch", "library.health" }));
+
+        list.push_back(makeTool("kantus.marker", "Markers",
+                                "Add, list, rename, move, resize or remove markers and navigate between them.",
+                                { "marker.add", "marker.list", "marker.rename", "marker.move",
+                                  "marker.resize", "marker.remove", "marker.gotoNext",
+                                  "marker.gotoPrevious", "marker.cycleToMarker", "marker.setColor",
+                                  "marker.setNotes", "marker.gotoByNumber",
+                                  "comment.add", "comment.list", "comment.reply",
+                                  "comment.resolve", "comment.reopen", "comment.delete" }));
+
+        list.push_back(makeTool("kantus.player", "Players",
+                                "Insert Drummer, Bass and Keys regions, jam a band, change parameters, follow and chords, regenerate or convert to MIDI.",
+                                { "player.insert", "player.insertDrummer", "player.insertBass",
+                                  "player.insertKeys", "player.insertPerMarker", "player.setParam",
+                                  "player.setParams", "player.setFollow", "player.setRegionChords",
+                                  "player.regenerate", "player.convertToMidi", "player.inspectRegion",
+                                  "player.listStyles", "player.jam", "player.upgradeAll" }));
+
+        list.push_back(makeTool("kantus.tempo", "Tempo and Chords",
+                                "Edit tempo and time signature points, and the chord track.",
+                                { "tempo.add", "tempo.set", "tempo.remove", "tempo.signatureAdd",
+                                  "chord.add", "chord.set", "chord.remove", "chord.list" }));
+
+        list.push_back(makeTool("kantus.render", "Render",
+                                "Start an offline export and poll its job status.",
+                                { "render.export", "render.status" }));
+
+        list.push_back(makeTool("kantus.analysis", "Analysis",
+                                "Measure files and the project, evaluate checks, lint the score, "
+                                "measure masking and render evidence images.",
+                                { "analysis.measure", "analysis.measureEdit", "analysis.evaluate",
+                                  "analysis.lintScore", "analysis.masking", "analysis.renderEvidence" }));
+
+        list.push_back(makeTool("kantus.compose", "Composition",
+                                "Generate deterministic MIDI from progressions, drum grids, Euclidean "
+                                "rhythms, step sequences and automation shapes, with stored recipes.",
+                                { "compose.progression", "compose.drumGrid", "compose.euclid",
+                                  "compose.seq", "compose.automationShape", "compose.getRecipe",
+                                  "compose.updateRecipe", "compose.detachRecipe" }));
+
+        list.push_back(makeTool("kantus.project", "Project",
+                                "Save the open project bundle, or manage loudness-matched mix snapshots.",
+                                { "project.save", "snapshot.save", "snapshot.recall", "snapshot.list",
+                                  "snapshot.delete", "snapshot.toggleAb" }));
+
+        list.push_back(makeTool("kantus.ui", "UI Overlay",
+                                "Show or clear the non-mutating agent highlight overlay, capture a screenshot, or read and choose the arrange tools, drag mode and snap grid.",
+                                { "ui.highlight", "ui.clearHighlight", "ui.screenshot", "tool.get", "tool.set",
+                                  "arrange.getState", "arrange.setDragMode", "arrange.setSnap" }));
+
+        list.push_back(makeTool("kantus.batch", "Batch",
+                                "Apply several ops atomically in one undo step, with dry run and confirmation.",
+                                { "batch.apply" }));
+
+        return list;
+    }();
+
+    return tools;
+}
+
+const ToolDefinition* findTool(const juce::String& name)
+{
+    for (const auto& tool : toolDefinitions())
+        if (tool.name == name)
+            return &tool;
+
+    return nullptr;
+}
+
+} // namespace kantus::mcp
