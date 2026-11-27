@@ -350,7 +350,8 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
         const auto bassId = vget(bass, "clipId").toString();
         const int notesBefore = static_cast<int>(numberOf(vget(bass, "noteCount")));
 
-        const auto converted = service.execute("player.convertToMidi", objectOf({ { "clipId", bassId } }));
+        const auto converted = service.execute("player.convertToMidi",
+                                               objectOf({ { "clipId", bassId }, { "confirm", true } }));
         const bool ok = converted.status == "applied_verified"
                         && numberOf(vget(converted.readback, "noteCount")) == notesBefore
                         && ! vget(converted.readback, "isPlayerRegion");
@@ -1443,11 +1444,12 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
                                                       { "params", objectOf({ { "complexity", 0.77 } }) },
                                                       { "actor", "auris" } }));
         const auto descriptions = edit.getUndoManager().getUndoDescriptions();
-        const auto lastLabel = descriptions.isEmpty() ? juce::String() : descriptions[descriptions.size() - 1];
+        const auto lastLabel = edit.getUndoManager().getUndoDescription();
         const bool actorOk = auris.status == "applied_verified"
                              && lastLabel.startsWith("Auris: ")
                              && vget(vget(inspectOf(service, clipId), "recipe"), "actor").isVoid();
-        check("Auris_ActorPrefixesUndoLabel (" + lastLabel + ")", actorOk);
+        check("Auris_ActorPrefixesUndoLabel (" + auris.status + ", " + lastLabel
+                  + ", steps " + juce::String(static_cast<int>(descriptions.size())) + ")", actorOk);
 
         // 3. Takes: new takes append, the active one is listed, a pin survives eviction.
         const auto take1 = service.execute("player.newTake", objectOf({ { "clipId", clipId } }));
@@ -1491,7 +1493,16 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
                     pinnedSurvived = pinnedSurvived && static_cast<bool>(vget(take, "pinned"));
         }
 
-        check("Auris_TakesKeepEightAndPin", twoTakes && takesListed && pinnedOk && pinnedSurvived);
+        check("Auris_TakesKeepEightAndPin (two " + juce::String(twoTakes ? 1 : 0)
+                  + " listed " + juce::String(takesListed ? 1 : 0)
+                  + " pinned " + juce::String(pinnedOk ? 1 : 0)
+                  + " survived " + juce::String(pinnedSurvived ? 1 : 0)
+                  + " seed " + juce::String(activeSeed)
+                  + " list " + juce::String(countOf(vget(listAfter2.readback, "takes")))
+                  + " full " + juce::String(countOf(vget(listFull.readback, "takes")))
+                  + " pinStatus " + pin.status
+                  + " pins '" + vget(vget(inspectOf(service, clipId), "recipe"), "takePins").toString() + "')",
+              twoTakes && takesListed && pinnedOk && pinnedSurvived);
 
         // 4. Per group patterns are stored in the recipe and baked per bar.
         const auto drummerTrack = createMidiTrack(service, "Auris Patterns");

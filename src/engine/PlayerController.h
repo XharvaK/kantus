@@ -7,6 +7,9 @@
 #include <juce_core/juce_core.h>
 #include <tracktion_engine/tracktion_engine.h>
 
+#include <optional>
+#include <vector>
+
 namespace kantus {
 
 namespace te = tracktion;
@@ -87,10 +90,76 @@ public:
         Returns an empty string when fine. Key names are checked by validateParams. */
     static juce::String validateParamValues(const juce::String& type, const juce::var& params);
 
-    /** Curated style/feel presets for drummer, bass or keys. */
+    /** Curated style/feel presets for drummer, bass or keys. Built in presets carry
+        source "builtin"; user presets (R20 E10) are merged in with source "user". */
     static juce::var describePresets(const juce::String& type);
     static bool applyPreset(te::MidiClip& clip, const juce::String& presetId,
-                            juce::String* error = nullptr);
+                            juce::String* error = nullptr,
+                            const juce::String& label = {});
+
+    //==============================================================================
+    // Phase 4 (U-01, U-05, U-06, U-10): the Auris command surface, takes and fill seeds.
+
+    /** Merges params into a copy of the recipe, normalises it and generates the notes the
+        write would bake, in memory. Nothing on the clip, its undo history or its revision
+        changes. The receipt carries noteCount, notesPerBar, pitchRange, ghostCount,
+        meanVelocity, source and an inspect shaped digest. */
+    static juce::var previewParams(const te::MidiClip& clip, const juce::var& params,
+                                   juce::String* error = nullptr);
+
+    /** Writes one per group Drummer pattern (R20 DR12). Groups: kickSnare, hats, cymbals,
+        toms, percussion. Each string is one bar of 16 cells: '.' off, '1' probable, '2'
+        main. An empty string clears the group. One undo step. */
+    static bool setPattern(te::MidiClip& clip, const juce::var& patterns,
+                           juce::String* error = nullptr, const juce::String& label = {});
+
+    /**
+        Takes (R20 E5). The recipe keys are:
+            takeSeeds   comma separated seeds, at most 8, oldest first
+            takePins    comma separated seeds that survive every newTake
+            takeActive  index of the active seed in takeSeeds, -1 when the seed is outside
+        newTake appends a fresh deterministic seed, makes it active and evicts the oldest
+        unpinned take when full. Each write is one undo step and regenerates the region.
+    */
+    static juce::var listTakes(const te::MidiClip& clip);
+    static bool newTake(te::MidiClip& clip, juce::String* error = nullptr,
+                        const juce::String& label = {});
+    static bool pinTake(te::MidiClip& clip, int seed, juce::String* error = nullptr,
+                        std::optional<bool> pinned = std::nullopt,
+                        const juce::String& label = {});
+    static bool setActiveTake(te::MidiClip& clip, int seed, juce::String* error = nullptr,
+                              const juce::String& label = {});
+
+    /** U-06 (R20 DR5): writes a fill seed and regenerates only the bars the previous
+        receipt called fills, so notes outside them stay exactly as they were. */
+    static bool newFill(te::MidiClip& clip, int fillSeed, juce::String* error = nullptr,
+                        const juce::String& label = {});
+
+    /** R20 E8: the one line "why" text and the structured reasons behind it. */
+    static juce::var explain(const te::MidiClip& clip);
+
+    /** U-01 (R20 12.1): section map, per bar energy curve and the shared band decisions
+        for a range, read only. */
+    static juce::var inspectBand(te::Edit& edit, double startBeat, int bars);
+
+    //==============================================================================
+    // User presets (R20 E10): one JSON file, %APPDATA%/Kantus/presets.json, written on the
+    // message thread. The guard points the store at a test folder for its lifetime.
+    class PresetRootGuard final {
+    public:
+        explicit PresetRootGuard(const juce::File& root);
+        ~PresetRootGuard();
+        PresetRootGuard(const PresetRootGuard&) = delete;
+        PresetRootGuard& operator=(const PresetRootGuard&) = delete;
+    };
+
+    static juce::File userPresetRoot();
+    static juce::var describeUserPresets(const juce::String& type);
+    static bool saveUserPreset(const te::MidiClip& clip, const juce::String& name,
+                               const juce::String& note = {}, juce::String* error = nullptr);
+    static bool applyUserPreset(te::MidiClip& clip, const juce::String& name,
+                                juce::String* error = nullptr,
+                                const juce::String& label = {});
 
     struct InsertOptions {
         juce::String type = "drummer";
