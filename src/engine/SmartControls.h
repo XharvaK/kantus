@@ -1,5 +1,7 @@
 #pragma once
 
+#include "engine/AudioSession.h"
+
 #include <juce_core/juce_core.h>
 #include <tracktion_engine/tracktion_engine.h>
 
@@ -108,6 +110,87 @@ public:
     static juce::var toPatchVar(te::Track& track);
     static bool applyPatchVar(te::Edit& edit, te::Track& track, const juce::var& patch,
                               bool replaceExisting);
+};
+
+//==============================================================================
+// MIDI Learn
+
+/** One learned controller or note mapping. channel 0 matches every channel. */
+struct MidiLearnBinding {
+    juce::String id;
+    juce::String target;   // smart, fader, mute, solo, transport.play, transport.stop, transport.record
+    juce::String trackId;
+    int macro = 1;
+    int channel = 0;
+    bool isNote = false;
+    int number = 0;
+};
+
+/** The learned mappings, with JSON and UserSettingsStore round trips. */
+class MidiLearnMap final {
+public:
+    const std::vector<MidiLearnBinding>& bindings() const noexcept { return bindingList; }
+    bool add(const MidiLearnBinding& binding, juce::String* error = nullptr);
+    bool remove(const juce::String& id);
+    void clear() noexcept;
+
+    /** Appends every binding that matches one event. */
+    int matching(const AudioSession::MidiLearnEvent& event,
+                 std::vector<const MidiLearnBinding*>& out) const;
+
+    juce::var toJson() const;
+    bool fromJson(const juce::var& json, juce::String* error = nullptr);
+
+    bool save(const juce::File& settingsFile) const;
+    bool load(const juce::File& settingsFile);
+
+private:
+    std::vector<MidiLearnBinding> bindingList;
+    int nextId = 1;
+};
+
+/**
+    The live learn session: owns the map, the armed target and the settings path,
+    applies drained events on the message thread, and installs the AudioSession sink.
+*/
+class MidiLearnController final {
+public:
+    static MidiLearnController& instance();
+
+    void setSettingsFile(const juce::File& file);
+    juce::File getSettingsFile() const;
+
+    MidiLearnMap& getMap() noexcept { return map; }
+    const MidiLearnMap& getMap() const noexcept { return map; }
+
+    bool load();
+    bool save();
+
+    bool arm(const juce::String& target, const juce::String& trackId, int macro,
+             int channel, juce::String* error = nullptr);
+    void disarm() noexcept;
+    bool isArmed() const noexcept { return armed; }
+    juce::String getArmedTarget() const { return armedTarget; }
+    int getArmedMacro() const noexcept { return armedMacro; }
+
+    bool bind(const MidiLearnBinding& binding, juce::String* error = nullptr);
+    void processEvent(AudioSession& session, const AudioSession::MidiLearnEvent& event);
+    juce::String getLastAppliedIdForTest() const { return lastAppliedId; }
+
+    static void install(AudioSession& session);
+    static bool isValidTarget(const juce::String& target);
+
+private:
+    MidiLearnController() = default;
+
+    MidiLearnMap map;
+    juce::File settingsFile;
+    bool armed = false;
+    juce::String armedTarget;
+    juce::String armedTrackId;
+    int armedMacro = 1;
+    int armedChannel = 0;
+    juce::String lastAppliedId;
 };
 
 } // namespace kantus

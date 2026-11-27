@@ -624,4 +624,115 @@ bool SmartControls::applyPatchVar(te::Edit& edit, te::Track& track, const juce::
     return applied;
 }
 
+//==============================================================================
+// MIDI Learn stubs
+
+bool MidiLearnMap::add(const MidiLearnBinding&, juce::String* error)
+{
+    if (error != nullptr)
+        *error = "MIDI Learn is not implemented.";
+
+    return false;
+}
+
+bool MidiLearnMap::remove(const juce::String&)
+{
+    return false;
+}
+
+void MidiLearnMap::clear() noexcept
+{
+    bindingList.clear();
+}
+
+int MidiLearnMap::matching(const AudioSession::MidiLearnEvent&,
+                           std::vector<const MidiLearnBinding*>&) const
+{
+    return 0;
+}
+
+juce::var MidiLearnMap::toJson() const
+{
+    return {};
+}
+
+bool MidiLearnMap::fromJson(const juce::var&, juce::String* error)
+{
+    if (error != nullptr)
+        *error = "MIDI Learn is not implemented.";
+
+    return false;
+}
+
+bool MidiLearnMap::save(const juce::File&) const
+{
+    return false;
+}
+
+bool MidiLearnMap::load(const juce::File&)
+{
+    return false;
+}
+
+MidiLearnController& MidiLearnController::instance()
+{
+    static MidiLearnController controller;
+    return controller;
+}
+
+void MidiLearnController::setSettingsFile(const juce::File& file)
+{
+    settingsFile = file;
+}
+
+juce::File MidiLearnController::getSettingsFile() const
+{
+    return settingsFile;
+}
+
+bool MidiLearnController::load()
+{
+    return false;
+}
+
+bool MidiLearnController::save()
+{
+    return false;
+}
+
+bool MidiLearnController::arm(const juce::String&, const juce::String&, int, int,
+                              juce::String* error)
+{
+    if (error != nullptr)
+        *error = "MIDI Learn is not implemented.";
+
+    return false;
+}
+
+void MidiLearnController::disarm() noexcept
+{
+    armed = false;
+}
+
+bool MidiLearnController::bind(const MidiLearnBinding&, juce::String* error)
+{
+    if (error != nullptr)
+        *error = "MIDI Learn is not implemented.";
+
+    return false;
+}
+
+void MidiLearnController::processEvent(AudioSession&, const AudioSession::MidiLearnEvent&)
+{
+}
+
+void MidiLearnController::install(AudioSession&)
+{
+}
+
+bool MidiLearnController::isValidTarget(const juce::String&)
+{
+    return false;
+}
+
 } // namespace kantus

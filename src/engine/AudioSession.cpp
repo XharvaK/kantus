@@ -2901,6 +2901,49 @@ void AudioSession::handleIncomingMidiMessage(juce::MidiInput*, const juce::MidiM
     }
 }
 
+void AudioSession::setMidiLearnCaptureEnabled(bool) noexcept
+{
+}
+
+bool AudioSession::isMidiLearnCaptureEnabled() const noexcept
+{
+    return false;
+}
+
+std::size_t AudioSession::drainMidiLearnEvents(std::vector<MidiLearnEvent>&, std::size_t)
+{
+    return 0;
+}
+
+void AudioSession::setMidiLearnEventSink(MidiLearnSink sink)
+{
+    midiLearnSink = std::move(sink);
+}
+
+std::size_t AudioSession::getMidiLearnQueuePendingForTest() const noexcept
+{
+    return 0;
+}
+
+std::size_t AudioSession::getMidiLearnQueueCapacityForTest() const noexcept
+{
+    return 0;
+}
+
+int AudioSession::processMidiLearnQueueForTest()
+{
+    return processMidiLearnQueue();
+}
+
+void AudioSession::writeMidiLearnEvent(const juce::MidiMessage&)
+{
+}
+
+int AudioSession::processMidiLearnQueue()
+{
+    return 0;
+}
+
 void AudioSession::recordingFinished(te::InputDeviceInstance&,
                                      te::EditItemID targetID,
                                      const juce::ReferenceCountedArray<te::Clip>& recordedClips)

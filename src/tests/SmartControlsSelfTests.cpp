@@ -12,6 +12,7 @@
 #include "ui/NormaLookAndFeel.h"
 #include "ui/RightPaneHost.h"
 #include "ui/SmartControlsPanel.h"
+#include "tests/RtAllocationProbe.h"
 
 #include <cmath>
 
@@ -365,12 +366,210 @@ void runJ02Checks(const CheckFn& check)
                      .contains(commands::CommandRegistry::keyPressToText(chosen)));
 }
 
+/** Restores the MIDI Learn singleton settings file and map after a test. */
+struct MidiLearnScope {
+    MidiLearnScope()
+        : previousFile(MidiLearnController::instance().getSettingsFile()),
+          previousJson(MidiLearnController::instance().getMap().toJson())
+    {
+    }
+
+    ~MidiLearnScope()
+    {
+        auto& learn = MidiLearnController::instance();
+        learn.disarm();
+        learn.setSettingsFile(previousFile);
+
+        if (previousJson.isVoid()) {
+            learn.getMap().clear();
+            return;
+        }
+
+        juce::String error;
+        learn.getMap().fromJson(previousJson, &error);
+    }
+
+    juce::File previousFile;
+    juce::var previousJson;
+};
+
+void runJ03Checks(AudioSession& session, const CheckFn& check)
+{
+    auto& edit = session.getEdit();
+    auto& controller = session.getProjectController();
+    auto& learn = MidiLearnController::instance();
+
+    MidiLearnScope learnScope;
+
+    const auto settingsRoot = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                  .getChildFile("KantusJ03Settings_"
+                                                + juce::String(juce::Time::currentTimeMillis()));
+    settingsRoot.createDirectory();
+    const auto settingsFile = settingsRoot.getChildFile("settings.xml");
+
+    struct SettingsCleanup {
+        juce::File root;
+        ~SettingsCleanup() { root.deleteRecursively(); }
+    } cleanup { settingsRoot };
+
+    learn.setSettingsFile(settingsFile);
+    learn.getMap().clear();
+    learn.disarm();
+    MidiLearnController::install(session);
+
+    auto* track = controller.addAudioTrack("J03 MIDI Learn");
+    int trackIndex = -1;
+
+    if (track != nullptr)
+        trackIndex = te::getAudioTracks(edit).indexOf(track);
+
+    check("J03 the test track exists", track != nullptr && trackIndex >= 0);
+
+    if (track == nullptr || trackIndex < 0)
+        return;
+
+    check("J03 the learn queue is preallocated at 4096 events",
+          session.getMidiLearnQueueCapacityForTest() == AudioSession::kMidiLearnQueueCapacity);
+
+    std::uint64_t allocations = 0;
+    {
+        ScopedAllocationCounter counter;
+        session.simulateMidiMessageForTest(juce::MidiMessage::controllerEvent(1, 7, 100));
+        session.simulateMidiMessageForTest(juce::MidiMessage::noteOn(1, 60,
+                                                                     static_cast<juce::uint8>(100)));
+        allocations = counter.getCount();
+    }
+
+    check("J03 the MIDI callback writes the learn queue with zero allocations ("
+              + juce::String(static_cast<int>(allocations)) + ")",
+          allocations == 0);
+
+    check("J03 both captured events wait in the queue ("
+              + juce::String(static_cast<int>(session.getMidiLearnQueuePendingForTest())) + ")",
+          session.getMidiLearnQueuePendingForTest() == 2);
+
+    MidiLearnBinding fader;
+    fader.target = "fader";
+    fader.trackId = track->itemID.toString();
+    fader.isNote = false;
+    fader.number = 7;
+    fader.channel = 1;
+
+    juce::String faderError;
+    const bool faderBound = learn.bind(fader, &faderError);
+
+    check("J03 a fader binding is accepted ('" + faderError + "')",
+          faderBound && learn.getMap().bindings().size() == 1);
+
+    session.processMidiLearnQueueForTest();
+
+    check("J03 a simulated CC moves the mapped fader ("
+              + juce::String(session.getTrackVolumeNormalized(trackIndex), 4) + ")",
+          nearValue(session.getTrackVolumeNormalized(trackIndex), 100.0f / 127.0f, 0.02f));
+
+    MidiLearnBinding play;
+    play.target = "transport.play";
+    play.isNote = true;
+    play.number = 60;
+    play.channel = 1;
+
+    juce::String playError;
+    const bool playBound = learn.bind(play, &playError);
+
+    session.simulateMidiMessageForTest(juce::MidiMessage::noteOn(1, 60,
+                                                                 static_cast<juce::uint8>(100)));
+    session.processMidiLearnQueueForTest();
+
+    check("J03 a mapped note starts playback ('" + playError + "')",
+          playBound && session.isPlaying());
+    session.stop(false);
+
+    // Persistence.
+    check("J03 bindings save to UserSettingsStore", learn.save());
+
+    const auto settingsChild = UserSettingsStore::readChildCopy(settingsFile, "MIDI_LEARN");
+    check("J03 settings hold a MIDI_LEARN section",
+          settingsChild != nullptr && settingsChild->getNumChildElements() == 2);
+
+    learn.getMap().clear();
+    check("J03 clearing the map empties it", learn.getMap().bindings().empty());
+    check("J03 loading settings restores the bindings",
+          learn.load() && learn.getMap().bindings().size() == 2);
+
+    const auto mapJson = learn.getMap().toJson();
+    MidiLearnMap copied;
+    juce::String jsonError;
+    check("J03 the map round trips through JSON ('" + jsonError + "')",
+          copied.fromJson(mapJson, &jsonError) && copied.bindings().size() == 2);
+
+    using namespace commands;
+    CommandService service(session);
+
+    auto armArgs = makeObject();
+    setProp(armArgs, "target", "smart");
+    setProp(armArgs, "trackId", track->itemID.toString());
+    setProp(armArgs, "macro", 2);
+    const auto armResult = service.execute("kantus.midiLearn.arm", armArgs);
+
+    check("J03 kantus.midiLearn.arm arms the next event ('" + armResult.status + "')",
+          armResult.status == "applied" && learn.isArmed());
+
+    session.simulateMidiMessageForTest(juce::MidiMessage::controllerEvent(2, 74, 64));
+    session.processMidiLearnQueueForTest();
+
+    bool learnedSmart = false;
+    for (const auto& binding : learn.getMap().bindings())
+        if (binding.target == "smart" && binding.number == 74 && binding.channel == 2
+            && binding.macro == 2)
+            learnedSmart = true;
+
+    check("J03 the armed controller event becomes a smart control binding",
+          learnedSmart && ! learn.isArmed());
+
+    const auto listResult = service.execute("kantus.midiLearn.list", makeObject());
+    bool listed = listResult.status == "applied";
+
+    if (auto* readback = listResult.readback.getDynamicObject()) {
+        const auto* bindings = readback->getProperty("bindings").getArray();
+        listed = listed && bindings != nullptr && bindings->size() == 3;
+    } else {
+        listed = false;
+    }
+
+    check("J03 kantus.midiLearn.list reports every binding", listed);
+
+    auto bindArgs = makeObject();
+    setProp(bindArgs, "target", "mute");
+    setProp(bindArgs, "kind", "cc");
+    setProp(bindArgs, "number", 20);
+    setProp(bindArgs, "trackId", track->itemID.toString());
+    const auto bindResult = service.execute("kantus.midiLearn.bind", bindArgs);
+
+    check("J03 kantus.midiLearn.bind adds a binding ('" + bindResult.status + "')",
+          bindResult.status == "applied" && learn.getMap().bindings().size() == 4);
+
+    auto clearOneArgs = makeObject();
+    setProp(clearOneArgs, "id", learn.getMap().bindings().empty()
+                                    ? juce::String("ml-1")
+                                    : learn.getMap().bindings().front().id);
+    const auto clearOne = service.execute("kantus.midiLearn.clear", clearOneArgs);
+
+    check("J03 kantus.midiLearn.clear removes one binding",
+          clearOne.status == "applied" && learn.getMap().bindings().size() == 3);
+
+    const auto clearAll = service.execute("kantus.midiLearn.clear", makeObject());
+
+    check("J03 kantus.midiLearn.clear with no id empties the map",
+          clearAll.status == "applied" && learn.getMap().bindings().empty());
+}
+
 } // namespace
 
 void runSmartControlsSelfTests(AudioSession& session, const CheckFn& check)
 {
     runJ01Checks(session, check);
     runJ02Checks(check);
+    runJ03Checks(session, check);
 }
 
 } // namespace kantus::tests

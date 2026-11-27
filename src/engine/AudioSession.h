@@ -373,6 +373,36 @@ public:
     void pushRetrospectiveAudioForTest(int numSamples, float value);
     void pushRetrospectiveMidiForTest(int pitch, int velocity, bool noteOn, double secondsAgo);
 
+    //==============================================================================
+    // MIDI Learn input FIFO.
+
+    /** One controller or note event as the MIDI callback saw it. */
+    struct MidiLearnEvent {
+        bool isNote = false;
+        int channel = 1;
+        int number = 0;
+        int value = 0;
+    };
+
+    static constexpr std::size_t kMidiLearnQueueCapacity = 4096;
+
+    /** True when the MIDI callback writes the learn queue. */
+    void setMidiLearnCaptureEnabled(bool enabled) noexcept;
+    bool isMidiLearnCaptureEnabled() const noexcept;
+
+    /** Copies at most maxEvents pending events. Message thread only. */
+    std::size_t drainMidiLearnEvents(std::vector<MidiLearnEvent>& out, std::size_t maxEvents);
+
+    /** The message-thread consumer of the queue, installed by the MIDI Learn controller. */
+    using MidiLearnSink = std::function<void(const MidiLearnEvent&)>;
+    void setMidiLearnEventSink(MidiLearnSink sink);
+
+    /** Test hooks: events written but not drained, and the queue capacity. */
+    std::size_t getMidiLearnQueuePendingForTest() const noexcept;
+    std::size_t getMidiLearnQueueCapacityForTest() const noexcept;
+    /** Runs the real message-thread drain and sink, as the session timer does. */
+    int processMidiLearnQueueForTest();
+
 private:
     void configurePreferredHardware();
     void bindDefaultHardwareInputs();
@@ -484,6 +514,16 @@ private:
     static constexpr std::size_t kRetrospectiveMidiCapacity = 16384;
     void writeRetrospectiveBlock(const float* const* channels, int numChannels, int numSamples);
     void writeRetrospectiveMidiEvent(const RetrospectiveMidiEvent& event);
+
+    // MIDI Learn FIFO. The MIDI callback is the only producer; the message thread drains it.
+    void writeMidiLearnEvent(const juce::MidiMessage& message);
+    int processMidiLearnQueue();
+    std::unique_ptr<std::array<MidiLearnEvent, kMidiLearnQueueCapacity>> midiLearnQueue;
+    std::atomic<bool> midiLearnCaptureEnabled { false };
+    std::atomic<std::uint64_t> midiLearnReserved { 0 };
+    std::atomic<std::uint64_t> midiLearnConsumed { 0 };
+    std::atomic<std::uint64_t> midiLearnTotal { 0 };
+    MidiLearnSink midiLearnSink;
     std::array<std::vector<float>, 2> retrospectiveRing;
     std::atomic<std::int64_t> retrospectiveReservedSamples { 0 };
     std::atomic<std::int64_t> retrospectiveTotalSamples { 0 };
