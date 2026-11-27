@@ -1166,6 +1166,68 @@ std::vector<PlayerEvent> spliceFillEvents(const std::vector<PlayerEvent>& base,
     return result;
 }
 
+/** U-03: snare articulation and toms mode, applied to the generated events. Defaults
+    ("auto" and "on") leave the generator's own notes exactly as they were. */
+void applyKitModeRules(const juce::String& type, const juce::var& recipe,
+                       const std::vector<PlayerEvent>& events, std::vector<PlayerEvent>& out,
+                       double beatsPerBar)
+{
+    out = events;
+
+    if (type != "drummer")
+        return;
+
+    const auto snareMode = getKey(recipe, "snareMode", "auto").toString();
+    const auto tomsMode = getKey(recipe, "tomsMode", "on").toString();
+
+    if (snareMode == "auto" && tomsMode == "on")
+        return;
+
+    const auto gm = DrumMap::generalMidi();
+    const int sideStickPitch = gm.noteFor(DrumPiece::sideStick, 37);
+    const int rimshotPitch = gm.noteFor(DrumPiece::snareRim, 40);
+
+    std::set<int> fillBars;
+    const double barLength = juce::jmax(1.0, beatsPerBar);
+
+    for (const auto& event : events)
+        if (event.kind == PlayerEvent::Kind::note && event.articulation.startsWith("fill"))
+            fillBars.insert(static_cast<int>(std::floor(juce::jmax(0.0, event.startBeats) / barLength + 1.0e-9)));
+
+    std::vector<PlayerEvent> kept;
+    kept.reserve(events.size());
+
+    for (auto event : events) {
+        if (event.kind != PlayerEvent::Kind::note) {
+            kept.push_back(event);
+            continue;
+        }
+
+        const auto piece = gm.pieceFor(event.pitch);
+
+        if (tomsMode != "on"
+            && (piece == DrumPiece::tomLow || piece == DrumPiece::tomMid || piece == DrumPiece::tomHigh)) {
+            if (tomsMode == "off")
+                continue;
+
+            const int bar = static_cast<int>(std::floor(juce::jmax(0.0, event.startBeats) / barLength + 1.0e-9));
+            if (fillBars.count(bar) == 0)
+                continue;
+        }
+
+        if (snareMode != "auto" && (piece == DrumPiece::snare || piece == DrumPiece::snareGhost)) {
+            if (snareMode == "sideStick")
+                event.pitch = sideStickPitch;
+            else if (snareMode == "rimshot")
+                event.pitch = rimshotPitch;
+        }
+
+        kept.push_back(event);
+    }
+
+    out = std::move(kept);
+}
+
 struct PreviewStats {
     int notes = 0;
     int ghosts = 0;
@@ -1884,7 +1946,9 @@ bool PlayerController::regenerate(te::MidiClip& clip, const juce::String& label,
         std::vector<PlayerEvent> patterned;
         applyPatternToEvents(type, recipe, generated.events, patterned, bars,
                              beatsPerBarAt(edit, start));
-        generated.events = std::move(patterned);
+        std::vector<PlayerEvent> moded;
+        applyKitModeRules(type, recipe, patterned, moded, beatsPerBarAt(edit, start));
+        generated.events = std::move(moded);
 
         // U-06: a fill seed renders a second candidate and replaces only the bars the previous
         // receipt called fills, so every note outside them stays exactly as it was.
@@ -1899,7 +1963,10 @@ bool PlayerController::regenerate(te::MidiClip& clip, const juce::String& label,
                 std::vector<PlayerEvent> candidatePatterned;
                 applyPatternToEvents(type, fillRecipe, candidate.events, candidatePatterned, bars,
                                      beatsPerBarAt(edit, start));
-                generated.events = spliceFillEvents(generated.events, candidatePatterned, fillBars,
+                std::vector<PlayerEvent> candidateModed;
+                applyKitModeRules(type, fillRecipe, candidatePatterned, candidateModed,
+                                  beatsPerBarAt(edit, start));
+                generated.events = spliceFillEvents(generated.events, candidateModed, fillBars,
                                                     beatsPerBarAt(edit, start));
                 generated.source = generated.source + "+fill";
             }
@@ -3139,7 +3206,9 @@ juce::var PlayerController::previewParams(const te::MidiClip& clip, const juce::
     if (type == "drummer") {
         std::vector<PlayerEvent> patterned;
         applyPatternToEvents(type, recipe, generated.events, patterned, bars, beatsPerBar);
-        generated.events = std::move(patterned);
+        std::vector<PlayerEvent> moded;
+        applyKitModeRules(type, recipe, patterned, moded, beatsPerBar);
+        generated.events = std::move(moded);
 
         const int fillSeed = static_cast<int>(std::lround(number(getKey(recipe, "fillSeed"), -1.0)));
         const auto fillBars = fillBarsOfEvents(generated.events, beatsPerBar);
@@ -3151,7 +3220,9 @@ juce::var PlayerController::previewParams(const te::MidiClip& clip, const juce::
             auto candidate = generateEvents(type, fillRecipe, context, bars);
             std::vector<PlayerEvent> candidatePatterned;
             applyPatternToEvents(type, fillRecipe, candidate.events, candidatePatterned, bars, beatsPerBar);
-            generated.events = spliceFillEvents(generated.events, candidatePatterned, fillBars, beatsPerBar);
+            std::vector<PlayerEvent> candidateModed;
+            applyKitModeRules(type, fillRecipe, candidatePatterned, candidateModed, beatsPerBar);
+            generated.events = spliceFillEvents(generated.events, candidateModed, fillBars, beatsPerBar);
         }
     }
 
@@ -3264,7 +3335,9 @@ juce::var takeDigest(const te::MidiClip& clip, const juce::String& type, const j
     if (type == "drummer") {
         std::vector<PlayerEvent> patterned;
         applyPatternToEvents(type, candidate, generated.events, patterned, bars, beatsPerBar);
-        generated.events = std::move(patterned);
+        std::vector<PlayerEvent> moded;
+        applyKitModeRules(type, candidate, patterned, moded, beatsPerBar);
+        generated.events = std::move(moded);
     }
 
     const auto stats = previewStatsFor(clip, type, generated.events, bars, beatsPerBar);
