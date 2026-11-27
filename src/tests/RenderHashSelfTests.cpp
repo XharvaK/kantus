@@ -7,11 +7,15 @@
 #include "dsp/StarterInstrumentPlugin.h"
 #include "dsp/StudioDrivePlugin.h"
 #include "dsp/StudioFilterPlugin.h"
+#include "engine/AudioAnalysis.h"
 #include "engine/AudioSession.h"
+#include "engine/PluginHostManager.h"
+#include "engine/ProjectController.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <tracktion_engine/tracktion_engine.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -38,7 +42,8 @@ struct GoldenEntry {
 
 struct RenderCase {
     std::string id;
-    std::uint64_t hash;
+    std::uint64_t hash = 0;
+    std::vector<float> samples;
 };
 
 const GoldenEntry kRenderHashGoldens[] = {
@@ -108,7 +113,8 @@ enum class RenderKind {
     after the block-boundary parameter change. The hash covers both blocks. */
 std::uint64_t renderPlugin(te::Edit& edit, const char* xmlTypeName, RenderKind kind,
                            int preset, int midiNote, const juce::File& sfzFile,
-                           int sampleRate, int blockSize)
+                           int sampleRate, int blockSize,
+                           std::vector<float>* samplesOut = nullptr)
 {
     auto plugin = createPlugin(edit, xmlTypeName);
 
@@ -257,9 +263,12 @@ std::uint64_t renderPlugin(te::Edit& edit, const char* xmlTypeName, RenderKind k
 
         plugin->applyToBuffer(context);
 
-        for (int channel = 0; channel < buffer.getNumChannels(); ++channel)
-            h = fnv1a64(buffer.getReadPointer(channel),
-                        sizeof(float) * static_cast<std::size_t>(blockSize), h);
+        for (int channel = 0; channel < buffer.getNumChannels(); ++channel) {
+            const auto* ptr = buffer.getReadPointer(channel);
+            h = fnv1a64(ptr, sizeof(float) * static_cast<std::size_t>(blockSize), h);
+            if (samplesOut != nullptr)
+                samplesOut->insert(samplesOut->end(), ptr, ptr + blockSize);
+        }
         absoluteSample += blockSize;
     }
 
@@ -326,7 +335,8 @@ std::uint64_t hashMidiEvents(const te::MidiMessageArray& midi, std::uint64_t h)
 
 /** 2H-B10: a 4-channel buffer carries a stereo program and a stereo key, with the limiter on
     and the gate at its threshold edge. */
-std::uint64_t renderDynamicsSidechain(te::Edit& edit, int sampleRate, int blockSize)
+std::uint64_t renderDynamicsSidechain(te::Edit& edit, int sampleRate, int blockSize,
+                                      std::vector<float>* samplesOut = nullptr)
 {
     auto plugin = createPlugin(edit, ChannelDynamicsPlugin::xmlTypeName);
     auto* dynamics = dynamic_cast<ChannelDynamicsPlugin*>(plugin.get());
@@ -376,9 +386,12 @@ std::uint64_t renderDynamicsSidechain(te::Edit& edit, int sampleRate, int blockS
                                         true, false, false, false);
         plugin->applyToBuffer(context);
 
-        for (int channel = 0; channel < 4; ++channel)
-            h = fnv1a64(buffer.getReadPointer(channel),
-                        sizeof(float) * static_cast<std::size_t>(blockSize), h);
+        for (int channel = 0; channel < 4; ++channel) {
+            const auto* ptr = buffer.getReadPointer(channel);
+            h = fnv1a64(ptr, sizeof(float) * static_cast<std::size_t>(blockSize), h);
+            if (samplesOut != nullptr)
+                samplesOut->insert(samplesOut->end(), ptr, ptr + blockSize);
+        }
     }
 
     plugin->baseClassDeinitialise();
@@ -456,26 +469,32 @@ std::uint64_t renderKitPadMidi(te::Edit& edit, int sampleRate, int blockSize)
     return h;
 }
 
-std::vector<RenderCase> runRenderMatrix(te::Edit& edit, const juce::File& sfzFile)
+std::vector<RenderCase> runRenderMatrix(te::Edit& edit, const juce::File& sfzFile, bool captureSamples)
 {
     std::vector<RenderCase> cases;
     cases.reserve(200);
+
+    auto runPlug = [&](const std::string& id, const char* xmlTypeName, RenderKind kind,
+                       int preset, int midiNote, const juce::File& sfz, int sr, int bs) {
+        std::vector<float> buf;
+        const auto h = renderPlugin(edit, xmlTypeName, kind, preset, midiNote, sfz, sr, bs,
+                                    captureSamples ? &buf : nullptr);
+        cases.push_back({ id, h, std::move(buf) });
+    };
 
     for (const int sampleRate : kSampleRates) {
         for (const int blockSize : kBlockSizes) {
             for (int preset = 0; preset < StarterInstrumentPlugin::kNumBuiltInPresets; ++preset) {
                 const int note = preset == 3 ? 36 : 60;
-                cases.push_back({ caseId("synth", preset, sampleRate, blockSize),
-                                  renderPlugin(edit, StarterInstrumentPlugin::xmlTypeName,
-                                               RenderKind::instrument, preset, note, {},
-                                               sampleRate, blockSize) });
+                runPlug(caseId("synth", preset, sampleRate, blockSize),
+                        StarterInstrumentPlugin::xmlTypeName, RenderKind::instrument,
+                        preset, note, {}, sampleRate, blockSize);
             }
 
             if (sfzFile != juce::File())
-                cases.push_back({ caseId("synth.sfz", 0, sampleRate, blockSize),
-                                  renderPlugin(edit, StarterInstrumentPlugin::xmlTypeName,
-                                               RenderKind::instrument, -1, 60, sfzFile,
-                                               sampleRate, blockSize) });
+                runPlug(caseId("synth.sfz", 0, sampleRate, blockSize),
+                        StarterInstrumentPlugin::xmlTypeName, RenderKind::instrument,
+                        -1, 60, sfzFile, sampleRate, blockSize);
 
             const struct EffectCase {
                 const char* id;
@@ -495,31 +514,33 @@ std::vector<RenderCase> runRenderMatrix(te::Edit& edit, const juce::File& sfzFil
             };
 
             for (const auto& effect : effects)
-                cases.push_back({ caseId(effect.id, effect.variant, sampleRate, blockSize),
-                                  renderPlugin(edit, effect.typeName, RenderKind::effect,
-                                               effect.variant, 60, {}, sampleRate, blockSize) });
+                runPlug(caseId(effect.id, effect.variant, sampleRate, blockSize),
+                        effect.typeName, RenderKind::effect,
+                        effect.variant, 60, {}, sampleRate, blockSize);
 
             // Layer B and the post-shaping chain, which used to share one fallback hash.
-            cases.push_back({ caseId("synth.layerb", 0, sampleRate, blockSize),
-                              renderPlugin(edit, StarterInstrumentPlugin::xmlTypeName,
-                                           RenderKind::instrumentLayerB, -1, 60, {},
-                                           sampleRate, blockSize) });
-            cases.push_back({ caseId("synth.shaped", 0, sampleRate, blockSize),
-                              renderPlugin(edit, StarterInstrumentPlugin::xmlTypeName,
-                                           RenderKind::instrumentShaped, -1, 60, {},
-                                           sampleRate, blockSize) });
+            runPlug(caseId("synth.layerb", 0, sampleRate, blockSize),
+                    StarterInstrumentPlugin::xmlTypeName, RenderKind::instrumentLayerB,
+                    -1, 60, {}, sampleRate, blockSize);
+            runPlug(caseId("synth.shaped", 0, sampleRate, blockSize),
+                    StarterInstrumentPlugin::xmlTypeName, RenderKind::instrumentShaped,
+                    -1, 60, {}, sampleRate, blockSize);
 
             // A 4-channel sidechain key with the limiter on and the gate at its edge.
-            cases.push_back({ caseId("dynamics.sidechain", 0, sampleRate, blockSize),
-                              renderDynamicsSidechain(edit, sampleRate, blockSize) });
+            {
+                std::vector<float> buf;
+                const auto h = renderDynamicsSidechain(edit, sampleRate, blockSize,
+                                                       captureSamples ? &buf : nullptr);
+                cases.push_back({ caseId("dynamics.sidechain", 0, sampleRate, blockSize), h, std::move(buf) });
+            }
 
             // KitPadSource emits MIDI, not audio: the hash covers the emitted events.
             cases.push_back({ caseId("kitpad.midi", 0, sampleRate, blockSize),
-                              renderKitPadMidi(edit, sampleRate, blockSize) });
+                              renderKitPadMidi(edit, sampleRate, blockSize), {} });
 
-            cases.push_back({ caseId("kitpad", 0, sampleRate, blockSize),
-                              renderPlugin(edit, KitPadSourcePlugin::xmlTypeName,
-                                           RenderKind::kitPad, 0, 60, {}, sampleRate, blockSize) });
+            runPlug(caseId("kitpad", 0, sampleRate, blockSize),
+                    KitPadSourcePlugin::xmlTypeName, RenderKind::kitPad,
+                    0, 60, {}, sampleRate, blockSize);
         }
     }
 
@@ -529,6 +550,66 @@ std::vector<RenderCase> runRenderMatrix(te::Edit& edit, const juce::File& sfzFil
 bool goldenWriteMode()
 {
     return std::getenv("KANTUS_WRITE_RENDER_GOLDEN") != nullptr;
+}
+
+bool renderZ5MediumWav(const juce::File& destWav)
+{
+    AudioSession z5Session(false);
+    auto& edit = z5Session.getEdit();
+    auto& controller = z5Session.getProjectController();
+    auto& host = z5Session.getPluginHostManager();
+
+    controller.resetToEmptyProject(host);
+    const auto initial = te::getAllTracks(edit);
+    for (int i = initial.size(); --i >= 0;)
+        if (initial[i] != nullptr && ! te::TrackList::isFixedTrack(initial[i]->state))
+            controller.deleteTrack(*initial[i]);
+
+    for (int i = 0; i < 16; ++i) {
+        auto* track = controller.addMidiTrack("Z5 Track " + juce::String(i + 1));
+        if (track == nullptr)
+            continue;
+        if (i < 4) {
+            if (auto synth = createPlugin(edit, StarterInstrumentPlugin::xmlTypeName)) {
+                if (auto* st = dynamic_cast<StarterInstrumentPlugin*>(synth.get()))
+                    st->setPreset(i % StarterInstrumentPlugin::kNumBuiltInPresets);
+                track->pluginList.insertPlugin(synth, 0, nullptr);
+            }
+            if (auto eq = createPlugin(edit, ChannelEqPlugin::xmlTypeName))
+                track->pluginList.insertPlugin(eq, -1, nullptr);
+            if (auto dyn = createPlugin(edit, ChannelDynamicsPlugin::xmlTypeName))
+                track->pluginList.insertPlugin(dyn, -1, nullptr);
+
+            const auto start = te::TimePosition::fromSeconds(0.0);
+            const auto end = te::TimePosition::fromSeconds(4.0);
+            if (auto clip = track->insertMIDIClip("Z5 Notes", { start, end }, nullptr)) {
+                for (int n = 0; n < 4; ++n)
+                    clip->getSequence().addNote(48 + i * 4 + n * 3,
+                                                te::BeatPosition::fromBeats(n * 1.5),
+                                                te::BeatDuration::fromBeats(1.0),
+                                                100, 0, nullptr);
+            }
+        }
+    }
+
+    destWav.deleteFile();
+    return analysis::renderRangeToWav(edit, te::getAllTracks(edit), true,
+                                      { te::TimePosition::fromSeconds(0.0),
+                                        te::TimePosition::fromSeconds(4.0) },
+                                      destWav);
+}
+
+bool readWavFloats(const juce::File& file, juce::AudioBuffer<float>& out)
+{
+    if (! file.existsAsFile())
+        return false;
+    juce::WavAudioFormat wav;
+    std::unique_ptr<juce::AudioFormatReader> reader(
+        wav.createReaderFor(file.createInputStream().release(), true));
+    if (reader == nullptr || reader->lengthInSamples <= 0)
+        return false;
+    out.setSize(static_cast<int>(reader->numChannels), static_cast<int>(reader->lengthInSamples));
+    return reader->read(&out, 0, out.getNumSamples(), 0, true, true);
 }
 
 } // namespace
@@ -541,8 +622,93 @@ void runRenderHashSelfTests(AudioSession& session, const CheckFn& check)
     folder.createDirectory();
     const auto sfzFile = writeTestSfz(folder);
 
-    const auto cases = runRenderMatrix(edit, sfzFile);
+    const char* writeSamplesDirEnv = std::getenv("KANTUS_WRITE_RENDER_SAMPLES");
+    const char* compareSamplesDirEnv = std::getenv("KANTUS_COMPARE_RENDER_SAMPLES");
+    const bool captureSamples = (writeSamplesDirEnv != nullptr || compareSamplesDirEnv != nullptr);
+
+    const auto cases = runRenderMatrix(edit, sfzFile, captureSamples);
     const auto expected = static_cast<std::size_t>(std::size(kRenderHashGoldens));
+
+    if (writeSamplesDirEnv != nullptr) {
+        const juce::File outDir(writeSamplesDirEnv);
+        outDir.createDirectory();
+        bool wroteAll = true;
+        for (const auto& item : cases) {
+            if (item.samples.empty())
+                continue;
+            const auto outFile = outDir.getChildFile(juce::String(item.id) + ".f32");
+            outFile.deleteFile();
+            if (! outFile.replaceWithData(item.samples.data(),
+                                           item.samples.size() * sizeof(float)))
+                wroteAll = false;
+        }
+        const bool wroteZ5 = renderZ5MediumWav(outDir.getChildFile("z5-medium.wav"));
+        check("RenderHash wrote raw baseline samples and z5-medium.wav", wroteAll && wroteZ5);
+        folder.deleteRecursively();
+        return;
+    }
+
+    if (compareSamplesDirEnv != nullptr) {
+        constexpr float kToleranceLinear = 1.0e-6f; // -120 dBFS
+        const juce::File baseDir(compareSamplesDirEnv);
+        float worstLinear = 0.0f;
+        std::string worstCase;
+        int compared = 0;
+        int exceeded = 0;
+
+        for (const auto& item : cases) {
+            if (item.samples.empty())
+                continue;
+            const auto refFile = baseDir.getChildFile(juce::String(item.id) + ".f32");
+            juce::MemoryBlock refData;
+            if (! refFile.loadFileAsData(refData)
+                || refData.getSize() != item.samples.size() * sizeof(float)) {
+                ++exceeded;
+                continue;
+            }
+            const auto* refFloats = static_cast<const float*>(refData.getData());
+            for (std::size_t s = 0; s < item.samples.size(); ++s) {
+                const float diff = std::abs(item.samples[s] - refFloats[s]);
+                if (diff > worstLinear) {
+                    worstLinear = diff;
+                    worstCase = item.id;
+                }
+                if (diff >= kToleranceLinear) {
+                    ++exceeded;
+                    break;
+                }
+            }
+            ++compared;
+        }
+
+        const auto z5NowWav = folder.getChildFile("z5-medium-now.wav");
+        juce::AudioBuffer<float> z5RefBuf, z5NowBuf;
+        const bool z5Rendered = renderZ5MediumWav(z5NowWav)
+                                && readWavFloats(baseDir.getChildFile("z5-medium.wav"), z5RefBuf)
+                                && readWavFloats(z5NowWav, z5NowBuf)
+                                && z5RefBuf.getNumChannels() == z5NowBuf.getNumChannels()
+                                && z5RefBuf.getNumSamples() == z5NowBuf.getNumSamples();
+        float z5Worst = 0.0f;
+        if (z5Rendered) {
+            for (int c = 0; c < z5RefBuf.getNumChannels(); ++c) {
+                const float* a = z5RefBuf.getReadPointer(c);
+                const float* b = z5NowBuf.getReadPointer(c);
+                for (int s = 0; s < z5RefBuf.getNumSamples(); ++s)
+                    z5Worst = std::max(z5Worst, std::abs(a[s] - b[s]));
+            }
+        }
+        const float combinedWorst = std::max(worstLinear, z5Worst);
+        const double worstDb = combinedWorst > 0.0f ? 20.0 * std::log10(combinedWorst) : -200.0;
+        std::cout << "RenderHash null-diff: compared=" << compared
+                  << " exceeded=" << exceeded
+                  << " worstDb=" << worstDb << " (" << worstCase << ")"
+                  << " z5Worst=" << z5Worst << "\n";
+        std::cout.flush();
+        check("RenderHash raw samples and z5-medium stay below -120 dBFS residual",
+              compared > 0 && exceeded == 0 && z5Rendered && z5Worst < kToleranceLinear);
+        folder.deleteRecursively();
+        return;
+    }
 
     if (goldenWriteMode()) {
         for (const auto& item : cases)
