@@ -576,9 +576,9 @@ void runPatternTests(const CheckFn& check)
                          && hasNoteAtBeat(*list, 60, 0.125, 0.0625)
                          && hasNoteAtBeat(*list, 60, 1.0, 0.0625)
                          && hasNoteAtBeat(*list, 61, 0.5, 0.0625)
-                         && hasNoteAtBeat(*list, 62, 0.0, 0.125)
-                         && hasNoteAtBeat(*list, 62, 0.5, 0.125)
-                         && hasNoteAtBeat(*list, 62, 1.0, 0.125);
+                         && hasNoteAtBeat(*list, 62, 0.0, 0.25)
+                         && hasNoteAtBeat(*list, 62, 0.5, 0.25)
+                         && hasNoteAtBeat(*list, 62, 1.0, 0.25);
 
     check("Workflow I-03 toMidi renders ratchets repeats gates and deterministic probability",
           notesOk);

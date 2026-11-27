@@ -1,6 +1,48 @@
 #include "engine/PatternRegion.h"
 
+#include <cmath>
+#include <cstdint>
+
 namespace kantus {
+
+namespace {
+
+const juce::Identifier kRowIndexProp("index");
+const juce::Identifier kRowLengthProp("length");
+const juce::Identifier kRowRateProp("rate");
+const juce::Identifier kStepIndexProp("step");
+const juce::Identifier kStepVelocityProp("velocity");
+const juce::Identifier kStepGateProp("gate");
+const juce::Identifier kStepProbabilityProp("probability");
+const juce::Identifier kStepRatchetProp("ratchet");
+const juce::Identifier kStepRepeatProp("repeat");
+
+constexpr double kMinGate = 0.05;
+constexpr double kMaxGate = 2.0;
+constexpr int kMinRatchet = 1;
+constexpr int kMaxRatchet = 8;
+constexpr int kMaxRepeat = 8;
+constexpr double kMinNoteBeats = 1.0 / 64.0;
+constexpr double kBeatEpsilon = 1.0e-9;
+
+/** Deterministic per-step probability gate: the same row and step always decide alike. */
+bool stepPlays(int row, int step, int probability)
+{
+    if (probability <= 0)
+        return false;
+    if (probability >= 100)
+        return true;
+
+    std::uint32_t hash = static_cast<std::uint32_t>(row) * 2654435761u
+                         ^ static_cast<std::uint32_t>(step) * 2246822519u;
+    hash ^= hash >> 13;
+    hash *= 2654435761u;
+    hash ^= hash >> 16;
+
+    return (hash % 100u) < static_cast<std::uint32_t>(probability);
+}
+
+} // namespace
 
 const juce::Identifier& PatternRegion::tagProperty()
 {
@@ -33,8 +75,16 @@ bool PatternRegion::isValidRate(const juce::String& rate)
 
 double PatternRegion::stepBeatsForRate(const juce::String& rate)
 {
-    juce::ignoreUnused(rate);
-    return 0.25;
+    if (rate == "1/4")
+        return 1.0;
+    if (rate == "1/8")
+        return 0.5;
+    if (rate == "1/16")
+        return 0.25;
+    if (rate == "1/32")
+        return 0.125;
+
+    return 0.0;
 }
 
 int PatternRegion::defaultNoteForRow(int row)
@@ -45,42 +95,144 @@ int PatternRegion::defaultNoteForRow(int row)
 PatternRegion::Pattern PatternRegion::defaultPattern()
 {
     Pattern pattern;
+
+    for (auto& row : pattern.rows) {
+        row.length = 16;
+        row.rate = "1/16";
+    }
+
     return pattern;
 }
 
 PatternRegion::Pattern PatternRegion::normalised(const Pattern& pattern)
 {
-    return pattern;
+    Pattern result = pattern;
+
+    for (int r = 0; r < kRowCount; ++r) {
+        auto& row = result.rows[static_cast<std::size_t>(r)];
+        row.length = juce::jlimit(1, kStepCount, row.length);
+
+        if (! isValidRate(row.rate))
+            row.rate = "1/16";
+
+        for (auto& step : row.steps) {
+            step.velocity = juce::jlimit(kMinVelocity, kMaxVelocity, step.velocity);
+            step.gate = static_cast<float>(juce::jlimit(kMinGate, kMaxGate,
+                                                        static_cast<double>(step.gate)));
+            step.probability = juce::jlimit(0, 100, step.probability);
+            step.ratchet = juce::jlimit(kMinRatchet, kMaxRatchet, step.ratchet);
+            step.repeat = juce::jlimit(0, kMaxRepeat, step.repeat);
+        }
+    }
+
+    return result;
 }
 
 juce::ValueTree PatternRegion::toValueTree(const Pattern& pattern)
 {
-    juce::ignoreUnused(pattern);
-    return {};
+    const auto clean = normalised(pattern);
+    juce::ValueTree tree(nodeType());
+    tree.setProperty("rowCount", kRowCount, nullptr);
+    tree.setProperty("stepCount", kStepCount, nullptr);
+
+    for (int r = 0; r < kRowCount; ++r) {
+        const auto& row = clean.rows[static_cast<std::size_t>(r)];
+        juce::ValueTree rowTree(rowType());
+        rowTree.setProperty(kRowIndexProp, r, nullptr);
+        rowTree.setProperty(kRowLengthProp, row.length, nullptr);
+        rowTree.setProperty(kRowRateProp, row.rate, nullptr);
+
+        for (int s = 0; s < kStepCount; ++s) {
+            const auto& step = row.steps[static_cast<std::size_t>(s)];
+
+            if (! step.enabled)
+                continue;
+
+            juce::ValueTree stepTree(stepType());
+            stepTree.setProperty(kStepIndexProp, s, nullptr);
+            stepTree.setProperty(kStepVelocityProp, step.velocity, nullptr);
+            stepTree.setProperty(kStepGateProp, static_cast<double>(step.gate), nullptr);
+            stepTree.setProperty(kStepProbabilityProp, step.probability, nullptr);
+            stepTree.setProperty(kStepRatchetProp, step.ratchet, nullptr);
+            stepTree.setProperty(kStepRepeatProp, step.repeat, nullptr);
+            rowTree.appendChild(stepTree, nullptr);
+        }
+
+        tree.appendChild(rowTree, nullptr);
+    }
+
+    return tree;
 }
 
 PatternRegion::Pattern PatternRegion::fromValueTree(const juce::ValueTree& tree)
 {
-    juce::ignoreUnused(tree);
-    return defaultPattern();
+    Pattern pattern = defaultPattern();
+
+    if (! tree.hasType(nodeType()))
+        return pattern;
+
+    for (const auto& rowTree : tree) {
+        if (! rowTree.hasType(rowType()))
+            continue;
+
+        const int index = juce::jlimit(0, kRowCount - 1,
+                                       static_cast<int>(rowTree.getProperty(kRowIndexProp, 0)));
+        auto& row = pattern.rows[static_cast<std::size_t>(index)];
+        row.length = juce::jlimit(1, kStepCount,
+                                  static_cast<int>(rowTree.getProperty(kRowLengthProp, row.length)));
+        const auto rate = rowTree.getProperty(kRowRateProp, row.rate).toString();
+        row.rate = isValidRate(rate) ? rate : juce::String("1/16");
+
+        for (const auto& stepTree : rowTree) {
+            if (! stepTree.hasType(stepType()))
+                continue;
+
+            const int stepIndex = juce::jlimit(0, kStepCount - 1,
+                                               static_cast<int>(stepTree.getProperty(kStepIndexProp, 0)));
+            auto& step = row.steps[static_cast<std::size_t>(stepIndex)];
+            step.enabled = true;
+            step.velocity = static_cast<int>(stepTree.getProperty(kStepVelocityProp, step.velocity));
+            step.gate = static_cast<float>(static_cast<double>(
+                stepTree.getProperty(kStepGateProp, static_cast<double>(step.gate))));
+            step.probability = static_cast<int>(stepTree.getProperty(kStepProbabilityProp,
+                                                                      step.probability));
+            step.ratchet = static_cast<int>(stepTree.getProperty(kStepRatchetProp, step.ratchet));
+            step.repeat = static_cast<int>(stepTree.getProperty(kStepRepeatProp, step.repeat));
+        }
+    }
+
+    return normalised(pattern);
 }
 
 bool PatternRegion::isPatternClip(const te::Clip& clip)
 {
-    juce::ignoreUnused(clip);
-    return false;
+    return static_cast<bool>(clip.state.getProperty(tagProperty(), false));
 }
 
 std::optional<PatternRegion::Pattern> PatternRegion::patternOf(const te::Clip& clip)
 {
-    juce::ignoreUnused(clip);
-    return std::nullopt;
+    if (! isPatternClip(clip))
+        return std::nullopt;
+
+    const auto tree = clip.state.getChildWithName(nodeType());
+
+    if (! tree.isValid())
+        return std::nullopt;
+
+    return fromValueTree(tree);
 }
 
 bool PatternRegion::store(te::MidiClip& clip, const Pattern& pattern, juce::UndoManager* undoManager)
 {
-    juce::ignoreUnused(clip, pattern, undoManager);
-    return false;
+    auto& state = clip.state;
+
+    for (int i = state.getNumChildren(); --i >= 0;)
+        if (state.getChild(i).hasType(nodeType()))
+            state.removeChild(i, undoManager);
+
+    state.setProperty(tagProperty(), true, undoManager);
+    state.appendChild(toValueTree(pattern), undoManager);
+    return true;
 }
 
 te::MidiClip* PatternRegion::createClip(te::Edit& edit, te::AudioTrack& track,
@@ -88,20 +240,100 @@ te::MidiClip* PatternRegion::createClip(te::Edit& edit, te::AudioTrack& track,
                                         const juce::String& name, const Pattern& pattern,
                                         juce::String* error)
 {
-    juce::ignoreUnused(edit, track, startBeat, lengthBeats, name, pattern);
+    if (! std::isfinite(startBeat) || startBeat < 0.0 || ! std::isfinite(lengthBeats)
+        || lengthBeats <= 0.05) {
+        if (error != nullptr)
+            *error = "The pattern needs a start beat of zero or more and a positive length.";
 
-    if (error != nullptr)
-        *error = "Pattern regions are not implemented yet.";
+        return nullptr;
+    }
 
-    return nullptr;
+    auto& undoManager = edit.getUndoManager();
+    const auto startTime = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat));
+    const auto endTime = edit.tempoSequence.toTime(
+        te::BeatPosition::fromBeats(startBeat + lengthBeats));
+
+    auto clip = track.insertMIDIClip(name.isNotEmpty() ? name : juce::String("Pattern"),
+                                     { startTime, endTime }, nullptr);
+
+    if (clip == nullptr) {
+        if (error != nullptr)
+            *error = "The engine could not create the pattern clip.";
+
+        return nullptr;
+    }
+
+    const auto clean = normalised(pattern);
+    store(*clip, clean, &undoManager);
+    renderToMidi(clip->getSequence(), clean, lengthBeats, {}, &undoManager);
+    return clip.get();
 }
 
 int PatternRegion::renderToMidi(te::MidiList& list, const Pattern& pattern,
                                 double clipLengthBeats, const RenderOptions& options,
                                 juce::UndoManager* undoManager)
 {
-    juce::ignoreUnused(list, pattern, clipLengthBeats, options, undoManager);
-    return 0;
+    if (options.clearExisting)
+        list.removeAllNotes(undoManager);
+
+    if (! std::isfinite(clipLengthBeats) || clipLengthBeats <= 0.0)
+        return 0;
+
+    const auto clean = normalised(pattern);
+    int created = 0;
+
+    for (int r = 0; r < kRowCount; ++r) {
+        const auto& row = clean.rows[static_cast<std::size_t>(r)];
+        const double stepBeats = stepBeatsForRate(row.rate);
+        const double cycleBeats = stepBeats * static_cast<double>(row.length);
+
+        if (stepBeats <= 0.0 || cycleBeats <= 0.0)
+            continue;
+
+        const int note = juce::jlimit(0, 127, defaultNoteForRow(r) + options.transpose);
+
+        for (double cycleStart = 0.0; cycleStart < clipLengthBeats - kBeatEpsilon;
+             cycleStart += cycleBeats) {
+            for (int s = 0; s < row.length; ++s) {
+                const auto& step = row.steps[static_cast<std::size_t>(s)];
+
+                if (! step.enabled || ! stepPlays(r, s, step.probability))
+                    continue;
+
+                const double stepStart = cycleStart + static_cast<double>(s) * stepBeats;
+                const int hits = juce::jlimit(kMinRatchet, kMaxRatchet, step.ratchet);
+                const double subBeats = stepBeats / static_cast<double>(hits);
+                const double subLength = juce::jmax(kMinNoteBeats,
+                                                    subBeats * static_cast<double>(step.gate));
+
+                for (int repeat = 0; repeat <= juce::jlimit(0, kMaxRepeat, step.repeat); ++repeat) {
+                    const double repeatStart = stepStart + static_cast<double>(repeat) * stepBeats;
+
+                    for (int hit = 0; hit < hits; ++hit) {
+                        const double start = repeatStart + static_cast<double>(hit) * subBeats;
+
+                        if (start >= clipLengthBeats - kBeatEpsilon)
+                            break;
+
+                        const double length = juce::jmin(subLength,
+                                                         clipLengthBeats - start);
+
+                        if (length < kMinNoteBeats * 0.5)
+                            continue;
+
+                        if (list.addNote(note,
+                                         te::BeatPosition::fromBeats(start),
+                                         te::BeatDuration::fromBeats(length),
+                                         juce::jlimit(kMinVelocity, kMaxVelocity, step.velocity),
+                                         0, undoManager) != nullptr)
+                            ++created;
+                    }
+                }
+            }
+        }
+    }
+
+    return created;
 }
 
 } // namespace kantus

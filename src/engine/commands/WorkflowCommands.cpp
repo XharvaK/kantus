@@ -3,6 +3,7 @@
 #include "engine/PatternRegion.h"
 #include "engine/ProjectTemplates.h"
 #include "engine/TrackStacks.h"
+#include "engine/UndoScope.h"
 #include "engine/commands/CommandSchemaHelpers.h"
 
 #include <tracktion_engine/tracktion_engine.h>
@@ -208,26 +209,234 @@ CommandResult handleTrackStackFlatten(CommandService& service, const juce::var& 
 
 CommandResult handlePatternCreate(CommandService& service, const juce::var& args)
 {
-    juce::ignoreUnused(service, args);
-    return rejectedResult("rejected.not_implemented", "Pattern regions are not implemented yet.");
+    auto& session = service.getSession();
+    auto& edit = session.getEdit();
+
+    const auto trackId = argValue(args, "trackId").toString().trim();
+    auto* track = dynamic_cast<te::AudioTrack*>(TrackStacks::findAnyTrackById(edit, trackId));
+
+    if (track == nullptr)
+        return rejectedResult("rejected.not_found", "No audio track with id " + trackId);
+
+    const double startBeat = hasArg(args, "startBeat")
+                                 ? static_cast<double>(argValue(args, "startBeat"))
+                                 : 0.0;
+    const double lengthBeats = hasArg(args, "lengthBeats")
+                                   ? static_cast<double>(argValue(args, "lengthBeats"))
+                                   : 4.0;
+    const auto name = argValue(args, "name").toString().trim();
+
+    undo::beginTransaction(edit, "Create Pattern Region");
+
+    juce::String error;
+    auto* clip = PatternRegion::createClip(edit, *track, startBeat, lengthBeats,
+                                           name.isNotEmpty() ? name : juce::String("Pattern 1"),
+                                           PatternRegion::defaultPattern(), &error);
+
+    if (clip == nullptr)
+        return rejectedResult("rejected.pattern_create",
+                              error.isNotEmpty() ? error : juce::String("The pattern could not be created."));
+
+    auto entry = appliedEntry("kantus.pattern.create");
+    setProp(entry, "clipId", clip->itemID.toString());
+
+    auto readback = makeObject();
+    setProp(readback, "clipId", clip->itemID.toString());
+    setProp(readback, "trackId", track->itemID.toString());
+    setProp(readback, "rowCount", PatternRegion::kRowCount);
+    setProp(readback, "stepCount", PatternRegion::kStepCount);
+    setProp(readback, "startBeat", clip->getStartBeat().inBeats());
+    setProp(readback, "lengthBeats", clip->getLengthInBeats().inBeats());
+    setProp(readback, "noteCount", clip->getSequence().getNumNotes());
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(entry);
+    result.readback = readback;
+    return result;
 }
 
 CommandResult handlePatternSetStep(CommandService& service, const juce::var& args)
 {
-    juce::ignoreUnused(service, args);
-    return rejectedResult("rejected.not_implemented", "Pattern regions are not implemented yet.");
+    auto& edit = service.getSession().getEdit();
+    const auto clipId = argValue(args, "clipId").toString().trim();
+    auto* clip = dynamic_cast<te::MidiClip*>(te::findClipForID(edit, te::EditItemID::fromString(clipId)));
+
+    if (clip == nullptr || ! PatternRegion::isPatternClip(*clip))
+        return rejectedResult("rejected.not_found", "No pattern region with id " + clipId);
+
+    const int row = static_cast<int>(argValue(args, "row"));
+    const int step = static_cast<int>(argValue(args, "step"));
+
+    if (row < 0 || row >= PatternRegion::kRowCount
+        || step < 0 || step >= PatternRegion::kStepCount)
+        return badArgsResult("row or step is outside the pattern", "row");
+
+    auto pattern = PatternRegion::patternOf(*clip).value_or(PatternRegion::defaultPattern());
+    auto& data = pattern.rows[static_cast<std::size_t>(row)]
+                     .steps[static_cast<std::size_t>(step)];
+
+    const bool hasValue = hasArg(args, "velocity") || hasArg(args, "gate")
+                          || hasArg(args, "probability") || hasArg(args, "ratchet")
+                          || hasArg(args, "repeat");
+
+    data.enabled = hasArg(args, "enabled") ? static_cast<bool>(argValue(args, "enabled"))
+                                           : (hasValue ? true : data.enabled);
+
+    if (hasArg(args, "velocity"))
+        data.velocity = static_cast<int>(argValue(args, "velocity"));
+    if (hasArg(args, "gate"))
+        data.gate = static_cast<float>(static_cast<double>(argValue(args, "gate")));
+    if (hasArg(args, "probability"))
+        data.probability = static_cast<int>(argValue(args, "probability"));
+    if (hasArg(args, "ratchet"))
+        data.ratchet = static_cast<int>(argValue(args, "ratchet"));
+    if (hasArg(args, "repeat"))
+        data.repeat = static_cast<int>(argValue(args, "repeat"));
+
+    undo::beginTransaction(edit, "Set Pattern Step");
+    auto& undoManager = edit.getUndoManager();
+    pattern = PatternRegion::normalised(pattern);
+    PatternRegion::store(*clip, pattern, &undoManager);
+    PatternRegion::renderToMidi(clip->getSequence(), pattern,
+                                clip->getLengthInBeats().inBeats(), {}, &undoManager);
+
+    const auto& stored = pattern.rows[static_cast<std::size_t>(row)]
+                             .steps[static_cast<std::size_t>(step)];
+
+    auto entry = appliedEntry("kantus.pattern.setStep");
+    setProp(entry, "clipId", clipId);
+    setProp(entry, "row", row);
+    setProp(entry, "step", step);
+
+    auto readback = makeObject();
+    setProp(readback, "clipId", clipId);
+    setProp(readback, "row", row);
+    setProp(readback, "step", step);
+    setProp(readback, "enabled", stored.enabled);
+    setProp(readback, "velocity", stored.velocity);
+    setProp(readback, "gate", static_cast<double>(stored.gate));
+    setProp(readback, "probability", stored.probability);
+    setProp(readback, "ratchet", stored.ratchet);
+    setProp(readback, "repeat", stored.repeat);
+    setProp(readback, "noteCount", clip->getSequence().getNumNotes());
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(entry);
+    result.readback = readback;
+    return result;
 }
 
 CommandResult handlePatternSetRow(CommandService& service, const juce::var& args)
 {
-    juce::ignoreUnused(service, args);
-    return rejectedResult("rejected.not_implemented", "Pattern regions are not implemented yet.");
+    auto& edit = service.getSession().getEdit();
+    const auto clipId = argValue(args, "clipId").toString().trim();
+    auto* clip = dynamic_cast<te::MidiClip*>(te::findClipForID(edit, te::EditItemID::fromString(clipId)));
+
+    if (clip == nullptr || ! PatternRegion::isPatternClip(*clip))
+        return rejectedResult("rejected.not_found", "No pattern region with id " + clipId);
+
+    const int row = static_cast<int>(argValue(args, "row"));
+
+    if (row < 0 || row >= PatternRegion::kRowCount)
+        return badArgsResult("row is outside the pattern", "row");
+
+    auto pattern = PatternRegion::patternOf(*clip).value_or(PatternRegion::defaultPattern());
+    auto& data = pattern.rows[static_cast<std::size_t>(row)];
+
+    if (hasArg(args, "length"))
+        data.length = static_cast<int>(argValue(args, "length"));
+    if (hasArg(args, "rate"))
+        data.rate = argValue(args, "rate").toString().trim();
+
+    if (! hasArg(args, "length") && ! hasArg(args, "rate"))
+        return badArgsResult("length or rate is required", "length");
+
+    undo::beginTransaction(edit, "Set Pattern Row");
+    auto& undoManager = edit.getUndoManager();
+    pattern = PatternRegion::normalised(pattern);
+    PatternRegion::store(*clip, pattern, &undoManager);
+    PatternRegion::renderToMidi(clip->getSequence(), pattern,
+                                clip->getLengthInBeats().inBeats(), {}, &undoManager);
+
+    auto entry = appliedEntry("kantus.pattern.setRow");
+    setProp(entry, "clipId", clipId);
+    setProp(entry, "row", row);
+
+    auto readback = makeObject();
+    setProp(readback, "clipId", clipId);
+    setProp(readback, "row", row);
+    setProp(readback, "length", data.length);
+    setProp(readback, "rate", data.rate);
+    setProp(readback, "noteCount", clip->getSequence().getNumNotes());
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(entry);
+    result.readback = readback;
+    return result;
 }
 
 CommandResult handlePatternToMidi(CommandService& service, const juce::var& args)
 {
-    juce::ignoreUnused(service, args);
-    return rejectedResult("rejected.not_implemented", "Pattern regions are not implemented yet.");
+    auto& edit = service.getSession().getEdit();
+    const auto clipId = argValue(args, "clipId").toString().trim();
+    auto* patternClip = dynamic_cast<te::MidiClip*>(
+        te::findClipForID(edit, te::EditItemID::fromString(clipId)));
+
+    if (patternClip == nullptr || ! PatternRegion::isPatternClip(*patternClip))
+        return rejectedResult("rejected.not_found", "No pattern region with id " + clipId);
+
+    const auto pattern = PatternRegion::patternOf(*patternClip);
+
+    if (! pattern.has_value())
+        return rejectedResult("rejected.no_op", "The pattern region holds no pattern data.");
+
+    auto* track = dynamic_cast<te::AudioTrack*>(patternClip->getTrack());
+
+    if (track == nullptr)
+        return rejectedResult("rejected.no_op", "The pattern region has no audio track.");
+
+    const double lengthBeats = patternClip->getLengthInBeats().inBeats();
+    const double startBeat = patternClip->getStartBeat().inBeats();
+    const auto name = hasArg(args, "name") && argValue(args, "name").toString().trim().isNotEmpty()
+                          ? argValue(args, "name").toString().trim()
+                          : patternClip->getName() + " MIDI";
+
+    undo::beginTransaction(edit, "Convert Pattern to MIDI Region");
+    auto& undoManager = edit.getUndoManager();
+
+    const auto startTime = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat));
+    const auto endTime = edit.tempoSequence.toTime(
+        te::BeatPosition::fromBeats(startBeat + lengthBeats));
+
+    auto midiClip = track->insertMIDIClip(name, { startTime, endTime }, nullptr);
+
+    if (midiClip == nullptr)
+        return rejectedResult("rejected.no_op", "The engine could not create the MIDI region.");
+
+    const int noteCount = PatternRegion::renderToMidi(midiClip->getSequence(), *pattern,
+                                                      lengthBeats, {}, &undoManager);
+    const auto midiClipId = midiClip->itemID.toString();
+    patternClip->removeFromParent();
+
+    auto entry = appliedEntry("kantus.pattern.toMidi");
+    setProp(entry, "clipId", midiClipId);
+    setProp(entry, "replacedClipId", clipId);
+
+    auto readback = makeObject();
+    setProp(readback, "clipId", midiClipId);
+    setProp(readback, "trackId", track->itemID.toString());
+    setProp(readback, "name", name);
+    setProp(readback, "noteCount", noteCount);
+    setProp(readback, "replacedClipId", clipId);
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(entry);
+    result.readback = readback;
+    return result;
 }
 
 } // namespace
