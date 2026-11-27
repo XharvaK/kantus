@@ -1035,6 +1035,106 @@ void testTempoFollowsEdit(te::Engine& engine, const CheckFn& check)
               && std::abs(period150 - expectedPeriod150) <= expectedPeriod150 / 50);
 }
 
+//==============================================================================
+// 2F-04: a 50 ms strum spans 256-sample blocks with monotonic timestamps.
+std::vector<int> chordStrumTimesInSamples(te::Edit& edit)
+{
+    auto plugin = createPlugin(edit, KantusChordTriggerPlugin::xmlTypeName);
+    auto* chords = dynamic_cast<KantusChordTriggerPlugin*>(plugin.get());
+
+    if (chords == nullptr)
+        return {};
+
+    chords->baseClassInitialise({ te::TimePosition::fromSeconds(0.0), kSampleRate, 256 });
+    setParameter(*chords, "voicing", 3.0f);           // Maj7, four notes
+    setParameter(*chords, "rootKey", 0.0f);
+    setParameter(*chords, "smartDiatonic", 0.0f);
+    setParameter(*chords, "spread", 0.0f);
+    setParameter(*chords, "strumMs", 50.0f);
+    chords->reset();
+
+    std::vector<int> times;
+    juce::AudioBuffer<float> audio(2, 256);
+    constexpr int kBlocks = 12;
+
+    for (int block = 0; block < kBlocks; ++block) {
+        audio.clear();
+        te::MidiMessageArray midi;
+
+        if (block == 0)
+            midi.addMidiMessage(juce::MidiMessage::noteOn(1, kMiddleC, static_cast<juce::uint8>(100)), 0.0, {});
+
+        const te::TimeRange range(te::TimePosition::fromSeconds(0.0),
+                                  te::TimePosition::fromSeconds(256.0 / kSampleRate));
+        te::PluginRenderContext context(&audio, 0, 256, &midi, 0.0, range, true, false, false, false);
+        chords->applyToBuffer(context);
+
+        for (const auto& message : midi)
+            if (message.isNoteOn(false))
+                times.push_back(block * 256
+                                + juce::roundToInt(message.getTimeStamp() * kSampleRate));
+    }
+
+    chords->baseClassDeinitialise();
+    return times;
+}
+
+void testChordTriggerStrumSpansBlocks(te::Edit& edit, const CheckFn& check)
+{
+    const auto times = chordStrumTimesInSamples(edit);
+    const std::vector<int> expected { 0, 800, 1600, 2400 };  // 50 ms at 48 kHz
+
+    bool matches = times.size() == expected.size();
+    bool monotonic = true;
+
+    for (std::size_t i = 0; matches && i < times.size(); ++i)
+        matches = std::abs(times[i] - expected[i]) <= 2;
+
+    for (std::size_t i = 1; i < times.size(); ++i)
+        monotonic = monotonic && times[i] > times[i - 1];
+
+    check("StudioDsp_ChordTriggerStrumSpansBlocks", matches && monotonic);
+
+    // The cross-block queue must not allocate on the audio thread.
+    auto plugin = createPlugin(edit, KantusChordTriggerPlugin::xmlTypeName);
+    auto* chords = dynamic_cast<KantusChordTriggerPlugin*>(plugin.get());
+    std::uint64_t allocations = 1;
+
+    if (chords != nullptr) {
+        chords->baseClassInitialise({ te::TimePosition::fromSeconds(0.0), kSampleRate, 256 });
+        setParameter(*chords, "voicing", 3.0f);
+        setParameter(*chords, "strumMs", 50.0f);
+        chords->reset();
+        juce::AudioBuffer<float> audio(2, 256);
+
+        auto renderBlock = [&] {
+            audio.clear();
+            te::MidiMessageArray midi;
+            const te::TimeRange range(te::TimePosition::fromSeconds(0.0),
+                                      te::TimePosition::fromSeconds(256.0 / kSampleRate));
+            te::PluginRenderContext context(&audio, 0, 256, &midi, 0.0, range, true, false, false, false);
+            chords->applyToBuffer(context);
+        };
+
+        // Warm every lazy path and the MIDI array capacity first.
+        for (int block = 0; block < 4; ++block)
+            renderBlock();
+
+        {
+            ScopedAllocationCounter counter;
+
+            for (int block = 0; block < 32; ++block)
+                renderBlock();
+
+            allocations = counter.getCount();
+        }
+
+        chords->baseClassDeinitialise();
+    }
+
+    check("StudioDsp_ChordTriggerStrumAllocatesNothing", allocations == 0);
+}
+
 void testEffectAllocatesNothing(te::Edit& edit, const char* xmlTypeName, const juce::String& label,
                                 const CheckFn& check)
 {
@@ -1248,6 +1348,9 @@ void runStudioDspSelfTests(AudioSession& session, const CheckFn& check)
     testArpeggiator(edit, check);
     testChordTrigger(edit, check);
     testMidiTransposer(edit, check);
+
+    // 2F-04: chord strum crosses block boundaries.
+    testChordTriggerStrumSpansBlocks(edit, check);
 
     // 2F-01: tempo sync follows the edit tempo.
     testTempoFollowsEdit(session.getEngine(), check);
