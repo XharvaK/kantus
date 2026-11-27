@@ -596,6 +596,7 @@ struct Note
     bool presetPitch = false;         // walking notes come with their pitch and length
     bool approach = false;
     bool passing = false;
+    bool push = false;                // R20 I3: a section push, pitched on the next root
     bool legato = false;
     bool slid = false;
     int slideSemitones = 1;           // signed: previous pitch minus target pitch
@@ -709,7 +710,21 @@ void planBars (Plan& p)
 
         bp.tier = tier;
         bp.turn = (b % 4 == 3) || p.ctx.isTransitionBar (contextBar);
-        bp.fillBar = bp.turn && r.fills > 0.15
+
+        // R20 I5: when another player owns the bar, the bass simplifies one tier and leaves its
+        // own fill out. A bass-owned bar keeps the full tier. Empty decisions change nothing.
+        FillOwner owner = FillOwner::none;
+        const auto& owners = p.ctx.decisions.fillOwner;
+
+        if (contextBar >= 0 && contextBar < static_cast<int> (owners.size()))
+            owner = owners[static_cast<std::size_t> (contextBar)];
+
+        const bool anotherPlayerOwns = owner != FillOwner::none && owner != FillOwner::bass;
+
+        if (anotherPlayerOwns)
+            tier = juce::jmax (0, tier - 1);
+
+        bp.fillBar = ! anotherPlayerOwns && bp.turn && r.fills > 0.15
                      && drawUnit (p.seed, "fill", absBar, 0, "fill") < 0.35 + 0.65 * r.fills;
 
         if (style.walking)
@@ -1031,6 +1046,68 @@ void addPickupHits (Plan& p)
     }
 }
 
+/** R20 I2: a fill preceded by a jump of at least this much section energy leaves its first half
+    empty, so the drummer's fill has room. UNVERIFIED: report 20 names the behaviour, not a value. */
+constexpr double kFillEnergyJumpForRest = 0.30;
+
+/** Empties every grid cell in [from, to) region beats. */
+void clearGridRange (Plan& p, double from, double to)
+{
+    const int first = juce::jmax (0, static_cast<int> (std::ceil (from * kStepsPerBeat - 1.0e-9)));
+    const int last = juce::jmin (p.totalSteps,
+                                 static_cast<int> (std::ceil (to * kStepsPerBeat - 1.0e-9)));
+
+    for (int g = first; g < last; ++g)
+        p.grid[static_cast<std::size_t> (g)] = GridCell();
+}
+
+/** R20 I2: a short ascending run that lands on the fill's end. The last note is an approach, so
+    the pitch pass resolves it into whatever chord the landing sits on. */
+void writeLeadRun (Plan& p, double from, double landing)
+{
+    clearGridRange (p, from, landing);
+
+    const int landingStep = static_cast<int> (std::llround (landing * kStepsPerBeat));
+    const int firstStep = juce::jmax (0, static_cast<int> (std::ceil (from * kStepsPerBeat - 1.0e-9)));
+    const int lastStep = juce::jmin (p.totalSteps - 1, landingStep - 1);
+
+    if (lastStep < firstStep)
+        return;
+
+    const int count = lastStep - firstStep + 1;
+
+    for (int i = 0; i < count; ++i)
+    {
+        GridCell cell;
+        cell.role = i == count - 1 ? 'A' : (i == 0 && count > 2 ? '5' : 'S');
+        p.grid[static_cast<std::size_t> (firstStep + i)] = cell;
+    }
+}
+
+/** R20 I2: read the drummer's fill spans. The bass rests the first half of a fill after a large
+    energy jump, and elsewhere plays a lead run into the landing. Empty spans change nothing. */
+void applyDrumFillSpans (Plan& p)
+{
+    for (const auto& span : p.ctx.decisions.fillSpans)
+    {
+        const double start = juce::jmax (0.0, span.startBeat);
+        const double landing = juce::jmin (p.regionLength, span.endBeat);
+
+        if (landing - start < 0.25)
+            continue;
+
+        const double jump = p.ctx.energyAt (landing + 0.01) - p.ctx.energyAt (start - 0.01);
+        const bool largeJump = jump >= kFillEnergyJumpForRest;
+        const double half = start + (landing - start) * 0.5;
+
+        if (largeJump)
+            clearGridRange (p, start, half);
+
+        const double runStart = juce::jmax (landing - 1.0, largeJump ? half : start);
+        writeLeadRun (p, juce::jmin (runStart, landing - 0.25), landing);
+    }
+}
+
 void buildGrid (Plan& p)
 {
     p.grid.assign (static_cast<std::size_t> (p.totalSteps + p.stepsPerBar + 16), GridCell());
@@ -1046,6 +1123,7 @@ void buildGrid (Plan& p)
 
     addGhostExtras (p);
     addPickupHits (p);
+    applyDrumFillSpans (p);
 }
 
 /** Turns the grid into note starts. Written length runs to the next step that is not a sustain. */
@@ -1368,6 +1446,7 @@ void applyTargets (const Plan& p, std::vector<Note>& notes)
 
         const double change = plan.changeBeat;
         bool anyInWindow = false;
+        bool pushInWindow = false;
         Note* slot = nullptr;
         Note* changeNote = nullptr;
 
@@ -1375,6 +1454,16 @@ void applyTargets (const Plan& p, std::vector<Note>& notes)
         {
             if (n.deleted || n.fill || n.dead)
                 continue;
+
+            // R20 I3: a section push already anticipates the next root, so the approach plan
+            // leaves it alone and invents nothing over it.
+            if (n.push)
+            {
+                if (n.straight >= change - 1.0 - kEps && n.straight < change - kEps)
+                    pushInWindow = true;
+
+                continue;
+            }
 
             if (changeNote == nullptr && std::abs (n.straight - change) <= kEps)
                 changeNote = &n;
@@ -1390,6 +1479,9 @@ void applyTargets (const Plan& p, std::vector<Note>& notes)
 
         if (changeNote != nullptr)
             changeNote->pitch = plan.targetPitch;
+
+        if (pushInWindow && slot == nullptr)
+            continue;
 
         if (slot != nullptr)
         {
@@ -1710,6 +1802,58 @@ void resolvePitches (const Plan& p, std::vector<Note>& notes)
         n.pitch = intoRange (pitch, low, high);
         previous = n.pitch;
     }
+}
+
+/** R20 I3: on a decided section push the bass anticipates the section's own root on the last
+    eighth before it. Empty decisions add nothing. */
+void applySectionPushes (Plan& p, std::vector<Note>& notes)
+{
+    const auto& pushes = p.ctx.decisions.pushIntoSection;
+
+    if (pushes.empty() || p.ctx.sections.empty() || p.ctx.chords.empty() || p.anchors.empty())
+        return;
+
+    const int count = juce::jmin (static_cast<int> (pushes.size()),
+                                  static_cast<int> (p.ctx.sections.size()));
+
+    for (int i = 1; i < count; ++i)
+    {
+        if (! pushes[static_cast<std::size_t> (i)])
+            continue;
+
+        const double start = p.ctx.sections[static_cast<std::size_t> (i)].startBeat;
+
+        if (start <= 0.5 || start >= p.regionLength - 1.0e-6)
+            continue;
+
+        const double at = start - 0.5;
+        const int index = juce::jlimit (0, static_cast<int> (p.anchors.size()) - 1,
+                                        spanIndexAt (p.ctx.chords,
+                                                     juce::jmin (start, p.ctx.chords.back().endBeat - kEps)));
+
+        // The push replaces a plain note on its step but never a fill or a kick-locked note.
+        notes.erase (std::remove_if (notes.begin(), notes.end(),
+                                     [at] (const Note& n)
+                                     {
+                                         return ! n.fill && ! n.locked
+                                                && std::abs (n.straight - at) < 0.01;
+                                     }),
+                     notes.end());
+
+        Note n;
+        n.straight = at;
+        n.rawLength = 0.5;
+        n.role = 'R';
+        n.absBar = absBarOf (p, barOfBeat (p, at));
+        n.presetPitch = true;
+        n.pitch = p.anchors[static_cast<std::size_t> (index)];
+        n.push = true;
+        n.articulation = "push";
+        notes.push_back (n);
+    }
+
+    std::stable_sort (notes.begin(), notes.end(),
+                      [] (const Note& a, const Note& b) { return a.straight < b.straight; });
 }
 
 //==============================================================================
@@ -2142,7 +2286,7 @@ void applyMutations (const Plan& p, std::vector<Note>& notes)
         std::vector<Note*> candidates;
 
         for (auto& n : notes)
-            if (! n.deleted && ! n.fill && ! n.dead && ! isAnchor (n, barStart)
+            if (! n.deleted && ! n.fill && ! n.dead && ! n.push && ! isAnchor (n, barStart)
                 && n.straight >= barStart - kEps && n.straight < barEnd - kEps)
                 candidates.push_back (&n);
 
@@ -2209,7 +2353,7 @@ void applyMutations (const Plan& p, std::vector<Note>& notes)
                                               (nextAnchor->straight + holdBeats) - last->straight);
 
                 for (auto& n : notes)
-                    if (&n != last && ! n.deleted && ! n.fill
+                    if (&n != last && ! n.deleted && ! n.fill && ! n.push
                         && n.straight >= nextAnchor->straight - 0.01
                         && n.straight < nextAnchor->straight + holdBeats - 0.01)
                         n.deleted = true;
@@ -2368,8 +2512,51 @@ void assignVelocity (const Plan& p, std::vector<Note>& notes)
     }
 }
 
-void assignArticulations (std::vector<Note>& notes)
+/** R20 I4: the line tracks the drummer's measured bar velocity. Each bar's accepted notes are
+    shifted onto that level and clamped inside plus or minus 8, so the accents inside the bar
+    survive while the bar as a whole breathes with the drummer. Dead notes keep the style's own
+    ghost table. Empty values change nothing. */
+void applyDrumBarVelocity (const Plan& p, std::vector<Note>& notes)
 {
+    const auto& table = p.ctx.decisions.drumBarVelocity;
+
+    if (table.empty())
+        return;
+
+    for (int bar = 0; bar < p.numBars && bar < static_cast<int> (table.size()); ++bar)
+    {
+        const double rawTarget = table[static_cast<std::size_t> (bar)];
+
+        if (rawTarget <= 0.0)
+            continue;
+
+        const double target = juce::jlimit (1.0, 127.0, rawTarget);
+        std::vector<Note*> inBar;
+        double sum = 0.0;
+
+        for (auto& n : notes)
+            if (! n.dead && n.straight >= barStartOf (p, bar) - kEps
+                && n.straight < barStartOf (p, bar + 1) - kEps)
+            {
+                inBar.push_back (&n);
+                sum += static_cast<double> (n.velocity);
+            }
+
+        if (inBar.empty())
+            continue;
+
+        const double delta = target - sum / static_cast<double> (inBar.size());
+        const double low = juce::jmax (1.0, target - 8.0);
+        const double high = juce::jmin (127.0, target + 8.0);
+
+        for (auto* n : inBar)
+            n->velocity = juce::jlimit (1, 127,
+                                        static_cast<int> (std::lround (juce::jlimit (low, high,
+                                                                                     static_cast<double> (n->velocity) + delta))));
+    }
+}
+
+void assignArticulations (std::vector<Note>& notes){
     for (auto& n : notes)
     {
         if (n.dead)
@@ -3113,6 +3300,7 @@ std::vector<PlayerEvent> BassGenerator::generate (const BassRequest& requestIn, 
     std::stable_sort (notes.begin(), notes.end(), [] (const Note& a, const Note& b) { return a.straight < b.straight; });
 
     resolvePitches (p, notes);
+    applySectionPushes (p, notes);
 
     if (! p.style->walking)
         applyTargets (p, notes);
@@ -3120,6 +3308,7 @@ std::vector<PlayerEvent> BassGenerator::generate (const BassRequest& requestIn, 
     applyMutations (p, notes);
     assignTiming (p, notes);
     assignVelocity (p, notes);
+    applyDrumBarVelocity (p, notes);
     assignArticulations (notes);
     assignLengths (p, notes);
     assignLegato (p, notes);

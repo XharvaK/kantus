@@ -2573,8 +2573,8 @@ void testBandDecisions (const CheckFn& check)
         for (std::uint32_t seed = 1; seed <= 40; ++seed)
         {
             BandContext ctx = makeDecisionContext (false);
-            ctx.decisions.fillOwner = { FillOwner::none, FillOwner::keys,
-                                        FillOwner::bass, FillOwner::none };
+            ctx.decisions.fillOwner = { FillOwner::bass, FillOwner::none,
+                                        FillOwner::keys, FillOwner::none };
 
             auto r = request ("rockFinger", seed);
             r.fills = 0.0;
@@ -2589,17 +2589,17 @@ void testBandDecisions (const CheckFn& check)
             neutral.decisions.fillOwner.assign (4, FillOwner::none);
             const auto base = notesOf (BassGenerator::generate (r, neutral));
 
-            const int baseDead = ghostCountInBar (base, 1);
+            const int baseDead = ghostCountInBar (base, 2);
 
             if (baseDead > 0)
             {
                 neutralDeadFound = true;
 
-                if (ghostCountInBar (owned, 1) > 0)
+                if (ghostCountInBar (owned, 2) > 0)
                     ownedClean = false;
             }
 
-            if (ghostCountInBar (owned, 2) != ghostCountInBar (base, 2))
+            if (ghostCountInBar (owned, 0) != ghostCountInBar (base, 0))
                 bassKept = false;
         }
 
