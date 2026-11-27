@@ -1160,8 +1160,10 @@ struct MidiFxHarness {
         audio.clear();
         te::MidiMessageArray midi;
         fill(midi);
-        const te::TimeRange range(te::TimePosition::fromSeconds(0.0),
-                                  te::TimePosition::fromSeconds(static_cast<double>(blockSize) / kSampleRate));
+        const double blockSeconds = static_cast<double>(blockSize) / kSampleRate;
+        const te::TimeRange range(te::TimePosition::fromSeconds(cursorSeconds),
+                                  te::TimePosition::fromSeconds(cursorSeconds + blockSeconds));
+        cursorSeconds += blockSeconds;
         te::PluginRenderContext context(&audio, 0, blockSize, &midi, 0.0, range, true, false, false, false);
         plugin.applyToBuffer(context);
         return midi;
@@ -1170,6 +1172,7 @@ struct MidiFxHarness {
     te::Plugin& plugin;
     int blockSize = 512;
     juce::AudioBuffer<float> audio;
+    double cursorSeconds = 0.0;
 };
 
 std::vector<int> absoluteTimesOf(const te::MidiMessageArray& midi, int blockIndex, int blockSize,
@@ -2282,6 +2285,264 @@ void runStudioDspSelfTests(AudioSession& session, const CheckFn& check)
                   + juce::String(directAfterUndo, 4) + ", stateRemoved="
                   + juce::String(stateRemoved ? "yes" : "no") + ")",
               irClearedOnUndo);
+    }
+
+    // S1: MIDI FX forward chronological ordering, lock-free midiPanic, B-in-Major-Pentatonic wrap,
+    // per-channel retrigger Note-Off, Randomizer fc.editTime determinism, StudioModulation 0-block tempo lag.
+    {
+        // 1. Same-block chronological Note-On + Note-Off across MIDI FX.
+        auto makeSameBlockInput = [] {
+            te::MidiMessageArray arr;
+            arr.addMidiMessage(juce::MidiMessage::noteOn(1, 60, 0.8f), 10.0 / kSampleRate, {});
+            arr.addMidiMessage(juce::MidiMessage::noteOff(1, 60), 40.0 / kSampleRate, {});
+            return arr;
+        };
+
+        auto checkSameBlockCleanup = [&](const char* typeName, bool expectImmediateNoteOff) {
+            auto plugin = createPlugin(edit, typeName);
+            if (plugin == nullptr)
+                return false;
+            plugin->baseClassInitialise(kInitInfo);
+            plugin->reset();
+            if (juce::String(typeName) == KantusArpeggiatorPlugin::xmlTypeName) {
+                setParameter(*plugin, "latch", 0.0f);
+                setParameter(*plugin, "rate", 4.0f);
+            } else if (juce::String(typeName) == KantusRandomizerPlugin::xmlTypeName) {
+                setParameter(*plugin, "probability", 100.0f);
+                setParameter(*plugin, "pitchRange", 0.0f);
+            }
+            juce::AudioBuffer<float> audio(2, kBlockSize);
+            auto midi = makeSameBlockInput();
+            const te::TimeRange range { te::TimePosition::fromSeconds(0.0),
+                                          te::TimePosition::fromSeconds(static_cast<double>(kBlockSize) / kSampleRate) };
+            te::PluginRenderContext rc(&audio, 0, kBlockSize, &midi, 0.0, range, true, false, false, false);
+            plugin->applyToBuffer(rc);
+
+            int firstOnIdx = -1, firstOffIdx = -1, netActive = 0;
+            auto accumulate = [&](const te::MidiMessageArray& m, int baseIdx) {
+                for (int i = 0; i < m.size(); ++i) {
+                    const auto& msg = m[i];
+                    if (msg.isNoteOn()) {
+                        if (firstOnIdx < 0)
+                            firstOnIdx = baseIdx + i;
+                        ++netActive;
+                    } else if (msg.isNoteOff()) {
+                        if (firstOffIdx < 0)
+                            firstOffIdx = baseIdx + i;
+                        --netActive;
+                    }
+                }
+            };
+            accumulate(midi, 0);
+            if (! expectImmediateNoteOff) {
+                for (int b = 1; b <= 48; ++b) {
+                    te::MidiMessageArray tail;
+                    const double t0 = static_cast<double>(b * kBlockSize) / kSampleRate;
+                    const double t1 = static_cast<double>((b + 1) * kBlockSize) / kSampleRate;
+                    te::PluginRenderContext rc2(&audio, 0, kBlockSize, &tail, 0.0,
+                                                { te::TimePosition::fromSeconds(t0), te::TimePosition::fromSeconds(t1) },
+                                                true, false, false, false);
+                    plugin->applyToBuffer(rc2);
+                    accumulate(tail, b * 1000);
+                }
+            }
+            plugin->baseClassDeinitialise();
+            return firstOnIdx >= 0 && firstOffIdx > firstOnIdx && netActive == 0;
+        };
+
+        const bool sameBlockOk = checkSameBlockCleanup(KantusArpeggiatorPlugin::xmlTypeName, false)
+                                 && checkSameBlockCleanup(KantusChordTriggerPlugin::xmlTypeName, false)
+                                 && checkSameBlockCleanup(KantusNoteRepeaterPlugin::xmlTypeName, false)
+                                 && checkSameBlockCleanup(KantusMidiTransposerPlugin::xmlTypeName, true)
+                                 && checkSameBlockCleanup(KantusRandomizerPlugin::xmlTypeName, true);
+        check("S1_MidiFxSameBlockNoteOnThenNoteOffChronological", sameBlockOk);
+
+        // 2. Lock-free midiPanic() emits Note-Offs on the next block with 0 allocations.
+        bool panicOk = true;
+        juce::String panicFail;
+        for (const char* typeName : { KantusArpeggiatorPlugin::xmlTypeName,
+                                      KantusChordTriggerPlugin::xmlTypeName,
+                                      KantusNoteRepeaterPlugin::xmlTypeName,
+                                      KantusMidiTransposerPlugin::xmlTypeName,
+                                      KantusRandomizerPlugin::xmlTypeName }) {
+            auto plugin = createPlugin(edit, typeName);
+            auto* midiFx = dynamic_cast<KantusMidiFxBase*>(plugin.get());
+            if (plugin == nullptr || midiFx == nullptr) {
+                panicOk = false;
+                panicFail << typeName << "(null) ";
+                continue;
+            }
+            plugin->baseClassInitialise(kInitInfo);
+            plugin->reset();
+            if (juce::String(typeName) == KantusArpeggiatorPlugin::xmlTypeName)
+                setParameter(*plugin, "latch", 1.0f);
+            else if (juce::String(typeName) == KantusRandomizerPlugin::xmlTypeName)
+                setParameter(*plugin, "probability", 100.0f);
+
+            juce::AudioBuffer<float> audio(2, kBlockSize);
+            te::MidiMessageArray m0;
+            m0.addMidiMessage(juce::MidiMessage::noteOn(1, 60, 0.8f), 0.0, {});
+            const double blockSec = static_cast<double>(kBlockSize) / kSampleRate;
+            te::PluginRenderContext rc0(&audio, 0, kBlockSize, &m0, 0.0,
+                                        { te::TimePosition::fromSeconds(0.0), te::TimePosition::fromSeconds(blockSec) },
+                                        true, false, false, false);
+            plugin->applyToBuffer(rc0);
+
+            midiFx->midiPanic();
+            te::MidiMessageArray m1;
+            m1.reserve(64);
+            te::PluginRenderContext rc1(&audio, 0, kBlockSize, &m1, 0.0,
+                                        { te::TimePosition::fromSeconds(blockSec), te::TimePosition::fromSeconds(blockSec * 2.0) },
+                                        true, false, false, false);
+            std::uint64_t allocs = 0;
+            {
+                ScopedAllocationCounter counter;
+                plugin->applyToBuffer(rc1);
+                allocs = counter.getCount();
+            }
+            bool sawNoteOff = false;
+            for (const auto& msg : m1)
+                if (msg.isNoteOff())
+                    sawNoteOff = true;
+            plugin->baseClassDeinitialise();
+            if (allocs != 0 || ! sawNoteOff) {
+                panicOk = false;
+                panicFail << typeName << "(allocs=" << allocs << ",off=" << static_cast<int>(sawNoteOff) << ") ";
+            }
+        }
+        check("S1_MidiFxLockFreePanicEmitsNoteOffNextBlock " + panicFail, panicOk);
+
+        // 3. B-in-Major-Pentatonic wraps circularly to C (71 to 72, 59 to 60).
+        const int wrap71 = scaleSnappedNoteFor(edit, 71, 0.0f, 6.0f, 0.0f);
+        const int wrap59 = scaleSnappedNoteFor(edit, 59, 0.0f, 6.0f, 0.0f);
+        check("S1_TransposerMajorPentatonicBWrapsToC (71 to " + juce::String(wrap71)
+                  + ", 59 to " + juce::String(wrap59) + ")",
+              wrap71 == 72 && wrap59 == 60);
+
+        // 4. Per-channel retrigger emits Note-Off before Note-On on same channel, keeps other channel intact.
+        {
+            auto plugin = createPlugin(edit, KantusMidiTransposerPlugin::xmlTypeName);
+            bool chOk = false;
+            if (plugin != nullptr) {
+                plugin->baseClassInitialise(kInitInfo);
+                plugin->reset();
+                juce::AudioBuffer<float> audio(2, kBlockSize);
+                te::MidiMessageArray midi;
+                midi.addMidiMessage(juce::MidiMessage::noteOn(1, 60, 0.8f), 0.0, {});
+                midi.addMidiMessage(juce::MidiMessage::noteOn(2, 60, 0.8f), 5.0 / kSampleRate, {});
+                midi.addMidiMessage(juce::MidiMessage::noteOn(1, 60, 0.9f), 20.0 / kSampleRate, {});
+                midi.addMidiMessage(juce::MidiMessage::noteOff(2, 60), 30.0 / kSampleRate, {});
+                midi.addMidiMessage(juce::MidiMessage::noteOff(1, 60), 40.0 / kSampleRate, {});
+                const te::TimeRange range { te::TimePosition::fromSeconds(0.0),
+                                              te::TimePosition::fromSeconds(static_cast<double>(kBlockSize) / kSampleRate) };
+                te::PluginRenderContext rc(&audio, 0, kBlockSize, &midi, 0.0, range, true, false, false, false);
+                plugin->applyToBuffer(rc);
+                plugin->baseClassDeinitialise();
+
+                int ch1Ons = 0, ch1Offs = 0, ch2Ons = 0, ch2Offs = 0;
+                bool retriggerOffBeforeSecondOn = false;
+                for (const auto& msg : midi) {
+                    if (msg.getChannel() == 1) {
+                        if (msg.isNoteOn()) {
+                            ++ch1Ons;
+                            if (ch1Ons == 2 && ch1Offs >= 1)
+                                retriggerOffBeforeSecondOn = true;
+                        } else if (msg.isNoteOff()) {
+                            ++ch1Offs;
+                        }
+                    } else if (msg.getChannel() == 2) {
+                        if (msg.isNoteOn()) ++ch2Ons;
+                        else if (msg.isNoteOff()) ++ch2Offs;
+                    }
+                }
+                chOk = ch1Ons == 2 && ch1Offs == 2 && ch2Ons == 1 && ch2Offs == 1 && retriggerOffBeforeSecondOn;
+            }
+            check("S1_TransposerPerChannelRetriggerNoteOff", chOk);
+        }
+
+        // 5. Randomizer fc.editTime determinism across differing preceding block counts.
+        {
+            auto pA = createPlugin(edit, KantusRandomizerPlugin::xmlTypeName);
+            auto pB = createPlugin(edit, KantusRandomizerPlugin::xmlTypeName);
+            bool randOk = false;
+            if (pA != nullptr && pB != nullptr) {
+                for (auto* p : { pA.get(), pB.get() }) {
+                    p->baseClassInitialise(kInitInfo);
+                    p->reset();
+                    setParameter(*p, "seed", 42.0f);
+                    setParameter(*p, "pitchRange", 12.0f);
+                    setParameter(*p, "velocityRange", 30.0f);
+                    setParameter(*p, "probability", 100.0f);
+                }
+                juce::AudioBuffer<float> audio(2, kBlockSize);
+                for (int b = 0; b < 5; ++b) {
+                    te::MidiMessageArray empty;
+                    const double s0 = static_cast<double>(b * kBlockSize) / kSampleRate;
+                    const double s1 = static_cast<double>((b + 1) * kBlockSize) / kSampleRate;
+                    te::PluginRenderContext rcB(&audio, 0, kBlockSize, &empty, 0.0,
+                                                { te::TimePosition::fromSeconds(s0), te::TimePosition::fromSeconds(s1) },
+                                                true, false, false, false);
+                    pB->applyToBuffer(rcB);
+                }
+                te::MidiMessageArray mA, mB;
+                mA.addMidiMessage(juce::MidiMessage::noteOn(1, 60, 0.75f), 0.0, {});
+                mB.addMidiMessage(juce::MidiMessage::noteOn(1, 60, 0.75f), 0.0, {});
+                const te::TimeRange targetRange { te::TimePosition::fromSeconds(1.0),
+                                                    te::TimePosition::fromSeconds(1.0 + static_cast<double>(kBlockSize) / kSampleRate) };
+                te::PluginRenderContext rcA(&audio, 0, kBlockSize, &mA, 0.0, targetRange, true, false, false, false);
+                te::PluginRenderContext rcB(&audio, 0, kBlockSize, &mB, 0.0, targetRange, true, false, false, false);
+                pA->applyToBuffer(rcA);
+                pB->applyToBuffer(rcB);
+                pA->baseClassDeinitialise();
+                pB->baseClassDeinitialise();
+                randOk = mA.size() == 1 && mB.size() == 1
+                         && mA[0].getNoteNumber() == mB[0].getNoteNumber()
+                         && mA[0].getVelocity() == mB[0].getVelocity();
+            }
+            check("S1_RandomizerDeterminismUsesEditTime", randOk);
+        }
+
+        // 6. StudioModulation zero 1-block tempo lag in synced mode.
+        {
+            ScopedEditTempo tempoGuard(edit, 240.0);
+            auto pA = createPlugin(edit, StudioModulationPlugin::xmlTypeName);
+            auto pB = createPlugin(edit, StudioModulationPlugin::xmlTypeName);
+            bool modOk = false;
+            if (pA != nullptr && pB != nullptr) {
+                for (auto* p : { pA.get(), pB.get() }) {
+                    p->baseClassInitialise(kInitInfo);
+                    p->reset();
+                    setParameter(*p, "mode", 3.0f);
+                    setParameter(*p, "sync", 1.0f);
+                    setParameter(*p, "syncDivision", 3.0f);
+                    setParameter(*p, "depth", 100.0f);
+                }
+                if (auto* modB = dynamic_cast<StudioModulationPlugin*>(pB.get()))
+                    modB->setTempoBpm(240.0);
+                juce::AudioBuffer<float> bufA(2, kBlockSize), bufB(2, kBlockSize);
+                for (int c = 0; c < 2; ++c) {
+                    for (int s = 0; s < kBlockSize; ++s) {
+                        bufA.setSample(c, s, 0.5f);
+                        bufB.setSample(c, s, 0.5f);
+                    }
+                }
+                te::MidiMessageArray midi;
+                const te::TimeRange range { te::TimePosition::fromSeconds(0.0),
+                                              te::TimePosition::fromSeconds(static_cast<double>(kBlockSize) / kSampleRate) };
+                te::PluginRenderContext rcA(&bufA, 0, kBlockSize, &midi, 0.0, range, true, false, false, false);
+                te::PluginRenderContext rcB(&bufB, 0, kBlockSize, &midi, 0.0, range, true, false, false, false);
+                pA->applyToBuffer(rcA);
+                pB->applyToBuffer(rcB);
+                float maxDiff = 0.0f;
+                for (int c = 0; c < 2; ++c)
+                    for (int s = 0; s < kBlockSize; ++s)
+                        maxDiff = std::max(maxDiff, std::abs(bufA.getSample(c, s) - bufB.getSample(c, s)));
+                pA->baseClassDeinitialise();
+                pB->baseClassDeinitialise();
+                modOk = maxDiff < 1.0e-5f;
+            }
+            check("S1_StudioModulationZeroOneBlockTempoLag", modOk);
+        }
     }
 }
 

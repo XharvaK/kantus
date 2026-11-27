@@ -329,7 +329,7 @@ void TapeDelayPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     // Tempo-synced divisions follow the edit tempo at the block start; Free is fixed ms.
     if (syncDivisionParam != nullptr
         && juce::roundToInt(syncDivisionParam->getCurrentValue()) > kFreeDivision) {
-        setTempoBpm(edit.tempoSequence.getTempoAt(fc.editTime.getStart()).getBpm());
+        setTempoBpm(edit.tempoSequence.getInternalSequence().getBpmAt(fc.editTime.getStart()));
     }
 
     const float target = targetDelaySamples();

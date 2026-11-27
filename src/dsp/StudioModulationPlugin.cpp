@@ -454,6 +454,10 @@ void StudioModulationPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     };
 
     const int mode = juce::jlimit(0, kNumModes - 1, juce::roundToInt(value(modeParam, 0.0f)));
+    // A synced modulation rate follows the edit tempo read at the block start, before computing rateHz.
+    if (value(syncParam, 0.0f) >= 0.5f)
+        setTempoBpm(edit.tempoSequence.getInternalSequence().getBpmAt(fc.editTime.getStart()));
+
     const float rateHz = effectiveRateHz(value(rateParam, 0.8f), value(syncParam, 0.0f),
                                          value(syncDivisionParam, 0.0f));
     const float depth = juce::jlimit(0.0f, 1.0f, value(depthParam, 45.0f) / 100.0f);
@@ -461,10 +465,6 @@ void StudioModulationPlugin::applyToBuffer(const te::PluginRenderContext& fc)
     const float warmth = juce::jlimit(0.0f, 1.0f, value(warmthParam, 35.0f) / 100.0f);
     const float stereoPhase = juce::jlimit(0.0f, 180.0f, value(stereoPhaseParam, 90.0f));
     const float mix = juce::jlimit(0.0f, 1.0f, value(mixParam, 50.0f) / 100.0f);
-
-    // A synced modulation rate follows the edit tempo read at the block start.
-    if (value(syncParam, 0.0f) >= 0.5f)
-        setTempoBpm(edit.tempoSequence.getTempoAt(fc.editTime.getStart()).getBpm());
 
     processedBlocks.fetch_add(1, std::memory_order_relaxed);
 

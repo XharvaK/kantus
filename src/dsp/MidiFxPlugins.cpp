@@ -75,6 +75,7 @@ void KantusMidiFxBase::initialise(const te::PluginInitialisationInfo& info)
                          ? info.sampleRate
                          : kMidiSampleRateFallback;
     midiBlockSize = juce::jmax(32, info.blockSizeSamples);
+    inputScratch.reserve(512);
 }
 
 void KantusMidiFxBase::deinitialise()
@@ -92,6 +93,21 @@ void KantusMidiFxBase::applyToBuffer(const te::PluginRenderContext& fc)
 
     if (midi == nullptr || midiSampleRate <= 0.0)
         return;
+
+    currentBlockEditTimeSeconds = fc.editTime.getStart().inSeconds();
+
+    if (panicRequested.exchange(false, std::memory_order_acq_rel)) {
+        inputScratch.clear();
+        const int n = juce::jmin(512, midi->size());
+        for (int i = 0; i < n; ++i)
+            if (! (*midi)[i].isNoteOnOrOff())
+                inputScratch.addMidiMessage((*midi)[i], {});
+        midi->clear();
+        for (int i = 0; i < inputScratch.size(); ++i)
+            midi->addMidiMessage(inputScratch[i], {});
+        releaseAllNotes(midi, 0.0);
+        return;
+    }
 
     const int numSamples = juce::jmax(1, fc.bufferNumSamples);
     processMidiBuffer(*midi, numSamples, static_cast<double>(numSamples) / midiSampleRate);
@@ -244,7 +260,7 @@ void KantusArpeggiatorPlugin::reset()
 
 void KantusArpeggiatorPlugin::midiPanic()
 {
-    reset();
+    requestMidiPanic();
 }
 
 void KantusArpeggiatorPlugin::flushPluginStateToValueTree()
@@ -320,10 +336,10 @@ void KantusArpeggiatorPlugin::advanceCounters(double samples) noexcept
 void KantusArpeggiatorPlugin::scheduleNoteOff(te::MidiMessageArray& midi, int note, int velocity, int channel,
                                              double timeSeconds, double gateSamples) noexcept
 {
-    juce::ignoreUnused(velocity, midi, timeSeconds);
+    juce::ignoreUnused(velocity);
 
     if (pendingCount >= kMaxPendingOffs)
-        return;
+        releasePending(midi, 0, timeSeconds);
 
     auto& entry = pendingOffs[static_cast<std::size_t>(pendingCount++)];
     entry.note = note;
@@ -407,11 +423,13 @@ void KantusArpeggiatorPlugin::triggerStep(te::MidiMessageArray& midi, double tim
         }
 
     switch (mode) {
-        case 1: // Down
+        case 1: { // Down
+            const int octaves = juce::jmax(1, octaveRange);
             orderedIndex = pitchOrder[static_cast<std::size_t>(heldCount - 1 - (stepIndex % heldCount))];
-            octave = (stepIndex / heldCount) % juce::jmax(1, octaveRange);
+            octave = (octaves - 1) - ((stepIndex / heldCount) % octaves);
             ++stepIndex;
             break;
+        }
 
         case 2: { // Up & Down
             const int cycle = juce::jmax(1, total * 2 - 2);
@@ -501,31 +519,15 @@ void KantusArpeggiatorPlugin::processMidiBuffer(te::MidiMessageArray& midi, int 
 
     wasLatched = latch;
 
-    // Ingest the note events; every other message passes through untouched.
-    for (int i = midi.size(); --i >= 0;) {
-        const auto message = midi[static_cast<int>(i)];
+    // Snapshot input messages chronologically using pre-allocated storage so same-block
+    // Note-On + Note-Off always process in true timeline order without RT allocation.
+    inputScratch.clear();
+    const int inputCount = juce::jmin(512, midi.size());
 
-        if (message.isNoteOn(false)) {
-            if (latch && physicalHeldCount <= 0 && heldCount > 0)
-                heldCount = 0;
+    for (int i = 0; i < inputCount; ++i)
+        inputScratch.addMidiMessage(midi[i], {});
 
-            addHeldNote(message.getNoteNumber(), message.getFloatVelocity(), message.getChannel());
-            ++physicalHeldCount;
-            midi.remove(i);
-        } else if (message.isNoteOff(true)) {
-            --physicalHeldCount;
-
-            if (physicalHeldCount < 0)
-                physicalHeldCount = 0;
-
-            if (! latch)
-                removeHeldNote(message.getNoteNumber(), message.getChannel());
-
-            midi.remove(i);
-        } else if (message.isAllNotesOff() || message.isAllSoundOff()) {
-            releaseAllNotes(&midi, message.getTimeStamp());
-        }
-    }
+    midi.clear();
 
     const double bpm = getTempoBpm();
     const double secondsPerBeat = 60.0 / juce::jmax(20.0, bpm);
@@ -541,38 +543,99 @@ void KantusArpeggiatorPlugin::processMidiBuffer(te::MidiMessageArray& midi, int 
     if (samplesToNextStep < 0.0)
         samplesToNextStep = 0.0;
 
-    int remaining = numSamples;
-    int guard = 0;
+    auto runSlice = [&](double sliceSamples, double startSample) {
+        if (sliceSamples <= 0.0)
+            return;
 
-    while (remaining > 0 && guard++ < 512) {
-        double nextEvent = samplesToNextStep;
-        int offIndex = -1;
+        if (heldCount == 0 && pendingCount == 0) {
+            samplesToNextStep = 0.0;
+            swingStepParity = 0;
+            return;
+        }
 
-        for (int i = 0; i < pendingCount; ++i)
-            if (pendingOffs[static_cast<std::size_t>(i)].samplesUntil < nextEvent) {
-                nextEvent = pendingOffs[static_cast<std::size_t>(i)].samplesUntil;
-                offIndex = i;
+        double cursor = startSample;
+        double remaining = sliceSamples;
+        int guard = 0;
+
+        while (remaining > 1.0e-6 && guard++ < 512) {
+            if (heldCount == 0 && pendingCount == 0) {
+                samplesToNextStep = 0.0;
+                swingStepParity = 0;
+                break;
             }
 
-        if (nextEvent > static_cast<double>(remaining)) {
-            advanceCounters(static_cast<double>(remaining));
-            remaining = 0;
-            break;
+            double nextEvent = heldCount > 0 ? samplesToNextStep : remaining + 1.0;
+            int offIndex = -1;
+
+            for (int i = 0; i < pendingCount; ++i) {
+                if (pendingOffs[static_cast<std::size_t>(i)].samplesUntil < nextEvent) {
+                    nextEvent = pendingOffs[static_cast<std::size_t>(i)].samplesUntil;
+                    offIndex = i;
+                }
+            }
+
+            if (nextEvent > remaining) {
+                advanceCounters(remaining);
+                remaining = 0.0;
+                break;
+            }
+
+            const double delta = juce::jmax(0.0, nextEvent);
+            advanceCounters(delta);
+            cursor += delta;
+            remaining -= delta;
+
+            const double eventTime = cursor / midiSampleRate;
+
+            if (offIndex >= 0) {
+                releasePending(midi, offIndex, eventTime);
+            } else if (heldCount > 0) {
+                triggerStep(midi, eventTime, mode, octaveRange, stepSamples, gatePct, velocityMode, fixedVelocity);
+                samplesToNextStep += nextStepLength();
+            }
         }
+    };
 
-        const int advance = juce::jmax(0, static_cast<int>(std::floor(nextEvent)));
-        advanceCounters(static_cast<double>(advance));
-        remaining -= advance;
+    double blockCursor = 0.0;
 
-        const double eventTime = static_cast<double>(numSamples - remaining) / midiSampleRate;
+    for (int i = 0; i < inputCount; ++i) {
+        const auto message = inputScratch[i];
+        const double msgSample = juce::jlimit(blockCursor, static_cast<double>(numSamples),
+                                              message.getTimeStamp() * midiSampleRate);
+        runSlice(msgSample - blockCursor, blockCursor);
+        blockCursor = msgSample;
 
-        if (offIndex >= 0) {
-            releasePending(midi, offIndex, eventTime);
+        if (message.isNoteOn(false)) {
+            const bool wasEmpty = (heldCount == 0);
+
+            if (latch && physicalHeldCount <= 0 && heldCount > 0)
+                heldCount = 0;
+
+            addHeldNote(message.getNoteNumber(), message.getFloatVelocity(), message.getChannel());
+            ++physicalHeldCount;
+
+            if (wasEmpty && heldCount > 0)
+                samplesToNextStep = 0.0;
+        } else if (message.isNoteOff(true)) {
+            --physicalHeldCount;
+
+            if (physicalHeldCount < 0)
+                physicalHeldCount = 0;
+
+            if (! latch)
+                removeHeldNote(message.getNoteNumber(), message.getChannel());
+        } else if (message.isAllNotesOff() || message.isAllSoundOff()) {
+            releaseAllNotes(&midi, message.getTimeStamp());
+            midi.addMidiMessage(message, {});
         } else {
-            triggerStep(midi, eventTime, mode, octaveRange, stepSamples, gatePct, velocityMode, fixedVelocity);
-            samplesToNextStep = nextStepLength();
+            midi.addMidiMessage(message, {});
         }
     }
+
+    runSlice(static_cast<double>(numSamples) - blockCursor, blockCursor);
+
+    if (midi.size() > 1)
+        midi.sortByTimestamp();
 
     // Keep the arp locked to absolute time across blocks.
     samplesToNextStep = juce::jmax(0.0, samplesToNextStep);
@@ -672,7 +735,7 @@ void KantusChordTriggerPlugin::reset()
 
 void KantusChordTriggerPlugin::midiPanic()
 {
-    reset();
+    requestMidiPanic();
 }
 
 void KantusChordTriggerPlugin::flushPluginStateToValueTree()
@@ -691,19 +754,20 @@ void KantusChordTriggerPlugin::restorePluginStateFromValueTree(const juce::Value
 int KantusChordTriggerPlugin::snapToMajorScale(int note, int rootKey) noexcept
 {
     const int relative = ((note - rootKey) % 12 + 12) % 12;
-    int best = kMajorScale[0];
-    int bestDistance = 128;
+    int bestDiff = 0;
+    int bestAbs = 128;
 
     for (const int interval : kMajorScale) {
-        const int distance = std::abs(interval - relative);
+        const int diff = ((interval - relative + 18) % 12) - 6;
+        const int absDiff = std::abs(diff);
 
-        if (distance < bestDistance) {
-            bestDistance = distance;
-            best = interval;
+        if (absDiff < bestAbs || (absDiff == bestAbs && diff < bestDiff)) {
+            bestAbs = absDiff;
+            bestDiff = diff;
         }
     }
 
-    return juce::jlimit(0, 127, note + best - relative);
+    return juce::jlimit(0, 127, note + bestDiff);
 }
 
 int KantusChordTriggerPlugin::buildChord(int inputNote, int voicing, int rootKey, bool smartDiatonic,
@@ -860,13 +924,19 @@ void KantusChordTriggerPlugin::processMidiBuffer(te::MidiMessageArray& midi, int
     const int numSamplesClamped = juce::jmax(1, numSamples);
     const double safeBlockSeconds = juce::jmax(0.0, blockSeconds);
 
-    // Notes scheduled by an earlier block go out first. Only the events that were already
-    // in the buffer are ingested below; the flushed note-ons must not be harmonised again.
-    const int inputCount = midi.size();
+    // Snapshot incoming messages chronologically so same-block Note-On + Note-Off always
+    // process in timeline order, then flush any scheduled strum notes and append results.
+    inputScratch.clear();
+    const int inputCount = juce::jmin(512, midi.size());
+
+    for (int i = 0; i < inputCount; ++i)
+        inputScratch.addMidiMessage(midi[i], {});
+
+    midi.clear();
     flushStrumQueue(midi, numSamplesClamped, safeBlockSeconds);
 
-    for (int i = inputCount; --i >= 0;) {
-        const auto message = midi[static_cast<int>(i)];
+    for (int i = 0; i < inputCount; ++i) {
+        const auto message = inputScratch[i];
 
         if (message.isNoteOn(false)) {
             const int inputNote = message.getNoteNumber();
@@ -877,10 +947,10 @@ void KantusChordTriggerPlugin::processMidiBuffer(te::MidiMessageArray& midi, int
             if (existing >= 0)
                 releaseChord(midi, existing, message.getTimeStamp(), 0);
 
-            if (voicing <= 0)
+            if (voicing <= 0) {
+                midi.addMidiMessage(message, {});
                 continue;
-
-            midi.remove(i);
+            }
 
             std::array<int, kMaxChordNotes> notes {};
             const int count = buildChord(inputNote, voicing, rootKey, smartDiatonic, spread, notes);
@@ -888,20 +958,17 @@ void KantusChordTriggerPlugin::processMidiBuffer(te::MidiMessageArray& midi, int
             if (count <= 0)
                 continue;
 
-            if (activeCount < kMaxActiveNotes) {
-                auto& chord = activeChords[static_cast<std::size_t>(activeCount++)];
-                chord.inputNote = inputNote;
-                chord.channel = channel;
-                chord.count = count;
-                chord.notes = notes;
-            }
+            if (activeCount >= kMaxActiveNotes)
+                releaseChord(midi, 0, message.getTimeStamp(), 0);
+
+            auto& chord = activeChords[static_cast<std::size_t>(activeCount++)];
+            chord.inputNote = inputNote;
+            chord.channel = channel;
+            chord.count = 0;
 
             const auto velocity = static_cast<juce::uint8>(
                 juce::jlimit(1, 127, static_cast<int>(message.getVelocity())));
 
-            // The strum is queued in samples across blocks; a 60 ms roll never clamps to
-            // the block length. Notes land in timestamp order because every offset is
-            // increasing and the buffer is sorted at the end.
             for (int k = 0; k < count; ++k) {
                 const double offset = count > 1
                                           ? strumSeconds * static_cast<double>(k)
@@ -914,6 +981,7 @@ void KantusChordTriggerPlugin::processMidiBuffer(te::MidiMessageArray& midi, int
                                                                   notes[static_cast<std::size_t>(k)],
                                                                   velocity),
                                         at, {});
+                    chord.notes[static_cast<std::size_t>(chord.count++)] = notes[static_cast<std::size_t>(k)];
                 } else if (pendingStrumCount < kMaxStrumNotes) {
                     auto& entry = pendingStrum[static_cast<std::size_t>(pendingStrumCount++)];
                     entry.inputNote = inputNote;
@@ -921,27 +989,31 @@ void KantusChordTriggerPlugin::processMidiBuffer(te::MidiMessageArray& midi, int
                     entry.note = notes[static_cast<std::size_t>(k)];
                     entry.velocity = static_cast<int>(velocity);
                     entry.samplesUntil = (at - safeBlockSeconds) * midiSampleRate;
+                    chord.notes[static_cast<std::size_t>(chord.count++)] = notes[static_cast<std::size_t>(k)];
                 }
             }
         } else if (message.isNoteOff(true)) {
-            if (voicing <= 0)
-                continue;
-
             const int existing = findChord(message.getNoteNumber(), message.getChannel());
 
-            if (existing >= 0)
+            if (existing >= 0) {
                 releaseChord(midi, existing, message.getTimeStamp(), 0);
-
-            // A key released mid-strum cancels the notes it has not sounded yet.
-            cancelStrumFor(message.getNoteNumber(), message.getChannel());
-            midi.remove(i);
+                cancelStrumFor(message.getNoteNumber(), message.getChannel());
+            } else {
+                cancelStrumFor(message.getNoteNumber(), message.getChannel());
+                if (voicing <= 0)
+                    midi.addMidiMessage(message, {});
+            }
         } else if (message.isAllNotesOff() || message.isAllSoundOff()) {
             releaseAllNotes(&midi, message.getTimeStamp());
+            midi.addMidiMessage(message, {});
+        } else {
+            midi.addMidiMessage(message, {});
         }
     }
 
-    // Order the whole buffer so the plugin downstream sees a monotonic stream.
-    midi.sortByTimestamp();
+    // Order the whole buffer so the plugin downstream sees a monotonic sequence.
+    if (midi.size() > 1)
+        midi.sortByTimestamp();
 }
 
 //==============================================================================
@@ -963,7 +1035,8 @@ juce::StringArray KantusMidiTransposerPlugin::getScaleNames()
 KantusMidiTransposerPlugin::KantusMidiTransposerPlugin(te::PluginCreationInfo info)
     : KantusMidiFxBase(info)
 {
-    activeOutNote.fill(-1);
+    for (auto& ch : activeOutNote)
+        ch.fill(-1);
     auto* um = getUndoManager();
 
     const auto scaleToString = [](float value) {
@@ -1020,12 +1093,13 @@ KantusMidiTransposerPlugin::~KantusMidiTransposerPlugin()
 
 void KantusMidiTransposerPlugin::reset()
 {
-    activeOutNote.fill(-1);
+    for (auto& ch : activeOutNote)
+        ch.fill(-1);
 }
 
 void KantusMidiTransposerPlugin::midiPanic()
 {
-    activeOutNote.fill(-1);
+    requestMidiPanic();
 }
 
 void KantusMidiTransposerPlugin::flushPluginStateToValueTree()
@@ -1050,25 +1124,34 @@ int KantusMidiTransposerPlugin::snapToScale(int note, int rootKey, int scale) no
     const auto& pattern = kScalePatterns[scale - 1];
     const int toneCount = kScaleToneCounts[scale - 1];
     const int relative = ((note - rootKey) % 12 + 12) % 12;
-    int best = pattern[0];
-    int bestDistance = 128;
+    int bestDiff = 0;
+    int bestAbs = 128;
 
     for (int i = 0; i < toneCount; ++i) {
-        const int distance = std::abs(pattern[i] - relative);
+        const int diff = ((pattern[i] - relative + 18) % 12) - 6;
+        const int absDiff = std::abs(diff);
 
-        if (distance < bestDistance) {
-            bestDistance = distance;
-            best = pattern[i];
+        if (absDiff < bestAbs || (absDiff == bestAbs && diff < bestDiff)) {
+            bestAbs = absDiff;
+            bestDiff = diff;
         }
     }
 
-    return juce::jlimit(0, 127, note + best - relative);
+    return juce::jlimit(0, 127, note + bestDiff);
 }
 
 void KantusMidiTransposerPlugin::releaseAllNotes(te::MidiMessageArray* midi, double timeSeconds)
 {
-    juce::ignoreUnused(midi, timeSeconds);
-    activeOutNote.fill(-1);
+    for (int ch = 0; ch < 16; ++ch) {
+        for (int n = 0; n < 128; ++n) {
+            const int out = activeOutNote[static_cast<std::size_t>(ch)][static_cast<std::size_t>(n)];
+
+            if (out >= 0 && midi != nullptr)
+                midi->addMidiMessage(juce::MidiMessage::noteOff(ch + 1, out), timeSeconds, {});
+
+            activeOutNote[static_cast<std::size_t>(ch)][static_cast<std::size_t>(n)] = -1;
+        }
+    }
 }
 
 void KantusMidiTransposerPlugin::processMidiBuffer(te::MidiMessageArray& midi, int numSamples, double blockSeconds)
@@ -1092,25 +1175,47 @@ void KantusMidiTransposerPlugin::processMidiBuffer(te::MidiMessageArray& midi, i
         return juce::jlimit(0, 127, shifted);
     };
 
-    for (int i = 0; i < midi.size(); ++i) {
-        auto& message = midi[i];
+    inputScratch.clear();
+    const int inputCount = juce::jmin(512, midi.size());
+
+    for (int i = 0; i < inputCount; ++i)
+        inputScratch.addMidiMessage(midi[i], {});
+
+    midi.clear();
+
+    for (int i = 0; i < inputCount; ++i) {
+        auto message = inputScratch[i];
 
         if (message.isNoteOn(false)) {
-            const int inputNote = message.getNoteNumber();
+            const int chIdx = juce::jlimit(0, 15, message.getChannel() - 1);
+            const int inputNote = juce::jlimit(0, 127, message.getNoteNumber());
+            const int prevOut = activeOutNote[static_cast<std::size_t>(chIdx)][static_cast<std::size_t>(inputNote)];
+
+            if (prevOut >= 0) {
+                midi.addMidiMessage(juce::MidiMessage::noteOff(chIdx + 1, prevOut),
+                                    message.getTimeStamp(), {});
+            }
+
             const int outputNote = transposeNote(inputNote);
-            activeOutNote[static_cast<std::size_t>(juce::jlimit(0, 127, inputNote))] = outputNote;
+            activeOutNote[static_cast<std::size_t>(chIdx)][static_cast<std::size_t>(inputNote)] = outputNote;
             message.setNoteNumber(outputNote);
             message.setVelocity(static_cast<float>(juce::jlimit(lowVelocity, highVelocity,
                                                                 static_cast<int>(message.getVelocity())))
                                 / 127.0f);
+            midi.addMidiMessage(message, {});
         } else if (message.isNoteOff(true)) {
+            const int chIdx = juce::jlimit(0, 15, message.getChannel() - 1);
             const int inputNote = juce::jlimit(0, 127, message.getNoteNumber());
-            const int remembered = activeOutNote[static_cast<std::size_t>(inputNote)];
+            const int remembered = activeOutNote[static_cast<std::size_t>(chIdx)][static_cast<std::size_t>(inputNote)];
             const int outputNote = remembered >= 0 ? remembered : transposeNote(inputNote);
-            activeOutNote[static_cast<std::size_t>(inputNote)] = -1;
+            activeOutNote[static_cast<std::size_t>(chIdx)][static_cast<std::size_t>(inputNote)] = -1;
             message.setNoteNumber(outputNote);
+            midi.addMidiMessage(message, {});
         } else if (message.isAllNotesOff() || message.isAllSoundOff()) {
-            activeOutNote.fill(-1);
+            releaseAllNotes(&midi, message.getTimeStamp());
+            midi.addMidiMessage(message, {});
+        } else {
+            midi.addMidiMessage(message, {});
         }
     }
 }
@@ -1201,7 +1306,7 @@ void KantusNoteRepeaterPlugin::reset()
 
 void KantusNoteRepeaterPlugin::midiPanic()
 {
-    reset();
+    requestMidiPanic();
 }
 
 void KantusNoteRepeaterPlugin::flushPluginStateToValueTree()
@@ -1227,12 +1332,32 @@ void KantusNoteRepeaterPlugin::scheduleEvent(const Event& event) noexcept
 
 void KantusNoteRepeaterPlugin::cancelFutureOns(int inputNote, int channel) noexcept
 {
+    std::array<std::uint64_t, 64> cancelledPairs {};
+    int cancelledCount = 0;
+
+    for (int i = 0; i < eventCount; ++i) {
+        const auto& event = events[static_cast<std::size_t>(i)];
+
+        if (event.isNoteOn && event.inputNote == inputNote && event.channel == channel
+            && cancelledCount < 64) {
+            cancelledPairs[static_cast<std::size_t>(cancelledCount++)] = event.pairId;
+        }
+    }
+
+    auto isCancelledPair = [&](std::uint64_t pairId) noexcept {
+        for (int c = 0; c < cancelledCount; ++c)
+            if (cancelledPairs[static_cast<std::size_t>(c)] == pairId)
+                return true;
+        return false;
+    };
+
     int write = 0;
 
     for (int i = 0; i < eventCount; ++i) {
         const auto& event = events[static_cast<std::size_t>(i)];
 
-        if (event.isNoteOn && event.inputNote == inputNote && event.channel == channel)
+        if (event.inputNote == inputNote && event.channel == channel
+            && (event.isNoteOn || isCancelledPair(event.pairId)))
             continue;
 
         events[static_cast<std::size_t>(write++)] = event;
@@ -1306,16 +1431,23 @@ void KantusNoteRepeaterPlugin::processMidiBuffer(te::MidiMessageArray& midi, int
         target.addMidiMessage(message, time, {});
     };
 
-    const int inputCount = midi.size();
+    inputScratch.clear();
+    const int inputCount = juce::jmin(512, midi.size());
+
+    for (int i = 0; i < inputCount; ++i)
+        inputScratch.addMidiMessage(midi[i], {});
+
+    midi.clear();
     flushEvents(midi, blockSamples, blockSeconds);
 
-    for (int i = inputCount; --i >= 0;) {
-        const auto message = midi[static_cast<int>(i)];
+    for (int i = 0; i < inputCount; ++i) {
+        const auto message = inputScratch[i];
 
         if (message.isNoteOn(false)) {
             const int inputNote = message.getNoteNumber();
             const int channel = message.getChannel();
             const int velocity = static_cast<int>(message.getVelocity());
+            const double inputOffsetSamples = juce::jmax(0.0, message.getTimeStamp() * midiSampleRate);
             cancelFutureOns(inputNote, channel);
 
             for (int r = 0; r < repeats; ++r) {
@@ -1324,43 +1456,53 @@ void KantusNoteRepeaterPlugin::processMidiBuffer(te::MidiMessageArray& midi, int
                                                          * static_cast<double>(r)
                                                          / static_cast<double>(repeats - 1)
                                                : 1.0;
+                const std::uint64_t pairId = nextPairId++;
+
                 Event on;
+                on.pairId = pairId;
                 on.inputNote = inputNote;
                 on.channel = channel;
                 on.note = inputNote;
                 on.velocity = juce::jlimit(1, 127, juce::roundToInt(static_cast<double>(velocity) * decayFactor));
-                on.samplesUntil = static_cast<double>(r) * stepSamples;
+                on.samplesUntil = inputOffsetSamples + static_cast<double>(r) * stepSamples;
                 on.isNoteOn = true;
 
                 Event off = on;
-                off.samplesUntil = static_cast<double>(r) * stepSamples + gateSamples;
+                off.samplesUntil = on.samplesUntil + gateSamples;
                 off.isNoteOn = false;
 
-                if (on.samplesUntil < static_cast<double>(blockSamples))
+                const bool onInBlock = on.samplesUntil < static_cast<double>(blockSamples);
+                const bool offInBlock = off.samplesUntil < static_cast<double>(blockSamples);
+                const int neededSlots = (onInBlock ? 0 : 1) + (offInBlock ? 0 : 1);
+
+                if (eventCount + neededSlots > kMaxEvents)
+                    break;
+
+                if (onInBlock)
                     emitNow(on, midi, on.samplesUntil / midiSampleRate);
                 else {
                     on.samplesUntil -= static_cast<double>(blockSamples);
                     scheduleEvent(on);
                 }
 
-                if (off.samplesUntil < static_cast<double>(blockSamples))
+                if (offInBlock)
                     emitNow(off, midi, off.samplesUntil / midiSampleRate);
                 else {
                     off.samplesUntil -= static_cast<double>(blockSamples);
                     scheduleEvent(off);
                 }
             }
-
-            midi.remove(i);
         } else if (message.isNoteOff(true)) {
             cancelFutureOns(message.getNoteNumber(), message.getChannel());
-            midi.remove(i);
         } else if (message.isAllNotesOff() || message.isAllSoundOff()) {
             releaseAllNotes(&midi, message.getTimeStamp());
+            midi.addMidiMessage(message, {});
+        } else {
+            midi.addMidiMessage(message, {});
         }
     }
 
-    if (eventCount > 1)
+    if (midi.size() > 1)
         midi.sortByTimestamp();
 }
 
@@ -1377,7 +1519,8 @@ juce::ValueTree KantusRandomizerPlugin::create()
 KantusRandomizerPlugin::KantusRandomizerPlugin(te::PluginCreationInfo info)
     : KantusMidiFxBase(info)
 {
-    activeOutNote.fill(-1);
+    for (auto& ch : activeOutNote)
+        ch.fill(-1);
     auto* um = getUndoManager();
 
     const auto formatInt = [](float value) { return juce::String(juce::roundToInt(value)); };
@@ -1426,13 +1569,13 @@ std::uint64_t KantusRandomizerPlugin::hash(std::uint64_t value) noexcept
 
 void KantusRandomizerPlugin::reset()
 {
-    samplePosition = 0;
-    activeOutNote.fill(-1);
+    for (auto& ch : activeOutNote)
+        ch.fill(-1);
 }
 
 void KantusRandomizerPlugin::midiPanic()
 {
-    reset();
+    requestMidiPanic();
 }
 
 void KantusRandomizerPlugin::flushPluginStateToValueTree()
@@ -1450,37 +1593,65 @@ void KantusRandomizerPlugin::restorePluginStateFromValueTree(const juce::ValueTr
 
 void KantusRandomizerPlugin::releaseAllNotes(te::MidiMessageArray* midi, double timeSeconds)
 {
-    juce::ignoreUnused(midi, timeSeconds);
-    activeOutNote.fill(-1);
+    for (int ch = 0; ch < 16; ++ch) {
+        for (int n = 0; n < 128; ++n) {
+            const int out = activeOutNote[static_cast<std::size_t>(ch)][static_cast<std::size_t>(n)];
+
+            if (out >= 0 && midi != nullptr)
+                midi->addMidiMessage(juce::MidiMessage::noteOff(ch + 1, out), timeSeconds, {});
+
+            activeOutNote[static_cast<std::size_t>(ch)][static_cast<std::size_t>(n)] = -1;
+        }
+    }
 }
 
 void KantusRandomizerPlugin::processMidiBuffer(te::MidiMessageArray& midi, int numSamples,
                                                double blockSeconds)
 {
-    juce::ignoreUnused(blockSeconds);
+    juce::ignoreUnused(numSamples, blockSeconds);
 
     const int pitchRange = juce::jlimit(0, 24, juce::roundToInt(parameterValue(pitchRangeParam, 0.0f)));
     const int velocityRange = juce::jlimit(0, 64, juce::roundToInt(parameterValue(velocityRangeParam, 0.0f)));
     const int probability = juce::jlimit(0, 100, juce::roundToInt(parameterValue(probabilityParam, 100.0f)));
     const std::uint64_t seed = static_cast<std::uint64_t>(
         juce::jlimit(0, 999, juce::roundToInt(parameterValue(seedParam, 1.0f))));
+    const std::int64_t blockStartSamples = static_cast<std::int64_t>(
+        std::llround(currentBlockEditTimeSeconds * midiSampleRate));
 
-    for (int i = 0; i < midi.size(); ++i) {
-        auto& message = midi[i];
+    inputScratch.clear();
+    const int inputCount = juce::jmin(512, midi.size());
+
+    for (int i = 0; i < inputCount; ++i)
+        inputScratch.addMidiMessage(midi[i], {});
+
+    midi.clear();
+
+    for (int i = 0; i < inputCount; ++i) {
+        auto message = inputScratch[i];
 
         if (message.isNoteOn(false)) {
+            const int chIdx = juce::jlimit(0, 15, message.getChannel() - 1);
             const int inputNote = juce::jlimit(0, 127, message.getNoteNumber());
+            const int prevOut = activeOutNote[static_cast<std::size_t>(chIdx)][static_cast<std::size_t>(inputNote)];
+
+            if (prevOut >= 0) {
+                midi.addMidiMessage(juce::MidiMessage::noteOff(chIdx + 1, prevOut),
+                                    message.getTimeStamp(), {});
+            }
+
             int outNote = inputNote;
             int outVelocity = juce::jlimit(1, 127, static_cast<int>(message.getVelocity()));
 
-            // Coordinate key: absolute position, note, channel and seed. A different block
-            // split cannot change the result because the position is absolute.
-            const std::uint64_t offsetSamples = static_cast<std::uint64_t>(
+            // Coordinate key: edit timeline position, note, channel and seed. A different
+            // block split cannot change the result because position comes from fc.editTime.
+            const std::int64_t offsetSamples = static_cast<std::int64_t>(
                 juce::jmax(0, juce::roundToInt(message.getTimeStamp() * midiSampleRate)));
-            const std::uint64_t key = (samplePosition + offsetSamples)
+            const std::uint64_t timelineSample = static_cast<std::uint64_t>(
+                std::max<std::int64_t>(0, blockStartSamples + offsetSamples));
+            const std::uint64_t key = timelineSample
                                       ^ (seed * 0x9E3779B97F4A7C15ull)
                                       ^ (static_cast<std::uint64_t>(inputNote + 1) << 32)
-                                      ^ static_cast<std::uint64_t>(message.getChannel());
+                                      ^ static_cast<std::uint64_t>(chIdx + 1);
 
             const std::uint64_t roll = hash(key + 1) % 100ull;
 
@@ -1500,20 +1671,24 @@ void KantusRandomizerPlugin::processMidiBuffer(te::MidiMessageArray& midi, int n
                 }
             }
 
-            activeOutNote[static_cast<std::size_t>(inputNote)] = outNote;
+            activeOutNote[static_cast<std::size_t>(chIdx)][static_cast<std::size_t>(inputNote)] = outNote;
             message.setNoteNumber(outNote);
             message.setVelocity(static_cast<float>(outVelocity) / 127.0f);
+            midi.addMidiMessage(message, {});
         } else if (message.isNoteOff(true)) {
+            const int chIdx = juce::jlimit(0, 15, message.getChannel() - 1);
             const int inputNote = juce::jlimit(0, 127, message.getNoteNumber());
-            const int remembered = activeOutNote[static_cast<std::size_t>(inputNote)];
+            const int remembered = activeOutNote[static_cast<std::size_t>(chIdx)][static_cast<std::size_t>(inputNote)];
             message.setNoteNumber(remembered >= 0 ? remembered : inputNote);
-            activeOutNote[static_cast<std::size_t>(inputNote)] = -1;
+            activeOutNote[static_cast<std::size_t>(chIdx)][static_cast<std::size_t>(inputNote)] = -1;
+            midi.addMidiMessage(message, {});
         } else if (message.isAllNotesOff() || message.isAllSoundOff()) {
-            activeOutNote.fill(-1);
+            releaseAllNotes(&midi, message.getTimeStamp());
+            midi.addMidiMessage(message, {});
+        } else {
+            midi.addMidiMessage(message, {});
         }
     }
-
-    samplePosition += static_cast<std::uint64_t>(juce::jmax(1, numSamples));
 }
 
 //==============================================================================

@@ -55,16 +55,22 @@ protected:
         return parameter != nullptr ? parameter->getCurrentValue() : fallback;
     }
 
+    /** Requests a lock-free MIDI panic handled at the top of the next audio block. */
+    void requestMidiPanic() noexcept { panicRequested.store(true, std::memory_order_release); }
+
     /** The edit tempo at the start of the block, read without allocation or locks.
         A tempo change between blocks is picked up on the next block. */
     double editTempoBpmAt(const te::PluginRenderContext& fc) const noexcept
     {
-        const double bpm = edit.tempoSequence.getTempoAt(fc.editTime.getStart()).getBpm();
+        const double bpm = edit.tempoSequence.getInternalSequence().getBpmAt(fc.editTime.getStart());
         return std::isfinite(bpm) && bpm > 0.0 ? juce::jlimit(20.0, 300.0, bpm) : 120.0;
     }
 
     double midiSampleRate = 48000.0;
     int midiBlockSize = 512;
+    double currentBlockEditTimeSeconds = 0.0;
+    std::atomic<bool> panicRequested { false };
+    te::MidiMessageArray inputScratch;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(KantusMidiFxBase)
 };
@@ -313,9 +319,9 @@ protected:
 private:
     static int snapToScale(int note, int rootKey, int scale) noexcept;
 
-    /** The note this plugin actually sent for each input note, so a note-off still
-        reaches it after semitones or scale change mid-hold. -1 means not held. */
-    std::array<int, 128> activeOutNote {};
+    /** The note this plugin actually sent for each (channel, input note), so a note-off
+        still reaches it after semitones or scale change mid-hold. -1 means not held. */
+    std::array<std::array<int, 128>, 16> activeOutNote {};
 
     te::AutomatableParameter::Ptr semitonesParam;
     te::AutomatableParameter::Ptr rootKeyParam;
@@ -375,6 +381,7 @@ protected:
 
 private:
     struct Event {
+        std::uint64_t pairId = 0;
         int inputNote = -1;
         int channel = 1;
         int note = -1;
@@ -389,6 +396,7 @@ private:
 
     std::array<Event, kMaxEvents> events {};
     int eventCount = 0;
+    std::uint64_t nextPairId = 1;
 
     std::atomic<double> tempoBpm { 120.0 };
 
@@ -440,8 +448,7 @@ protected:
 private:
     static std::uint64_t hash(std::uint64_t value) noexcept;
 
-    std::uint64_t samplePosition = 0;
-    std::array<int, 128> activeOutNote {};
+    std::array<std::array<int, 128>, 16> activeOutNote {};
 
     te::AutomatableParameter::Ptr pitchRangeParam;
     te::AutomatableParameter::Ptr velocityRangeParam;
