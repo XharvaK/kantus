@@ -58,12 +58,16 @@ private:
         juce::Slider knob;
         juce::Label name;
         juce::Label value;
+        juce::TextButton mapButton;
     };
 
     void refreshTrackList();
     void updateRow(MacroRow& row);
     te::Track* getSelectedTrack() const;
     void commitKnob(MacroRow& row);
+    void openMacroMenu(MacroRow& row, juce::Component* anchor);
+    void beginRenameMacro(MacroRow& row);
+    void commitRenameMacro(bool apply);
 
     te::Edit* edit = nullptr;
     ProjectController* projectController = nullptr;
@@ -73,6 +77,8 @@ private:
     std::vector<std::unique_ptr<MacroRow>> rows;
     std::vector<juce::String> trackIds;
     juce::String selectedTrackId;
+    std::unique_ptr<juce::TextEditor> renameEditor;
+    int renamingMacroIndex = -1;
     bool gestureActive = false;
     bool updating = false;
 

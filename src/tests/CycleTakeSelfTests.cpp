@@ -1581,7 +1581,9 @@ void runCycleTakeSelfTests(AudioSession& session,
                 }
             }
             const auto described = TakeController::describeCommands();
-            const bool describedOk = described.isArray() && described.size() == 7;
+            const bool describedOk = described.isArray()
+                                     && described.size() == TakeController::getCommandIds().size()
+                                     && described.size() >= 8;
 
             ok = selRes.ok && selRes.activeTakeIndex == 0
                  && nextRes.ok && afterNext.has_value() && afterNext->activeTakeIndex == 1

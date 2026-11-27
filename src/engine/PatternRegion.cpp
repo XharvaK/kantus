@@ -1,5 +1,7 @@
 #include "engine/PatternRegion.h"
 
+#include "engine/UndoScope.h"
+
 #include <cmath>
 #include <cstdint>
 
@@ -25,8 +27,8 @@ constexpr int kMaxRepeat = 8;
 constexpr double kMinNoteBeats = 1.0 / 64.0;
 constexpr double kBeatEpsilon = 1.0e-9;
 
-/** Deterministic per-step probability gate: the same row and step always decide alike. */
-bool stepPlays(int row, int step, int probability)
+/** Deterministic per-step probability gate: each row, step, and cycle decides consistently. */
+bool stepPlays(int row, int step, int cycleIndex, int probability)
 {
     if (probability <= 0)
         return false;
@@ -34,7 +36,8 @@ bool stepPlays(int row, int step, int probability)
         return true;
 
     std::uint32_t hash = static_cast<std::uint32_t>(row) * 2654435761u
-                         ^ static_cast<std::uint32_t>(step) * 2246822519u;
+                         ^ static_cast<std::uint32_t>(step) * 2246822519u
+                         ^ static_cast<std::uint32_t>(cycleIndex) * 1597334677u;
     hash ^= hash >> 13;
     hash *= 2654435761u;
     hash ^= hash >> 16;
@@ -248,6 +251,7 @@ te::MidiClip* PatternRegion::createClip(te::Edit& edit, te::AudioTrack& track,
         return nullptr;
     }
 
+    undo::beginTransaction(edit, "Create Pattern Region");
     auto& undoManager = edit.getUndoManager();
     const auto startTime = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat));
     const auto endTime = edit.tempoSequence.toTime(
@@ -292,12 +296,13 @@ int PatternRegion::renderToMidi(te::MidiList& list, const Pattern& pattern,
 
         const int note = juce::jlimit(0, 127, defaultNoteForRow(r) + options.transpose);
 
+        int cycleIndex = 0;
         for (double cycleStart = 0.0; cycleStart < clipLengthBeats - kBeatEpsilon;
-             cycleStart += cycleBeats) {
+             cycleStart += cycleBeats, ++cycleIndex) {
             for (int s = 0; s < row.length; ++s) {
                 const auto& step = row.steps[static_cast<std::size_t>(s)];
 
-                if (! step.enabled || ! stepPlays(r, s, step.probability))
+                if (! step.enabled || ! stepPlays(r, s, cycleIndex, step.probability))
                     continue;
 
                 const double stepStart = cycleStart + static_cast<double>(s) * stepBeats;

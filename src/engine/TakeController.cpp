@@ -2,6 +2,7 @@
 
 #include "engine/AudioSession.h"
 #include "engine/SessionSafety.h"
+#include "engine/UndoScope.h"
 
 namespace kantus {
 
@@ -41,6 +42,7 @@ juce::StringArray TakeController::getCommandIds()
         "kantus.take.previous",
         "kantus.take.toggleExpand",
         "kantus.take.flatten",
+        "kantus.take.renameComp",
         "kantus.record.setOverlapAudio",
         "kantus.record.setOverlapMidi"
     };
@@ -65,6 +67,7 @@ juce::var TakeController::describeCommands()
     addCmd("kantus.take.previous", "Select the previous take inside a take folder.", { "trackIndex", "folderId" });
     addCmd("kantus.take.toggleExpand", "Expand or collapse a take folder's take lanes.", { "trackIndex", "folderId", "expanded" });
     addCmd("kantus.take.flatten", "Flatten a take folder to permanent clips.", { "trackIndex", "folderId" });
+    addCmd("kantus.take.renameComp", "Rename a comp segment inside a take folder.", { "trackIndex", "folderId", "segmentIndex", "name" });
     addCmd("kantus.record.setOverlapAudio", "Set overlapping audio recording mode.", { "mode" });
     addCmd("kantus.record.setOverlapMidi", "Set overlapping MIDI recording mode.", { "mode" });
 
@@ -195,6 +198,55 @@ TakeController::Result TakeController::applyCommand(te::Edit& edit,
             return Result::failure(commandId, "flattenFailed", "Failed to flatten take folder.");
 
         return Result::success(commandId, "Flatten Take Folder", resolvedTrackIdx, folderId, -1);
+    }
+
+    if (commandId == "kantus.take.renameComp") {
+        const juce::String newName = args.isObject() ? args.getProperty("name", "").toString().trim()
+                                                   : juce::String{};
+        if (newName.isEmpty())
+            return Result::failure(commandId, "missingName", "renameComp requires a non-empty name.");
+
+        int segIdx = -1;
+        if (args.isObject() && args.hasProperty("segmentIndex")) {
+            segIdx = static_cast<int>(args.getProperty("segmentIndex", -1));
+        } else if (!folderInfo->compSegments.empty()) {
+            const double beat = edit.tempoSequence.toBeats(edit.getTransport().getPosition()).inBeats();
+            for (std::size_t i = 0; i < folderInfo->compSegments.size(); ++i) {
+                if (beat >= folderInfo->compSegments[i].startBeat && beat < folderInfo->compSegments[i].endBeat) {
+                    segIdx = static_cast<int>(i);
+                    break;
+                }
+            }
+            if (segIdx < 0)
+                segIdx = 0;
+        }
+
+        if (segIdx < 0 || segIdx >= static_cast<int>(folderInfo->compSegments.size()))
+            return Result::failure(commandId, "invalidSegment", "No comp segment at index " + juce::String(segIdx) + ".");
+
+        auto foldersNode = targetTrack->state.getChildWithName("KANTUS_TAKE_FOLDERS");
+        juce::ValueTree folderTree;
+        for (const auto& child : foldersNode) {
+            if (child.hasType("KANTUS_TAKE_FOLDER") && child.getProperty("id").toString() == folderId) {
+                folderTree = child;
+                break;
+            }
+        }
+        if (!folderTree.isValid())
+            return Result::failure(commandId, "unknownFolder", "Unknown take folder state: " + folderId);
+
+        const juce::Identifier compNamesProp("kantusCompNames");
+        juce::Array<juce::var> names;
+        if (auto* arr = folderTree.getProperty(compNamesProp).getArray())
+            names = *arr;
+        while (names.size() <= segIdx)
+            names.add("Comp " + juce::String(names.size() + 1));
+        names.set(segIdx, newName);
+
+        undo::beginTransaction(edit, "Rename Comp");
+        folderTree.setProperty(compNamesProp, juce::var(names), &edit.getUndoManager());
+        return Result::success(commandId, "Rename Comp to " + newName,
+                               resolvedTrackIdx, folderId, folderInfo->activeTakeIndex);
     }
 
     return Result::failure(commandId, "unknownCommand", "Unknown take command: " + commandId);

@@ -9,6 +9,7 @@
 #include "engine/commands/CommandSchemaHelpers.h"
 #include "ui/CommandRegistry.h"
 #include "ui/KeyCommandsWindow.h"
+#include "engine/TrackStacks.h"
 #include "ui/NormaLookAndFeel.h"
 #include "ui/RightPaneHost.h"
 #include "ui/SmartControlsPanel.h"
@@ -563,6 +564,64 @@ void runJ03Checks(AudioSession& session, const CheckFn& check)
           clearAll.status == "applied" && learn.getMap().bindings().empty());
 }
 
+void runWaveS3SmartControlsChecks(const CheckFn& check)
+{
+    AudioSession s3Session(false);
+    auto& edit = s3Session.getEdit();
+    auto& controller = s3Session.getProjectController();
+    auto& host = s3Session.getPluginHostManager();
+
+    controller.resetToEmptyProject(host);
+    auto tracks = te::getAudioTracks(edit);
+    auto* track = tracks.isEmpty() ? controller.addAudioTrack("Macro Test") : tracks.getFirst();
+
+    bool invAndUndoOk = false;
+    if (track != nullptr) {
+        if (auto* vol = track->getVolumePlugin()) {
+            SmartControlMapping inv;
+            inv.parameterId = vol->volParam->paramID;
+            inv.minNormalised = 0.8f;
+            inv.maxNormalised = 0.2f;
+            SmartControls::mapParameter(edit, *track, 1, inv);
+            SmartControls::applyMacroOnce(edit, *track, 1, 0.0f, "Test Macro Inv");
+            const float atZero = vol->volParam->getCurrentNormalisedValue();
+            SmartControls::applyMacroOnce(edit, *track, 1, 1.0f, "Test Macro Inv Hi");
+            const float atOne = vol->volParam->getCurrentNormalisedValue();
+
+            // followNativeMacros must not add undo transactions on timer polling.
+            const int undoBefore = edit.getUndoManager().getUndoDescriptions().size();
+            SmartControls::followNativeMacros(edit, *track);
+            const int undoAfter = edit.getUndoManager().getUndoDescriptions().size();
+
+            invAndUndoOk = std::abs(atZero - 0.8f) < 0.05f
+                           && std::abs(atOne - 0.2f) < 0.05f
+                           && undoAfter == undoBefore;
+        }
+    }
+    check("SmartControls S3 inverted macro range and silent followNativeMacros work cleanly",
+          invAndUndoOk);
+
+    // Verify FolderTrack summing stack controllable check + SmartControlsPanel Map button
+    juce::Array<te::Track*> grp;
+    if (track != nullptr)
+        grp.add(track);
+    auto* stack = TrackStacks::createStack(edit, grp, TrackStacks::Kind::audioSumming, "Stack Macro");
+    const bool controllableStack = stack != nullptr && SmartControls::isControllableTrack(*stack);
+
+    NormaLookAndFeel laf;
+    SmartControlsPanel panel(edit, controller, laf);
+    panel.setSize(480, 420);
+    panel.refresh();
+    int mapBtnCount = 0;
+    for (int i = 0; i < panel.getNumChildComponents(); ++i)
+        if (auto* btn = dynamic_cast<juce::TextButton*>(panel.getChildComponent(i)))
+            if (btn->getButtonText() == "Map")
+                ++mapBtnCount;
+
+    check("SmartControls S3 stack folder is controllable and panel shows Map buttons",
+          controllableStack && mapBtnCount == SmartControls::kMacroCount);
+}
+
 } // namespace
 
 void runSmartControlsSelfTests(AudioSession& session, const CheckFn& check)
@@ -570,6 +629,7 @@ void runSmartControlsSelfTests(AudioSession& session, const CheckFn& check)
     runJ01Checks(session, check);
     runJ02Checks(check);
     runJ03Checks(session, check);
+    runWaveS3SmartControlsChecks(check);
 }
 
 } // namespace kantus::tests

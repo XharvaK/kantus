@@ -1092,7 +1092,8 @@ private:
 };
 
 /** Step sequencer dialog content for one pattern region. */
-class PatternEditorContent final : public juce::Component
+class PatternEditorContent final : public juce::Component,
+                                   private juce::Timer
 {
 public:
     PatternEditorContent(NormaLookAndFeel& lookAndFeel,
@@ -1103,16 +1104,100 @@ public:
         sequencer.setPattern(pattern);
         addAndMakeVisible(sequencer);
 
+        auto setupLabel = [this](juce::Label& lbl, const juce::String& text) {
+            lbl.setText(text, juce::dontSendNotification);
+            lbl.setFont(laf.makeFont(norma::core::text::meta));
+            lbl.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(laf.theme().text_secondary));
+            addAndMakeVisible(lbl);
+        };
+        auto setupSlider = [this](juce::Slider& s, double minV, double maxV, double stepV) {
+            s.setSliderStyle(juce::Slider::LinearHorizontal);
+            s.setTextBoxStyle(juce::Slider::TextBoxRight, false,
+                              px(norma::core::space::s32 + norma::core::space::s8),
+                              px(norma::core::size::controlSm));
+            s.setRange(minV, maxV, stepV);
+            s.onValueChange = [this] {
+                if (!syncingControls)
+                    commitStepControls();
+            };
+            addAndMakeVisible(s);
+        };
+
+        setupLabel(velLabel, "Vel");
+        setupSlider(velSlider, 1.0, 127.0, 1.0);
+        setupLabel(gateLabel, "Gate");
+        setupSlider(gateSlider, 0.1, 2.0, 0.05);
+        setupLabel(probLabel, "Prob");
+        setupSlider(probSlider, 0.0, 100.0, 1.0);
+        setupLabel(ratchetLabel, "Ratch");
+        setupSlider(ratchetSlider, 1.0, 8.0, 1.0);
+        setupLabel(repeatLabel, "Rep");
+        setupSlider(repeatSlider, 0.0, 8.0, 1.0);
+
+        setupLabel(rowLenLabel, "Len");
+        for (int len : { 4, 8, 12, 16, 32, 64 })
+            rowLenBox.addItem(juce::String(len), len);
+        rowLenBox.onChange = [this] {
+            if (!syncingControls)
+                commitRowControls();
+        };
+        addAndMakeVisible(rowLenBox);
+
+        setupLabel(rowRateLabel, "Rate");
+        int rateId = 1;
+        for (const char* rate : { "1/4", "1/8", "1/16", "1/32" })
+            rowRateBox.addItem(rate, rateId++);
+        rowRateBox.onChange = [this] {
+            if (!syncingControls)
+                commitRowControls();
+        };
+        addAndMakeVisible(rowRateBox);
+
         convertButton.setButtonText("Convert to MIDI Region");
         convertButton.onClick = [this] { if (onConvert) onConvert(); };
         addAndMakeVisible(convertButton);
 
-        setSize(px(norma::core::space::s48 * 21.0f), px(norma::core::space::s48 * 10.0f));
+        sequencer.setStepSelectedCallback([this](int, int) { syncControlsFromPattern(); });
+        syncControlsFromPattern();
+
+        setSize(px(norma::core::space::s48 * 22.0f), px(norma::core::space::s48 * 11.0f));
+        startTimerHz(15);
     }
 
     ~PatternEditorContent() override
     {
+        stopTimer();
         setLookAndFeel(nullptr);
+    }
+
+    void setPlayheadProvider(std::function<int()> provider)
+    {
+        playheadStepProvider = std::move(provider);
+    }
+
+    void syncControlsFromPattern()
+    {
+        const auto& pat = sequencer.getPattern();
+        const int r = juce::jlimit(0, PatternRegion::kRowCount - 1, sequencer.getSelectedRow());
+        const int s = juce::jlimit(0, PatternRegion::kStepCount - 1, sequencer.getSelectedStep());
+        const auto& row = pat.rows[static_cast<std::size_t>(r)];
+        const auto& step = row.steps[static_cast<std::size_t>(s)];
+
+        syncingControls = true;
+        velSlider.setValue(step.velocity, juce::dontSendNotification);
+        gateSlider.setValue(step.gate, juce::dontSendNotification);
+        probSlider.setValue(step.probability, juce::dontSendNotification);
+        ratchetSlider.setValue(step.ratchet, juce::dontSendNotification);
+        repeatSlider.setValue(step.repeat, juce::dontSendNotification);
+        if (rowLenBox.indexOfItemId(row.length) < 0)
+            rowLenBox.addItem(juce::String(row.length), row.length);
+        rowLenBox.setSelectedId(row.length, juce::dontSendNotification);
+        int rateId = 3;
+        if (row.rate == "1/4") rateId = 1;
+        else if (row.rate == "1/8") rateId = 2;
+        else if (row.rate == "1/32") rateId = 4;
+        rowRateBox.setSelectedId(rateId, juce::dontSendNotification);
+        syncingControls = false;
     }
 
     void paint(juce::Graphics& g) override
@@ -1124,17 +1209,82 @@ public:
     {
         auto area = getLocalBounds().reduced(px(norma::core::space::s12));
         auto bottom = area.removeFromBottom(px(norma::core::size::controlMd));
+        area.removeFromBottom(px(norma::core::space::s6));
+        auto inspector = area.removeFromBottom(px(norma::core::size::controlMd));
         area.removeFromBottom(px(norma::core::space::s8));
+
         convertButton.setBounds(bottom.removeFromRight(px(norma::core::space::s48 * 5.0f)));
+
+        const int lblW = px(norma::core::space::s32 + norma::core::space::s4);
+        const int sliderW = px(norma::core::space::s48 * 2.5f);
+        const int gap = px(norma::core::space::s6);
+        auto placeSlider = [&](juce::Label& l, juce::Slider& s) {
+            l.setBounds(inspector.removeFromLeft(lblW));
+            s.setBounds(inspector.removeFromLeft(sliderW));
+            inspector.removeFromLeft(gap);
+        };
+        placeSlider(velLabel, velSlider);
+        placeSlider(gateLabel, gateSlider);
+        placeSlider(probLabel, probSlider);
+        placeSlider(ratchetLabel, ratchetSlider);
+        placeSlider(repeatLabel, repeatSlider);
+
+        rowLenLabel.setBounds(inspector.removeFromLeft(lblW));
+        rowLenBox.setBounds(inspector.removeFromLeft(px(norma::core::space::s48 + norma::core::space::s12)));
+        inspector.removeFromLeft(gap);
+        rowRateLabel.setBounds(inspector.removeFromLeft(lblW));
+        rowRateBox.setBounds(inspector.removeFromLeft(px(norma::core::space::s48 + norma::core::space::s16)));
+
         sequencer.setBounds(area);
     }
 
     StepSequencerView sequencer;
     juce::TextButton convertButton;
     std::function<void()> onConvert;
+    std::function<void(int row, int step, const PatternRegion::Step&)> onStepEdited;
+    std::function<void(int row, int length, const juce::String& rate)> onRowEdited;
 
 private:
+    void timerCallback() override
+    {
+        if (playheadStepProvider) {
+            const int nextStep = playheadStepProvider();
+            if (nextStep != sequencer.getPlayheadStep())
+                sequencer.setPlayheadStep(nextStep);
+        }
+    }
+
+    void commitStepControls()
+    {
+        const int r = sequencer.getSelectedRow();
+        const int s = sequencer.getSelectedStep();
+        auto step = sequencer.getPattern().rows[static_cast<std::size_t>(r)]
+                        .steps[static_cast<std::size_t>(s)];
+        step.velocity = juce::jlimit(PatternRegion::kMinVelocity, PatternRegion::kMaxVelocity,
+                                     juce::roundToInt(velSlider.getValue()));
+        step.gate = static_cast<float>(gateSlider.getValue());
+        step.probability = juce::jlimit(0, 100, juce::roundToInt(probSlider.getValue()));
+        step.ratchet = juce::jlimit(1, 8, juce::roundToInt(ratchetSlider.getValue()));
+        step.repeat = juce::jlimit(0, 8, juce::roundToInt(repeatSlider.getValue()));
+        if (onStepEdited)
+            onStepEdited(r, s, step);
+    }
+
+    void commitRowControls()
+    {
+        const int r = sequencer.getSelectedRow();
+        const int len = juce::jmax(1, rowLenBox.getSelectedId());
+        const juce::String rate = rowRateBox.getText().isNotEmpty() ? rowRateBox.getText() : "1/16";
+        if (onRowEdited)
+            onRowEdited(r, len, rate);
+    }
+
     NormaLookAndFeel& laf;
+    bool syncingControls = false;
+    juce::Label velLabel, gateLabel, probLabel, ratchetLabel, repeatLabel, rowLenLabel, rowRateLabel;
+    juce::Slider velSlider, gateSlider, probSlider, ratchetSlider, repeatSlider;
+    juce::ComboBox rowLenBox, rowRateBox;
+    std::function<int()> playheadStepProvider;
 };
 
 MainComponent::MainComponent(AudioSession& audioSession, Appearance appearance)
@@ -3023,29 +3173,72 @@ void MainComponent::showPatternEditor()
     const auto clipId = selected->itemID.toString();
     auto* content = new PatternEditorContent(laf, *pattern);
 
-    content->sequencer.setStepChangedCallback(
-        [this, clipId, content](int row, int step, const PatternRegion::Step& next) {
-            auto args = commands::makeObject();
-            commands::setProp(args, "clipId", clipId);
-            commands::setProp(args, "row", row);
-            commands::setProp(args, "step", step);
-            commands::setProp(args, "enabled", next.enabled);
-            commands::setProp(args, "velocity", next.velocity);
-            commands::setProp(args, "gate", static_cast<double>(next.gate));
-            commands::setProp(args, "probability", static_cast<double>(next.probability));
-            commands::setProp(args, "ratchet", next.ratchet);
-            commands::setProp(args, "repeat", next.repeat);
+    auto applyStepUpdate = [this, clipId, content](int row, int step, const PatternRegion::Step& next) {
+        auto args = commands::makeObject();
+        commands::setProp(args, "clipId", clipId);
+        commands::setProp(args, "row", row);
+        commands::setProp(args, "step", step);
+        commands::setProp(args, "enabled", next.enabled);
+        commands::setProp(args, "velocity", next.velocity);
+        commands::setProp(args, "gate", static_cast<double>(next.gate));
+        commands::setProp(args, "probability", static_cast<double>(next.probability));
+        commands::setProp(args, "ratchet", next.ratchet);
+        commands::setProp(args, "repeat", next.repeat);
 
-            CommandService service(session);
-            service.execute("kantus.pattern.setStep", args, {}, std::nullopt, false, true);
+        CommandService service(session);
+        service.execute("kantus.pattern.setStep", args, {}, std::nullopt, false, true);
 
-            if (auto* clip = te::findClipForID(session.getEdit(),
-                                              te::EditItemID::fromString(clipId)))
-                if (const auto updated = PatternRegion::patternOf(*clip))
-                    content->sequencer.setPattern(*updated);
+        if (auto* clip = te::findClipForID(session.getEdit(), te::EditItemID::fromString(clipId))) {
+            if (const auto updated = PatternRegion::patternOf(*clip)) {
+                content->sequencer.setPattern(*updated);
+                content->syncControlsFromPattern();
+            }
+        }
+        refreshAfterCommand();
+    };
 
-            refreshAfterCommand();
-        });
+    auto applyRowUpdate = [this, clipId, content](int row, int length, const juce::String& rate) {
+        auto args = commands::makeObject();
+        commands::setProp(args, "clipId", clipId);
+        commands::setProp(args, "row", row);
+        commands::setProp(args, "length", length);
+        commands::setProp(args, "rate", rate);
+
+        CommandService service(session);
+        service.execute("kantus.pattern.setRow", args, {}, std::nullopt, false, true);
+
+        if (auto* clip = te::findClipForID(session.getEdit(), te::EditItemID::fromString(clipId))) {
+            if (const auto updated = PatternRegion::patternOf(*clip)) {
+                content->sequencer.setPattern(*updated);
+                content->syncControlsFromPattern();
+            }
+        }
+        refreshAfterCommand();
+    };
+
+    content->sequencer.setStepChangedCallback(applyStepUpdate);
+    content->onStepEdited = applyStepUpdate;
+    content->sequencer.setRowChangedCallback(applyRowUpdate);
+    content->onRowEdited = applyRowUpdate;
+
+    content->setPlayheadProvider([this, clipId, content]() -> int {
+        auto& edit = session.getEdit();
+        if (!edit.getTransport().isPlaying())
+            return -1;
+        auto* clip = te::findClipForID(edit, te::EditItemID::fromString(clipId));
+        if (clip == nullptr)
+            return -1;
+        const double playBeat = edit.tempoSequence.toBeats(edit.getTransport().getPosition()).inBeats();
+        const double clipStartBeat = clip->getStartBeat().inBeats();
+        const double clipLen = clip->getLengthInBeats().inBeats();
+        const double relBeat = playBeat - clipStartBeat;
+        if (relBeat < 0.0 || relBeat >= clipLen)
+            return -1;
+        const int selRow = juce::jlimit(0, PatternRegion::kRowCount - 1, content->sequencer.getSelectedRow());
+        const auto& r = content->sequencer.getPattern().rows[static_cast<std::size_t>(selRow)];
+        const double stepBeats = std::max(0.0625, PatternRegion::stepBeatsForRate(r.rate));
+        return static_cast<int>(std::floor(relBeat / stepBeats)) % juce::jmax(1, r.length);
+    });
 
     content->onConvert = [this, clipId] {
         auto args = commands::makeObject();
@@ -6781,8 +6974,11 @@ bool MainComponent::keyPressed(const juce::KeyPress& key, juce::Component* origi
     if (key == juce::KeyPress::returnKey && controlLike)
         return false;
 
-    // Space always drives the transport, even while a button or slider owns focus.
+    // Space drives user-remapped commands first, then falls back to transport togglePlay
+    // even while a button or slider owns focus.
     if (key.getKeyCode() == juce::KeyPress::spaceKey && !key.getModifiers().isAnyModifierKeyDown()) {
+        if (commandRegistry.handleKeyPress(key, true))
+            return true;
         commandRegistry.invoke("kantus.transport.togglePlay");
         return true;
     }

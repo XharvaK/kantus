@@ -286,12 +286,12 @@ bool CommandRegistry::importKeyMappings(const juce::var& mappings)
         const auto id = property.name.toString();
 
         if (find(id) == nullptr)
-            return false;
+            continue;
 
         const auto parsed = juce::KeyPress::createFromDescription(property.value.toString());
 
         if (parsed.getKeyCode() == 0)
-            return false;
+            continue;
 
         loaded[id] = parsed;
     }
@@ -491,6 +491,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Expand or collapse take lanes on the active take folder."));
     add(makeCommand("kantus.take.flatten", "Flatten Take Folder", "Edit",
                     "Flatten the active take folder into permanent regions."));
+    add(makeCommand("kantus.take.renameComp", "Rename Active Comp", "Edit",
+                    "Rename the active comp segment inside a take folder."));
 
     // Markers
     add(makeCommand("kantus.marker.add", "Add Marker", "Navigate",

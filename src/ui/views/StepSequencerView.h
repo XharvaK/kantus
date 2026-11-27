@@ -20,6 +20,8 @@ namespace kantus {
 class StepSequencerView final : public juce::Component {
 public:
     using StepChanged = std::function<void(int row, int step, const PatternRegion::Step&)>;
+    using StepSelected = std::function<void(int row, int step)>;
+    using RowChanged = std::function<void(int row, int length, const juce::String& rate)>;
 
     explicit StepSequencerView(NormaLookAndFeel& lookAndFeel);
     ~StepSequencerView() override;
@@ -27,6 +29,12 @@ public:
     void setPattern(const PatternRegion::Pattern& pattern);
     const PatternRegion::Pattern& getPattern() const noexcept { return pattern; }
     void setStepChangedCallback(StepChanged callback);
+    void setStepSelectedCallback(StepSelected callback);
+    void setRowChangedCallback(RowChanged callback);
+
+    void setSelectedCell(int row, int step);
+    int getSelectedRow() const noexcept { return selectedRow; }
+    int getSelectedStep() const noexcept { return selectedStep; }
 
     /** Optional playback cursor: the step being played, or -1 for none. */
     void setPlayheadStep(int step);
@@ -40,6 +48,8 @@ public:
     void paint(juce::Graphics& g) override;
     void resized() override;
     void mouseDown(const juce::MouseEvent& event) override;
+    void mouseDrag(const juce::MouseEvent& event) override;
+    void mouseUp(const juce::MouseEvent& event) override;
 
 private:
     struct Layout {
@@ -51,11 +61,21 @@ private:
 
     Layout computeLayout() const;
     void setStep(int row, int step, PatternRegion::Step next);
+    void showRowMenu(int row, juce::Point<int> screenPos);
 
     NormaLookAndFeel& laf;
     PatternRegion::Pattern pattern;
     StepChanged stepChanged;
+    StepSelected stepSelected;
+    RowChanged rowChanged;
+    int selectedRow = 0;
+    int selectedStep = 0;
     int playheadStep = -1;
+    bool draggingVelocity = false;
+    int dragStartY = 0;
+    int dragStartVelocity = 100;
+    int dragRow = 0;
+    int dragStep = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(StepSequencerView)
 };

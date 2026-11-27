@@ -685,6 +685,11 @@ private:
     void showTakeFolderChooserMenu(te::AudioTrack& track,
                                    const ProjectController::TakeFolderInfo& folder,
                                    juce::Point<int> screenPos);
+    void beginCompRename(te::AudioTrack& track,
+                         const ProjectController::TakeFolderInfo& folder,
+                         int segmentIndex,
+                         juce::Point<int> screenPos);
+    void commitCompRename(bool apply);
     void paintLiveRecordingClip(juce::Graphics& g,
                                 te::AudioTrack& track,
                                 juce::Rectangle<int> laneRect);
@@ -980,6 +985,12 @@ private:
     std::unique_ptr<juce::TextEditor> mapValueEditor;
     bool mapEditorIsTempo = true;
     int mapEditorPointIndex = -1;
+
+    // Inline comp segment rename state
+    std::unique_ptr<juce::TextEditor> compRenameEditor;
+    te::EditItemID compRenameTrackId;
+    juce::String compRenameFolderId;
+    int compRenameSegmentIndex = -1;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ArrangeTimelineComponent)
 };

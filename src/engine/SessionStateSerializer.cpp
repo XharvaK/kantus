@@ -460,7 +460,7 @@ juce::var SessionStateSerializer::serializeTracks(const te::Edit& edit, const Pr
         // Take folders array (per-region audio/MIDI) plus legacy takeFolder alias for folder 0
         juce::Array<juce::var> takeFoldersArr;
         const auto folders = controller.getTakeFolders(*track);
-        auto makeFolderJson = [](const ProjectController::TakeFolderInfo& f) {
+        auto makeFolderJson = [track](const ProjectController::TakeFolderInfo& f) {
             auto folderObj = std::make_unique<juce::DynamicObject>();
             folderObj->setProperty("id", f.id);
             folderObj->setProperty("kind", f.kind == ProjectController::TakeFolderKind::midi ? "midi" : "audio");
@@ -468,6 +468,23 @@ juce::var SessionStateSerializer::serializeTracks(const te::Edit& edit, const Pr
             folderObj->setProperty("endBeat", f.endBeat);
             folderObj->setProperty("expanded", f.expanded);
             folderObj->setProperty("activeTakeIndex", f.activeTakeIndex);
+
+            juce::Array<juce::var> storedCompNames;
+            const auto foldersTree = track->state.getChildWithName("KANTUS_TAKE_FOLDERS");
+            for (const auto& ft : foldersTree) {
+                if (ft.hasType("KANTUS_TAKE_FOLDER") && ft.getProperty("id").toString() == f.id) {
+                    if (auto* arr = ft.getProperty("kantusCompNames").getArray())
+                        storedCompNames = *arr;
+                    break;
+                }
+            }
+            juce::Array<juce::var> compNamesArr;
+            for (int i = 0; i < static_cast<int>(f.compSegments.size()); ++i) {
+                const auto candidate = i < storedCompNames.size() ? storedCompNames[i].toString().trim()
+                                                                  : juce::String{};
+                compNamesArr.add(candidate.isNotEmpty() ? candidate : ("Comp " + juce::String(i + 1)));
+            }
+            folderObj->setProperty("compNames", compNamesArr);
 
             juce::Array<juce::var> takesArr;
             for (int i = 0; i < static_cast<int>(f.takes.size()); ++i) {

@@ -332,12 +332,18 @@ AudioSession::AudioSession(bool openHardwareDevices)
     pluginHost = std::make_unique<PluginHostManager>(*engine);
     builtInRegistrationCountAtStartup = PluginHostManager::getBuiltInRegistrationCountForTest(*engine);
 
-    // Headless sessions (the offline MCP child and the self-test) get their own Tracktion temp
-    // folder, so their exit cannot delete the files of a running GUI in this process's parent.
+    // Headless sessions (the offline MCP child and self-tests) get a unique per-instance
+    // folder under tempDirectory/KantusHeadless so exit never deletes another session's
+    // temp files or nests pid- paths inside persisted Tracktion tempDirectory settings.
     if (! openHardwareDevices) {
-        const auto base = engine->getTemporaryFileManager().getTempDirectory();
-        headlessTempDirectory = base.getChildFile("pid-"
-                                                  + juce::String(currentProcessId()));
+        static std::atomic<int> headlessSessionCounter { 0 };
+        const int seq = headlessSessionCounter.fetch_add(1, std::memory_order_relaxed) + 1;
+        const auto base = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                              .getChildFile("KantusHeadless");
+        base.createDirectory();
+        headlessTempDirectory = base.getChildFile("pid-" + juce::String(currentProcessId())
+                                                  + "-" + juce::String(seq));
+        headlessTempDirectory.createDirectory();
         engine->getTemporaryFileManager().setTempDirectory(headlessTempDirectory);
     }
 

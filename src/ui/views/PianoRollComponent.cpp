@@ -2229,6 +2229,19 @@ void PianoRollComponent::paintNoteGrid(juce::Graphics& g, juce::Rectangle<int> a
                    false);
     }
 
+    // Step-input cursor indicator inside the grid (WF-M06)
+    if (stepInputEnabled && targetClip.get() != nullptr) {
+        const double cursorBeat = stepInputCursorValid ? stepInputBeat : 0.0;
+        const float cursorX = beatToX(cursorBeat);
+        if (cursorX >= static_cast<float>(area.getX()) && cursorX <= static_cast<float>(area.getRight())) {
+            g.setColour(NormaLookAndFeel::colour(theme.accent_fill).withAlpha(0.75f));
+            g.fillRect(cursorX - norma::core::focus::width * 0.5f,
+                       static_cast<float>(area.getY()),
+                       norma::core::focus::width,
+                       static_cast<float>(area.getHeight()));
+        }
+    }
+
     // Rubber-band marquee selection overlay
     if (dragMode == DragMode::marquee && !marqueeRect.isEmpty()) {
         g.setColour(NormaLookAndFeel::colour(theme.accent_fill).withAlpha(0.20f));
@@ -2427,9 +2440,13 @@ void PianoRollComponent::mouseDown(const juce::MouseEvent& event)
         return;
     }
 
-    // 2. Piano Key Gutter -> preview key
+    // 2. Piano Key Gutter: step input note or preview key
     if (keyGutterBounds.toFloat().contains(pos)) {
         const int note = yToPitch(pos.y);
+        if (stepInputEnabled && !event.mods.isPopupMenu()) {
+            stepInputNoteAt(note, stepInputCursorValid ? stepInputBeat : 0.0);
+            return;
+        }
         dragMode = DragMode::pianoKeyPreview;
         pressedKeyNote = note;
         sendPreviewNote(note, kDefaultNoteVelocity);
@@ -2471,6 +2488,36 @@ void PianoRollComponent::mouseDown(const juce::MouseEvent& event)
         }
 
         updateVelocityAtDrag(pos, pos);
+        return;
+    }
+
+    // 3b. CC Gutter: select CC controller type
+    if (showCcLane && ccGutterBounds.toFloat().contains(pos)) {
+        showCcTypeMenu(event.getScreenPosition());
+        return;
+    }
+
+    // 3c. CC Lane: add, edit, or delete CC points
+    if (showCcLane && ccLaneBounds.toFloat().contains(pos)) {
+        if (event.mods.isPopupMenu()) {
+            deleteNearestCcPointAt(pos);
+        } else {
+            dragMode = DragMode::ccLaneEdit;
+            laneGestureStarted = false;
+            handleCcLaneClickOrDrag(pos);
+        }
+        return;
+    }
+
+    // 3d. Automation Lane: add, edit, or delete automation points
+    if (showAutomationLane && automationLaneBounds.toFloat().contains(pos)) {
+        if (event.mods.isPopupMenu()) {
+            deleteNearestAutomationPointAt(pos);
+        } else {
+            dragMode = DragMode::automationLaneEdit;
+            laneGestureStarted = false;
+            handleAutomationLaneClickOrDrag(pos);
+        }
         return;
     }
 
@@ -2965,6 +3012,14 @@ void PianoRollComponent::mouseDrag(const juce::MouseEvent& event)
             repaint();
             break;
         }
+
+        case DragMode::ccLaneEdit:
+            handleCcLaneClickOrDrag(pos);
+            break;
+
+        case DragMode::automationLaneEdit:
+            handleAutomationLaneClickOrDrag(pos);
+            break;
     }
 
     lastDragPos = pos;
@@ -2996,6 +3051,7 @@ void PianoRollComponent::mouseUp(const juce::MouseEvent& event)
     dragMutatedNotes = false;
     dragMode = DragMode::none;
     dragCreatesNote = false;
+    laneGestureStarted = false;
     marqueeRect = {};
     dragSnapshots.clear();
     marqueeInitialSelection.clear();
@@ -3516,6 +3572,189 @@ bool PianoRollComponent::stepInputNoteAt(int pitch, double rawBeat)
     }
 
     return true;
+}
+
+void PianoRollComponent::showCcTypeMenu(juce::Point<int> screenPos)
+{
+    struct CcChoice {
+        int cc;
+        const char* label;
+    };
+    static constexpr CcChoice kChoices[] = {
+        { 1, "CC 1  Modulation" },
+        { 7, "CC 7  Channel Volume" },
+        { 10, "CC 10 Pan" },
+        { 11, "CC 11 Expression" },
+        { 64, "CC 64 Sustain Pedal" },
+        { 74, "CC 74 Filter Cutoff" }
+    };
+
+    juce::PopupMenu menu;
+    for (const auto& c : kChoices)
+        menu.addItem(c.cc + 1, c.label, true, ccLaneType == c.cc);
+
+    juce::Component::SafePointer<PianoRollComponent> safeThis(this);
+    menu.showMenuAsync(
+        juce::PopupMenu::Options().withTargetScreenArea({ screenPos.x, screenPos.y,
+                                                          px(norma::core::border::width),
+                                                          px(norma::core::border::width) }),
+        [safeThis](int result) {
+            if (safeThis == nullptr || result <= 0)
+                return;
+            safeThis->setCcLaneTypeForTest(result - 1);
+        });
+}
+
+void PianoRollComponent::handleCcLaneClickOrDrag(juce::Point<float> pos)
+{
+    auto* clip = targetClip.get();
+    if (edit == nullptr || clip == nullptr || !clip->hasValidSequence() || ccLaneBounds.isEmpty())
+        return;
+
+    const double beat = std::max(0.0, xToBeat(pos.x));
+    const float clampedY = std::clamp(pos.y, static_cast<float>(ccLaneBounds.getY()),
+                                      static_cast<float>(ccLaneBounds.getBottom()));
+    const float norm = (static_cast<float>(ccLaneBounds.getBottom()) - clampedY)
+                       / static_cast<float>(std::max(1, ccLaneBounds.getHeight()));
+    const int value = juce::jlimit(0, 127, static_cast<int>(std::lround(norm * 127.0f)));
+
+    auto& seq = clip->getSequence();
+    auto& um = edit->getUndoManager();
+    if (!laneGestureStarted) {
+        um.beginNewTransaction("Edit MIDI CC");
+        laneGestureStarted = true;
+    }
+
+    const float hitTolPx = norma::core::space::s6;
+    te::MidiControllerEvent* nearest = nullptr;
+    float bestDist = hitTolPx + 1.0f;
+    for (auto* evt : seq.getControllerEvents()) {
+        if (evt == nullptr || evt->getType() != ccLaneType)
+            continue;
+        const float dist = std::abs(beatToX(evt->getBeatPosition().inBeats()) - pos.x);
+        if (dist <= hitTolPx && dist < bestDist) {
+            bestDist = dist;
+            nearest = evt;
+        }
+    }
+
+    const juce::ScopedValueSetter<bool> guard(suppressListenerRepaint, true);
+    if (nearest != nullptr) {
+        nearest->setControllerValue(value, &um);
+        nearest->setBeatPosition(te::BeatPosition::fromBeats(beat), &um);
+    } else {
+        ensureClipCoversBeat(*clip, beat + getGridBeats());
+        seq.addControllerEvent(te::BeatPosition::fromBeats(beat), ccLaneType, value, &um);
+    }
+
+    repaint(ccLaneBounds);
+}
+
+void PianoRollComponent::deleteNearestCcPointAt(juce::Point<float> pos)
+{
+    auto* clip = targetClip.get();
+    if (edit == nullptr || clip == nullptr || !clip->hasValidSequence() || ccLaneBounds.isEmpty())
+        return;
+
+    auto& seq = clip->getSequence();
+    const float hitTolPx = norma::core::space::s8;
+    te::MidiControllerEvent* nearest = nullptr;
+    float bestDist = hitTolPx + 1.0f;
+    for (auto* evt : seq.getControllerEvents()) {
+        if (evt == nullptr || evt->getType() != ccLaneType)
+            continue;
+        const float dist = std::abs(beatToX(evt->getBeatPosition().inBeats()) - pos.x);
+        if (dist <= hitTolPx && dist < bestDist) {
+            bestDist = dist;
+            nearest = evt;
+        }
+    }
+
+    if (nearest == nullptr)
+        return;
+
+    auto& um = edit->getUndoManager();
+    um.beginNewTransaction("Delete MIDI CC");
+    const juce::ScopedValueSetter<bool> guard(suppressListenerRepaint, true);
+    seq.removeControllerEvent(*nearest, &um);
+    repaint(ccLaneBounds);
+}
+
+void PianoRollComponent::handleAutomationLaneClickOrDrag(juce::Point<float> pos)
+{
+    const auto parameter = activeAutomationParameterFor(targetTrack.get());
+    if (parameter == nullptr || edit == nullptr || automationLaneBounds.isEmpty())
+        return;
+
+    const double clipOffset = targetClip.get() != nullptr
+                                  ? targetClip.get()->getStartBeat().inBeats()
+                                  : 0.0;
+    const double relBeat = std::max(0.0, xToBeat(pos.x));
+    const double absBeat = std::max(0.0, relBeat + clipOffset);
+    const float clampedY = std::clamp(pos.y, static_cast<float>(automationLaneBounds.getY()),
+                                      static_cast<float>(automationLaneBounds.getBottom()));
+    const float norm = juce::jlimit(0.0f, 1.0f,
+                                    (static_cast<float>(automationLaneBounds.getBottom()) - clampedY)
+                                        / static_cast<float>(std::max(1, automationLaneBounds.getHeight())));
+    const float paramVal = AutomationController::toParameterValue(*parameter, norm);
+    const auto editPos = te::EditPosition(edit->tempoSequence.toTime(te::BeatPosition::fromBeats(absBeat)));
+
+    auto& curve = parameter->getCurve();
+    auto& um = edit->getUndoManager();
+    if (!laneGestureStarted) {
+        um.beginNewTransaction("Edit Automation");
+        laneGestureStarted = true;
+    }
+
+    const float hitTolPx = norma::core::space::s6;
+    int bestIdx = -1;
+    float bestDist = hitTolPx + 1.0f;
+    for (int i = 0; i < curve.getNumPoints(); ++i) {
+        const double ptRelBeat = te::toBeats(curve.getPointPosition(i), edit->tempoSequence).inBeats() - clipOffset;
+        const float dist = std::abs(beatToX(ptRelBeat) - pos.x);
+        if (dist <= hitTolPx && dist < bestDist) {
+            bestDist = dist;
+            bestIdx = i;
+        }
+    }
+
+    if (bestIdx >= 0)
+        curve.movePoint(bestIdx, editPos, paramVal, std::nullopt, false, &um);
+    else
+        curve.addPoint(editPos, paramVal, 0.0f, &um);
+
+    repaint(automationLaneBounds);
+}
+
+void PianoRollComponent::deleteNearestAutomationPointAt(juce::Point<float> pos)
+{
+    const auto parameter = activeAutomationParameterFor(targetTrack.get());
+    if (parameter == nullptr || edit == nullptr || automationLaneBounds.isEmpty())
+        return;
+
+    const double clipOffset = targetClip.get() != nullptr
+                                  ? targetClip.get()->getStartBeat().inBeats()
+                                  : 0.0;
+    auto& curve = parameter->getCurve();
+    const float hitTolPx = norma::core::space::s8;
+    int bestIdx = -1;
+    float bestDist = hitTolPx + 1.0f;
+    for (int i = 0; i < curve.getNumPoints(); ++i) {
+        const double ptRelBeat = te::toBeats(curve.getPointPosition(i), edit->tempoSequence).inBeats() - clipOffset;
+        const float dist = std::abs(beatToX(ptRelBeat) - pos.x);
+        if (dist <= hitTolPx && dist < bestDist) {
+            bestDist = dist;
+            bestIdx = i;
+        }
+    }
+
+    if (bestIdx < 0)
+        return;
+
+    auto& um = edit->getUndoManager();
+    um.beginNewTransaction("Delete Automation Point");
+    curve.removePoint(bestIdx, &um);
+    repaint(automationLaneBounds);
 }
 
 void PianoRollComponent::paintCcLane(juce::Graphics& g, juce::Rectangle<int> area)

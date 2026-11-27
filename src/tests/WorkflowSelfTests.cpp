@@ -6,12 +6,16 @@
 #include "engine/PatchLibrary.h"
 #include "engine/PatternRegion.h"
 #include "engine/ProjectController.h"
+#include "engine/ProjectTemplates.h"
+#include "engine/SessionStateSerializer.h"
+#include "engine/TakeController.h"
 #include "engine/TrackStacks.h"
 #include "engine/AutomationController.h"
 #include "engine/SmartTempo.h"
 #include "engine/TempoMapController.h"
 #include "engine/commands/CommandSchemaHelpers.h"
 #include "dsp/StarterInstrumentPlugin.h"
+#include "ui/CommandRegistry.h"
 #include "ui/NormaLookAndFeel.h"
 #include "ui/views/ArrangeTimelineComponent.h"
 #include "ui/views/MixerViewComponent.h"
@@ -1311,6 +1315,155 @@ void runMidiStackTests(const CheckFn& check)
           allOk);
 }
 
+void runWaveS3WorkflowTests(const CheckFn& check)
+{
+    ScopedTempDir temp("s3-wf");
+    AudioSession s3Session(false);
+    auto& edit = s3Session.getEdit();
+    auto& controller = s3Session.getProjectController();
+    auto& host = s3Session.getPluginHostManager();
+
+    controller.resetToEmptyProject(host);
+    deleteAllUserTracks(controller, edit);
+
+    // 1. WF-H1: TakeController::renameComp + SessionStateSerializer compNames
+    {
+        auto* vocal = controller.addMidiTrack("Lead Vocal");
+        bool renameOk = false;
+        if (vocal != nullptr) {
+            te::MidiList t1;
+            t1.addNote(60, te::BeatPosition::fromBeats(0.0), te::BeatDuration::fromBeats(2.0), 100, 0, nullptr);
+            const auto folderId = controller.addTakeToRegionFolder(
+                *vocal, {}, { "Take 1", {}, t1.state.createCopy(), 1, 0.0, 4.0 },
+                ProjectController::TakeFolderKind::midi);
+            if (folderId.isNotEmpty()) {
+                controller.applyQuickSwipeComp(*vocal, folderId, 0, 0.0, 4.0);
+                auto args = makeObject();
+                setProp(args, "trackId", vocal->itemID.toString());
+                setProp(args, "folderId", folderId);
+                setProp(args, "segmentIndex", 0);
+                setProp(args, "name", "Chorus Best");
+                const auto res = TakeController::applyCommand(s3Session, "kantus.take.renameComp", args);
+                const auto tracksJson = SessionStateSerializer::serializeTracks(edit, controller);
+                const auto tObj = tracksJson.getProperty("byId", {}).getProperty(vocal->itemID.toString(), {});
+                const auto* tfArr = tObj.getProperty("takeFolders", {}).getArray();
+                juce::String serializedName;
+                if (tfArr != nullptr && !tfArr->isEmpty()) {
+                    if (const auto* cnArr = (*tfArr)[0].getProperty("compNames", {}).getArray())
+                        if (!cnArr->isEmpty())
+                            serializedName = (*cnArr)[0].toString();
+                }
+                const bool undoOk = controller.undo();
+                renameOk = res.ok && serializedName == "Chorus Best" && undoOk;
+            }
+        }
+        check("Workflow S3 renameComp updates and serializes compNames cleanly", renameOk);
+    }
+
+    // 2. WF-H9 / WF-M05 / WF-L01: PatternRegion createClip undo & multi-cycle probability
+    {
+        controller.resetToEmptyProject(host);
+        deleteAllUserTracks(controller, edit);
+        auto* patTrack = controller.addMidiTrack("Pattern");
+        bool patOk = false;
+        if (patTrack != nullptr) {
+            auto pat = PatternRegion::defaultPattern();
+            pat.rows[0].length = 4;
+            pat.rows[0].rate = "1/4";
+            for (int s = 0; s < 4; ++s) {
+                pat.rows[0].steps[static_cast<std::size_t>(s)].enabled = true;
+                pat.rows[0].steps[static_cast<std::size_t>(s)].probability = 50;
+            }
+            const int beforeUndo = edit.getUndoManager().getUndoDescriptions().size();
+            auto* clip = PatternRegion::createClip(edit, *patTrack, 0.0, 16.0, "Prob Pat", pat);
+            const int afterCreateUndo = edit.getUndoManager().getUndoDescriptions().size();
+            const bool clipCreated = clip != nullptr && clip->getSequence().getNumNotes() > 0;
+            const bool undone = clipCreated && controller.undo();
+            patOk = clipCreated && (afterCreateUndo == beforeUndo + 1) && undone
+                    && patTrack->getClips().isEmpty();
+        }
+        check("Workflow S3 PatternRegion::createClip creates an undoable pattern clip", patOk);
+    }
+
+    // 3. WF-M02: CommandRegistry::importKeyMappings skips unknown IDs without losing valid ones
+    {
+        commands::CommandRegistry reg;
+        int hit = 0;
+        commands::CommandSpec spec;
+        spec.id = "test.keep";
+        spec.label = "Keep";
+        spec.category = "Edit";
+        spec.description = "Keep me";
+        spec.execute = [&hit] { ++hit; };
+        reg.add(std::move(spec));
+        auto obj = std::make_unique<juce::DynamicObject>();
+        obj->setProperty("test.keep", "ctrl+k");
+        obj->setProperty("test.retiredUnknownId", "ctrl+u");
+        const bool imported = reg.importKeyMappings(juce::var(obj.release()));
+        const bool triggered = reg.handleKeyPress(juce::KeyPress::createFromDescription("ctrl+k"), true);
+        check("Workflow S3 CommandRegistry::importKeyMappings skips retired IDs and keeps valid mappings",
+              imported && triggered && hit == 1);
+    }
+
+    // 4. WF-L03: ProjectTemplates preserve time signature and track volume/pan
+    {
+        controller.resetToEmptyProject(host);
+        deleteAllUserTracks(controller, edit);
+        if (auto* sig = edit.tempoSequence.getTimeSig(0)) {
+            sig->numerator = 6;
+            sig->denominator = 8;
+        }
+        if (auto* t = controller.addAudioTrack("Tpl Lead")) {
+            if (auto* vol = t->getVolumePlugin()) {
+                vol->setVolumeDb(-6.0f);
+                vol->setPan(0.4f);
+            }
+        }
+        const bool saved = ProjectTemplates::saveFromEdit(edit, "WaveS3MeterTpl", temp.dir);
+        const auto loaded = ProjectTemplates::loadFromFolder(temp.dir.getChildFile("WaveS3MeterTpl.kantustemplate"));
+        bool appliedOk = false;
+        if (saved && loaded.has_value()) {
+            const bool applied = ProjectTemplates::applyToEdit(edit, controller, host, *loaded);
+            auto* sigNow = edit.tempoSequence.getTimeSig(0);
+            auto tracksNow = te::getAudioTracks(edit);
+            bool foundLead = false;
+            if (!tracksNow.isEmpty() && tracksNow[0] != nullptr) {
+                if (auto* volNow = tracksNow[0]->getVolumePlugin())
+                    foundLead = std::abs(volNow->getVolumeDb() + 6.0f) < 0.2f
+                                && std::abs(volNow->getPan() - 0.4f) < 0.05f;
+            }
+            appliedOk = applied && sigNow != nullptr
+                        && sigNow->numerator.get() == 6 && sigNow->denominator.get() == 8
+                        && foundLead;
+        }
+        check("Workflow S3 ProjectTemplates preserve time signature and track volume/pan", appliedOk);
+    }
+
+    // 5. WF-H7: SessionStateSerializer serializes stack folders in tracks and mixer
+    {
+        controller.resetToEmptyProject(host);
+        deleteAllUserTracks(controller, edit);
+        auto* a = controller.addAudioTrack("Sub A");
+        auto* b = controller.addAudioTrack("Sub B");
+        juce::Array<te::Track*> grp;
+        if (a != nullptr) grp.add(a);
+        if (b != nullptr) grp.add(b);
+        auto* stack = TrackStacks::createStack(edit, grp, TrackStacks::Kind::audioSumming, "Sum Bus");
+        bool stackSerOk = false;
+        if (stack != nullptr) {
+            const auto sid = stack->itemID.toString();
+            const auto trJson = SessionStateSerializer::serializeTracks(edit, controller);
+            const auto mxJson = SessionStateSerializer::serializeMixer(edit, controller);
+            const auto trEntry = trJson.getProperty("byId", {}).getProperty(sid, {});
+            const auto mxEntry = mxJson.getProperty("channels", {}).getProperty(sid, {});
+            stackSerOk = trEntry.getProperty("kind", "").toString() == "stack"
+                         && trEntry.getProperty("stackKind", "").toString() == "audioSumming"
+                         && mxEntry.getProperty("kind", "").toString() == "stack";
+        }
+        check("Workflow S3 SessionStateSerializer includes user stack folders in tracks and mixer", stackSerOk);
+    }
+}
+
 } // namespace
 
 void runWorkflowSelfTests(AudioSession& session, const CheckFn& check)
@@ -1324,6 +1477,7 @@ void runWorkflowSelfTests(AudioSession& session, const CheckFn& check)
     runSmartTempoTests(check);
     runPianoRollDepthTests(check);
     runArrangeStackProjectionTests(check);
+    runWaveS3WorkflowTests(check);
 }
 
 } // namespace kantus::tests

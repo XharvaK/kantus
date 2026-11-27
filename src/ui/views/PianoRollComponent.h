@@ -134,7 +134,9 @@ private:
         moveNotes,
         resizeNotes,
         marquee,
-        velocityEdit
+        velocityEdit,
+        ccLaneEdit,
+        automationLaneEdit
     };
 
     struct NoteSnapshot {
@@ -203,6 +205,11 @@ private:
     void sendPreviewNote(int midiNote, int velocity);
     /** Inserts one step-input note at the cursor and advances the cursor by the grid. */
     bool stepInputNoteAt(int pitch, double rawBeat);
+    void showCcTypeMenu(juce::Point<int> screenPos);
+    void handleCcLaneClickOrDrag(juce::Point<float> pos);
+    void deleteNearestCcPointAt(juce::Point<float> pos);
+    void handleAutomationLaneClickOrDrag(juce::Point<float> pos);
+    void deleteNearestAutomationPointAt(juce::Point<float> pos);
     void updateVelocityAtDrag(juce::Point<float> prevPos, juce::Point<float> currPos);
     void scrubPlayheadAt(float x, bool snapToGrid);
     void updateScrollBars();
@@ -316,6 +323,7 @@ private:
     std::vector<juce::ValueTree> gestureStartSelection;
     bool dragDuplicatedNotes = false;
     bool dragCreatesNote = false;
+    bool laneGestureStarted = false;
     bool contextMenuSuppressedForTest = false;
     int contextMenuRequestsForTest = 0;
     bool gestureMovedPastThreshold = false;

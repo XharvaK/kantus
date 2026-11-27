@@ -1,5 +1,6 @@
 #include "ui/SmartControlsPanel.h"
 
+#include "engine/AutomationController.h"
 #include "engine/ProjectController.h"
 #include "engine/SmartControls.h"
 #include "ui/tokens/norma_core.hpp"
@@ -96,6 +97,13 @@ SmartControlsPanel::SmartControlsPanel(te::Edit& editToUse,
         row->value.setJustificationType(juce::Justification::centred);
         addAndMakeVisible(row->value);
 
+        row->mapButton.setButtonText("Map");
+        row->mapButton.setTooltip("Assign parameters, rename macro, invert range, or MIDI Learn");
+        row->mapButton.onClick = [this, rowPointer = row.get()] {
+            openMacroMenu(*rowPointer, &rowPointer->mapButton);
+        };
+        addAndMakeVisible(row->mapButton);
+
         rows.push_back(std::move(row));
     }
 
@@ -170,7 +178,10 @@ void SmartControlsPanel::resized()
                           .reduced(panePx(norma::core::space::s6));
 
         auto& row = *rows[static_cast<std::size_t>(slot)];
-        row.name.setBounds(bounds.removeFromTop(panePx(norma::core::space::s20)));
+        auto headerRow = bounds.removeFromTop(panePx(norma::core::space::s20));
+        row.mapButton.setBounds(headerRow.removeFromRight(panePx(norma::core::space::s32 + norma::core::space::s8)));
+        headerRow.removeFromRight(panePx(norma::core::space::s4));
+        row.name.setBounds(headerRow);
         row.value.setBounds(bounds.removeFromBottom(panePx(norma::core::space::s16)));
         bounds.reduce(panePx(norma::core::space::s8), panePx(norma::core::space::s2));
         const int knobSize = juce::jmin(bounds.getWidth(), bounds.getHeight());
@@ -342,6 +353,189 @@ void SmartControlsPanel::setMacroValueForTest(int index, float value)
     SmartControls::applyMacroOnce(*edit, *track, index, value,
                                   "Smart Control " + juce::String(index));
     refresh();
+}
+
+void SmartControlsPanel::openMacroMenu(MacroRow& row, juce::Component* anchor)
+{
+    auto* track = getSelectedTrack();
+    if (track == nullptr || edit == nullptr)
+        return;
+
+    const auto macro = SmartControls::readMacro(*track, row.index);
+    const auto params = AutomationController::collectParameters(*track);
+
+    juce::PopupMenu paramMenu;
+    for (int i = 0; i < static_cast<int>(params.size()); ++i) {
+        const auto& ref = params[static_cast<std::size_t>(i)];
+        if (ref.parameter == nullptr)
+            continue;
+
+        const juce::String pId = ref.parameter->paramID;
+        const juce::String plId = ref.key.containsChar(':')
+                                      ? ref.key.upToFirstOccurrenceOf(":", false, false)
+                                      : juce::String();
+        bool alreadyMapped = false;
+        for (const auto& m : macro.mappings) {
+            if (m.parameterId == pId && (m.pluginId.isEmpty() || m.pluginId == plId)) {
+                alreadyMapped = true;
+                break;
+            }
+        }
+        paramMenu.addItem(1000 + i, ref.getDisplayName(), true, alreadyMapped);
+    }
+    if (params.empty())
+        paramMenu.addItem(999, "No Automatable Parameters", false, false);
+
+    juce::PopupMenu menu;
+    menu.addSubMenu("Assign Parameter", paramMenu);
+    menu.addSeparator();
+    menu.addItem(1, "Rename Macro...");
+    menu.addItem(2, "Invert Mapped Range", !macro.mappings.empty());
+    menu.addItem(3, "MIDI Learn");
+    menu.addSeparator();
+    menu.addItem(4, "Clear Macro Mappings", !macro.mappings.empty());
+
+    const int macroIndex = row.index;
+    const juce::String trackId = track->itemID.toString();
+    juce::Component::SafePointer<SmartControlsPanel> safeThis(this);
+    auto options = anchor != nullptr
+                       ? juce::PopupMenu::Options().withTargetComponent(anchor)
+                       : juce::PopupMenu::Options();
+
+    menu.showMenuAsync(options, [safeThis, macroIndex, trackId, params](int result) {
+        if (safeThis == nullptr || safeThis->edit == nullptr || result == 0)
+            return;
+
+        auto& panel = *safeThis;
+        auto* targetTrack = panel.getSelectedTrack();
+        if (targetTrack == nullptr || targetTrack->itemID.toString() != trackId)
+            return;
+
+        if (result == 1) {
+            const int pos = juce::jlimit(1, SmartControls::kMacroCount, macroIndex) - 1;
+            if (pos < static_cast<int>(panel.rows.size()))
+                panel.beginRenameMacro(*panel.rows[static_cast<std::size_t>(pos)]);
+            return;
+        }
+
+        if (result == 2) {
+            const auto current = SmartControls::readMacro(*targetTrack, macroIndex);
+            for (auto m : current.mappings) {
+                std::swap(m.minNormalised, m.maxNormalised);
+                SmartControls::mapParameter(*panel.edit, *targetTrack, macroIndex, m);
+            }
+            panel.refresh();
+            return;
+        }
+
+        if (result == 3) {
+            juce::String err;
+            if (MidiLearnController::instance().arm("smart", trackId, macroIndex, 0, &err)) {
+                if (panel.onStatus)
+                    panel.onStatus("MIDI Learn armed for Macro " + juce::String(macroIndex)
+                                   + ". Move a MIDI control to bind.");
+            } else if (panel.onStatus && err.isNotEmpty()) {
+                panel.onStatus(err);
+            }
+            return;
+        }
+
+        if (result == 4) {
+            SmartControls::clearMacro(*panel.edit, *targetTrack, macroIndex);
+            panel.refresh();
+            return;
+        }
+
+        if (result >= 1000 && result < 1000 + static_cast<int>(params.size())) {
+            const auto& ref = params[static_cast<std::size_t>(result - 1000)];
+            if (ref.parameter == nullptr)
+                return;
+
+            const juce::String pId = ref.parameter->paramID;
+            const juce::String plId = ref.key.containsChar(':')
+                                          ? ref.key.upToFirstOccurrenceOf(":", false, false)
+                                          : juce::String();
+            const auto current = SmartControls::readMacro(*targetTrack, macroIndex);
+            bool alreadyMapped = false;
+            for (const auto& m : current.mappings) {
+                if (m.parameterId == pId && (m.pluginId.isEmpty() || m.pluginId == plId)) {
+                    alreadyMapped = true;
+                    break;
+                }
+            }
+
+            if (alreadyMapped) {
+                SmartControls::unmapParameter(*panel.edit, *targetTrack, macroIndex, pId);
+            } else {
+                SmartControlMapping mapping;
+                mapping.parameterId = pId;
+                mapping.pluginId = plId;
+                SmartControls::mapParameter(*panel.edit, *targetTrack, macroIndex, mapping);
+            }
+            panel.refresh();
+        }
+    });
+}
+
+void SmartControlsPanel::beginRenameMacro(MacroRow& row)
+{
+    commitRenameMacro(false);
+    auto* track = getSelectedTrack();
+    if (track == nullptr)
+        return;
+
+    renamingMacroIndex = row.index;
+    renameEditor = std::make_unique<juce::TextEditor>();
+    renameEditor->setFont(laf.makeFont(norma::core::text::label));
+    renameEditor->setText(row.name.getText(), juce::dontSendNotification);
+    renameEditor->selectAll();
+    renameEditor->setBounds(row.name.getBounds());
+    renameEditor->setColour(juce::TextEditor::backgroundColourId,
+                            NormaLookAndFeel::colour(laf.theme().surface_raised));
+    renameEditor->setColour(juce::TextEditor::textColourId,
+                            NormaLookAndFeel::colour(laf.theme().text_primary));
+    renameEditor->setColour(juce::TextEditor::outlineColourId,
+                            NormaLookAndFeel::colour(laf.theme().line_edge));
+    renameEditor->setColour(juce::TextEditor::focusedOutlineColourId,
+                            NormaLookAndFeel::colour(laf.theme().accent_fill));
+
+    juce::Component::SafePointer<SmartControlsPanel> safeThis(this);
+    renameEditor->onReturnKey = [safeThis] {
+        if (safeThis != nullptr)
+            safeThis->commitRenameMacro(true);
+    };
+    renameEditor->onEscapeKey = [safeThis] {
+        if (safeThis != nullptr)
+            safeThis->commitRenameMacro(false);
+    };
+    renameEditor->onFocusLost = [safeThis] {
+        if (safeThis != nullptr)
+            safeThis->commitRenameMacro(true);
+    };
+
+    addAndMakeVisible(*renameEditor);
+    renameEditor->grabKeyboardFocus();
+}
+
+void SmartControlsPanel::commitRenameMacro(bool apply)
+{
+    if (renameEditor == nullptr)
+        return;
+
+    auto editor = std::move(renameEditor);
+    const int idx = renamingMacroIndex;
+    renamingMacroIndex = -1;
+
+    const juce::String newName = editor->getText().trim();
+    removeChildComponent(editor.get());
+    editor.reset();
+
+    if (apply && newName.isNotEmpty() && idx >= 1 && edit != nullptr) {
+        if (auto* track = getSelectedTrack()) {
+            SmartControls::setMacroName(*edit, *track, idx, newName, true);
+            refresh();
+        }
+    }
 }
 
 } // namespace kantus

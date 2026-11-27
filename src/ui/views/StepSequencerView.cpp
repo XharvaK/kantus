@@ -53,6 +53,25 @@ void StepSequencerView::setStepChangedCallback(StepChanged callback)
     stepChanged = std::move(callback);
 }
 
+void StepSequencerView::setStepSelectedCallback(StepSelected callback)
+{
+    stepSelected = std::move(callback);
+}
+
+void StepSequencerView::setRowChangedCallback(RowChanged callback)
+{
+    rowChanged = std::move(callback);
+}
+
+void StepSequencerView::setSelectedCell(int row, int step)
+{
+    selectedRow = juce::jlimit(0, PatternRegion::kRowCount - 1, row);
+    selectedStep = juce::jlimit(0, PatternRegion::kStepCount - 1, step);
+    repaint();
+    if (stepSelected)
+        stepSelected(selectedRow, selectedStep);
+}
+
 void StepSequencerView::setPlayheadStep(int step)
 {
     playheadStep = step;
@@ -138,9 +157,16 @@ void StepSequencerView::paint(juce::Graphics& g)
         const int y = layout.grid.getY() + row * layout.rowHeight;
         auto label = juce::Rectangle<int>(layout.gutter.getX(), y, layout.gutter.getWidth(),
                                           layout.rowHeight);
-        g.setColour(NormaLookAndFeel::colour(theme.text_secondary));
+        g.setColour(NormaLookAndFeel::colour(row == selectedRow ? theme.text_primary
+                                                                : theme.text_secondary));
         g.setFont(laf.makeFont(norma::core::text::meta));
-        g.drawFittedText(juce::String(PatternRegion::defaultNoteForRow(row)),
+        const juce::String noteName = juce::MidiMessage::getMidiNoteName(
+            PatternRegion::defaultNoteForRow(row), true, true, 4);
+        const auto& rowData = pattern.rows[static_cast<std::size_t>(row)];
+        const juce::String rowLabel = (rowData.rate != "1/16" || rowData.length != 16)
+                                          ? (noteName + " " + rowData.rate)
+                                          : noteName;
+        g.drawFittedText(rowLabel,
                          label.reduced(px(norma::core::space::s4), 0),
                          juce::Justification::centredRight, 1);
 
@@ -196,6 +222,11 @@ void StepSequencerView::paint(juce::Graphics& g)
             g.setColour(NormaLookAndFeel::colour(theme.line_divider));
             g.fillRect(cell.getRight(), cell.getY(), px(norma::core::border::width),
                        cell.getHeight());
+
+            if (row == selectedRow && step == selectedStep) {
+                g.setColour(NormaLookAndFeel::colour(theme.line_ring));
+                g.drawRect(cell, px(norma::core::border::width));
+            }
         }
 
         g.setColour(NormaLookAndFeel::colour(theme.line_divider));
@@ -216,19 +247,99 @@ void StepSequencerView::resized()
 
 void StepSequencerView::mouseDown(const juce::MouseEvent& event)
 {
-    if (event.mods.isPopupMenu())
+    const auto layout = computeLayout();
+    if (layout.rowHeight <= 0 || layout.stepWidth <= 0)
         return;
 
-    const auto layout = computeLayout();
+    if (layout.gutter.contains(event.getPosition())) {
+        const int row = juce::jlimit(0, PatternRegion::kRowCount - 1,
+                                     (event.getPosition().y - layout.grid.getY()) / layout.rowHeight);
+        setSelectedCell(row, selectedStep);
+        if (event.mods.isPopupMenu())
+            showRowMenu(row, event.getScreenPosition());
+        return;
+    }
 
-    if (layout.rowHeight <= 0 || layout.stepWidth <= 0
-        || ! layout.grid.contains(event.getPosition()))
+    if (! layout.grid.contains(event.getPosition()))
         return;
 
     const int row = (event.getPosition().y - layout.grid.getY()) / layout.rowHeight;
     const int step = (event.getPosition().x - layout.grid.getX()) / layout.stepWidth;
+    setSelectedCell(row, step);
+
+    if (event.mods.isPopupMenu())
+        return;
+
+    if (event.mods.isShiftDown()) {
+        auto current = pattern.rows[static_cast<std::size_t>(row)].steps[static_cast<std::size_t>(step)];
+        if (!current.enabled) {
+            current.enabled = true;
+            setStep(row, step, current);
+        }
+        draggingVelocity = true;
+        dragStartY = event.getPosition().y;
+        dragStartVelocity = current.velocity;
+        dragRow = row;
+        dragStep = step;
+        return;
+    }
 
     toggleStepForTest(row, step);
+}
+
+void StepSequencerView::mouseDrag(const juce::MouseEvent& event)
+{
+    if (!draggingVelocity)
+        return;
+
+    auto next = pattern.rows[static_cast<std::size_t>(dragRow)].steps[static_cast<std::size_t>(dragStep)];
+    next.enabled = true;
+    next.velocity = juce::jlimit(PatternRegion::kMinVelocity, PatternRegion::kMaxVelocity,
+                                 dragStartVelocity + (dragStartY - event.getPosition().y) / 2);
+    setStep(dragRow, dragStep, next);
+}
+
+void StepSequencerView::mouseUp(const juce::MouseEvent&)
+{
+    draggingVelocity = false;
+}
+
+void StepSequencerView::showRowMenu(int row, juce::Point<int> screenPos)
+{
+    const auto& current = pattern.rows[static_cast<std::size_t>(row)];
+    juce::PopupMenu menu;
+    juce::PopupMenu lenMenu;
+    for (int len : { 4, 8, 12, 16, 32, 64 })
+        lenMenu.addItem(100 + len, juce::String(len) + " steps", true, current.length == len);
+    menu.addSubMenu("Row Length", lenMenu);
+
+    juce::PopupMenu rateMenu;
+    int rateIdx = 1;
+    for (const char* rate : { "1/4", "1/8", "1/16", "1/32" })
+        rateMenu.addItem(200 + rateIdx++, rate, true, current.rate == rate);
+    menu.addSubMenu("Row Rate", rateMenu);
+
+    juce::Component::SafePointer<StepSequencerView> safeThis(this);
+    menu.showMenuAsync(
+        juce::PopupMenu::Options().withTargetScreenArea({ screenPos.x, screenPos.y,
+                                                          px(norma::core::border::width),
+                                                          px(norma::core::border::width) }),
+        [safeThis, row](int result) {
+            if (safeThis == nullptr || result == 0)
+                return;
+            auto& self = *safeThis;
+            auto& targetRow = self.pattern.rows[static_cast<std::size_t>(row)];
+            if (result >= 100 && result < 200)
+                targetRow.length = result - 100;
+            else if (result >= 201 && result <= 204) {
+                static constexpr const char* kRates[] = { "1/4", "1/8", "1/16", "1/32" };
+                targetRow.rate = kRates[result - 201];
+            }
+            self.pattern = PatternRegion::normalised(self.pattern);
+            if (self.rowChanged)
+                self.rowChanged(row, targetRow.length, targetRow.rate);
+            self.repaint();
+        });
 }
 
 } // namespace kantus

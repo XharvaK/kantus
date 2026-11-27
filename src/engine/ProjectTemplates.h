@@ -19,6 +19,8 @@ struct TemplateTrack {
     juce::String kind; // "audio" or "midi"
     std::vector<juce::String> plugins; // Built-in plugin type names, in insert order.
     int instrumentPreset = 0;
+    float volumeDb = 0.0f;
+    float pan = 0.0f;
 };
 
 /** One built-in or saved .kantustemplate folder. */
@@ -27,6 +29,8 @@ struct ProjectTemplate {
     juce::String name;
     juce::String description;
     double bpm = 120.0;
+    int numerator = 4;
+    int denominator = 4;
     std::vector<TemplateTrack> tracks;
     juce::File folder;
 };

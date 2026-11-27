@@ -176,6 +176,10 @@ bool ProjectTemplates::applyToEdit(te::Edit& edit,
 
     if (auto* tempo = edit.tempoSequence.getTempo(0))
         tempo->setBpm(projectTemplate.bpm);
+    if (auto* sig = edit.tempoSequence.getTimeSig(0)) {
+        sig->numerator = juce::jlimit(1, 32, projectTemplate.numerator);
+        sig->denominator = juce::jlimit(1, 32, projectTemplate.denominator);
+    }
 
     for (const auto& spec : projectTemplate.tracks) {
         auto* track = spec.kind == "midi" ? controller.addMidiTrack(spec.name)
@@ -183,6 +187,11 @@ bool ProjectTemplates::applyToEdit(te::Edit& edit,
 
         if (track == nullptr)
             return failWith(error, "The engine could not create template track '" + spec.name + "'.");
+
+        if (auto* vol = track->getVolumePlugin()) {
+            vol->setVolumeDb(juce::jlimit(-100.0f, 12.0f, spec.volumeDb));
+            vol->setPan(juce::jlimit(-1.0f, 1.0f, spec.pan));
+        }
 
         for (const auto& pluginType : spec.plugins) {
             auto inserted = host.insertBuiltInOnTrack(*track, pluginType, -1);
@@ -229,6 +238,10 @@ bool ProjectTemplates::saveFromEdit(te::Edit& edit,
 
     if (auto* tempo = edit.tempoSequence.getTempo(0))
         projectTemplate.bpm = tempo->getBpm();
+    if (auto* sig = edit.tempoSequence.getTimeSig(0)) {
+        projectTemplate.numerator = juce::jlimit(1, 32, sig->numerator.get());
+        projectTemplate.denominator = juce::jlimit(1, 32, sig->denominator.get());
+    }
 
     for (auto* track : te::getAudioTracks(edit)) {
         if (track == nullptr || isInternalTrack(*track))
@@ -237,6 +250,10 @@ bool ProjectTemplates::saveFromEdit(te::Edit& edit,
         TemplateTrack spec;
         spec.name = track->getName();
         spec.kind = ProjectController::isMidiTrack(*track) ? "midi" : "audio";
+        if (auto* vol = track->getVolumePlugin()) {
+            spec.volumeDb = vol->getVolumeDb();
+            spec.pan = vol->getPan();
+        }
 
         for (auto* plugin : track->pluginList) {
             if (plugin == nullptr)
@@ -270,6 +287,8 @@ bool ProjectTemplates::saveFromEdit(te::Edit& edit,
     object->setProperty("name", projectTemplate.name);
     object->setProperty("description", "Saved from " + name);
     object->setProperty("bpm", projectTemplate.bpm);
+    object->setProperty("numerator", projectTemplate.numerator);
+    object->setProperty("denominator", projectTemplate.denominator);
 
     juce::Array<juce::var> tracks;
 
@@ -278,6 +297,8 @@ bool ProjectTemplates::saveFromEdit(te::Edit& edit,
         auto* trackObject = trackVar.getDynamicObject();
         trackObject->setProperty("name", spec.name);
         trackObject->setProperty("kind", spec.kind);
+        trackObject->setProperty("volumeDb", static_cast<double>(spec.volumeDb));
+        trackObject->setProperty("pan", static_cast<double>(spec.pan));
 
         if (spec.kind == "midi")
             trackObject->setProperty("preset", spec.instrumentPreset);
@@ -329,6 +350,8 @@ bool parseTemplateFile(const juce::File& folder, ProjectTemplate& out, juce::Str
     projectTemplate.name = parsed.getProperty("name", {}).toString().trim();
     projectTemplate.description = parsed.getProperty("description", {}).toString();
     projectTemplate.bpm = static_cast<double>(parsed.getProperty("bpm", 120.0));
+    projectTemplate.numerator = juce::jlimit(1, 32, static_cast<int>(parsed.getProperty("numerator", 4)));
+    projectTemplate.denominator = juce::jlimit(1, 32, static_cast<int>(parsed.getProperty("denominator", 4)));
     projectTemplate.folder = folder;
 
     if (projectTemplate.id.isEmpty())
@@ -361,6 +384,10 @@ bool parseTemplateFile(const juce::File& folder, ProjectTemplate& out, juce::Str
 
         spec.instrumentPreset = juce::jlimit(0, 32,
                                              static_cast<int>(trackVar.getProperty("preset", 0)));
+        spec.volumeDb = juce::jlimit(-100.0f, 12.0f,
+                                     static_cast<float>(trackVar.getProperty("volumeDb", 0.0)));
+        spec.pan = juce::jlimit(-1.0f, 1.0f,
+                                static_cast<float>(trackVar.getProperty("pan", 0.0)));
 
         if (auto* plugins = trackVar.getProperty("plugins", {}).getArray())
             for (const auto& pluginType : *plugins)

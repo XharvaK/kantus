@@ -3850,17 +3850,42 @@ void ArrangeTimelineComponent::showTrackContextMenu(te::Track& track, juce::Poin
     const te::EditItemID tid = track.itemID;
     const auto* audioTrack = dynamic_cast<const te::AudioTrack*>(&track);
     const bool isAudioTrack = (audioTrack != nullptr);
+    const bool isStackFolder = TrackStacks::isStackFolder(&track);
     const bool isBus = (audioTrack != nullptr && ProjectController::isAuxBusTrack(*audioTrack));
     const bool hasTakes = (audioTrack != nullptr && !controller->getTakeFolders(*audioTrack).empty());
     const bool deletable = canDeleteTrack(track);
 
+    // Determine if creating a MIDI Summing Stack is valid for the target track(s).
+    bool allMidiTargets = false;
+    if (isAudioTrack && !isBus) {
+        auto selected = getMarqueeTracks();
+        const bool includesClicked = std::find(selected.begin(), selected.end(), audioTrack) != selected.end();
+        if (includesClicked && !selected.empty()) {
+            allMidiTargets = true;
+            for (auto* t : selected) {
+                if (t == nullptr || !ProjectController::isMidiTrack(*t)) {
+                    allMidiTargets = false;
+                    break;
+                }
+            }
+        } else {
+            allMidiTargets = ProjectController::isMidiTrack(*audioTrack);
+        }
+    }
+
     juce::PopupMenu menu;
-    menu.addItem(1, "Duplicate Track", isAudioTrack);
+    if (isAudioTrack)
+        menu.addItem(1, "Duplicate Track", true);
     menu.addItem(2, "New Audio Track");
     menu.addItem(3, "New MIDI Track");
     menu.addSeparator();
-    menu.addItem(4, "Create Summing Track Stack");
-    menu.addItem(5, "Create Folder Track Stack");
+    if (isStackFolder) {
+        menu.addItem(12, "Flatten Track Stack");
+    } else if (isAudioTrack && !isBus) {
+        menu.addItem(4, "Create Summing Track Stack");
+        menu.addItem(5, "Create Folder Track Stack");
+        menu.addItem(13, "Create MIDI Summing Stack", allMidiTargets);
+    }
     if (hasTakes)
         menu.addItem(6, "Flatten Vocal Take Folder");
     menu.addSeparator();
@@ -3903,14 +3928,37 @@ void ArrangeTimelineComponent::showTrackContextMenu(te::Track& track, juce::Poin
             self.refreshFromEdit();
             if (self.onEditChanged)
                 self.onEditChanged();
-        } else if (result == 4 || result == 5) {
+        } else if (result == 4 || result == 5 || result == 13) {
             juce::Array<te::Track*> list;
-            list.add(tr);
-            const juce::String suffix = (result == 4) ? " Stack" : " Folder";
-            self.controller->createTrackStack(list, result == 4, tr->getName() + suffix);
+            const auto selected = self.getMarqueeTracks();
+            if (auto* at = dynamic_cast<te::AudioTrack*>(tr)) {
+                if (std::find(selected.begin(), selected.end(), at) != selected.end() && !selected.empty()) {
+                    for (auto* m : selected)
+                        if (m != nullptr)
+                            list.add(m);
+                }
+            }
+            if (list.isEmpty())
+                list.add(tr);
+
+            if (result == 13) {
+                TrackStacks::createStack(*self.edit, list, TrackStacks::Kind::midiSumming,
+                                         tr->getName() + " Stack");
+            } else {
+                const juce::String suffix = (result == 4) ? " Stack" : " Folder";
+                self.controller->createTrackStack(list, result == 4, tr->getName() + suffix);
+            }
             self.refreshFromEdit();
             if (self.onEditChanged)
                 self.onEditChanged();
+        } else if (result == 12) {
+            if (auto* folder = dynamic_cast<te::FolderTrack*>(tr)) {
+                if (TrackStacks::flattenStack(*self.edit, *folder)) {
+                    self.refreshFromEdit();
+                    if (self.onEditChanged)
+                        self.onEditChanged();
+                }
+            }
         } else if (result == 6) {
             if (auto* at = dynamic_cast<te::AudioTrack*>(tr)) {
                 const juce::String folderId = self.resolveTargetFolderIdForTrack(*at);
@@ -6057,6 +6105,7 @@ juce::PopupMenu ArrangeTimelineComponent::buildTakeFolderMenu(const ProjectContr
     menu.addSeparator();
     menu.addItem(1001, folder.expanded ? "Collapse Take Folder" : "Expand Take Folder");
     menu.addItem(1002, "Flatten Take Folder");
+    menu.addItem(1003, "Rename Comp...", !folder.compSegments.empty());
     return menu;
 }
 
@@ -6085,7 +6134,7 @@ void ArrangeTimelineComponent::showTakeFolderChooserMenu(te::AudioTrack& track,
 
     juce::Component::SafePointer<ArrangeTimelineComponent> safeThis(this);
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea({ screenPos.x, screenPos.y, px(kBorderW), px(kBorderW) }),
-                       [safeThis, tid, fid](int result) {
+                       [safeThis, tid, fid, screenPos](int result) {
         if (safeThis == nullptr || safeThis->edit == nullptr || safeThis->controller == nullptr || result == 0)
             return;
 
@@ -6120,8 +6169,103 @@ void ArrangeTimelineComponent::showTakeFolderChooserMenu(te::AudioTrack& track,
                 if (self.onEditChanged)
                     self.onEditChanged();
             }
+        } else if (result == 1003) {
+            if (const auto folderNow = self.controller->getTakeFolder(*at, fid)) {
+                int activeSeg = 0;
+                const double beat = self.edit->tempoSequence.toBeats(self.edit->getTransport().getPosition()).inBeats();
+                for (std::size_t i = 0; i < folderNow->compSegments.size(); ++i) {
+                    const auto& seg = folderNow->compSegments[i];
+                    if (beat >= seg.startBeat && beat < seg.endBeat) {
+                        activeSeg = static_cast<int>(i);
+                        break;
+                    }
+                }
+                self.beginCompRename(*at, *folderNow, activeSeg, screenPos);
+            }
         }
     });
+}
+
+void ArrangeTimelineComponent::beginCompRename(te::AudioTrack& track,
+                                               const ProjectController::TakeFolderInfo& folder,
+                                               int segmentIndex,
+                                               juce::Point<int> screenPos)
+{
+    commitCompRename(false);
+    compRenameTrackId = track.itemID;
+    compRenameFolderId = folder.id;
+    compRenameSegmentIndex = segmentIndex;
+
+    const auto localAnchor = getLocalPoint(nullptr, screenPos);
+    const int editorW = px(kSpace48 * 3.0f);
+    const int editorH = px(kControlSm);
+    const int x = std::clamp(localAnchor.x, timelineBounds.getX(),
+                             std::max(timelineBounds.getX(), timelineBounds.getRight() - editorW - px(kSpace4)));
+    const int y = std::clamp(localAnchor.y, 0,
+                             std::max(0, getHeight() - editorH - px(kSpace2)));
+
+    compRenameEditor = std::make_unique<juce::TextEditor>();
+    compRenameEditor->setFont(laf.makeFont(norma::core::text::label));
+    compRenameEditor->setText(storedCompName(track, folder.id, segmentIndex), juce::dontSendNotification);
+    compRenameEditor->selectAll();
+    compRenameEditor->setBounds(x, y, editorW, editorH);
+    compRenameEditor->setColour(juce::TextEditor::backgroundColourId,
+                                NormaLookAndFeel::colour(laf.theme().surface_raised));
+    compRenameEditor->setColour(juce::TextEditor::textColourId,
+                                NormaLookAndFeel::colour(laf.theme().text_primary));
+    compRenameEditor->setColour(juce::TextEditor::outlineColourId,
+                                NormaLookAndFeel::colour(laf.theme().line_edge));
+    compRenameEditor->setColour(juce::TextEditor::focusedOutlineColourId,
+                                NormaLookAndFeel::colour(laf.theme().accent_fill));
+
+    juce::Component::SafePointer<ArrangeTimelineComponent> safeThis(this);
+    compRenameEditor->onReturnKey = [safeThis] {
+        if (safeThis != nullptr)
+            safeThis->commitCompRename(true);
+    };
+    compRenameEditor->onEscapeKey = [safeThis] {
+        if (safeThis != nullptr)
+            safeThis->commitCompRename(false);
+    };
+    compRenameEditor->onFocusLost = [safeThis] {
+        if (safeThis != nullptr)
+            safeThis->commitCompRename(true);
+    };
+
+    addAndMakeVisible(*compRenameEditor);
+    compRenameEditor->grabKeyboardFocus();
+}
+
+void ArrangeTimelineComponent::commitCompRename(bool apply)
+{
+    if (compRenameEditor == nullptr)
+        return;
+
+    auto editor = std::move(compRenameEditor);
+    const auto tid = compRenameTrackId;
+    const auto fid = compRenameFolderId;
+    const int segIdx = compRenameSegmentIndex;
+    compRenameTrackId = {};
+    compRenameFolderId.clear();
+    compRenameSegmentIndex = -1;
+
+    const auto newName = editor->getText().trim();
+    removeChildComponent(editor.get());
+    editor.reset();
+
+    if (apply && newName.isNotEmpty() && edit != nullptr && tid.isValid() && fid.isNotEmpty() && segIdx >= 0) {
+        if (auto* at = te::findAudioTrackForID(*edit, tid)) {
+            edit->getUndoManager().beginNewTransaction("Rename Comp");
+            if (setTakeFolderCompName(*at, fid, segIdx, newName)) {
+                refreshFromEdit();
+                if (onEditChanged)
+                    onEditChanged();
+            }
+        }
+    }
+
+    grabKeyboardFocus();
+    repaint();
 }
 
 void ArrangeTimelineComponent::paintMidiSequenceBars(juce::Graphics& g,
