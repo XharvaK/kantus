@@ -275,7 +275,7 @@ public:
     static constexpr int generatorVersion = 3;
     // The orchestrator increments this once per phase, in the merge step, after the players
     // streams of that phase have rebaselined. Streams never touch it.
-    static constexpr int kGeneratorRevision = 4;
+    static constexpr int kGeneratorRevision = 5;
 };
 
 } // namespace kantus
