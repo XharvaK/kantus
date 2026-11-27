@@ -131,6 +131,16 @@ void pumpMessages(int milliseconds)
         manager->runDispatchLoopUntil(milliseconds);
 }
 
+/** The recipe's takeSeeds as numbers. */
+std::vector<int> takeSeedsOf(const te::MidiClip& clip)
+{
+    std::vector<int> seeds;
+    for (const auto& token : juce::StringArray::fromTokens(recipeValue(clip, "takeSeeds").toString(), ",", ""))
+        if (token.trim().isNotEmpty())
+            seeds.push_back(token.trim().getIntValue());
+    return seeds;
+}
+
 /** True when the label draws all of its text on one line at full size, in the font the
     LookAndFeel actually paints with. */
 bool labelTextFits(juce::Label* label)
@@ -824,6 +834,71 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
         }
 
         check("PlayerEditor_PatternsDialogWritesPattern (" + detail + ")", ok);
+    }
+
+    // U-05 (R20 E5): the take strip on the Main tab. New Take appends and activates, A and B
+    // switch deterministically, Pin keeps a seed through eviction and at most 8 takes exist.
+    {
+        auto* track = projects.addMidiTrack("Editor Take Strip");
+        te::MidiClip* clip = track != nullptr ? insertPlayer(*track, "bass", 68) : nullptr;
+        bool ok = false;
+        juce::String detail = "no clip";
+
+        if (clip != nullptr) {
+            SessionPlayerEditorView view(session, *clip, laf);
+
+            const bool first = clickComponent(view, "newTake");
+            pumpMessages(30);
+            const bool second = clickComponent(view, "newTake");
+            pumpMessages(30);
+
+            const int takeCount = static_cast<int>(takeSeedsOf(*clip).size());
+            const int activeSeed = static_cast<int>(recipeValue(*clip, "seed"));
+            const int stripCount = countComponentsWithPrefix(view, "takeSeed_");
+            const bool twoTakes = first && second && takeCount == 2 && stripCount == 2 && activeSeed != 0;
+
+            const bool clickedA = clickComponent(view, "takeA");
+            pumpMessages(30);
+            const int seedA = static_cast<int>(recipeValue(*clip, "seed"));
+            const auto hashA = recipeValue(*clip, "lastEventsHash").toString();
+
+            const bool clickedB = clickComponent(view, "takeB");
+            pumpMessages(30);
+            const int seedB = static_cast<int>(recipeValue(*clip, "seed"));
+            const auto hashB = recipeValue(*clip, "lastEventsHash").toString();
+            const bool switchOk = clickedA && clickedB && seedA != seedB && hashA != hashB;
+
+            const bool pinClicked = clickComponent(view, "takePin");
+            pumpMessages(30);
+            const int pinnedSeed = static_cast<int>(recipeValue(*clip, "seed"));
+            const bool pinStored = recipeValue(*clip, "takePins").toString()
+                                       .contains(juce::String(pinnedSeed));
+
+            for (int i = 0; i < 8; ++i) {
+                clickComponent(view, "newTake");
+                pumpMessages(20);
+            }
+
+            const auto finalSeeds = takeSeedsOf(*clip);
+            const auto pins = recipeValue(*clip, "takePins").toString();
+            const bool pinSurvives = static_cast<int>(finalSeeds.size()) == 8
+                                     && std::find(finalSeeds.begin(), finalSeeds.end(), pinnedSeed)
+                                            != finalSeeds.end()
+                                     && pins.contains(juce::String(pinnedSeed));
+            const int stripAfter = countComponentsWithPrefix(view, "takeSeed_");
+            const bool maxEight = stripAfter == 8;
+
+            ok = twoTakes && switchOk && pinClicked && pinStored && pinSurvives && maxEight;
+            detail = "takes " + juce::String(takeCount) + " strip " + juce::String(stripCount)
+                     + " seedA " + juce::String(seedA) + " seedB " + juce::String(seedB)
+                     + " switch " + juce::String(switchOk ? 1 : 0)
+                     + " pin " + juce::String(pinStored ? 1 : 0)
+                     + " survives " + juce::String(pinSurvives ? 1 : 0)
+                     + " final " + juce::String(static_cast<int>(finalSeeds.size()))
+                     + " stripAfter " + juce::String(stripAfter);
+        }
+
+        check("PlayerEditor_TakeStripNewTakePinAB (" + detail + ")", ok);
     }
 
     // Leave the shared session as this suite found it.
