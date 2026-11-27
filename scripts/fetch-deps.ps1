@@ -143,6 +143,11 @@ $patches = @(
         Dep = "tracktion_engine"
         File = "tracktion-airwindows-safety.patch"
         Why = "unique Airwindows parameter IDs and a non-blocking, bounds-safe state restore"
+    },
+    @{
+        Dep = "tracktion_engine"
+        File = "tracktion-fx-rt-safety.patch"
+        Why = "clear IR convolution on undo to empty and pre-allocate Chorus delay buffer"
     }
 )
 

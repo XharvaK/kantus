@@ -2195,6 +2195,94 @@ void runStudioDspSelfTests(AudioSession& session, const CheckFn& check)
                                        && busTrack->pluginList.findFirstPluginOfType<StudioDrivePlugin>() != nullptr;
         check("Pass3_KpatchMigratedAndLoadsNativeDsp", legacyFree && hasFilterAndDrive);
     }
+
+    // S0.3: Chorus depth > 3 ms causes zero RT allocations, and ImpulseResponsePlugin
+    // undo-to-empty clears wet convolution output.
+    {
+        auto chorusState = edit.getPluginCache().createNewPlugin(te::ChorusPlugin::xmlTypeName, {});
+        auto* chorus = dynamic_cast<te::ChorusPlugin*>(chorusState.get());
+        bool chorusZeroAlloc = false;
+        if (chorus != nullptr) {
+            chorus->baseClassInitialise(kInitInfo);
+            juce::AudioBuffer<float> buf(2, kBlockSize);
+            buf.clear();
+            buf.setSample(0, 0, 0.5f);
+            render(*chorus, buf);
+
+            chorus->depthMs = 20.0f;
+            ScopedAllocationCounter counter;
+            render(*chorus, buf);
+            chorusZeroAlloc = (counter.getCount() == 0);
+            chorus->baseClassDeinitialise();
+        }
+        check("S03_ChorusDepth20msZeroRtAllocations", chorusZeroAlloc);
+
+        auto& um = edit.getUndoManager();
+        auto irPlugin = edit.getPluginCache().createNewPlugin(te::ImpulseResponsePlugin::xmlTypeName, {});
+        auto* ir = dynamic_cast<te::ImpulseResponsePlugin*>(irPlugin.get());
+        bool irClearedOnUndo = false;
+        float tailWithIr = 0.0f;
+        float tailAfterUndo = 0.0f;
+        float directAfterUndo = 0.0f;
+        bool stateRemoved = false;
+        if (ir != nullptr) {
+            ir->baseClassInitialise({ te::TimePosition::fromSeconds(0.0), kSampleRate, 256 });
+            if (ir->mixParam != nullptr)
+                ir->mixParam->setParameter(1.0f, juce::sendNotificationSync);
+
+            um.beginNewTransaction("Load Delayed IR");
+            juce::AudioBuffer<float> impulse(1, 128);
+            impulse.clear();
+            for (int s = 64; s < 96; ++s)
+                impulse.setSample(0, s, 0.8f);
+            ir->loadImpulseResponse(std::move(impulse), kSampleRate, 24);
+
+            // juce::dsp::Convolution compiles on a background thread and swaps engines during
+            // process() with a 50 ms CrossoverMixer transition; pump silent blocks until settled.
+            juce::AudioBuffer<float> testBuf(2, 256);
+            for (int settle = 0; settle < 24; ++settle) {
+                if (settle < 4)
+                    juce::Thread::sleep(15);
+                testBuf.clear();
+                render(*ir, testBuf);
+            }
+
+            testBuf.clear();
+            testBuf.setSample(0, 0, 1.0f);
+            testBuf.setSample(1, 0, 1.0f);
+            render(*ir, testBuf);
+            tailWithIr = testBuf.getMagnitude(0, 56, 128);
+
+            um.undo();
+            stateRemoved = ir->state.getProperty(te::IDs::irFileData).getBinaryData() == nullptr;
+
+            for (int settle = 0; settle < 24; ++settle) {
+                if (settle < 4)
+                    juce::Thread::sleep(15);
+                testBuf.clear();
+                render(*ir, testBuf);
+            }
+
+            testBuf.clear();
+            testBuf.setSample(0, 0, 1.0f);
+            testBuf.setSample(1, 0, 1.0f);
+            render(*ir, testBuf);
+            tailAfterUndo = testBuf.getMagnitude(0, 56, 128);
+            directAfterUndo = testBuf.getMagnitude(0, 0, 16);
+
+            ir->baseClassDeinitialise();
+            irClearedOnUndo = stateRemoved && tailWithIr > 0.02f
+                              && tailAfterUndo < 0.005f
+                              && tailAfterUndo < tailWithIr * 0.25f
+                              && directAfterUndo > 0.2f;
+        }
+        check("S03_ImpulseResponseUndoClearsConvolution (tailWithIr="
+                  + juce::String(tailWithIr, 4) + ", tailAfterUndo="
+                  + juce::String(tailAfterUndo, 4) + ", directAfterUndo="
+                  + juce::String(directAfterUndo, 4) + ", stateRemoved="
+                  + juce::String(stateRemoved ? "yes" : "no") + ")",
+              irClearedOnUndo);
+    }
 }
 
 } // namespace kantus::tests

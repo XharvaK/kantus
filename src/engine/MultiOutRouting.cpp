@@ -203,16 +203,30 @@ bool MultiOutRouting::addInstrumentOutputs(te::Edit& edit, te::Plugin& plugin, j
     for (int channel = 0; channel < buses[0].numChannels; ++channel)
         instance->setOutputMapping(channel, buses[0].firstChannel + channel);
 
-    // Every extra bus gets its own return track.
+    // Every extra bus gets its own return track. Roll back created tracks and the rack on
+    // mid-loop failure so no orphan tracks remain.
+    std::vector<te::AudioTrack*> createdReturns;
+
+    auto rollbackCreated = [&]() {
+        for (auto* rt : createdReturns)
+            if (rt != nullptr && te::containsTrack(edit, *rt))
+                edit.deleteTrack(rt);
+
+        instance->replaceRackWithPluginSequence(nullptr);
+    };
+
     for (std::size_t busIndex = 1; busIndex < buses.size(); ++busIndex) {
         const auto& bus = buses[busIndex];
 
         auto returnTrack = edit.insertNewAudioTrack(te::TrackInsertPoint::getEndOfTracks(edit),
                                                     nullptr, true);
 
-        if (returnTrack == nullptr)
+        if (returnTrack == nullptr) {
+            rollbackCreated();
             return fail("The output return track could not be created.");
+        }
 
+        createdReturns.push_back(returnTrack.get());
         returnTrack->setName(plugin.getName() + " " + busDisplayName(bus));
         returnTrack->state.setProperty(kSourceProperty, pluginId, &um);
         returnTrack->state.setProperty(kBusProperty, bus.index, &um);
@@ -220,13 +234,15 @@ bool MultiOutRouting::addInstrumentOutputs(te::Edit& edit, te::Plugin& plugin, j
         auto returnInstance = returnTrack->pluginList.insertPlugin(te::RackInstance::create(*rack), 0);
         auto* mapped = dynamic_cast<te::RackInstance*>(returnInstance.get());
 
-        if (mapped == nullptr)
+        if (mapped == nullptr) {
+            rollbackCreated();
             return fail("The output return instance could not be inserted.");
+        }
 
         mapped->setNumInputChannels(bus.numChannels);
 
         for (int channel = 0; channel < bus.numChannels; ++channel)
-            mapped->setInputMapping(channel, bus.firstChannel + channel);
+            mapped->setInputMapping(channel, -1);
 
         mapped->setNumOutputChannels(bus.numChannels);
 

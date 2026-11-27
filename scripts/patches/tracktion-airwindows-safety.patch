@@ -49,10 +49,10 @@ index bb81e27..3acd880 100644
  
      copyPropertiesToCachedValues (v, wetValue, dryValue);
 diff --git a/modules/tracktion_engine/plugins/airwindows/tracktion_AirWindowsBase.h b/modules/tracktion_engine/plugins/airwindows/tracktion_AirWindowsBase.h
-index e676235..fea9939 100644
+index e676235..be8a759 100644
 --- a/modules/tracktion_engine/plugins/airwindows/tracktion_AirWindowsBase.h
 +++ b/modules/tracktion_engine/plugins/airwindows/tracktion_AirWindowsBase.h
-@@ -191,7 +191,21 @@ public:
+@@ -191,7 +191,34 @@ public:
  
      static juce::String getParamId (AirWindowsPlugin& p, int idx)
      {
@@ -62,16 +62,29 @@ index e676235..fea9939 100644
 +            return name.toLowerCase().retainCharacters ("abcdefghijklmnopqrstuvwxyz0123456789");
 +        };
 +
-+        const auto id = sanitise (getParamName (p, idx));
++        // Track every previously assigned parameter ID (including disambiguated suffixes) so a
++        // later parameter named e.g. "tap2" cannot collide with an earlier suffixed "tap2".
++        juce::StringArray used;
 +
-+        // Some Airwindows plugins repeat a parameter label ("ktap", "tap"). A repeated
-+        // AutomatableParameter ID makes automation and preset restore ambiguous, so make
-+        // the ID unique with the parameter index while leaving already unique IDs alone.
-+        for (int i = 0; i < idx; ++i)
-+            if (sanitise (getParamName (p, i)) == id)
-+                return id + juce::String (idx);
++        for (int i = 0; i <= idx; ++i)
++        {
++            const auto base = sanitise (getParamName (p, i));
++            auto candidate = base;
 +
-+        return id;
++            if (used.contains (candidate))
++                candidate = base + juce::String (i);
++
++            int suffix = 1;
++            while (used.contains (candidate))
++                candidate = base + juce::String (i) + "_" + juce::String (suffix++);
++
++            if (i == idx)
++                return candidate;
++
++            used.add (candidate);
++        }
++
++        return {};
      }
  
      static juce::String getParamName (AirWindowsPlugin& p, int idx)

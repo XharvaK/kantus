@@ -1,0 +1,69 @@
+diff --git a/modules/tracktion_engine/plugins/effects/tracktion_Chorus.cpp b/modules/tracktion_engine/plugins/effects/tracktion_Chorus.cpp
+index bb9403a..d6b2d78 100644
+--- a/modules/tracktion_engine/plugins/effects/tracktion_Chorus.cpp
++++ b/modules/tracktion_engine/plugins/effects/tracktion_Chorus.cpp
+@@ -30,7 +30,8 @@ const char* ChorusPlugin::xmlTypeName = "chorus";
+ void ChorusPlugin::initialise (const PluginInitialisationInfo& info)
+ {
+     const float delayMs = 20.0f;
+-    auto maxLengthMs = 1 + juce::roundToInt (delayMs + depthMs);
++    const float maxSupportedDepthMs = std::max (50.0f, depthMs.get());
++    auto maxLengthMs = 1 + juce::roundToInt (delayMs + maxSupportedDepthMs);
+     auto bufferSizeSamples = juce::roundToInt ((maxLengthMs * info.sampleRate) / 1000.0);
+     delayBuffer.ensureMaxBufferSize (bufferSizeSamples);
+     delayBuffer.clearBuffer();
+@@ -53,13 +54,17 @@ void ChorusPlugin::applyToBuffer (const PluginRenderContext& fc)
+     int bufPos = 0;
+ 
+     const float delayMs = 20.0f;
++    const float maxSupportedDepthMs = delayBuffer.bufferSamples > 2
++        ? std::max (0.0f, (float) ((delayBuffer.bufferSamples - 2) * 1000.0 / sampleRate - delayMs))
++        : 0.0f;
++    const float effectiveDepthMs = std::clamp (depthMs.get(), 0.0f, maxSupportedDepthMs);
+     const float minSweepSamples = (float) ((delayMs * sampleRate) / 1000.0);
+-    const float maxSweepSamples = (float) (((delayMs + depthMs) * sampleRate) / 1000.0);
++    const float maxSweepSamples = (float) (((delayMs + effectiveDepthMs) * sampleRate) / 1000.0);
+     const float speed = (float)((juce::MathConstants<double>::pi * 2.0) / (sampleRate / speedHz));
+-    const int maxLengthMs = 1 + juce::roundToInt (delayMs + depthMs);
+-    const int lengthInSamples = juce::roundToInt ((maxLengthMs * sampleRate) / 1000.0);
+-
+-    delayBuffer.ensureMaxBufferSize (lengthInSamples);
++    const int maxLengthMs = 1 + juce::roundToInt (delayMs + effectiveDepthMs);
++    const int lengthInSamples = std::clamp (juce::roundToInt ((maxLengthMs * sampleRate) / 1000.0),
++                                            1,
++                                            std::max (1, delayBuffer.bufferSamples - 1));
+ 
+     const float feedbackGain = 0.0f; // xxx not sure why this value was here..
+     const float lfoFactor = 0.5f * (maxSweepSamples - minSweepSamples);
+diff --git a/modules/tracktion_engine/plugins/effects/tracktion_ImpulseResponsePlugin.cpp b/modules/tracktion_engine/plugins/effects/tracktion_ImpulseResponsePlugin.cpp
+index f12e8e9..5349311 100644
+--- a/modules/tracktion_engine/plugins/effects/tracktion_ImpulseResponsePlugin.cpp
++++ b/modules/tracktion_engine/plugins/effects/tracktion_ImpulseResponsePlugin.cpp
+@@ -257,6 +257,8 @@ void ImpulseResponsePlugin::restorePluginStateFromValueTree (const juce::ValueTr
+ 
+     if (auto irFileData = v.getProperty (IDs::irFileData).getBinaryData())
+         state.setProperty (IDs::irFileData, juce::var (juce::MemoryBlock (*irFileData)), getUndoManager());
++    else
++        state.removeProperty (IDs::irFileData, getUndoManager());
+ 
+     for (auto p : getAutomatableParameters())
+         p->updateFromAttachedValue();
+@@ -284,8 +286,18 @@ void ImpulseResponsePlugin::loadImpulseResponseFromState()
+                                                                                           : juce::dsp::Convolution::Trim::no,
+                                                                         normalise.get() ? juce::dsp::Convolution::Normalise::yes
+                                                                                         : juce::dsp::Convolution::Normalise::no);
++            return;
+         }
+     }
++
++    // Restore the default 1-sample Dirac impulse (unity pass-through) when irFileData is absent.
++    juce::AudioBuffer<float> emptyIR (1, 1);
++    emptyIR.setSample (0, 0, 1.0f);
++    processorChain.get<convolutionIndex>().loadImpulseResponse (std::move (emptyIR),
++                                                                sampleRate > 0.0 ? sampleRate : 48000.0,
++                                                                juce::dsp::Convolution::Stereo::no,
++                                                                juce::dsp::Convolution::Trim::no,
++                                                                juce::dsp::Convolution::Normalise::no);
+ }
+ 
+ void ImpulseResponsePlugin::valueTreePropertyChanged (juce::ValueTree& v, const juce::Identifier& id)

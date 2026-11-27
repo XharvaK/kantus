@@ -1,8 +1,51 @@
+diff --git a/modules/tracktion_engine/model/edit/tracktion_EditUtilities.cpp b/modules/tracktion_engine/model/edit/tracktion_EditUtilities.cpp
+index 92ae4ac..f917230 100644
+--- a/modules/tracktion_engine/model/edit/tracktion_EditUtilities.cpp
++++ b/modules/tracktion_engine/model/edit/tracktion_EditUtilities.cpp
+@@ -1089,7 +1089,7 @@ juce::Array<RackInstance*> getRackInstancesInEditForType (const RackType& rt)
+ 
+     for (auto p : getAllPlugins (rt.edit, false))
+         if (auto ri = dynamic_cast<RackInstance*> (p))
+-            if (ri->type == &rt)
++            if (ri->rackTypeID == rt.itemID)
+                 instances.add (ri);
+ 
+     return instances;
+diff --git a/modules/tracktion_engine/model/export/tracktion_RenderSpecification.cpp b/modules/tracktion_engine/model/export/tracktion_RenderSpecification.cpp
+index d9909d2..1845909 100644
+--- a/modules/tracktion_engine/model/export/tracktion_RenderSpecification.cpp
++++ b/modules/tracktion_engine/model/export/tracktion_RenderSpecification.cpp
+@@ -514,8 +514,8 @@ juce::Array<EditItemID> findStemSourceTracks (Edit& edit, const juce::Array<Edit
+             // A rack is processed once, fed by all of its instances, so the
+             // stem needs the tracks hosting the rack's other instances
+             if (auto rackInstance = dynamic_cast<RackInstance*> (p))
+-                if (rackInstance->type != nullptr)
+-                    for (auto other : getRackInstancesInEditForType (*rackInstance->type))
++                if (auto resolvedType = rackInstance->getRackType())
++                    for (auto other : getRackInstancesInEditForType (*resolvedType))
+                         if (other != rackInstance)
+                             addSource (other->getOwnerTrack());
+         }
 diff --git a/modules/tracktion_engine/model/tracks/tracktion_AudioTrack.cpp b/modules/tracktion_engine/model/tracks/tracktion_AudioTrack.cpp
-index 9739dd3..469b0c2 100644
+index 9739dd3..0e1526c 100644
 --- a/modules/tracktion_engine/model/tracks/tracktion_AudioTrack.cpp
 +++ b/modules/tracktion_engine/model/tracks/tracktion_AudioTrack.cpp
-@@ -1303,10 +1303,39 @@ juce::File AudioTrack::getFreezeFile() const
+@@ -1171,10 +1171,11 @@ juce::Array<Track*> AudioTrack::getTracksFedByFreezablePlugins()
+         if (! p->isEnabled())
+             continue;
+ 
+-        if (auto rackInstance = dynamic_cast<RackInstance*> (p); rackInstance != nullptr && rackInstance->type != nullptr)
++        if (auto rackInstance = dynamic_cast<RackInstance*> (p); rackInstance != nullptr)
+         {
+-            for (auto instance : getRackInstancesInEditForType (*rackInstance->type))
+-                addOwnerTrack (*instance);
++            if (auto resolved = rackInstance->getRackType())
++                for (auto instance : getRackInstancesInEditForType (*resolved))
++                    addOwnerTrack (*instance);
+         }
+         else if (auto send = dynamic_cast<AuxSendPlugin*> (p))
+         {
+@@ -1303,10 +1304,45 @@ juce::File AudioTrack::getFreezeFile() const
  
  bool AudioTrack::isSidechainSource() const
  {
@@ -22,20 +65,26 @@ index 9739dd3..469b0c2 100644
 +
 +    // A multi-out rack keeps its MIDI and instrument state on the track that hosts the first
 +    // RackInstance. When that track is muted, or loses solo to an aux return, it still has to
-+    // process so the instances on the audible return tracks keep receiving MIDI.
-+    for (auto rackInstance : pluginList.getPluginsOfType<RackInstance>())
-+    {
-+        if (rackInstance == nullptr || rackInstance->type == nullptr)
-+            continue;
++    // process so the instances on the audible return tracks keep receiving MIDI. Return tracks
++    // themselves carry kantusMultiOutBus and must not stay active while muted.
++    static const juce::Identifier kantusMultiOutBusId ("kantusMultiOutBus");
 +
-+        for (auto otherTrack : getAudioTracks (edit))
++    if (! state.hasProperty (kantusMultiOutBusId))
++    {
++        for (auto rackInstance : pluginList.getPluginsOfType<RackInstance>())
 +        {
-+            if (otherTrack == nullptr || otherTrack == this || ! otherTrack->shouldBePlayed())
++            if (rackInstance == nullptr || rackInstance->getRackType() == nullptr)
 +                continue;
 +
-+            for (auto otherInstance : otherTrack->pluginList.getPluginsOfType<RackInstance>())
-+                if (otherInstance != nullptr && otherInstance->type == rackInstance->type)
-+                    return true;
++            for (auto otherTrack : getAudioTracks (edit))
++            {
++                if (otherTrack == nullptr || otherTrack == this || ! otherTrack->shouldBePlayed())
++                    continue;
++
++                for (auto otherInstance : otherTrack->pluginList.getPluginsOfType<RackInstance>())
++                    if (otherInstance != nullptr && otherInstance->rackTypeID == rackInstance->rackTypeID)
++                        return true;
++            }
 +        }
 +    }
 +
@@ -67,8 +116,21 @@ index 9e114e5..ec8355e 100644
  
      void updateMidiNoteMapCache();
  
+diff --git a/modules/tracktion_engine/model/tracks/tracktion_Track.cpp b/modules/tracktion_engine/model/tracks/tracktion_Track.cpp
+index fc2047c..bb0220f 100644
+--- a/modules/tracktion_engine/model/tracks/tracktion_Track.cpp
++++ b/modules/tracktion_engine/model/tracks/tracktion_Track.cpp
+@@ -289,7 +289,7 @@ std::vector<AutomatableEditItem*> Track::getAllAutomatableEditItems() const
+     {
+         if (auto ri = dynamic_cast<RackInstance*> (p))
+         {
+-            if (auto type = ri->type)
++            if (auto type = ri->getRackType())
+             {
+                 if (auto mpl = type->getMacroParameterList())
+                     items.push_back (mpl);
 diff --git a/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp b/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
-index e46f6c7..f031fbb 100644
+index e46f6c7..cd81b18 100644
 --- a/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
 +++ b/modules/tracktion_engine/playback/graph/tracktion_EditNodeBuilder.cpp
 @@ -90,11 +90,10 @@ namespace
@@ -87,6 +149,15 @@ index e46f6c7..f031fbb 100644
  
          return false;
      }
+@@ -130,7 +129,7 @@ namespace
+         juce::Array<RackInstance*> instances;
+ 
+         for (auto ri : getAllPluginsOfType<RackInstance> (type.edit))
+-            if (ri->type.get() == &type)
++            if (ri->rackTypeID == type.itemID)
+                 instances.add (ri);
+ 
+         return instances;
 diff --git a/modules/tracktion_engine/playback/graph/tracktion_RackInstanceNode.cpp b/modules/tracktion_engine/playback/graph/tracktion_RackInstanceNode.cpp
 index dab58c5..9d542ac 100644
 --- a/modules/tracktion_engine/playback/graph/tracktion_RackInstanceNode.cpp
@@ -145,4 +216,212 @@ index dab58c5..9d542ac 100644
 -        ++channel;
      }
  }
+ 
+diff --git a/modules/tracktion_engine/plugins/internal/tracktion_RackInstance.cpp b/modules/tracktion_engine/plugins/internal/tracktion_RackInstance.cpp
+index b188146..ef34f54 100644
+--- a/modules/tracktion_engine/plugins/internal/tracktion_RackInstance.cpp
++++ b/modules/tracktion_engine/plugins/internal/tracktion_RackInstance.cpp
+@@ -249,18 +249,27 @@ juce::String RackInstance::getTooltip()
+ 
+ const char* RackInstance::xmlTypeName = "rack";
+ 
++RackType::Ptr RackInstance::getRackType() const
++{
++    if (auto current = edit.getRackList().getRackTypeForID (rackTypeID))
++        return current;
++
++    return type;
++}
++
+ juce::String RackInstance::getName() const
+ {
+-    return type != nullptr ? type->rackName
+-                           : TRANS("Rack type missing!");
++    const auto resolved = getRackType();
++    return resolved != nullptr ? resolved->rackName
++                               : TRANS("Rack type missing!");
+ }
+ 
+ void RackInstance::replaceRackWithPluginSequence (SelectionManager* sm)
+ {
+-    if (RackType::Ptr thisType = type) // (keep a local reference)
++    if (RackType::Ptr thisType = getRackType()) // (keep a local reference)
+     {
+-        const bool replaceRack = getRackInstancesInEditForType (*type).size() == 1;
+-        jassert (! replaceRack || getRackInstancesInEditForType (*type).getFirst() == this);
++        const bool replaceRack = getRackInstancesInEditForType (*thisType).size() == 1;
++        jassert (! replaceRack || getRackInstancesInEditForType (*thisType).getFirst() == this);
+ 
+         struct PluginIndexAndPos
+         {
+@@ -319,10 +328,10 @@ juce::StringArray RackInstance::getInputChoices (bool includeNumberPrefix)
+ {
+     juce::StringArray inputChoices;
+ 
+-    if (type != nullptr)
++    if (const auto resolved = getRackType())
+     {
+         inputChoices.add (getNoPinName());
+-        auto inputs = type->getInputNames();
++        auto inputs = resolved->getInputNames();
+ 
+         for (int i = 1; i < inputs.size(); ++i)
+         {
+@@ -340,10 +349,10 @@ juce::StringArray RackInstance::getOutputChoices (bool includeNumberPrefix)
+ {
+     juce::StringArray outputChoices;
+ 
+-    if (type != nullptr)
++    if (const auto resolved = getRackType())
+     {
+         outputChoices.add (getNoPinName());
+-        auto outputs = type->getOutputNames();
++        auto outputs = resolved->getOutputNames();
+ 
+         for (int i = 1; i < outputs.size(); ++i)
+         {
+@@ -491,11 +500,12 @@ juce::String RackInstance::getInputMappingName (int channelIndex)
+     if (auto m = channelMappings[channelIndex])
+     {
+         int pinIndex = m->inputGoesTo;
++        const auto resolved = getRackType();
+ 
+-        if (type == nullptr || pinIndex < 0 || type->getInputNames()[pinIndex].isEmpty())
++        if (resolved == nullptr || pinIndex < 0 || resolved->getInputNames()[pinIndex].isEmpty())
+             return getNoPinName();
+ 
+-        return juce::String (pinIndex) + ". " + type->getInputNames()[pinIndex];
++        return juce::String (pinIndex) + ". " + resolved->getInputNames()[pinIndex];
+     }
+ 
+     return getNoPinName();
+@@ -506,11 +516,12 @@ juce::String RackInstance::getOutputMappingName (int channelIndex)
+     if (auto m = channelMappings[channelIndex])
+     {
+         int pinIndex = m->outputComesFrom;
++        const auto resolved = getRackType();
+ 
+-        if (type == nullptr || pinIndex < 0 || type->getOutputNames()[pinIndex].isEmpty())
++        if (resolved == nullptr || pinIndex < 0 || resolved->getOutputNames()[pinIndex].isEmpty())
+             return getNoPinName();
+ 
+-        return juce::String (pinIndex) + ". " + type->getOutputNames()[pinIndex];
++        return juce::String (pinIndex) + ". " + resolved->getOutputNames()[pinIndex];
+     }
+ 
+     return getNoPinName();
+@@ -583,14 +594,14 @@ void RackInstance::removeLastChannelMapping()
+ //==============================================================================
+ void RackInstance::initialise (const PluginInitialisationInfo& info)
+ {
+-    if (type != nullptr)
+-        type->registerInstance (this, info);
++    if (const auto resolved = getRackType())
++        resolved->registerInstance (this, info);
+ }
+ 
+ void RackInstance::deinitialise()
+ {
+-    if (type != nullptr)
+-        type->deregisterInstance (this);
++    if (const auto resolved = getRackType())
++        resolved->deregisterInstance (this);
+ }
+ 
+ void RackInstance::updateAutomatableParamPosition (TimePosition time)
+diff --git a/modules/tracktion_engine/plugins/internal/tracktion_RackInstance.h b/modules/tracktion_engine/plugins/internal/tracktion_RackInstance.h
+index f885143..d44854a 100644
+--- a/modules/tracktion_engine/plugins/internal/tracktion_RackInstance.h
++++ b/modules/tracktion_engine/plugins/internal/tracktion_RackInstance.h
+@@ -56,6 +56,8 @@ public:
+     juce::String getNoPinName();
+ 
+     //==============================================================================
++    RackType::Ptr getRackType() const;
++
+     const EditItemID rackTypeID;
+     const RackType::Ptr type;
+ 
+diff --git a/modules/tracktion_engine/plugins/internal/tracktion_RackType.cpp b/modules/tracktion_engine/plugins/internal/tracktion_RackType.cpp
+index 444897b..3ec9d2a 100644
+--- a/modules/tracktion_engine/plugins/internal/tracktion_RackType.cpp
++++ b/modules/tracktion_engine/plugins/internal/tracktion_RackType.cpp
+@@ -836,7 +836,7 @@ void RackType::createInstanceForSideChain (Track& at, const juce::BigInteger& ch
+ 
+     for (auto p : pl)
+         if (auto rf = dynamic_cast<RackInstance*> (p))
+-            if (rf->type.get() == this)
++            if (rf->rackTypeID == itemID)
+                 rack = rf;
+ 
+     if (rack == nullptr)
+@@ -1298,7 +1298,7 @@ void RackTypeList::removeRackType (const RackType::Ptr& type)
+ 
+         for (auto f : getAllPlugins (edit, false))
+             if (auto rf = dynamic_cast<RackInstance*> (f))
+-                if (rf->type == type)
++                if (rf->rackTypeID == type->itemID)
+                     rf->deleteFromParent();
+ 
+         // Remove any Macros or Modifiers that might be assigned
+@@ -1448,7 +1448,7 @@ void RackType::valueTreePropertyChanged (juce::ValueTree& v, const juce::Identif
+ 
+         for (auto af : getAllPlugins (edit, false))
+             if (auto rf = dynamic_cast<RackInstance*> (af))
+-                if (rf->type.get() == this)
++                if (rf->rackTypeID == itemID)
+                     rf->changed();
+ 
+         changed();
+diff --git a/modules/tracktion_engine/plugins/tracktion_Plugin.cpp b/modules/tracktion_engine/plugins/tracktion_Plugin.cpp
+index 78b5ce9..f16500e 100644
+--- a/modules/tracktion_engine/plugins/tracktion_Plugin.cpp
++++ b/modules/tracktion_engine/plugins/tracktion_Plugin.cpp
+@@ -673,10 +673,10 @@ AutomatableParameter::Ptr Plugin::getQuickControlParameter() const
+                 // if this is a rack, dig around trying to get the name
+                 if (auto rf = dynamic_cast<const RackInstance*> (this))
+                 {
+-                    if (rf->type != nullptr)
++                    if (auto type = rf->getRackType())
+                     {
+                         // First check macros
+-                        if (auto mpl = rf->type->getMacroParameterList())
++                        if (auto mpl = type->getMacroParameterList())
+                         {
+                             for (auto param : mpl->getAutomatableParameters())
+                             {
+@@ -689,7 +689,7 @@ AutomatableParameter::Ptr Plugin::getQuickControlParameter() const
+                         }
+ 
+                         // Then plugins
+-                        for (auto p : rf->type->getPlugins())
++                        for (auto p : type->getPlugins())
+                         {
+                             for (int j = 0; j < p->getNumAutomatableParameters(); j++)
+                             {
+diff --git a/modules/tracktion_engine/plugins/tracktion_PluginWindowState.cpp b/modules/tracktion_engine/plugins/tracktion_PluginWindowState.cpp
+index fc693be..5502ca7 100644
+--- a/modules/tracktion_engine/plugins/tracktion_PluginWindowState.cpp
++++ b/modules/tracktion_engine/plugins/tracktion_PluginWindowState.cpp
+@@ -157,7 +157,7 @@ std::vector<PluginWindowState*> PluginWindowState::getAllWindows (Edit& ed)
+             windows.push_back (w);
+ 
+         if (auto rf = dynamic_cast<RackInstance*> (p))
+-            if (auto rft = rf->type)
++            if (auto rft = rf->getRackType())
+                 for (auto ws : rft->getWindowStates())
+                     windows.push_back (ws);
+     }
+diff --git a/modules/tracktion_engine/selection/tracktion_Clipboard.cpp b/modules/tracktion_engine/selection/tracktion_Clipboard.cpp
+index 41a7ff8..d21011e 100644
+--- a/modules/tracktion_engine/selection/tracktion_Clipboard.cpp
++++ b/modules/tracktion_engine/selection/tracktion_Clipboard.cpp
+@@ -2433,7 +2433,7 @@ Clipboard::Plugins::Plugins (const Plugin::Array& items)
+ 
+         if (auto rackInstance = dynamic_cast<RackInstance*> (item))
+         {
+-            if (auto type = rackInstance->type)
++            if (auto type = rackInstance->getRackType())
+             {
+                 auto newEntry = std::make_pair (makeSafeRef (type->edit), type->state);
  

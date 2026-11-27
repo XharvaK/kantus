@@ -1375,13 +1375,30 @@ void testAddInstrumentOutputs(const CheckFn& check, const juce::File& directory)
               + routingText + ")",
           mainMapsMainBus && returnMapsExtraBus);
 
-    // No render is measured right after redo. The restored RackInstance resolves its rack
-    // type through the engine's plugin cache, which rebuilds asynchronously; until it
-    // settles the return can carry the whole rack output (measured 0.966 against the
-    // 0.600 fresh-rack return). Per-bus isolation is asserted above on the fresh rack,
-    // and the mapping check proves redo restored the same routing model.
+    // Verify per-bus audio isolation after redo: main only carries 0.2 and return only 0.6.
+    setTemplateMuted(true);
+
+    track->setMute(false);
+    returnTrack->setMute(true);
+    pumpMessages();
+    const auto redoMainRender = renderEdit(edit, 0.4, directory, "G02_RedoMainOnly.wav");
+    const double redoMainPeak = peakOf(redoMainRender);
+    check("G02 post-redo bus 1 stays on the instrument track (peak " + peakText(redoMainPeak)
+              + ", want 0.05 to 0.35)",
+          redoMainPeak > 0.05 && redoMainPeak < 0.35);
+
+    track->setMute(true);
+    returnTrack->setMute(false);
+    pumpMessages();
+    const auto redoReturnRender = renderEdit(edit, 0.4, directory, "G02_RedoReturnOnly.wav");
+    const double redoReturnPeak = peakOf(redoReturnRender);
+    check("G02 post-redo bus 2 appears only on the return track (peak " + peakText(redoReturnPeak)
+              + ", want 0.35 to 0.95)",
+          redoReturnPeak > 0.35 && redoReturnPeak < 0.95);
+
     track->setMute(false);
     returnTrack->setMute(false);
+    setTemplateMuted(false);
 
     auto removeArgs = commands::makeObject();
     commands::setProp(removeArgs, "pluginId", pluginId);
