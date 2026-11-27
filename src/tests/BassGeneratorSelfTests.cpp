@@ -2807,6 +2807,159 @@ void testSynthBassStyles (const CheckFn& check)
     }
 }
 
+// R20 section 10: the new bass styles. neoSoul lays back the last eighth of a beat, gospel
+// walks up into the changes, afrobeat syncopates the sixteenths, and jazzTwoFeel walks half notes.
+void testNewBassStyles (const CheckFn& check)
+{
+    auto knownStyle = [] (const char* id)
+    {
+        BassRequest r;
+        r.style = id;
+        return BassGenerator::normalised (r).style == juce::String (id);
+    };
+
+    check ("BassGen_NewStyles neoSoul, gospel, afrobeat and jazzTwoFeel are known styles",
+           knownStyle ("neoSoul") && knownStyle ("gospel")
+           && knownStyle ("afrobeat") && knownStyle ("jazzTwoFeel"));
+
+    // neoSoul: the last eighth of each beat sits late by a named constant.
+    {
+        BandContext ctx = makeContext (16.0);
+        ctx.chords = { makeChord (0.0, 16.0, 0, -1, { 0, 4, 7 }) };
+        ctx.pocket.humanize = 0.0;
+        ctx.normalise();
+
+        auto r = request ("neoSoul", 801);
+        r.fills = 0.0;
+        r.humanize = 0.0;
+        r.feel = 0.0;
+
+        double sum = 0.0;
+        int count = 0;
+
+        for (const auto& n : notesOf (BassGenerator::generate (r, ctx)))
+        {
+            const double step = n.startBeats * 4.0;
+            const int rounded = static_cast<int> (std::llround (step));
+
+            if (rounded % 4 == 2 && std::abs (step - rounded) < 0.2)
+            {
+                const double beat = n.startBeats;
+                const double grid = static_cast<double> (rounded) * 0.25;
+                sum += (beat - grid) * 60000.0 / 120.0;
+                ++count;
+            }
+        }
+
+        const double meanMs = count > 0 ? sum / static_cast<double> (count) : 0.0;
+
+        check ("BassGen_NeoSoul laid back last eighth (" + juce::String (count) + " notes, mean "
+                   + juce::String (meanMs, 1) + " ms)",
+               count >= 4 && meanMs > 10.0 && meanMs < 40.0);
+    }
+
+    // gospel: walk-ups into the chord changes.
+    {
+        BandContext ctx = makeContext (16.0);
+        ctx.chords = { makeChord (0.0, 4.0, 0, -1, { 0, 4, 7 }),
+                       makeChord (4.0, 8.0, 5, -1, { 0, 4, 7 }),
+                       makeChord (8.0, 12.0, 7, -1, { 0, 4, 7, 10 }),
+                       makeChord (12.0, 16.0, 0, -1, { 0, 4, 7 }) };
+        ctx.pocket.humanize = 0.0;
+        ctx.normalise();
+
+        auto r = request ("gospel", 802);
+        r.fills = 0.0;
+        r.humanize = 0.0;
+        r.variation = 0.0;
+
+        const auto notes = notesOf (BassGenerator::generate (r, ctx));
+        int walkBars = 0;
+
+        for (int bar = 0; bar < 4; ++bar)
+        {
+            std::vector<int> pitches;
+
+            for (const auto& n : notes)
+                if (n.startBeats >= bar * 4.0 + 3.0 - 0.06 && n.startBeats < (bar + 1) * 4.0 - 1.0e-6)
+                    pitches.push_back (n.pitch);
+
+            bool ascending = pitches.size() >= 3;
+
+            for (std::size_t i = 1; i < pitches.size(); ++i)
+                if (pitches[i] <= pitches[i - 1])
+                    ascending = false;
+
+            if (ascending)
+                ++walkBars;
+        }
+
+        check ("BassGen_Gospel walks up into the changes (" + juce::String (walkBars) + " bars)",
+               notes.size() >= 8 && walkBars >= 2);
+    }
+
+    // afrobeat: sixteenth syncopation off the metric grid.
+    {
+        BandContext ctx = makeContext (16.0);
+        ctx.chords = { makeChord (0.0, 16.0, 0, -1, { 0, 4, 7 }) };
+        ctx.pocket.humanize = 0.0;
+        ctx.normalise();
+
+        auto r = request ("afrobeat", 803);
+        r.fills = 0.0;
+        r.humanize = 0.0;
+        r.variation = 0.0;
+
+        int syncopated = 0;
+
+        for (const auto& n : notesOf (BassGenerator::generate (r, ctx)))
+        {
+            const int step = static_cast<int> (std::llround (n.startBeats * 4.0));
+
+            if (step % 2 == 1 && n.articulation != "ghost")
+                ++syncopated;
+        }
+
+        check ("BassGen_Afrobeat syncopates the sixteenths (" + juce::String (syncopated) + ")",
+               syncopated >= 4);
+    }
+
+    // jazzTwoFeel: half note walking even in a loud section.
+    {
+        BandContext ctx = makeContext (16.0);
+        ctx.chords = { makeChord (0.0, 16.0, 0, -1, { 0, 4, 7 }) };
+
+        SectionSpan chorus;
+        chorus.name = "Chorus";
+        chorus.role = SectionRole::chorus;
+        chorus.startBeat = 0.0;
+        chorus.endBeat = 16.0;
+        chorus.energy = 0.9;
+        ctx.sections = { chorus };
+        ctx.pocket.humanize = 0.0;
+        ctx.normalise();
+
+        auto r = request ("jazzTwoFeel", 804);
+        r.complexity = 0.8;
+        r.fills = 0.0;
+        r.humanize = 0.0;
+
+        const auto notes = notesOf (BassGenerator::generate (r, ctx));
+        bool halfNotes = notes.size() >= 8;
+
+        for (const auto& n : notes)
+        {
+            const double inBar = std::fmod (n.startBeats, 4.0);
+
+            if (std::abs (inBar - 1.0) < 0.06 || std::abs (inBar - 3.0) < 0.06)
+                halfNotes = false;
+        }
+
+        check ("BassGen_JazzTwoFeel walks half notes (" + juce::String (notes.size()) + " notes)",
+               halfNotes);
+    }
+}
+
 } // namespace
 
 void runBassGeneratorSelfTests (const CheckFn& check)
@@ -2839,6 +2992,7 @@ void runBassGeneratorSelfTests (const CheckFn& check)
     testWalkingMeters (check);
     testBandDecisions (check);
     testSynthBassStyles (check);
+    testNewBassStyles (check);
 }
 
 } // namespace kantus::tests
