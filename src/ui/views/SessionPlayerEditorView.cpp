@@ -813,6 +813,13 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
     title.setMinimumHorizontalScale(1.0f);
     addAndMakeVisible(title);
 
+    // U-08 (R20 E8): the default visible why line on the Main tab.
+    whyLabel.setComponentID("whyLabel");
+    whyLabel.setFont(laf.makeFont(norma::core::text::meta));
+    whyLabel.setJustificationType(juce::Justification::centredLeft);
+    whyLabel.setText("", juce::dontSendNotification);
+    addAndMakeVisible(whyLabel);
+
     styleLabel.setText("Style", juce::dontSendNotification);
     styleLabel.setFont(laf.makeFont(norma::core::text::meta));
     addAndMakeVisible(styleLabel);
@@ -2188,6 +2195,7 @@ void SessionPlayerEditorView::updateComponentVisibility()
     keysVoicingBox.setVisible(isMain && playerType == "keys");
     editChordsBtn.setVisible(isMain && playerType != "drummer");
     auditionToggle.setVisible(isMain);
+    whyLabel.setVisible(isMain);
 
     for (auto* button : { &takeA, &takeB, &newTakeButton, &takePinButton })
         button->setVisible(isMain);
@@ -2231,7 +2239,9 @@ void SessionPlayerEditorView::refreshFromClip()
             button->setVisible(false);
         }
         titleFullText = playerDisplayName + " (region missing)";
+        whyFullText = {};
         updateTitleText();
+        updateWhyText();
         repaint();
         return;
     }
@@ -2240,6 +2250,8 @@ void SessionPlayerEditorView::refreshFromClip()
     const auto recipe = PlayerController::getRecipe(*clip);
     titleFullText = playerDisplayName + ": " + clip->getName();
     updateTitleText();
+    whyFullText = propertyOf(PlayerController::explain(*clip), "text").toString();
+    updateWhyText();
 
     const auto styleId = propertyOf(recipe, "style").toString();
     int styleIndex = -1;
@@ -2399,6 +2411,7 @@ void SessionPlayerEditorView::applyThemeColours()
     const auto& t = laf.theme();
 
     title.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_primary));
+    whyLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_secondary));
     styleLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_secondary));
     presetLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_secondary));
     topFollowLabel.setColour(juce::Label::textColourId, NormaLookAndFeel::colour(t.text_secondary));
@@ -2717,6 +2730,18 @@ void SessionPlayerEditorView::updateTitleText()
     title.setTooltip(cut ? titleFullText : juce::String());
 }
 
+void SessionPlayerEditorView::updateWhyText()
+{
+    // U-08: one line, ellipsised to the current width, with the full text as the tooltip.
+    const auto font = whyLabel.getFont();
+    const auto width = static_cast<float>(std::max(0, whyLabel.getWidth()
+                                                       - whyLabel.getBorderSize().getLeftAndRight()));
+    const bool cut = whyFullText.isNotEmpty() && text_fit::isCut(whyFullText, font, width);
+    whyLabel.setText(cut ? text_fit::endEllipsis(whyFullText, font, width) : whyFullText,
+                     juce::dontSendNotification);
+    whyLabel.setTooltip(cut ? whyFullText : juce::String());
+}
+
 void SessionPlayerEditorView::resized()
 {
     const int margin = px(norma::core::space::s12);
@@ -2761,6 +2786,10 @@ void SessionPlayerEditorView::resized()
     area.removeFromTop(gap8);
     mainBodyBounds = area;
     detailsBodyBounds = area;
+
+    // U-08: the why line is the first row of the Main tab, under the header.
+    whyLabel.setBounds(mainBodyBounds.removeFromTop(px(norma::core::font::lineHeight::xs)));
+    mainBodyBounds.removeFromTop(px(norma::core::space::s4));
 
     // U-05: the take strip spans the bottom of the Main tab.
     takeStripBounds = mainBodyBounds.removeFromBottom(ctrlSm);

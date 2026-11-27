@@ -174,6 +174,7 @@ private:
     void syncMainControls(const juce::var& recipe);
     void updateComponentVisibility();
     void updateTitleText();
+    void updateWhyText();
 
     int drumPreviewBarCount() const;
     bool scrollDrumPreviewByBar(int deltaBars);
@@ -209,7 +210,9 @@ private:
     int drumPreviewFirstBar = 0;     // first bar the groove preview shows
 
     juce::String titleFullText;
+    juce::String whyFullText;
     juce::Label title;
+    juce::Label whyLabel;
     juce::Label styleLabel;
     juce::ComboBox styleBox;
     juce::Label presetLabel;
