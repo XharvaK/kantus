@@ -6,6 +6,7 @@
 #include "engine/PatchLibrary.h"
 #include "engine/ProjectController.h"
 #include "engine/commands/CommandSchemaHelpers.h"
+#include "dsp/StarterInstrumentPlugin.h"
 #include "ui/NormaLookAndFeel.h"
 #include "ui/views/MixerViewComponent.h"
 
@@ -118,6 +119,38 @@ double renderPeakDb(te::Edit& edit, const juce::File& out, double startBeat, dou
 
     const auto measured = analysis::measureFile(out);
     return measured.ok ? measured.metrics.samplePeakDb : -200.0;
+}
+
+te::AudioTrack* findStackConductorForTest(te::Edit& edit)
+{
+    for (auto* track : te::getAudioTracks(edit))
+        if (track != nullptr
+            && track->state.getProperty("kantusStackRole").toString() == "midiConductor")
+            return track;
+
+    return nullptr;
+}
+
+bool hasStackMidiDestinationForTest(te::Edit& edit,
+                                    const te::AudioTrack& destination,
+                                    te::EditItemID sourceId)
+{
+    const auto devices = edit.state.getChildWithName(te::IDs::INPUTDEVICES);
+
+    for (auto device : devices) {
+        if (! device.hasType(te::IDs::INPUTDEVICE))
+            continue;
+
+        if (te::EditItemID::fromVar(device[te::IDs::sourceTrack]) != sourceId)
+            continue;
+
+        for (auto target : device)
+            if (target.hasType(te::IDs::INPUTDEVICEDESTINATION)
+                && te::EditItemID::fromVar(target[te::IDs::targetID]) == destination.itemID)
+                return static_cast<bool>(target.getProperty("kantusAlwaysMonitor", false));
+    }
+
+    return false;
 }
 
 struct TemplateCase {
@@ -359,6 +392,174 @@ void runAudioStackTests(const CheckFn& check)
           createdOk && routingOk && mixerOk && flattenOk && flatPeak > -20.0 && undoOk);
 }
 
+void runMidiStackTests(const CheckFn& check)
+{
+    ScopedTempDir temp("midi-stack");
+
+    AudioSession stackSession(false);
+    auto& edit = stackSession.getEdit();
+    auto& controller = stackSession.getProjectController();
+    auto& host = stackSession.getPluginHostManager();
+    CommandService service(stackSession);
+
+    controller.resetToEmptyProject(host);
+    deleteAllUserTracks(controller, edit);
+
+    auto* synthA = controller.addMidiTrack("Synth A");
+    auto* synthB = controller.addMidiTrack("Synth B");
+
+    auto addStarter = [&edit](te::AudioTrack* track, int preset) {
+        if (track == nullptr)
+            return false;
+
+        auto plugin = edit.getPluginCache().createNewPlugin(StarterInstrumentPlugin::xmlTypeName, {});
+
+        if (plugin == nullptr)
+            return false;
+
+        if (auto* starter = dynamic_cast<StarterInstrumentPlugin*>(plugin.get()))
+            starter->setPreset(preset);
+        else
+            return false;
+
+        track->pluginList.insertPlugin(plugin, 0, nullptr);
+        return track->pluginList.findFirstPluginOfType<StarterInstrumentPlugin>() != nullptr;
+    };
+
+    const bool synthsOk = addStarter(synthA, 0) && addStarter(synthB, 2);
+
+    juce::Array<juce::var> trackIds;
+
+    for (auto* track : { synthA, synthB })
+        if (track != nullptr)
+            trackIds.add(track->itemID.toString());
+
+    auto createArgs = makeObject();
+    setProp(createArgs, "trackIds", juce::var(trackIds));
+    setProp(createArgs, "kind", "midiSumming");
+    setProp(createArgs, "name", "Midi Stack");
+
+    const int createUndoBefore = edit.getUndoManager().getUndoDescriptions().size();
+    const auto created = service.execute("kantus.track.stack.create", createArgs, "i02b-create");
+    const auto stackId = propertyOf(created.readback, "stackId").toString();
+    auto* stack = dynamic_cast<te::FolderTrack*>(
+        te::findTrackForID(edit, te::EditItemID::fromString(stackId)));
+    auto* conductor = findStackConductorForTest(edit);
+    const auto conductorId = conductor != nullptr ? conductor->itemID : te::EditItemID{};
+
+    const bool createdOk = synthsOk
+                           && created.status == "applied_verified"
+                           && stack != nullptr
+                           && stack->isSubmixFolder()
+                           && conductor != nullptr
+                           && stack->getAllSubTracks(false).size() == 3
+                           && synthA != nullptr && synthB != nullptr
+                           && hasStackMidiDestinationForTest(edit, *synthA, conductorId)
+                           && hasStackMidiDestinationForTest(edit, *synthB, conductorId)
+                           && edit.getUndoManager().getUndoDescriptions().size()
+                                  == createUndoBefore + 1;
+
+    bool clipOk = false;
+
+    if (createdOk) {
+        const auto clipStart = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(0.0));
+        const auto clipEnd = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(4.0));
+
+        if (auto clip = conductor->insertMIDIClip("Stack Notes", { clipStart, clipEnd }, nullptr)) {
+            clip->getSequence().addNote(60, te::BeatPosition::fromBeats(0.0),
+                                        te::BeatDuration::fromBeats(2.0), 110, 1, nullptr);
+            clipOk = true;
+        }
+    }
+
+    double bothPeak = -200.0;
+    double onlyAPeak = -200.0;
+    double onlyBPeak = -200.0;
+
+    if (createdOk && clipOk) {
+        bothPeak = renderPeakDb(edit, temp.dir.getChildFile("midi-both.wav"), 0.0, 4.0);
+
+        controller.setTrackMuted(*synthB, true);
+        onlyAPeak = renderPeakDb(edit, temp.dir.getChildFile("midi-a.wav"), 0.0, 4.0);
+        controller.setTrackMuted(*synthB, false);
+
+        controller.setTrackMuted(*synthA, true);
+        onlyBPeak = renderPeakDb(edit, temp.dir.getChildFile("midi-b.wav"), 0.0, 4.0);
+        controller.setTrackMuted(*synthA, false);
+    }
+
+    const bool playsBoth = bothPeak > -20.0 && onlyAPeak > -35.0 && onlyBPeak > -35.0;
+
+    bool mixerOk = false;
+
+    if (createdOk) {
+        NormaLookAndFeel laf;
+        MixerViewComponent mixer(edit, host, controller, laf);
+        mixer.setSize(1200, 500);
+        mixer.setVisible(true);
+        mixer.refreshTracks();
+
+        const auto states = mixer.getStripStatesForTest();
+        int stackStrips = 0;
+        int conductorStrips = 0;
+
+        for (const auto& state : states) {
+            if (state.contains("|Midi Stack|"))
+                ++stackStrips;
+            if (state.contains("Conductor"))
+                ++conductorStrips;
+        }
+
+        mixerOk = mixer.getStripCountForTest() == 3 && stackStrips == 1 && conductorStrips == 0;
+    }
+
+    const int flattenUndoBefore = edit.getUndoManager().getUndoDescriptions().size();
+    auto flattenArgs = makeObject();
+    setProp(flattenArgs, "stackId", stackId);
+    const auto flattened = service.execute("kantus.track.stack.flatten", flattenArgs, "i02b-flatten");
+
+    int foldersAfter = 0;
+
+    for (auto* track : te::getAllTracks(edit))
+        if (dynamic_cast<te::FolderTrack*>(track) != nullptr)
+            ++foldersAfter;
+
+    const bool linksCleared = findStackConductorForTest(edit) == nullptr
+                              && ! hasStackMidiDestinationForTest(edit, *synthA, conductorId)
+                              && ! hasStackMidiDestinationForTest(edit, *synthB, conductorId);
+
+    const bool flattenOk = flattened.status == "applied_verified"
+                           && foldersAfter == 0
+                           && te::getAudioTracks(edit).size() == 2
+                           && synthA->getParentFolderTrack() == nullptr
+                           && synthB->getParentFolderTrack() == nullptr
+                           && linksCleared
+                           && edit.getUndoManager().getUndoDescriptions().size()
+                                  == flattenUndoBefore + 1;
+
+    bool undoOk = false;
+
+    if (flattenOk) {
+        undoOk = controller.undo();
+
+        auto* restored = dynamic_cast<te::FolderTrack*>(
+            te::findTrackForID(edit, te::EditItemID::fromString(stackId)));
+        auto* restoredConductor = dynamic_cast<te::AudioTrack*>(
+            te::findTrackForID(edit, conductorId));
+
+        undoOk = undoOk
+                 && restored != nullptr
+                 && restored->getAllSubTracks(false).size() == 3
+                 && restoredConductor != nullptr
+                 && ! restoredConductor->getClips().isEmpty()
+                 && hasStackMidiDestinationForTest(edit, *synthA, conductorId)
+                 && hasStackMidiDestinationForTest(edit, *synthB, conductorId);
+    }
+
+    check("Workflow I-02B MIDI summing stack plays a clip from its conductor on two synths and flattens cleanly",
+          createdOk && clipOk && playsBoth && mixerOk && flattenOk && undoOk);
+}
+
 } // namespace
 
 void runWorkflowSelfTests(AudioSession& session, const CheckFn& check)
@@ -367,6 +568,7 @@ void runWorkflowSelfTests(AudioSession& session, const CheckFn& check)
 
     runTemplateTests(check);
     runAudioStackTests(check);
+    runMidiStackTests(check);
 }
 
 } // namespace kantus::tests
