@@ -557,6 +557,41 @@ void runCommandWiringSelfTests(AudioSession& session,
                              && ! registry.isPlaceholder("kantus.pattern.edit");
         check("3M-02 the Phase 3 UI commands are registered and bound", uiBound);
     }
+
+    // 4M-01: every Phase 4 command is an MCP op, and the Auris confirmation rule is in
+    // the command catalog so an agent cannot convert a region by accident.
+    {
+        juce::StringArray mcpOps;
+
+        for (const auto& tool : mcp::toolDefinitions())
+            for (const auto& op : tool.ops)
+                mcpOps.addIfNotAlreadyThere(op);
+
+        const juce::StringArray phase4 {
+            "player.newTake", "player.takes.list", "player.takes.pin",
+            "player.setPattern",
+            "player.preset.save", "player.preset.list", "player.preset.apply",
+            "band.inspect", "player.explain"
+        };
+
+        juce::StringArray missing;
+        for (const auto& id : phase4)
+            if (! mcpOps.contains(id))
+                missing.add(id);
+
+        check("4M-01 every Phase 4 command is an MCP op"
+                  + (missing.isEmpty() ? juce::String()
+                                       : " (missing " + missing.joinIntoString(", ") + ")"),
+              missing.isEmpty());
+
+        const auto convert = std::find_if(CommandService::specs().begin(), CommandService::specs().end(),
+                                          [](const auto& spec) { return spec.id == "player.convertToMidi"; });
+        const bool confirmInCatalog = convert != CommandService::specs().end()
+                                      && juce::JSON::toString(convert->argumentSchema, true)
+                                             .containsIgnoreCase("confirm");
+
+        check("4M-01 player.convertToMidi documents the confirm argument", confirmInCatalog);
+    }
 }
 
 } // namespace kantus::tests
