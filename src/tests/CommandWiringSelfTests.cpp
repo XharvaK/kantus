@@ -421,6 +421,49 @@ void runCommandWiringSelfTests(AudioSession& session,
 
     check("Wiring: printable shortcuts stay in text fields while editing",
           toolKeyBlocked && muteKeyBlocked && tempoHasNoKey && signatureHasNoKey);
+
+    // 13. 2M-04: a remapped key triggers its command, the old key does not, and the
+    // mapping set round trips through JSON.
+    {
+        auto makeSpec = [](const juce::String& id, const juce::KeyPress& shortcut, int& runs) {
+            commands::CommandSpec spec;
+            spec.id = id;
+            spec.label = id;
+            spec.category = "Test";
+            spec.shortcuts = { shortcut };
+            spec.execute = [&runs] { ++runs; };
+            return spec;
+        };
+
+        int remapRuns = 0;
+        int otherRuns = 0;
+
+        CommandRegistry remap;
+        const bool added = remap.add(makeSpec("test.remap", key('K', ctrl), remapRuns))
+                           && remap.add(makeSpec("test.other", key('J', ctrl), otherRuns));
+
+        const auto newKey = key('M', ctrlShift);
+        const bool mapped = remap.setKeyMapping("test.remap", newKey);
+        const bool conflictRejected = !remap.setKeyMapping("test.other", newKey);
+        const bool mappedKeyKept = remap.keyMappingFor("test.remap") == newKey;
+
+        const bool oldKeyRuns = remap.handleKeyPress(key('K', ctrl), true);
+        const bool newKeyRuns = remap.handleKeyPress(newKey, true);
+
+        check("2M-04 a remapped key triggers its command and the old key does not",
+              added && mapped && conflictRejected && mappedKeyKept && !oldKeyRuns
+                  && newKeyRuns && remapRuns == 1 && otherRuns == 0);
+
+        int restoredRuns = 0;
+        CommandRegistry restored;
+        const bool restoredAdded = restored.add(makeSpec("test.remap", key('K', ctrl), restoredRuns));
+        const bool imported = restored.importKeyMappings(remap.exportKeyMappings());
+        const bool restoredRunsOnNewKey = restored.handleKeyPress(newKey, true);
+
+        check("2M-04 key mappings round trip through JSON",
+              restoredAdded && imported && restoredRunsOnNewKey && restoredRuns == 1
+                  && !restored.handleKeyPress(key('K', ctrl), true));
+    }
 }
 
 } // namespace kantus::tests

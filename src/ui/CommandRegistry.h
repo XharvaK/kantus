@@ -3,6 +3,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <functional>
+#include <map>
 #include <vector>
 
 namespace kantus::commands {
@@ -65,6 +66,29 @@ public:
     /** Every binding of a command, joined with " or ", for example "Ctrl+Shift+Z or Ctrl+Y". */
     juce::String shortcutText(const juce::String& id) const;
 
+    //==========================================================================
+    // Key remapping (W3.5). A mapping replaces the catalog shortcuts of one command.
+
+    /** Remaps a command to one key. Returns false for an unknown id, an invalid key or a
+        key that another command already uses. A mapping replaces every catalog shortcut
+        of the command, so the old keys stop firing it. */
+    bool setKeyMapping(const juce::String& id, const juce::KeyPress& key);
+
+    /** Drops a mapping, so the command returns to its catalog shortcuts. Returns false when
+        there was no mapping or the id is unknown. */
+    bool clearKeyMapping(const juce::String& id);
+
+    /** The mapped key, else the command's first catalog shortcut, else an invalid key. */
+    juce::KeyPress keyMappingFor(const juce::String& id) const;
+
+    /** JSON shape: { "<command id>": "<KeyPress::getTextDescription()>", ... }.
+        Only remapped commands appear. */
+    juce::var exportKeyMappings() const;
+
+    /** Replaces every mapping from the export shape. All entries are validated first, so a
+        bad entry leaves the current mappings untouched. */
+    bool importKeyMappings(const juce::var& mappings);
+
     static juce::String keyPressToText(const juce::KeyPress& key);
     static bool isSingleKeyShortcut(const juce::KeyPress& key);
 
@@ -72,6 +96,7 @@ public:
 
 private:
     std::vector<CommandSpec> commandList;
+    std::map<juce::String, juce::KeyPress> mappedKeys;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(CommandRegistry)
 };

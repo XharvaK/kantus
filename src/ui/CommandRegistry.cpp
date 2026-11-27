@@ -186,6 +186,35 @@ juce::String CommandRegistry::shortcutText(const juce::String& id) const
     return texts.joinIntoString(" or ");
 }
 
+bool CommandRegistry::setKeyMapping(const juce::String& id, const juce::KeyPress& mapping)
+{
+    juce::ignoreUnused(id, mapping);
+    return false;
+}
+
+bool CommandRegistry::clearKeyMapping(const juce::String& id)
+{
+    juce::ignoreUnused(id);
+    return false;
+}
+
+juce::KeyPress CommandRegistry::keyMappingFor(const juce::String& id) const
+{
+    const auto* spec = find(id);
+    return spec != nullptr && !spec->shortcuts.empty() ? spec->shortcuts.front() : juce::KeyPress();
+}
+
+juce::var CommandRegistry::exportKeyMappings() const
+{
+    return juce::var(new juce::DynamicObject());
+}
+
+bool CommandRegistry::importKeyMappings(const juce::var& mappings)
+{
+    juce::ignoreUnused(mappings);
+    return false;
+}
+
 juce::String CommandRegistry::keyPressToText(const juce::KeyPress& pressed)
 {
     juce::StringArray parts;
