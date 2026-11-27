@@ -136,6 +136,10 @@ private:
     void timerCallback() override;
     void openPatternsPanel(bool open);
     juce::var buildBarPattern(int bar) const;
+
+    /** U-04: the audition toggle loops the region range through the normal transport. */
+    void toggleAudition();
+    void stopAudition(bool restore);
     void setControlsEnabled(bool enabled);
     void applyThemeColours();
     void setActiveTab(int tabIndex);
@@ -223,7 +227,16 @@ private:
     juce::TextButton newSeed { "New Seed" };
     juce::TextButton convert { "Convert to MIDI" };
     juce::TextButton patternsButton { "Patterns..." };
+    juce::TextButton auditionToggle { "Play" };
     juce::Label hint;
+
+    // U-04 audition state, saved while the loop runs.
+    bool auditioning = false;
+    bool auditionSavedPlaying = false;
+    bool auditionSavedCycle = false;
+    double auditionSavedLoopStart = 0.0;
+    double auditionSavedLoopEnd = 0.0;
+    double auditionSavedPosition = 0.0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SessionPlayerEditorView)
 };

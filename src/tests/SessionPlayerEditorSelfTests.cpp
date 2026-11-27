@@ -188,6 +188,7 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
             const auto hashBefore = recipeValue(*clip, "lastEventsHash").toString();
 
             view.setXYForTest(0.9, 0.2);
+            pumpMessages(250);
 
             const bool complexityOk = std::abs(static_cast<double>(recipeValue(*clip, "complexity")) - 0.9) < 1e-6;
             const bool intensityOk = std::abs(static_cast<double>(recipeValue(*clip, "intensity")) - 0.2) < 1e-6;
@@ -214,6 +215,7 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
                 }
 
             view.setControlForTest("melody", juce::var(0.95));
+            pumpMessages(250);
             const bool picked = next.isNotEmpty() && view.setStyleForTest(next);
             const auto melody = static_cast<double>(recipeValue(*clip, "melody"));
             const auto expected = BassGenerator::defaultsForStyle(next).melody;
@@ -234,6 +236,7 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
             const bool controlsFound = view.setControlForTest("leftVoicing", juce::var("shell"))
                                        && view.setControlForTest("sustainPedal", juce::var(0))
                                        && view.setControlForTest("rightVoices", juce::var(3));
+            pumpMessages(250);
             ok = view.getStyleCount() >= 11
                  && controlsFound
                  && recipeValue(*clip, "leftVoicing").toString() == "shell"
@@ -525,8 +528,10 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
         if (clip != nullptr) {
             SessionPlayerEditorView view(session, *clip, laf);
             const bool halfSet = view.setControlForTest("tempoMode", juce::var("half"));
+            pumpMessages(250);
             const bool halfStored = recipeValue(*clip, "tempoMode").toString() == "half";
             const bool autoSet = view.setControlForTest("tempoMode", juce::var("auto"));
+            pumpMessages(250);
             const bool autoStored = recipeValue(*clip, "tempoMode").toString() == "auto";
             tempoOk = halfSet && halfStored && autoSet && autoStored;
         }
@@ -577,13 +582,14 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
                                          && drummerView.setControlForTest("brushMode", juce::var("taps"))
                                          && drummerView.setControlForTest("snareMode", juce::var("rimshot"))
                                          && drummerView.setControlForTest("tomsMode", juce::var("fillsOnly"));
+            pumpMessages(250);
             const bool drummerStored = std::abs(static_cast<double>(recipeValue(*drummerClip, "variation")) - 0.61) < 1e-6
                                        && std::abs(static_cast<double>(recipeValue(*drummerClip, "hatOpenness")) - 0.31) < 1e-6
                                        && recipeValue(*drummerClip, "percussion").toString() == "shaker"
                                        && recipeValue(*drummerClip, "brushMode").toString() == "taps"
                                        && recipeValue(*drummerClip, "snareMode").toString() == "rimshot"
                                        && recipeValue(*drummerClip, "tomsMode").toString() == "fillsOnly"
-                                       && undoDepth(edit) == drummerUndo + 6;
+                                       && undoDepth(edit) == drummerUndo + 1;
 
             const int bassUndo = undoDepth(edit);
             const bool bassControls = bassView.setControlForTest("slideMode", juce::var("overlap"))
@@ -591,20 +597,22 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
                                       && bassView.setControlForTest("pickupHits", juce::var(true))
                                       && bassView.setControlForTest("lockMode", juce::var("kickOnly"))
                                       && bassView.setControlForTest("ghostsAndMutes", juce::var(0.0));
+            pumpMessages(250);
             const bool bassStored = recipeValue(*bassClip, "slideMode").toString() == "overlap"
                                     && static_cast<int>(recipeValue(*bassClip, "slideRange")) == 7
                                     && static_cast<bool>(recipeValue(*bassClip, "pickupHits"))
                                     && recipeValue(*bassClip, "lockMode").toString() == "kickOnly"
-                                    && undoDepth(edit) == bassUndo + 5;
+                                    && undoDepth(edit) == bassUndo + 1;
 
             const int keysUndo = undoDepth(edit);
             const bool keysControls = keysView.setControlForTest("lhStyle", juce::var("broken"))
                                       && keysView.setControlForTest("rhMode", juce::var("fixedInversion"))
                                       && keysView.setControlForTest("movement", juce::var(0.24));
+            pumpMessages(250);
             const bool keysStored = recipeValue(*keysClip, "lhStyle").toString() == "broken"
                                     && recipeValue(*keysClip, "rhMode").toString() == "fixedInversion"
                                     && std::abs(static_cast<double>(recipeValue(*keysClip, "movement")) - 0.24) < 1e-6
-                                    && undoDepth(edit) == keysUndo + 3;
+                                    && undoDepth(edit) == keysUndo + 1;
 
             const bool synthControls = synthView.setControlForTest("rate", juce::var(4))
                                        && synthView.setControlForTest("gate", juce::var(0.75))
@@ -614,6 +622,7 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
                                        && synthView.setControlForTest("lfoShape", juce::var("triangle"))
                                        && synthView.setControlForTest("lfoDepth", juce::var(64))
                                        && synthView.setControlForTest("lfoController", juce::var(11));
+            pumpMessages(250);
             const bool synthStored = static_cast<int>(recipeValue(*synthClip, "rate")) == 4
                                      && std::abs(static_cast<double>(recipeValue(*synthClip, "gate")) - 0.75) < 1e-6
                                      && static_cast<int>(recipeValue(*synthClip, "octaveRange")) == 3

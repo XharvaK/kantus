@@ -1136,6 +1136,12 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
         addAndMakeVisible(patternsButton);
     }
 
+    auditionToggle.setWantsKeyboardFocus(true);
+    auditionToggle.setComponentID("auditionPlay");
+    auditionToggle.setTooltip("Loop the region while you edit");
+    auditionToggle.onClick = [this] { toggleAudition(); };
+    addAndMakeVisible(auditionToggle);
+
     patternsPanel = std::make_unique<PatternsPanel>(
         laf,
         [this](const juce::var& patterns) { requestPatterns(patterns); },
@@ -1155,6 +1161,7 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
 SessionPlayerEditorView::~SessionPlayerEditorView()
 {
     stopTimer();
+    stopAudition(true);
     setLookAndFeel(nullptr);
 }
 
@@ -1337,14 +1344,13 @@ void SessionPlayerEditorView::setupMainKnob(RotarySlot& slot,
         if (updatingTopControls || slot.knob == nullptr)
             return;
         slot.valueLabel.setText(fmt(slot.knob->getValue()), juce::dontSendNotification);
-        if (!slot.knob->isMouseButtonDown())
-            applyParams(makeParams(slot.key, integer ? juce::var(juce::roundToInt(slot.knob->getValue()))
-                                                     : juce::var(slot.knob->getValue()), true));
+        requestParams(makeParams(slot.key, integer ? juce::var(juce::roundToInt(slot.knob->getValue()))
+                                                   : juce::var(slot.knob->getValue()), true));
     };
     slot.knob->onDragEnd = [this, &slot, integer] {
         if (slot.knob != nullptr)
-            applyParams(makeParams(slot.key, integer ? juce::var(juce::roundToInt(slot.knob->getValue()))
-                                                     : juce::var(slot.knob->getValue()), true));
+            requestParams(makeParams(slot.key, integer ? juce::var(juce::roundToInt(slot.knob->getValue()))
+                                                       : juce::var(slot.knob->getValue()), true));
     };
     addAndMakeVisible(*slot.knob);
 }
@@ -1635,7 +1641,7 @@ void SessionPlayerEditorView::applyParams(const juce::var& params)
 
 void SessionPlayerEditorView::pushControl(const Control& control, const juce::var& value)
 {
-    applyParams(makeParams(control.key, value, true));
+    requestParams(makeParams(control.key, value, true));
 }
 
 void SessionPlayerEditorView::pushStyle(const juce::String& styleId)
@@ -1647,7 +1653,7 @@ void SessionPlayerEditorView::pushXY(double complexity, double intensity)
 {
     auto params = makeParams("complexity", juce::var(complexity), true);
     params.getDynamicObject()->setProperty(juce::Identifier("intensity"), intensity);
-    applyParams(params);
+    requestParams(params);
 }
 
 void SessionPlayerEditorView::pushSeed()
@@ -1805,6 +1811,68 @@ juce::var SessionPlayerEditorView::buildBarPattern(int bar) const
     return object;
 }
 
+void SessionPlayerEditorView::toggleAudition()
+{
+    if (auditioning) {
+        stopAudition(true);
+        return;
+    }
+
+    auto* clip = resolveClip();
+    if (! editable || clip == nullptr || ! PlayerController::isPlayerRegion(*clip))
+        return;
+
+    auto& edit = clip->edit;
+    auto& transport = edit.getTransport();
+    const auto loop = transport.getLoopRange();
+
+    auditionSavedPlaying = session.isPlaying();
+    auditionSavedCycle = session.isCycleEnabled();
+    auditionSavedLoopStart = edit.tempoSequence.toBeats(loop.getStart()).inBeats();
+    auditionSavedLoopEnd = edit.tempoSequence.toBeats(loop.getEnd()).inBeats();
+    auditionSavedPosition = edit.tempoSequence.toBeats(transport.getPosition()).inBeats();
+
+    const double startBeat = edit.tempoSequence.toBeats(clip->getPosition().getStart()).inBeats();
+    const double endBeat = edit.tempoSequence.toBeats(clip->getPosition().getEnd()).inBeats();
+
+    session.setCycleRangeBeats(startBeat, endBeat);
+    session.setCycleEnabled(true);
+    session.setPositionBeats(startBeat);
+
+    if (! session.isPlaying())
+        session.togglePlay();
+
+    auditioning = true;
+    auditionToggle.setButtonText("Stop");
+    stylePillButton(auditionToggle, laf, true);
+    repaint();
+}
+
+void SessionPlayerEditorView::stopAudition(bool restore)
+{
+    if (! auditioning)
+        return;
+
+    auditioning = false;
+    auditionToggle.setButtonText("Play");
+    stylePillButton(auditionToggle, laf, false);
+
+    if (! restore)
+        return;
+
+    if (! auditionSavedPlaying && session.isPlaying())
+        session.stop(false);
+
+    session.setCycleEnabled(auditionSavedCycle);
+    session.setCycleRangeBeats(auditionSavedLoopStart, auditionSavedLoopEnd);
+    session.setPositionBeats(auditionSavedPosition);
+
+    if (auditionSavedPlaying && ! session.isPlaying())
+        session.togglePlay();
+
+    repaint();
+}
+
 void SessionPlayerEditorView::setControlsEnabled(bool enabled)
 {
     if (! enabled && patternsOpen)
@@ -1817,6 +1885,7 @@ void SessionPlayerEditorView::setControlsEnabled(bool enabled)
     drummerBox.setEnabled(enabled);
     newSeed.setEnabled(enabled);
     convert.setEnabled(enabled);
+    auditionToggle.setEnabled(enabled && resolveClip() != nullptr);
     for (auto& control : controls) {
         if (control->slider != nullptr) control->slider->setEnabled(enabled);
         if (control->toggle != nullptr) control->toggle->setEnabled(enabled);
@@ -1871,6 +1940,7 @@ void SessionPlayerEditorView::updateComponentVisibility()
     mainToggleB.setVisible(isMain && playerType != "drummer");
     keysVoicingBox.setVisible(isMain && playerType == "keys");
     editChordsBtn.setVisible(isMain && playerType != "drummer");
+    auditionToggle.setVisible(isMain);
 
     for (auto& k : mainKnobs) {
         k.titleLabel.setVisible(isMain && k.knob != nullptr);
@@ -1901,7 +1971,8 @@ void SessionPlayerEditorView::refreshFromClip()
     editable = clip != nullptr && PlayerController::isPlayerRegion(*clip);
     setControlsEnabled(editable);
 
-    if (clip == nullptr || !PlayerController::isPlayerRegion(*clip)) {
+    if (!editable || clip == nullptr || !PlayerController::isPlayerRegion(*clip)) {
+        stopAudition(true);
         titleFullText = playerDisplayName + " (region missing)";
         updateTitleText();
         repaint();
@@ -2084,6 +2155,8 @@ void SessionPlayerEditorView::applyThemeColours()
         btn->setColour(juce::TextButton::buttonColourId, NormaLookAndFeel::colour(t.surface_raised));
         btn->setColour(juce::TextButton::textColourOffId, NormaLookAndFeel::colour(t.text_primary));
     }
+
+    stylePillButton(auditionToggle, laf, auditioning);
 
     if (patternsPanel != nullptr)
         patternsPanel->applyTheme();
@@ -2430,6 +2503,9 @@ void SessionPlayerEditorView::resized()
         for (int i = 0; i < 3; ++i)
             feelTimeButtons[static_cast<std::size_t>(i)].setBounds(i == 2 ? fArea : fArea.removeFromLeft(feelW / 3));
 
+        auditionToggle.setBounds(feelRow.removeFromRight(px(norma::core::space::s48 * 1.7f))
+                                     .withSizeKeepingCentre(px(norma::core::space::s48 * 1.7f), ctrlSm));
+
         rightPane.removeFromTop(gap6);
         auto knobsCol = rightPane.removeFromRight(px(norma::core::space::s48 * 7.2f));
         rightPane.removeFromRight(gap8);
@@ -2438,6 +2514,9 @@ void SessionPlayerEditorView::resized()
     } else {
         auto bottomChordRow = rightPane.removeFromBottom(ctrlSm);
         editChordsBtn.setBounds(bottomChordRow.removeFromRight(px(norma::core::space::s48 * 2.5f)));
+        bottomChordRow.removeFromRight(gap6);
+        auditionToggle.setBounds(bottomChordRow.removeFromRight(px(norma::core::space::s48 * 1.7f))
+                                     .withSizeKeepingCentre(px(norma::core::space::s48 * 1.7f), ctrlSm));
         bottomChordRow.removeFromRight(gap6);
         chordStripBounds = bottomChordRow;
         rightPane.removeFromBottom(gap6);
