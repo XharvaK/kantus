@@ -135,6 +135,8 @@ const std::array<KeysStyle, 17>& styles()
             { "O.T.3.TO.3.T.3.T", "................", ".T.O.3.T.O.T.3.O", "................" },
             { "O.T3.TO.3.TO.3T.", "................", "OT.3T.O3.TO.3T.O", "................" } },
           "O.T.3.T.O.T.O.T.", "................" },
+        // C3-02 and C3-03: the LFO depths, rates and the velocity and length targets of the
+        // last six styles are UNVERIFIED starting points, not measured values.
         { "simplePad", "Simple Pad",
           "A plain sustained pad with a slow, calm filter movement.",
           89, true, 4, 64, 41, 1.00, 0,
