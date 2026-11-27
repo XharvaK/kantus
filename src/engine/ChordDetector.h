@@ -45,7 +45,7 @@ const char* chordQualitySymbol(ChordQuality quality);
 /** Pitch class names use sharps, matching ComposeEngine::pitchClassName. */
 juce::String chordPitchClassName(int pitchClass);
 
-/** A display and Chord track name, for example C, Dm7, F#m7b5 or Bbmaj7. */
+/** A display and Chord track name, for example C, Dm7, F#m7b5 or A#maj7. */
 juce::String chordDisplayName(int rootPc, ChordQuality quality);
 
 /** One note handed to the MIDI detector. Beats are timeline beats. */
@@ -139,8 +139,8 @@ public:
     static double estimateTuningCents(const juce::AudioBuffer<float>& audio, double sampleRate);
 };
 
-/** Joins touching segments that share root, bass and quality. The merged span keeps the
-    lowest confidence of its parts, so a weak segment still shows. */
+/** Joins touching segments that share root and quality, so a moving bass note does not
+    split one chord span. The merged span keeps the lowest confidence of its parts. */
 std::vector<DetectedChord> mergeAdjacentChords(std::vector<DetectedChord> chords);
 
 } // namespace kantus

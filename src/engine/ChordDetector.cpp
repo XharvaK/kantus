@@ -659,6 +659,9 @@ AudioChordResult analyseAudio(const AudioChordRequest& request)
     const auto frames = analyseAudioFrames(audio, request.sampleRate, result.tuningCents, fft);
     result.framesAnalysed = static_cast<int>(frames.size());
 
+    if (frames.empty())
+        return result;
+
     const auto segments = makeSegments(lengthBeats, request.options);
     std::vector<SegmentEvidence> evidence;
     evidence.reserve(segments.size());
@@ -733,6 +736,9 @@ std::vector<DetectedChord> MidiChordDetector::detect(const std::vector<ChordDete
                                                      double lengthBeats,
                                                      const ChordDetectorOptions& options)
 {
+    if (notes.empty())
+        return {};
+
     const auto segments = makeSegments(lengthBeats, options);
 
     std::vector<SegmentEvidence> evidence;
