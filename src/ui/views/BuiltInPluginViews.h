@@ -501,6 +501,7 @@ private:
     bool updatingControls = false;
     float visualPhase = 0.0f;
     std::uint64_t lastProcessedBlocks = 0;
+    std::uint64_t lastDisplayKey = 0;
 
     PluginHeaderBar headerBar;
     juce::Rectangle<int> modeRowBounds;
@@ -909,6 +910,8 @@ class TracktionFxPanelView final : public juce::Component,
         std::function<double()> get;
         std::function<void(double)> set;
         std::function<juce::String()> readout;
+        std::function<void()> onGestureBegin;
+        std::function<void()> onGestureEnd;
     };
 
     TracktionFxPanelView(te::Plugin& plugin,

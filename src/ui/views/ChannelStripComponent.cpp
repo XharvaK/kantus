@@ -2396,6 +2396,8 @@ void ChannelStripComponent::mouseExit(const juce::MouseEvent&)
         hoveredFxSubZone = FxSubZone::none;
         setMouseCursor(juce::MouseCursor::NormalCursor);
         repaint();
+        if (meterWellChild != nullptr)
+            meterWellChild->repaint();
     }
 }
 
@@ -3703,13 +3705,6 @@ void ChannelStripComponent::showFxContextMenu(te::Plugin& plugin)
                            }
 
                            if (result == 4) {
-                               if (safeThis->edit != nullptr) {
-                                   if (auto* oldTarget = safeThis->findSidechainTarget();
-                                       oldTarget != nullptr && oldTarget != pluginRef.get())
-                                       PluginHostManager::clearPluginSidechainSource(*safeThis->edit,
-                                                                                     *oldTarget);
-                               }
-
                                safeThis->selectedSidechainTargetId = pluginRef->itemID;
                                safeThis->refreshFromTrack();
                                safeThis->notifyListChanged();

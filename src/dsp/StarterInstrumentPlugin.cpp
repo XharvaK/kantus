@@ -1720,13 +1720,16 @@ bool StarterInstrumentPlugin::startAsyncBankLoad(const juce::File& file, bool is
                 // The other decode failed or timed out; this instance decodes on its own.
                 haveClaim = bankCache.beginLoad(cacheKey);
                 if (! haveClaim) {
-                    juce::MessageManager::callAsync([this, alive, requestId] {
+                    juce::MessageManager::callAsync([this, callback = std::move(callback), alive, requestId]() mutable {
                         if (! alive->load(std::memory_order_acquire))
                             return;
-                        if (sfzLoadRequestId.load(std::memory_order_acquire) == requestId) {
+                        const bool current = sfzLoadRequestId.load(std::memory_order_acquire) == requestId;
+                        if (current) {
                             sfzLoadInProgress.store(false, std::memory_order_release);
                             sfzLoadProgress.store(0.0f, std::memory_order_release);
                         }
+                        if (callback)
+                            callback(false);
                     });
                     return;
                 }
@@ -1791,7 +1794,8 @@ bool StarterInstrumentPlugin::startAsyncBankLoad(const juce::File& file, bool is
             std::lock_guard<std::mutex> lock(sfzManageMutex);
             pendingBankDisplayName.clear();
         }
-        DecodedBankCache<SfzBank>::getInstance().endLoad(cacheKey);
+        if (claimedDecode)
+            DecodedBankCache<SfzBank>::getInstance().endLoad(cacheKey);
         sfzLoadInProgress.store(false, std::memory_order_release);
         sfzLoadProgress.store(0.0f, std::memory_order_release);
         return false;
@@ -1946,9 +1950,9 @@ void StarterInstrumentPlugin::publishSfzBank(std::shared_ptr<SfzBank> newBank)
 
     const SfzBank* rawPtr = newBank != nullptr ? newBank.get() : nullptr;
 
-    // The bank pointer becomes visible before the generation that names it, so the audio
-    // thread never pairs a new generation with the previous bank (plan 22 item 2H-B02).
-    activeSfzBank.store(rawPtr, std::memory_order_release);
+    // The bank pointer becomes visible with sequential consistency before checking
+    // audioInFlight, forming a seq_cst store-load barrier with applyToBuffer.
+    activeSfzBank.store(rawPtr, std::memory_order_seq_cst);
 
     const std::uint32_t nextGen = sfzGeneration.fetch_add(1u, std::memory_order_acq_rel) + 1u;
     publishedBankGeneration.store(nextGen, std::memory_order_release);

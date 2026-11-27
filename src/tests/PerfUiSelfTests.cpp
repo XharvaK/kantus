@@ -1134,6 +1134,69 @@ void runPerfUiSelfTests(AudioSession& session, const CheckFn& check)
                   + " disabledAsBus=" + juce::String(static_cast<int>(disabledAsBus)),
               noGhostCap && pendingSeen && flushedOnTick && enabledAsAudio && disabledAsBus);
     }
+
+    // S1: external parameter updates trigger repaints on ChannelEq, StudioDrive, and StudioModulation editors.
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        NormaLookAndFeel laf;
+        struct TargetSpec {
+            const char* xmlType;
+            const char* paramId;
+            float newValue;
+            const char* name;
+        };
+        const TargetSpec specs[] {
+            { ChannelEqPlugin::xmlTypeName, "band1GainDb", 6.0f, "ChannelEq" },
+            { StudioDrivePlugin::xmlTypeName, "drive", 85.0f, "StudioDrive" },
+            { StudioModulationPlugin::xmlTypeName, "depth", 80.0f, "StudioModulation" }
+        };
+
+        auto& counters = perf_ui::builtInEditorCounters();
+        juce::String failures;
+        int passedCount = 0;
+
+        for (const auto& s : specs) {
+            auto plugin = edit != nullptr ? edit->getPluginCache().createNewPlugin(s.xmlType, {}) : te::Plugin::Ptr{};
+            auto editor = plugin != nullptr ? createBuiltInEditorComponent(*plugin, laf) : nullptr;
+            if (editor == nullptr) {
+                failures << s.name << "(noEditor) ";
+                continue;
+            }
+            editor->setSize(620, 400);
+            editor->resized();
+            paintComponentIntoImage(*editor);
+
+            // Settle once then check idle 0 repaints.
+            juce::MessageManager::getInstance()->runDispatchLoopUntil(80);
+            counters.reset();
+            counters.enable();
+            juce::MessageManager::getInstance()->runDispatchLoopUntil(160);
+            const int idleRequests = counters.repaintRequests;
+            counters.disable();
+
+            if (auto param = plugin->getAutomatableParameterByID(s.paramId))
+                param->setParameter(s.newValue, juce::sendNotificationSync);
+            else if (auto* ceq = dynamic_cast<ChannelEqPlugin*>(plugin.get())) {
+                auto b = ceq->getBand(0);
+                b.gainDb = s.newValue;
+                ceq->setBand(0, b);
+            }
+
+            counters.reset();
+            counters.enable();
+            juce::MessageManager::getInstance()->runDispatchLoopUntil(160);
+            const int dirtyRequests = counters.repaintRequests;
+            counters.disable();
+
+            if (idleRequests == 0 && dirtyRequests > 0)
+                ++passedCount;
+            else
+                failures << s.name << "(idle=" << idleRequests << ",dirty=" << dirtyRequests << ") ";
+        }
+
+        check("S1 external parameter changes open repaint gate on ChannelEq, StudioDrive and StudioModulation " + failures,
+              passedCount == 3);
+    }
 }
 
 } // namespace kantus::tests

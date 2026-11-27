@@ -436,7 +436,17 @@ void StudioDriveEditorView::timerCallback()
     syncFromPlugin();
 
     const float values[] { smoothedActivity, static_cast<float>(mode) };
-    const auto key = displayKey(values, 2, 7u);
+    auto key = displayKey(values, 2, 7u);
+    if (auto* p = drivePlugin.get()) {
+        for (auto* param : p->getAutomatableParameters()) {
+            if (param == nullptr)
+                continue;
+            std::uint32_t bits = 0;
+            const float value = param->getCurrentValue();
+            std::memcpy(&bits, &value, sizeof(bits));
+            key = (key ^ bits) * 1099511628211ull;
+        }
+    }
 
     if (key == lastDisplayKey)
         return;

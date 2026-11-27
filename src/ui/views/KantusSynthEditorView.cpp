@@ -644,10 +644,32 @@ void KantusSynthEditorView::syncFromPlugin()
 void KantusSynthEditorView::timerCallback()
 {
     syncFromPlugin();
-    if (loadingIndicatorVisible)
+    if (loadingIndicatorVisible) {
         repaint(headerBounds);
-    else if (activeTab == Tab::perform && !morphPadBounds.isEmpty())
-        repaint(morphPadBounds);
+        return;
+    }
+
+    if (activeTab == Tab::perform && !morphPadBounds.isEmpty()) {
+        auto* p = synthPlugin.get();
+        auto val = [p](const char* id) {
+            if (p == nullptr)
+                return 0.0f;
+            if (auto param = studio_ui::findParamById(*p, id))
+                return param->getCurrentValue();
+            return 0.0f;
+        };
+        const float coords[] { val("morphX"), val("morphY"), val("cutoffHz"), val("resonance") };
+        std::uint64_t key = 1469598103934665603ull;
+        for (const float v : coords) {
+            std::uint32_t bits = 0;
+            std::memcpy(&bits, &v, sizeof(bits));
+            key = (key ^ bits) * 1099511628211ull;
+        }
+        if (key != lastPerformDisplayKey) {
+            lastPerformDisplayKey = key;
+            repaint(morphPadBounds);
+        }
+    }
 }
 
 int KantusSynthEditorView::hitTestKeyboard(juce::Point<int> pos) const noexcept

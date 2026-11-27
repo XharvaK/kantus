@@ -373,6 +373,12 @@ public:
 
     void run() override
     {
+        bool handedOffToMessageThread = false;
+        const auto resetFlagOnAbort = [&] {
+            if (! handedOffToMessageThread && alive->load(std::memory_order_acquire))
+                owner.asyncRescanRunning.store(false, std::memory_order_release);
+        };
+
         const auto executable = juce::File::getSpecialLocation(juce::File::currentExecutableFile);
         PluginScanWorker worker(executable, 15000);
         auto result = worker.scanFile(file);
@@ -382,18 +388,20 @@ public:
         if (result.ok && ! result.descriptions.isEmpty() && ! threadShouldExit())
             harvest = worker.harvestFile(file);
 
-        if (threadShouldExit())
+        if (threadShouldExit()) {
+            resetFlagOnAbort();
             return;
+        }
 
         auto token = alive;
         PluginHostManager* managerPtr = &owner;
         auto cb = std::move(callback);
-        juce::MessageManager::callAsync([token = std::move(token),
-                                         managerPtr,
-                                         file = file,
-                                         result = std::move(result),
-                                         harvest = std::move(harvest),
-                                         cb = std::move(cb)]() mutable {
+        auto finish = [token = std::move(token),
+                       managerPtr,
+                       file = file,
+                       result = std::move(result),
+                       harvest = std::move(harvest),
+                       cb = std::move(cb)]() mutable {
             if (! token->load(std::memory_order_acquire))
                 return;
 
@@ -401,7 +409,14 @@ public:
 
             if (cb != nullptr)
                 cb(outcome.typesFound, outcome.message);
-        });
+        };
+
+        if (juce::MessageManager::getInstanceWithoutCreating() != nullptr) {
+            handedOffToMessageThread = true;
+            juce::MessageManager::callAsync(std::move(finish));
+        } else {
+            resetFlagOnAbort();
+        }
     }
 
 private:
@@ -1698,7 +1713,12 @@ void PluginHostManager::resumeLowLatencyBypass()
     jassert(isMessageThreadOrNoMessageManager());
 
     for (auto& entry : llmBypassedPlugins) {
-        if (auto* plugin = entry.pluginRef.get())
+        auto* plugin = entry.pluginRef.get();
+        if (plugin == nullptr)
+            if (auto* edit = entry.editRef.get())
+                plugin = te::findPluginForID(*edit, entry.pluginId).get();
+
+        if (plugin != nullptr)
             setPluginEnabledWithoutUndo(*plugin, false);
     }
 

@@ -540,6 +540,23 @@ std::uint64_t displayKey(const float* values, int count, std::uint64_t seed = 0)
 
     return hash;
 }
+
+std::uint64_t foldPluginParamsIntoKey(const te::Plugin* plugin, std::uint64_t key)
+{
+    if (plugin == nullptr)
+        return key;
+
+    for (const auto* param : plugin->getAutomatableParameters()) {
+        if (param == nullptr)
+            continue;
+        std::uint32_t bits = 0;
+        const float value = param->getCurrentValue();
+        std::memcpy(&bits, &value, sizeof(bits));
+        key = (key ^ bits) * 1099511628211ull;
+    }
+
+    return key;
+}
 /** Keyboard gain steps for the EQ graph: a plain arrow press and a Shift arrow press. */
 constexpr float kKeyboardGainStepDb = 0.5f;
 constexpr float kKeyboardFineGainStepDb = 0.1f;
@@ -1363,12 +1380,18 @@ void ChannelEqEditorView::timerCallback()
             smoothedSpectrumDb[i] = std::max(kMinSpectrumDb, smoothedSpectrumDb[i] - 2.4f);
     }
 
-    const auto key = displayKey(smoothedSpectrumDb.data(), static_cast<int>(smoothedSpectrumDb.size()), 1u);
+    const auto spectrumKey = displayKey(smoothedSpectrumDb.data(), static_cast<int>(smoothedSpectrumDb.size()), 1u);
+    auto key = foldPluginParamsIntoKey(eqPlugin.get(), spectrumKey);
+    for (const auto& band : p->getBands()) {
+        const float bandValues[] { band.enabled ? 1.0f : 0.0f, static_cast<float>(band.type), band.freqHz, band.gainDb, band.q };
+        key = displayKey(bandValues, 5, key);
+    }
 
     if (key == lastDisplayKey)
         return;
 
     lastDisplayKey = key;
+    syncControlsFromSelectedBand();
     requestBuiltInEditorRepaint(*this, graphBounds);
 }
 
@@ -1729,12 +1752,13 @@ void ChannelDynamicsEditorView::timerCallback()
         smoothedGainReductionDb = 0.0f;
 
     const float values[] { smoothedGainReductionDb };
-    const auto key = displayKey(values, 1, 2u);
+    const auto key = foldPluginParamsIntoKey(p, displayKey(values, 1, 2u));
 
     if (key == lastDisplayKey)
         return;
 
     lastDisplayKey = key;
+    syncFromPlugin();
     requestBuiltInEditorRepaint(*this, meterCardBounds);
 }
 
@@ -3098,6 +3122,7 @@ StudioModulationEditorView::StudioModulationEditorView(StudioModulationPlugin& p
     applyThemeColours();
     syncFromPlugin();
     resized();
+    timerCallback();
     startTimerHz(15);
 }
 
@@ -3177,9 +3202,14 @@ void StudioModulationEditorView::timerCallback()
         visualPhase = std::fmod(visualPhase + rateHz * (1.0f / 15.0f), 1.0f);
     }
 
-    syncFromPlugin();
+    const auto paramKey = foldPluginParamsIntoKey(p, 3u);
+    const bool paramsChanged = (paramKey != lastDisplayKey);
+    if (paramsChanged) {
+        lastDisplayKey = paramKey;
+        syncFromPlugin();
+    }
 
-    if (animate)
+    if (animate || paramsChanged)
         requestBuiltInEditorRepaint(*this, displayBounds);
 }
 
@@ -3324,10 +3354,20 @@ TracktionFxPanelView::TracktionFxPanelView(te::Plugin& plugin,
         row.slider.setWantsKeyboardFocus(true);
         row.slider.setTooltip(row.spec.name);
         row.slider.onDragStart = [this, index] {
-            if (auto* p = pluginRef.get())
+            if (auto* p = pluginRef.get()) {
                 undo::beginTransaction(p->edit, "Adjust " + rows[index]->spec.name);
+                if (rows[index]->spec.onGestureBegin)
+                    rows[index]->spec.onGestureBegin();
+            }
+        };
+        row.slider.onDragEnd = [this, index] {
+            if (pluginRef.get() != nullptr && rows[index]->spec.onGestureEnd)
+                rows[index]->spec.onGestureEnd();
         };
         row.slider.onValueChange = [this, index] {
+            if (pluginRef.get() == nullptr)
+                return;
+
             auto& changed = *rows[index];
 
             if (! changed.spec.set)
@@ -3727,6 +3767,8 @@ std::unique_ptr<juce::Component> createBuiltInEditorComponent(
             spec.set = [param](double v) {
                 param->setNormalisedParameter(static_cast<float>(v), juce::sendNotificationSync);
             };
+            spec.onGestureBegin = [param] { param->parameterChangeGestureBegin(); };
+            spec.onGestureEnd = [param] { param->parameterChangeGestureEnd(); };
             spec.readout = [param] { return param->getCurrentValueAsString(); };
             specs.push_back(std::move(spec));
         }

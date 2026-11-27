@@ -128,6 +128,7 @@ private:
     bool draggingMorph = false;
     std::array<StudioKnobControl, 8> macroKnobs;
     std::array<StudioKnobControl, 4> adsrKnobs;
+    std::uint64_t lastPerformDisplayKey = 0;
 
     // Shape tab: Filter type + Layer B + LFO target + FilterEnv/Osc knobs
     juce::Rectangle<int> shapeFilterBounds;
