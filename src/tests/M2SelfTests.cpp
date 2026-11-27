@@ -284,7 +284,7 @@ void runM2SelfTests(AudioSession& session,
                   && report.master.metrics.integratedLufs > -100.0);
     }
 
-    // M2a: curated 16-plugin native audio & MIDI suite instantiates cleanly and exposes editors.
+    // M2a: the curated native audio and MIDI suite instantiates cleanly and exposes editors.
     {
         auto& edit = session.getEdit();
         const auto& native = allNativeEffects();
@@ -303,8 +303,11 @@ void runM2SelfTests(AudioSession& session,
             }
         }
 
+        // The catalog grows as effects are added (2F-05 took it from 16 to 21), so the
+        // check follows the catalog size instead of a stale literal.
         check("Effects_AllTracktionBuiltinsInPicker",
-              total == 16 && okCount == total && editorCount == total);
+              total == static_cast<int>(native.size()) && okCount == total
+                  && editorCount == total);
         check("AirWindows_CuratedSetLoads",
               findBuiltInEffect("airwindows_debess") != nullptr);
         check("Effects_CatalogHasUniqueIds", [&native] {
