@@ -93,6 +93,23 @@ public:
         bool existed = false;
     };
 
+    /**
+        A3-05 (R20 section 10): the electronic kit patch a mapped Drummer style plays on,
+        for example "edrum.classic_analog_808" for trap. Empty for an acoustic style.
+        The style key ignores case, spaces and hyphens, so "boom bap" and "UK Garage" match.
+    */
+    static juce::String drummerKitPatchForStyle (const juce::String& style);
+
+    /** A3-05: the DrumMap id of that kit patch's pad map, or empty for an acoustic style. */
+    static juce::String drummerKitMapForStyle (const juce::String& style);
+
+    /**
+        A3-05: the pieces a mapped style writes that its kit's pad map cannot play after the
+        documented DrumMap fallbacks. Empty when every piece resolves; the writer then drops
+        nothing for the kit.
+    */
+    static juce::StringArray drummerKitMissingPieces (const juce::String& style);
+
     /** Checks a params object before anything changes: keys, style, drumMap, chordSource and engine.
         Returns an empty string when the params are fine. */
     static juce::String validateParams (const juce::String& type, const juce::var& params);

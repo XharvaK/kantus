@@ -387,6 +387,23 @@ juce::String SessionPlayerPatch::defaultStyle(const juce::String& type)
     return "rock";
 }
 
+//==============================================================================
+juce::String SessionPlayerPatch::drummerKitPatchForStyle (const juce::String&)
+{
+    return {};
+}
+
+juce::String SessionPlayerPatch::drummerKitMapForStyle (const juce::String&)
+{
+    return {};
+}
+
+juce::StringArray SessionPlayerPatch::drummerKitMissingPieces (const juce::String&)
+{
+    return {};
+}
+
+//==============================================================================
 juce::String SessionPlayerPatch::validateParams(const juce::String& rawType, const juce::var& params)
 {
     const auto type = normaliseType(rawType);

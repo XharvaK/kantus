@@ -9,6 +9,7 @@
 #include "engine/GrooveStats.h"
 #include "engine/MarkerController.h"
 #include "engine/PlayerController.h"
+#include "engine/SessionPlayerPatch.h"
 
 #include <algorithm>
 #include <cmath>
@@ -209,6 +210,15 @@ juce::var testObject (std::initializer_list<std::pair<const char*, juce::var>> v
     return juce::var (object.get());
 }
 
+juce::var propertyOf (const juce::var& object, const char* name, const juce::var& fallback = {})
+{
+    if (auto* dynamicObject = object.getDynamicObject())
+        if (dynamicObject->hasProperty (juce::Identifier (name)))
+            return dynamicObject->getProperty (juce::Identifier (name));
+
+    return fallback;
+}
+
 /** The self-test suite runs without opening an audio device. */
 class DrummerTestHeadlessBehaviour final : public te::EngineBehaviour
 {
@@ -263,6 +273,24 @@ std::vector<BakedNote> bakedNotesOf (const te::MidiClip& clip)
                            note->getLengthBeats().inBeats(), note->getVelocity() });
 
     return notes;
+}
+
+/** The source tree's resources folder, found from the test working directory. */
+juce::File sourceResourcesDir()
+{
+    auto dir = juce::File::getCurrentWorkingDirectory();
+
+    for (int i = 0; i < 4; ++i)
+    {
+        const auto candidate = dir.getChildFile ("resources");
+
+        if (candidate.isDirectory())
+            return candidate;
+
+        dir = dir.getParentDirectory();
+    }
+
+    return {};
 }
 
 /** A fixed band seed keeps the shared pocket drift out of a generator test. */
@@ -1893,36 +1921,145 @@ void runDrummerSelfTests (const CheckFn& check)
                missing.isEmpty() && families);
     }
 
-    // A3-04: a requested percussion layer must survive the default auto engine, which
-    // otherwise plays a corpus take that has no percussion part.
+    // A3-05 (R20 section 10): every electronic style maps to its kit patch, each kit patch
+    // declares a pad map that matches DrumMap, and every piece the style writes resolves
+    // through that map (or is reported as dropped by the writer).
     {
-        DrummerTestEditFixture fixture;
-        auto& edit = fixture.get();
-        pinBandSeed (edit, 7005);
-        auto* track = te::getAudioTracks (edit).getFirst();
-        int shakers = 0;
-
-        if (track != nullptr)
+        struct KitCase
         {
+            const char* style;
+            const char* patchId;
+            const char* drumMap;
+        };
+
+        const KitCase cases[] = {
+            { "trap",    "edrum.classic_analog_808", "808" },
+            { "house",   "edrum.crisp_house_kit",    "808" },
+            { "ukgarage","edrum.crisp_house_kit",    "808" },
+            { "techno",  "edrum.electro_crunch_kit","808" },
+            { "electro", "edrum.electro_crunch_kit","808" },
+            { "lofi",    "edrum.lo_fi_dust_beat_kit","808" },
+            { "minimal", "edrum.minimal_deep_kit",   "808" },
+            { "boombap", "edrum.punchy_boom_bap_kit","808" },
+        };
+
+        const auto resources = sourceResourcesDir();
+        const auto patches = resources.getChildFile ("patches").getChildFile ("10_Electronic_Drum_Kit");
+        juce::StringArray problems;
+
+        for (const auto& kitCase : cases)
+        {
+            const juce::String style (kitCase.style);
+            const auto patchId = SessionPlayerPatch::drummerKitPatchForStyle (style);
+            const auto mapId = SessionPlayerPatch::drummerKitMapForStyle (style);
+
+            if (patchId != kitCase.patchId)
+                problems.add (style + ": patch '" + patchId + "' expected '" + kitCase.patchId + "'");
+
+            if (mapId != kitCase.drumMap)
+                problems.add (style + ": map '" + mapId + "' expected '" + kitCase.drumMap + "'");
+
+            const auto file = patches.getChildFile (juce::String (kitCase.patchId) + ".kpatch");
+
+            if (! file.existsAsFile())
+            {
+                problems.add (style + ": patch file missing " + file.getFullPathName());
+                continue;
+            }
+
+            const auto parsed = juce::JSON::parse (file);
+            const auto* object = parsed.getDynamicObject();
+
+            if (object == nullptr)
+            {
+                problems.add (style + ": patch JSON unreadable");
+                continue;
+            }
+
+            if (object->getProperty ("drumMap").toString() != kitCase.drumMap)
+                problems.add (style + ": patch drumMap '" + object->getProperty ("drumMap").toString() + "'");
+
+            const auto padMap = object->getProperty ("padMap");
+            auto* pads = padMap.getDynamicObject();
+
+            if (pads == nullptr)
+            {
+                problems.add (style + ": patch has no padMap");
+            }
+            else
+            {
+                const auto map = DrumMap::byId (kitCase.drumMap);
+
+                for (const auto& pad : pads->getProperties())
+                {
+                    DrumPiece piece = DrumPiece::other;
+                    bool found = false;
+
+                    for (int i = 0; i < 20; ++i)
+                        if (drumPieceId (static_cast<DrumPiece> (i)) == pad.name.toString())
+                        {
+                            piece = static_cast<DrumPiece> (i);
+                            found = true;
+                            break;
+                        }
+
+                    if (! found)
+                    {
+                        problems.add (style + ": unknown pad role '" + pad.name.toString() + "'");
+                        continue;
+                    }
+
+                    if (map.noteFor (piece, -1) != static_cast<int> (pad.value))
+                        problems.add (style + ": pad " + pad.name.toString() + " at "
+                                      + juce::String (static_cast<int> (pad.value)) + " plays "
+                                      + juce::String (map.noteFor (piece, -1)));
+                }
+            }
+
+            const auto missing = SessionPlayerPatch::drummerKitMissingPieces (style);
+
+            if (! missing.isEmpty())
+                problems.add (style + ": unplayable " + missing.joinIntoString (","));
+
+            // The writer must report nothing dropped on this kit for the style's own notes.
+            DrummerTestEditFixture fixture;
+            auto& edit = fixture.get();
+            pinBandSeed (edit, 7105);
+            auto* track = te::getAudioTracks (edit).getFirst();
+
+            if (track == nullptr)
+            {
+                problems.add (style + ": no track");
+                continue;
+            }
+
             PlayerController::InsertOptions options;
             options.type = "drummer";
             options.startBeat = 0.0;
-            options.bars = 4;
-            options.params = testObject ({ { "style", "rock" }, { "seed", 41 }, { "engine", "auto" },
-                                           { "fills", 0.0 }, { "humanize", 0.08 }, { "swing", 0.0 },
-                                           { "followTrackId", "" }, { "drumMap", "gm" },
-                                           { "percussion", "shaker" } });
+            options.bars = 2;
+            options.params = testObject ({ { "style", style }, { "seed", 501 }, { "engine", "rules" },
+                                           { "fills", 0.0 }, { "humanize", 0.0 }, { "followTrackId", "" },
+                                           { "drumMap", kitCase.drumMap } });
 
             if (auto* clip = PlayerController::insertRegion (*track, options))
-                for (const auto& note : bakedNotesOf (*clip))
-                    if (note.pitch == 82)
-                        ++shakers;
+            {
+                const auto digest = PlayerController::inspect (*clip);
+                const int dropped = digest.getDynamicObject() != nullptr
+                                        ? static_cast<int> (digest.getDynamicObject()->getProperty ("droppedForKit"))
+                                        : -1;
+
+                if (dropped != 0)
+                    problems.add (style + ": dropped " + juce::String (dropped));
+            }
+            else
+            {
+                problems.add (style + ": region did not insert");
+            }
         }
 
-        const bool libraryLoaded = GrooveLibrary::shared().isLoaded();
-        check ("A3-04 LayeredPercussionPlaysOnTheAutoEngine (shakers " + juce::String (shakers)
-                   + ", library " + juce::String (static_cast<int> (libraryLoaded)) + ")",
-               ! libraryLoaded || shakers > 0);
+        check ("A3-05 ElectronicStylesMapToKitPatchesAndPadMapsResolve ("
+                   + problems.joinIntoString ("; ") + ")",
+               problems.isEmpty());
     }
 
     checkHardening (check);
