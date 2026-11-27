@@ -778,6 +778,13 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
             // measured rules velocities, the S3 lean and the S2 residual.
             { "drummer", "rock", 101, "3b08a64c653f73d6" },
             { "drummer", "funk", 102, "c22687ff377139e4" },
+            // A3-11: the six electronic rules profiles are pinned once A3-07 adds them.
+            { "drummer", "house", 201, "0000000000000000" },
+            { "drummer", "techno", 202, "0000000000000000" },
+            { "drummer", "trap", 203, "0000000000000000" },
+            { "drummer", "boombap", 204, "0000000000000000" },
+            { "drummer", "ukgarage", 205, "0000000000000000" },
+            { "drummer", "drumandbass", 206, "0000000000000000" },
             { "bass", "rockFinger", 103, "7cfc2a518ff1b6c1" },
             { "bass", "motownSoul", 104, "28099aeeff95a002" },
             { "keys", "blockChords", 105, "1b10be508d27be2a" },
