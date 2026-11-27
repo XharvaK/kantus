@@ -172,6 +172,8 @@ private:
     juce::Rectangle<int> headerBounds;
     juce::Rectangle<int> mainBodyBounds;
     juce::Rectangle<int> detailsBodyBounds;
+    std::vector<std::pair<juce::String, juce::Rectangle<int>>> detailsSectionBounds;
+    juce::String detailsSection;
     juce::Rectangle<int> drumStepsBounds;
     juce::Rectangle<int> keysVisualBounds;
     juce::Rectangle<int> chordStripBounds;

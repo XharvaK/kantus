@@ -606,7 +606,7 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
                                     && std::abs(static_cast<double>(recipeValue(*keysClip, "movement")) - 0.24) < 1e-6
                                     && undoDepth(edit) == keysUndo + 3;
 
-            const bool synthControls = synthView.setControlForTest("rate", juce::var(3))
+            const bool synthControls = synthView.setControlForTest("rate", juce::var(4))
                                        && synthView.setControlForTest("gate", juce::var(0.75))
                                        && synthView.setControlForTest("octaveRange", juce::var(3))
                                        && synthView.setControlForTest("phraseLength", juce::var(4))
@@ -614,7 +614,7 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
                                        && synthView.setControlForTest("lfoShape", juce::var("triangle"))
                                        && synthView.setControlForTest("lfoDepth", juce::var(64))
                                        && synthView.setControlForTest("lfoController", juce::var(11));
-            const bool synthStored = static_cast<int>(recipeValue(*synthClip, "rate")) == 3
+            const bool synthStored = static_cast<int>(recipeValue(*synthClip, "rate")) == 4
                                      && std::abs(static_cast<double>(recipeValue(*synthClip, "gate")) - 0.75) < 1e-6
                                      && static_cast<int>(recipeValue(*synthClip, "octaveRange")) == 3
                                      && static_cast<bool>(recipeValue(*synthClip, "legato"))
@@ -634,7 +634,13 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
                      + " dOk " + juce::String(drummerControls && drummerStored ? 1 : 0)
                      + " bOk " + juce::String(bassControls && bassStored ? 1 : 0)
                      + " kOk " + juce::String(keysControls && keysStored ? 1 : 0)
-                     + " sOk " + juce::String(synthControls && synthStored ? 1 : 0);
+                     + " sOk " + juce::String(synthControls && synthStored ? 1 : 0)
+                     + " rate " + recipeValue(*synthClip, "rate").toString()
+                     + " gate " + recipeValue(*synthClip, "gate").toString()
+                     + " oct " + recipeValue(*synthClip, "octaveRange").toString()
+                     + " legato " + recipeValue(*synthClip, "legato").toString()
+                     + " shape " + recipeValue(*synthClip, "lfoShape").toString()
+                     + " depth " + recipeValue(*synthClip, "lfoDepth").toString();
         }
 
         check("PlayerEditor_DetailsControlsComplete (" + detail + ")", ok);

@@ -167,6 +167,7 @@ struct SessionPlayerEditorView::PresetInfo {
 
 struct SessionPlayerEditorView::Control {
     juce::String key;
+    juce::String section;
     Kind kind = Kind::slider;
     juce::String label;
     bool noteNames = false;
@@ -925,52 +926,144 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
     //==========================================================================
     // Full per-type controls (rendered cleanly on Details tab, also backs tests)
     if (playerType == "drummer") {
+        detailsSection = "Feel";
         addControl(Kind::slider, "ghostAmount", "Ghost Notes", 0.0, 1.0, false);
         addControl(Kind::slider, "dynamics", "Dynamics", 0.0, 1.0, false);
         addControl(Kind::slider, "fills", "Fills", 0.0, 1.0, false);
         addControl(Kind::slider, "fillComplexity", "Fill Complexity", 0.0, 1.0, false);
         addControl(Kind::slider, "swing", "Swing", 0.0, 1.0, false);
         addControl(Kind::slider, "feel", "Feel", -1.0, 1.0, false);
-        addControl(Kind::slider, "humanize", "Humanize", 0.0, 1.0, false);
-        addControl(Kind::combo, "followTrackId", "Follow", 0.0, 1.0, true);
 
+        detailsSection = "Performance";
+        addControl(Kind::slider, "variation", "Variation", 0.0, 1.0, false);
+        addControl(Kind::slider, "hatOpenness", "Hat Openness", 0.0, 1.0, false);
+        addControl(Kind::slider, "humanize", "Humanize", 0.0, 1.0, false);
+
+        detailsSection = "Kit";
+        auto& percussion = addControl(Kind::combo, "percussion", "Percussion", 0.0, 1.0, false);
+        addChoice(percussion, "Off", juce::var("off"));
+        addChoice(percussion, "Tambourine", juce::var("tambourine"));
+        addChoice(percussion, "Shaker", juce::var("shaker"));
+        addChoice(percussion, "Claps", juce::var("claps"));
+        addChoice(percussion, "Auto", juce::var("auto"));
+
+        auto& brushMode = addControl(Kind::combo, "brushMode", "Brushes", 0.0, 1.0, false);
+        addChoice(brushMode, "Off", juce::var("off"));
+        addChoice(brushMode, "Taps", juce::var("taps"));
+        addChoice(brushMode, "Sweep", juce::var("sweep"));
+        addChoice(brushMode, "Auto", juce::var("auto"));
+
+        // U-03: no snare mode key existed before; the control owns snareMode (auto, center,
+        // rimshot, sideStick) and the generator applies it when the style allows.
+        auto& snareMode = addControl(Kind::combo, "snareMode", "Snare", 0.0, 1.0, false);
+        addChoice(snareMode, "Auto", juce::var("auto"));
+        addChoice(snareMode, "Centre", juce::var("center"));
+        addChoice(snareMode, "Rimshot", juce::var("rimshot"));
+        addChoice(snareMode, "Side Stick", juce::var("sideStick"));
+
+        auto& tomsMode = addControl(Kind::combo, "tomsMode", "Toms", 0.0, 1.0, false);
+        addChoice(tomsMode, "On", juce::var("on"));
+        addChoice(tomsMode, "Fills Only", juce::var("fillsOnly"));
+        addChoice(tomsMode, "Off", juce::var("off"));
+
+        detailsSection = "Tempo and Band";
         // 2H-A11: tempoMode keeps an explicit Auto choice beside the three feel buttons.
         auto& tempoMode = addControl(Kind::combo, "tempoMode", "Tempo Mode", 0.0, 1.0, false);
         addChoice(tempoMode, "Auto", juce::var("auto"));
         addChoice(tempoMode, "Half Time", juce::var("half"));
         addChoice(tempoMode, "1x Normal", juce::var("normal"));
         addChoice(tempoMode, "Double Time", juce::var("double"));
+
+        addControl(Kind::combo, "followTrackId", "Follow", 0.0, 1.0, true);
     } else if (playerType == "bass") {
+        detailsSection = "Performance";
         addControl(Kind::slider, "melody", "Melody", 0.0, 1.0, false);
         addControl(Kind::slider, "octaves", "Octaves", 0.0, 1.0, false);
         addControl(Kind::slider, "phrasing", "Phrasing", 0.0, 1.0, false);
         addControl(Kind::slider, "slides", "Slides", 0.0, 1.0, false);
-        addControl(Kind::slider, "ghostsAndMutes", "Ghosts and Mutes", 0.0, 1.0, false);
+        addControl(Kind::slider, "ghostsAndMutes", "Dead Notes and Mutes", 0.0, 1.0, false);
         addControl(Kind::slider, "dynamics", "Dynamics", 0.0, 1.0, false);
         addControl(Kind::slider, "fills", "Turnarounds", 0.0, 1.0, false);
         addControl(Kind::slider, "fillComplexity", "Turnaround Complexity", 0.0, 1.0, false);
         addControl(Kind::slider, "followStrength", "Lock to Kick", 0.0, 1.0, false);
+
+        detailsSection = "Articulation";
+        auto& slideMode = addControl(Kind::combo, "slideMode", "Slide Mode", 0.0, 1.0, false);
+        addChoice(slideMode, "Pitch Bend", juce::var("pitchBend"));
+        addChoice(slideMode, "Studio Bass", juce::var("studioBass"));
+        addChoice(slideMode, "Overlap", juce::var("overlap"));
+        addControl(Kind::integer, "slideRange", "Slide Range", 0.0, 24.0, false);
+        addControl(Kind::toggle, "pickupHits", "Pickup Hits", 0.0, 1.0, false);
+        auto& lockMode = addControl(Kind::combo, "lockMode", "Lock Mode", 0.0, 1.0, false);
+        addChoice(lockMode, "Auto", juce::var("auto"));
+        addChoice(lockMode, "Kick Only", juce::var("kickOnly"));
+        addChoice(lockMode, "Snare Space", juce::var("snareSpace"));
+        addChoice(lockMode, "Off", juce::var("off"));
+
+        detailsSection = "Feel";
         addControl(Kind::slider, "swing", "Swing", 0.0, 1.0, false);
         addControl(Kind::slider, "feel", "Feel", -1.0, 1.0, false);
         addControl(Kind::slider, "humanize", "Humanize", 0.0, 1.0, false);
         addControl(Kind::integer, "lowestNote", "Lowest Note", 23.0, 36.0, false).noteNames = true;
         addControl(Kind::integer, "highestNote", "Highest Note", 43.0, 64.0, false).noteNames = true;
+
+        detailsSection = "Band";
+        addControl(Kind::combo, "followTrackId", "Follow", 0.0, 1.0, true);
+        addControl(Kind::toggle, "followChords", "Follow Chords", 0.0, 1.0, true);
+        addControl(Kind::toggle, "swingLock", "Swing Lock", 0.0, 1.0, true);
+    } else if (playerType == "synth") {
+        detailsSection = "Pattern";
+        addControl(Kind::integer, "rate", "Rate", 1.0, 8.0, false);
+        addControl(Kind::slider, "gate", "Gate", 0.05, 1.5, false);
+        addControl(Kind::integer, "octaveRange", "Octave Range", 1.0, 4.0, false);
+        addControl(Kind::integer, "phraseLength", "Phrase Length", 1.0, 8.0, false);
+        addControl(Kind::slider, "slideTime", "Slide Time", 0.0, 8.0, false);
+        addControl(Kind::toggle, "legato", "Legato", 0.0, 1.0, false);
+
+        detailsSection = "Variation";
+        addControl(Kind::slider, "rhythmVariation", "Rhythm Variation", 0.0, 1.0, false);
+        addControl(Kind::slider, "octaveVariation", "Octave Variation", 0.0, 1.0, false);
+        addControl(Kind::slider, "melodyVariation", "Melody Variation", 0.0, 1.0, false);
+
+        detailsSection = "LFO";
+        addControl(Kind::toggle, "lfoEnabled", "LFO", 0.0, 1.0, false);
+        auto& lfoShape = addControl(Kind::combo, "lfoShape", "LFO Shape", 0.0, 1.0, false);
+        addChoice(lfoShape, "Auto", juce::var("auto"));
+        addChoice(lfoShape, "Sine", juce::var("sine"));
+        addChoice(lfoShape, "Triangle", juce::var("triangle"));
+        addChoice(lfoShape, "Saw", juce::var("saw"));
+        addChoice(lfoShape, "Square", juce::var("square"));
+        addChoice(lfoShape, "Random", juce::var("random"));
+
+        auto& lfoSync = addControl(Kind::combo, "lfoSync", "LFO Sync", 0.0, 1.0, false);
+        addChoice(lfoSync, "Auto", juce::var("auto"));
+        addChoice(lfoSync, "Region", juce::var("region"));
+        addChoice(lfoSync, "Chord", juce::var("chord"));
+        addChoice(lfoSync, "Beats", juce::var("beats"));
+        addChoice(lfoSync, "Free", juce::var("free"));
+        addChoice(lfoSync, "Random", juce::var("random"));
+
+        addControl(Kind::slider, "lfoRate", "LFO Rate", 0.0, 20.0, false);
+        addControl(Kind::integer, "lfoDepth", "LFO Depth", -1.0, 127.0, false);
+        addControl(Kind::integer, "lfoController", "LFO CC", 0.0, 127.0, false);
+
+        detailsSection = "Feel";
+        addControl(Kind::slider, "intensity", "Intensity", 0.0, 1.0, false);
+        addControl(Kind::slider, "humanize", "Humanize", 0.0, 1.0, false);
+
+        detailsSection = "Band";
         addControl(Kind::combo, "followTrackId", "Follow", 0.0, 1.0, true);
         addControl(Kind::toggle, "followChords", "Follow Chords", 0.0, 1.0, true);
         addControl(Kind::toggle, "swingLock", "Swing Lock", 0.0, 1.0, true);
     } else {
+        detailsSection = "Voicing";
         addControl(Kind::slider, "extensions", "Extensions", 0.0, 1.0, false);
         addControl(Kind::slider, "strum", "Strum", -1.0, 1.0, false);
         addControl(Kind::slider, "dynamics", "Dynamics", 0.0, 1.0, false);
         addControl(Kind::slider, "fills", "Fills", 0.0, 1.0, false);
         addControl(Kind::slider, "fillComplexity", "Fill Complexity", 0.0, 1.0, false);
-        addControl(Kind::slider, "swing", "Swing", 0.0, 1.0, false);
-        addControl(Kind::slider, "feel", "Feel", -1.0, 1.0, false);
-        addControl(Kind::slider, "humanize", "Humanize", 0.0, 1.0, false);
         addControl(Kind::integer, "leftPosition", "Left Hand Position", 36.0, 57.0, false).noteNames = true;
         addControl(Kind::integer, "rightPosition", "Right Hand Position", 55.0, 79.0, false).noteNames = true;
-        addControl(Kind::toggle, "leftHand", "Left Hand", 0.0, 1.0, false);
-        addControl(Kind::toggle, "rightHand", "Right Hand", 0.0, 1.0, false);
 
         auto& leftVoicing = addControl(Kind::combo, "leftVoicing", "Left Hand Voicing", 0.0, 1.0, false);
         addChoice(leftVoicing, "Auto", juce::var("auto"));
@@ -993,10 +1086,34 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
         addChoice(sustainPedal, "Off", juce::var(0));
         addChoice(sustainPedal, "On", juce::var(1));
 
+        detailsSection = "Hands";
+        addControl(Kind::toggle, "leftHand", "Left Hand", 0.0, 1.0, false);
+        addControl(Kind::toggle, "rightHand", "Right Hand", 0.0, 1.0, false);
+
+        auto& lhStyle = addControl(Kind::combo, "lhStyle", "Left Hand Style", 0.0, 1.0, false);
+        addChoice(lhStyle, "Auto", juce::var("auto"));
+        addChoice(lhStyle, "Follow Right Hand", juce::var("followRightHand"));
+        addChoice(lhStyle, "Sustain Only", juce::var("sustainOnly"));
+        addChoice(lhStyle, "Root Fifth Octave", juce::var("rootFifthOctave"));
+        addChoice(lhStyle, "Broken", juce::var("broken"));
+
+        auto& rhMode = addControl(Kind::combo, "rhMode", "Right Hand Mode", 0.0, 1.0, false);
+        addChoice(rhMode, "Common Tone", juce::var("commonTone"));
+        addChoice(rhMode, "Fixed Inversion", juce::var("fixedInversion"));
+
+        addControl(Kind::slider, "movement", "Movement", 0.0, 1.0, false);
+
+        detailsSection = "Feel";
+        addControl(Kind::slider, "swing", "Swing", 0.0, 1.0, false);
+        addControl(Kind::slider, "feel", "Feel", -1.0, 1.0, false);
+        addControl(Kind::slider, "humanize", "Humanize", 0.0, 1.0, false);
+
+        detailsSection = "Band";
         addControl(Kind::combo, "followTrackId", "Follow", 0.0, 1.0, true);
         addControl(Kind::toggle, "followChords", "Follow Chords", 0.0, 1.0, true);
         addControl(Kind::toggle, "swingLock", "Swing Lock", 0.0, 1.0, true);
     }
+    detailsSection = {};
 
     pad = std::make_unique<PadComponent>(laf, [this](double x, double y) { pushXY(x, y); });
     addAndMakeVisible(*pad);
@@ -1244,6 +1361,7 @@ SessionPlayerEditorView::Control& SessionPlayerEditorView::addControl(Kind kind,
     control->kind = kind;
     control->label = label;
     control->bottom = bottom;
+    control->section = detailsSection;
 
     if (control->hasNameLabel()) {
         control->nameLabel.setText(label, juce::dontSendNotification);
@@ -2050,8 +2168,17 @@ void SessionPlayerEditorView::paint(juce::Graphics& g)
         g.fillRect(headerBounds.getX(), headerBounds.getBottom() + 2,
                    headerBounds.getWidth(), px(norma::core::border::width));
 
-    if (activeTab != 0)
+    if (activeTab != 0) {
+        g.setFont(laf.makeFont(norma::core::text::meta));
+        for (const auto& [name, bounds] : detailsSectionBounds) {
+            g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+            g.drawText(name.toUpperCase(), bounds, juce::Justification::centredLeft, false);
+            g.setColour(NormaLookAndFeel::colour(t.line_divider));
+            g.fillRect(bounds.getX(), bounds.getBottom() - px(norma::core::border::width),
+                       bounds.getWidth(), px(norma::core::border::width));
+        }
         return;
+    }
 
     auto paintSunken = [&](juce::Rectangle<int> b) {
         if (b.isEmpty())
@@ -2340,41 +2467,78 @@ void SessionPlayerEditorView::resized()
     }
 
     //==========================================================================
-    // Details tab layout (always computed so test hooks & label checks hold)
-    auto det = detailsBodyBounds;
-    std::vector<Control*> rightControls;
-    for (auto& control : controls)
-        if (!control->bottom)
-            rightControls.push_back(control.get());
+    // Details tab layout: section headers over a two column inspector. Every control gets
+    // bounds, so every recipe key is reachable at 1024 x 680.
+    detailsSectionBounds.clear();
 
+    auto det = detailsBodyBounds;
     const int colGap = px(norma::core::space::s16);
     const int colW = std::max(260, (det.getWidth() - colGap) / 2);
     auto col0 = det.removeFromLeft(colW);
     det.removeFromLeft(colGap);
     auto col1 = det;
 
-    const int half = (static_cast<int>(rightControls.size()) + 1) / 2;
-    for (int i = 0; i < static_cast<int>(rightControls.size()); ++i) {
-        auto& column = i < half ? col0 : col1;
-        auto* control = rightControls[static_cast<size_t>(i)];
+    const int sectionH = px(norma::core::font::lineHeight::xs);
+    const int controlH = px(norma::core::space::s24);
+    const int controlGap = px(norma::core::space::s4);
 
-        auto line = column.removeFromTop(px(norma::core::space::s24));
-        column.removeFromTop(px(norma::core::space::s4));
+    struct SectionGroup {
+        juce::String name;
+        std::vector<Control*> items;
+    };
 
-        if (control->kind == Kind::toggle) {
-            control->toggle->setBounds(line);
-            continue;
+    std::vector<SectionGroup> groups;
+    int totalControls = 0;
+
+    for (auto& control : controls) {
+        const auto name = control->section.isNotEmpty() ? control->section : juce::String("Controls");
+        if (groups.empty() || groups.back().name != name)
+            groups.push_back({ name, {} });
+        groups.back().items.push_back(control.get());
+        ++totalControls;
+    }
+
+    int placed = 0;
+    bool secondColumn = false;
+
+    auto placeGroup = [&](juce::Rectangle<int>& column, const SectionGroup& group) {
+        auto header = column.removeFromTop(sectionH);
+        detailsSectionBounds.push_back({ group.name, header });
+        column.removeFromTop(controlGap);
+
+        for (auto* control : group.items) {
+            auto line = column.removeFromTop(controlH);
+            column.removeFromTop(controlGap);
+
+            if (control->kind == Kind::toggle) {
+                control->toggle->setBounds(line);
+                continue;
+            }
+
+            control->nameLabel.setBounds(line.removeFromLeft(px(norma::core::space::s48 * 3.5f)));
+            if (control->hasValueLabel())
+                control->valueLabel.setBounds(line.removeFromRight(px(norma::core::space::s48 * 0.8f)));
+            line.removeFromLeft(px(norma::core::space::s4));
+
+            if (control->slider != nullptr)
+                control->slider->setBounds(line);
+            else if (control->combo != nullptr)
+                control->combo->setBounds(line);
         }
+    };
 
-        control->nameLabel.setBounds(line.removeFromLeft(px(norma::core::space::s48 * 3.5f)));
-        if (control->hasValueLabel())
-            control->valueLabel.setBounds(line.removeFromRight(px(norma::core::space::s48 * 0.8f)));
-        line.removeFromLeft(px(norma::core::space::s4));
+    for (const auto& group : groups) {
+        const int needed = sectionH + controlGap
+                           + static_cast<int>(group.items.size()) * (controlH + controlGap);
+        const int heightLeft = (secondColumn ? col1 : col0).getHeight();
 
-        if (control->slider != nullptr)
-            control->slider->setBounds(line);
-        else if (control->combo != nullptr)
-            control->combo->setBounds(line);
+        if (! secondColumn && placed > 0
+            && (placed >= (totalControls + 1) / 2 || heightLeft < needed))
+            secondColumn = true;
+
+        auto& column = secondColumn ? col1 : col0;
+        placeGroup(column, group);
+        placed += static_cast<int>(group.items.size());
     }
 
     if (patternsPanel != nullptr)

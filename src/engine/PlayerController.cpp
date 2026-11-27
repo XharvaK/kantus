@@ -301,6 +301,8 @@ juce::var commonDefaults(const juce::String& type, const juce::String& style, do
     setKey(v, "takePins", juce::String());       // seeds pinned through every newTake
     setKey(v, "takeActive", -1);                 // index of the active seed in takeSeeds
     setKey(v, "brushMode", "off");
+    setKey(v, "snareMode", "auto");              // auto, center, rimshot, sideStick (U-03)
+    setKey(v, "tomsMode", "on");                 // on, fillsOnly, off (U-03)
     return v;
 }
 
@@ -1493,6 +1495,10 @@ juce::var PlayerController::describeParams(const juce::String& rawType)
                                                         "cc+length", "velocity+length", "all" });
         else if (key == "brushMode")
             setKey(entry, "values", juce::StringArray { "off", "taps", "sweep", "auto" });
+        else if (key == "snareMode")
+            setKey(entry, "values", juce::StringArray { "auto", "center", "rimshot", "sideStick" });
+        else if (key == "tomsMode")
+            setKey(entry, "values", juce::StringArray { "on", "fillsOnly", "off" });
 
         params.add(entry);
     }
@@ -1636,6 +1642,12 @@ juce::String PlayerController::validateParamValues(const juce::String& type, con
         problem.isNotEmpty())
         return problem;
     if (const auto problem = enumError("brushMode", { "off", "taps", "sweep", "auto" });
+        problem.isNotEmpty())
+        return problem;
+    if (const auto problem = enumError("snareMode", { "auto", "center", "rimshot", "sideStick" });
+        problem.isNotEmpty())
+        return problem;
+    if (const auto problem = enumError("tomsMode", { "on", "fillsOnly", "off" });
         problem.isNotEmpty())
         return problem;
 
