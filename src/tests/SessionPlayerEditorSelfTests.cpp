@@ -92,6 +92,45 @@ juce::Label* findLabel(juce::Component& parent, const juce::String& text)
     return nullptr;
 }
 
+/** The first component with an ID, at any depth. */
+juce::Component* findComponentById(juce::Component& parent, const juce::String& id)
+{
+    for (auto* child : parent.getChildren()) {
+        if (child->getComponentID() == id)
+            return child;
+        if (auto* nested = findComponentById(*child, id))
+            return nested;
+    }
+    return nullptr;
+}
+
+/** How many components carry an ID starting with prefix, at any depth. */
+int countComponentsWithPrefix(juce::Component& parent, const juce::String& prefix)
+{
+    int count = 0;
+    for (auto* child : parent.getChildren()) {
+        if (child->getComponentID().startsWith(prefix))
+            ++count;
+        count += countComponentsWithPrefix(*child, prefix);
+    }
+    return count;
+}
+
+bool clickComponent(juce::Component& parent, const juce::String& id)
+{
+    if (auto* button = dynamic_cast<juce::Button*>(findComponentById(parent, id))) {
+        button->triggerClick();
+        return true;
+    }
+    return false;
+}
+
+void pumpMessages(int milliseconds)
+{
+    if (auto* manager = juce::MessageManager::getInstance())
+        manager->runDispatchLoopUntil(milliseconds);
+}
+
 /** True when the label draws all of its text on one line at full size, in the font the
     LookAndFeel actually paints with. */
 bool labelTextFits(juce::Label* label)
@@ -508,6 +547,92 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
         }
 
         check("PlayerEditor_RightVoicesAutoPreserved (" + detail + ")", voicesOk);
+    }
+
+    // U-02 (R20 E1, DR12): the Drummer Patterns dialog: five piece groups of sixteen cells,
+    // a built-in pattern menu, Use Bar as Pattern and one debounced undo per edit.
+    {
+        auto* track = projects.addMidiTrack("Editor Patterns Dialog");
+        auto* clip = track != nullptr ? insertPlayer(*track, "drummer", 61) : nullptr;
+        bool ok = false;
+        juce::String detail = "no clip";
+
+        if (clip != nullptr) {
+            SessionPlayerEditorView view(session, *clip, laf);
+            const int undoBefore = undoDepth(edit);
+
+            if (! clickComponent(view, "patternsButton")) {
+                detail = "no patternsButton";
+            } else {
+                auto* dialog = findComponentById(view, "patternsDialog");
+                const int groups = countComponentsWithPrefix(view, "patternGroup_");
+                const int cells = countComponentsWithPrefix(view, "patternCell_");
+                auto* presetBox = dynamic_cast<juce::ComboBox*>(findComponentById(view, "patternPresetBox"));
+                const bool dialogOk = dialog != nullptr && dialog->isVisible()
+                                      && groups == 5 && cells == 80
+                                      && presetBox != nullptr && presetBox->getNumItems() >= 4
+                                      && findComponentById(view, "patternUseBar") != nullptr;
+
+                // Two rapid clicks coalesce into one pattern write and one undo step.
+                const bool clicked = clickComponent(view, "patternCell_hats_0")
+                                     && clickComponent(view, "patternCell_hats_0");
+                const auto beforePump = recipeValue(*clip, "pattern.hats").toString();
+                pumpMessages(250);
+                const auto hats = recipeValue(*clip, "pattern.hats").toString();
+                const int undoSettled = undoDepth(edit) - undoBefore;
+                const auto hash = recipeValue(*clip, "lastEventsHash").toString();
+
+                // Every bar then carries exactly the forced hat at step 0 and no other hats.
+                const auto map = PlayerController::drumMapFor(*clip);
+                int hatsAtZero = 0;
+                int hatsElsewhere = 0;
+                const double beatsPerBarNow = 4.0;
+                for (auto* note : clip->getSequence().getNotes()) {
+                    const auto piece = map.pieceFor(note->getNoteNumber());
+                    if (piece != DrumPiece::hatClosed && piece != DrumPiece::hatOpen
+                        && piece != DrumPiece::hatPedal)
+                        continue;
+                    const double start = note->getStartBeat().inBeats();
+                    const int step = juce::roundToInt((start - std::floor(start / beatsPerBarNow)
+                                                       * beatsPerBarNow) * 4.0);
+                    if (step % 16 == 0)
+                        ++hatsAtZero;
+                    else
+                        ++hatsElsewhere;
+                }
+
+                // The preset menu writes a whole pattern.
+                bool presetOk = false;
+                if (presetBox != nullptr) {
+                    presetBox->setSelectedId(1, juce::sendNotificationSync);
+                    pumpMessages(250);
+                    presetOk = recipeValue(*clip, "pattern.kickSnare").toString() == "2...2...2...2...";
+                }
+
+                // Use bar as pattern classifies the selected bar through the kit map.
+                bool useBarOk = false;
+                if (clickComponent(view, "patternUseBar")) {
+                    pumpMessages(250);
+                    bool anyGroup = false;
+                    for (const auto* key : { "pattern.kickSnare", "pattern.hats", "pattern.cymbals",
+                                             "pattern.toms", "pattern.percussion" })
+                        anyGroup = anyGroup || recipeValue(*clip, key).toString().isNotEmpty();
+                    useBarOk = anyGroup;
+                }
+
+                ok = dialogOk && clicked && beforePump.isEmpty() && hats == "2..............."
+                     && undoSettled == 1 && hash.isNotEmpty()
+                     && hatsAtZero == 4 && hatsElsewhere == 0 && presetOk && useBarOk;
+                detail = "dialog " + juce::String(dialogOk ? 1 : 0) + " groups " + juce::String(groups)
+                         + " cells " + juce::String(cells) + " hats '" + hats + "' undo "
+                         + juce::String(undoSettled) + " at0 " + juce::String(hatsAtZero)
+                         + " elsewhere " + juce::String(hatsElsewhere)
+                         + " preset " + juce::String(presetOk ? 1 : 0)
+                         + " useBar " + juce::String(useBarOk ? 1 : 0);
+            }
+        }
+
+        check("PlayerEditor_PatternsDialogWritesPattern (" + detail + ")", ok);
     }
 
     // Leave the shared session as this suite found it.
