@@ -1,6 +1,7 @@
 #include "tests/DrummerSelfTests.h"
 
 #include "engine/BandContext.h"
+#include "engine/BandContextBuilder.h"
 #include "engine/DrumMachineKitController.h"
 #include "engine/DrumGrooveEngine.h"
 #include "engine/DrumMap.h"
@@ -262,6 +263,13 @@ std::vector<BakedNote> bakedNotesOf (const te::MidiClip& clip)
                            note->getLengthBeats().inBeats(), note->getVelocity() });
 
     return notes;
+}
+
+/** A fixed band seed keeps the shared pocket drift out of a generator test. */
+void pinBandSeed (te::Edit& edit, juce::int64 seed)
+{
+    auto brain = BandContextBuilder::bandBrain (edit, true, nullptr);
+    brain.setProperty (juce::Identifier ("bandSeed"), seed, nullptr);
 }
 
 } // namespace
@@ -1569,6 +1577,7 @@ void runDrummerSelfTests (const CheckFn& check)
     {
         DrummerTestEditFixture fixture;
         auto& edit = fixture.get();
+        pinBandSeed (edit, 7001);
         auto* track = te::getAudioTracks (edit).getFirst();
 
         auto insertMode = [track] (double startBeat, const juce::String& mode) -> te::MidiClip*
@@ -1663,6 +1672,7 @@ void runDrummerSelfTests (const CheckFn& check)
         {
             DrummerTestEditFixture loudFixture;
             auto& loudEdit = loudFixture.get();
+            pinBandSeed (loudEdit, 7002);
             MarkerController::add (loudEdit, "Chorus", 0.0, 16.0);
             auto* loudTrack = te::getAudioTracks (loudEdit).getFirst();
 
@@ -1682,6 +1692,7 @@ void runDrummerSelfTests (const CheckFn& check)
         {
             DrummerTestEditFixture quietFixture;
             auto& quietEdit = quietFixture.get();
+            pinBandSeed (quietEdit, 7003);
             MarkerController::add (quietEdit, "Intro", 0.0, 16.0);
             auto* quietTrack = te::getAudioTracks (quietEdit).getFirst();
 
@@ -1701,6 +1712,7 @@ void runDrummerSelfTests (const CheckFn& check)
 
         DrummerTestEditFixture kitFixture;
         auto& kitEdit = kitFixture.get();
+        pinBandSeed (kitEdit, 7004);
         const std::vector<KitPad> pads { KitPad { 36, "Kick", 0, DrumPiece::kick },
                                          KitPad { 38, "Snare", 0, DrumPiece::snare },
                                          KitPad { 42, "Closed Hat", 1, DrumPiece::hatClosed } };
@@ -1738,7 +1750,10 @@ void runDrummerSelfTests (const CheckFn& check)
                    + " claps " + juce::String (clapNotes) + " spread "
                    + juce::String (clapNotes > 0 ? spreadSum / static_cast<double> (clapNotes) : 0.0, 2)
                    + " ms, auto " + juce::String (loudAuto) + "/" + juce::String (quietAuto)
-                   + ", dropped " + juce::String (dropped) + ")",
+                   + ", dropped " + juce::String (dropped)
+                   + ", grid " + juce::String (static_cast<int> (sixteenths))
+                   + ", twoFour " + juce::String (static_cast<int> (onTwoAndFour))
+                   + ", spreadOk " + juce::String (static_cast<int> (spreadInRange)) + ")",
                modes && autoMode && kitDrops);
     }
 
@@ -1748,6 +1763,7 @@ void runDrummerSelfTests (const CheckFn& check)
     {
         DrummerTestEditFixture fixture;
         auto& edit = fixture.get();
+        pinBandSeed (edit, 7006);
         auto* track = te::getAudioTracks (edit).getFirst();
 
         auto insertBrush = [track] (double startBeat, const juce::String& mode) -> te::MidiClip*
@@ -1882,6 +1898,7 @@ void runDrummerSelfTests (const CheckFn& check)
     {
         DrummerTestEditFixture fixture;
         auto& edit = fixture.get();
+        pinBandSeed (edit, 7005);
         auto* track = te::getAudioTracks (edit).getFirst();
         int shakers = 0;
 
