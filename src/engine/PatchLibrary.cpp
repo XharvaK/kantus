@@ -565,12 +565,15 @@ juce::File documentContentRoot()
         .getChildFile ("Content");
 }
 
-/** Loads the optional SFZ engine of a patch, if the sample pack is installed. The starter
-    preset stays audible until the bank is decoded on its worker thread. */
+/** Loads the optional SFZ or SF2 engine of a patch, if the sample pack is installed. The
+    starter preset stays audible until the bank is decoded on its worker thread. */
 juce::File tryLoadPreferredInstrument (te::Plugin& plugin, const PatchInfo& patch,
                                        juce::String* note = nullptr)
 {
-    if (patch.preferredKind != "sfz" || patch.preferredRelPath.isEmpty())
+    const bool isSfz = patch.preferredKind == "sfz";
+    const bool isSf2 = patch.preferredKind == "sf2";
+
+    if ((! isSfz && ! isSf2) || patch.preferredRelPath.isEmpty())
         return {};
 
     auto* starter = dynamic_cast<StarterInstrumentPlugin*> (&plugin);
@@ -583,7 +586,11 @@ juce::File tryLoadPreferredInstrument (te::Plugin& plugin, const PatchInfo& patc
     if (! file.existsAsFile())
         return {};
 
-    starter->loadSfzFileAsync (file);
+    if (isSfz)
+        starter->loadSfzFileAsync (file);
+    else
+        starter->loadSf2FileAsync (file, 0);
+
     return file;
 }
 
@@ -775,7 +782,9 @@ juce::File PatchLibrary::resolveContentFile (const juce::String& relPath, juce::
 
 juce::File PatchLibrary::resolvePreferredInstrument (const PatchInfo& patch, juce::String* note)
 {
-    if (patch.preferredKind != "sfz" || patch.preferredRelPath.isEmpty())
+    const bool supported = patch.preferredKind == "sfz" || patch.preferredKind == "sf2";
+
+    if (! supported || patch.preferredRelPath.isEmpty())
     {
         if (note != nullptr)
             note->clear();
@@ -832,7 +841,8 @@ ContentHealthReport PatchLibrary::scanContentHealth()
 
     for (const auto& patch : library.allPatches())
     {
-        if (patch.preferredKind != "sfz" && patch.preferredKind != "none")
+        if (patch.preferredKind != "sfz" && patch.preferredKind != "sf2"
+            && patch.preferredKind != "none")
             continue;
 
         ContentHealthRow row;

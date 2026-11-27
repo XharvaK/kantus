@@ -399,6 +399,38 @@ $WaveAExtra = @(
         SizeBytes  = [int64]179510 * 1024
         License    = 'NOASSERTION'
         Note       = 'General MIDI bank with drawbar organ, clavinet and a brush kit. GitHub reports no license; keep the repository README attribution.'
+    },
+    @{
+        Id         = 'swirly-drums'
+        Name       = 'Karoryfer Swirly Drums'
+        Kind       = 'repo'
+        Url        = 'https://github.com/sfzinstruments/karoryfer.swirly-drums'
+        CloneUrl   = 'https://github.com/sfzinstruments/karoryfer.swirly-drums.git'
+        Branch     = 'main'
+        Dest       = 'SFZ/Drums/SwirlyDrums'
+        Marker     = 'Programs/Basic_kit.sfz'
+        Targets    = @(
+            'SFZ/Drums/SwirlyDrums/Programs/Basic_kit.sfz',
+            'SFZ/Drums/SwirlyDrums/Programs/Full_kit.sfz'
+        )
+        SizeBytes  = [int64]840413 * 1024
+        License    = 'CC0-1.0'
+        Note       = 'Brushed drum kit with hit-triggered snare stirs and flutters (CC0-1.0).'
+    },
+    @{
+        Id         = 'ethan-winer-brushed-snare'
+        Name       = 'Ethan Winer Snare Brushed (Hits and Rolls)'
+        Kind       = 'zip'
+        Url        = 'https://ethanwiner.com/snare_brushed.zip'
+        CloneUrl   = ''
+        Branch     = ''
+        Dest       = 'SF2/Drums/EthanWinerBrushedSnare'
+        Marker     = 'snare_brushed.sf2'
+        Targets    = @('SF2/Drums/EthanWinerBrushedSnare/snare_brushed.sf2')
+        InnerFolder = ''
+        SizeBytes  = [int64]440449
+        License    = 'UNVERIFIED'
+        Note       = 'Royalty-free brushed snare hits and rolls SoundFont (https://ethanwiner.com/ewsf2.html). Verify archive terms before redistribution.'
     }
 )
 

@@ -1,0 +1,66 @@
+{
+    "id":  "drum.swirly_brush_kit",
+    "name":  "Swirly Brush Kit",
+    "category":  "Drum Kit",
+    "subcategory":  "Brush",
+    "trackType":  "instrument",
+    "tags":  [
+                 "drums",
+                 "kit",
+                 "brush",
+                 "swirly",
+                 "jazz",
+                 "ballad"
+             ],
+    "midiFx":  [
+
+               ],
+    "instrument":  {
+                       "preferred":  {
+                                         "kind":  "sfz",
+                                         "relPath":  "SFZ/Drums/SwirlyDrums/Programs/Basic_kit.sfz"
+                                     },
+                       "fallback":  {
+                                        "kind":  "builtInPatch",
+                                        "synthPreset":  "studio_drums"
+                                    }
+                   },
+    "audioFx":  [
+                    {
+                        "xmlType":  "kantusChannelDynamics",
+                        "preset":  "Drum Bus Glue",
+                        "params":  {
+                                       "thresholdDb":  -26,
+                                       "ratio":  2,
+                                       "attackMs":  40
+                                   }
+                    },
+                    {
+                        "xmlType":  "kantusChannelEq",
+                        "params":  {
+                                       "lowShelfFreq":  140,
+                                       "lowShelfGain":  -1.5,
+                                       "mid1Freq":  900,
+                                       "mid1Gain":  -1,
+                                       "mid2Freq":  6500,
+                                       "mid2Gain":  1.5,
+                                       "highShelfFreq":  10000,
+                                       "highShelfGain":  0.5
+                                   }
+                    },
+                    {
+                        "xmlType":  "kantusStudioReverb",
+                        "preset":  "Intimate Wood Chamber",
+                        "params":  {
+                                       "wetPct":  16,
+                                       "dryPct":  100
+                                   }
+                    }
+                ],
+    "sends":  [
+                  {
+                      "busRole":  "room",
+                      "levelDb":  -20
+                  }
+              ]
+}

@@ -139,24 +139,26 @@ void runContentLayoutSelfTests (AudioSession& session, const CheckFn& check)
         }
     }
 
-    // 4. Every .kpatch preferred SFZ relPath has a fetch target or an alias row.
+    // 4. Every .kpatch preferred SFZ/SF2 relPath has a fetch target or an alias row.
     {
         juce::StringArray missing;
         bool sawSfzPatch = false;
 
         for (const auto& patch : library.allPatches())
         {
-            if (patch.preferredKind != "sfz" || patch.preferredRelPath.isEmpty())
+            const bool isSampleBank = patch.preferredKind == "sfz" || patch.preferredKind == "sf2";
+
+            if (! isSampleBank || patch.preferredRelPath.isEmpty())
                 continue;
 
             sawSfzPatch = true;
 
             if (PatchLibrary::findContentAlias (patch.preferredRelPath) == nullptr)
-                missing.addIfNotAlreadyThere (patch.id + " -> " + patch.preferredRelPath);
+                missing.addIfNotAlreadyThere (patch.id + ": " + patch.preferredRelPath);
         }
 
-        check ("Z6 the library references SFZ content", sawSfzPatch);
-        check ("Z6 every preferred SFZ relPath has a fetch target or an alias: "
+        check ("Z6 the library references SFZ/SF2 content", sawSfzPatch);
+        check ("Z6 every preferred SFZ/SF2 relPath has a fetch target or an alias: "
                    + (missing.isEmpty() ? juce::String ("complete") : missing.joinIntoString ("; ")),
                missing.isEmpty());
     }
@@ -198,7 +200,7 @@ void runContentLayoutSelfTests (AudioSession& session, const CheckFn& check)
 
         for (const auto& patch : library.allPatches())
         {
-            if (patch.preferredKind == "sfz")
+            if (patch.preferredKind == "sfz" || patch.preferredKind == "sf2")
             {
                 ++sfzCount;
 
@@ -208,7 +210,7 @@ void runContentLayoutSelfTests (AudioSession& session, const CheckFn& check)
                                     || scriptText.contains (patch.preferredRelPath.replace ("/", "\\"));
 
                 if (! (fetched && listed))
-                    unmapped.addIfNotAlreadyThere (patch.id + " -> " + patch.preferredRelPath);
+                    unmapped.addIfNotAlreadyThere (patch.id + ": " + patch.preferredRelPath);
             }
             else if (patch.preferredKind == "none")
             {
@@ -227,7 +229,7 @@ void runContentLayoutSelfTests (AudioSession& session, const CheckFn& check)
             }
             else if (patch.preferredKind.isNotEmpty())
             {
-                unmapped.addIfNotAlreadyThere (patch.id + " -> unknown kind " + patch.preferredKind);
+                unmapped.addIfNotAlreadyThere (patch.id + ": unknown kind " + patch.preferredKind);
             }
         }
 
@@ -266,7 +268,9 @@ void runContentLayoutSelfTests (AudioSession& session, const CheckFn& check)
             { "virtuosity-drums", "https://github.com/sfzinstruments/virtuosity_drums" },
             { "aliexpress-erhu", "https://github.com/sfzinstruments/aliexpress-erhu" },
             { "steel-drum", "https://github.com/sfzinstruments/jlearman.SteelDrum" },
-            { "discord-gm", "https://github.com/sfzinstruments/Discord-SFZ-GM-Bank" }
+            { "discord-gm", "https://github.com/sfzinstruments/Discord-SFZ-GM-Bank" },
+            { "swirly-drums", "https://github.com/sfzinstruments/karoryfer.swirly-drums" },
+            { "ethan-winer-brushed-snare", "https://ethanwiner.com/snare_brushed.zip" }
         };
 
         const auto tempFolder = juce::File::getSpecialLocation (juce::File::tempDirectory);
@@ -312,6 +316,23 @@ void runContentLayoutSelfTests (AudioSession& session, const CheckFn& check)
 #else
     check ("F-02 the content dry run is Windows only (skipped)", true);
 #endif
+
+    // 8. Swirly Drums (SFZ) and Ethan Winer Brushed Snare (SF2) patches resolve cleanly.
+    {
+        TempContentRoot content;
+        const auto swirlySfz = content.createFile ("SFZ/Drums/SwirlyDrums/Programs/Basic_kit.sfz");
+        const auto ethanSf2 = content.createFile ("SF2/Drums/EthanWinerBrushedSnare/snare_brushed.sf2");
+
+        const auto* swirlyPatch = library.findPatch ("drum.swirly_brush_kit");
+        const auto* ethanPatch = library.findPatch ("drum.ethan_brushed_snare");
+
+        check ("S02 swirly brush kit patch resolves canonical SFZ",
+               swirlyPatch != nullptr
+                   && PatchLibrary::resolvePreferredInstrument (*swirlyPatch) == swirlySfz);
+        check ("S02 ethan brushed snare patch resolves canonical SF2",
+               ethanPatch != nullptr
+                   && PatchLibrary::resolvePreferredInstrument (*ethanPatch) == ethanSf2);
+    }
 }
 
 } // namespace kantus::tests

@@ -74,6 +74,30 @@
       "note": "The bandshed page does not state a machine readable license; verify before redistribution."
     },
     {
+      "canonical": "SFZ/Drums/SwirlyDrums/Programs/Basic_kit.sfz",
+      "legacy": [],
+      "fetched": true,
+      "license": "CC0-1.0",
+      "licenseStatus": "verified",
+      "note": "Karoryfer Swirly Drums brushed drum kit. GitHub repository license: CC0-1.0."
+    },
+    {
+      "canonical": "SFZ/Drums/SwirlyDrums/Programs/Full_kit.sfz",
+      "legacy": [],
+      "fetched": true,
+      "license": "CC0-1.0",
+      "licenseStatus": "verified",
+      "note": "Karoryfer Swirly Drums full brushed drum kit. GitHub repository license: CC0-1.0."
+    },
+    {
+      "canonical": "SF2/Drums/EthanWinerBrushedSnare/snare_brushed.sf2",
+      "legacy": [],
+      "fetched": true,
+      "license": "UNVERIFIED",
+      "licenseStatus": "unverified",
+      "note": "Ethan Winer Snare Brushed (Hits and Rolls) SoundFont. Royalty-free per ethanwiner.com/ewsf2.html; verify before redistribution."
+    },
+    {
       "canonical": "SFZ/Drums/SalamanderDrumKit/SalamanderDrumKit.sfz",
       "legacy": [
         "Drums/SalamanderDrumkit/ALL.sfz",
