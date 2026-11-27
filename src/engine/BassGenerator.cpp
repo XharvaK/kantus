@@ -707,6 +707,23 @@ int absBarOf (const Plan& p, int bar) noexcept
     return p.ctx.regionStartBar + bar;
 }
 
+/** K-02: a chord change or section start that falls inside a group moves to the next group
+    start. The tolerance is one 64th of a beat; an odd meter only, so 4/4 output is unchanged. */
+double alignedChangeBeatOf (const Plan& p, double beat) noexcept
+{
+    if (! p.ctx.isOddMeter())
+        return beat;
+
+    return p.ctx.nextGroupStartAtOrAfter (beat, 1.0e-3);
+}
+
+/** K-02: the meter pulse in quarter notes, the distance from the last allowed approach note
+    to the change: an eighth in 9/8 and 7/8, a quarter in 5/4. */
+double pulseBeatsOf (const Plan& p) noexcept
+{
+    return p.ctx.isOddMeter() ? p.ctx.pulseBeats() : 1.0;
+}
+
 /** R20 BA8 and 2H-A03: the bar length in quarter note beats, the same length the band
     context and the other players read. An x/8 meter counts eighths in the context, so a 6/8
     bar is three quarter beats and twelve sixteenth steps. */
@@ -1513,7 +1530,8 @@ void planTargets (Plan& p)
 
     for (int i = 1; i < count; ++i)
     {
-        const double changeBeat = spans[static_cast<std::size_t> (i)].startBeat;
+        const double rawChangeBeat = spans[static_cast<std::size_t> (i)].startBeat;
+        const double changeBeat = alignedChangeBeatOf (p, rawChangeBeat);
 
         if (changeBeat <= kEps || changeBeat >= p.regionLength - kEps)
             continue;
@@ -1549,6 +1567,8 @@ void planTargets (Plan& p)
     anticipation and is left alone. */
 void applyTargets (const Plan& p, std::vector<Note>& notes)
 {
+    const double pulse = pulseBeatsOf (p);
+
     for (const auto& plan : p.approaches)
     {
         // 2H-A06: a none plan means Melody asks for no approach, so no note is invented.
@@ -1559,6 +1579,7 @@ void applyTargets (const Plan& p, std::vector<Note>& notes)
         bool anyInWindow = false;
         bool pushInWindow = false;
         Note* slot = nullptr;
+        Note* windowNote = nullptr;
         Note* changeNote = nullptr;
 
         for (auto& n : notes)
@@ -1570,7 +1591,7 @@ void applyTargets (const Plan& p, std::vector<Note>& notes)
             // leaves it alone and invents nothing over it.
             if (n.push)
             {
-                if (n.straight >= change - 1.0 - kEps && n.straight < change - kEps)
+                if (n.straight >= change - pulse - kEps && n.straight < change - kEps)
                     pushInWindow = true;
 
                 continue;
@@ -1580,7 +1601,7 @@ void applyTargets (const Plan& p, std::vector<Note>& notes)
             // but it still occupies the window so no extra approach is invented over it.
             if (n.presetPitch)
             {
-                if (n.straight >= change - 1.0 - kEps && n.straight < change - kEps)
+                if (n.straight >= change - pulse - kEps && n.straight < change - kEps)
                     anyInWindow = true;
 
                 continue;
@@ -1589,36 +1610,74 @@ void applyTargets (const Plan& p, std::vector<Note>& notes)
             if (changeNote == nullptr && std::abs (n.straight - change) <= kEps)
                 changeNote = &n;
 
-            if (n.straight < change - 1.0 + kEps || n.straight >= change - kEps)
+            if (n.straight < change - pulse + kEps || n.straight >= change - kEps)
                 continue;
 
             anyInWindow = true;
+
+            if (windowNote == nullptr || n.straight > windowNote->straight)
+                windowNote = &n;
 
             if (n.straight + n.rawLength <= change + kEps)
                 slot = &n;
         }
 
+        // K-02: the last pulse must carry the approach. If the cell note inside the pulse
+        // rings over the change, it still becomes the approach and moves to the pulse start.
+        if (slot == nullptr && p.ctx.isOddMeter() && windowNote != nullptr)
+            slot = windowNote;
+
         if (changeNote != nullptr)
+        {
             changeNote->pitch = plan.targetPitch;
+        }
+        else if (p.ctx.isOddMeter())
+        {
+            // K-02: a change moved onto a group start gets its target note there, unless a
+            // note already speaks at that beat.
+            bool occupied = false;
+
+            for (const auto& n : notes)
+                if (! n.deleted && std::abs (n.straight - change) < 0.02)
+                    occupied = true;
+
+            if (! occupied)
+            {
+                Note target;
+                target.straight = change;
+                target.rawLength = juce::jmin (1.0, pulse);
+                target.role = 'R';
+                target.absBar = absBarOf (p, barOfBeat (p, change));
+                target.pitch = plan.targetPitch;
+                notes.push_back (target);
+            }
+        }
 
         if (pushInWindow && slot == nullptr)
             continue;
 
         if (slot != nullptr)
         {
+            // K-02: in an odd meter the approach speaks from the start of the last pulse,
+            // so a cell note later inside that pulse moves to the pulse start.
+            if (p.ctx.isOddMeter() && slot->straight > change - pulse + kEps)
+                slot->straight = change - pulse;
+
             slot->pitch = plan.approachPitch;
             slot->approach = true;
 
             if (plan.firstPitch != 0)
             {
-                const double firstBeat = slot->straight - 0.25;
+                const double firstBeat = p.ctx.isOddMeter()
+                                             ? slot->straight - juce::jmax (0.25, 0.5 * pulse)
+                                             : slot->straight - 0.25;
                 bool occupied = false;
 
                 for (const auto& other : notes)
                     if (&other != slot && std::abs (other.straight - firstBeat) < 0.01)
                         occupied = true;
 
-                if (! occupied && firstBeat > change - 1.0 - kEps)
+                if (! occupied && firstBeat > change - pulse - kEps)
                 {
                     Note enclosure;
                     enclosure.straight = firstBeat;
@@ -1637,10 +1696,12 @@ void applyTargets (const Plan& p, std::vector<Note>& notes)
         if (anyInWindow)
             continue;
 
-        // Nothing in the last beat: add the approach itself, on the last eighth.
+        // Nothing in the last pulse: add the approach itself, on the last pulse before the
+        // change. In 9/8 and 7/8 that is an eighth, in 5/4 a quarter. A 4/4 bar keeps the
+        // shipped last eighth.
         Note added;
-        added.straight = change - 0.5;
-        added.rawLength = 0.5;
+        added.straight = p.ctx.isOddMeter() ? change - pulse : change - 0.5;
+        added.rawLength = p.ctx.isOddMeter() ? juce::jmax (0.25, pulse * 0.9) : 0.5;
         added.role = 'A';
         added.absBar = absBarOf (p, barOfBeat (p, change));
         added.approach = true;
@@ -1648,11 +1709,12 @@ void applyTargets (const Plan& p, std::vector<Note>& notes)
 
         if (plan.firstPitch != 0)
         {
-            added.straight = change - 0.25;
-            added.rawLength = 0.25;
+            added.straight = p.ctx.isOddMeter() ? change - juce::jmax (0.25, 0.5 * pulse)
+                                                : change - 0.25;
+            added.rawLength = p.ctx.isOddMeter() ? juce::jmax (0.25, 0.5 * pulse) : 0.25;
 
             Note first = added;
-            first.straight = change - 0.5;
+            first.straight = p.ctx.isOddMeter() ? change - pulse : change - 0.5;
             first.pitch = plan.firstPitch;
             notes.push_back (first);
         }
@@ -2406,7 +2468,7 @@ void planWalkingTargets (Plan& p)
     {
         const auto& w = plan[static_cast<std::size_t> (b)];
         BassApproachPlan entry;
-        entry.changeBeat = barStartOf (p, b + 1);
+        entry.changeBeat = alignedChangeBeatOf (p, barStartOf (p, b + 1));
         entry.targetPitch = w.targetNext;
         entry.approachPitch = w.beatFour;
         entry.firstPitch = w.firstPitch;
@@ -2872,6 +2934,28 @@ void assignLegato (const Plan& p, std::vector<Note>& notes)
     }
 }
 
+/** K-02: a note may not ring across a group boundary, except a deliberate legato tie that
+    overhangs by at most kGroupTieOverhangBeats (UNVERIFIED, a musical tie amount). */
+constexpr double kGroupTieOverhangBeats = 0.25;
+
+void clipNotesToGroupBoundaries (const Plan& p, std::vector<Note>& notes)
+{
+    if (! p.ctx.isOddMeter())
+        return;
+
+    for (auto& n : notes)
+    {
+        if (n.deleted || n.dead)
+            continue;
+
+        const double boundary = p.ctx.nextGroupStartAtOrAfter (n.straight + 1.0e-6);
+        const double maxEnd = boundary + kGroupTieOverhangBeats;
+
+        if (boundary > n.straight + 1.0e-9 && n.straight + n.length > maxEnd)
+            n.length = juce::jmax (0.05, maxEnd - n.straight);
+    }
+}
+
 void assignSlides (const Plan& p, std::vector<Note>& notes)
 {
     const double slides = p.request.slides;
@@ -2882,6 +2966,11 @@ void assignSlides (const Plan& p, std::vector<Note>& notes)
         auto& n = notes[i];
 
         if (n.dead || prev.dead || n.presetPitch)
+            continue;
+
+        // K-02: an odd meter approach keeps its approach articulation; a slide would hide
+        // the planned pickup from inspect and from the player's own why text.
+        if (p.ctx.isOddMeter() && n.approach)
             continue;
 
         const int interval = std::abs (n.pitch - prev.pitch);
@@ -3017,6 +3106,20 @@ std::vector<PlayerEvent> finishEvents (const Plan& p, std::vector<Note> notes)
 
         const double barEnd = barStartOf (p, barOfBeat (p, notes[i].performed) + 1);
         ends[i] = juce::jmin (ends[i], barEnd - players::msToBeats (25.0, p.bpm));
+    }
+
+    // K-02: the final word on group boundaries. A note may overhang by the short tie
+    // allowance, never more. This runs after every other shortening pass so no later rule
+    // can stretch a note back across a group line.
+    if (p.ctx.isOddMeter())
+    {
+        for (std::size_t i = 0; i < notes.size(); ++i)
+        {
+            const double boundary = p.ctx.nextGroupStartAtOrAfter (notes[i].performed + 1.0e-6);
+
+            if (boundary > notes[i].performed + 1.0e-9)
+                ends[i] = juce::jmin (ends[i], boundary + kGroupTieOverhangBeats);
+        }
     }
 
     std::vector<Note> kept;
@@ -3731,6 +3834,7 @@ std::vector<PlayerEvent> BassGenerator::generate (const BassRequest& requestIn, 
     assignArticulations (notes);
     assignLengths (p, notes);
     assignLegato (p, notes);
+    clipNotesToGroupBoundaries (p, notes);
     assignSlides (p, notes);
 
     return finishEvents (p, notes);

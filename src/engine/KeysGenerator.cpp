@@ -1687,6 +1687,7 @@ struct Engine
     bool barTouchesFillSpan (int bar) const;
     std::vector<double> landingBeatsInBar (int bar) const;
     void pushSectionChords (int bar, double ix, std::size_t firstEvent);
+    void alignChordChangesToGroups (int bar, double ix);
     void emitLandingChords (int bar, double ix);
     void followDrumVelocity (int bar, std::size_t firstEvent);
     void simplifyToHalfBarAnchors (std::string& rhCell, std::string& lhCell) const;
@@ -2715,7 +2716,97 @@ void Engine::pushSectionChords (int bar, double ix, std::size_t firstEvent)
     }
 }
 
-/** I2: the chord the fill lands on, hit with a crash accent on the downbeat. */
+/** K-02: in an odd meter a chord change belongs on the next group start. When the change
+    fell inside a group, land the new voicing on that start and put the pickup on the last
+    pulse before it. Every note is checked against the notes already written in this bar, so
+    a cell that already speaks there is never doubled. */
+void Engine::alignChordChangesToGroups (int bar, double ix)
+{
+    if (! context.isOddMeter())
+        return;
+
+    const double bs = bar * beatsPerBar;
+    const double be = bs + beatsPerBar;
+    const double pulse = context.pulseBeats();
+    const double regionLen = context.regionLengthBeats;
+    const auto absBar = static_cast<std::uint32_t> (context.regionStartBar + bar);
+
+    auto occupiedAt = [this] (double beat)
+    {
+        for (const auto& event : events)
+            if (event.isNote() && std::abs (event.startBeats - beat) <= 0.03)
+                return true;
+
+        return false;
+    };
+
+    for (std::size_t i = 0; i < context.chords.size(); ++i)
+    {
+        const double change = context.chords[i].startBeat;
+
+        if (change < bs - 1.0e-6 || change >= be - 1.0e-6)
+            continue;
+
+        const double aligned = context.nextGroupStartAtOrAfter (change, 1.0e-3);
+
+        if (aligned < bs - 1.0e-6 || aligned >= be - 1.0e-6 || aligned >= regionLen - 1.0e-6)
+            continue;
+
+        const int idx = chordIndexAt (aligned + 0.01);
+        const auto& source = voicingAt (idx);
+        const int n = static_cast<int> (source.size());
+
+        if (n == 0)
+            continue;
+
+        auto emitChord = [&] (double beat, const char* articulation, int shift, double length)
+        {
+            std::vector<Hit> hits;
+
+            for (int k = 0; k < n; ++k)
+                hits.push_back ({ source[static_cast<std::size_t> (k)] + shift, k,
+                                  k == n - 1 ? 0 : (k == 0 ? -1 : -3) });
+
+            const int step = juce::jlimit (0, juce::jmax (0, stepsPerBar - 1),
+                                           static_cast<int> (std::lround ((beat - bs) * 4.0)));
+            const double clipped = juce::jmin (length, regionLen - beat);
+            emitNotes (hits, beat, juce::jmax (0.05, clipped), articulation, step, absBar, ix,
+                       articulation == std::string ("approach") ? 2 : 6,
+                       false, false, idx);
+        };
+
+        if (! occupiedAt (aligned))
+            emitChord (aligned, "chord", 0, 0.9);
+
+        const double pickup = aligned - pulse;
+
+        if (pickup >= bs - 1.0e-6 && pickup >= 0.0)
+        {
+            bool alreadyApproaches = false;
+
+            for (const auto& event : events)
+                if (event.isNote() && std::abs (event.startBeats - pickup) <= 0.03
+                    && (event.articulation == "approach" || event.articulation == "push"))
+                    alreadyApproaches = true;
+
+            if (! alreadyApproaches)
+            {
+                // A cell may already hit the pickup beat with the old voicing. The pickup
+                // replaces it, the same way a section push replaces a turn cell.
+                events.erase (std::remove_if (events.begin(), events.end(),
+                                              [pickup] (const PlayerEvent& e)
+                                              {
+                                                  return e.isNote() && e.articulation != "left"
+                                                         && e.articulation != "landing"
+                                                         && std::abs (e.startBeats - pickup) <= 0.08;
+                                              }),
+                              events.end());
+                emitChord (pickup, "approach", 1, juce::jmax (0.2, pulse * 0.9));
+            }
+        }
+    }
+}
+
 void Engine::emitLandingChords (int bar, double ix)
 {
     const auto absBar = static_cast<std::uint32_t> (context.regionStartBar + bar);
@@ -2739,6 +2830,28 @@ void Engine::emitLandingChords (int bar, double ix)
         const int step = juce::jlimit (0, juce::jmax (0, stepsPerBar - 1),
                                        static_cast<int> (std::lround ((beat - bs) * 4.0)));
         emitNotes (hits, beat, 0.9, "landing", step, absBar, ix, 10, false, false, idx);
+    }
+}
+
+/** K-02: keep every keys note inside its group, with the same short tie allowance the bass
+    uses. A long pad may ring 0.25 beats over a group line; anything longer is trimmed. */
+constexpr double kKeysGroupTieOverhangBeats = 0.25;
+
+void clipEventsToGroupBoundaries (std::vector<PlayerEvent>& events, const BandContext& context)
+{
+    if (! context.isOddMeter())
+        return;
+
+    for (auto& event : events)
+    {
+        if (! event.isNote())
+            continue;
+
+        const double boundary = context.nextGroupStartAtOrAfter (event.startBeats + 1.0e-6);
+        const double maxEnd = boundary + kKeysGroupTieOverhangBeats;
+
+        if (boundary > event.startBeats + 1.0e-9 && event.endBeats() > maxEnd)
+            event.lengthBeats = juce::jmax (0.05, maxEnd - event.startBeats);
     }
 }
 
@@ -3107,6 +3220,10 @@ void Engine::generateBar (int bar)
     emitLandingChords (bar, ctl.ix);
     pushSectionChords (bar, ctl.ix, firstEvent);
 
+    // K-02: an odd meter lands a chord on the group start and a pickup on the pulse before
+    // it, so a change that fell inside a group does not speak against the old group.
+    alignChordChangesToGroups (bar, ctl.ix);
+
     for (int s = 0; s < stepsPerBar; ++s)
     {
         const double beat = bs + s * 0.25;
@@ -3341,6 +3458,7 @@ std::vector<PlayerEvent> KeysGenerator::generate (const KeysRequest& requestIn, 
 
     auto result = std::move (engine.events);
     result.insert (result.end(), lfoEvents.begin(), lfoEvents.end());
+    clipEventsToGroupBoundaries (result, context);
 
     std::stable_sort (result.begin(), result.end(), [] (const PlayerEvent& a, const PlayerEvent& b)
     {

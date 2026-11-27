@@ -338,12 +338,27 @@ int BandContext::barOf (double beat) const noexcept
     return juce::jmax (0, static_cast<int> (std::floor ((beat + 1.0e-6) / beatsPerBar())));
 }
 
-const std::vector<double>& BandContext::groupStartsRelative (int bar) const noexcept
+std::vector<double> BandContext::groupStartsRelative (int bar) const
 {
-    static const std::vector<double> empty;
+    if (bar < 0)
+        return {};
 
-    if (pocket.groupStarts.empty() || bar < 0)
-        return empty;
+    if (pocket.groupStarts.empty())
+    {
+        // A hand built context (a test, an old receipt, a region built before the builder
+        // filled the grouping) still has a meter, so the named variant answers by the same
+        // absolute bar parity rule the builder uses.
+        if (! isOddMeter())
+            return {};
+
+        const auto variants = meters::groupingVariants (pocket.beatsPerBar, meterDenominator());
+
+        if (variants.empty())
+            return {};
+
+        const int absBar = regionStartBar + bar;
+        return variants[static_cast<std::size_t> (std::abs (absBar)) % variants.size()];
+    }
 
     const auto index = static_cast<std::size_t> (bar) % pocket.groupStarts.size();
     return pocket.groupStarts[index];
@@ -352,7 +367,7 @@ const std::vector<double>& BandContext::groupStartsRelative (int bar) const noex
 std::vector<double> BandContext::groupStartsInBar (int bar) const
 {
     std::vector<double> result;
-    const auto& relative = groupStartsRelative (bar);
+    const auto relative = groupStartsRelative (bar);
     const double start = barStart (bar);
     result.reserve (relative.size());
 
@@ -364,10 +379,10 @@ std::vector<double> BandContext::groupStartsInBar (int bar) const
 
 bool BandContext::isGroupStart (double beat, double tolerance) const noexcept
 {
-    if (! hasGrouping())
-        return false;
-
     const int bar = barOf (beat);
+
+    if (groupStartsRelative (bar).empty())
+        return false;
 
     for (double group : groupStartsRelative (bar))
         if (std::abs (beat - (barStart (bar) + group)) <= tolerance)
@@ -378,10 +393,10 @@ bool BandContext::isGroupStart (double beat, double tolerance) const noexcept
 
 double BandContext::nextGroupStartAtOrAfter (double beat, double tolerance) const noexcept
 {
-    if (! hasGrouping())
-        return beat;
-
     const int firstBar = barOf (beat);
+
+    if (groupStartsRelative (firstBar).empty())
+        return beat;
 
     for (int bar = firstBar; bar <= firstBar + 1; ++bar)
     {

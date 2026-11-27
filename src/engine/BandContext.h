@@ -343,9 +343,10 @@ struct BandContext
 
     bool hasGrouping() const noexcept { return ! pocket.groupStarts.empty(); }
 
-    /** The stored group starts of one bar, bar relative, or an empty list when the context
-        has no grouping. The pattern repeats when a region is longer than the stored list. */
-    const std::vector<double>& groupStartsRelative (int bar) const noexcept;
+    /** The stored group starts of one bar, bar relative. A context without a stored
+        grouping answers from its odd meter's named variant (bar parity), so a hand built
+        context behaves like a built one. Empty for a regular meter without grouping. */
+    std::vector<double> groupStartsRelative (int bar) const;
 
     /** The group starts of one bar in region beats. Empty when the context has no grouping. */
     std::vector<double> groupStartsInBar (int bar) const;

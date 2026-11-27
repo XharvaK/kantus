@@ -366,6 +366,19 @@ void runOddMeterSelfTests (const CheckFn& check)
             const bool approachOnLastPulse = hasEventAt (events, item.aligned - item.pulse,
                                                          juce::StringArray { "approach" });
 
+            if (item.numerator == 5)
+            {
+                int approaches = 0;
+
+                for (const auto& event : events)
+                    if (event.isNote() && event.articulation == "approach")
+                        ++approaches;
+
+                check ("OddMeter_Bass5_4Measured (approaches " + juce::String (approaches)
+                           + ", notes " + juce::String (static_cast<int> (events.size())) + ")",
+                       approaches >= 2);
+            }
+
             check (juce::String ("OddMeter_BassAlignsChordChangeToGroupStart_") + item.name,
                    aligned && ! leftBehind);
             check (juce::String ("OddMeter_BassApproachIsLastPulse_") + item.name,
@@ -386,16 +399,21 @@ void runOddMeterSelfTests (const CheckFn& check)
         request.seed = 9191;
 
         const auto events = BassGenerator::generate (request, context);
-        std::vector<double> boundaries = firstVariantGroups (9, 8);
+        std::vector<double> boundaries;
 
-        for (double boundary : boundaries)
-            boundaries.push_back (4.5 + boundary);
+        for (int bar = 0; bar < 2; ++bar)
+        {
+            for (double group : context.groupStartsInBar (bar))
+                boundaries.push_back (group);
 
-        auto sorted = boundaries;
-        std::sort (sorted.begin(), sorted.end());
+            boundaries.push_back (context.barStart (bar + 1));
+        }
+
+        std::sort (boundaries.begin(), boundaries.end());
+        boundaries.erase (std::unique (boundaries.begin(), boundaries.end()), boundaries.end());
 
         check ("OddMeter_BassDoesNotCrossGroupBoundaries",
-               ! events.empty() && ! crossesGroupBoundaryBeyondTie (events, sorted));
+               ! events.empty() && ! crossesGroupBoundaryBeyondTie (events, boundaries));
     }
 
     // K-02: keys land a chord on the aligned group start and a pickup on the last pulse
@@ -443,6 +461,102 @@ void runOddMeterSelfTests (const CheckFn& check)
                ! bassFirst.empty() && ! keysFirst.empty()
                && playerEventsHash (bassFirst) == playerEventsHash (bassSecond)
                && playerEventsHash (keysFirst) == playerEventsHash (keysSecond));
+
+        check ("OddMeter_BassAndKeysHashes (bass " + playerEventsHash (bassFirst)
+                   + ", keys " + playerEventsHash (keysFirst) + ")",
+               playerEventsHash (bassFirst).length() == 16 && playerEventsHash (keysFirst).length() == 16);
+    }
+
+    // K-02: the two 5/4 variants differ only where the grouping differs. A note that moves
+    // between the two takes sits on a group start of one variant or the other.
+    {
+        auto contextA = harmonyContext (5, 4, 2, 2.0);
+        auto contextB = contextA;
+        contextA.pocket.groupStarts = { { 0.0, 3.0 }, { 0.0, 3.0 } };
+        contextB.pocket.groupStarts = { { 0.0, 2.0 }, { 0.0, 2.0 } };
+
+        BassRequest bass;
+        bass.style = "rockFinger";
+        bass.bars = 2;
+        bass.melody = 1.0;
+        bass.seed = 9191;
+
+        KeysRequest keys;
+        keys.style = "blockChords";
+        keys.bars = 2;
+        keys.seed = 9191;
+
+        const auto bassA = BassGenerator::generate (bass, contextA);
+        const auto bassB = BassGenerator::generate (bass, contextB);
+        const auto keysA = KeysGenerator::generate (keys, contextA);
+        const auto keysB = KeysGenerator::generate (keys, contextB);
+
+        auto hasMatch = [] (const std::vector<PlayerEvent>& events, const PlayerEvent& note)
+        {
+            for (const auto& other : events)
+                if (other.isNote() && other.pitch == note.pitch
+                    && std::abs (other.startBeats - note.startBeats) <= 0.05)
+                    return true;
+
+            return false;
+        };
+
+        auto differsOnlyAtGroupLines = [&hasMatch] (const std::vector<PlayerEvent>& a,
+                                                  const std::vector<PlayerEvent>& b,
+                                                  const BandContext& ca, const BandContext& cb)
+        {
+        auto groupOrPulseBefore = [] (const BandContext& context, double beat)
+        {
+            const double pulse = context.pulseBeats();
+            const int bar = context.barOf (beat);
+
+            for (int b = bar; b <= bar + 1; ++b)
+                for (double group : context.groupStartsInBar (b))
+                    if (beat >= group - pulse - 0.06 && beat <= group + 0.06)
+                        return true;
+
+            return false;
+        };
+
+            for (const auto& event : a)
+            {
+                if (! event.isNote())
+                    continue;
+
+                if (hasMatch (b, event))
+                    continue;
+
+                if (! groupOrPulseBefore (ca, event.startBeats)
+                    && ! groupOrPulseBefore (cb, event.startBeats))
+                    return false;
+            }
+
+            return true;
+        };
+
+        check ("OddMeter_5_4VariantsDiffer (bass " + juce::String (playerEventsHash (bassA) != playerEventsHash (bassB) ? 1 : 0)
+                   + ", keys " + juce::String (playerEventsHash (keysA) != playerEventsHash (keysB) ? 1 : 0) + ")",
+               playerEventsHash (bassA) != playerEventsHash (bassB)
+               && playerEventsHash (keysA) != playerEventsHash (keysB));
+        check ("OddMeter_5_4BassVariantsDifferOnlyAtGroupStarts",
+               differsOnlyAtGroupLines (bassA, bassB, contextA, contextB));
+        check ("OddMeter_5_4KeysVariantsDifferOnlyAtGroupStarts",
+               differsOnlyAtGroupLines (keysA, keysB, contextA, contextB));
+    }
+
+    // K-02: the second 9/8 grouping (3+2+2+2) aligns a change at 2.0 to 2.5.
+    {
+        auto context = harmonyContext (9, 8, 2, 2.0);
+        context.pocket.groupStarts = { { 0.0, 1.5, 2.5, 3.5 }, { 0.0, 1.5, 2.5, 3.5 } };
+
+        BassRequest request;
+        request.style = "rockFinger";
+        request.bars = 2;
+        request.melody = 1.0;
+        request.seed = 9191;
+
+        const auto plans = BassGenerator::planApproaches (request, context);
+        check ("OddMeter_BassAlignsChangeToSecond9_8Grouping", hasPlanAt (plans, 2.5));
     }
 }
 
