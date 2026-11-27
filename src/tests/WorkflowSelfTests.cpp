@@ -6,6 +6,7 @@
 #include "engine/PatchLibrary.h"
 #include "engine/PatternRegion.h"
 #include "engine/ProjectController.h"
+#include "engine/TrackStacks.h"
 #include "engine/AutomationController.h"
 #include "engine/SmartTempo.h"
 #include "engine/TempoMapController.h"
@@ -969,6 +970,138 @@ void runPianoRollDepthTests(const CheckFn& check)
     check("Workflow I-05 named comps per take folder show on the arrange header", compOk);
 }
 
+void runArrangeStackProjectionTests(const CheckFn& check)
+{
+    AudioSession session(false);
+    auto& edit = session.getEdit();
+    auto& controller = session.getProjectController();
+    auto& host = session.getPluginHostManager();
+    CommandService service(session);
+
+    controller.resetToEmptyProject(host);
+    deleteAllUserTracks(controller, edit);
+
+    auto* synthA = controller.addMidiTrack("Synth A");
+    auto* synthB = controller.addMidiTrack("Synth B");
+    auto* audioA = controller.addAudioTrack("Audio A");
+    auto* folderA = controller.addAudioTrack("Folder A");
+
+    auto addStarter = [&edit](te::AudioTrack* track, int preset) {
+        if (track == nullptr)
+            return false;
+
+        auto plugin = edit.getPluginCache().createNewPlugin(StarterInstrumentPlugin::xmlTypeName, {});
+
+        if (plugin == nullptr)
+            return false;
+
+        if (auto* starter = dynamic_cast<StarterInstrumentPlugin*>(plugin.get()))
+            starter->setPreset(preset);
+        else
+            return false;
+
+        track->pluginList.insertPlugin(plugin, 0, nullptr);
+        return track->pluginList.findFirstPluginOfType<StarterInstrumentPlugin>() != nullptr;
+    };
+
+    const bool fixtureOk = addStarter(synthA, 0) && addStarter(synthB, 2)
+                           && audioA != nullptr && folderA != nullptr;
+
+    check("Workflow I-02C stack projection fixture builds the tracks", fixtureOk);
+
+    if (! fixtureOk)
+        return;
+
+    auto createStack = [&service](te::Track* first, te::Track* second,
+                                  const juce::String& kind, const juce::String& name) {
+        juce::Array<juce::var> ids;
+        ids.add(first->itemID.toString());
+        ids.add(second->itemID.toString());
+
+        auto args = makeObject();
+        setProp(args, "trackIds", juce::var(ids));
+        setProp(args, "kind", kind);
+        setProp(args, "name", name);
+        return service.execute("kantus.track.stack.create", args, "i02c-" + kind);
+    };
+
+    const auto midiCreated = createStack(synthA, synthB, "midiSumming", "Midi Stack");
+    const auto audioCreated = createStack(audioA, folderA, "audioSumming", "Audio Bus");
+    auto* midiStack = dynamic_cast<te::FolderTrack*>(te::findTrackForID(
+        edit, te::EditItemID::fromString(propertyOf(midiCreated.readback, "stackId").toString())));
+    auto* audioStack = dynamic_cast<te::FolderTrack*>(te::findTrackForID(
+        edit, te::EditItemID::fromString(propertyOf(audioCreated.readback, "stackId").toString())));
+    auto* conductor = midiStack != nullptr ? TrackStacks::findConductor(*midiStack) : nullptr;
+
+    check("Workflow I-02C stack projection creates a MIDI summing stack with a conductor",
+          midiCreated.status == "applied_verified" && midiStack != nullptr && conductor != nullptr
+              && audioCreated.status == "applied_verified" && audioStack != nullptr);
+
+    if (midiStack == nullptr || conductor == nullptr || audioStack == nullptr)
+        return;
+
+    NormaLookAndFeel laf;
+    ArrangeTimelineComponent arrange(edit, controller, laf);
+    arrange.setSize(1400, 800);
+    arrange.refreshFromEdit();
+
+    const bool badgesOk = arrange.getTrackTypeBadgeForTest(*midiStack) == "MIDI Sum"
+                          && arrange.getTrackTypeBadgeForTest(*audioStack) == "Sum"
+                          && arrange.getTrackTypeBadgeForTest(*conductor) == "MIDI";
+
+    check("Workflow I-02C arrange headers show the stack kind and the conductor MIDI badge",
+          badgesOk);
+
+    const auto conductorLane = arrange.getMidiConductorLaneBoundsForTest(*midiStack);
+    bool conductorWidget = false;
+    const auto widgetPrefix = juce::String(conductor->itemID.getRawID()) + "|track";
+
+    for (const auto& state : arrange.getHeaderWidgetStatesForTest())
+        if (state.startsWith(widgetPrefix))
+            conductorWidget = true;
+
+    check("Workflow I-02C the midiConductor MIDI lane shows inside the stack",
+          ! conductorLane.isEmpty() && conductorLane.getHeight() > 0 && conductorWidget);
+
+    const bool selected = arrange.selectHeaderRowForTest(*midiStack);
+    const bool liveMidiOk = selected
+                            && arrange.getLiveMidiTargetForTest() == conductor->itemID;
+
+    check("Workflow I-02C selecting the stack header aims live MIDI at the conductor",
+          liveMidiOk);
+
+    MixerViewComponent mixer(edit, host, controller, laf);
+    mixer.setSize(1200, 520);
+    mixer.setVisible(true);
+    mixer.refreshTracks();
+
+    const auto stripStates = mixer.getStripStatesForTest();
+    int stackStrips = 0;
+    bool conductorStrip = false;
+    const auto stackStripPrefix = juce::String(midiStack->itemID.getRawID()) + "|Midi Stack|";
+    bool headerStripMatch = false;
+
+    for (const auto& state : stripStates) {
+        if (state.contains("|Midi Stack|"))
+            ++stackStrips;
+        if (state.startsWith(juce::String(conductor->itemID.getRawID()) + "|"))
+            conductorStrip = true;
+        if (state.startsWith(stackStripPrefix))
+            headerStripMatch = true;
+    }
+
+    bool headerWidgetMatch = false;
+    const auto stackWidgetPrefix = juce::String(midiStack->itemID.getRawID()) + "|folder";
+
+    for (const auto& state : arrange.getHeaderWidgetStatesForTest())
+        if (state.startsWith(stackWidgetPrefix))
+            headerWidgetMatch = true;
+
+    check("Workflow I-02C the mixer strip and the arrange header stay in sync",
+          mixer.getStripCountForTest() == 3 && stackStrips == 1 && ! conductorStrip
+              && headerStripMatch && headerWidgetMatch);
+}
+
 void runMidiStackTests(const CheckFn& check)
 {
     ScopedTempDir temp("midi-stack");
@@ -1149,6 +1282,7 @@ void runWorkflowSelfTests(AudioSession& session, const CheckFn& check)
     runPatternTests(check);
     runSmartTempoTests(check);
     runPianoRollDepthTests(check);
+    runArrangeStackProjectionTests(check);
 }
 
 } // namespace kantus::tests
