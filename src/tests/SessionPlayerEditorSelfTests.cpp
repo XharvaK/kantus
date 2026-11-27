@@ -646,6 +646,89 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
         check("PlayerEditor_DetailsControlsComplete (" + detail + ")", ok);
     }
 
+    // U-04 (R20 E4): rapid parameter changes are debounced 150 ms into one regeneration and
+    // one undo step, and the audition toggle loops the region's bar range and restores the
+    // transport when it stops. No live audio is opened.
+    {
+        auto* track = projects.addMidiTrack("Editor Audition Loop");
+        te::MidiClip* clip = track != nullptr ? insertPlayer(*track, "bass", 66) : nullptr;
+        bool debounceOk = false;
+        bool loopOk = false;
+        bool restoreOk = false;
+        juce::String detail = "no clip";
+
+        if (clip != nullptr) {
+            SessionPlayerEditorView view(session, *clip, laf);
+            const int undoBefore = undoDepth(edit);
+
+            view.setXYForTest(0.21, 0.41);
+            view.setXYForTest(0.34, 0.52);
+            view.setXYForTest(0.47, 0.63);
+            const int undoImmediate = undoDepth(edit) - undoBefore;
+            pumpMessages(250);
+
+            const int undoSettled = undoDepth(edit) - undoBefore;
+            const double complexity = static_cast<double>(recipeValue(*clip, "complexity"));
+            debounceOk = undoImmediate == 0 && undoSettled == 1 && std::abs(complexity - 0.47) < 1e-6;
+
+            const bool wasPlaying = session.isPlaying();
+            const bool wasCycle = session.isCycleEnabled();
+            const auto loopBefore = edit.getTransport().getLoopRange();
+            const double startBeat = clip->edit.tempoSequence.toBeats(clip->getPosition().getStart()).inBeats();
+            const double endBeat = clip->edit.tempoSequence.toBeats(clip->getPosition().getEnd()).inBeats();
+
+            if (clickComponent(view, "auditionPlay")) {
+                pumpMessages(30);
+                const auto loop = edit.getTransport().getLoopRange();
+                const double loopStart = edit.tempoSequence.toBeats(loop.getStart()).inBeats();
+                const double loopEnd = edit.tempoSequence.toBeats(loop.getEnd()).inBeats();
+                loopOk = session.isPlaying() && session.isCycleEnabled()
+                         && std::abs(loopStart - startBeat) < 0.01 && std::abs(loopEnd - endBeat) < 0.01;
+
+                clickComponent(view, "auditionPlay");
+                pumpMessages(30);
+                const auto restored = edit.getTransport().getLoopRange();
+                const double restoredStart = edit.tempoSequence.toBeats(restored.getStart()).inBeats();
+                const double restoredEnd = edit.tempoSequence.toBeats(restored.getEnd()).inBeats();
+                const double beforeStart = edit.tempoSequence.toBeats(loopBefore.getStart()).inBeats();
+                const double beforeEnd = edit.tempoSequence.toBeats(loopBefore.getEnd()).inBeats();
+                restoreOk = session.isPlaying() == wasPlaying && session.isCycleEnabled() == wasCycle
+                            && std::abs(restoredStart - beforeStart) < 0.01
+                            && std::abs(restoredEnd - beforeEnd) < 0.01;
+            }
+
+            detail = "debounce " + juce::String(debounceOk ? 1 : 0) + " immediate "
+                     + juce::String(undoImmediate) + " settled " + juce::String(undoSettled)
+                     + " cx " + juce::String(complexity, 2)
+                     + " loop " + juce::String(loopOk ? 1 : 0)
+                     + " restore " + juce::String(restoreOk ? 1 : 0);
+        }
+
+        check("PlayerEditor_DebounceAndAuditionLoop (" + detail + ")",
+              debounceOk && loopOk && restoreOk);
+    }
+
+    // U-04: destroying the editor stops the audition loop and restores the transport.
+    {
+        auto* track = projects.addMidiTrack("Editor Audition Destroy");
+        te::MidiClip* clip = track != nullptr ? insertPlayer(*track, "bass", 67) : nullptr;
+        bool started = false;
+        bool stopped = false;
+
+        if (clip != nullptr) {
+            {
+                SessionPlayerEditorView view(session, *clip, laf);
+                started = clickComponent(view, "auditionPlay");
+                pumpMessages(30);
+                started = started && session.isPlaying();
+            }
+            stopped = ! session.isPlaying() && ! session.isCycleEnabled();
+        }
+
+        check("PlayerEditor_AuditionStopsWhenEditorCloses",
+              started && stopped);
+    }
+
     // U-02 (R20 E1, DR12): the Drummer Patterns dialog: five piece groups of sixteen cells,
     // a built-in pattern menu, Use Bar as Pattern and one debounced undo per edit.
     {
