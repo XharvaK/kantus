@@ -533,6 +533,7 @@ public:
                 button->setComponentID("patternCell_" + juce::String(kPatternGroupIds[group])
                                        + "_" + juce::String(cell));
                 button->setWantsKeyboardFocus(false);
+                button->setTooltip("Cycle off, probable and main");
                 button->setConnectedEdges((cell > 0 ? juce::Button::ConnectedOnLeft : 0)
                                           | (cell + 1 < kCellCount ? juce::Button::ConnectedOnRight : 0));
                 button->onClick = [this, group, cell] { cycleCell(static_cast<int>(group), cell); };
@@ -550,11 +551,13 @@ public:
 
         useBarButton.setButtonText("Use Bar as Pattern");
         useBarButton.setComponentID("patternUseBar");
+        useBarButton.setTooltip("Copy the selected preview bar into the pattern");
         useBarButton.onClick = [this] { applyBar(); };
         addAndMakeVisible(useBarButton);
 
         doneButton.setButtonText("Done");
         doneButton.setComponentID("patternDone");
+        doneButton.setTooltip("Close the Patterns dialog");
         doneButton.onClick = [this] {
             if (onClose)
                 onClose();
@@ -1197,6 +1200,11 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
     newTakeButton.setComponentID("newTake");
     takePinButton.setComponentID("takePin");
     newFillButton.setComponentID("newFill");
+    takeA.setTooltip("Switch to the first take");
+    takeB.setTooltip("Switch to the second take");
+    newTakeButton.setTooltip("Add a new take with a fresh seed");
+    takePinButton.setTooltip("Keep the active take through new takes");
+    newFillButton.setTooltip("Regenerate only the fill bars");
 
     for (auto* button : { &takeA, &takeB, &newTakeButton, &takePinButton })
         button->setWantsKeyboardFocus(true);
@@ -1266,6 +1274,7 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
     for (int i = 0; i < 8; ++i) {
         auto button = std::make_unique<juce::TextButton>();
         button->setWantsKeyboardFocus(false);
+        button->setTooltip("Select take " + juce::String(i + 1));
         button->onClick = [this, i] {
             auto* clip = resolveClip();
             if (clip == nullptr)
