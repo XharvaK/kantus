@@ -56,6 +56,11 @@ public:
 
     void setTrack(te::AudioTrack* track);
     te::AudioTrack* getTrack() const noexcept { return audioTrack.get(); }
+    /** Shows a user stack folder as its mixer master strip (fader, mute, solo, folder FX). */
+    void setFolderTrack(te::FolderTrack* track);
+    te::FolderTrack* getFolderTrack() const noexcept { return folderTrack.get(); }
+    /** The represented AudioTrack or stack FolderTrack; null when the strip shows nothing. */
+    te::Track* getRepresentedTrack() const noexcept;
     void setEdit(te::Edit& newEdit);
     /** Test hook: the Edit this strip reads and writes (plan 22 item 2H-B01). */
     te::Edit* getEditForTest() const noexcept { return edit; }
@@ -303,6 +308,8 @@ private:
     bool masterStrip = false;
     bool automationGestureActive = false;
     te::SafeSelectable<te::AudioTrack> audioTrack;
+    /** Set instead of audioTrack for a user stack master strip. */
+    te::SafeSelectable<te::FolderTrack> folderTrack;
     te::EditItemID selectedSidechainTargetId;
     bool selected = false;
     bool updatingControls = false;

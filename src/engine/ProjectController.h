@@ -91,6 +91,13 @@ public:
     /** Creates an Aux Bus track hosting an AuxReturnPlugin for the given Tracktion bus index (0-based by default). */
     te::AudioTrack* addAuxBusTrack(const juce::String& name, int busNumber);
     te::FolderTrack* createTrackStack(const juce::Array<te::Track*>& tracks, bool summing, const juce::String& name);
+    /** The mixer strip list, including user stack masters but not internal conductors. */
+    std::vector<te::Track*> getMixableTracks() const;
+    /** Finds an audio track or a user stack folder by item id. */
+    te::Track* findAnyTrackById(const juce::String& trackId) const;
+    /** Folder stack fader: the submix volume plugin, or the VCA of a plain folder. */
+    void setStackVolumeNormalized(te::FolderTrack& stack, float normalized);
+    float getStackVolumeNormalized(const te::FolderTrack& stack) const;
     te::AudioTrack* duplicateTrack(te::AudioTrack& track);
     bool deleteTrack(te::Track& track);
     void renameTrack(te::Track& track, const juce::String& newName);

@@ -91,7 +91,7 @@ private:
     juce::String shortcutHint(const juce::String& commandId) const;
     void layoutStripRack();
     void addAuxBusTrack();
-    bool matchesFilter(const te::AudioTrack& track) const;
+    bool matchesFilter(const te::Track& track) const;
     int findAudioTrackIndex(const te::AudioTrack* track) const;
 
     te::Edit* edit = nullptr;

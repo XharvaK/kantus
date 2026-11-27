@@ -170,7 +170,8 @@ bool isInternalUtilityPlugin(const te::Plugin* plugin) noexcept
            || dynamic_cast<const te::LevelMeterPlugin*>(plugin) != nullptr
            || dynamic_cast<const TrimPlugin*>(plugin) != nullptr
            || dynamic_cast<const te::AuxSendPlugin*>(plugin) != nullptr
-           || dynamic_cast<const te::AuxReturnPlugin*>(plugin) != nullptr;
+           || dynamic_cast<const te::AuxReturnPlugin*>(plugin) != nullptr
+           || dynamic_cast<const te::VCAPlugin*>(plugin) != nullptr;
 }
 
 } // namespace
@@ -406,6 +407,9 @@ ChannelStripComponent::ChannelStripComponent(te::Edit& editRef,
             projectController.setMasterPan(panVal);
         } else if (auto* track = audioTrack.get()) {
             projectController.setTrackPan(*track, panVal);
+        } else if (auto* folder = folderTrack.get()) {
+            if (folder->getVolumePlugin() != nullptr)
+                projectController.setTrackPan(*folder, panVal);
         }
 
         // Touch, Latch and Write record every step of a drag, not only its end points.
@@ -482,6 +486,8 @@ ChannelStripComponent::ChannelStripComponent(te::Edit& editRef,
             projectController.setMasterVolumeNormalized(pos);
         } else if (auto* track = audioTrack.get()) {
             projectController.setTrackVolumeNormalized(*track, pos);
+        } else if (auto* folder = folderTrack.get()) {
+            projectController.setStackVolumeNormalized(*folder, pos);
         }
 
         // Touch, Latch and Write record every step of a drag, not only its end points.
@@ -571,8 +577,8 @@ juce::Rectangle<int> ChannelStripComponent::getNameEditorBounds() const
 
 void ChannelStripComponent::beginRename()
 {
-    auto* track = audioTrack.get();
-    if (masterStrip || track == nullptr || renameEditor != nullptr)
+    te::Track* target = getRepresentedTrack();
+    if (masterStrip || target == nullptr || renameEditor != nullptr)
         return;
 
     const auto& t = laf.theme();
@@ -585,7 +591,7 @@ void ChannelStripComponent::beginRename()
     renameEditor->setColour(juce::TextEditor::textColourId, NormaLookAndFeel::colour(t.text_primary));
     renameEditor->setColour(juce::TextEditor::outlineColourId, NormaLookAndFeel::colour(t.line_edge));
     renameEditor->setColour(juce::TextEditor::focusedOutlineColourId, NormaLookAndFeel::colour(t.accent_fill));
-    renameEditor->setText(track->getName(), juce::dontSendNotification);
+    renameEditor->setText(target->getName(), juce::dontSendNotification);
     renameEditor->selectAll();
     renameEditor->setBounds(getNameEditorBounds());
     renameEditor->onReturnKey = [safeThis] {
@@ -615,7 +621,7 @@ void ChannelStripComponent::commitRename(bool apply)
     editorToClose.reset();
 
     // Empty or unchanged text leaves the track alone, so no undo step is added.
-    auto* track = audioTrack.get();
+    te::Track* track = getRepresentedTrack();
     const bool renamed = apply && !masterStrip && track != nullptr && newName.isNotEmpty()
                          && newName != track->getName();
     repaint(layout.titleRect);
@@ -717,9 +723,10 @@ void ChannelStripComponent::setTrack(te::AudioTrack* track)
     if (masterStrip)
         return;
 
-    if (audioTrack.get() != track) {
+    if (audioTrack.get() != track || folderTrack.get() != nullptr) {
         detachLevelMeasurer();
         audioTrack = track;
+        folderTrack = nullptr;
         selectedSidechainTargetId = {};
         resetMeterClip();
         attachLevelMeasurer();
@@ -728,12 +735,39 @@ void ChannelStripComponent::setTrack(te::AudioTrack* track)
     refreshFromTrack();
 }
 
+void ChannelStripComponent::setFolderTrack(te::FolderTrack* track)
+{
+    if (masterStrip)
+        return;
+
+    if (folderTrack.get() != track || audioTrack.get() != nullptr) {
+        detachLevelMeasurer();
+        folderTrack = track;
+        audioTrack = nullptr;
+        selectedSidechainTargetId = {};
+        resetMeterClip();
+        attachLevelMeasurer();
+    }
+
+    refreshFromTrack();
+}
+
+te::Track* ChannelStripComponent::getRepresentedTrack() const noexcept
+{
+    if (auto* track = audioTrack.get())
+        return track;
+
+    return folderTrack.get();
+}
+
 void ChannelStripComponent::setEdit(te::Edit& newEdit)
 {
     detachLevelMeasurer();
     edit = &newEdit;
-    if (!masterStrip)
+    if (!masterStrip) {
         audioTrack = nullptr;
+        folderTrack = nullptr;
+    }
     selectedSidechainTargetId = {};
     resetMeterClip();
     refreshFromTrack();
@@ -750,11 +784,18 @@ void ChannelStripComponent::setSelected(bool shouldBeSelected)
 void ChannelStripComponent::attachLevelMeasurer()
 {
     detachLevelMeasurer();
-    auto* track = audioTrack.get();
-    if (masterStrip || track == nullptr)
+
+    if (masterStrip)
         return;
 
-    if (auto* meterPlugin = track->getLevelMeterPlugin()) {
+    te::LevelMeterPlugin* meterPlugin = nullptr;
+
+    if (auto* folder = folderTrack.get())
+        meterPlugin = folder->pluginList.findFirstPluginOfType<te::LevelMeterPlugin>();
+    else if (auto* track = audioTrack.get())
+        meterPlugin = track->getLevelMeterPlugin();
+
+    if (meterPlugin != nullptr) {
         attachedMeasurer = &meterPlugin->measurer;
         if (attachedMeasurer != nullptr) {
             measurerClient.reset();
@@ -879,34 +920,47 @@ void ChannelStripComponent::refreshFromTrack()
     const bool draggingVol = volumeSlider.isMouseButtonDown();
     const bool draggingPan = panSlider.isMouseButtonDown();
 
+    float volumePosition = te::decibelsToVolumeFaderPosition(0.0f);
+    float panPosition = 0.0f;
+
     if (auto* vol = getActiveVolumePlugin()) {
-        if (!draggingVol)
-            volumeSlider.setValue(std::clamp(vol->getSliderPos(), 0.0f, 1.0f), juce::dontSendNotification);
-        if (!draggingPan)
-            panSlider.setValue(std::clamp(vol->getPan(), -1.0f, 1.0f), juce::dontSendNotification);
-    } else {
-        if (!draggingVol)
-            volumeSlider.setValue(te::decibelsToVolumeFaderPosition(0.0f), juce::dontSendNotification);
-        if (!draggingPan)
-            panSlider.setValue(0.0, juce::dontSendNotification);
+        volumePosition = std::clamp(vol->getSliderPos(), 0.0f, 1.0f);
+        panPosition = std::clamp(vol->getPan(), -1.0f, 1.0f);
+    } else if (auto* folder = folderTrack.get()) {
+        if (auto* vca = folder->getVCAPlugin())
+            volumePosition = std::clamp(vca->getSliderPos(), 0.0f, 1.0f);
     }
+
+    if (!draggingVol)
+        volumeSlider.setValue(volumePosition, juce::dontSendNotification);
+    if (!draggingPan)
+        panSlider.setValue(panPosition, juce::dontSendNotification);
 
     if (!masterStrip) {
         auto* track = audioTrack.get();
+        auto* folder = folderTrack.get();
         const bool hasTrack = (track != nullptr);
+        const bool hasFolder = (folder != nullptr);
         const bool isBus = hasTrack && ProjectController::isAuxBusTrack(*track);
 
         recordBtn->setEnabled(hasTrack && !isBus);
         monitorBtn->setEnabled(hasTrack && !isBus);
         recordBtn->setTooltip(isBus ? "Record arm is not available on bus tracks." : "Record Arm");
         monitorBtn->setTooltip(isBus ? "Input monitoring is not available on bus tracks." : "Input Monitoring");
-        muteBtn->setEnabled(hasTrack);
-        soloBtn->setEnabled(hasTrack);
+        muteBtn->setEnabled(hasTrack || hasFolder);
+        soloBtn->setEnabled(hasTrack || hasFolder);
+
+        // A plain folder stack has no pan stage; its VCA only moves the level.
+        panSlider.setEnabled(!(hasFolder && folder->getVolumePlugin() == nullptr));
 
         recordBtn->setToggleState(hasTrack && !isBus && isTrackArmed(), juce::dontSendNotification);
         monitorBtn->setToggleState(hasTrack && !isBus && isTrackMonitoring(), juce::dontSendNotification);
-        muteBtn->setToggleState(hasTrack && track->isMuted(false), juce::dontSendNotification);
-        soloBtn->setToggleState(hasTrack && track->isSolo(false), juce::dontSendNotification);
+        muteBtn->setToggleState(hasFolder ? folder->isMuted(false)
+                                          : (hasTrack && track->isMuted(false)),
+                                juce::dontSendNotification);
+        soloBtn->setToggleState(hasFolder ? folder->isSolo(false)
+                                          : (hasTrack && track->isSolo(false)),
+                                juce::dontSendNotification);
     }
 
     updatingControls = false;
@@ -922,6 +976,9 @@ te::PluginList* ChannelStripComponent::getActivePluginList() const noexcept
     if (masterStrip)
         return (edit != nullptr) ? &edit->getMasterPluginList() : nullptr;
 
+    if (auto* folder = folderTrack.get())
+        return &folder->pluginList;
+
     auto* track = audioTrack.get();
     return (track != nullptr) ? &track->pluginList : nullptr;
 }
@@ -933,6 +990,9 @@ te::VolumeAndPanPlugin* ChannelStripComponent::getActiveVolumePlugin() const noe
             return nullptr;
         return edit->getMasterVolumePlugin().get();
     }
+
+    if (auto* folder = folderTrack.get())
+        return folder->getVolumePlugin();
 
     auto* track = audioTrack.get();
     return (track != nullptr) ? track->getVolumePlugin() : nullptr;
@@ -4264,23 +4324,23 @@ void ChannelStripComponent::toggleInputMonitor()
 
 void ChannelStripComponent::toggleMute()
 {
-    auto* track = audioTrack.get();
-    if (updatingControls || track == nullptr)
+    te::Track* target = getRepresentedTrack();
+    if (updatingControls || target == nullptr)
         return;
 
     // Requested by ProjectController so the change lands in the undo history with a label.
-    projectController.setTrackMuted(*track, muteBtn->getToggleState());
+    projectController.setTrackMuted(*target, muteBtn->getToggleState());
     refreshFromTrack();
     notifyValueChanged();
 }
 
 void ChannelStripComponent::toggleSolo()
 {
-    auto* track = audioTrack.get();
-    if (updatingControls || track == nullptr)
+    te::Track* target = getRepresentedTrack();
+    if (updatingControls || target == nullptr)
         return;
 
-    projectController.setTrackSoloed(*track, soloBtn->getToggleState());
+    projectController.setTrackSoloed(*target, soloBtn->getToggleState());
     refreshFromTrack();
     notifyValueChanged();
 }
@@ -4289,6 +4349,10 @@ juce::String ChannelStripComponent::getInputOrInstrumentLabel() const
 {
     if (masterStrip)
         return "Bus 1-2";
+
+    if (folderTrack.get() != nullptr)
+        return "Stack Master";
+
     auto* track = audioTrack.get();
     if (track == nullptr || edit == nullptr)
         return "No Input";
@@ -4461,6 +4525,10 @@ juce::String ChannelStripComponent::getStripTitle() const
 {
     if (masterStrip)
         return "Stereo Out";
+
+    if (auto* folder = folderTrack.get())
+        return folder->getName();
+
     auto* track = audioTrack.get();
     return track != nullptr ? track->getName() : juce::String("No Track");
 }

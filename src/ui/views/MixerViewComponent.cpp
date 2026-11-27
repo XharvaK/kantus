@@ -3,6 +3,7 @@
 #include "tests/PerfUiSelfTests.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
+#include "engine/TrackStacks.h"
 
 #include <algorithm>
 #include <cmath>
@@ -332,16 +333,34 @@ void MixerViewComponent::updateFilterButtonStates()
     styleFilter(filterBusesBtn, activeFilter == TrackFilter::buses);
 }
 
-bool MixerViewComponent::matchesFilter(const te::AudioTrack& track) const
+bool MixerViewComponent::matchesFilter(const te::Track& track) const
 {
-    const auto kind = ChannelStripComponent::classifyTrack(track);
-    switch (activeFilter) {
-        case TrackFilter::all:    return true;
-        case TrackFilter::audio:  return kind == ChannelStripComponent::TrackKind::audio;
-        case TrackFilter::midi:   return kind == ChannelStripComponent::TrackKind::midi;
-        case TrackFilter::buses: return kind == ChannelStripComponent::TrackKind::bus;
+    if (const auto* audio = dynamic_cast<const te::AudioTrack*>(&track)) {
+        const auto kind = ChannelStripComponent::classifyTrack(*audio);
+
+        switch (activeFilter) {
+            case TrackFilter::all:    return true;
+            case TrackFilter::audio:  return kind == ChannelStripComponent::TrackKind::audio;
+            case TrackFilter::midi:   return kind == ChannelStripComponent::TrackKind::midi;
+            case TrackFilter::buses:  return kind == ChannelStripComponent::TrackKind::bus;
+        }
+
+        return true;
     }
-    return true;
+
+    if (TrackStacks::isStackFolder(&track)) {
+        if (activeFilter == TrackFilter::all)
+            return true;
+
+        const auto kind = TrackStacks::kindOf(&track);
+
+        if (activeFilter == TrackFilter::midi)
+            return kind == TrackStacks::Kind::midiSumming;
+
+        return activeFilter == TrackFilter::audio;
+    }
+
+    return false;
 }
 
 int MixerViewComponent::findAudioTrackIndex(const te::AudioTrack* track) const
@@ -420,7 +439,7 @@ juce::StringArray MixerViewComponent::getStripStatesForTest() const
         if (strip == nullptr)
             continue;
 
-        auto* track = strip->getTrack();
+        auto* track = strip->getRepresentedTrack();
         juce::String state;
         state << (track != nullptr ? track->itemID.getRawID() : 0)
               << "|" << (track != nullptr ? track->getName() : juce::String())
@@ -487,14 +506,15 @@ void MixerViewComponent::refreshTracks()
     for (auto& existing : trackStrips) {
         if (existing == nullptr)
             continue;
-        auto* existingTrack = existing->getTrack();
-        const auto key = existingTrack != nullptr ? existingTrack->itemID.getRawID() : 0;
+        auto* represented = existing->getRepresentedTrack();
+        const auto key = represented != nullptr ? represented->itemID.getRawID() : 0;
         reusable.emplace(key, std::move(existing));
     }
     trackStrips.clear();
 
     const auto allTracks = te::getAudioTracks(*edit);
-    lastTrackCount = allTracks.size();
+    const auto mixableTracks = TrackStacks::getMixableTracks(*edit);
+    lastTrackCount = static_cast<int>(mixableTracks.size());
 
     // The meter tick reads the first audio track; refreshTracks is the one place that
     // resolves it (plan 22 item E-07).
@@ -517,16 +537,22 @@ void MixerViewComponent::refreshTracks()
                                         ? allTracks.getUnchecked(selectedTrackIndex)
                                         : nullptr;
 
-    for (auto* track : allTracks) {
+    for (auto* entry : mixableTracks) {
+        if (entry == nullptr)
+            continue;
+
         // Internal sidechain key buses carry the key signal and are not user mixer strips
         // (plan 22 item 2H-M02).
-        if (track == nullptr || PluginHostManager::isSidechainKeyBus(*track)
-            || !matchesFilter(*track))
+        if (auto* audio = dynamic_cast<te::AudioTrack*>(entry))
+            if (PluginHostManager::isSidechainKeyBus(*audio))
+                continue;
+
+        if (! matchesFilter(*entry))
             continue;
 
         std::unique_ptr<ChannelStripComponent> strip;
 
-        if (const auto it = reusable.find(track->itemID.getRawID()); it != reusable.end()) {
+        if (const auto it = reusable.find(entry->itemID.getRawID()); it != reusable.end()) {
             strip = std::move(it->second);
             reusable.erase(it);
         }
@@ -537,20 +563,28 @@ void MixerViewComponent::refreshTracks()
                 ++perf.stripCreates;
         }
 
-        strip->setTrack(track);
-        strip->setSelected(selectedTrack != nullptr && track == selectedTrack);
+        if (auto* folder = dynamic_cast<te::FolderTrack*>(entry)) {
+            strip->setFolderTrack(folder);
+            strip->setSelected(false);
+            strip->onSelectTrack = nullptr;
+        } else {
+            auto* audio = dynamic_cast<te::AudioTrack*>(entry);
+            strip->setTrack(audio);
+            strip->setSelected(selectedTrack != nullptr && audio == selectedTrack);
+
+            strip->onSelectTrack = [this](te::AudioTrack* clickedTrack) {
+                const int idx = findAudioTrackIndex(clickedTrack);
+                if (idx >= 0) {
+                    setSelectedTrackIndex(idx);
+                    if (trackSelectedCallback)
+                        trackSelectedCallback(idx);
+                }
+            };
+        }
+
         strip->onNotice = [this](const juce::String& message) {
             if (onNotice)
                 onNotice(message);
-        };
-
-        strip->onSelectTrack = [this](te::AudioTrack* clickedTrack) {
-            const int idx = findAudioTrackIndex(clickedTrack);
-            if (idx >= 0) {
-                setSelectedTrackIndex(idx);
-                if (trackSelectedCallback)
-                    trackSelectedCallback(idx);
-            }
         };
 
         strip->onOpenPluginEditor = [this](te::Plugin& plugin) {
@@ -564,11 +598,11 @@ void MixerViewComponent::refreshTracks()
                 mixerStateChangedCallback(false);
         };
 
-        // Structural change: rebuild asynchronously if track count changed, else refresh in-place
+        // Structural change: rebuild asynchronously if the strip list changed, else refresh in-place
         strip->onTrackListChanged = [this] {
             if (edit == nullptr)
                 return;
-            const int currentCount = te::getAudioTracks(*edit).size();
+            const int currentCount = static_cast<int>(TrackStacks::getMixableTracks(*edit).size());
             if (currentCount != lastTrackCount) {
                 juce::Component::SafePointer<MixerViewComponent> safeThis(this);
                 juce::MessageManager::callAsync([safeThis] {
@@ -649,8 +683,17 @@ void MixerViewComponent::updateMeters(float inputPeak, float masterPeakL, float 
             continue;
 
         auto* track = strip->getTrack();
-        if (track == nullptr)
+
+        if (track == nullptr) {
+            // A stack master strip reads its folder's own level meter.
+            if (strip->getFolderTrack() != nullptr) {
+                strip->setMeterLevels(0.0f, 0.0f, 0.0f);
+                if (perf.enabled)
+                    ++perf.meterStripUpdates;
+            }
+
             continue;
+        }
 
         const bool isAudio = (ChannelStripComponent::classifyTrack(*track) == ChannelStripComponent::TrackKind::audio);
         const bool receivesLiveInput = isAudio

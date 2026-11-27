@@ -17,6 +17,7 @@
 #include "engine/PluginHostManager.h"
 #include "engine/LowLatencyMigration.h"
 #include "engine/SessionSafety.h"
+#include "engine/TrackStacks.h"
 #include "engine/UndoScope.h"
 
 #include <juce_events/juce_events.h>
@@ -549,44 +550,58 @@ te::FolderTrack* ProjectController::createTrackStack(const juce::Array<te::Track
     if (edit == nullptr)
         return nullptr;
 
-    undo::beginTransaction(*edit, summing ? "Create Summing Stack" : "Create Folder Stack");
+    return TrackStacks::createStack(*edit, tracks,
+                                    summing ? TrackStacks::Kind::audioSumming
+                                            : TrackStacks::Kind::folder,
+                                    name);
+}
 
-    te::Track* firstMovable = nullptr;
-    for (auto* track : tracks) {
-        if (track != nullptr && te::containsTrack(*edit, *track) && track->isMovable()) {
-            firstMovable = track;
-            break;
-        }
-    }
+std::vector<te::Track*> ProjectController::getMixableTracks() const
+{
+    if (edit == nullptr)
+        return {};
 
-    const te::TrackInsertPoint insertPoint = firstMovable != nullptr
-                                                 ? te::TrackInsertPoint(*firstMovable, true)
-                                                 : te::TrackInsertPoint::getEndOfTracks(*edit);
+    return TrackStacks::getMixableTracks(*edit);
+}
 
-    auto folder = edit->insertNewFolderTrack(insertPoint, nullptr, summing);
-    if (folder == nullptr)
+te::Track* ProjectController::findAnyTrackById(const juce::String& trackId) const
+{
+    if (edit == nullptr)
         return nullptr;
 
-    const juce::String finalName = name.trim().isNotEmpty()
-                                       ? name.trim()
-                                       : (summing ? "Summing Stack" : "Folder Stack");
-    folder->setName(finalName);
+    return TrackStacks::findAnyTrackById(*edit, trackId);
+}
 
-    te::Track* preceding = nullptr;
-    for (auto* track : tracks) {
-        if (track == nullptr || track == folder.get())
-            continue;
-        if (!te::containsTrack(*edit, *track) || !track->isMovable())
-            continue;
-        if (folder->isAChildOf(*track))
-            continue;
+void ProjectController::setStackVolumeNormalized(te::FolderTrack& stack, float normalized)
+{
+    if (edit == nullptr)
+        return;
 
-        edit->moveTrack(te::Track::Ptr(track), te::TrackInsertPoint(folder.get(), preceding));
-        preceding = track;
+    const float clamped = juce::jlimit(0.0f, 1.0f, normalized);
+
+    if (auto* volume = stack.getVolumePlugin()) {
+        volume->state.setProperty(te::IDs::volume, clamped, &edit->getUndoManager());
+        syncParamFromCachedValue(volume->volParam, volume->volume);
+        return;
     }
 
-    return folder.get();
+    if (auto* vca = stack.getVCAPlugin()) {
+        vca->state.setProperty(te::IDs::volume, clamped, &edit->getUndoManager());
+        syncParamFromCachedValue(vca->volParam, vca->volumeValue);
+    }
 }
+
+float ProjectController::getStackVolumeNormalized(const te::FolderTrack& stack) const
+{
+    if (auto* volume = const_cast<te::FolderTrack&>(stack).getVolumePlugin())
+        return volume->getSliderPos();
+
+    if (auto* vca = const_cast<te::FolderTrack&>(stack).getVCAPlugin())
+        return vca->getSliderPos();
+
+    return te::decibelsToVolumeFaderPosition(0.0f);
+}
+
 
 te::AudioTrack* ProjectController::duplicateTrack(te::AudioTrack& track)
 {

@@ -1,6 +1,7 @@
 #include "engine/commands/CommandModules.h"
 
 #include "engine/ProjectTemplates.h"
+#include "engine/TrackStacks.h"
 #include "engine/commands/CommandSchemaHelpers.h"
 
 #include <tracktion_engine/tracktion_engine.h>
@@ -111,6 +112,99 @@ CommandResult handleProjectSaveAsTemplate(CommandService& service, const juce::v
     return result;
 }
 
+CommandResult handleTrackStackCreate(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+
+    const auto* idArray = argValue(args, "trackIds").getArray();
+
+    if (idArray == nullptr || idArray->isEmpty())
+        return badArgsResult("trackIds must hold at least one track id", "trackIds");
+
+    const auto kind = TrackStacks::kindFromString(argValue(args, "kind").toString());
+
+    if (! kind.has_value())
+        return badArgsResult("kind must be folder, audioSumming or midiSumming", "kind");
+
+    juce::Array<te::Track*> tracks;
+
+    for (const auto& idVar : *idArray) {
+        auto* track = TrackStacks::findAnyTrackById(edit, idVar.toString());
+
+        if (track == nullptr)
+            return rejectedResult("rejected.not_found",
+                                  "No track with id " + idVar.toString());
+
+        tracks.add(track);
+    }
+
+    juce::String error;
+    auto* stack = TrackStacks::createStack(edit, tracks, *kind,
+                                           argValue(args, "name").toString(), &error);
+
+    if (stack == nullptr)
+        return rejectedResult("rejected.stack_create",
+                              error.isNotEmpty() ? error : juce::String("The stack could not be created."));
+
+    auto entry = appliedEntry("kantus.track.stack.create");
+    setProp(entry, "stackId", stack->itemID.toString());
+
+    auto readback = makeObject();
+    setProp(readback, "stackId", stack->itemID.toString());
+    setProp(readback, "name", stack->getName());
+    setProp(readback, "kind", TrackStacks::kindToString(*kind));
+    setProp(readback, "trackCount", tracks.size());
+    setProp(readback, "submix", stack->isSubmixFolder());
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(entry);
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleTrackStackFlatten(CommandService& service, const juce::var& args)
+{
+    auto& edit = service.getSession().getEdit();
+
+    const auto stackId = argValue(args, "stackId").toString().trim();
+    auto* track = TrackStacks::findAnyTrackById(edit, stackId);
+    auto* stack = dynamic_cast<te::FolderTrack*>(track);
+
+    if (stack == nullptr || ! TrackStacks::isStackFolder(stack))
+        return rejectedResult("rejected.not_found", "No track stack with id " + stackId);
+
+    const auto kind = TrackStacks::kindOf(stack);
+    int released = 0;
+
+    for (auto* child : stack->getAllSubTracks(false))
+        if (child != nullptr && ! TrackStacks::isConductorTrack(child))
+            ++released;
+
+    const bool conductorRemoved = TrackStacks::findConductor(*stack) != nullptr;
+
+    juce::String error;
+
+    if (! TrackStacks::flattenStack(edit, *stack, &error))
+        return rejectedResult("rejected.stack_flatten",
+                              error.isNotEmpty() ? error : juce::String("The stack could not be flattened."));
+
+    auto entry = appliedEntry("kantus.track.stack.flatten");
+    setProp(entry, "stackId", stackId);
+
+    auto readback = makeObject();
+    setProp(readback, "stackId", stackId);
+    setProp(readback, "kind", kind.has_value() ? TrackStacks::kindToString(*kind) : juce::String());
+    setProp(readback, "releasedTracks", released);
+    setProp(readback, "conductorRemoved", conductorRemoved);
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(entry);
+    result.readback = readback;
+    return result;
+}
+
 } // namespace
 
 // workflow commands such as templates, stacks and Smart Tempo.
@@ -134,6 +228,25 @@ void appendWorkflowSpecs(std::vector<CommandSpec>& list)
                          return handleProjectSaveAsTemplate(service, args);
                      },
                      false, false });
+
+    list.push_back({ "kantus.track.stack.create", "Create Track Stack", "reversible", "document",
+                     objectSchema({ { "trackIds", arraySchema(stringSchema(1), 1) },
+                                    { "kind", enumSchema("string", { "folder", "audioSumming",
+                                                                     "midiSumming" }) },
+                                    { "name", stringSchema() } },
+                                  { "trackIds", "kind" }),
+                     [](CommandService& service, const juce::var& args) {
+                         return handleTrackStackCreate(service, args);
+                     },
+                     false, true });
+
+    list.push_back({ "kantus.track.stack.flatten", "Flatten Track Stack", "reversible",
+                     "document",
+                     objectSchema({ { "stackId", stringSchema(1) } }, { "stackId" }),
+                     [](CommandService& service, const juce::var& args) {
+                         return handleTrackStackFlatten(service, args);
+                     },
+                     false, true });
 }
 
 } // namespace kantus
