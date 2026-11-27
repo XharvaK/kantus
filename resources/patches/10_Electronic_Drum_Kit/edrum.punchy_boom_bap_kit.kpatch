@@ -31,8 +31,8 @@
                ],
     "instrument":  {
                        "preferred":  {
-                                         "kind":  "vst3",
-                                         "relPath":  "Surge XT"
+                                         "kind":  "sfz",
+                                         "relPath":  "SFZ/Drums/TR808_Fischer/TR808.sfz"
                                      },
                        "fallback":  {
                                         "kind":  "builtInPatch",

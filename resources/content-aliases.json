@@ -46,6 +46,14 @@
       "note": "dSmolken double bass. GitHub repository license: CC0-1.0."
     },
     {
+      "canonical": "SFZ/Bass/DoubleBass/d_smolken_rubner_bass_pizz.sfz",
+      "legacy": [],
+      "fetched": true,
+      "license": "CC0-1.0",
+      "licenseStatus": "verified",
+      "note": "dSmolken double bass pizzicato. GitHub repository license: CC0-1.0."
+    },
+    {
       "canonical": "SFZ/Drums/BlackPearl/BlackPearl.sfz",
       "legacy": [
         "Drums/AVLDrumkits/BLACK_PEARL_2023_repack/Black_Pearl_2023_repack.sfz"

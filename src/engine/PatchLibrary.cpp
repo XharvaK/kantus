@@ -568,7 +568,7 @@ juce::File documentContentRoot()
 /** Loads the optional SFZ or SF2 engine of a patch, if the sample pack is installed. The
     starter preset stays audible until the bank is decoded on its worker thread. */
 juce::File tryLoadPreferredInstrument (te::Plugin& plugin, const PatchInfo& patch,
-                                       juce::String* note = nullptr)
+                                       juce::String* note = nullptr, bool asyncInstrument = true)
 {
     const bool isSfz = patch.preferredKind == "sfz";
     const bool isSf2 = patch.preferredKind == "sf2";
@@ -587,9 +587,19 @@ juce::File tryLoadPreferredInstrument (te::Plugin& plugin, const PatchInfo& patc
         return {};
 
     if (isSfz)
-        starter->loadSfzFileAsync (file);
+    {
+        if (asyncInstrument)
+            starter->loadSfzFileAsync (file);
+        else
+            starter->loadSfzFile (file);
+    }
     else
-        starter->loadSf2FileAsync (file, 0);
+    {
+        if (asyncInstrument)
+            starter->loadSf2FileAsync (file, 0);
+        else
+            starter->loadSf2File (file, 0);
+    }
 
     return file;
 }
@@ -1514,7 +1524,9 @@ SavedPatch PatchLibrary::savePatchFromTrack (te::Edit& edit, te::AudioTrack& tra
 bool PatchLibrary::loadPatchInto (te::Edit& edit,
                                   te::AudioTrack& track,
                                   const PatchInfo& patch,
-                                  juce::String* error)
+                                  juce::String* error,
+                                  bool asyncInstrument,
+                                  bool beginTransaction)
 {
     auto fail = [error] (const juce::String& message)
     {
@@ -1583,7 +1595,8 @@ bool PatchLibrary::loadPatchInto (te::Edit& edit,
     resolve (patch.midiFx, midiFx);
     resolve (patch.audioFx, audioFx);
 
-    undo::beginTransaction (edit, "Load Patch");
+    if (beginTransaction)
+        undo::beginTransaction (edit, "Load Patch");
 
     // The new chain goes in front of the old one and the old one is removed afterwards, so a
     // failed insertion leaves the track as it was. When keeping an existing instrument, insert
@@ -1730,7 +1743,7 @@ bool PatchLibrary::loadPatchInto (te::Edit& edit,
         if (auto* starter = dynamic_cast<StarterInstrumentPlugin*> (instrumentInstance))
         {
             juce::String instrumentNote;
-            tryLoadPreferredInstrument (*starter, patch, &instrumentNote);
+            tryLoadPreferredInstrument (*starter, patch, &instrumentNote, asyncInstrument);
             instrumentNotes[patch.id] = instrumentNote;
         }
     }
@@ -1738,7 +1751,7 @@ bool PatchLibrary::loadPatchInto (te::Edit& edit,
     {
         starter->setPreset (presetIndex);
         juce::String instrumentNote;
-        tryLoadPreferredInstrument (*starter, patch, &instrumentNote);
+        tryLoadPreferredInstrument (*starter, patch, &instrumentNote, asyncInstrument);
         instrumentNotes[patch.id] = instrumentNote;
     }
 

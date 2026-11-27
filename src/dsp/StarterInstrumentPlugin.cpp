@@ -81,7 +81,11 @@ enum DrumType : int {
     kDrumLowTom = 7,
     kDrumMidTom = 8,
     kDrumHighTom = 9,
-    kDrumRide = 10
+    kDrumRide = 10,
+    kDrumTambourine = 11,
+    kDrumShaker = 12,
+    kDrumChina = 13,
+    kDrumCowbell = 14
 };
 
 int mapMidiNoteToDrumType(int note) noexcept
@@ -107,6 +111,12 @@ int mapMidiNoteToDrumType(int note) noexcept
         case 51:
         case 53:
         case 59: return kDrumRide;
+        case 52:
+        case 55: return kDrumChina;
+        case 54: return kDrumTambourine;
+        case 56: return kDrumCowbell;
+        case 70:
+        case 82: return kDrumShaker;
         default: return kDrumMidTom;
     }
 }
@@ -253,9 +263,16 @@ struct SfzOpcodeScope {
     int swLast = -1;
     int swDefault = -1;
     bool oneShot = false;
+    float ampVeltrack = 100.0f;
     std::map<int, std::pair<int, int>> ccRanges;
     std::map<int, float> volumeOnCc;
+    std::map<int, int> volumeCurveCc;
     std::map<int, float> panOnCc;
+    std::map<int, int> panCurveCc;
+    std::map<int, float> amplitudeOnCc;
+    std::map<int, int> amplitudeCurveCc;
+    std::map<int, float> ampVeltrackOnCc;
+    std::map<int, float> releaseOnCc;
 };
 
 /** Control section values that belong to the whole bank rather than to one region. */
@@ -301,6 +318,10 @@ void applyOpcodeToScope(SfzOpcodeScope& scope,
         } else if (parseNumberedOpcode(keyLower, "set_cc", number)) {
             control.ccInit[static_cast<std::size_t>(number)]
                 = static_cast<std::uint8_t>(std::clamp(valueTrimmed.getIntValue(), 0, 127));
+        } else if (parseNumberedOpcode(keyLower, "set_hdcc", number)) {
+            control.ccInit[static_cast<std::size_t>(number)]
+                = static_cast<std::uint8_t>(std::clamp(
+                    static_cast<int>(std::lround(valueTrimmed.getFloatValue() * 127.0f)), 0, 127));
         }
         return;
     }
@@ -362,6 +383,8 @@ void applyOpcodeToScope(SfzOpcodeScope& scope,
         scope.swLast = parseSfzNoteToken(valueTrimmed, -1);
     } else if (keyLower == "sw_default") {
         scope.swDefault = parseSfzNoteToken(valueTrimmed, -1);
+    } else if (keyLower == "amp_veltrack") {
+        scope.ampVeltrack = std::clamp(valueTrimmed.getFloatValue(), 0.0f, 100.0f);
     } else if (parseNumberedOpcode(keyLower, "locc", number)) {
         scope.ccRanges.try_emplace(number, std::pair<int, int>(0, 127)).first->second.first
             = std::clamp(valueTrimmed.getIntValue(), 0, 127);
@@ -370,8 +393,21 @@ void applyOpcodeToScope(SfzOpcodeScope& scope,
             = std::clamp(valueTrimmed.getIntValue(), 0, 127);
     } else if (parseNumberedOpcode(keyLower, "volume_oncc", number)) {
         scope.volumeOnCc[number] = std::clamp(valueTrimmed.getFloatValue(), -144.0f, 144.0f);
+    } else if (parseNumberedOpcode(keyLower, "volume_curvecc", number)) {
+        scope.volumeCurveCc[number] = std::max(0, valueTrimmed.getIntValue());
     } else if (parseNumberedOpcode(keyLower, "pan_oncc", number)) {
         scope.panOnCc[number] = std::clamp(valueTrimmed.getFloatValue(), -100.0f, 100.0f);
+    } else if (parseNumberedOpcode(keyLower, "pan_curvecc", number)) {
+        scope.panCurveCc[number] = std::max(0, valueTrimmed.getIntValue());
+    } else if (parseNumberedOpcode(keyLower, "amplitude_oncc", number)) {
+        scope.amplitudeOnCc[number] = std::clamp(valueTrimmed.getFloatValue(), 0.0f, 200.0f);
+    } else if (parseNumberedOpcode(keyLower, "amplitude_curvecc", number)) {
+        scope.amplitudeCurveCc[number] = std::max(0, valueTrimmed.getIntValue());
+    } else if (parseNumberedOpcode(keyLower, "amp_veltrack_oncc", number)) {
+        scope.ampVeltrackOnCc[number] = std::clamp(valueTrimmed.getFloatValue(), -100.0f, 100.0f);
+    } else if (parseNumberedOpcode(keyLower, "ampeg_release_oncc", number)
+               || parseNumberedOpcode(keyLower, "ampeg_releasecc", number)) {
+        scope.releaseOnCc[number] = std::clamp(valueTrimmed.getFloatValue(), -10.0f, 20.0f);
     }
 }
 
@@ -1412,14 +1448,27 @@ bool StarterInstrumentPlugin::decodeSfzBank(const juce::File& sfzFile,
         region.seqPosition = std::clamp(rs.seqPosition, 1, rs.seqLength);
         region.swLast = rs.swLast;
         region.oneShot = rs.oneShot;
+        region.ampVeltrack = rs.ampVeltrack;
         for (const auto& [cc, range] : rs.ccRanges) {
             if (range.first > 0 || range.second < 127)
                 region.ccGates.push_back({ cc, range.first, range.second });
         }
-        for (const auto& [cc, db] : rs.volumeOnCc)
-            region.ccVolume.push_back({ cc, db });
-        for (const auto& [cc, percent] : rs.panOnCc)
-            region.ccPan.push_back({ cc, percent });
+        for (const auto& [cc, db] : rs.volumeOnCc) {
+            const auto cit = rs.volumeCurveCc.find(cc);
+            region.ccVolume.push_back({ cc, db, cit != rs.volumeCurveCc.end() ? cit->second : 0 });
+        }
+        for (const auto& [cc, percent] : rs.panOnCc) {
+            const auto cit = rs.panCurveCc.find(cc);
+            region.ccPan.push_back({ cc, percent, cit != rs.panCurveCc.end() ? cit->second : 0 });
+        }
+        for (const auto& [cc, amp] : rs.amplitudeOnCc) {
+            const auto cit = rs.amplitudeCurveCc.find(cc);
+            region.ccAmplitude.push_back({ cc, amp, cit != rs.amplitudeCurveCc.end() ? cit->second : 0 });
+        }
+        for (const auto& [cc, vt] : rs.ampVeltrackOnCc)
+            region.ccVeltrack.push_back({ cc, vt, 0 });
+        for (const auto& [cc, rel] : rs.releaseOnCc)
+            region.ccRelease.push_back({ cc, rel, 0 });
         region.sampleRate = decoded.sampleRate;
         region.sharedAudioData = decoded.buffer;
         newBank->regions.push_back(std::move(region));
@@ -1489,7 +1538,14 @@ bool StarterInstrumentPlugin::decodeSf2Bank(const juce::File& sf2File,
         region.gainLinear = sourceZone.gainLinear;
         region.pan = sourceZone.pan;
         region.attackSec = sourceZone.attackSec;
+        region.decaySec = sourceZone.decaySec;
+        region.sustainGain = sourceZone.sustainGain;
         region.releaseSec = sourceZone.releaseSec;
+        if (sourceZone.exclusiveClass > 0) {
+            region.group = sourceZone.exclusiveClass;
+            region.offBy = sourceZone.exclusiveClass;
+            region.offFadeSec = 0.008f;
+        }
         region.loopContinuous = sourceZone.loop;
         region.loopStartFrame = sourceZone.loopStart;
         region.loopEndFrame = sourceZone.loopEnd;
@@ -2112,9 +2168,9 @@ void StarterInstrumentPlugin::restorePluginStateFromValueTree(const juce::ValueT
     }
 }
 
-bool StarterInstrumentPlugin::hasNameForMidiNoteNumber(int note, int /*midiChannel*/, juce::String& name)
+bool StarterInstrumentPlugin::hasNameForMidiNoteNumber(int note, int midiChannel, juce::String& name)
 {
-    if (isSfzLoaded() || getPreset() != 3)
+    if ((isSfzLoaded() && midiChannel != 10) || (!isSfzLoaded() && getPreset() != 3))
         return false;
 
     switch (note) {
@@ -2135,6 +2191,15 @@ bool StarterInstrumentPlugin::hasNameForMidiNoteNumber(int note, int /*midiChann
         case 50: name = "High Tom"; return true;
         case 49: name = "Crash"; return true;
         case 51: name = "Ride"; return true;
+        case 52: name = "China Cymbal"; return true;
+        case 53: name = "Ride Bell"; return true;
+        case 54: name = "Tambourine"; return true;
+        case 55: name = "Splash Cymbal"; return true;
+        case 56: name = "Cowbell"; return true;
+        case 57: name = "Crash 2"; return true;
+        case 59: name = "Ride 2"; return true;
+        case 70:
+        case 82: name = "Shaker"; return true;
         default: return false;
     }
 }
@@ -2160,8 +2225,15 @@ void StarterInstrumentPlugin::resetVoicesAudioThread() noexcept
     sustainPedalDown = false;
     pitchBendTarget = 0.0f;
     pitchBendSmoothed = 0.0f;
+    pitchBendRangeSemitones = 2.0f;
+    rpnMsb = 127;
+    rpnLsb = 127;
     modWheelTarget = 0.0f;
     modWheelSmoothed = 0.0f;
+    expressionTarget = 1.0f;
+    expressionSmoothed = 1.0f;
+    cc74Target = 0.0f;
+    cc74Smoothed = 0.0f;
     lfoPhase = 0.0;
 }
 
@@ -2350,6 +2422,30 @@ void StarterInstrumentPlugin::startVoiceAudioThread(int midiNote,
                 case kDrumRim:
                     v.decayCoeff = expDecayCoeff(0.045, currentSampleRate);
                     v.releaseCoeff = expDecayCoeff(0.02, currentSampleRate);
+                    break;
+                case kDrumTambourine:
+                    v.decayCoeff = expDecayCoeff(0.24, currentSampleRate);
+                    v.releaseCoeff = expDecayCoeff(0.06, currentSampleRate);
+                    v.panLeft = computePanLeft(0.18f);
+                    v.panRight = computePanRight(0.18f);
+                    break;
+                case kDrumShaker:
+                    v.decayCoeff = expDecayCoeff(0.14, currentSampleRate);
+                    v.releaseCoeff = expDecayCoeff(0.04, currentSampleRate);
+                    v.panLeft = computePanLeft(-0.22f);
+                    v.panRight = computePanRight(-0.22f);
+                    break;
+                case kDrumChina:
+                    v.decayCoeff = expDecayCoeff(1.15, currentSampleRate);
+                    v.releaseCoeff = expDecayCoeff(0.22, currentSampleRate);
+                    v.panLeft = computePanLeft(-0.26f);
+                    v.panRight = computePanRight(-0.26f);
+                    break;
+                case kDrumCowbell:
+                    v.decayCoeff = expDecayCoeff(0.26, currentSampleRate);
+                    v.releaseCoeff = expDecayCoeff(0.05, currentSampleRate);
+                    v.panLeft = computePanLeft(0.12f);
+                    v.panRight = computePanRight(0.12f);
                     break;
                 case kDrumLowTom:
                     v.decayCoeff = expDecayCoeff(0.34, currentSampleRate);
@@ -2580,18 +2676,38 @@ void StarterInstrumentPlugin::startSfzRegionVoiceAudioThread(int midiNote,
     if (audio.getNumSamples() <= 0)
         return;
 
-    // volume_oncc (dB) and pan_oncc (percent) are scaled by cc/127 and fixed for the note.
+    auto evalCc = [&](const CcMod& mod) noexcept {
+        const float ccNorm = static_cast<float>(ccState[static_cast<std::size_t>(mod.cc)]) * (1.0f / 127.0f);
+        const float shaped = (mod.curve == 1) ? (2.0f * ccNorm - 1.0f) : ccNorm;
+        return mod.amount * shaped;
+    };
+
     float volumeOffsetDb = 0.0f;
-    for (const auto& mod : reg.ccVolume) {
-        volumeOffsetDb += mod.amount * static_cast<float>(ccState[static_cast<std::size_t>(mod.cc)]) * (1.0f / 127.0f);
-    }
+    for (const auto& mod : reg.ccVolume)
+        volumeOffsetDb += evalCc(mod);
 
     float panOffset = 0.0f;
-    for (const auto& mod : reg.ccPan) {
-        panOffset += mod.amount * static_cast<float>(ccState[static_cast<std::size_t>(mod.cc)]) * (1.0f / 127.0f) * 0.01f;
+    for (const auto& mod : reg.ccPan)
+        panOffset += evalCc(mod) * 0.01f;
+
+    float ampScale = 1.0f;
+    if (!reg.ccAmplitude.empty()) {
+        for (const auto& mod : reg.ccAmplitude)
+            ampScale *= std::clamp(evalCc(mod) * 0.01f, 0.0f, 2.0f);
     }
 
+    float veltrackPct = reg.ampVeltrack;
+    for (const auto& mod : reg.ccVeltrack)
+        veltrackPct += evalCc(mod);
+    const float velTrack = std::clamp(veltrackPct, 0.0f, 100.0f) * 0.01f;
+
+    float releaseSec = reg.releaseSec;
+    for (const auto& mod : reg.ccRelease)
+        releaseSec += evalCc(mod);
+    releaseSec = std::clamp(releaseSec, 0.005f, 20.0f);
+
     const float clampedVel = std::clamp(velocity, 0.01f, 1.0f);
+    const float velGain = 1.0f - velTrack * (1.0f - clampedVel);
     const int idx = allocateVoiceIndex();
     auto& v = voices[static_cast<std::size_t>(idx)];
     const bool wasActive = v.active;
@@ -2600,7 +2716,7 @@ void StarterInstrumentPlugin::startSfzRegionVoiceAudioThread(int midiNote,
     v.active = true;
     v.mode = VoiceMode::sfzSample;
     v.midiNote = midiNote;
-    v.velocity = clampedVel;
+    v.velocity = velGain;
     v.age = ++voiceAgeCounter;
     v.sfzBankGen = publishedBankGeneration.load(std::memory_order_acquire);
     v.sfzRegionIndex = regionIndex;
@@ -2613,15 +2729,21 @@ void StarterInstrumentPlugin::startSfzRegionVoiceAudioThread(int midiNote,
     v.sfzRateBase = (reg.sampleRate * invSampleRate)
                     * std::pow(2.0, semitoneShift / 12.0);
     v.oneShot = reg.oneShot || reg.releaseTrigger;
-    v.sfzGain = (volumeOffsetDb != 0.0f)
-                    ? reg.gainLinear * juce::Decibels::decibelsToGain(volumeOffsetDb)
-                    : reg.gainLinear;
+    v.sfzGain = ((volumeOffsetDb != 0.0f)
+                     ? reg.gainLinear * juce::Decibels::decibelsToGain(volumeOffsetDb)
+                     : reg.gainLinear)
+                * ampScale;
     v.envStage = EnvStage::attack;
     v.envLevel = 0.0f;
     v.attackRate = static_cast<float>(1.0 / std::max(1.0, static_cast<double>(reg.attackSec) * currentSampleRate));
-    v.decayCoeff = 1.0f;
-    v.sustainLevel = 1.0f;
-    v.releaseCoeff = expDecayCoeff(static_cast<double>(reg.releaseSec), currentSampleRate);
+    if (reg.decaySec > 0.001f && reg.sustainGain < 0.999f) {
+        v.decayCoeff = expDecayCoeff(static_cast<double>(reg.decaySec), currentSampleRate);
+        v.sustainLevel = std::clamp(reg.sustainGain, 0.0f, 1.0f);
+    } else {
+        v.decayCoeff = 1.0f;
+        v.sustainLevel = 1.0f;
+    }
+    v.releaseCoeff = expDecayCoeff(static_cast<double>(releaseSec), currentSampleRate);
     const float pan = std::clamp(reg.pan + panOffset, -1.0f, 1.0f);
     v.panLeft = computePanLeft(pan);
     v.panRight = computePanRight(pan);
@@ -2730,7 +2852,7 @@ void StarterInstrumentPlugin::handleMidiMessageAudioThread(const juce::MidiMessa
         stopNoteAudioThread(msg.getNoteNumber(), bank);
     } else if (msg.isPitchWheel()) {
         const float norm = (static_cast<float>(msg.getPitchWheelValue()) - 8192.0f) * (1.0f / 8192.0f);
-        pitchBendTarget = std::clamp(norm, -1.0f, 1.0f) * 2.0f;
+        pitchBendTarget = std::clamp(norm, -1.0f, 1.0f) * pitchBendRangeSemitones;
     } else if (msg.isController()) {
         const int cc = std::clamp(msg.getControllerNumber(), 0, 127);
         const int val = std::clamp(msg.getControllerValue(), 0, 127);
@@ -2738,16 +2860,34 @@ void StarterInstrumentPlugin::handleMidiMessageAudioThread(const juce::MidiMessa
         if (cc == 64) {
             const bool down = (val >= 64);
             if (sustainPedalDown && !down) {
+                bool releasedNotes[128] {};
                 for (auto& v : voices) {
                     if (v.active && v.sustainedByPedal) {
                         v.sustainedByPedal = false;
                         v.envStage = EnvStage::release;
+                        if (v.midiNote >= 0 && v.midiNote < 128)
+                            releasedNotes[v.midiNote] = true;
                     }
                 }
+                sustainPedalDown = false;
+                for (int n = 0; n < 128; ++n)
+                    if (releasedNotes[n])
+                        startReleaseVoicesAudioThread(n, bank);
+            } else {
+                sustainPedalDown = down;
             }
-            sustainPedalDown = down;
         } else if (cc == 1) {
             modWheelTarget = std::clamp(static_cast<float>(val) * (1.0f / 127.0f), 0.0f, 1.0f);
+        } else if (cc == 11) {
+            expressionTarget = std::clamp(static_cast<float>(val) * (1.0f / 127.0f), 0.0f, 1.0f);
+        } else if (cc == 74) {
+            cc74Target = std::clamp((static_cast<float>(val) - 64.0f) * (1.0f / 63.0f), -1.0f, 1.0f) * 2.5f;
+        } else if (cc == 101) {
+            rpnMsb = val;
+        } else if (cc == 100) {
+            rpnLsb = val;
+        } else if (cc == 6 && rpnMsb == 0 && rpnLsb == 0) {
+            pitchBendRangeSemitones = static_cast<float>(std::clamp(val, 1, 24));
         } else if (cc == 120) {
             resetVoicesAudioThread();
         } else if (cc == 123) {
@@ -3061,6 +3201,54 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
                     if (v.phase1 >= 1.0) v.phase1 -= 1.0;
                     drumMono = (static_cast<float>(std::sin(v.phase1 * kTwoPi)) * 0.65f + v.nextNoise() * 0.35f)
                                * v.envLevel * 0.55f * velGain;
+                    break;
+                }
+                case kDrumTambourine: {
+                    v.phase1 += 3650.0 * invSr;
+                    v.phase2 += 5120.0 * invSr;
+                    if (v.phase1 >= 1.0) v.phase1 -= 1.0;
+                    if (v.phase2 >= 1.0) v.phase2 -= 1.0;
+                    const float jingle = (static_cast<float>(std::sin(v.phase1 * kTwoPi))
+                                          + static_cast<float>(std::sin(v.phase2 * kTwoPi))) * 0.25f
+                                         + v.nextNoise() * 0.50f;
+                    float lp = 0.0f, bp = 0.0f, hp = 0.0f;
+                    v.filterL.process(jingle, 6800.0f, 0.9f, srF, lp, bp, hp);
+                    drumMono = hp * v.envLevel * 0.50f * velGain;
+                    break;
+                }
+                case kDrumShaker: {
+                    float lp = 0.0f, bp = 0.0f, hp = 0.0f;
+                    v.filterL.process(v.nextNoise(), 7800.0f, 1.3f, srF, lp, bp, hp);
+                    drumMono = (hp * 0.55f + bp * 0.45f) * v.envLevel * 0.42f * velGain;
+                    break;
+                }
+                case kDrumChina: {
+                    static constexpr double kChinaFreqs[4] = { 385.0, 577.0, 819.0, 1183.0 };
+                    v.phase1 += kChinaFreqs[0] * invSr;
+                    v.phase2 += kChinaFreqs[1] * invSr;
+                    v.phase3 += kChinaFreqs[2] * invSr;
+                    v.phase4 += kChinaFreqs[3] * invSr;
+                    if (v.phase1 >= 1.0) v.phase1 -= 1.0;
+                    if (v.phase2 >= 1.0) v.phase2 -= 1.0;
+                    if (v.phase3 >= 1.0) v.phase3 -= 1.0;
+                    if (v.phase4 >= 1.0) v.phase4 -= 1.0;
+                    float metal = ((v.phase1 < 0.5) ? 1.0f : -1.0f) + ((v.phase2 < 0.5) ? 1.0f : -1.0f)
+                                  + ((v.phase3 < 0.5) ? 1.0f : -1.0f) + ((v.phase4 < 0.5) ? 1.0f : -1.0f);
+                    metal *= 0.25f;
+                    float lp = 0.0f, bp = 0.0f, hp = 0.0f;
+                    v.filterL.process(metal * 0.52f + v.nextNoise() * 0.48f, 3400.0f, 1.1f, srF, lp, bp, hp);
+                    drumMono = (bp * 0.55f + hp * 0.45f) * v.envLevel * 0.52f * velGain;
+                    break;
+                }
+                case kDrumCowbell: {
+                    v.phase1 += 540.0 * invSr;
+                    v.phase2 += 800.0 * invSr;
+                    if (v.phase1 >= 1.0) v.phase1 -= 1.0;
+                    if (v.phase2 >= 1.0) v.phase2 -= 1.0;
+                    const float bell = ((v.phase1 < 0.5) ? 1.0f : -1.0f) + ((v.phase2 < 0.5) ? 1.0f : -1.0f);
+                    float lp = 0.0f, bp = 0.0f, hp = 0.0f;
+                    v.filterL.process(bell * 0.5f, 1200.0f, 1.2f, srF, lp, bp, hp);
+                    drumMono = bp * v.envLevel * 0.46f * velGain;
                     break;
                 }
                 case kDrumLowTom:
@@ -3501,6 +3689,9 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
             activeKeyswitch = bank->swDefault;
             roundRobinCounter.fill(0u);
         }
+        pitchBendRangeSemitones = 2.0f;
+        rpnMsb = 127;
+        rpnLsb = 127;
         lastAudioSfzBank = bank;
     }
 
@@ -3560,6 +3751,8 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                                   || (std::abs(effWidth - 1.0f) > 0.005f)
                                   || (effLfoDepth > 0.005f)
                                   || (effSpaceMix > 0.005f)
+                                  || (std::abs(cc74Target) > 0.005f)
+                                  || (std::abs(cc74Smoothed) > 0.005f)
                                   || (spaceTailSamples > 0);
     const float filterQ = 0.55f + (effResPct * 0.01f) * 5.2f;
 
@@ -3658,6 +3851,8 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
         for (int s = cursor; s < segmentEnd; ++s) {
             pitchBendSmoothed += (pitchBendTarget - pitchBendSmoothed) * smoothAlpha;
             modWheelSmoothed += (modWheelTarget - modWheelSmoothed) * smoothAlpha;
+            expressionSmoothed += (expressionTarget - expressionSmoothed) * smoothAlpha;
+            cc74Smoothed += (cc74Target - cc74Smoothed) * smoothAlpha;
 
             lfoPhase += lfoInc;
             if (lfoPhase >= 1.0)
@@ -3708,16 +3903,18 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                     sumR = std::tanh(sumR * driveGain) / driveNormaliser;
                 }
                 if (brightCutoff < 17900.0f || effResPct > 0.5f || filterType != 0
-                    || (lfoTarget == 0 && effLfoDepth > 0.005f) || std::abs(filterEnvAmt) > 0.005f) {
+                    || (lfoTarget == 0 && effLfoDepth > 0.005f) || std::abs(filterEnvAmt) > 0.005f
+                    || std::abs(cc74Smoothed) > 0.005f) {
                     const float avgEnv = envCount > 0 ? (envAccum / static_cast<float>(envCount)) : 0.0f;
                     const float lfoOct = (lfoTarget == 0) ? (lfoSin * effLfoDepth * 2.5f) : 0.0f;
                     const float envOct = avgEnv * filterEnvAmt * 3.0f;
+                    const float ccOct = cc74Smoothed;
                     // With no modulation the pow is the identity, so a static cutoff costs
                     // no transcendental call (plan 22 item 2H-B10).
                     float dynCut = std::clamp(brightCutoff, 20.0f, 20000.0f);
-                    if (std::abs(lfoOct) + std::abs(envOct) > 1.0e-6f) {
+                    if (std::abs(lfoOct) + std::abs(envOct) + std::abs(ccOct) > 1.0e-6f) {
                         tests::countPowCall();
-                        dynCut = std::clamp(brightCutoff * std::pow(2.0f, lfoOct + envOct), 20.0f, 20000.0f);
+                        dynCut = std::clamp(brightCutoff * std::pow(2.0f, lfoOct + envOct + ccOct), 20.0f, 20000.0f);
                     }
                     float lpL = 0.0f, bpL = 0.0f, hpL = 0.0f;
                     float lpR = 0.0f, bpR = 0.0f, hpR = 0.0f;
@@ -3752,6 +3949,9 @@ void StarterInstrumentPlugin::applyToBuffer(const te::PluginRenderContext& fc)
                         --spaceTailSamples;
                 }
             }
+
+            sumL *= expressionSmoothed;
+            sumR *= expressionSmoothed;
 
             const float finalL = std::isfinite(sumL) ? std::tanh(sumL * 0.92f) : 0.0f;
             const float finalR = std::isfinite(sumR) ? std::tanh(sumR * 0.92f) : 0.0f;

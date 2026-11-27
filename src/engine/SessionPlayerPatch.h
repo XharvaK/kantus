@@ -42,6 +42,9 @@ public:
         and style. A track whose instrument is another plugin is kept as is (kind "kept"). */
     static PlayerPatchResult apply (AudioSession& session, te::AudioTrack& track,
                                     const juce::String& type, const juce::String& style, bool async);
+    static PlayerPatchResult apply (te::AudioTrack& track,
+                                    const juce::String& type, const juce::String& style, bool async);
+    static juce::String curatedPatchIdFor (const juce::String& type, const juce::String& style);
 
     /** The Content folder: Documents\Kantus\Content when it exists, else %USERPROFILE%\Documents\Kantus\Content. */
     static juce::File contentRoot();

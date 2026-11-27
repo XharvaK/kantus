@@ -182,15 +182,13 @@ public:
     */
     static DrumMap rolandTd11();
 
-    /**
-        MT Power Drum Kit 2.
-
-        Assumption: the plugin advertises a General MIDI compatible layout. The
-        names follow the plugin's own labels; the note numbers are GM.
-    */
+    /** MT Power Drum Kit 2. */
     static DrumMap mtPowerDrumKit();
 
-    /** Map for a stable id: gm, avl, 808, salamander, td11 or mtpower. Unknown ids give gm. */
+    /** Karoryfer Swirly Drums brushed drum kit. */
+    static DrumMap swirlyDrums();
+
+    /** Map for a stable id: gm, avl, 808, salamander, td11, mtpower or swirly. Unknown ids give gm. */
     static DrumMap byId (const juce::String& id);
 
     /** The ids byId() accepts. */

@@ -471,6 +471,29 @@ DrumMap DrumMap::mtPowerDrumKit()
     return map;
 }
 
+DrumMap DrumMap::swirlyDrums()
+{
+    DrumMap map ("Swirly Drums");
+
+    map.add (DrumPiece::kick, 36, "Kick")
+       .add (DrumPiece::snare, 38, "Snare")
+       .add (DrumPiece::snareRim, 40, "Snare Edge")
+       .add (DrumPiece::sideStick, 39, "Brush Dig")
+       .add (DrumPiece::hatClosed, 42, "Hat Tight")
+       .add (DrumPiece::hatPedal, 44, "Hat Foot")
+       .add (DrumPiece::hatOpen, 46, "Hat Open")
+       .add (DrumPiece::tomLow, 41, "Floor Tom")
+       .add (DrumPiece::tomMid, 45, "Mid Tom")
+       .add (DrumPiece::tomHigh, 47, "High Tom")
+       .add (DrumPiece::crash, 49, "Crash")
+       .add (DrumPiece::ride, 51, "Ride")
+       .add (DrumPiece::tambourine, 54, "Hat Splash");
+
+    map.setCc4ClosedIsHigh (false);
+    map.setVelocityCurve (identityCurve());
+    return map;
+}
+
 DrumMap DrumMap::byId (const juce::String& id)
 {
     const auto key = id.trim().toLowerCase();
@@ -480,13 +503,14 @@ DrumMap DrumMap::byId (const juce::String& id)
     if (key == "salamander") return salamanderDrumkit();
     if (key == "td11")       return rolandTd11();
     if (key == "mtpower")    return mtPowerDrumKit();
+    if (key == "swirly")     return swirlyDrums();
 
     return generalMidi();
 }
 
 juce::StringArray DrumMap::ids()
 {
-    return { "gm", "avl", "808", "salamander", "td11", "mtpower" };
+    return { "gm", "avl", "808", "salamander", "td11", "mtpower", "swirly" };
 }
 
 void DrumMap::setPieceCurve (DrumPiece piece, VelocityCurveProfile curve)

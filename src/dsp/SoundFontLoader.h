@@ -29,8 +29,11 @@ struct Zone {
     float gainLinear = 1.0f;
     float pan = 0.0f;
     float attackSec = 0.001f;
+    float decaySec = 0.0f;
+    float sustainGain = 1.0f;
     float releaseSec = 0.001f;
     float tuneCents = 0.0f;
+    int exclusiveClass = 0;
     bool loop = false;
     int sampleModes = 0;
     /** Frame positions inside audio, inclusive for loopEnd. */

@@ -7,6 +7,7 @@
 #include "engine/DrumMap.h"
 #include "engine/GrooveStats.h"
 #include "engine/KeysGenerator.h"
+#include "engine/PatchLibrary.h"
 #include "engine/PlayerController.h"
 #include "engine/ProjectController.h"
 #include "engine/SynthPlayerGenerator.h"
@@ -148,6 +149,72 @@ juce::File firstExistingFile (std::initializer_list<juce::File> files)
     return {};
 }
 
+/** Style key normalization matching DrummerGenerator: lower case alphanumerics only. */
+juce::String styleKeyNormalised(const juce::String& style)
+{
+    auto key = style.trim().toLowerCase();
+    key.retainCharacters("abcdefghijklmnopqrstuvwxyz0123456789");
+    return key;
+}
+
+PatchLibrary& sharedPatchLibrary()
+{
+    static PatchLibrary instance;
+    return instance;
+}
+
+bool isTrackUtilityPlugin(const te::Plugin& plugin)
+{
+    return dynamic_cast<const te::VolumeAndPanPlugin*>(&plugin) != nullptr
+           || dynamic_cast<const te::LevelMeterPlugin*>(&plugin) != nullptr
+           || dynamic_cast<const te::AuxSendPlugin*>(&plugin) != nullptr;
+}
+
+bool trackHasCustomUserFx(const te::AudioTrack& track)
+{
+    for (auto* plugin : track.pluginList) {
+        if (plugin == nullptr || isTrackUtilityPlugin(*plugin))
+            continue;
+        if (dynamic_cast<StarterInstrumentPlugin*>(plugin) != nullptr)
+            continue;
+        if (static_cast<bool>(plugin->state.getProperty("kantusSessionPatchFx", false)))
+            continue;
+        return true;
+    }
+    return false;
+}
+
+void markSessionPatchPlugins(te::AudioTrack& track)
+{
+    for (auto* plugin : track.pluginList) {
+        if (plugin == nullptr)
+            continue;
+        if (dynamic_cast<const te::VolumeAndPanPlugin*>(plugin) != nullptr
+            || dynamic_cast<const te::LevelMeterPlugin*>(plugin) != nullptr)
+            continue;
+        plugin->state.setProperty("kantusSessionPatchFx", true, nullptr);
+    }
+}
+
+juce::String drumMapForCuratedPatch(const juce::String& patchId, const juce::String& style)
+{
+    if (patchId.startsWith("edrum."))
+        return "808";
+    if (patchId == "drum.swirly_brush_kit")
+        return "swirly";
+    if (patchId == "drum.heavy_rock_kit_red_zeppelin"
+        || patchId == "drum.studio_tight_kit_black_pearl"
+        || patchId == "drum.indie_punched_kit")
+        return "avl";
+    if (patchId == "drum.open_room_kit_salamander")
+        return "salamander";
+    if (patchId == "drum.dry_vintage_soul_kit"
+        || patchId == "drum.ethan_brushed_snare"
+        || patchId == "drum.brush_ballad_kit")
+        return "gm";
+    return SessionPlayerPatch::drummerKitMapForStyle(style);
+}
+
 /** The order the sound choice tries, from the spec of the Session Players.
     The canonical layout is SFZ/<Category>/<Library>/<Library>.sfz. The old fetcher layout
     (Pianos/..., Drums/...) is still tried so an existing Owner install keeps working. */
@@ -156,22 +223,55 @@ std::vector<Candidate> candidatesFor(const juce::String& type, const juce::Strin
 {
     std::vector<Candidate> list;
     const auto sfzRoot = root.getChildFile("SFZ");
+    const auto sf2Root = root.getChildFile("SF2");
     const auto drums = sfzRoot.getChildFile("Drums");
+    const auto bassDir = sfzRoot.getChildFile("Bass");
+    const auto epDir = sfzRoot.getChildFile("ElectricPianos");
+    const auto gmSfzDir = sfzRoot.getChildFile("GM").getChildFile("DiscordGM").getChildFile("Discord GM").getChildFile("Melodic");
     const auto legacyDrums = root.getChildFile("Drums");
     const auto soundFont = firstFile(root.getChildFile("GM"), "GeneralUser-GS.sf2",
                                      [](const juce::File&) { return true; });
+    const auto styleKey = styleKeyNormalised(style);
 
     if (type == "drummer") {
         // A3-05: the electronic styles all take the analog drum machine kit first.
-        if (DrummerGenerator::isElectronicStyle (style) || style == "electronic" || style == "hiphop") {
+        if (DrummerGenerator::isElectronicStyle (style) || styleKey == "electronic" || styleKey == "hiphop") {
             list.push_back(sfzCandidate(firstExistingFile({
                                             drums.getChildFile("TR808_Fischer").getChildFile("TR808.sfz"),
                                             drums.getChildFile("TR808").getChildFile("TR808.sfz"),
                                             legacyDrums.getChildFile("TR808_Fischer").getChildFile("sfz-tr808-fischer").getChildFile("TR808.sfz")
                                         }),
                                         "808"));
+        } else if (styleKey == "jazz") {
+            list.push_back(sfzCandidate(drums.getChildFile("SwirlyDrums").getChildFile("Programs").getChildFile("Basic_kit.sfz"),
+                                        "swirly"));
+            list.push_back(sf2Candidate(sf2Root.getChildFile("Drums").getChildFile("EthanWinerBrushedSnare").getChildFile("snare_brushed.sf2"),
+                                        0, 0, "gm"));
+            list.push_back(sfzCandidate(firstExistingFile({
+                                            drums.getChildFile("BlackPearl").getChildFile("BlackPearl.sfz"),
+                                            legacyDrums.getChildFile("AVLDrumkits").getChildFile("BLACK_PEARL_2023_repack").getChildFile("Black_Pearl_2023_repack.sfz")
+                                        }),
+                                        "avl"));
+        } else if (styleKey == "soul" || styleKey == "funk" || styleKey == "neosoul" || styleKey == "rnb" || styleKey == "motown") {
+            list.push_back(sfzCandidate(drums.getChildFile("Virtuosity").getChildFile("Programs").getChildFile("01-basic-kit.sfz"),
+                                        "gm"));
+            list.push_back(sfzCandidate(firstExistingFile({
+                                            drums.getChildFile("BlackPearl").getChildFile("BlackPearl.sfz"),
+                                            legacyDrums.getChildFile("AVLDrumkits").getChildFile("BLACK_PEARL_2023_repack").getChildFile("Black_Pearl_2023_repack.sfz")
+                                        }),
+                                        "avl"));
+        } else if (styleKey == "indie" || styleKey == "latin" || styleKey == "afrobeat" || styleKey == "disco" || styleKey == "reggae") {
+            list.push_back(sfzCandidate(drums.getChildFile("NakedDrums").getChildFile("Wilkinson Audio")
+                                            .getChildFile("Naked Drums").getChildFile("Stereo").getChildFile("Naked Drums.sfz"),
+                                        "avl"));
+            list.push_back(sfzCandidate(firstExistingFile({
+                                            drums.getChildFile("BlackPearl").getChildFile("BlackPearl.sfz"),
+                                            legacyDrums.getChildFile("AVLDrumkits").getChildFile("BLACK_PEARL_2023_repack").getChildFile("Black_Pearl_2023_repack.sfz")
+                                        }),
+                                        "avl"));
         } else {
-            const bool redZeppelin = style == "rock" || style == "punk";
+            const bool redZeppelin = styleKey == "rock" || styleKey == "punk" || styleKey == "metal"
+                                     || styleKey == "blues" || styleKey == "shuffle" || styleKey == "country";
             list.push_back(sfzCandidate(firstExistingFile({
                                             drums.getChildFile(redZeppelin ? "RedZeppelin" : "BlackPearl")
                                                  .getChildFile(redZeppelin ? "RedZeppelin.sfz" : "BlackPearl.sfz"),
@@ -194,8 +294,18 @@ std::vector<Candidate> candidatesFor(const juce::String& type, const juce::Strin
     }
 
     if (type == "bass") {
+        if (gmProgram == 32) {
+            list.push_back(sfzCandidate(bassDir.getChildFile("DoubleBass").getChildFile("d_smolken_rubner_bass_pizz.sfz"), ""));
+        } else if (gmProgram >= 33 && gmProgram <= 37) {
+            list.push_back(sfzCandidate(firstExistingFile({
+                                            bassDir.getChildFile("BlackAndBlueBasses").getChildFile("Programs").getChildFile("05-darkblack_pluck.sfz"),
+                                            bassDir.getChildFile("BlackAndBlueBasses").getChildFile("Programs").getChildFile("01-darkblack_keysw.sfz")
+                                        }),
+                                        ""));
+        }
         list.push_back(sf2Candidate(soundFont, 0, gmProgram, ""));
-        list.push_back(builtInCandidate(4, ""));
+        const int fallbackPreset = (gmProgram == 38 || gmProgram == 39) ? 10 : 4;
+        list.push_back(builtInCandidate(fallbackPreset, ""));
         return list;
     }
 
@@ -208,7 +318,7 @@ std::vector<Candidate> candidatesFor(const juce::String& type, const juce::Strin
     }
 
     // keys
-    if (gmProgram == 0) {
+    if (gmProgram >= 0 && gmProgram <= 3) {
         const auto pianos = sfzRoot.getChildFile("AcousticPianos");
         const auto legacyPianos = root.getChildFile("Pianos");
         const auto anySfz = [](const juce::File&) { return true; };
@@ -217,11 +327,19 @@ std::vector<Candidate> candidatesFor(const juce::String& type, const juce::Strin
                                         firstFile(legacyPianos.getChildFile("SalamanderGrandPiano"), "*.sfz", anySfz)
                                     }),
                                     ""));
+        list.push_back(sfzCandidate(pianos.getChildFile("OsirisPiano").getChildFile("Programs").getChildFile("01-natural.sfz"), ""));
         list.push_back(sfzCandidate(firstExistingFile({
                                         pianos.getChildFile("SplendidGrandPiano").getChildFile("SplendidGrandPiano.sfz"),
                                         firstFile(legacyPianos.getChildFile("SplendidGrandPiano"), "*.sfz", anySfz)
                                     }),
                                     ""));
+    } else if (gmProgram == 4 || gmProgram == 5) {
+        list.push_back(sfzCandidate(epDir.getChildFile("jRhodes3d").getChildFile("jRhodes3d-st.sfz"), ""));
+        list.push_back(sfzCandidate(epDir.getChildFile("GregSullivanEPianos").getChildFile("Wurlitzer EP200").getChildFile("Wurlitzer EP200.sfz"), ""));
+    } else if (gmProgram == 7) {
+        list.push_back(sfzCandidate(gmSfzDir.getChildFile("008-Clavinet.sfz"), ""));
+    } else if (gmProgram >= 16 && gmProgram <= 20) {
+        list.push_back(sfzCandidate(gmSfzDir.getChildFile("017-Drawbar Organ.sfz"), ""));
     }
 
     list.push_back(sf2Candidate(soundFont, 0, gmProgram, ""));
@@ -572,7 +690,88 @@ juce::String SessionPlayerPatch::validateParams(const juce::String& rawType, con
     return {};
 }
 
+juce::String SessionPlayerPatch::curatedPatchIdFor(const juce::String& rawType, const juce::String& rawStyle)
+{
+    const auto type = normaliseType(rawType);
+    const auto style = rawStyle.isNotEmpty() ? rawStyle : defaultStyle(type);
+    const auto key = styleKeyNormalised(style);
+
+    if (type == "drummer") {
+        if (key == "trap")
+            return "edrum.classic_analog_808";
+        if (key == "house" || key == "ukgarage" || key == "garage")
+            return "edrum.crisp_house_kit";
+        if (key == "techno" || key == "electro" || key == "electronic" || key == "drumandbass" || key == "dnb")
+            return "edrum.electro_crunch_kit";
+        if (key == "lofi")
+            return "edrum.lo_fi_dust_beat_kit";
+        if (key == "minimal")
+            return "edrum.minimal_deep_kit";
+        if (key == "boombap" || key == "hiphop")
+            return "edrum.punchy_boom_bap_kit";
+        if (key == "jazz")
+            return "drum.swirly_brush_kit";
+        if (key == "soul" || key == "funk" || key == "neosoul" || key == "rnb" || key == "motown")
+            return "drum.dry_vintage_soul_kit";
+        if (key == "rock" || key == "punk" || key == "metal" || key == "blues" || key == "shuffle" || key == "country")
+            return "drum.heavy_rock_kit_red_zeppelin";
+        if (key == "indie" || key == "latin" || key == "afrobeat" || key == "disco" || key == "reggae")
+            return "drum.indie_punched_kit";
+        return "drum.studio_tight_kit_black_pearl";
+    }
+
+    if (type == "bass") {
+        if (key == "uprightjazz" || key == "countrytwo" || key == "acoustic")
+            return "bass.warm_upright_acoustic";
+        if (key == "trapsub" || key == "sub808" || key == "house" || key == "edm")
+            return "bass.808_sub_glide";
+        if (key == "synthboogie" || key == "synthbass" || key == "disco" || key == "funksynth")
+            return "bass.funky_synth_boogie_bass";
+        if (key == "motown" || key == "soul" || key == "neosoul" || key == "reggae" || key == "dub")
+            return "bass.muted_soul_p_bass";
+        if (key == "rockpick" || key == "punk" || key == "metal" || key == "indie")
+            return "bass.picked_indie_rock_bass";
+        return "bass.fingered_studio_p_bass";
+    }
+
+    if (type == "synth") {
+        const int gmProgram = SynthPlayerGenerator::gmProgramForStyle(style);
+        if (gmProgram == 38)
+            return "syn.boogie_synth_bass";
+        if (gmProgram == 89)
+            return "syn.analog_warm_pad";
+        return "syn.arp_glass_pluck";
+    }
+
+    if (type == "keys") {
+        if (key == "epchords" || key == "epcomp" || key == "neosoul" || key == "rhodes" || key == "lofi")
+            return "ep.classic_suitcase_rhodes";
+        if (key == "wurli" || key == "blues" || key == "funk" || key == "soul")
+            return "ep.driven_blues_wurli";
+        if (key == "organ" || key == "gospel")
+            return "org.gospel_b3_tonewheel";
+        if (key == "clav" || key == "clavinet")
+            return "org.funky_clavinet";
+        if (key == "simplepad" || key == "modulatedpad" || key == "pad")
+            return "syn.juno_chorus_pad";
+        if (key == "ballad" || key == "brokenchords" || key == "arpeggio")
+            return "ap.warm_ballad_grand";
+        if (key == "pop" || key == "blockchords" || key == "disco")
+            return "ap.bright_pop_piano";
+        return "ap.studio_grand";
+    }
+
+    return {};
+}
+
 PlayerPatchResult SessionPlayerPatch::apply(AudioSession& /*session*/, te::AudioTrack& track,
+                                            const juce::String& rawType, const juce::String& rawStyle,
+                                            bool async)
+{
+    return apply(track, rawType, rawStyle, async);
+}
+
+PlayerPatchResult SessionPlayerPatch::apply(te::AudioTrack& track,
                                             const juce::String& rawType, const juce::String& rawStyle,
                                             bool async)
 {
@@ -580,21 +779,11 @@ PlayerPatchResult SessionPlayerPatch::apply(AudioSession& /*session*/, te::Audio
     const auto style = rawStyle.isNotEmpty() ? rawStyle : defaultStyle(type);
     PlayerPatchResult result;
 
-    auto* starter = track.pluginList.findFirstPluginOfType<StarterInstrumentPlugin>();
-
-    if (starter == nullptr) {
-        for (auto* plugin : track.pluginList) {
-            if (plugin != nullptr && plugin->isSynth()) {
-                result.kind = "kept";
-                result.name = plugin->getName();
-                return result;
-            }
-        }
-
-        starter = dynamic_cast<StarterInstrumentPlugin*>(insertStarterSilently(track).get());
-
-        if (starter == nullptr) {
-            result.kind = "none";
+    for (auto* plugin : track.pluginList) {
+        if (plugin != nullptr && plugin->isSynth()
+            && dynamic_cast<StarterInstrumentPlugin*>(plugin) == nullptr) {
+            result.kind = "kept";
+            result.name = plugin->getName();
             return result;
         }
     }
@@ -603,6 +792,48 @@ PlayerPatchResult SessionPlayerPatch::apply(AudioSession& /*session*/, te::Audio
                           : type == "keys" ? KeysGenerator::gmProgramForStyle(style)
                           : type == "synth" ? SynthPlayerGenerator::gmProgramForStyle(style)
                                            : -1;
+
+    StarterInstrumentPlugin* starter = track.pluginList.findFirstPluginOfType<StarterInstrumentPlugin>();
+    const bool allowChainPatch = ! trackHasCustomUserFx(track);
+
+    if (allowChainPatch) {
+        auto& lib = sharedPatchLibrary();
+        lib.refresh();
+        const auto patchId = curatedPatchIdFor(type, style);
+        if (const auto* patch = patchId.isNotEmpty() ? lib.findPatch(patchId) : nullptr) {
+            if (lib.loadPatchInto(track.edit, track, *patch, nullptr, async, false)) {
+                markSessionPatchPlugins(track);
+                starter = track.pluginList.findFirstPluginOfType<StarterInstrumentPlugin>();
+
+                if (starter != nullptr
+                    && (patch->preferredKind == "sfz" || patch->preferredKind == "sf2")
+                    && patch->preferredRelPath.isNotEmpty()) {
+                    const auto resolved = PatchLibrary::resolveContentFile(patch->preferredRelPath);
+                    if (resolved.existsAsFile()) {
+                        result.kind = patch->preferredKind;
+                        result.name = patch->name;
+                        result.path = resolved.getFullPathName();
+                        result.drumMap = type == "drummer" ? drumMapForCuratedPatch(patch->id, style)
+                                                           : juce::String();
+                        result.loading = async && starter->isSfzLoadInProgress();
+
+                        if (type == "drummer" && patch->preferredKind == "sfz")
+                            calibrateKitFromSfz(result.drumMap, resolved);
+                        return result;
+                    }
+                }
+            }
+        }
+    }
+
+    if (starter == nullptr) {
+        starter = dynamic_cast<StarterInstrumentPlugin*>(insertStarterSilently(track).get());
+
+        if (starter == nullptr) {
+            result.kind = "none";
+            return result;
+        }
+    }
 
     for (const auto& candidate : candidatesFor(type, style, contentRoot(), gmProgram)) {
         if (candidate.kind == Candidate::Kind::sfz) {
@@ -1149,6 +1380,63 @@ namespace
             add (values.key);
         }
     }
+    juce::String preprocessSfzFileText (const juce::File& file,
+                                        std::map<juce::String, juce::String>& defines,
+                                        std::set<juce::String>& visited,
+                                        int depth)
+    {
+        if (depth > 8 || ! file.existsAsFile())
+            return {};
+
+        const auto canonical = file.getFullPathName();
+        if (! visited.insert (canonical).second)
+            return {};
+
+        juce::String out;
+        const auto lines = juce::StringArray::fromLines (file.loadFileAsString());
+
+        for (const auto& rawLine : lines)
+        {
+            auto line = rawLine.upToFirstOccurrenceOf ("//", false, false).trim();
+            if (line.isEmpty())
+                continue;
+
+            if (line.startsWithIgnoreCase ("#define"))
+            {
+                auto rest = line.substring (7).trimStart();
+                const int sep = rest.indexOfAnyOf (" \t");
+                if (sep > 0)
+                {
+                    const auto key = rest.substring (0, sep).trim();
+                    const auto val = rest.substring (sep + 1).trim();
+                    if (key.isNotEmpty())
+                        defines[key] = val;
+                }
+                continue;
+            }
+
+            if (line.startsWithIgnoreCase ("#include"))
+            {
+                auto rest = line.substring (8).trim();
+                if ((rest.startsWithChar ('"') && rest.endsWithChar ('"'))
+                    || (rest.startsWithChar ('\'') && rest.endsWithChar ('\'')))
+                    rest = rest.substring (1, rest.length() - 1);
+
+                const auto incFile = file.getParentDirectory().getChildFile (rest.replaceCharacter ('\\', '/'));
+                out << preprocessSfzFileText (incFile, defines, visited, depth + 1) << "\n";
+                continue;
+            }
+
+            for (const auto& kv : defines)
+                if (line.contains (kv.first))
+                    line = line.replace (kv.first, kv.second);
+
+            out << line << "\n";
+        }
+
+        visited.erase (canonical);
+        return out;
+    }
 }
 
 std::vector<SessionPlayerPatch::KitLayer> SessionPlayerPatch::parseSfzLayers (const juce::File& sfzFile)
@@ -1158,12 +1446,13 @@ std::vector<SessionPlayerPatch::KitLayer> SessionPlayerPatch::parseSfzLayers (co
     if (! sfzFile.existsAsFile())
         return layers;
 
-    // A state machine over the sections, because opcodes may run over several lines and a
-    // region inherits <global> and <group>. Only the local file is read; includes are left
-    // alone, and keys without layers fall back to the DrumMap curve.
+    // A state machine over the sections after flattening #include and #define directives,
+    // because opcodes may run over several lines and a region inherits <global> and <group>.
     enum class Section { none, global, group, region, other };
 
-    const auto lines = juce::StringArray::fromLines (sfzFile.loadFileAsString());
+    std::map<juce::String, juce::String> defines;
+    std::set<juce::String> visited;
+    const auto lines = juce::StringArray::fromLines (preprocessSfzFileText (sfzFile, defines, visited, 0));
     SfzValues globalValues;
     SfzValues groupValues;
     juce::String pending;

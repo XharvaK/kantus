@@ -175,10 +175,11 @@ private:
         int hi = 127;
     };
 
-    /** A `volume_oncc` (dB) or `pan_oncc` (percent) modulation, scaled by cc/127. */
+    /** A `volume_oncc` (dB), `pan_oncc` (percent), or `amplitude_oncc` modulation. */
     struct CcMod {
         int cc = 0;
         float amount = 0.0f;
+        int curve = 0; // 0 = unipolar 0..1, 1 = bipolar -1..+1
     };
 
     enum class EnvStage : int {
@@ -226,7 +227,10 @@ private:
         float gainLinear = 1.0f;
         float pan = 0.0f;
         float attackSec = 0.004f;
+        float decaySec = 0.0f;
+        float sustainGain = 1.0f;
         float releaseSec = 0.25f;
+        float ampVeltrack = 100.0f;
         bool loopContinuous = false;
         bool releaseTrigger = false;
         /** Inclusive loop frames inside audioData; loopEndFrame <= loopStartFrame
@@ -253,6 +257,9 @@ private:
         std::vector<CcGate> ccGates;
         std::vector<CcMod> ccVolume;
         std::vector<CcMod> ccPan;
+        std::vector<CcMod> ccAmplitude;
+        std::vector<CcMod> ccVeltrack;
+        std::vector<CcMod> ccRelease;
         /** SF2 zones share one decoded buffer per sample; SFZ zones own theirs. */
         std::shared_ptr<const juce::AudioBuffer<float>> sharedAudioData;
         juce::AudioBuffer<float> audioData;
@@ -451,8 +458,15 @@ private:
     bool sustainPedalDown = false;
     float pitchBendTarget = 0.0f;
     float pitchBendSmoothed = 0.0f;
+    float pitchBendRangeSemitones = 2.0f;
+    int rpnMsb = 127;
+    int rpnLsb = 127;
     float modWheelTarget = 0.0f;
     float modWheelSmoothed = 0.0f;
+    float expressionTarget = 1.0f;
+    float expressionSmoothed = 1.0f;
+    float cc74Target = 0.0f;
+    float cc74Smoothed = 0.0f;
     double lfoPhase = 0.0;
 
     // Alchemy-inspired synthesis & modulation parameters (all neutral at defaults)

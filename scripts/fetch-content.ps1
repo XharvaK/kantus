@@ -256,7 +256,7 @@ $CoreItems = @(
         Branch     = 'master'
         Dest       = 'SFZ/Bass/DoubleBass'
         Marker     = 'd_smolken_rubner_bass_arco.sfz'
-        Targets    = @('SFZ/Bass/DoubleBass/d_smolken_rubner_bass_arco.sfz')
+        Targets    = @('SFZ/Bass/DoubleBass/d_smolken_rubner_bass_arco.sfz', 'SFZ/Bass/DoubleBass/d_smolken_rubner_bass_pizz.sfz')
         SizeBytes  = [int64]258967 * 1024
         License    = 'CC0-1.0'
         Note       = 'Rubner double bass, arco and pizz.'
@@ -599,20 +599,63 @@ function Apply-Renames {
     }
 }
 
-function Test-ItemPresent {
+function Get-ContentAliases {
+    if ($null -eq $script:ContentAliasesCache) {
+        $script:ContentAliasesCache = @{}
+        $aliasFile = Join-Path (Split-Path -Parent $PSScriptRoot) 'resources\content-aliases.json'
+        if (Test-Path -LiteralPath $aliasFile) {
+            try {
+                $parsed = Get-Content -LiteralPath $aliasFile -Raw | ConvertFrom-Json
+                foreach ($entry in $parsed.entries) {
+                    if ($entry.canonical -and $entry.legacy) {
+                        $script:ContentAliasesCache[[string]$entry.canonical] = @($entry.legacy | ForEach-Object { [string]$_ })
+                    }
+                }
+            } catch {}
+        }
+    }
+    return $script:ContentAliasesCache
+}
+
+function Resolve-ItemPresentPath {
     param($Item)
     $dest = Get-ContentPath $Item.Dest
     if ($Item.ContainsKey('MarkerMidiCount') -and $Item.MarkerMidiCount -gt 0) {
-        return ((Get-MidiCount -Path $dest) -ge $Item.MarkerMidiCount)
+        if ((Get-MidiCount -Path $dest) -ge $Item.MarkerMidiCount) { return $dest }
+    } elseif ($Item.Marker -eq '') {
+        if (Test-Path -LiteralPath $dest) { return $dest }
+    } else {
+        $markerPath = Join-Path $dest ($Item.Marker -replace '/', '\')
+        if (Test-Path -LiteralPath $markerPath) { return $dest }
     }
-    if ($Item.Marker -eq '') { return (Test-Path -LiteralPath $dest) }
-    return (Test-Path -LiteralPath (Join-Path $dest ($Item.Marker -replace '/', '\')))
+
+    if ($Item.ContainsKey('Targets') -and $Item.Targets) {
+        $aliases = Get-ContentAliases
+        foreach ($target in $Item.Targets) {
+            $tKey = [string]$target
+            if ($aliases.ContainsKey($tKey)) {
+                foreach ($legacy in $aliases[$tKey]) {
+                    $legacyPath = Get-ContentPath $legacy
+                    if (Test-Path -LiteralPath $legacyPath) {
+                        return (Split-Path -Parent $legacyPath)
+                    }
+                }
+            }
+        }
+    }
+    return $null
+}
+
+function Test-ItemPresent {
+    param($Item)
+    return ($null -ne (Resolve-ItemPresentPath $Item))
 }
 
 function Invoke-Item {
     param($Item)
+    $presentPath = Resolve-ItemPresentPath $Item
+    if ($null -ne $presentPath) { return @{ Status = 'present'; Path = $presentPath } }
     $dest = Get-ContentPath $Item.Dest
-    if (Test-ItemPresent $Item) { return @{ Status = 'present'; Path = $dest } }
 
     switch ($Item.Kind) {
         'repo' {

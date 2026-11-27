@@ -105,6 +105,7 @@ struct GenState {
     int attenuation = 0;
     int pan = 0;
     int attackTc = -12000;
+    int decayTc = -12000;
     int releaseTc = -12000;
     int sustainCb = 0;
     int scaleTuning = 100;
@@ -128,6 +129,7 @@ struct GenState {
             case 50: endLoopOff += static_cast<juce::int16>(gen.amount & 0xFFFF) * 32768; break;
             case 17: pan = static_cast<juce::int16>(gen.amount & 0xFFFF); break;
             case 34: attackTc = static_cast<juce::int16>(gen.amount & 0xFFFF); break;
+            case 36: decayTc = static_cast<juce::int16>(gen.amount & 0xFFFF); break;
             case 37: sustainCb = gen.amount; break;
             case 38: releaseTc = static_cast<juce::int16>(gen.amount & 0xFFFF); break;
             case 41: instrument = gen.amount; break;
@@ -393,8 +395,10 @@ bool applyPresetOverrides(GenState& zone, const GenState& preset)
 
     if (preset.specified[17]) zone.pan += preset.pan;
     if (preset.specified[34]) zone.attackTc = preset.attackTc;
+    if (preset.specified[36]) zone.decayTc = preset.decayTc;
     if (preset.specified[37]) zone.sustainCb = preset.sustainCb;
     if (preset.specified[38]) zone.releaseTc = preset.releaseTc;
+    if (preset.specified[57] && preset.exclusiveClass > 0) zone.exclusiveClass = preset.exclusiveClass;
     if (preset.specified[48]) zone.attenuation += preset.attenuation;
     if (preset.specified[51]) zone.coarseTune += preset.coarseTune;
     if (preset.specified[52]) zone.fineTune += preset.fineTune;
@@ -516,7 +520,11 @@ bool decodeZone(const GenState& state,
         -static_cast<float>(std::clamp(state.attenuation, 0, 1440)) * 0.1f);
     zone.pan = static_cast<float>(std::clamp(state.pan, -500, 500)) / 500.0f;
     zone.attackSec = timecentsToSeconds(state.attackTc, 0.001f, 0.001f, 10.0f);
+    zone.decaySec = state.specified[36] ? timecentsToSeconds(state.decayTc, 0.0f, 0.002f, 20.0f) : 0.0f;
+    zone.sustainGain = juce::Decibels::decibelsToGain(
+        -static_cast<float>(std::clamp(state.sustainCb, 0, 1440)) * 0.1f);
     zone.releaseSec = timecentsToSeconds(state.releaseTc, 0.005f, 0.005f, 20.0f);
+    zone.exclusiveClass = std::max(0, state.exclusiveClass);
     zone.sampleRate = header.sampleRate > 0 ? static_cast<double>(header.sampleRate) : 44100.0;
     return true;
 }

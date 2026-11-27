@@ -202,7 +202,8 @@ public:
         Clears the track's own plugin chain first (keeps VolumeAndPan, LevelMeter, Trim,
         an aux bus return, and an existing instrument when the patch has none). */
     bool loadPatchInto (te::Edit& edit, te::AudioTrack& track, const PatchInfo& patch,
-                        juce::String* error);
+                        juce::String* error, bool asyncInstrument = true,
+                        bool beginTransaction = true);
 
     //==============================================================================
     // Saving a track as a user patch

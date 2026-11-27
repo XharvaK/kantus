@@ -1,5 +1,6 @@
 #include "engine/PlayerController.h"
 
+#include "dsp/StarterInstrumentPlugin.h"
 #include "engine/Profiling.h"
 #include "engine/BandContextBuilder.h"
 #include "engine/BassGenerator.h"
@@ -262,6 +263,7 @@ juce::var commonDefaults(const juce::String& type, const juce::String& style, do
     setKey(v, "followTrackId", type == "drummer" ? juce::String() : juce::String("auto"));
     setKey(v, "followChords", true);
     setKey(v, "chordSource", "global");
+    setKey(v, "changePatch", true);
     setKey(v, "presetId", juce::String());
     setKey(v, "lengthBeats", 0.0);              // 0 lets bars * beatsPerBar decide the region length
 
@@ -2579,8 +2581,22 @@ bool PlayerController::setParams(te::MidiClip& clip, const juce::var& params, ju
     if (hasKey(params, "bars") && !hasKey(params, "lengthBeats"))
         setKey(next, "lengthBeats", 0.0);
 
+    const bool styleChanged = getKey(next, "style").toString() != getKey(current, "style").toString();
+    const bool changePatch = static_cast<bool>(getKey(next, "changePatch", true));
+
     if (beginTransaction)
         undo::beginTransaction(clip.edit, label.isNotEmpty() ? label : "Adjust " + displayName(type));
+
+    if (styleChanged && changePatch) {
+        if (auto* track = dynamic_cast<te::AudioTrack*>(clip.getTrack())) {
+            if (track->pluginList.findFirstPluginOfType<StarterInstrumentPlugin>() != nullptr) {
+                const auto patch = SessionPlayerPatch::apply(*track, type, getKey(next, "style").toString(), true);
+                if (type == "drummer" && !hasKey(params, "drumMap") && patch.drumMap.isNotEmpty())
+                    setKey(next, "drumMap", patch.drumMap);
+            }
+        }
+    }
+
     writeRecipe(node, next, &clip.edit.getUndoManager());
     regenerate(clip, {}, false);
     if (auto* track = clip.getTrack())
