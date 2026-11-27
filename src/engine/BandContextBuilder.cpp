@@ -96,6 +96,83 @@ bool isMinorScale (te::Scale::ScaleType type)
     }
 }
 
+/** The fills the followed drummer's PLAYER receipts recorded, in region beats.
+
+    Each Drummer region writes lastFillSpans as JSON: one entry per bar with fill notes,
+    relative to that clip. The spans are clipped to this region and merged, so a fill
+    crossing a clip edge arrives as one span. */
+std::vector<FillSpan> drummerFillSpans (const te::Edit& edit, te::EditItemID trackId,
+                                        double regionStartBeat, double regionLengthBeats)
+{
+    std::vector<FillSpan> spans;
+    auto* track = dynamic_cast<te::ClipTrack*> (te::findTrackForID (edit, trackId));
+
+    if (track == nullptr)
+        return spans;
+
+    const double regionEnd = regionStartBeat + regionLengthBeats;
+
+    for (auto* clip : track->getClips())
+    {
+        auto* midi = dynamic_cast<te::MidiClip*> (clip);
+
+        if (midi == nullptr)
+            continue;
+
+        const auto player = playerNodeOf (*midi);
+
+        if (player.getProperty ("type").toString() != "drummer")
+            continue;
+
+        const auto raw = player.getProperty ("lastFillSpans").toString();
+
+        if (raw.isEmpty())
+            continue;
+
+        const auto parsed = juce::JSON::parse (raw);
+        const auto* list = parsed.getArray();
+
+        if (list == nullptr)
+            continue;
+
+        const double clipStart = clipStartBeat (*midi);
+
+        for (const auto& entry : *list)
+        {
+            if (! entry.isObject())
+                continue;
+
+            const double localStart = static_cast<double> (entry.getProperty (juce::Identifier ("startBeats"), 0.0));
+            const double length = static_cast<double> (entry.getProperty (juce::Identifier ("lengthBeats"), 0.0));
+            const double from = juce::jmax (regionStartBeat, clipStart + localStart);
+            const double to = juce::jmin (regionEnd, clipStart + localStart + juce::jmax (0.0, length));
+
+            if (to > from + 1.0e-6)
+                spans.push_back ({ from - regionStartBeat, to - regionStartBeat });
+        }
+    }
+
+    std::sort (spans.begin(), spans.end(), [] (const FillSpan& a, const FillSpan& b)
+    {
+        if (a.startBeat != b.startBeat)
+            return a.startBeat < b.startBeat;
+
+        return a.endBeat < b.endBeat;
+    });
+
+    std::vector<FillSpan> merged;
+
+    for (const auto& span : spans)
+    {
+        if (! merged.empty() && span.startBeat <= merged.back().endBeat + 1.0e-6)
+            merged.back().endBeat = juce::jmax (merged.back().endBeat, span.endBeat);
+        else
+            merged.push_back (span);
+    }
+
+    return merged;
+}
+
 } // namespace
 
 const juce::Identifier& BandContextBuilder::bandBrainNode() { return kBandBrain; }
@@ -446,7 +523,112 @@ BandContext BandContextBuilder::build (const te::Edit& edit, double regionStartB
         context.audioFollowUnavailable = ! anyMidi;
     }
 
+    // R20 S4: resolve the shared band decisions once, from the same seed and the same
+    // resolved context every player reads.
+    std::vector<FillSpan> drummerFills;
+
+    if (options.followTrackId.isValid())
+        drummerFills = drummerFillSpans (edit, options.followTrackId, start, end);
+
+    populateDecisions (context, context.pocket.bandSeed, drummerFills);
+
     return context;
+}
+
+void BandContextBuilder::populateDecisions (BandContext& context, juce::uint32 seed,
+                                            const std::vector<FillSpan>& drummerFills)
+{
+    const double barLength = juce::jmax (1.0, context.beatsPerBar());
+    const int bars = juce::jmax (1, context.numBars());
+    auto& decisions = context.decisions;
+    decisions = BandDecisions();
+
+    auto barOfBeat = [barLength, bars] (double beat)
+    {
+        return juce::jlimit (0, bars - 1, static_cast<int> (std::floor (beat / barLength + 1.0e-6)));
+    };
+
+    // The drummer's fills own their bars, so the bass and the keys leave room (R20 I5).
+    decisions.fillSpans = drummerFills;
+    decisions.fillOwner.assign (static_cast<std::size_t> (bars), FillOwner::none);
+    decisions.layOut.assign (static_cast<std::size_t> (bars), false);
+
+    const auto ownerStream = players::stream (seed, players::tag ("band.fillOwner"));
+    const auto ownerPickStream = players::stream (seed, players::tag ("band.fillOwnerPick"));
+
+    for (int bar = 0; bar < bars; ++bar)
+    {
+        const double barStart = context.barStart (bar);
+        const double barEnd = barStart + barLength;
+        bool fillBar = false;
+
+        for (const auto& span : decisions.fillSpans)
+            if (span.startBeat < barEnd - 1.0e-6 && span.endBeat > barStart + 1.0e-6)
+                fillBar = true;
+
+        if (fillBar)
+        {
+            decisions.fillOwner[static_cast<std::size_t> (bar)] = FillOwner::drums;
+            continue;
+        }
+
+        if (! context.bandHasBass && ! context.bandHasKeys)
+            continue;
+
+        const double energy = juce::jlimit (0.0, 1.0, context.energyAt (barStart + 0.5 * barLength));
+        // UNVERIFIED: a quieter bar leaves more room for another player's fill.
+        const double chance = 0.12 + 0.10 * (1.0 - energy);
+        const auto absBar = static_cast<juce::uint32> (context.regionStartBar + bar);
+
+        if (players::unit (ownerStream, absBar) >= chance)
+            continue;
+
+        FillOwner owner = context.bandHasBass ? FillOwner::bass : FillOwner::keys;
+
+        if (context.bandHasBass && context.bandHasKeys)
+            owner = players::unit (ownerPickStream, absBar) < 0.5 ? FillOwner::bass : FillOwner::keys;
+
+        decisions.fillOwner[static_cast<std::size_t> (bar)] = owner;
+    }
+
+    // Pushes: a section the band anticipates by an eighth, more likely when the section
+    // lifts the energy (R20 S4).
+    if (! context.sections.empty())
+    {
+        decisions.pushIntoSection.assign (context.sections.size(), false);
+        const auto pushStream = players::stream (seed, players::tag ("band.push"));
+
+        for (std::size_t i = 0; i < context.sections.size(); ++i)
+        {
+            const auto& section = context.sections[i];
+
+            if (section.startBeat < 0.5)
+                continue;
+
+            const double previous = i > 0 ? context.sections[i - 1].energy : 0.5;
+            const double jump = section.energy - previous;
+            // UNVERIFIED: the shared chance of a push, a baseline plus the energy jump.
+            const double chance = juce::jlimit (0.0, 0.9, 0.25 + 1.2 * jump);
+            const auto absBar = static_cast<juce::uint32> (context.regionStartBar
+                                                           + barOfBeat (section.startBeat));
+
+            if (players::unit (pushStream, absBar) < chance)
+                decisions.pushIntoSection[i] = true;
+        }
+    }
+
+    // Layout: a breakdown empties the band, and bar 0 of an intro may rest first.
+    for (int bar = 0; bar < bars; ++bar)
+    {
+        const auto* section = context.sectionAt (context.barStart (bar) + 0.5 * barLength);
+
+        if (section == nullptr)
+            continue;
+
+        if (section->role == SectionRole::breakdown
+            || (bar == 0 && section->role == SectionRole::intro))
+            decisions.layOut[static_cast<std::size_t> (bar)] = true;
+    }
 }
 
 juce::var BandContextBuilder::bandBrainToVar (const te::Edit& edit)

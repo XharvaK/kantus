@@ -53,6 +53,13 @@ public:
     /** First track holding a Drummer region, or an invalid id. */
     static te::EditItemID firstDrummerTrack (const te::Edit& edit, const te::Track* excluding = nullptr);
 
+    /** Fills the shared band decisions once per band build (R20 S4): the section pushes,
+        the bar owners, the drummer's fills and the layout rests. Deterministic for one
+        seed and one context; vectors stay empty when the context has nothing to decide,
+        so every player keeps its neutral behaviour when the struct is empty. */
+    static void populateDecisions (BandContext& context, juce::uint32 seed,
+                                   const std::vector<FillSpan>& drummerFills);
+
     /** Readback for state.get and player receipts. */
     static juce::var bandBrainToVar (const te::Edit& edit);
 
