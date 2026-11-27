@@ -201,6 +201,8 @@ private:
     te::MidiNote* hitTestNote(juce::Point<float> pos, bool& hitRightEdge) const;
     void createNoteAt(juce::Point<float> pos, bool startResizeDrag);
     void sendPreviewNote(int midiNote, int velocity);
+    /** Inserts one step-input note at the cursor and advances the cursor by the grid. */
+    bool stepInputNoteAt(int pitch, double rawBeat);
     void updateVelocityAtDrag(juce::Point<float> prevPos, juce::Point<float> currPos);
     void scrubPlayheadAt(float x, bool snapToGrid);
     void updateScrollBars();

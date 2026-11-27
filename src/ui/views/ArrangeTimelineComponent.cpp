@@ -6235,8 +6235,7 @@ void ArrangeTimelineComponent::paintTakeFolderComposite(juce::Graphics& g,
         if (remainW >= px(kSpace32)) {
             g.setColour(NormaLookAndFeel::colour(t.text_secondary));
             g.setFont(laf.makeFont(norma::core::text::meta));
-            const juce::String metaLabel = juce::String(static_cast<int>(folder.takes.size()))
-                                           + (folder.takes.size() == 1 ? " Take" : " Takes");
+            const juce::String metaLabel = takeFolderCompLabel(track, folder);
             g.drawFittedText(metaLabel,
                              juce::Rectangle<int>(textLeft, headerRect.getY(), remainW, headerRect.getHeight()),
                              juce::Justification::centredLeft,
@@ -10347,30 +10346,65 @@ bool ArrangeTimelineComponent::beginInlineRenameSelectedTrack()
 juce::Rectangle<int> ArrangeTimelineComponent::getMidiConductorLaneBoundsForTest(
     te::FolderTrack& stack) const
 {
-    juce::ignoreUnused(stack);
+    for (const auto& row : displayRows) {
+        if (row.kind != RowKind::midiConductor)
+            continue;
+
+        auto* track = edit != nullptr ? te::findTrackForID(*edit, row.trackId) : nullptr;
+
+        if (track == nullptr)
+            continue;
+
+        if (track->getParentFolderTrack() != &stack)
+            continue;
+
+        const int scrollY = px(static_cast<float>(verticalScrollPx));
+        return { timelineBounds.getX(), timelineBounds.getY() + row.yTop - scrollY,
+                 timelineBounds.getWidth(), row.height };
+    }
+
     return {};
 }
 
-juce::String ArrangeTimelineComponent::getTakeFolderCompLabelForTest(
-    te::AudioTrack& track, const juce::String& folderId) const
+namespace {
+
+juce::Identifier takeFoldersNodeId()
 {
-    juce::ignoreUnused(track, folderId);
+    return juce::Identifier("KANTUS_TAKE_FOLDERS");
+}
+
+juce::Identifier takeFolderNodeId()
+{
+    return juce::Identifier("KANTUS_TAKE_FOLDER");
+}
+
+juce::Identifier compNamesPropertyId()
+{
+    return juce::Identifier("kantusCompNames");
+}
+
+juce::Array<juce::var> readCompNames(const juce::ValueTree& state)
+{
+    const auto value = state.getProperty(compNamesPropertyId());
+
+    if (auto* array = value.getArray())
+        return *array;
+
     return {};
 }
 
-bool ArrangeTimelineComponent::setTakeFolderCompName(te::AudioTrack& track,
-                                                     const juce::String& folderId,
-                                                     int segmentIndex,
-                                                     const juce::String& name)
-{
-    juce::ignoreUnused(track, folderId, segmentIndex, name);
-    return false;
-}
+} // namespace
 
 juce::ValueTree ArrangeTimelineComponent::findTakeFolderState(const te::AudioTrack& track,
                                                               const juce::String& folderId)
 {
-    juce::ignoreUnused(track, folderId);
+    const auto folders = track.state.getChildWithName(takeFoldersNodeId());
+
+    for (const auto& folder : folders)
+        if (folder.hasType(takeFolderNodeId())
+            && folder.getProperty("id").toString() == folderId)
+            return folder;
+
     return {};
 }
 
@@ -10378,15 +10412,87 @@ juce::String ArrangeTimelineComponent::storedCompName(const te::AudioTrack& trac
                                                       const juce::String& folderId,
                                                       int segmentIndex)
 {
-    juce::ignoreUnused(track, folderId, segmentIndex);
-    return {};
+    const auto fallback = "Comp " + juce::String(segmentIndex + 1);
+    const auto state = findTakeFolderState(track, folderId);
+
+    if (! state.isValid() || segmentIndex < 0)
+        return fallback;
+
+    const auto names = readCompNames(state);
+
+    if (segmentIndex < names.size()) {
+        const auto stored = names[segmentIndex].toString().trim();
+        return stored.isNotEmpty() ? stored : fallback;
+    }
+
+    return fallback;
 }
 
 juce::String ArrangeTimelineComponent::takeFolderCompLabel(
     const te::AudioTrack& track, const ProjectController::TakeFolderInfo& folder) const
 {
-    juce::ignoreUnused(track, folder);
-    return {};
+    int activeSegment = -1;
+
+    if (edit != nullptr && ! folder.compSegments.empty()) {
+        const double beat = edit->tempoSequence
+                                .toBeats(edit->getTransport().getPosition())
+                                .inBeats();
+
+        for (std::size_t i = 0; i < folder.compSegments.size(); ++i) {
+            const auto& segment = folder.compSegments[i];
+
+            if (beat >= segment.startBeat && beat < segment.endBeat) {
+                activeSegment = static_cast<int>(i);
+                break;
+            }
+        }
+    }
+
+    if (activeSegment < 0 && ! folder.compSegments.empty())
+        activeSegment = 0;
+
+    const juce::String takes = juce::String(static_cast<int>(folder.takes.size()))
+                               + (folder.takes.size() == 1 ? " Take" : " Takes");
+
+    if (activeSegment < 0)
+        return takes;
+
+    const auto name = storedCompName(track, folder.id, activeSegment);
+    return name + " - " + takes;
+}
+
+juce::String ArrangeTimelineComponent::getTakeFolderCompLabelForTest(
+    te::AudioTrack& track, const juce::String& folderId) const
+{
+    const auto folder = controller != nullptr ? controller->getTakeFolder(track, folderId)
+                                              : std::nullopt;
+
+    if (! folder.has_value())
+        return {};
+
+    return takeFolderCompLabel(track, *folder);
+}
+
+bool ArrangeTimelineComponent::setTakeFolderCompName(te::AudioTrack& track,
+                                                     const juce::String& folderId,
+                                                     int segmentIndex,
+                                                     const juce::String& name)
+{
+    const auto cleaned = name.trim();
+    auto state = findTakeFolderState(track, folderId);
+
+    if (! state.isValid() || segmentIndex < 0 || cleaned.isEmpty())
+        return false;
+
+    auto names = readCompNames(state);
+
+    while (names.size() <= segmentIndex)
+        names.add("Comp " + juce::String(names.size() + 1));
+
+    names.set(segmentIndex, cleaned);
+    state.setProperty(compNamesPropertyId(), juce::var(names),
+                      &track.edit.getUndoManager());
+    return true;
 }
 
 } // namespace kantus

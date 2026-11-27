@@ -1,6 +1,7 @@
 #include "ui/views/PianoRollComponent.h"
 
 #include "tests/PerfUiSelfTests.h"
+#include "engine/AutomationController.h"
 #include "engine/ProjectController.h"
 #include "ui/NoteNames.h"
 
@@ -44,6 +45,14 @@ float keyGutterWidthPx() noexcept { return norma::core::space::s48 + norma::core
 float velocityLaneHeightPx() noexcept
 {
     return norma::core::space::s48 + norma::core::space::s32 + norma::core::space::s4;
+}
+float ccLaneHeightPx() noexcept
+{
+    return norma::core::space::s48 + norma::core::space::s4;
+}
+float automationLaneHeightPx() noexcept
+{
+    return norma::core::space::s48 + norma::core::space::s4;
 }
 float scrollbarThicknessPx() noexcept { return norma::core::space::s12; }
 float minRowHeightPx() noexcept { return norma::core::space::s8; }
@@ -109,23 +118,67 @@ juce::String middleTruncate(const juce::String& text, const juce::Font& font, fl
 }
 
 bool pitchClassInScale(int pitchClass, int scaleIndex) noexcept
-{
-    const int pc = ((pitchClass % kSemitonesPerOctave) + kSemitonesPerOctave) % kSemitonesPerOctave;
-    // Scale indices match scaleCombo IDs - 1: 0=Off, 1=C Major, 2=A Minor, 3=D Minor, 4=G Major
-    static constexpr std::array<int, 7> kCMajor { 0, 2, 4, 5, 7, 9, 11 };
-    static constexpr std::array<int, 7> kAMinor { 9, 11, 0, 2, 4, 5, 7 };
-    static constexpr std::array<int, 7> kDMinor { 2, 4, 5, 7, 9, 10, 0 };
-    static constexpr std::array<int, 7> kGMajor { 7, 9, 11, 0, 2, 4, 6 };
+{    const int pc = ((pitchClass % kSemitonesPerOctave) + kSemitonesPerOctave) % kSemitonesPerOctave;
+    // Scale indices match scaleCombo IDs - 1: 0=Off, then 12 roots x 8 modes.
+    static constexpr std::array<std::array<int, 7>, 8> kModes { {
+        { { 0, 2, 4, 5, 7, 9, 11 } },  // Major
+        { { 0, 2, 3, 5, 7, 8, 10 } },  // Minor
+        { { 0, 2, 3, 5, 7, 9, 10 } },  // Dorian
+        { { 0, 1, 3, 5, 7, 8, 10 } },  // Phrygian
+        { { 0, 2, 4, 6, 7, 9, 11 } },  // Lydian
+        { { 0, 2, 4, 5, 7, 9, 10 } },  // Mixolydian
+        { { 0, 1, 3, 5, 6, 8, 10 } },  // Locrian
+        { { 0, 2, 3, 5, 7, 8, 11 } },  // Harmonic Minor
+    } };
 
-    const std::array<int, 7>* scale = nullptr;
-    switch (scaleIndex) {
-        case 1: scale = &kCMajor; break;
-        case 2: scale = &kAMinor; break;
-        case 3: scale = &kDMinor; break;
-        case 4: scale = &kGMajor; break;
-        default: return false;
-    }
-    return std::find(scale->begin(), scale->end(), pc) != scale->end();
+    if (scaleIndex <= 0
+        || scaleIndex > static_cast<int>(kModes.size()) * kSemitonesPerOctave)
+        return false;
+
+    const int modeIndex = (scaleIndex - 1) % static_cast<int>(kModes.size());
+    const int root = (scaleIndex - 1) / static_cast<int>(kModes.size());
+
+    for (const int interval : kModes[static_cast<std::size_t>(modeIndex)])
+        if ((root + interval) % kSemitonesPerOctave == pc)
+            return true;
+
+    return false;
+}
+
+te::AutomatableParameter::Ptr activeAutomationParameterFor(const te::AudioTrack* track)
+{
+    if (track == nullptr)
+        return {};
+
+    auto& mutableTrack = const_cast<te::AudioTrack&>(*track);
+    const auto parameters = AutomationController::collectParameters(mutableTrack);
+
+    if (parameters.empty())
+        return {};
+
+    const auto key = track->state.getProperty("kantusActiveAutoParamId").toString();
+
+    if (key.isNotEmpty())
+        for (const auto& ref : parameters)
+            if (ref.key == key)
+                return ref.parameter;
+
+    for (const auto& ref : parameters)
+        if (ref.isVolume)
+            return ref.parameter;
+
+    return parameters.front().parameter;
+}
+
+juce::String automationParameterLabelFor(const te::AudioTrack* track)
+{
+    const auto parameter = activeAutomationParameterFor(track);
+
+    if (parameter == nullptr)
+        return "Automation";
+
+    const auto name = parameter->getParameterName();
+    return name.isNotEmpty() ? name : juce::String("Automation");
 }
 
 } // namespace
@@ -217,12 +270,23 @@ void PianoRollComponent::setupToolbarControls()
     addAndMakeVisible(swingSlider);
 
     scaleCombo.addItem("Off", 1);
-    scaleCombo.addItem("C Major", 2);
-    scaleCombo.addItem("A Minor", 3);
-    scaleCombo.addItem("D Minor", 4);
-    scaleCombo.addItem("G Major", 5);
+    {
+        static const char* const rootNames[kSemitonesPerOctave] = {
+            "C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"
+        };
+        static const char* const modeNames[8] = {
+            "Major", "Minor", "Dorian", "Phrygian", "Lydian", "Mixolydian",
+            "Locrian", "Harmonic Minor"
+        };
+
+        int itemId = 2;
+
+        for (int root = 0; root < kSemitonesPerOctave; ++root)
+            for (const auto* mode : modeNames)
+                scaleCombo.addItem(juce::String(rootNames[root]) + " " + mode, itemId++);
+    }
     scaleCombo.setSelectedId(1, juce::dontSendNotification);
-    scaleCombo.setTooltip("Highlight notes belonging to a musical scale");
+    scaleCombo.setTooltip("Highlight notes belonging to a musical key and mode");
     scaleCombo.setWantsKeyboardFocus(true);
     scaleCombo.onChange = [this] {
         activeScaleIndex = std::max(0, scaleCombo.getSelectedId() - 1);
@@ -242,6 +306,36 @@ void PianoRollComponent::setupToolbarControls()
     };
     updateVelocityToggleLabel();
     addAndMakeVisible(velocityToggleBtn);
+
+    auto setupLaneToggle = [this](juce::TextButton& button, bool initialState,
+                                  const juce::String& tooltip) {
+        button.setClickingTogglesState(true);
+        button.setToggleState(initialState, juce::dontSendNotification);
+        button.setTooltip(tooltip);
+        button.setWantsKeyboardFocus(true);
+        button.onClick = [this] {
+            if (ccLaneBtn.getToggleState() != showCcLane) {
+                showCcLane = ccLaneBtn.getToggleState();
+            }
+            if (autoLaneBtn.getToggleState() != showAutomationLane) {
+                showAutomationLane = autoLaneBtn.getToggleState();
+            }
+            resized();
+            repaint();
+        };
+        addAndMakeVisible(button);
+    };
+
+    setupLaneToggle(ccLaneBtn, showCcLane, "Show the MIDI CC lane below the velocity lane");
+    setupLaneToggle(autoLaneBtn, showAutomationLane,
+                    "Show the automation lane below the CC lane");
+
+    stepInputBtn.setClickingTogglesState(true);
+    stepInputBtn.setToggleState(stepInputEnabled, juce::dontSendNotification);
+    stepInputBtn.setTooltip("Step input: each click adds one grid-length note and advances the cursor");
+    stepInputBtn.setWantsKeyboardFocus(true);
+    stepInputBtn.onClick = [this] { setStepInputEnabled(stepInputBtn.getToggleState()); };
+    addAndMakeVisible(stepInputBtn);
 
     refreshShortcutTooltips();
     popOutBtn.setWantsKeyboardFocus(true);
@@ -1429,6 +1523,14 @@ void PianoRollComponent::resized()
     velocityToggleBtn.setBounds(tb.removeFromRight(velToggleW));
     tb.removeFromRight(gapGroup);
 
+    auto laneToggleW = [&]() { return px(norma::core::space::s48); };
+    stepInputBtn.setBounds(tb.removeFromRight(laneToggleW()));
+    tb.removeFromRight(gapTight);
+    autoLaneBtn.setBounds(tb.removeFromRight(laneToggleW()));
+    tb.removeFromRight(gapTight);
+    ccLaneBtn.setBounds(tb.removeFromRight(laneToggleW()));
+    tb.removeFromRight(gapGroup);
+
     const int scaleComboW = px(norma::core::space::s48 + norma::core::space::s32);
     scaleCombo.setBounds(tb.removeFromRight(scaleComboW));
     if (!compactToolbar) {
@@ -1497,7 +1599,27 @@ void PianoRollComponent::resized()
     hScrollRow.removeFromRight(sbW);
     horizontalScrollBar.setBounds(hScrollRow);
 
-    // Optional bottom velocity lane
+    // Optional bottom lanes, from the bottom up: automation, CC, velocity.
+    if (showAutomationLane) {
+        auto automationRow = area.removeFromBottom(px(automationLaneHeightPx()));
+        automationGutterBounds = automationRow.removeFromLeft(gutterW);
+        automationRow.removeFromRight(sbW);
+        automationLaneBounds = automationRow;
+    } else {
+        automationGutterBounds = {};
+        automationLaneBounds = {};
+    }
+
+    if (showCcLane) {
+        auto ccRow = area.removeFromBottom(px(ccLaneHeightPx()));
+        ccGutterBounds = ccRow.removeFromLeft(gutterW);
+        ccRow.removeFromRight(sbW);
+        ccLaneBounds = ccRow;
+    } else {
+        ccGutterBounds = {};
+        ccLaneBounds = {};
+    }
+
     if (showVelocityLane && velH > 0) {
         auto velRow = area.removeFromBottom(velH);
         velocityGutterBounds = velRow.removeFromLeft(gutterW);
@@ -1566,6 +1688,32 @@ void PianoRollComponent::paint(juce::Graphics& g)
     if (showVelocityLane && !velocityLaneBounds.isEmpty() && clipBounds.intersects(velocityLaneBounds))
         paintVelocityLane(g, velocityLaneBounds);
 
+    if (showCcLane && !ccLaneBounds.isEmpty() && clipBounds.intersects(ccLaneBounds))
+        paintCcLane(g, ccLaneBounds);
+
+    if (showAutomationLane && !automationLaneBounds.isEmpty()
+        && clipBounds.intersects(automationLaneBounds))
+        paintAutomationLane(g, automationLaneBounds);
+
+    auto paintLaneGutter = [&](juce::Rectangle<int> gutter, const juce::String& label) {
+        if (gutter.isEmpty() || ! clipBounds.intersects(gutter))
+            return;
+
+        g.setColour(NormaLookAndFeel::colour(theme.surface_chrome));
+        g.fillRect(gutter);
+        g.setColour(NormaLookAndFeel::colour(theme.text_tertiary));
+        g.setFont(laf.makeFont(norma::core::text::meta));
+        g.drawFittedText(label, gutter.reduced(px(norma::core::space::s4), 0),
+                         juce::Justification::centredRight, 1);
+        g.setColour(NormaLookAndFeel::colour(theme.line_divider));
+        g.fillRect(gutter.getRight() - px(norma::core::border::width), gutter.getY(),
+                   px(norma::core::border::width), gutter.getHeight());
+    };
+
+    paintLaneGutter(ccGutterBounds, "CC " + juce::String(ccLaneType));
+    paintLaneGutter(automationGutterBounds,
+                    automationParameterLabelFor(targetTrack.get()));
+
     // Corner gutter above piano keys
     if (!rulerCornerBounds.isEmpty() && clipBounds.intersects(rulerCornerBounds)) {
         g.setColour(NormaLookAndFeel::colour(theme.surface_chrome));
@@ -1613,6 +1761,10 @@ void PianoRollComponent::paint(juce::Graphics& g)
     auto playheadArea = rulerBounds.getUnion(gridBounds);
     if (showVelocityLane && !velocityLaneBounds.isEmpty())
         playheadArea = playheadArea.getUnion(velocityLaneBounds);
+    if (showCcLane && !ccLaneBounds.isEmpty())
+        playheadArea = playheadArea.getUnion(ccLaneBounds);
+    if (showAutomationLane && !automationLaneBounds.isEmpty())
+        playheadArea = playheadArea.getUnion(automationLaneBounds);
     paintPlayhead(g, playheadArea);
 }
 
@@ -2342,6 +2494,11 @@ void PianoRollComponent::mouseDown(const juce::MouseEvent& event)
     // Ctrl+Click on empty grid acts as Logic Pencil secondary tool to create note
     if (hitNote == nullptr && event.mods.isCommandDown()) {
         createNoteAt(pos, true);
+        return;
+    }
+
+    if (hitNote == nullptr && stepInputEnabled) {
+        stepInputNoteAt(yToPitch(pos.y), xToBeat(pos.x));
         return;
     }
 
@@ -3227,71 +3384,241 @@ void PianoRollComponent::valueTreeRedirected(juce::ValueTree&)
 //==============================================================================
 juce::String PianoRollComponent::getScaleOptionTextForTest(int itemId) const
 {
-    juce::ignoreUnused(itemId);
+    for (int i = 0; i < scaleCombo.getNumItems(); ++i)
+        if (scaleCombo.getItemId(i) == itemId)
+            return scaleCombo.getItemText(i);
+
     return {};
 }
 
 juce::String PianoRollComponent::getActiveScaleTextForTest() const
 {
-    return {};
+    return scaleCombo.getText();
 }
 
 bool PianoRollComponent::setScaleOptionForTest(int itemId)
 {
-    juce::ignoreUnused(itemId);
+    for (int i = 0; i < scaleCombo.getNumItems(); ++i) {
+        if (scaleCombo.getItemId(i) != itemId)
+            continue;
+
+        scaleCombo.setSelectedId(itemId, juce::dontSendNotification);
+        activeScaleIndex = std::max(0, itemId - 1);
+        repaint();
+        return true;
+    }
+
     return false;
 }
 
 bool PianoRollComponent::isPitchInActiveScaleForTest(int midiNote) const noexcept
 {
-    juce::ignoreUnused(midiNote);
-    return false;
+    return isNoteInActiveScale(midiNote);
 }
 
 void PianoRollComponent::setCcLaneVisible(bool visible)
 {
-    juce::ignoreUnused(visible);
+    showCcLane = visible;
+    ccLaneBtn.setToggleState(visible, juce::dontSendNotification);
+    resized();
+    repaint();
 }
 
 void PianoRollComponent::setAutomationLaneVisible(bool visible)
 {
-    juce::ignoreUnused(visible);
-}
-
-int PianoRollComponent::getCcLanePointCountForTest() const
-{
-    return 0;
-}
-
-int PianoRollComponent::getAutomationLanePointCountForTest() const
-{
-    return 0;
+    showAutomationLane = visible;
+    autoLaneBtn.setToggleState(visible, juce::dontSendNotification);
+    resized();
+    repaint();
 }
 
 void PianoRollComponent::setCcLaneTypeForTest(int controllerType)
 {
-    juce::ignoreUnused(controllerType);
+    ccLaneType = juce::jlimit(0, 127, controllerType);
+    repaint();
+}
+
+int PianoRollComponent::getCcLanePointCountForTest() const
+{
+    auto* clip = targetClip.get();
+
+    if (clip == nullptr || ! clip->hasValidSequence())
+        return 0;
+
+    int count = 0;
+
+    for (const auto* event : clip->getSequence().getControllerEvents())
+        if (event != nullptr && event->getType() == ccLaneType)
+            ++count;
+
+    return count;
+}
+
+int PianoRollComponent::getAutomationLanePointCountForTest() const
+{
+    const auto parameter = activeAutomationParameterFor(targetTrack.get());
+    return parameter != nullptr ? parameter->getCurve().getNumPoints() : 0;
 }
 
 void PianoRollComponent::setStepInputEnabled(bool enabled)
 {
-    juce::ignoreUnused(enabled);
+    stepInputEnabled = enabled;
+    stepInputBtn.setToggleState(enabled, juce::dontSendNotification);
+
+    if (enabled) {
+        stepInputCursorValid = false;
+        stepInputBeat = 0.0;
+    }
+
+    repaint();
 }
 
 bool PianoRollComponent::stepInputNoteAtForTest(int pitch, double beat)
 {
-    juce::ignoreUnused(pitch, beat);
-    return false;
+    return stepInputNoteAt(pitch, beat);
+}
+
+bool PianoRollComponent::stepInputNoteAt(int pitch, double rawBeat)
+{
+    auto* clip = targetClip.get();
+
+    if (! stepInputEnabled || edit == nullptr || clip == nullptr || ! clip->hasValidSequence())
+        return false;
+
+    const double gridBeats = getGridBeats();
+
+    if (! stepInputCursorValid) {
+        stepInputBeat = floorSnapBeat(rawBeat);
+        stepInputCursorValid = true;
+    }
+
+    ensureClipCoversBeat(*clip, stepInputBeat + gridBeats);
+
+    auto& undoManager = edit->getUndoManager();
+    undoManager.beginNewTransaction("Step Input");
+
+    auto* note = clip->getSequence().addNote(pitch,
+                                             te::BeatPosition::fromBeats(stepInputBeat),
+                                             te::BeatDuration::fromBeats(gridBeats),
+                                             kDefaultNoteVelocity, 0, &undoManager);
+
+    if (note == nullptr)
+        return false;
+
+    clearSelection();
+    addToSelection(note->state);
+    stepInputBeat += gridBeats;
+    sendPreviewNote(pitch, kDefaultNoteVelocity);
+
+    if (! suppressListenerRepaint) {
+        repaint();
+        notifyNotesChanged();
+    }
+
+    return true;
 }
 
 void PianoRollComponent::paintCcLane(juce::Graphics& g, juce::Rectangle<int> area)
 {
-    juce::ignoreUnused(g, area);
+    const auto& theme = laf.theme();
+    g.setColour(NormaLookAndFeel::colour(theme.surface_sunken));
+    g.fillRect(area);
+
+    auto* clip = targetClip.get();
+
+    if (clip == nullptr || ! clip->hasValidSequence())
+        return;
+
+    std::vector<const te::MidiControllerEvent*> events;
+
+    for (const auto* event : clip->getSequence().getControllerEvents())
+        if (event != nullptr && event->getType() == ccLaneType)
+            events.push_back(event);
+
+    std::sort(events.begin(), events.end(), [](const auto* a, const auto* b) {
+        return a->getBeatPosition() < b->getBeatPosition();
+    });
+
+    if (events.empty())
+        return;
+
+    juce::Path path;
+    bool first = true;
+
+    for (const auto* event : events) {
+        const float x = beatToX(event->getBeatPosition().inBeats());
+        const float y = static_cast<float>(area.getBottom())
+                        - static_cast<float>(area.getHeight())
+                              * static_cast<float>(juce::jlimit(0, 127, event->getControllerValue()))
+                              / 127.0f;
+
+        if (first) {
+            path.startNewSubPath(x, y);
+            first = false;
+        } else {
+            path.lineTo(x, y);
+        }
+
+        g.setColour(NormaLookAndFeel::colour(theme.accent_text));
+        g.fillEllipse(x - 2.0f, y - 2.0f, 4.0f, 4.0f);
+    }
+
+    g.setColour(NormaLookAndFeel::colour(theme.accent_fill));
+    g.strokePath(path, juce::PathStrokeType(static_cast<float>(norma::core::border::width * 2)));
+
+    g.setColour(NormaLookAndFeel::colour(theme.line_divider));
+    g.fillRect(area.getX(), area.getY(), area.getWidth(),
+               px(norma::core::border::width));
 }
 
 void PianoRollComponent::paintAutomationLane(juce::Graphics& g, juce::Rectangle<int> area)
 {
-    juce::ignoreUnused(g, area);
+    const auto& theme = laf.theme();
+    g.setColour(NormaLookAndFeel::colour(theme.surface_sunken));
+    g.fillRect(area);
+
+    const auto parameter = activeAutomationParameterFor(targetTrack.get());
+
+    if (parameter == nullptr || edit == nullptr)
+        return;
+
+    const auto& curve = parameter->getCurve();
+    const int points = curve.getNumPoints();
+
+    if (points <= 0)
+        return;
+
+    const double clipOffset = targetClip.get() != nullptr
+                                  ? targetClip.get()->getStartBeat().inBeats()
+                                  : 0.0;
+
+    juce::Path path;
+
+    for (int i = 0; i < points; ++i) {
+        const double beat = te::toBeats(curve.getPointPosition(i), edit->tempoSequence).inBeats()
+                            - clipOffset;
+        const float x = beatToX(beat);
+        const float normalized = AutomationController::toNormalizedValue(*parameter,
+                                                                         curve.getPointValue(i));
+        const float y = static_cast<float>(area.getBottom())
+                        - static_cast<float>(area.getHeight())
+                              * juce::jlimit(0.0f, 1.0f, normalized);
+
+        if (i == 0)
+            path.startNewSubPath(x, y);
+        else
+            path.lineTo(x, y);
+
+        g.setColour(NormaLookAndFeel::colour(theme.accent_text));
+        g.fillEllipse(x - 2.0f, y - 2.0f, 4.0f, 4.0f);
+    }
+
+    g.setColour(NormaLookAndFeel::colour(theme.accent_fill));
+    g.strokePath(path, juce::PathStrokeType(static_cast<float>(norma::core::border::width * 2)));
+
+    g.setColour(NormaLookAndFeel::colour(theme.line_divider));
+    g.fillRect(area.getX(), area.getY(), area.getWidth(),
+               px(norma::core::border::width));
 }
 
 } // namespace kantus
