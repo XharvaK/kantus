@@ -92,12 +92,16 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                   "comment.resolve", "comment.reopen", "comment.delete" }));
 
         list.push_back(makeTool("kantus.player", "Players",
-                                "Insert Drummer, Bass and Keys regions, jam a band, change parameters, follow and chords, regenerate or convert to MIDI.",
+                                "Insert Drummer, Bass and Keys regions, jam a band, change parameters, follow and chords, regenerate or convert to MIDI, manage takes and presets, inspect the band context and explain a region.",
                                 { "player.insert", "player.insertDrummer", "player.insertBass",
                                   "player.insertKeys", "player.insertSynth", "player.insertPerMarker", "player.setParam",
                                   "player.setParams", "player.setFollow", "player.setRegionChords",
                                   "player.regenerate", "player.convertToMidi", "player.inspectRegion",
-                                  "player.listStyles", "player.jam", "player.upgradeAll" }));
+                                  "player.listStyles", "player.jam", "player.upgradeAll",
+                                  "player.newTake", "player.takes.list", "player.takes.pin",
+                                  "player.setPattern",
+                                  "player.preset.save", "player.preset.list", "player.preset.apply",
+                                  "band.inspect", "player.explain" }));
 
         list.push_back(makeTool("kantus.tempo", "Tempo and Chords",
                                 "Edit tempo and time signature points, the chord track, and detect chords from MIDI or audio.",

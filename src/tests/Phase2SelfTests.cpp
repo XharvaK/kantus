@@ -985,8 +985,13 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
 
         const auto notesBeforeConvert = listedNotes(service, drummerClipId);
 
+        auto unconfirmedArgs = makeObject();
+        setProp(unconfirmedArgs, "clipId", drummerClipId);
+        const auto refused = service.execute("player.convertToMidi", unconfirmedArgs);
+
         auto convertArgs = makeObject();
         setProp(convertArgs, "clipId", drummerClipId);
+        setProp(convertArgs, "confirm", true);
         const auto converted = service.execute("player.convertToMidi", convertArgs);
 
         auto chordRemove = makeObject();
@@ -1007,6 +1012,8 @@ void runPhase2SelfTests(AudioSession& session, const CheckFn& check)
                               && converted.status == "applied_verified";
 
         check("Phase2_2B_ChordAndPlayerDomains", chordOk && playerOk);
+        check("4M-01 an unconfirmed player.convertToMidi is refused",
+              refused.status == "needs_confirmation");
     }
 
     // 2B. Mixer mute, solo, arm, monitor and send controls.
