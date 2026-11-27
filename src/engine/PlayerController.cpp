@@ -49,7 +49,7 @@ const juce::StringArray kKeptOnStyleChange { "bars", "seed", "followChords", "fo
 const juce::StringArray kDrummerStyles { "rock", "pop", "funk", "jazz", "ballad", "punk", "electronic",
                                          "soul", "hiphop", "latin", "reggae", "afrobeat", "disco",
                                          "country", "gospel", "blues", "shuffle", "halftimerock",
-                                         "motown", "neosoul", "bossa", "samba",
+                                         "motown", "neosoul", "bossa", "samba", "turkishpop",
                                          // A3-05: the electronic kit mapping styles. A3-07 gives them
                                          // their own rules profiles.
                                          "house", "techno", "trap", "boombap", "ukgarage",
@@ -515,10 +515,9 @@ double measuredSwingOfEvents (const std::vector<PlayerEvent>& events)
 
         const double frac = event.startBeats - std::floor (event.startBeats + 1.0e-9);
 
-        // 2H-A04: the off eighth band, from just after the eighth to the triplet sixteenth.
-        // A straight take (0.5) measures 0.5, a swung take about 0.667, and the old
-        // [0.45, 0.72) window mixed the beat's own notes into the mean.
-        if (frac > 0.52 && frac < 0.90) {
+        // 2H-A04 / PL-C2: off-eighth band (0.52, 0.72) keeps swung jazz eighths from being
+        // diluted by straight 0.50 eighths while excluding straight 16th 0.75 subdivisions.
+        if (frac > 0.52 && frac < 0.72) {
             sum += frac;
             ++count;
         }
@@ -610,15 +609,20 @@ Generated generateEvents(const juce::String& type, const juce::var& recipe, cons
         if (out.choice.getDynamicObject() == nullptr)
             out.choice = makeObject();
 
-        const bool dedicated = DrummerGenerator::hasDedicatedProfile(request.style);
+        const bool dedicated = DrummerGenerator::hasDedicatedProfile(request.style) || context.isOddMeter();
         setKey(out.choice, "served", false);
-        setKey(out.choice, "rulesProfile", dedicated ? request.style.trim().toLowerCase() : juce::String("rock"));
+        setKey(out.choice, "rulesProfile", dedicated ? (DrummerGenerator::hasDedicatedProfile(request.style)
+                                                            ? request.style.trim().toLowerCase()
+                                                            : juce::String("oddMeter"))
+                                                     : juce::String("rock"));
 
         auto reason = getKey(out.choice, "reason").toString();
         if (reason.isEmpty())
             reason = layeredRules ? "the percussion or brush layer only plays on the rules profile"
                                   : "the corpus cannot serve " + request.style;
-        reason += dedicated ? "; the rules profile for " + request.style + " plays it"
+        reason += dedicated ? (context.isOddMeter() && ! DrummerGenerator::hasDedicatedProfile(request.style)
+                                   ? juce::String("; the odd-meter rules layer plays it")
+                                   : "; the rules profile for " + request.style + " plays it")
                             : "; the rock rules profile plays it";
         setKey(out.choice, "reason", reason);
     }
@@ -857,6 +861,22 @@ WriteStats writeEvents(te::MidiClip& clip, const juce::String& type,
             stats.batched = clip.getSequence().getNumNotes() == pendingNotes
                             && clip.getSequence().getNumControllerEvents() == pendingControllers;
             jassert (stats.batched);
+
+            if (stats.batched) {
+                // PL-C1: MidiClip only clears cachedLoopedSequence and TreeWatcher only calls
+                // restart() when a child inside IDs::SEQUENCE changes, not on a bare SEQUENCE swap.
+                // Re-insert child 0 (or pulse a CONTROL child) with nullptr so undo stays untouched.
+                auto seqState = clip.getSequence().state;
+                if (seqState.getNumChildren() > 0) {
+                    auto firstChild = seqState.getChild (0);
+                    seqState.removeChild (0, nullptr);
+                    seqState.addChild (firstChild, 0, nullptr);
+                } else {
+                    juce::ValueTree ping (te::IDs::CONTROL);
+                    seqState.addChild (ping, -1, nullptr);
+                    seqState.removeChild (ping, nullptr);
+                }
+            }
         }
     }
 
@@ -924,10 +944,39 @@ juce::var recipeWithParams(const juce::String& type, const juce::var& current,
             setKey(next, "swing", PlayerController::defaultSwingFor(type, newStyle, bpmAt(edit, start)));
     }
 
-    if (auto* given = params.getDynamicObject())
+    if (auto* given = params.getDynamicObject()) {
         for (const auto& p : given->getProperties())
             if (! kControlKeys.contains(p.name.toString()) && p.name.toString() != "actor")
                 setKey(next, p.name.toString(), p.value);
+
+        auto mirrorLfoAndPump = [&](const char* dotted, const char* camel) {
+            if (hasKey(params, dotted) && ! hasKey(params, camel))
+                setKey(next, camel, getKey(params, dotted));
+            else if (hasKey(params, camel) && ! hasKey(params, dotted))
+                setKey(next, dotted, getKey(params, camel));
+        };
+        mirrorLfoAndPump("lfo.shape", "lfoShape");
+        mirrorLfoAndPump("lfo.sync", "lfoSync");
+        mirrorLfoAndPump("lfo.rate", "lfoRate");
+        mirrorLfoAndPump("lfo.cc", "lfoController");
+        mirrorLfoAndPump("pump.amount", "pumpAmount");
+        mirrorLfoAndPump("pump.shape", "pumpShape");
+
+        if (hasKey(params, "lfo.depth") && ! hasKey(params, "lfoDepth")) {
+            const double depth01 = juce::jlimit(0.0, 1.0, number(getKey(params, "lfo.depth"), 0.0));
+            setKey(next, "lfoDepth", static_cast<int>(std::lround(depth01 * 63.0)));
+            if (! hasKey(params, "lfoEnabled"))
+                setKey(next, "lfoEnabled", depth01 > 0.0);
+        } else if (hasKey(params, "lfoDepth") && ! hasKey(params, "lfo.depth")) {
+            const double depth01 = juce::jlimit(0.0, 1.0, number(getKey(params, "lfoDepth"), 0.0) / 63.0);
+            setKey(next, "lfo.depth", depth01);
+            if (! hasKey(params, "lfoEnabled"))
+                setKey(next, "lfoEnabled", depth01 > 0.0);
+        } else if (hasKey(params, "lfoEnabled") && ! static_cast<bool>(getKey(params, "lfoEnabled", true))
+                   && ! hasKey(params, "lfo.depth")) {
+            setKey(next, "lfo.depth", 0.0);
+        }
+    }
 
     return normaliseRecipe(type, next);
 }
@@ -1023,11 +1072,14 @@ void applyPatternToEvents(const juce::String& type, const juce::var& recipe,
     const auto seed = static_cast<std::uint32_t>(number(getKey(recipe, "seed"), 1.0));
     const auto gm = DrumMap::generalMidi();
 
-    auto symbolAt = [&patterns](int group, int cell) -> char {
+    auto symbolAt = [&patterns](int group, int bar, int cell) -> char {
         const auto& text = patterns[static_cast<std::size_t>(group)];
         if (text.isEmpty())
             return '\0'; // no pattern for this group: leave it alone
-        return text[cell % text.length()];
+        const int len = text.length();
+        const int patBars = juce::jmax(1, (len + kPatternCellCount - 1) / kPatternCellCount);
+        const int idx = ((bar % patBars) * kPatternCellCount + cell) % len;
+        return text[idx];
     };
 
     auto drawPasses = [seed, probableChance](int group, int bar, int cell) {
@@ -1057,7 +1109,7 @@ void applyPatternToEvents(const juce::String& type, const juce::var& recipe,
         const double inBar = event.startBeats - static_cast<double>(bar) * barLength;
         const int cell = juce::jlimit(0, kPatternCellCount - 1,
                                       static_cast<int>(std::llround(inBar * kPatternCellCount / barLength)));
-        const char symbol = symbolAt(group, cell);
+        const char symbol = symbolAt(group, bar, cell);
 
         if (symbol == '\0')
             continue;
@@ -1087,7 +1139,7 @@ void applyPatternToEvents(const juce::String& type, const juce::var& recipe,
                 continue;
 
             for (int cell = 0; cell < kPatternCellCount; ++cell) {
-                if (symbolAt(group, cell) != '2')
+                if (symbolAt(group, bar, cell) != '2')
                     continue;
                 if (present.count({ bar, group, cell }) > 0)
                     continue;
@@ -1132,8 +1184,9 @@ std::vector<int> fillBarsOfEvents(const std::vector<PlayerEvent>& events, double
     return std::vector<int>(bars.begin(), bars.end());
 }
 
-/** U-06: replaces the events inside the previous fill bars with a candidate rendered from the
-    fill seed. Everything outside those bars is left exactly as the base candidate rendered it. */
+/** U-06 / PL-H3: replaces the fill portion of previous fill bars with a candidate rendered
+    from the fill seed, preserving pre-fill groove beats and keeping base fills if the candidate
+    did not emit a fill in that bar. Everything outside fill bars is untouched. */
 std::vector<PlayerEvent> spliceFillEvents(const std::vector<PlayerEvent>& base,
                                           const std::vector<PlayerEvent>& candidate,
                                           const std::vector<int>& fillBars, double beatsPerBar)
@@ -1142,20 +1195,42 @@ std::vector<PlayerEvent> spliceFillEvents(const std::vector<PlayerEvent>& base,
     auto barOf = [barLength](const PlayerEvent& event) {
         return static_cast<int>(std::floor(juce::jmax(0.0, event.startBeats) / barLength + 1.0e-9));
     };
-    auto inFill = [&fillBars, &barOf](const PlayerEvent& event) {
-        return std::binary_search(fillBars.begin(), fillBars.end(), barOf(event));
-    };
+
+    std::map<int, double> barCutBeat;
+    for (int bar : fillBars) {
+        bool candidateHasFill = false;
+        double earliestFill = static_cast<double>(bar + 1) * barLength;
+
+        for (const auto& e : candidate) {
+            if (e.kind == PlayerEvent::Kind::note && barOf(e) == bar && e.articulation.startsWith("fill")) {
+                candidateHasFill = true;
+                earliestFill = juce::jmin(earliestFill, e.startBeats);
+            }
+        }
+        if (! candidateHasFill)
+            continue;
+
+        for (const auto& e : base) {
+            if (e.kind == PlayerEvent::Kind::note && barOf(e) == bar && e.articulation.startsWith("fill"))
+                earliestFill = juce::jmin(earliestFill, e.startBeats);
+        }
+        barCutBeat[bar] = juce::jmax(static_cast<double>(bar) * barLength, earliestFill - 1.0e-4);
+    }
 
     std::vector<PlayerEvent> result;
     result.reserve(base.size());
 
-    for (const auto& event : base)
-        if (! inFill(event))
+    for (const auto& event : base) {
+        const auto it = barCutBeat.find(barOf(event));
+        if (it == barCutBeat.end() || event.startBeats < it->second)
             result.push_back(event);
+    }
 
-    for (const auto& event : candidate)
-        if (inFill(event))
+    for (const auto& event : candidate) {
+        const auto it = barCutBeat.find(barOf(event));
+        if (it != barCutBeat.end() && event.startBeats >= it->second)
             result.push_back(event);
+    }
 
     std::stable_sort(result.begin(), result.end(), [](const PlayerEvent& a, const PlayerEvent& b) {
         if (std::abs(a.startBeats - b.startBeats) > 1.0e-9)
@@ -1215,10 +1290,12 @@ void applyKitModeRules(const juce::String& type, const juce::var& recipe,
                 continue;
         }
 
-        if (snareMode != "auto" && (piece == DrumPiece::snare || piece == DrumPiece::snareGhost)) {
-            if (snareMode == "sideStick")
+        if (snareMode != "auto") {
+            if (snareMode == "center" && (piece == DrumPiece::snareRim || piece == DrumPiece::sideStick))
+                event.pitch = gm.noteFor(DrumPiece::snare, 38);
+            else if (snareMode == "sideStick" && (piece == DrumPiece::snare || piece == DrumPiece::snareRim))
                 event.pitch = sideStickPitch;
-            else if (snareMode == "rimshot")
+            else if (snareMode == "rimshot" && (piece == DrumPiece::snare || piece == DrumPiece::sideStick))
                 event.pitch = rimshotPitch;
         }
 
@@ -1539,7 +1616,7 @@ juce::var PlayerController::describeParams(const juce::String& rawType)
             setKey(entry, "values", juce::StringArray { "auto", "kickOnly", "snareSpace", "off" });
         else if (key == "lhStyle")
             setKey(entry, "values", juce::StringArray { "auto", "followRightHand", "sustainOnly",
-                                                        "rootFifthOctave", "broken" });
+                                                        "rootFifthOctave", "broken", "stride" });
         else if (key == "rhMode")
             setKey(entry, "values", juce::StringArray { "commonTone", "fixedInversion" });
         else if (key == "lfo.sync")
@@ -1642,6 +1719,18 @@ juce::String PlayerController::validateParamValues(const juce::String& type, con
     if (const auto problem = rangeError("pump.shape", 0.25, 8.0); problem.isNotEmpty()) return problem;
     if (const auto problem = rangeError("lfo.depth", 0.0, 1.0); problem.isNotEmpty()) return problem;
     if (const auto problem = rangeError("lfo.rate", 0.0, 20.0); problem.isNotEmpty()) return problem;
+    if (const auto problem = rangeError("pumpAmount", 0.0, 1.0); problem.isNotEmpty()) return problem;
+    if (const auto problem = rangeError("pumpShape", 0.25, 8.0); problem.isNotEmpty()) return problem;
+    if (const auto problem = integerError("lfoDepth", 0, 127); problem.isNotEmpty()) return problem;
+    if (const auto problem = rangeError("lfoRate", 0.0, 64.0); problem.isNotEmpty()) return problem;
+    if (const auto problem = integerError("lfoController", 0, 127); problem.isNotEmpty()) return problem;
+    if (const auto problem = integerError("lfoCentre", 0, 127); problem.isNotEmpty()) return problem;
+    if (const auto problem = enumError("lfoShape", { "auto", "sine", "triangle", "saw", "square", "random" });
+        problem.isNotEmpty())
+        return problem;
+    if (const auto problem = enumError("lfoSync", { "auto", "region", "chord", "beats", "free", "random" });
+        problem.isNotEmpty())
+        return problem;
     if (const auto problem = rangeError("kickComplexity", -1.0, 1.0); problem.isNotEmpty()) return problem;
     if (const auto problem = rangeError("snareComplexity", -1.0, 1.0); problem.isNotEmpty()) return problem;
     if (const auto problem = rangeError("hatComplexity", -1.0, 1.0); problem.isNotEmpty()) return problem;
@@ -1685,7 +1774,7 @@ juce::String PlayerController::validateParamValues(const juce::String& type, con
         problem.isNotEmpty())
         return problem;
     if (const auto problem = enumError("lhStyle", { "auto", "followRightHand", "sustainOnly",
-                                                    "rootFifthOctave", "broken" });
+                                                    "rootFifthOctave", "broken", "stride" });
         problem.isNotEmpty())
         return problem;
     if (const auto problem = enumError("rhMode", { "commonTone", "fixedInversion" });
@@ -1968,7 +2057,6 @@ bool PlayerController::regenerate(te::MidiClip& clip, const juce::String& label,
                                   beatsPerBarAt(edit, start));
                 generated.events = spliceFillEvents(generated.events, candidateModed, fillBars,
                                                     beatsPerBarAt(edit, start));
-                generated.source = generated.source + "+fill";
             }
         }
     }
@@ -2259,7 +2347,7 @@ int PlayerController::insertRegionsPerMarker(te::Edit& edit, te::AudioTrack& sel
 }
 
 bool PlayerController::setParams(te::MidiClip& clip, const juce::var& params, juce::String* error,
-                                 const juce::String& label)
+                                 const juce::String& label, bool beginTransaction)
 {
     auto fail = [error](const juce::String& message) {
         if (error != nullptr)
@@ -2281,7 +2369,8 @@ bool PlayerController::setParams(te::MidiClip& clip, const juce::var& params, ju
     const double start = clipStartBeat(clip);
     auto next = recipeWithParams(type, current, params, clip.edit, start);
 
-    undo::beginTransaction(clip.edit, label.isNotEmpty() ? label : "Adjust " + displayName(type));
+    if (beginTransaction)
+        undo::beginTransaction(clip.edit, label.isNotEmpty() ? label : "Adjust " + displayName(type));
     writeRecipe(node, next, &clip.edit.getUndoManager());
     regenerate(clip, {}, false);
     regenerateFollowers(clip.edit, *clip.getTrack(), start, clipEndBeat(clip));
@@ -2360,13 +2449,15 @@ juce::var PlayerController::getRegionChords(const te::MidiClip& clip)
     return result;
 }
 
-bool PlayerController::convertToMidi(te::MidiClip& clip)
+bool PlayerController::convertToMidi(te::MidiClip& clip, const juce::String& label)
 {
     auto node = findPlayerNode(clip);
     if (!node.isValid())
         return false;
 
-    undo::beginTransaction(clip.edit, "Convert " + displayName(playerType(clip)) + " to MIDI");
+    const auto txLabel = label.isNotEmpty() ? label
+                                            : ("Convert " + displayName(playerType(clip)) + " to MIDI");
+    undo::beginTransaction(clip.edit, txLabel);
     clip.state.removeChild(node, &clip.edit.getUndoManager());
     return true;
 }
@@ -2584,7 +2675,7 @@ juce::var PlayerController::inspect(const te::MidiClip& clip)
     // A-02 (R20 W0 row 4): measured digests for the follow quality, the why line and the tests.
     {
         const int bars = juce::jmax(1, static_cast<int>(std::round(number(getKey(recipe, "bars"), 4.0))));
-        const double beatsPerBar = juce::jmax(1.0, static_cast<double>(context.pocket.beatsPerBar));
+        const double beatsPerBar = juce::jmax(1.0, context.beatsPerBar());
         const double bpm = juce::jmax(20.0, context.pocket.bpm);
         const DrumMap map = type == "drummer" ? drumMapFor(clip) : DrumMap::generalMidi();
 
@@ -2691,7 +2782,7 @@ juce::var PlayerController::inspect(const te::MidiClip& clip)
             else if (lastSource == "rules" && ! corpusStyle)
                 warnings.add("style " + style + " is programmed, the rules player owns it");
 
-            if (! DrummerGenerator::hasDedicatedProfile(style))
+            if (! DrummerGenerator::hasDedicatedProfile(style) && ! context.isOddMeter())
                 warnings.add("style " + style + " falls back to the rock rules profile");
 
             if (hasKey(recipe, "engine") && getKey(recipe, "engine").toString() == "rules" && corpusStyle)
@@ -3198,8 +3289,33 @@ juce::var PlayerController::previewParams(const te::MidiClip& clip, const juce::
     const auto node = findPlayerNode(clip);
     const auto recipe = recipeWithParams(type, nodeToVar(node), params, clip.edit, clipStartBeat(clip));
     const int bars = juce::jlimit(1, 64, static_cast<int>(std::lround(number(getKey(recipe, "bars"), 4.0))));
-    const auto context = contextFor(clip);
+
+    BandContextBuilder::Options ctxOpts;
+    ctxOpts.playerType = type;
+    ctxOpts.followChords = static_cast<bool>(getKey(recipe, "followChords", true));
+    ctxOpts.chordSource = getKey(recipe, "chordSource", "global").toString();
+    ctxOpts.regionChords = node.getChildWithName(BandContextBuilder::regionChordsNode());
+    const auto followIdStr = getKey(recipe, "followTrackId").toString();
+    if (followIdStr == "auto") {
+        ctxOpts.followTrackId = (type == "drummer")
+                                    ? te::EditItemID()
+                                    : BandContextBuilder::firstDrummerTrack(clip.edit, clip.getTrack());
+    } else if (followIdStr.isNotEmpty()) {
+        const auto parsed = te::EditItemID::fromString(followIdStr);
+        auto* ft = te::findTrackForID(clip.edit, parsed);
+        if (ft != nullptr && ft != clip.getTrack())
+            ctxOpts.followTrackId = parsed;
+    }
+    ctxOpts.swing = number(getKey(recipe, "swing"), 0.0);
+    ctxOpts.swingSixteenths = static_cast<bool>(getKey(recipe, "swingSixteenths", false));
+    ctxOpts.swingLock = static_cast<bool>(getKey(recipe, "swingLock", false));
+    ctxOpts.feel = number(getKey(recipe, "feel"), 0.0);
+    ctxOpts.humanize = number(getKey(recipe, "humanize"), 0.5);
+    ctxOpts.self = &clip;
+
     const double beatsPerBar = beatsPerBarAt(clip.edit, clipStartBeat(clip));
+    const auto context = BandContextBuilder::build(clip.edit, clipStartBeat(clip),
+                                                   static_cast<double>(bars) * beatsPerBar, ctxOpts);
 
     auto generated = generateEvents(type, recipe, context, bars);
 
@@ -3307,8 +3423,8 @@ bool PlayerController::setPattern(te::MidiClip& clip, const juce::var& patterns,
         if (! value.isString())
             return fail(key + " must be a pattern string");
         if (! text.isEmpty()
-            && (text.length() != kPatternCellCount || ! text.containsOnly(".12")))
-            return fail(key + " must be 16 characters of . 1 and 2");
+            && (text.length() > 64 || ! text.containsOnly(".12")))
+            return fail(key + " must use only . 1 and 2, up to 64 steps");
 
         setKey(params, kPatternRecipeKeys[group], text);
     }
@@ -3399,6 +3515,10 @@ bool PlayerController::newTake(te::MidiClip& clip, juce::String* error, const ju
     const auto recipe = getRecipe(clip);
     auto seeds = seedsFromText(getKey(recipe, "takeSeeds"));
     const auto pins = seedsFromText(getKey(recipe, "takePins"));
+    const int currentSeed = juce::jmax(1, static_cast<int>(number(getKey(recipe, "seed"), 1.0)));
+
+    if (seeds.empty())
+        seeds.push_back(currentSeed);
 
     if (seeds.size() >= 8) {
         auto victim = seeds.end();
@@ -3730,7 +3850,7 @@ juce::Array<juce::var> userPresetArray(const juce::String& type)
     return result;
 }
 
-void storeUserPresetArray(const juce::String& type, const juce::Array<juce::var>& typePresets)
+bool storeUserPresetArray(const juce::String& type, const juce::Array<juce::var>& typePresets)
 {
     auto root = loadPresetsFile();
     juce::Array<juce::var> all;
@@ -3744,7 +3864,7 @@ void storeUserPresetArray(const juce::String& type, const juce::Array<juce::var>
         all.add(preset);
 
     setKey(root, "presets", juce::var(all));
-    storePresetsFile(root);
+    return storePresetsFile(root);
 }
 
 } // namespace
@@ -3810,11 +3930,17 @@ bool PlayerController::saveUserPreset(const te::MidiClip& clip, const juce::Stri
     const auto recipe = getRecipe(clip);
     const auto allowed = allowedKeys(type);
 
+    auto isPortablePresetKey = [](const juce::String& key) {
+        return key != "followTrackId" && key != "bars" && key != "seed"
+            && key != "takeSeeds" && key != "takePins" && key != "takeActive"
+            && key != "fillSeed";
+    };
+
     auto params = makeObject();
     if (auto* object = recipe.getDynamicObject())
         for (const auto& p : object->getProperties()) {
             const auto key = p.name.toString();
-            if (allowed.contains(key))
+            if (allowed.contains(key) && isPortablePresetKey(key))
                 setKey(params, key, p.value);
         }
 
@@ -3839,7 +3965,9 @@ bool PlayerController::saveUserPreset(const te::MidiClip& clip, const juce::Stri
     if (! replaced)
         presets.add(entry);
 
-    storeUserPresetArray(type, presets);
+    if (! storeUserPresetArray(type, presets))
+        return fail("could not save preset file");
+
     return true;
 }
 

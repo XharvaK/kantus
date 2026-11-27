@@ -556,7 +556,7 @@ BandContext BandContextBuilder::build (const te::Edit& edit, double regionStartB
     std::vector<FillSpan> drummerFills;
 
     if (options.followTrackId.isValid())
-        drummerFills = drummerFillSpans (edit, options.followTrackId, start, end);
+        drummerFills = drummerFillSpans (edit, options.followTrackId, start, juce::jmax (0.0, end - start));
 
     populateDecisions (context, context.pocket.bandSeed, drummerFills);
 

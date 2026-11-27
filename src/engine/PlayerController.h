@@ -198,7 +198,7 @@ public:
         A style change resets the style dependent keys to the new style's defaults unless the
         params carry keepSettingsOnStyleChange true. Unknown keys fail before anything changes. */
     static bool setParams(te::MidiClip& clip, const juce::var& params, juce::String* error = nullptr,
-                          const juce::String& label = {});
+                          const juce::String& label = {}, bool beginTransaction = true);
 
     static bool regenerate(te::MidiClip& clip,
                            const juce::String& label = "Regenerate Session Player",
@@ -222,7 +222,7 @@ public:
     static juce::var getRegionChords(const te::MidiClip& clip);
 
     /** Removes the PLAYER block and keeps every baked note. */
-    static bool convertToMidi(te::MidiClip& clip);
+    static bool convertToMidi(te::MidiClip& clip, const juce::String& label = {});
 
     /** The band context the region was (or would be) generated against. */
     static BandContext contextFor(const te::MidiClip& clip);

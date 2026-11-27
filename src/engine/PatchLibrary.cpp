@@ -1056,6 +1056,17 @@ bool PatchLibrary::parsePatch (const juce::String& jsonText,
         return false;
 
     info.smartControls = object->getProperty ("smartControls");
+    info.drumMap = object->getProperty ("drumMap").toString().trim();
+
+    if (auto* padObj = object->getProperty ("padMap").getDynamicObject())
+    {
+        for (const auto& entry : padObj->getProperties())
+        {
+            const auto& v = entry.value;
+            if (v.isInt() || v.isInt64() || v.isDouble())
+                info.padMap[entry.name.toString().trim()] = static_cast<int> (v);
+        }
+    }
 
     out = std::move (info);
     return true;

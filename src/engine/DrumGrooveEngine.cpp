@@ -717,6 +717,21 @@ public:
     std::vector<int> usedPhrases;
     std::vector<int> fillsUsed;
 
+    bool barLaysOut (int bar) const noexcept
+    {
+        return bar >= 0 && static_cast<size_t> (bar) < context.decisions.layOut.size()
+            && context.decisions.layOut[static_cast<size_t> (bar)];
+    }
+
+    bool fillOwnedByOther (int bar) const noexcept
+    {
+        if (bar < 0 || static_cast<size_t> (bar) >= context.decisions.fillOwner.size())
+            return false;
+
+        const auto owner = context.decisions.fillOwner[static_cast<size_t> (bar)];
+        return owner != FillOwner::none && owner != FillOwner::drums;
+    }
+
     void prepareBars()
     {
         const auto n = static_cast<size_t> (bars);
@@ -745,7 +760,7 @@ public:
             ixBar[b] = ix;
             liftBar[b] = (ix > 0.75 && (role == SectionRole::chorus || role == SectionRole::solo)) || ix > 0.85;
             softBar[b] = ix < 0.25;
-            simplifyBar[b] = (busyRank - cx) > 0.25 && cx <= kRichComplexity;
+            simplifyBar[b] = ((busyRank - cx) > 0.25 && cx <= kRichComplexity) || fillOwnedByOther (bar);
             thinBar[b] = cx < kSparseComplexity;
         }
     }
@@ -884,7 +899,7 @@ public:
                 const double grid = chunkStart + static_cast<double> (point.tick) / kTicksPerBeat * timeScale;
                 const int bar = static_cast<int> (std::floor (grid / kBarBeats + 1.0e-9));
 
-                if (bar < 0 || bar >= bars)
+                if (bar < 0 || bar >= bars || barLaysOut (bar))
                     continue;
 
                 const double inBar = grid - bar * kBarBeats;
@@ -1456,6 +1471,9 @@ public:
 
         for (int bar = 0; bar < bars; ++bar)
         {
+            if (barLaysOut (bar) || fillOwnedByOther (bar))
+                continue;
+
             const double barStart = static_cast<double> (bar) * kBarBeats;
             int sectionStart = 0;
 
@@ -1524,11 +1542,58 @@ public:
         }
     }
 
+    void applyPushes()
+    {
+        const auto& pushes = context.decisions.pushIntoSection;
+
+        for (size_t i = 0; i < context.sections.size() && i < pushes.size(); ++i)
+        {
+            if (! pushes[i])
+                continue;
+
+            const double anticipation = context.sections[i].startBeat
+                                        - (context.isOddMeter() ? context.pulseBeats() : 0.5);
+
+            if (anticipation < 0.0 || anticipation >= context.regionLengthBeats - 1.0e-6)
+                continue;
+
+            const int bar = juce::jlimit (0, bars - 1, static_cast<int> (std::floor (anticipation / kBarBeats + 1.0e-9)));
+
+            if (barLaysOut (bar))
+                continue;
+
+            const int vel = 100 + static_cast<int> (std::lround (15.0 * ixAt (bar)));
+            bool hasKick = false;
+            bool hasCrash = false;
+
+            for (const auto& existing : hits)
+            {
+                if (existing.dead || std::abs (existing.beat - anticipation) > 0.02)
+                    continue;
+
+                hasKick = hasKick || existing.piece == GroovePiece::kick;
+                hasCrash = hasCrash || isCrashPiece (existing.piece);
+            }
+
+            if (! hasKick)
+                addFixed (GroovePiece::kick, bar, anticipation, vel, 0, false);
+
+            if (! hasCrash)
+            {
+                removeHatsAndRides (bar, anticipation);
+                addFixed (GroovePiece::crash, bar, anticipation, vel, 0, false);
+            }
+        }
+    }
+
     /** Crash on a fill landing or a section start, kick too when the previous region ended with a fill. */
     void applyCrashes()
     {
         for (int bar = 0; bar < bars; ++bar)
         {
+            if (barLaysOut (bar))
+                continue;
+
             const auto b = static_cast<size_t> (bar);
             const double start = bar * kBarBeats;
             const double ix = ixBar[b];
@@ -1632,7 +1697,7 @@ public:
     bool pieceAllowed (GroovePiece piece) const
     {
         static const DrumMap generalMap = DrumMap::generalMidi();
-        const int bit = static_cast<int> (generalMap.pieceFor (pitchForPiece (piece)));
+        const int bit = static_cast<int> (generalMap.pieceFor (pitchOf (piece)));
         return bit >= 32 || ((request.pieceMask >> bit) & 1u) != 0u;
     }
 
@@ -2358,6 +2423,7 @@ std::vector<DrumNote> DrumGrooveEngine::generate (const DrummerRequest& request,
     renderer.renderGrooves (run);
     renderer.conformKicks();
     renderer.applyFills();
+    renderer.applyPushes();
     renderer.applyCrashes();
     renderer.cutAtRegionEnd();
     renderer.limitHands();

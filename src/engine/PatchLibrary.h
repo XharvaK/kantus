@@ -65,6 +65,9 @@ struct PatchInfo {
     juce::String preferredKind, preferredRelPath;
     juce::String preferredNoneReason;
     juce::String fallbackKind, fallbackSynthPreset;
+    /** Optional drum/pad kit map metadata parsed from electronic/brush drum kits. */
+    juce::String drumMap;
+    std::map<juce::String, int> padMap;
     /** A saved instrument device (built-in or hosted). Empty xmlType means the patch has
         no instrument section, as every factory audio/bus patch does. */
     PatchFx instrumentFx;

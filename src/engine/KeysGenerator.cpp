@@ -573,16 +573,32 @@ KeysRequest KeysGenerator::requestFromVar (const juce::var& value)
     r.lhStyle = readString (value, "lhStyle", d.lhStyle);
     r.rhMode = readString (value, "rhMode", d.rhMode);
 
-    // C3-02: read the LFO overrides when a caller supplies them; requestToVar leaves them out
-    // because the shared recipe schema is owned by PlayerController::describeParams.
+    // C3-02 / PL-H2: read both camelCase and dotted LFO keys from PlayerController recipes.
     r.synthLfo = readBool (value, "lfoEnabled", d.synthLfo);
-    r.lfoShape = readString (value, "lfoShape", d.lfoShape);
-    r.lfoSync = readString (value, "lfoSync", d.lfoSync);
-    r.lfoRate = readDouble (value, "lfoRate", d.lfoRate);
+    r.lfoShape = readString (value, "lfoShape", readString (value, "lfo.shape", d.lfoShape));
+    r.lfoSync = readString (value, "lfoSync", readString (value, "lfo.sync", d.lfoSync));
+    r.lfoRate = readDouble (value, "lfoRate", readDouble (value, "lfo.rate", d.lfoRate));
     r.lfoDepth = readInt (value, "lfoDepth", d.lfoDepth);
-    r.lfoController = readInt (value, "lfoController", d.lfoController);
+    if (r.lfoDepth <= 0) {
+        const double dottedDepth = readDouble (value, "lfo.depth", 0.0);
+        if (dottedDepth > 0.0) {
+            r.lfoDepth = static_cast<int> (std::lround (juce::jlimit (0.0, 1.0, dottedDepth) * 63.0));
+            if (! value.getDynamicObject()->hasProperty (juce::Identifier ("lfoEnabled")))
+                r.synthLfo = true;
+        }
+    }
+    r.lfoController = readInt (value, "lfoController", readInt (value, "lfo.cc", d.lfoController));
     r.lfoVelocity = readDouble (value, "lfoVelocity", d.lfoVelocity);
     r.lfoLength = readDouble (value, "lfoLength", d.lfoLength);
+    if (const auto targets = readString (value, "lfo.targets", ""); targets.isNotEmpty()) {
+        const bool wantVel = (targets == "all" || targets.contains ("velocity"));
+        const bool wantLen = (targets == "all" || targets.contains ("length"));
+        const double depthScale = r.lfoDepth > 0 ? juce::jlimit (0.0, 1.0, static_cast<double> (r.lfoDepth) / 63.0) : 0.5;
+        if (wantVel && r.lfoVelocity <= 0.0)
+            r.lfoVelocity = 24.0 * depthScale;
+        if (wantLen && r.lfoLength <= 0.0)
+            r.lfoLength = 0.25 * depthScale;
+    }
 
     return normalised (r);
 }
@@ -1636,17 +1652,46 @@ struct Engine
         return juce::jlimit (1, 127, static_cast<int> (std::round (value + noise)));
     }
 
+    int mapAccentForStep (std::uint32_t absBar, int step) const noexcept
+    {
+        const auto& map = context.decisions.accentMap;
+
+        if (map.empty() || step < 0)
+            return 0;
+
+        const int bar = static_cast<int> (absBar) - context.regionStartBar;
+        const int sixteenthsPerBar = juce::jmax (1, static_cast<int> (std::lround (context.beatsPerBar() * 4.0)));
+
+        if (bar < 0 || step >= sixteenthsPerBar)
+            return 0;
+
+        const int idx = bar * sixteenthsPerBar + step;
+
+        if (idx < 0 || static_cast<std::size_t> (idx) >= map.size())
+            return 0;
+
+        switch (map[static_cast<std::size_t> (idx)])
+        {
+            case 1: return 6;
+            case 2: return 4;
+            case 3: return 10;
+            default: return 0;
+        }
+    }
+
     int rightVelocity (double ix, int step, std::uint32_t absBar, int adjust, int extra, int voiceIndex) const
     {
         const double base = 58.0 + 40.0 * ix + adjust + extra
-                          + metricAccent (step) * (0.45 + 0.55 * request.dynamics);
+                          + metricAccent (step) * (0.45 + 0.55 * request.dynamics)
+                          + mapAccentForStep (absBar, step);
         return finishVelocity (base, step, absBar, voiceIndex);
     }
 
     int leftVelocity (double ix, int step, std::uint32_t absBar, int voiceIndex) const
     {
         const double base = 58.0 + 40.0 * ix - 6.0
-                          + metricAccent (step) * (0.45 + 0.55 * request.dynamics);
+                          + metricAccent (step) * (0.45 + 0.55 * request.dynamics)
+                          + mapAccentForStep (absBar, step);
         return finishVelocity (base, step, absBar, voiceIndex);
     }
 
@@ -2572,7 +2617,7 @@ void Engine::fillPushes (double bs, std::uint32_t absBar, double ix, int fillSta
         std::vector<Hit> hits;
 
         for (int i = 0; i < n; ++i)
-            hits.push_back ({ source[static_cast<std::size_t> (i)], i, i == n - 1 ? 7 : (i == 0 ? -1 : -3) });
+            hits.push_back ({ source[static_cast<std::size_t> (i)], i, i == 0 ? -1 : -3 });
 
         emitNotes (hits, beat, 0.15, "fill", s, absBar, ix, 4, false, false, nextIdx);
     }
@@ -2589,7 +2634,7 @@ void Engine::fillApproach (double bs, std::uint32_t absBar, double ix, int fillS
     std::vector<Hit> hits;
 
     for (int i = 0; i < n; ++i)
-        hits.push_back ({ current[static_cast<std::size_t> (i)], i, i == n - 1 ? 7 : (i == 0 ? -1 : -3) });
+        hits.push_back ({ current[static_cast<std::size_t> (i)], i, i == 0 ? -1 : -3 });
 
     emitNotes (hits, fillBeat, 0.45, "fill", fillStartStep, absBar, ix, 0, false, false, idx);
 
@@ -2602,7 +2647,7 @@ void Engine::fillApproach (double bs, std::uint32_t absBar, double ix, int fillS
         std::vector<Hit> approach;
 
         for (int i = 0; i < m; ++i)
-            approach.push_back ({ next[static_cast<std::size_t> (i)] + 1, i, i == m - 1 ? 7 : (i == 0 ? -1 : -3) });
+            approach.push_back ({ next[static_cast<std::size_t> (i)] + 1, i, i == 0 ? -1 : -3 });
 
         emitNotes (approach, bs + lastOff * 0.25, 0.45, "approach", lastOff, absBar, ix, 0, false, false,
                    idx < last ? idx + 1 : -1);
@@ -2684,7 +2729,7 @@ void Engine::pushSectionChords (int bar, double ix, std::size_t firstEvent)
         if (landing <= 1.0e-6 || landing >= context.regionLengthBeats - 1.0e-6)
             continue;
 
-        const double pushBeat = landing - 0.5;
+        const double pushBeat = landing - (context.isOddMeter() ? context.pulseBeats() : 0.5);
 
         if (pushBeat < bs - 1.0e-6 || pushBeat >= be - 1.0e-6)
             continue;
@@ -2908,7 +2953,7 @@ void Engine::followDrumVelocity (int bar, std::size_t firstEvent)
 
 bool Engine::lfoActive() const
 {
-    return request.synthLfo && style.lfo;
+    return request.synthLfo && (style.lfo || request.lfoDepth > 0);
 }
 
 PlayerLfoSpec Engine::lfoSpec() const
@@ -3225,12 +3270,17 @@ void Engine::generateBar (int bar)
 
     if (fillBar)
     {
-        if (request.style == "balladPiano" || request.style == "brokenChords" || request.style == "gospelSoul")
+        if (request.style == "balladPiano" || request.style == "brokenChords" || request.style == "gospelSoul"
+            || request.style == "simplePad" || request.style == "modulatedPad"
+            || request.style == "balladArpeggios")
             fillRun (bs, absBar, ctl.ix, fillStartStep, grid);
         else if (request.style == "blockChords" || request.style == "popStabs" || request.style == "funkClav"
-                 || request.style == "reggaeSkank" || request.style == "latinMontuno")
+                 || request.style == "reggaeSkank" || request.style == "latinMontuno"
+                 || request.style == "rhythmicChords" || request.style == "houseStabs"
+                 || request.style == "turkishPop")
             fillPushes (bs, absBar, ctl.ix, fillStartStep);
-        else if (request.style == "rhodesGroove" || request.style == "jazzComp")
+        else if (request.style == "rhodesGroove" || request.style == "jazzComp"
+                 || request.style == "neoSoulExtended")
             fillApproach (bs, absBar, ctl.ix, fillStartStep);
     }
 
@@ -3447,6 +3497,15 @@ std::vector<PlayerEvent> KeysGenerator::generate (const KeysRequest& requestIn, 
 
     if (context.regionLengthBeats <= 1.0e-6 || context.chords.empty())
         return {};
+
+    if (! request.followChords && ! context.chords.empty())
+    {
+        auto tonic = context.chords.front();
+        tonic.startBeat = 0.0;
+        tonic.endBeat = context.regionLengthBeats;
+        context.chords = { tonic };
+        context.hasNextChord = false;
+    }
 
     // The chord after the region joins the spans, so last-bar pushes and fills lead into what
     // really comes next. No note is placed in it: the bar loop stops at the region end.

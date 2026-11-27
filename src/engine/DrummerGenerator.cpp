@@ -936,6 +936,12 @@ int grooveBarsFor (const DrummerRequest& request) noexcept
 /** R20 I5: one complexity tier is a quarter of the 0..1 range. */
 constexpr double kComplexityTier = 0.25;
 
+bool barLaysOut (const BandContext& context, int bar) noexcept
+{
+    return bar >= 0 && static_cast<std::size_t> (bar) < context.decisions.layOut.size()
+        && context.decisions.layOut[static_cast<std::size_t> (bar)];
+}
+
 /** The complexity the drummer plays in a bar: one tier lower when the bass or the keys
     own the fill there, so the drummer leaves room without a hard mute. */
 double complexityForBar (const BandContext& context, int bar, double complexity) noexcept
@@ -1090,6 +1096,9 @@ void appendSkeleton (std::vector<RawHit>& hits,
 
     for (int bar = 0; bar < grooveBars; ++bar)
     {
+        if (barLaysOut (context, bar))
+            continue;
+
         const double barStart = static_cast<double> (bar) * barLength;
         const bool variationBar = (bar % 2) == 1;
         const auto absBar = static_cast<std::uint32_t> (context.regionStartBar + bar);
@@ -1306,7 +1315,8 @@ void appendSkeleton (std::vector<RawHit>& hits,
                        && hit.beat < start + window - kEpsilon;
             }), hits.end());
 
-            const double step = 4.0 / static_cast<double> (rate);
+            const double beatScale = request.halfTime ? 2.0 : (request.doubleTime ? 0.5 : 1.0);
+            const double step = (4.0 / static_cast<double> (rate)) * beatScale;
             const int count = std::max (1, static_cast<int> (std::llround (window / step)));
             const int base = style.hatNormalVelocity + intensityShift (request.intensity, 0.5);
             const auto velocities = DrummerGenerator::hatRollVelocities (base, style.hatRollDelta, count);
@@ -1420,6 +1430,9 @@ void appendGroupedSkeleton (std::vector<RawHit>& hits,
 
     for (int bar = 0; bar < grooveBars; ++bar)
     {
+        if (barLaysOut (context, bar))
+            continue;
+
         const double barStart = static_cast<double> (bar) * barLength;
         const auto absBar = static_cast<std::uint32_t> (context.regionStartBar + bar);
         const auto starts = groupStartsFor (context, bar);
@@ -1531,10 +1544,11 @@ void appendGroupedSkeleton (std::vector<RawHit>& hits,
             add (DrumPiece::clap, kClapPitch, barStart + backbeat, 0.25,
                  style.clapVelocity + intensityShift (request.intensity, 0.9), "clap", true);
 
-        // A brush layer taps the group starts instead of sweeping a four beat cycle.
-        if (request.brushMode == "taps" || request.brushMode == "auto")
+        // A brush layer taps the group starts in ballad odd-meter or when explicit taps mode is chosen.
+        if (request.brushMode == "taps"
+            || (request.brushMode == "auto" && request.style.equalsIgnoreCase ("ballad")))
             for (double group : starts)
-                if (group < barLength - kEpsilon)
+                if (group < barLength - kEpsilon && ! sameGrid (group, backbeat))
                     add (DrumPiece::snare, kSnarePitch, barStart + group, 0.18,
                          snareAccent - kBrushTapSoften, "brush.tap", true);
 
@@ -1655,6 +1669,9 @@ void applyGhostTarget (std::vector<RawHit>& hits,
 
     for (int bar = 0; bar < grooveBars; ++bar)
     {
+        if (barLaysOut (context, bar))
+            continue;
+
         for (double position : style.ghostSlots)
         {
             if (position >= barLength - kEpsilon)
@@ -2237,7 +2254,7 @@ void appendClaps (std::vector<RawHit>& hits, const DrummerRequest& request,
     the DrumMap, so the closest available articulation (the snare) plays it unless a pad
     note is supplied. */
 void appendBrushSweeps (std::vector<RawHit>& hits, const DrummerRequest& request,
-                        const StyleProfile& style, double scale)
+                        const StyleProfile& style, const BandContext& context, double scale)
 {
     if (! brushUsesSweeps (request, style))
         return;
@@ -2250,6 +2267,9 @@ void appendBrushSweeps (std::vector<RawHit>& hits, const DrummerRequest& request
 
     for (int bar = 0; bar < grooveBars; ++bar)
     {
+        if (barLaysOut (context, bar))
+            continue;
+
         for (double position = 0.0; position < barLength - kEpsilon; position += 1.0)
         {
             RawHit hit;
@@ -2291,7 +2311,8 @@ void appendPushes (std::vector<RawHit>& hits,
         const double anticipation = context.sections[i].startBeat
                                     - (context.isOddMeter() ? context.pulseBeats() : 0.5);
 
-        if (anticipation < 0.0 || anticipation >= context.regionLengthBeats - kEpsilon)
+        if (anticipation < 0.0 || anticipation >= context.regionLengthBeats - kEpsilon
+            || barLaysOut (context, context.barOf (anticipation)))
             continue;
 
         bool hasKick = false, hasCrash = false;
@@ -2719,7 +2740,7 @@ void applyPerformanceTiming (std::vector<RawHit>& hits,
         const double pieceResidualMs = kResidualScale * ownScale * style.humanizeScale
                                        * context.residualMs (residualPieceId (hit.piece), t16);
         const double residual = hatWithSnare
-            ? 0.8 * kResidualScale * context.residualMs ("snare", t16) + 0.4 * pieceResidualMs
+            ? style.humanizeScale * (0.8 * kResidualScale * context.residualMs ("snare", t16)) + 0.4 * pieceResidualMs
             : pieceResidualMs;
         const double leadMs = hatWithSnare ? -1.5 : 0.0;
 
@@ -3297,7 +3318,7 @@ std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawReque
     if (! oddMeter)
     {
         appendPercussion (hits, request, style, context, scale, spans);
-        appendBrushSweeps (hits, request, style, scale);
+        appendBrushSweeps (hits, request, style, context, scale);
     }
 
     // A3-09: a pattern filters and forces the written hits before the performance pass, so
@@ -3400,7 +3421,7 @@ bool DrummerGenerator::isElectronicStyle (const juce::String& style)
     id.retainCharacters ("abcdefghijklmnopqrstuvwxyz0123456789");
 
     return id == "house" || id == "techno" || id == "trap" || id == "boombap"
-           || id == "ukgarage" || id == "drumandbass" || id == "electro"
+           || id == "ukgarage" || id == "drumandbass" || id == "dnb" || id == "electro"
            || id == "lofi" || id == "minimal";
 }
 
@@ -3609,7 +3630,7 @@ bool DrummerGenerator::hasDedicatedProfile (const juce::String& style)
            || id == "country" || id == "shuffle" || id == "halftimerock" || id == "motown"
            || id == "neosoul" || id == "bossa" || id == "samba"
            || id == "house" || id == "techno" || id == "trap" || id == "boombap"
-           || id == "ukgarage" || id == "drumandbass" || id == "electro"
+           || id == "ukgarage" || id == "drumandbass" || id == "dnb" || id == "electro"
            || id == "lofi" || id == "minimal" || id == "turkishpop";
 }
 

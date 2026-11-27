@@ -264,7 +264,7 @@ const std::vector<StyleSpec>& styleTable()
           { "R.5.O.5.R.5.O.5.", "R.5.R.O.R.5.R.O.", "O.5.R.5.O.5.R.5.",
             "R.O.R.5.R.O.R.5.", "R.5.O.R.R.5.O.R.", "R.O.5.R.R.O.5.R." },
           { "R5O5R5O5R5O5R5O5", "RO5RRO5RRO5RRO5R", "R5O5R5O5R5O5R5O5",
-            "R5R5O5O5R5R5O5O5", "RO5RO5RO5RO5RO5R", "R5O5O5R5R5O5R5" },
+            "R5R5O5O5R5R5O5O5", "RO5RO5RO5RO5RO5R", "R5O5O5R5R5O5R5O5" },
           "R.5.O.5.R.5.O.5.",
           { walkUp, octavePickup } },
 
@@ -744,11 +744,11 @@ double barLengthOf (const BandContext& ctx) noexcept
     return juce::jmax (0.25, ctx.beatsPerBar());
 }
 
-/** 6/8, 9/8 and 12/8: pulses of a dotted quarter, six sixteenth steps each. */
+/** 6/8 and 12/8: dotted-quarter compound meters (9/8 uses 2+2+2+3 aksak rather than 3+3+3). */
 bool isCompoundMeterOf (const BandContext& ctx) noexcept
 {
     const double unit = ctx.pocket.beatUnit > 0.0 ? ctx.pocket.beatUnit : 1.0;
-    return unit < 0.999 && ctx.pocket.beatsPerBar >= 6 && ctx.pocket.beatsPerBar % 3 == 0;
+    return unit < 0.999 && (ctx.pocket.beatsPerBar == 6 || ctx.pocket.beatsPerBar == 12);
 }
 
 double barStartOf (const Plan& p, int bar) noexcept
@@ -1264,6 +1264,14 @@ void buildGrid (Plan& p)
     addGhostExtras (p);
     addPickupHits (p);
     applyDrumFillSpans (p);
+
+    for (int b = 0; b < p.numBars; ++b)
+    {
+        const int contextBar = contextBarOf (p, b);
+        if (contextBar >= 0 && static_cast<std::size_t> (contextBar) < p.ctx.decisions.layOut.size()
+            && p.ctx.decisions.layOut[static_cast<std::size_t> (contextBar)])
+            clearGridRange (p, barStartOf (p, b), barStartOf (p, b + 1));
+    }
 }
 
 /** Turns the grid into note starts. Written length runs to the next step that is not a sustain. */
@@ -1734,6 +1742,10 @@ void applyTargets (const Plan& p, std::vector<Note>& notes)
         notes.push_back (added);
     }
 
+    notes.erase (std::remove_if (notes.begin(), notes.end(),
+                                 [] (const Note& n) { return n.deleted; }),
+                 notes.end());
+
     std::stable_sort (notes.begin(), notes.end(),
                       [] (const Note& a, const Note& b) { return a.straight < b.straight; });
 }
@@ -1962,6 +1974,10 @@ void addTripletRepeats (Plan& p, std::vector<Note>& notes)
         }
     }
 
+    notes.erase (std::remove_if (notes.begin(), notes.end(),
+                                 [] (const Note& n) { return n.deleted; }),
+                 notes.end());
+
     std::stable_sort (notes.begin(), notes.end(),
                       [] (const Note& a, const Note& b) { return a.straight < b.straight; });
 }
@@ -2077,10 +2093,11 @@ void applySectionPushes (Plan& p, std::vector<Note>& notes)
 
         const double start = p.ctx.sections[static_cast<std::size_t> (i)].startBeat;
 
-        if (start <= 0.5 || start >= p.regionLength - 1.0e-6)
+        const double pushSpan = p.ctx.isOddMeter() ? p.ctx.pulseBeats() : 0.5;
+        if (start <= pushSpan || start >= p.regionLength - 1.0e-6)
             continue;
 
-        const double at = start - 0.5;
+        const double at = start - pushSpan;
         const int index = juce::jlimit (0, static_cast<int> (p.anchors.size()) - 1,
                                         spanIndexAt (p.ctx.chords,
                                                      juce::jmin (start, p.ctx.chords.back().endBeat - kEps)));
@@ -2105,6 +2122,10 @@ void applySectionPushes (Plan& p, std::vector<Note>& notes)
         n.articulation = "push";
         notes.push_back (n);
     }
+
+    notes.erase (std::remove_if (notes.begin(), notes.end(),
+                                 [] (const Note& n) { return n.deleted; }),
+                 notes.end());
 
     std::stable_sort (notes.begin(), notes.end(),
                       [] (const Note& a, const Note& b) { return a.straight < b.straight; });
@@ -2169,6 +2190,10 @@ void applyGospelWalkUps (Plan& p, std::vector<Note>& notes)
             notes.push_back (n);
         }
     }
+
+    notes.erase (std::remove_if (notes.begin(), notes.end(),
+                                 [] (const Note& n) { return n.deleted; }),
+                 notes.end());
 
     std::stable_sort (notes.begin(), notes.end(),
                       [] (const Note& a, const Note& b) { return a.straight < b.straight; });
@@ -2318,9 +2343,10 @@ std::vector<WalkingBarPlan> planWalking (const Plan& p)
         w.twoFeel = ! chorus && energy < kBassPlanTuning.twoFeelEnergy
                     && p.bars[static_cast<std::size_t> (b)].cx < kBassPlanTuning.twoFeelComplexity;
 
-        const int barBeats = juce::jmax (1, static_cast<int> (std::lround (p.barLength)));
+        const int barBeats = juce::jmax (1, static_cast<int> (std::floor (p.barLength + 1.0e-6)));
+        const bool isFourFour = (barBeats == 4 && std::abs (p.barLength - 4.0) <= 1.0e-3);
 
-        if (barBeats != 4)
+        if (! isFourFour)
             w.twoFeel = false;
 
         // R20 section 10: jazzTwoFeel stays in half notes whatever the section energy says.
@@ -2478,6 +2504,11 @@ void planWalkingTargets (Plan& p)
 
     for (int b = 0; b < p.numBars; ++b)
     {
+        const int contextBar = contextBarOf (p, b);
+        if (contextBar >= 0 && static_cast<std::size_t> (contextBar) < p.ctx.decisions.layOut.size()
+            && p.ctx.decisions.layOut[static_cast<std::size_t> (contextBar)])
+            continue;
+
         const auto& w = plan[static_cast<std::size_t> (b)];
         BassApproachPlan entry;
         entry.changeBeat = alignedChangeBeatOf (p, barStartOf (p, b + 1));
@@ -2512,6 +2543,11 @@ std::vector<Note> walkingNotes (const Plan& p)
 
     for (int b = 0; b < p.numBars; ++b)
     {
+        const int contextBar = contextBarOf (p, b);
+        if (contextBar >= 0 && static_cast<std::size_t> (contextBar) < p.ctx.decisions.layOut.size()
+            && p.ctx.decisions.layOut[static_cast<std::size_t> (contextBar)])
+            continue;
+
         const auto& w = plan[static_cast<std::size_t> (b)];
         const double barStart = barStartOf (p, b);
         const double barEnd = barStart + p.barLength;
@@ -2525,16 +2561,19 @@ std::vector<Note> walkingNotes (const Plan& p)
             notes.push_back (walkingNote (p, beat, pitch, length, articulation, absBar));
         };
 
-        // 2H-A07: a bar that is not four beats walks its own beat count, one note per beat.
+        // 2H-A07: a bar that is not 4/4 walks its own beat count, clipping the last note cleanly at barEnd.
         const int lineBeats = static_cast<int> (w.line.size());
+        const bool isFourFour = (lineBeats == 4 && std::abs (p.barLength - 4.0) <= 1.0e-3);
 
-        if (lineBeats != 4 && lineBeats > 0)
+        if (! isFourFour && lineBeats > 0)
         {
             for (int i = 0; i < lineBeats; ++i)
             {
+                const double noteBeat = barStart + static_cast<double> (i);
+                const double noteLen = juce::jmin (1.0, juce::jmax (0.25, barEnd - noteBeat));
                 const char* articulation = i == 0 ? "root"
                                               : (i == lineBeats - 1 ? "approach" : "passing");
-                add (barStart + static_cast<double> (i), w.line[static_cast<std::size_t> (i)], 1.0, articulation);
+                add (noteBeat, w.line[static_cast<std::size_t> (i)], noteLen, articulation);
             }
 
             continue;
@@ -2728,6 +2767,10 @@ void applyMutations (const Plan& p, std::vector<Note>& notes)
         }
     }
 
+    notes.erase (std::remove_if (notes.begin(), notes.end(),
+                                 [] (const Note& n) { return n.deleted; }),
+                 notes.end());
+
     std::stable_sort (notes.begin(), notes.end(),
                       [] (const Note& a, const Note& b) { return a.straight < b.straight; });
 }
@@ -2824,6 +2867,27 @@ void assignVelocity (const Plan& p, std::vector<Note>& notes)
                     * std::sin (juce::MathConstants<double>::pi * positionInPhrase);
 
         velocity += std::round (drawNormal (p.seed, "velocity", n.absBar, step, "velocity") * (2.0 + 4.0 * r.humanize));
+
+        const auto& accentMap = p.ctx.decisions.accentMap;
+        if (! accentMap.empty())
+        {
+            const int ctxSixteenthsPerBar = juce::jmax (1, static_cast<int> (std::lround (p.ctx.beatsPerBar() * 4.0)));
+            const int ctxBar = p.ctx.barOf (n.straight + 1.0e-6);
+            const double inCtxBar = n.straight - p.ctx.barStart (ctxBar);
+            const int ctxStep = juce::jlimit (0, ctxSixteenthsPerBar - 1,
+                                              static_cast<int> (std::llround (inCtxBar * 4.0)));
+            const int idx = ctxBar * ctxSixteenthsPerBar + ctxStep;
+            if (idx >= 0 && static_cast<std::size_t> (idx) < accentMap.size())
+            {
+                switch (accentMap[static_cast<std::size_t> (idx)])
+                {
+                    case 1: velocity += 6.0; break;
+                    case 2: velocity += 4.0; break;
+                    case 3: velocity += 10.0; break;
+                    default: break;
+                }
+            }
+        }
 
         if (firstOfBar)
         {
@@ -3736,11 +3800,19 @@ BassRequest BassGenerator::requestFromVar (const juce::var& value)
     if (readNumber (value, "repeats", x)) r.repeats = x;
     if (readNumber (value, "triplets", x)) r.triplets = x;
     if (readNumber (value, "pumpAmount", x)) r.pumpAmount = x;
+    else if (readNumber (value, "pump.amount", x) && x > 0.0) r.pumpAmount = x;
     if (readNumber (value, "pumpShape", x)) r.pumpShape = x;
+    else if (readNumber (value, "pump.shape", x)) r.pumpShape = x;
     if (readNumber (value, "lfoController", x)) r.lfoController = static_cast<int> (std::lround (x));
+    else if (readNumber (value, "lfo.cc", x)) r.lfoController = static_cast<int> (std::lround (x));
     if (readNumber (value, "lfoCentre", x)) r.lfoCentre = static_cast<int> (std::lround (x));
     if (readNumber (value, "lfoDepth", x)) r.lfoDepth = static_cast<int> (std::lround (x));
+    else if (readNumber (value, "lfo.depth", x) && x > 0.0) {
+        r.lfoDepth = static_cast<int> (std::lround (juce::jlimit (0.0, 1.0, x) * 63.0));
+        r.lfoEnabled = true;
+    }
     if (readNumber (value, "lfoRate", x)) r.lfoRate = x;
+    else if (readNumber (value, "lfo.rate", x)) r.lfoRate = x;
 
     if (readNumber (value, "slideRange", x))
     {
@@ -3760,12 +3832,14 @@ BassRequest BassGenerator::requestFromVar (const juce::var& value)
     if (lockMode.isString())
         r.lockMode = lockMode.toString();
 
-    const auto lfoShape = value.getProperty (juce::Identifier ("lfoShape"), juce::var());
+    const auto lfoShape = value.getProperty (juce::Identifier ("lfoShape"),
+                                            value.getProperty (juce::Identifier ("lfo.shape"), juce::var()));
 
     if (lfoShape.isString())
         r.lfoShape = lfoShape.toString();
 
-    const auto lfoSync = value.getProperty (juce::Identifier ("lfoSync"), juce::var());
+    const auto lfoSync = value.getProperty (juce::Identifier ("lfoSync"),
+                                           value.getProperty (juce::Identifier ("lfo.sync"), juce::var()));
 
     if (lfoSync.isString())
         r.lfoSync = lfoSync.toString();

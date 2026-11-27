@@ -281,9 +281,11 @@ std::vector<int> chordIntervalsForSuffix(const juce::String& suffixIn)
     auto begins = [&lower] (const char* text) { return lower.startsWith (text); };
 
     // Minor major seventh family.
-    if (begins ("mmaj9") || begins ("minmaj9"))
+    const auto normalized = lower.removeCharacters ("()");
+
+    if (normalized.startsWith ("mmaj9") || normalized.startsWith ("minmaj9"))
         return { 0, 3, 7, 11, 14 };
-    if (begins ("mmaj7") || begins ("minmaj7"))
+    if (normalized.startsWith ("mmaj7") || normalized.startsWith ("minmaj7"))
         return { 0, 3, 7, 11 };
 
     // Major family, longest first so maj7#11 is not a plain maj7.
@@ -296,6 +298,10 @@ std::vector<int> chordIntervalsForSuffix(const juce::String& suffixIn)
     if (begins ("maj7"))
         return { 0, 4, 7, 11 };
 
+    // Half-diminished before minor7 so min7b5 is never stripped to min7.
+    if (begins ("min7b5") || begins ("min7-5") || begins ("m7b5") || begins ("m7-5") || begins ("halfdim"))
+        return { 0, 3, 6, 10 };
+
     // Minor family, longest first so min7 is not a plain minor triad.
     if (begins ("min13"))
         return { 0, 3, 7, 10, 14, 21 };
@@ -307,8 +313,6 @@ std::vector<int> chordIntervalsForSuffix(const juce::String& suffixIn)
         return { 0, 3, 7, 10 };
     if (begins ("min"))
         return { 0, 3, 7 };
-    if (begins ("m7b5") || begins ("m7-5") || begins ("halfdim"))
-        return { 0, 3, 6, 10 };
     if (begins ("m13"))
         return { 0, 3, 7, 10, 14, 21 };
     if (begins ("m11"))
@@ -317,15 +321,17 @@ std::vector<int> chordIntervalsForSuffix(const juce::String& suffixIn)
         return { 0, 3, 7, 10, 14 };
     if (begins ("m7"))
         return { 0, 3, 7, 10 };
-    if (begins ("m(add9") || begins ("madd9"))
+    if (normalized.startsWith ("madd9"))
         return { 0, 3, 7, 14 };
+    if (begins ("m6/9") || begins ("m69"))
+        return { 0, 3, 7, 9, 14 };
     if (begins ("m6"))
         return { 0, 3, 7, 9 };
     if (lower == "m")
         return { 0, 3, 7 };
 
     // Suspended, diminished and augmented.
-    if (begins ("dim7"))
+    if (begins ("dim7") || begins ("o7") || suffix.startsWith (juce::String::fromUTF8 ("\xC2\xB0" "7")))
         return { 0, 3, 6, 9 };
     if (begins ("dim") || suffix == "o")
         return { 0, 3, 6 };
@@ -337,11 +343,11 @@ std::vector<int> chordIntervalsForSuffix(const juce::String& suffixIn)
         return { 0, 5, 7 };
     if (begins ("sus2"))
         return { 0, 2, 7 };
-    if (begins ("69"))
+    if (begins ("6/9") || begins ("69"))
         return { 0, 4, 7, 9, 14 };
     if (lower == "6")
         return { 0, 4, 7, 9 };
-    if (begins ("add9"))
+    if (normalized.startsWith ("add9"))
         return { 0, 4, 7, 14 };
 
     // Altered dominant shells.
@@ -434,10 +440,10 @@ std::optional<ComposeEngine::Chord> ComposeEngine::parseChordSymbol(const juce::
         const auto bassName = suffix.substring(slash + 1).trim();
         const int bass = noteNameToPitchClass(bassName);
 
-        if (bass >= 0)
+        if (bass >= 0) {
             chord.bassPc = bass;
-
-        suffix = suffix.substring(0, slash).trim();
+            suffix = suffix.substring(0, slash).trim();
+        }
     }
 
     chord.intervals = chordIntervalsForSuffix(suffix);

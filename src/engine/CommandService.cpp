@@ -491,7 +491,8 @@ juce::var playerInsertSchema(bool typeFixed)
         { "bars", integerSchema(1, 64) },
         { "name", stringSchema(1) },
         { "params", typeSchema("object") },
-        { "instrument", enumSchema("string", { "auto", "keep" }) }
+        { "instrument", enumSchema("string", { "auto", "keep" }) },
+        { "actor", stringSchema() }
     });
 
     if (! typeFixed) {
@@ -509,21 +510,23 @@ juce::var playerInsertPerMarkerSchema()
         { "type", enumSchema("string", { "drummer", "bass", "keys", "synth" }) },
         { "trackId", stringSchema(1) },
         { "params", typeSchema("object") },
-        { "instrument", enumSchema("string", { "auto", "keep" }) }
+        { "instrument", enumSchema("string", { "auto", "keep" }) },
+        { "actor", stringSchema() }
     },
     { "type" });
 }
 
 juce::var playerClipIdSchema()
 {
-    return objectSchema({ { "clipId", stringSchema(1) } }, { "clipId" });
+    return objectSchema({ { "clipId", stringSchema(1) }, { "actor", stringSchema() } }, { "clipId" });
 }
 
 juce::var playerSetParamsSchema()
 {
     return objectSchema({
         { "clipId", stringSchema(1) },
-        { "params", typeSchema("object") }
+        { "params", typeSchema("object") },
+        { "actor", stringSchema() }
     },
     { "clipId", "params" });
 }
@@ -534,7 +537,8 @@ juce::var playerSetFollowSchema()
         { "clipId", stringSchema(1) },
         { "followTrackId", stringSchema() },
         { "followChords", booleanSchema() },
-        { "swingLock", booleanSchema() }
+        { "swingLock", booleanSchema() },
+        { "actor", stringSchema() }
     },
     { "clipId" });
 }
@@ -548,7 +552,8 @@ juce::var playerSetRegionChordsSchema()
                                     { "startBeat", numberSchema(0.0) },
                                     { "lengthBeats", numberSchema(0.0) }
                                 },
-                                { "symbol", "startBeat", "lengthBeats" })) }
+                                { "symbol", "startBeat", "lengthBeats" })) },
+        { "actor", stringSchema() }
     },
     { "clipId", "chords" });
 }
@@ -558,21 +563,22 @@ juce::var playerRegenerateSchema()
     return objectSchema({
         { "clipId", stringSchema(1) },
         { "seed", integerSchema(0) },
-        { "newSeed", booleanSchema() }
+        { "newSeed", booleanSchema() },
+        { "actor", stringSchema() }
     },
     { "clipId" });
 }
 
 juce::var playerListStylesSchema()
 {
-    return objectSchema({ { "type", enumSchema("string", { "drummer", "bass", "keys" }) } });
+    return objectSchema({ { "type", enumSchema("string", { "drummer", "bass", "keys", "synth" }) } });
 }
 
 juce::var playerJamSchema()
 {
     return objectSchema({
         { "genre", stringSchema(1) },
-        { "players", arraySchema(enumSchema("string", { "drummer", "bass", "keys", "drums", "keyboard", "piano" }), 1) },
+        { "players", arraySchema(enumSchema("string", { "drummer", "bass", "keys", "synth", "drums", "keyboard", "piano" }), 1) },
         { "start", positionUnionSchema() },
         { "bar", integerSchema(1) },
         { "bars", integerSchema(1, 64) },
@@ -580,7 +586,10 @@ juce::var playerJamSchema()
         { "params", typeSchema("object") },
         { "intensity", numberSchema(0.0, 1.0) },
         { "complexity", numberSchema(0.0, 1.0) },
-        { "seed", integerSchema(0) }
+        { "seed", integerSchema(0) },
+        { "aksak", booleanSchema() },
+        { "meter", stringSchema(1) },
+        { "actor", stringSchema() }
     },
     { "genre" });
 }
@@ -5114,7 +5123,11 @@ CommandResult handlePlayerInsert(CommandService& service, const juce::var& args,
 
     const auto before = playerHashes(edit);
     const bool ownTransaction = ! undo::isBatchActive();
-    undo::beginTransaction(edit, "Insert " + SessionPlayerPatch::displayName(type));
+    const juce::String baseUndo = "Insert " + SessionPlayerPatch::displayName(type);
+    const juce::String undoLabel = argValue(args, "actor").toString() == "auris"
+                                       ? ("Auris: " + baseUndo)
+                                       : baseUndo;
+    undo::beginTransaction(edit, undoLabel);
     undo::BatchScope scope;
 
     SessionPlayerPatch::InsertRequest request;
@@ -5181,7 +5194,11 @@ CommandResult handlePlayerInsertPerMarker(CommandService& service, const juce::v
 
     const auto before = playerHashes(edit);
     const bool ownTransaction = ! undo::isBatchActive();
-    undo::beginTransaction(edit, "Insert " + SessionPlayerPatch::displayName(type) + " Regions per Marker");
+    const juce::String baseUndo = "Insert " + SessionPlayerPatch::displayName(type) + " Regions per Marker";
+    const juce::String undoLabel = argValue(args, "actor").toString() == "auris"
+                                       ? ("Auris: " + baseUndo)
+                                       : baseUndo;
+    undo::beginTransaction(edit, undoLabel);
     undo::BatchScope scope;
 
     if (track == nullptr) {
@@ -5317,7 +5334,10 @@ CommandResult handlePlayerInsertDrummer(CommandService& service, const juce::var
 
     const auto before = playerHashes(edit);
     const bool ownTransaction = ! undo::isBatchActive();
-    undo::beginTransaction(edit, "Insert Drummer Region");
+    const juce::String undoLabel = argValue(args, "actor").toString() == "auris"
+                                       ? juce::String("Auris: Insert Drummer Region")
+                                       : juce::String("Insert Drummer Region");
+    undo::beginTransaction(edit, undoLabel);
     undo::BatchScope scope;
 
     auto* clip = PlayerController::insertDrummerRegion(*track, beat, settings.bars, settings);
@@ -5355,9 +5375,12 @@ CommandResult handlePlayerSetParams(CommandService& service, const juce::var& ar
 
     const auto clipId = clip->itemID.toString();
     const auto before = playerHashes(edit);
+    const auto undoLabel = argValue(args, "actor").toString() == "auris"
+                               ? ("Auris: Adjust " + SessionPlayerPatch::displayName(PlayerController::playerType(*clip)))
+                               : juce::String();
     juce::String error;
 
-    if (! PlayerController::setParams(*clip, argValue(args, "params"), &error))
+    if (! PlayerController::setParams(*clip, argValue(args, "params"), &error, undoLabel))
         return badArgsResult(error, "params");
 
     const auto report = regionReport(edit, before, { clipId }, {});
@@ -5386,9 +5409,12 @@ CommandResult handlePlayerSetFollow(CommandService& service, const juce::var& ar
 
     const auto clipId = clip->itemID.toString();
     const auto before = playerHashes(edit);
+    const auto undoLabel = argValue(args, "actor").toString() == "auris"
+                               ? ("Auris: Adjust " + SessionPlayerPatch::displayName(PlayerController::playerType(*clip)))
+                               : juce::String();
     juce::String error;
 
-    if (! PlayerController::setParams(*clip, params, &error))
+    if (! PlayerController::setParams(*clip, params, &error, undoLabel))
         return badArgsResult(error, "followTrackId");
 
     const auto report = regionReport(edit, before, { clipId }, {});
@@ -5429,9 +5455,12 @@ CommandResult handlePlayerSetParam(CommandService& service, const juce::var& arg
     setProp(params, "keepSettingsOnStyleChange", true);
 
     const auto before = playerHashes(edit);
+    const auto undoLabel = argValue(args, "actor").toString() == "auris"
+                               ? ("Auris: Adjust " + SessionPlayerPatch::displayName(PlayerController::playerType(*clip)))
+                               : juce::String();
     juce::String error;
 
-    if (! PlayerController::setParams(*clip, params, &error))
+    if (! PlayerController::setParams(*clip, params, &error, undoLabel))
         return badArgsResult(error, "name");
 
     const auto report = regionReport(edit, before, { clipId }, {});
@@ -5450,6 +5479,9 @@ CommandResult handlePlayerRegenerate(CommandService& service, const juce::var& a
 
     const auto clipId = clip->itemID.toString();
     const auto before = playerHashes(edit);
+    const auto undoLabel = argValue(args, "actor").toString() == "auris"
+                               ? juce::String("Auris: Regenerate Session Player")
+                               : juce::String("Regenerate Session Player");
     const bool newSeed = hasArg(args, "newSeed") && static_cast<bool>(argValue(args, "newSeed"));
 
     if (newSeed || hasArg(args, "seed")) {
@@ -5460,9 +5492,9 @@ CommandResult handlePlayerRegenerate(CommandService& service, const juce::var& a
         setProp(params, "seed", seed);
 
         juce::String error;
-        if (! PlayerController::setParams(*clip, params, &error, "Regenerate Session Player"))
+        if (! PlayerController::setParams(*clip, params, &error, undoLabel))
             return badArgsResult(error, "seed");
-    } else if (! PlayerController::regenerate(*clip, "Regenerate Session Player")) {
+    } else if (! PlayerController::regenerate(*clip, undoLabel)) {
         return badArgsResult("the region is not a Session Player region", "clipId");
     }
 
@@ -5478,7 +5510,10 @@ CommandResult handlePlayerConvertToMidi(CommandService& service, const juce::var
     if (clip == nullptr || ! PlayerController::isPlayerRegion(*clip))
         return rejectedResult("rejected.not_found", "No Session Player region with that id.");
 
-    if (! PlayerController::convertToMidi(*clip))
+    const auto undoLabel = argValue(args, "actor").toString() == "auris"
+                               ? juce::String("Auris: Convert Session Player to MIDI")
+                               : juce::String();
+    if (! PlayerController::convertToMidi(*clip, undoLabel))
         return badArgsResult("the region is not a Session Player region", "clipId");
 
     auto readback = makeObject();

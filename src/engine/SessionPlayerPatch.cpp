@@ -312,7 +312,7 @@ const std::vector<GenreSpec>& genreTable()
         { "electronic", "electronic", "synth808",      "synthPad",     -1.0, false },
         { "afrobeat",   "afrobeat",   "funkSlap",      "funkClav",     -1.0, false },
         { "punk",       "punk",       "indiePick",     "popStabs",     -1.0, false },
-        { "turkishpop", "pop",        "turkishPop",    "turkishPop",   -1.0, false },
+        { "turkishpop", "turkishpop", "turkishPop",    "turkishPop",   -1.0, false },
     };
     return table;
 }
@@ -330,6 +330,12 @@ juce::String styleForGenre(const GenreSpec& genre, const juce::String& type)
 {
     if (type == "drummer") return genre.drummer;
     if (type == "bass") return genre.bass;
+    if (type == "synth") {
+        const juce::String gName(genre.name);
+        if (gName == "electronic") return "padPulses";
+        if (gName == "hiphop" || gName == "disco") return "pump";
+        return "arpUp";
+    }
     return genre.keys;
 }
 
@@ -803,9 +809,10 @@ juce::var SessionPlayerJam::run(AudioSession& session, const juce::var& request,
     if (requested.isEmpty())
         return fail("players must name at least one player");
 
+    const std::vector<juce::String> allowedJamOrder { "drummer", "bass", "keys", "synth" };
     juce::StringArray ordered;
 
-    for (const auto& type : playerTypeIds())
+    for (const auto& type : allowedJamOrder)
         if (requested.contains(type))
             ordered.add(type);
 
@@ -929,7 +936,11 @@ juce::var SessionPlayerJam::run(AudioSession& session, const juce::var& request,
 
     // One undo step for every track, instrument and region. Inside a batch the batch owns the step.
     const bool ownTransaction = ! undo::isBatchActive();
-    undo::beginTransaction(edit, juce::String("Jam: ") + genre->name);
+    const juce::String baseLabel = juce::String("Jam: ") + genre->name;
+    const juce::String undoLabel = prop(request, "actor").toString() == "auris"
+                                       ? juce::String("Auris: ") + baseLabel
+                                       : baseLabel;
+    undo::beginTransaction(edit, undoLabel);
     undo::BatchScope scope;
 
     juce::Array<juce::var> placed;
@@ -1069,15 +1080,21 @@ namespace
             {
                 const int note = noteNumberForName (value);
 
-                if (note >= 0)
+                if (note >= 0) {
                     values.key = note;
+                    values.lokey = -1;
+                    values.hikey = -1;
+                }
             }
             else if (name == "pitch_keycenter")
             {
                 const int note = noteNumberForName (value);
 
-                if (note >= 0)
+                if (note >= 0) {
                     values.key = note;
+                    values.lokey = -1;
+                    values.hikey = -1;
+                }
             }
             else if (name == "lokey")
             {
@@ -1161,6 +1178,7 @@ std::vector<SessionPlayerPatch::KitLayer> SessionPlayerPatch::parseSfzLayers (co
         if (target == Section::global)
         {
             applySfzOpcodes (globalValues, text);
+            groupValues = globalValues;
         }
         else if (target == Section::group)
         {
@@ -1178,9 +1196,9 @@ std::vector<SessionPlayerPatch::KitLayer> SessionPlayerPatch::parseSfzLayers (co
 
     for (const auto& rawLine : lines)
     {
-        const auto line = rawLine.trim();
+        const auto line = rawLine.upToFirstOccurrenceOf ("//", false, false).trim();
 
-        if (line.isEmpty() || line.startsWith ("//") || line.startsWith ("#"))
+        if (line.isEmpty() || line.startsWith ("#"))
             continue;
 
         if (line.startsWith ("<"))
@@ -1304,6 +1322,8 @@ void SessionPlayerPatch::calibrateKitFromSfz (const juce::String& drumMapId, con
 
             if (backQ50A > 0 && backQ50B > 0)
                 q50 = (backQ50A + backQ50B) / 2;
+            else if (backQ50A > 0 || backQ50B > 0)
+                q50 = juce::jmax (backQ50A, backQ50B);
 
             if (backQ90A > 0 && backQ90B > 0)
                 q90 = (backQ90A + backQ90B) / 2;

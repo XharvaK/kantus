@@ -543,9 +543,9 @@ struct SynthEngine
         if (map.empty())
             return 0;
 
-        // The shared accent map is per sixteenth, whatever the step rate is.
+        // The shared accent map is per sixteenth, indexed relative to the region start.
         const int sixteenthsPerBar = juce::jmax (1, static_cast<int> (std::lround (beatsPerBar * 4.0)));
-        const int absSixteenth = absBarOf (bar) * sixteenthsPerBar
+        const int absSixteenth = bar * sixteenthsPerBar
                               + static_cast<int> (std::lround (step * stepBeats * 4.0));
 
         if (absSixteenth < 0 || static_cast<std::size_t> (absSixteenth) >= map.size())
@@ -619,7 +619,7 @@ struct SynthEngine
             const auto& pattern = style.pattern;
             const char c = pattern[patternIndex % juce::jmax (1, static_cast<int> (std::strlen (pattern)))];
 
-            if (c == '.')
+            if (c == '.' || c == '-')
                 return pitches;
 
             return padVoicingOf (chord, style.baseNote);
@@ -696,7 +696,15 @@ struct SynthEngine
             melody = players::unit (variationSeed, absBar, stepValue, players::tag ("varyMelody"))
                      < request.melodyVariation;
 
-        double start = beat + (rhythm ? stepBeats * 0.5 : 0.0);
+        const int barSteps = juce::jmax (1, static_cast<int> (std::lround (beatsPerBar * 4.0)));
+        const auto t16 = static_cast<std::int64_t> (absBarOf (bar)) * barSteps
+                         + static_cast<std::int64_t> (std::llround (step * stepBeats * 4.0));
+        const double extraMs = 0.5 * request.humanize * context.residualMs ("keys", t16);
+        const double straightStart = beat + (rhythm ? stepBeats * 0.5 : 0.0);
+        double start = juce::jmax (0.0, context.performedBeat (straightStart, extraMs, true));
+
+        if (bar > 0 && barRests (bar - 1))
+            start = juce::jmax (static_cast<double> (bar) * beatsPerBar, start);
 
         if (start >= context.regionLengthBeats - 1.0e-9)
             return;
@@ -708,10 +716,20 @@ struct SynthEngine
         if (melody && pitches.size() == 1)
             pitches.front() = nextScaleTone (pitches.front(), context.keyRootPc, context.keyIsMinor);
 
-        double length = stepBeats * request.gate;
+        double stepSpan = 1.0;
+        if (request.style == "padPulses") {
+            const int len = juce::jmax (1, static_cast<int> (std::strlen (style.pattern)));
+            const int idx0 = absStep % len;
+            int hold = 1;
+            while (hold < len && style.pattern[(idx0 + hold) % len] == '-')
+                ++hold;
+            stepSpan = static_cast<double> (hold);
+        }
+
+        double length = stepBeats * stepSpan * request.gate;
 
         if (request.legato)
-            length = stepBeats;
+            length = stepBeats * stepSpan;
 
         length = juce::jmin (juce::jmax (0.03, length), context.regionLengthBeats - start);
 
@@ -727,7 +745,7 @@ struct SynthEngine
             if (request.slideTime > 0.0 && previousPitch > 0 && pitches.size() == 1)
             {
                 const int delta = juce::jlimit (-2, 2, previousPitch - pitch);
-                addPitchBend (start, 8192 + delta * 2048);
+                addPitchBend (start, 8192 + delta * 4096);
                 addPitchBend (start + request.slideTime, 8192);
             }
 
@@ -765,7 +783,7 @@ struct SynthEngine
             if (landing <= 1.0e-6 || landing >= context.regionLengthBeats - 1.0e-6)
                 continue;
 
-            const double pushBeat = landing - 0.5;
+            const double pushBeat = landing - (context.isOddMeter() ? context.pulseBeats() : 0.5);
 
             if (pushBeat < bs - 1.0e-6 || pushBeat >= be - 1.0e-6)
                 continue;
