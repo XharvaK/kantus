@@ -52,6 +52,7 @@ option(KANTUS_ENABLE_ARA "Build with ARA 2 hosting (needs third_party/ARA_SDK)" 
 # scripts/fetch-deps.ps1 -Tracy.
 option(KANTUS_TRACY "Tracy zones" OFF)
 option(KANTUS_LTO "Enable MSVC /GL and /LTCG whole-program optimization" OFF)
+option(KANTUS_AVX2 "Enable /arch:AVX2 on MSVC x64" ON)
 
 add_subdirectory(third_party/JUCE)
 
@@ -645,6 +646,9 @@ if(MSVC)
     # Replace juce::juce_recommended_config_flags (/Ox) with explicit /Od vs /O2 so MSVC
     # never emits D9025 overriding /O2 from RelWithDebInfo flags (Z9).
     target_compile_options(Kantus PRIVATE /W4 /bigobj /utf-8 $<IF:$<CONFIG:Debug>,/Od,/O2> /MP /EHsc)
+    if(KANTUS_AVX2 AND CMAKE_SIZEOF_VOID_P EQUAL 8)
+        target_compile_options(Kantus PRIVATE /arch:AVX2)
+    endif()
     if(KANTUS_LTO OR CMAKE_BUILD_TYPE STREQUAL "Release")
         target_compile_options(Kantus PRIVATE $<$<NOT:$<CONFIG:Debug>>:/GL>)
         target_link_options(Kantus PRIVATE $<$<NOT:$<CONFIG:Debug>>:/LTCG>)
