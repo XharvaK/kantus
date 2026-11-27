@@ -305,6 +305,7 @@ AudioSession::AudioSession(bool openHardwareDevices)
     audioThreadsOverride.store(readPersistedAudioThreads(), std::memory_order_relaxed);
     // The capture rings exist before any callback can run. The device start only grows them.
     retrospectiveMidi = std::make_unique<std::array<RetrospectiveMidiEvent, kRetrospectiveMidiCapacity>>();
+    midiLearnQueue = std::make_unique<std::array<MidiLearnEvent, kMidiLearnQueueCapacity>>();
     growCaptureRings(quickPunchSampleRate);
 
     if (openHardwareDevices) {
@@ -1533,7 +1534,8 @@ void AudioSession::beginRecordAtPlayhead(bool quickPunch)
 
 void AudioSession::cancelRecordGates()
 {
-    stopTimer();
+    if (! midiLearnCaptureEnabled.load(std::memory_order_relaxed))
+        stopTimer();
     if (edit != nullptr && manualCountInRestoredClick) {
         edit->clickTrackEnabled.setValue(manualCountInSavedClickEnabled, nullptr);
         edit->setClickTrackRange({});
@@ -1550,6 +1552,8 @@ void AudioSession::cancelRecordGates()
 
 void AudioSession::timerCallback()
 {
+    processMidiLearnQueue();
+
     if (uiHighlight.active && uiHighlight.expiresAtMs > 0
         && juce::Time::currentTimeMillis() >= uiHighlight.expiresAtMs)
         clearUiHighlight();
@@ -1584,7 +1588,8 @@ void AudioSession::timerCallback()
     }
 
     if (!punchGateActive) {
-        stopTimer();
+        if (! midiLearnCaptureEnabled.load(std::memory_order_relaxed))
+            stopTimer();
         return;
     }
 
@@ -1611,7 +1616,9 @@ void AudioSession::timerCallback()
         endQuickPunchCapture();
         applyQuickPunchPreRoll();
         punchGateActive = false;
-        stopTimer();
+
+        if (! midiLearnCaptureEnabled.load(std::memory_order_relaxed))
+            stopTimer();
     }
 }
 
@@ -2894,6 +2901,9 @@ void AudioSession::handleIncomingMidiMessage(juce::MidiInput*, const juce::MidiM
 {
     appendRetrospectiveMidi(message);
 
+    if (midiLearnCaptureEnabled.load(std::memory_order_relaxed))
+        writeMidiLearnEvent(message);
+
     if (message.isNoteOn()) {
         lastMidiNote.store(message.getNoteNumber(), std::memory_order_relaxed);
         lastMidiVelocity.store(message.getVelocity(), std::memory_order_relaxed);
@@ -2901,18 +2911,74 @@ void AudioSession::handleIncomingMidiMessage(juce::MidiInput*, const juce::MidiM
     }
 }
 
-void AudioSession::setMidiLearnCaptureEnabled(bool) noexcept
+void AudioSession::setMidiLearnCaptureEnabled(bool enabled) noexcept
 {
+    midiLearnCaptureEnabled.store(enabled, std::memory_order_release);
+
+    if (enabled)
+        startTimerHz(30);
+    else if (! punchGateActive && ! manualCountInActive)
+        stopTimer();
 }
 
 bool AudioSession::isMidiLearnCaptureEnabled() const noexcept
 {
-    return false;
+    return midiLearnCaptureEnabled.load(std::memory_order_acquire);
 }
 
-std::size_t AudioSession::drainMidiLearnEvents(std::vector<MidiLearnEvent>&, std::size_t)
+void AudioSession::writeMidiLearnEvent(const juce::MidiMessage& message)
 {
-    return 0;
+    if (midiLearnQueue == nullptr)
+        return;
+
+    MidiLearnEvent event;
+
+    if (message.isController()) {
+        event.isNote = false;
+        event.channel = message.getChannel();
+        event.number = message.getControllerNumber();
+        event.value = message.getControllerValue();
+    } else if (message.isNoteOnOrOff()) {
+        event.isNote = true;
+        event.channel = message.getChannel();
+        event.number = message.getNoteNumber();
+        event.value = message.isNoteOn() ? message.getVelocity() : 0;
+    } else {
+        return;
+    }
+
+    // The MIDI callback is the only producer, so a relaxed read of reserved sees this
+    // thread's own last store. total is published after the slot is written.
+    const auto index = midiLearnReserved.load(std::memory_order_relaxed);
+    midiLearnReserved.store(index + 1, std::memory_order_relaxed);
+    std::atomic_thread_fence(std::memory_order_release);
+
+    (*midiLearnQueue)[static_cast<std::size_t>(index % kMidiLearnQueueCapacity)] = event;
+    midiLearnTotal.store(index + 1, std::memory_order_release);
+}
+
+std::size_t AudioSession::drainMidiLearnEvents(std::vector<MidiLearnEvent>& out,
+                                                std::size_t maxEvents)
+{
+    out.clear();
+
+    if (midiLearnQueue == nullptr || maxEvents == 0)
+        return 0;
+
+    const auto total = midiLearnTotal.load(std::memory_order_acquire);
+    const auto consumed = midiLearnConsumed.load(std::memory_order_relaxed);
+    const auto available = total >= consumed ? total - consumed : 0;
+    const auto count = std::min<std::size_t>(static_cast<std::size_t>(available),
+                                             std::min<std::size_t>(maxEvents,
+                                                                   kMidiLearnQueueCapacity));
+
+    out.reserve(count);
+
+    for (std::size_t i = 0; i < count; ++i)
+        out.push_back((*midiLearnQueue)[static_cast<std::size_t>((consumed + i) % kMidiLearnQueueCapacity)]);
+
+    midiLearnConsumed.store(consumed + count, std::memory_order_release);
+    return count;
 }
 
 void AudioSession::setMidiLearnEventSink(MidiLearnSink sink)
@@ -2922,12 +2988,15 @@ void AudioSession::setMidiLearnEventSink(MidiLearnSink sink)
 
 std::size_t AudioSession::getMidiLearnQueuePendingForTest() const noexcept
 {
-    return 0;
+    const auto total = midiLearnTotal.load(std::memory_order_acquire);
+    const auto consumed = midiLearnConsumed.load(std::memory_order_relaxed);
+    const auto available = total >= consumed ? total - consumed : 0;
+    return std::min<std::size_t>(static_cast<std::size_t>(available), kMidiLearnQueueCapacity);
 }
 
 std::size_t AudioSession::getMidiLearnQueueCapacityForTest() const noexcept
 {
-    return 0;
+    return midiLearnQueue != nullptr ? kMidiLearnQueueCapacity : 0;
 }
 
 int AudioSession::processMidiLearnQueueForTest()
@@ -2935,13 +3004,18 @@ int AudioSession::processMidiLearnQueueForTest()
     return processMidiLearnQueue();
 }
 
-void AudioSession::writeMidiLearnEvent(const juce::MidiMessage&)
-{
-}
-
 int AudioSession::processMidiLearnQueue()
 {
-    return 0;
+    if (midiLearnSink == nullptr)
+        return 0;
+
+    std::vector<MidiLearnEvent> events;
+    const auto count = drainMidiLearnEvents(events, kMidiLearnQueueCapacity);
+
+    for (const auto& event : events)
+        midiLearnSink(event);
+
+    return static_cast<int>(count);
 }
 
 void AudioSession::recordingFinished(te::InputDeviceInstance&,

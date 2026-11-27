@@ -1,6 +1,8 @@
 #include "engine/SmartControls.h"
 
+#include "engine/ProjectController.h"
 #include "engine/UndoScope.h"
+#include "engine/UserSettingsStore.h"
 
 #include <algorithm>
 #include <cmath>
@@ -625,19 +627,171 @@ bool SmartControls::applyPatchVar(te::Edit& edit, te::Track& track, const juce::
 }
 
 //==============================================================================
-// MIDI Learn stubs
+// MIDI Learn
 
-bool MidiLearnMap::add(const MidiLearnBinding&, juce::String* error)
+namespace {
+
+constexpr const char* kMidiLearnTag = "MIDI_LEARN";
+constexpr const char* kMidiBindingTag = "BINDING";
+
+bool isTrackTarget(const juce::String& target)
 {
-    if (error != nullptr)
-        *error = "MIDI Learn is not implemented.";
-
-    return false;
+    return target == "smart" || target == "fader" || target == "mute" || target == "solo";
 }
 
-bool MidiLearnMap::remove(const juce::String&)
+juce::String bindingKindText(bool isNote)
 {
-    return false;
+    return isNote ? "note" : "cc";
+}
+
+bool isValidBinding(const MidiLearnBinding& binding, juce::String* error)
+{
+    auto fail = [error](const juce::String& message) {
+        if (error != nullptr)
+            *error = message;
+
+        return false;
+    };
+
+    if (! MidiLearnController::isValidTarget(binding.target))
+        return fail("'" + binding.target + "' is not a MIDI Learn target.");
+
+    if (isTrackTarget(binding.target) && binding.trackId.isEmpty())
+        return fail("A track is required for the " + binding.target + " target.");
+
+    if (binding.macro < 1 || binding.macro > SmartControls::kMacroCount)
+        return fail("The macro must be between 1 and 8.");
+
+    if (binding.number < 0 || binding.number > 127)
+        return fail("The controller or note number must be between 0 and 127.");
+
+    if (binding.channel < 0 || binding.channel > 16)
+        return fail("The MIDI channel must be between 0 (any) and 16.");
+
+    return true;
+}
+
+MidiLearnBinding bindingFromJson(const juce::var& value)
+{
+    MidiLearnBinding binding;
+    auto* object = value.getDynamicObject();
+
+    if (object == nullptr)
+        return binding;
+
+    binding.id = object->getProperty("id").toString();
+    binding.target = object->getProperty("target").toString();
+    binding.trackId = object->getProperty("trackId").toString();
+    binding.macro = static_cast<int>(object->getProperty("macro"));
+    binding.channel = static_cast<int>(object->getProperty("channel"));
+    binding.isNote = object->getProperty("kind").toString() == "note";
+    binding.number = static_cast<int>(object->getProperty("number"));
+    return binding;
+}
+
+void applyMidiLearnBinding(AudioSession& session, const MidiLearnBinding& binding,
+                           const AudioSession::MidiLearnEvent& event)
+{
+    auto& edit = session.getEdit();
+    const float value = juce::jlimit(0.0f, 1.0f, static_cast<float>(event.value) / 127.0f);
+    const bool on = event.isNote || event.value >= 64;
+
+    if (binding.target == "transport.play") {
+        if (event.isNote || on) {
+            if (! session.isPlaying())
+                session.togglePlay();
+        } else if (session.isPlaying()) {
+            session.stop(false);
+        }
+
+        return;
+    }
+
+    if (binding.target == "transport.stop") {
+        if (on)
+            session.stop(false);
+
+        return;
+    }
+
+    if (binding.target == "transport.record") {
+        if (on)
+            session.toggleRecord();
+
+        return;
+    }
+
+    auto* track = SmartControls::findTrackById(edit, binding.trackId);
+    if (track == nullptr)
+        return;
+
+    if (binding.target == "smart") {
+        SmartControls::applyMacroOnce(edit, *track, binding.macro, value,
+                                      "Smart Control " + juce::String(binding.macro) + " MIDI");
+        return;
+    }
+
+    if (binding.target == "fader") {
+        if (auto* audioTrack = dynamic_cast<te::AudioTrack*>(track))
+            session.getProjectController().setTrackVolumeNormalized(*audioTrack, value);
+
+        return;
+    }
+
+    auto& controller = session.getProjectController();
+    const bool isMute = binding.target == "mute";
+    const bool current = isMute ? controller.isTrackMuted(*track)
+                                : controller.isTrackSoloed(*track);
+    const bool desired = event.isNote ? ! current : on;
+
+    if (isMute)
+        controller.setTrackMuted(*track, desired);
+    else
+        controller.setTrackSoloed(*track, desired);
+}
+
+} // namespace
+
+bool MidiLearnMap::add(const MidiLearnBinding& binding, juce::String* error)
+{
+    if (! isValidBinding(binding, error))
+        return false;
+
+    for (const auto& existing : bindingList)
+        if (existing.target == binding.target && existing.trackId == binding.trackId
+            && existing.macro == binding.macro && existing.isNote == binding.isNote
+            && existing.number == binding.number && existing.channel == binding.channel) {
+            if (error != nullptr)
+                *error = "That controller already drives this target.";
+
+            return false;
+        }
+
+    MidiLearnBinding stored = binding;
+
+    if (stored.id.isEmpty())
+        stored.id = "ml-" + juce::String(nextId++);
+
+    bindingList.push_back(std::move(stored));
+
+    if (error != nullptr)
+        error->clear();
+
+    return true;
+}
+
+bool MidiLearnMap::remove(const juce::String& id)
+{
+    const auto found = std::find_if(bindingList.begin(), bindingList.end(),
+                                    [&id](const MidiLearnBinding& binding) {
+                                        return binding.id == id;
+                                    });
+
+    if (found == bindingList.end())
+        return false;
+
+    bindingList.erase(found);
+    return true;
 }
 
 void MidiLearnMap::clear() noexcept
@@ -645,33 +799,149 @@ void MidiLearnMap::clear() noexcept
     bindingList.clear();
 }
 
-int MidiLearnMap::matching(const AudioSession::MidiLearnEvent&,
-                           std::vector<const MidiLearnBinding*>&) const
+int MidiLearnMap::matching(const AudioSession::MidiLearnEvent& event,
+                           std::vector<const MidiLearnBinding*>& out) const
 {
-    return 0;
+    out.clear();
+
+    if (event.isNote && event.value == 0)
+        return 0;
+
+    for (const auto& binding : bindingList) {
+        if (binding.channel != 0 && binding.channel != event.channel)
+            continue;
+
+        if (binding.isNote != event.isNote || binding.number != event.number)
+            continue;
+
+        out.push_back(&binding);
+    }
+
+    return static_cast<int>(out.size());
 }
 
 juce::var MidiLearnMap::toJson() const
 {
-    return {};
+    juce::Array<juce::var> entries;
+
+    for (const auto& binding : bindingList) {
+        auto entry = std::make_unique<juce::DynamicObject>();
+        entry->setProperty("id", binding.id);
+        entry->setProperty("target", binding.target);
+        entry->setProperty("trackId", binding.trackId);
+        entry->setProperty("macro", binding.macro);
+        entry->setProperty("channel", binding.channel);
+        entry->setProperty("kind", bindingKindText(binding.isNote));
+        entry->setProperty("number", binding.number);
+        entries.add(juce::var(entry.release()));
+    }
+
+    auto object = std::make_unique<juce::DynamicObject>();
+    object->setProperty("bindings", juce::var(entries));
+    object->setProperty("count", entries.size());
+    return juce::var(object.release());
 }
 
-bool MidiLearnMap::fromJson(const juce::var&, juce::String* error)
+bool MidiLearnMap::fromJson(const juce::var& json, juce::String* error)
 {
+    auto* object = json.getDynamicObject();
+
+    if (object == nullptr) {
+        if (error != nullptr)
+            *error = "The MIDI Learn document is not an object.";
+
+        return false;
+    }
+
+    std::vector<MidiLearnBinding> loaded;
+    const auto* entries = object->getProperty("bindings").getArray();
+
+    if (entries != nullptr)
+        for (const auto& entry : *entries) {
+            auto binding = bindingFromJson(entry);
+            juce::String entryError;
+
+            if (! isValidBinding(binding, &entryError)) {
+                if (error != nullptr)
+                    *error = entryError;
+
+                return false;
+            }
+
+            if (binding.id.isEmpty())
+                binding.id = "ml-" + juce::String(nextId++);
+
+            loaded.push_back(std::move(binding));
+        }
+
+    bindingList = std::move(loaded);
+
     if (error != nullptr)
-        *error = "MIDI Learn is not implemented.";
+        error->clear();
 
-    return false;
+    return true;
 }
 
-bool MidiLearnMap::save(const juce::File&) const
+bool MidiLearnMap::save(const juce::File& settingsFile) const
 {
-    return false;
+    if (settingsFile == juce::File{})
+        return false;
+
+    return UserSettingsStore::updateChild(
+        settingsFile, kMidiLearnTag, [this](juce::XmlElement& child) {
+            child.deleteAllChildElements();
+            child.setAttribute("version", 1);
+
+            for (const auto& binding : bindingList) {
+                auto* entry = child.createNewChildElement(kMidiBindingTag);
+                entry->setAttribute("id", binding.id);
+                entry->setAttribute("target", binding.target);
+                entry->setAttribute("trackId", binding.trackId);
+                entry->setAttribute("macro", binding.macro);
+                entry->setAttribute("channel", binding.channel);
+                entry->setAttribute("kind", bindingKindText(binding.isNote));
+                entry->setAttribute("number", binding.number);
+            }
+        });
 }
 
-bool MidiLearnMap::load(const juce::File&)
+bool MidiLearnMap::load(const juce::File& settingsFile)
 {
-    return false;
+    if (settingsFile == juce::File{})
+        return false;
+
+    const auto child = UserSettingsStore::readChildCopy(settingsFile, kMidiLearnTag);
+
+    if (child == nullptr) {
+        bindingList.clear();
+        return true;
+    }
+
+    std::vector<MidiLearnBinding> loaded;
+
+    for (auto* entry : child->getChildIterator())
+        if (entry->hasTagName(kMidiBindingTag)) {
+            MidiLearnBinding binding;
+            binding.id = entry->getStringAttribute("id");
+            binding.target = entry->getStringAttribute("target");
+            binding.trackId = entry->getStringAttribute("trackId");
+            binding.macro = entry->getIntAttribute("macro", 1);
+            binding.channel = entry->getIntAttribute("channel", 0);
+            binding.isNote = entry->getStringAttribute("kind") == "note";
+            binding.number = entry->getIntAttribute("number", 0);
+
+            juce::String entryError;
+            if (! isValidBinding(binding, &entryError))
+                return false;
+
+            if (binding.id.isEmpty())
+                binding.id = "ml-" + juce::String(nextId++);
+
+            loaded.push_back(std::move(binding));
+        }
+
+    bindingList = std::move(loaded);
+    return true;
 }
 
 MidiLearnController& MidiLearnController::instance()
@@ -687,26 +957,46 @@ void MidiLearnController::setSettingsFile(const juce::File& file)
 
 juce::File MidiLearnController::getSettingsFile() const
 {
-    return settingsFile;
+    return settingsFile != juce::File{} ? settingsFile : UserSettingsStore::getDefaultFile();
 }
 
 bool MidiLearnController::load()
 {
-    return false;
+    return map.load(getSettingsFile());
 }
 
 bool MidiLearnController::save()
 {
-    return false;
+    return map.save(getSettingsFile());
 }
 
-bool MidiLearnController::arm(const juce::String&, const juce::String&, int, int,
-                              juce::String* error)
+bool MidiLearnController::arm(const juce::String& target, const juce::String& trackId,
+                              int macro, int channel, juce::String* error)
 {
-    if (error != nullptr)
-        *error = "MIDI Learn is not implemented.";
+    if (! isValidTarget(target)) {
+        if (error != nullptr)
+            *error = "'" + target + "' is not a MIDI Learn target.";
 
-    return false;
+        return false;
+    }
+
+    if (isTrackTarget(target) && trackId.isEmpty()) {
+        if (error != nullptr)
+            *error = "A track is required for the " + target + " target.";
+
+        return false;
+    }
+
+    armedTarget = target;
+    armedTrackId = trackId;
+    armedMacro = juce::jlimit(1, SmartControls::kMacroCount, macro);
+    armedChannel = juce::jlimit(0, 16, channel);
+    armed = true;
+
+    if (error != nullptr)
+        error->clear();
+
+    return true;
 }
 
 void MidiLearnController::disarm() noexcept
@@ -714,25 +1004,68 @@ void MidiLearnController::disarm() noexcept
     armed = false;
 }
 
-bool MidiLearnController::bind(const MidiLearnBinding&, juce::String* error)
+bool MidiLearnController::bind(const MidiLearnBinding& binding, juce::String* error)
 {
-    if (error != nullptr)
-        *error = "MIDI Learn is not implemented.";
+    const auto before = map.bindings().size();
 
-    return false;
+    if (! map.add(binding, error))
+        return false;
+
+    if (map.bindings().size() > before) {
+        lastAppliedId = map.bindings().back().id;
+        save();
+    }
+
+    return true;
 }
 
-void MidiLearnController::processEvent(AudioSession&, const AudioSession::MidiLearnEvent&)
+void MidiLearnController::processEvent(AudioSession& session,
+                                       const AudioSession::MidiLearnEvent& event)
 {
+    if (armed) {
+        if (event.isNote && event.value == 0)
+            return;
+
+        MidiLearnBinding binding;
+        binding.target = armedTarget;
+        binding.trackId = armedTrackId;
+        binding.macro = armedMacro;
+        binding.channel = armedChannel > 0 ? armedChannel : event.channel;
+        binding.isNote = event.isNote;
+        binding.number = event.number;
+
+        armed = false;
+
+        juce::String error;
+        if (map.add(binding, &error)) {
+            lastAppliedId = map.bindings().back().id;
+            save();
+        }
+
+        return;
+    }
+
+    std::vector<const MidiLearnBinding*> matches;
+    map.matching(event, matches);
+
+    for (const auto* binding : matches)
+        if (binding != nullptr)
+            applyMidiLearnBinding(session, *binding, event);
 }
 
-void MidiLearnController::install(AudioSession&)
+void MidiLearnController::install(AudioSession& session)
 {
+    session.setMidiLearnEventSink([&session](const AudioSession::MidiLearnEvent& event) {
+        MidiLearnController::instance().processEvent(session, event);
+    });
+    session.setMidiLearnCaptureEnabled(true);
 }
 
-bool MidiLearnController::isValidTarget(const juce::String&)
+bool MidiLearnController::isValidTarget(const juce::String& target)
 {
-    return false;
+    return target == "smart" || target == "fader" || target == "mute" || target == "solo"
+           || target == "transport.play" || target == "transport.stop"
+           || target == "transport.record";
 }
 
 } // namespace kantus

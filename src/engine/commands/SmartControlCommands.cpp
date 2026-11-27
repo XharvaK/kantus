@@ -136,6 +136,121 @@ CommandResult handleSmartSet(CommandService& service, const juce::var& args)
     return result;
 }
 
+CommandResult handleMidiLearnArm(CommandService& service, const juce::var& args)
+{
+    auto& learn = MidiLearnController::instance();
+    MidiLearnController::install(service.getSession());
+
+    const auto target = argValue(args, "target").toString();
+    const auto trackId = argValue(args, "trackId").toString();
+    const int macro = hasArg(args, "macro") ? static_cast<int>(argValue(args, "macro")) : 1;
+    const int channel = hasArg(args, "channel") ? static_cast<int>(argValue(args, "channel")) : 0;
+
+    juce::String error;
+    if (! learn.arm(target, trackId, macro, channel, &error))
+        return badArgsResult(error);
+
+    auto readback = makeObject();
+    setProp(readback, "armed", true);
+    setProp(readback, "target", target);
+    setProp(readback, "trackId", trackId);
+    setProp(readback, "macro", macro);
+    setProp(readback, "channel", channel);
+
+    CommandResult result;
+    result.status = "applied";
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleMidiLearnBind(CommandService& service, const juce::var& args)
+{
+    auto& learn = MidiLearnController::instance();
+    MidiLearnController::install(service.getSession());
+
+    MidiLearnBinding binding;
+    binding.target = argValue(args, "target").toString();
+    binding.trackId = argValue(args, "trackId").toString();
+    binding.macro = hasArg(args, "macro") ? static_cast<int>(argValue(args, "macro")) : 1;
+    binding.channel = hasArg(args, "channel") ? static_cast<int>(argValue(args, "channel")) : 0;
+    binding.isNote = argValue(args, "kind").toString() == "note";
+    binding.number = static_cast<int>(argValue(args, "number"));
+
+    juce::String error;
+    if (! learn.bind(binding, &error))
+        return badArgsResult(error);
+
+    const auto& stored = learn.getMap().bindings().back();
+
+    auto readback = makeObject();
+    setProp(readback, "id", stored.id);
+    setProp(readback, "target", stored.target);
+    setProp(readback, "trackId", stored.trackId);
+    setProp(readback, "macro", stored.macro);
+    setProp(readback, "channel", stored.channel);
+    setProp(readback, "kind", stored.isNote ? "note" : "cc");
+    setProp(readback, "number", stored.number);
+
+    CommandResult result;
+    result.status = "applied";
+    result.applied.add(appliedEntry("kantus.midiLearn.bind", stored.trackId, stored.macro));
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleMidiLearnClear(CommandService& service, const juce::var& args)
+{
+    juce::ignoreUnused(service);
+    auto& learn = MidiLearnController::instance();
+    const auto id = argValue(args, "id").toString();
+    const auto before = learn.getMap().bindings().size();
+
+    bool removed = false;
+
+    if (id.isEmpty()) {
+        learn.getMap().clear();
+        removed = true;
+    } else {
+        removed = learn.getMap().remove(id);
+    }
+
+    if (! removed)
+        return rejectedResult("rejected.not_found", "No MIDI Learn binding with id " + id);
+
+    learn.save();
+
+    auto readback = makeObject();
+    setProp(readback, "removed", id.isEmpty() ? static_cast<int>(before) : 1);
+    setProp(readback, "remaining", static_cast<int>(learn.getMap().bindings().size()));
+
+    CommandResult result;
+    result.status = "applied";
+    result.readback = readback;
+    return result;
+}
+
+CommandResult handleMidiLearnList(CommandService& service, const juce::var& args)
+{
+    juce::ignoreUnused(service, args);
+    auto& learn = MidiLearnController::instance();
+    const auto mapJson = learn.getMap().toJson();
+
+    auto readback = makeObject();
+    setProp(readback, "armed", learn.isArmed());
+    setProp(readback, "target", learn.getArmedTarget());
+    setProp(readback, "macro", learn.getArmedMacro());
+
+    if (auto* object = mapJson.getDynamicObject())
+        setProp(readback, "bindings", object->getProperty("bindings"));
+    else
+        setProp(readback, "bindings", makeArray());
+
+    CommandResult result;
+    result.status = "applied";
+    result.readback = readback;
+    return result;
+}
+
 } // namespace
 
 // Smart Control and key command mappings.
@@ -172,6 +287,52 @@ void appendSmartControlSpecs(std::vector<CommandSpec>& list)
                      [](CommandService& service, const juce::var& args)
                      {
                          return handleSmartSet(service, args);
+                     },
+                     false, false });
+
+    const auto midiTargetSchema = enumSchema("string", { "smart", "fader", "mute", "solo",
+                                                          "transport.play", "transport.stop",
+                                                          "transport.record" });
+
+    list.push_back({ "kantus.midiLearn.arm", "Arm MIDI Learn", "reversible", "session",
+                     objectSchema({ { "target", midiTargetSchema },
+                                    { "trackId", stringSchema() },
+                                    { "macro", integerSchema(1, SmartControls::kMacroCount) },
+                                    { "channel", integerSchema(0, 16) } },
+                                  { "target" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleMidiLearnArm(service, args);
+                     },
+                     false, false });
+
+    list.push_back({ "kantus.midiLearn.bind", "Bind MIDI Learn", "reversible", "session",
+                     objectSchema({ { "target", midiTargetSchema },
+                                    { "kind", enumSchema("string", { "cc", "note" }) },
+                                    { "number", integerSchema(0, 127) },
+                                    { "channel", integerSchema(0, 16) },
+                                    { "trackId", stringSchema() },
+                                    { "macro", integerSchema(1, SmartControls::kMacroCount) } },
+                                  { "target", "kind", "number" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleMidiLearnBind(service, args);
+                     },
+                     false, false });
+
+    list.push_back({ "kantus.midiLearn.clear", "Clear MIDI Learn", "reversible", "session",
+                     objectSchema({ { "id", stringSchema() } }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleMidiLearnClear(service, args);
+                     },
+                     false, false });
+
+    list.push_back({ "kantus.midiLearn.list", "List MIDI Learn", "read", "session",
+                     objectSchema({}),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handleMidiLearnList(service, args);
                      },
                      false, false });
 }
