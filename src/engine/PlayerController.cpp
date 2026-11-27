@@ -631,6 +631,7 @@ struct WriteStats {
     int controllers = 0;
     int pitchBends = 0;
     int droppedForKit = 0;
+    bool batched = false;      // A3-10: the sequence was rebuilt offline and swapped in one step
 };
 
 WriteStats writeEvents(te::MidiClip& clip, const juce::String& type,
@@ -638,10 +639,6 @@ WriteStats writeEvents(te::MidiClip& clip, const juce::String& type,
 {
     KANTUS_ZONE("Player writeEvents");
     WriteStats stats;
-    auto& sequence = clip.getSequence();
-    sequence.removeAllNotes(um);
-    sequence.removeAllControllers(um);
-
     const bool drums = type == "drummer";
     const auto gm = DrumMap::generalMidi();
     // A2-05 and 2H-A01: a region outside a kit still reads its map through drumMapFor, so the
@@ -707,12 +704,30 @@ WriteStats writeEvents(te::MidiClip& clip, const juce::String& type,
         }
     }
 
+    // A3-10 (R21 P13): build the whole event list first, then either swap a fresh SEQUENCE
+    // in one undoable step or write it incrementally. The offline build also keeps the clip
+    // from firing a listener per added note.
+    struct PendingEvent {
+        bool note = true;
+        int pitch = 0;
+        int controller = 0;
+        int value = 0;
+        double start = 0.0;
+        double length = 0.0;
+        int velocity = 0;
+    };
+
+    std::vector<PendingEvent> pending;
+    pending.reserve(events.size());
+    int pendingNotes = 0;
+    int pendingControllers = 0;
+
     for (std::size_t eventIndex = 0; eventIndex < events.size(); ++eventIndex) {
         if (droppedSamePitch[eventIndex])
             continue;
 
         const auto& e = events[eventIndex];
-        const auto start = te::BeatPosition::fromBeats(juce::jmax(0.0, e.startBeats));
+        const auto start = juce::jmax(0.0, e.startBeats);
 
         switch (e.kind) {
         case PlayerEvent::Kind::note:
@@ -727,9 +742,15 @@ WriteStats writeEvents(te::MidiClip& clip, const juce::String& type,
                 }
                 velocity = kit.mapVelocity(gm.pieceFor(e.pitch), velocity);
             }
-            sequence.addNote(juce::jlimit(0, 127, pitch), start,
-                             te::BeatDuration::fromBeats(noteLengths[eventIndex]),
-                             juce::jlimit(1, 127, velocity), 0, um);
+
+            PendingEvent write;
+            write.note = true;
+            write.pitch = juce::jlimit(0, 127, pitch);
+            write.start = start;
+            write.length = noteLengths[eventIndex];
+            write.velocity = juce::jlimit(1, 127, velocity);
+            pending.push_back(write);
+            ++pendingNotes;
             ++stats.notes;
             break;
         }
@@ -738,17 +759,75 @@ WriteStats writeEvents(te::MidiClip& clip, const juce::String& type,
             int value = juce::jlimit(0, 127, e.value);
             if (drums && controller == 4 && !kit.getCc4ClosedIsHigh())
                 value = 127 - value;
+
+            PendingEvent write;
+            write.note = false;
+            write.start = start;
+            write.controller = controller;
             // Tracktion stores controller values as 14 bit numbers.
-            sequence.addControllerEvent(start, controller, value << 7, um);
+            write.value = value << 7;
+            pending.push_back(write);
+            ++pendingControllers;
             ++stats.controllers;
             break;
         }
-        case PlayerEvent::Kind::pitchBend:
-            sequence.addControllerEvent(start, te::MidiControllerEvent::pitchWheelType,
-                                        juce::jlimit(0, 16383, e.value), um);
+        case PlayerEvent::Kind::pitchBend: {
+            PendingEvent write;
+            write.note = false;
+            write.start = start;
+            write.controller = te::MidiControllerEvent::pitchWheelType;
+            write.value = juce::jlimit(0, 16383, e.value);
+            pending.push_back(write);
+            ++pendingControllers;
             ++stats.pitchBends;
             break;
         }
+        }
+    }
+
+    auto writePending = [] (te::MidiList& list, const std::vector<PendingEvent>& writes, juce::UndoManager* manager) {
+        for (const auto& write : writes) {
+            const auto start = te::BeatPosition::fromBeats (juce::jmax (0.0, write.start));
+
+            if (write.note)
+                list.addNote (write.pitch, start, te::BeatDuration::fromBeats (write.length),
+                              write.velocity, 0, manager);
+            else
+                list.addControllerEvent (start, write.controller, write.value, manager);
+        }
+    };
+
+    const bool canSwap = ! clip.hasAnyTakes()
+                         && ! clip.state.getChildWithName (te::IDs::TAKES).isValid()
+                         && clip.getSequence().getSysexEvents().isEmpty()
+                         && clip.getSequence().state.getParent() == clip.state;
+
+    if (canSwap) {
+        auto freshState = te::MidiList::createMidiList();
+        freshState.copyPropertiesFrom (clip.getSequence().state, nullptr);
+        te::MidiList fresh (freshState, nullptr);
+        writePending (fresh, pending, nullptr);
+
+        // Tracktion invariant: the offline list holds every pending note and controller
+        // before it touches the clip.
+        if (fresh.getNumNotes() == pendingNotes && fresh.getNumControllerEvents() == pendingControllers) {
+            const auto oldSequence = clip.state.getChildWithName (te::IDs::SEQUENCE);
+
+            // Add first, then remove, so MidiClip always has a sequence to return.
+            clip.state.appendChild (freshState, um);
+            clip.state.removeChild (oldSequence, um);
+
+            stats.batched = clip.getSequence().getNumNotes() == pendingNotes
+                            && clip.getSequence().getNumControllerEvents() == pendingControllers;
+            jassert (stats.batched);
+        }
+    }
+
+    if (! stats.batched) {
+        auto& sequence = clip.getSequence();
+        sequence.removeAllNotes (um);
+        sequence.removeAllControllers (um);
+        writePending (sequence, pending, um);
     }
 
     return stats;
@@ -1277,6 +1356,7 @@ bool PlayerController::regenerate(te::MidiClip& clip, const juce::String& label,
     clip.setEnd(edit.tempoSequence.toTime(te::BeatPosition::fromBeats(start + lengthBeats)), false);
 
     node.setProperty("lastSource", generated.source, um);
+    node.setProperty("lastWriteMode", stats.batched ? "batched" : "incremental", um);
     node.setProperty("lastEventsHash", playerEventsHash(generated.events), um);
     if (generated.choice.isObject())
         node.setProperty("lastGrooveChoice", juce::JSON::toString(generated.choice, true), um);
