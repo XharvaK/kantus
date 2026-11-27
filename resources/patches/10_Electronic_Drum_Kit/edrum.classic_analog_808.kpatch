@@ -11,6 +11,21 @@
                  "electronic",
                  "sub"
              ],
+    "drumMap":  "808",
+    "padMap":  {
+                   "kick":  36,
+                   "rim":  37,
+                   "snare":  38,
+                   "clap":  39,
+                   "tomLow":  41,
+                   "hatClosed":  42,
+                   "hatOpen":  46,
+                   "tomMid":  47,
+                   "tomHigh":  48,
+                   "crash":  51,
+                   "ride":  51,
+                   "shaker":  70
+               },
     "midiFx":  [
 
                ],

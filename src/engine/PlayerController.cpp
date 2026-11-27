@@ -46,7 +46,11 @@ const juce::StringArray kKeptOnStyleChange { "bars", "seed", "followChords", "fo
 const juce::StringArray kDrummerStyles { "rock", "pop", "funk", "jazz", "ballad", "punk", "electronic",
                                          "soul", "hiphop", "latin", "reggae", "afrobeat", "disco",
                                          "country", "gospel", "blues", "shuffle", "halftimerock",
-                                         "motown", "neosoul", "bossa", "samba" };
+                                         "motown", "neosoul", "bossa", "samba",
+                                         // A3-05: the electronic kit mapping styles. A3-07 gives them
+                                         // their own rules profiles.
+                                         "house", "techno", "trap", "boombap", "ukgarage",
+                                         "drumandbass", "electro", "lofi", "minimal" };
 
 juce::ValueTree findPlayerNode(const te::MidiClip& clip)
 {

@@ -388,19 +388,106 @@ juce::String SessionPlayerPatch::defaultStyle(const juce::String& type)
 }
 
 //==============================================================================
-juce::String SessionPlayerPatch::drummerKitPatchForStyle (const juce::String&)
+namespace {
+
+struct DrummerKitSpec
 {
+    const char* style;
+    const char* patchId;
+    const char* drumMap;
+};
+
+// A3-05 (R20 section 10): the electronic kit patch each mapped style plays on. The kit
+// patches are resources/patches/10_Electronic_Drum_Kit/<patchId>.kpatch, and their padMap
+// must match the DrumMap named here (the A3-05 self-test checks every entry).
+const DrummerKitSpec kDrummerKitSpecs[] = {
+    { "trap",         "edrum.classic_analog_808", "808" },
+    { "house",        "edrum.crisp_house_kit",    "808" },
+    { "ukgarage",     "edrum.crisp_house_kit",    "808" },
+    { "garage",       "edrum.crisp_house_kit",    "808" },
+    { "techno",       "edrum.electro_crunch_kit", "808" },
+    { "electro",      "edrum.electro_crunch_kit", "808" },
+    { "lofi",         "edrum.lo_fi_dust_beat_kit","808" },
+    { "minimal",      "edrum.minimal_deep_kit",   "808" },
+    { "boombap",      "edrum.punchy_boom_bap_kit","808" },
+    { "drumandbass",  "edrum.electro_crunch_kit", "808" },
+    { "dnb",          "edrum.electro_crunch_kit", "808" },
+};
+
+/** Style keys ignore case, spaces and hyphens: "boom bap", "Boom-Bap" and "boombap". */
+juce::String styleKeyOf (const juce::String& style)
+{
+    auto key = style.trim().toLowerCase();
+    key.retainCharacters ("abcdefghijklmnopqrstuvwxyz0123456789");
+    return key;
+}
+
+const DrummerKitSpec* drummerKitSpecFor (const juce::String& style)
+{
+    const auto key = styleKeyOf (style);
+
+    for (const auto& spec : kDrummerKitSpecs)
+        if (key == spec.style)
+            return &spec;
+
+    return nullptr;
+}
+
+} // namespace
+
+juce::String SessionPlayerPatch::drummerKitPatchForStyle (const juce::String& style)
+{
+    if (const auto* spec = drummerKitSpecFor (style))
+        return spec->patchId;
+
     return {};
 }
 
-juce::String SessionPlayerPatch::drummerKitMapForStyle (const juce::String&)
+juce::String SessionPlayerPatch::drummerKitMapForStyle (const juce::String& style)
 {
+    if (const auto* spec = drummerKitSpecFor (style))
+        return spec->drumMap;
+
     return {};
 }
 
-juce::StringArray SessionPlayerPatch::drummerKitMissingPieces (const juce::String&)
+juce::StringArray SessionPlayerPatch::drummerKitMissingPieces (const juce::String& style)
 {
-    return {};
+    const auto* spec = drummerKitSpecFor (style);
+
+    if (spec == nullptr)
+        return {};
+
+    // The style's own notes, with every layer on, checked against the kit's map after the
+    // documented DrumMap fallbacks. A piece that still cannot play is reported here, so the
+    // writer's droppedForKit count has a name.
+    DrummerRequest request;
+    request.style = styleKeyOf (style);
+    request.bars = 2;
+    request.complexity = 0.75;
+    request.intensity = 0.6;
+    request.ghostAmount = 0.5;
+    request.fills = 0.0;
+    request.humanize = 0.0;
+    request.seed = 99;
+
+    const auto notes = DrummerGenerator::generate (request);
+    const auto gm = DrumMap::generalMidi();
+    const auto kit = DrumMap::byId (spec->drumMap);
+    juce::StringArray missing;
+
+    for (const auto& note : notes)
+    {
+        if (note.articulation == "cc4")
+            continue;
+
+        const auto piece = gm.pieceFor (note.pitch);
+
+        if (piece != DrumPiece::other && ! kit.hasPiece (piece))
+            missing.addIfNotAlreadyThere (drumPieceId (piece));
+    }
+
+    return missing;
 }
 
 //==============================================================================
