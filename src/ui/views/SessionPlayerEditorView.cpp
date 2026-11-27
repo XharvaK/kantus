@@ -10,6 +10,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
+#include <set>
 
 namespace kantus {
 namespace {
@@ -1696,9 +1698,62 @@ SessionPlayerEditorView::buildDrumPreview (const te::MidiClip& clip)
 std::vector<SessionPlayerEditorView::VoicingPreviewStep>
 SessionPlayerEditorView::buildVoicingPreview (const te::MidiClip& clip)
 {
-    // U-07 (R20 E7): the static preview hook. Red scaffolding until the item lands.
-    juce::ignoreUnused (clip);
-    return {};
+    // U-07 (R20 E7): the voicing pane for bass and keys. Every sixteenth step that has notes
+    // becomes one entry with its pitch set, top line, hand split and chord symbol.
+    std::vector<VoicingPreviewStep> steps;
+
+    if (clip.getSequence().getNumNotes() == 0)
+        return steps;
+
+    const auto type = PlayerController::playerType(clip);
+    if (type != "bass" && type != "keys")
+        return steps;
+
+    const auto recipe = PlayerController::getRecipe(clip);
+    const int leftPos = static_cast<int>(std::lround(propertyOf(recipe, "leftPosition").isVoid()
+                                                         ? 45.0
+                                                         : static_cast<double>(propertyOf(recipe, "leftPosition"))));
+    const int rightPos = static_cast<int>(std::lround(propertyOf(recipe, "rightPosition").isVoid()
+                                                          ? 64.0
+                                                          : static_cast<double>(propertyOf(recipe, "rightPosition"))));
+    const int split = (leftPos + rightPos) / 2;
+    const auto context = PlayerController::contextFor(clip);
+    const double lengthBeats = juce::jmax(1.0, clip.getLengthInBeats().inBeats());
+
+    std::map<int, std::set<int>> byStep;
+
+    for (auto* note : clip.getSequence().getNotes()) {
+        const double beat = note->getStartBeat().inBeats();
+        if (beat < 0.0 || beat >= lengthBeats - 1.0e-9)
+            continue;
+        byStep[juce::roundToInt(beat * 4.0)].insert(note->getNoteNumber());
+    }
+
+    int previousTop = -1;
+
+    for (const auto& [step, pitches] : byStep) {
+        VoicingPreviewStep entry;
+        entry.step = step;
+        entry.pitches.assign(pitches.begin(), pitches.end());
+        entry.topPitch = entry.pitches.back();
+        entry.chordSymbol = context.chordAt(static_cast<double>(step) * 0.25 + 0.001).symbol;
+
+        if (type == "keys") {
+            for (int pitch : entry.pitches) {
+                if (pitch < split)
+                    entry.leftPitches.push_back(pitch);
+                else
+                    entry.rightPitches.push_back(pitch);
+            }
+        }
+
+        entry.octaveJump = type == "bass" && previousTop > 0
+                           && std::abs(entry.topPitch - previousTop) >= 12;
+        previousTop = entry.topPitch;
+        steps.push_back(std::move(entry));
+    }
+
+    return steps;
 }
 
 int SessionPlayerEditorView::drumPreviewBarCount() const
@@ -2427,8 +2482,11 @@ void SessionPlayerEditorView::mouseWheelMove(const juce::MouseEvent& event,
                                              const juce::MouseWheelDetails& wheel)
 {
     // A-09: the groove preview scrolls one bar per wheel step, so every bar is reachable
-    // without widening the panel.
-    if (playerType == "drummer" && drumStepsBounds.contains(event.getPosition())) {
+    // without widening the panel. U-07: the bass and keys voicing pane scrolls the same way.
+    const bool overGroove = playerType == "drummer" && drumStepsBounds.contains(event.getPosition());
+    const bool overVoicing = playerType != "drummer" && keysVisualBounds.contains(event.getPosition());
+
+    if (overGroove || overVoicing) {
         const int delta = wheel.deltaY > 0.0f ? -1 : (wheel.deltaY < 0.0f ? 1 : 0);
 
         if (delta != 0 && scrollDrumPreviewByBar(delta))
@@ -2573,28 +2631,70 @@ void SessionPlayerEditorView::paint(juce::Graphics& g)
             g.fillRoundedRectangle(thumbX, static_cast<float>(scrollbar.getY()), thumbW, trackH,
                                    trackH * 0.5f);
         }
-    } else if (playerType == "keys" && !keysVisualBounds.isEmpty()) {
+    } else if ((playerType == "keys" || playerType == "bass") && !keysVisualBounds.isEmpty()) {
         paintSunken(keysVisualBounds);
-        const auto kb = keysVisualBounds.toFloat().reduced(norma::core::space::s4);
-        const int totalNotes = 48; // C2..B5 (36..83)
-        const float noteW = kb.getWidth() / static_cast<float>(totalNotes);
-        for (int n = 36; n < 84; ++n) {
-            const float kx = kb.getX() + static_cast<float>(n - 36) * noteW;
-            const bool inLeft = (n >= currentLeftPos - 5 && n <= currentLeftPos + 6);
-            const bool inRight = (n >= currentRightPos - 5 && n <= currentRightPos + 7);
-            std::uint32_t col = t.surface_raised;
-            if (inLeft) col = d.track_midi;
-            else if (inRight) col = t.accent_fill;
-            g.setColour(NormaLookAndFeel::colour(col));
-            g.fillRoundedRectangle(kx, kb.getY(), std::max(2.0f, noteW - 1.0f), kb.getHeight(), 1.5f);
+
+        auto* clip = resolveClip();
+        const auto steps = clip != nullptr ? buildVoicingPreview(*clip)
+                                           : std::vector<VoicingPreviewStep>();
+        auto pane = keysVisualBounds.reduced(px(norma::core::space::s8), px(norma::core::space::s4));
+        auto header = pane.removeFromTop(px(norma::core::font::lineHeight::xs));
+        const int barCount = drumPreviewBarCount();
+        drumPreviewFirstBar = std::clamp(drumPreviewFirstBar, 0, std::max(0, barCount - 1));
+        const int firstStep = drumPreviewFirstBar * 16;
+        const int lastStep = firstStep + 32;
+
+        juce::String title = playerType == "bass" ? "Bass Voicing" : "Two Hand Voicing";
+        if (! steps.empty())
+            title += "  " + steps.front().chordSymbol;
+        if (barCount > 1)
+            title += "  BAR " + juce::String(drumPreviewFirstBar + 1) + "/" + juce::String(barCount);
+
+        g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
+        g.setFont(laf.makeFont(norma::core::text::meta));
+        g.drawText(title, header, juce::Justification::centredLeft, false);
+
+        int lowest = playerType == "bass" ? currentBassLo : 36;
+        int highest = playerType == "bass" ? currentBassHi : 84;
+        if (! steps.empty()) {
+            for (const auto& step : steps) {
+                lowest = juce::jmin(lowest, step.pitches.front());
+                highest = juce::jmax(highest, step.topPitch);
+            }
         }
-    } else if (playerType == "bass" && !keysVisualBounds.isEmpty()) {
-        paintSunken(keysVisualBounds);
-        auto r = keysVisualBounds.reduced(px(norma::core::space::s8), px(norma::core::space::s4));
-        g.setColour(NormaLookAndFeel::colour(t.text_secondary));
-        g.setFont(laf.makeFont(norma::core::text::meta, true));
-        g.drawText("Bass Range: " + note_names::forMidiNote(currentBassLo) + " - " + note_names::forMidiNote(currentBassHi),
-                   r, juce::Justification::centredLeft);
+        const float span = static_cast<float>(std::max(1, highest - lowest + 1));
+        const float stepW = static_cast<float>(pane.getWidth()) / 32.0f;
+        const int split = (currentLeftPos + currentRightPos) / 2;
+
+        for (int step = 0; step < 32; ++step) {
+            if ((step % 4) == 0) {
+                g.setColour(NormaLookAndFeel::colour(t.line_divider));
+                const float x = static_cast<float>(pane.getX()) + static_cast<float>(step) * stepW;
+                g.fillRect(x, static_cast<float>(pane.getY()), norma::core::border::width,
+                           static_cast<float>(pane.getHeight()));
+            }
+        }
+
+        for (const auto& step : steps) {
+            if (step.step < firstStep || step.step >= lastStep)
+                continue;
+
+            const float x = static_cast<float>(pane.getX())
+                            + static_cast<float>(step.step - firstStep) * stepW;
+
+            for (int pitch : step.pitches) {
+                const float y = static_cast<float>(pane.getBottom())
+                                - (static_cast<float>(pitch - lowest) + 0.5f) / span
+                                      * static_cast<float>(pane.getHeight());
+                const bool left = playerType == "keys" && pitch < split;
+                const bool top = pitch == step.topPitch;
+
+                g.setColour(NormaLookAndFeel::colour(top ? t.accent_text
+                                                         : (left ? d.track_midi : t.accent_fill)));
+                g.fillRoundedRectangle(x, y - 2.0f, std::max(2.0f, stepW - 1.0f), 4.0f,
+                                       norma::core::radius::xs * 0.5f);
+            }
+        }
     }
 
     if (!chordStripBounds.isEmpty() && playerType != "drummer") {
