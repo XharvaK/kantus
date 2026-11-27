@@ -1877,6 +1877,37 @@ void runDrummerSelfTests (const CheckFn& check)
                missing.isEmpty() && families);
     }
 
+    // A3-04: a requested percussion layer must survive the default auto engine, which
+    // otherwise plays a corpus take that has no percussion part.
+    {
+        DrummerTestEditFixture fixture;
+        auto& edit = fixture.get();
+        auto* track = te::getAudioTracks (edit).getFirst();
+        int shakers = 0;
+
+        if (track != nullptr)
+        {
+            PlayerController::InsertOptions options;
+            options.type = "drummer";
+            options.startBeat = 0.0;
+            options.bars = 4;
+            options.params = testObject ({ { "style", "rock" }, { "seed", 41 }, { "engine", "auto" },
+                                           { "fills", 0.0 }, { "humanize", 0.08 }, { "swing", 0.0 },
+                                           { "followTrackId", "" }, { "drumMap", "gm" },
+                                           { "percussion", "shaker" } });
+
+            if (auto* clip = PlayerController::insertRegion (*track, options))
+                for (const auto& note : bakedNotesOf (*clip))
+                    if (note.pitch == 82)
+                        ++shakers;
+        }
+
+        const bool libraryLoaded = GrooveLibrary::shared().isLoaded();
+        check ("A3-04 LayeredPercussionPlaysOnTheAutoEngine (shakers " + juce::String (shakers)
+                   + ", library " + juce::String (static_cast<int> (libraryLoaded)) + ")",
+               ! libraryLoaded || shakers > 0);
+    }
+
     checkHardening (check);
 }
 
