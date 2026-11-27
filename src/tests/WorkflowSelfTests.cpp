@@ -4,15 +4,18 @@
 #include "engine/AudioSession.h"
 #include "engine/CommandService.h"
 #include "engine/PatchLibrary.h"
+#include "engine/PatternRegion.h"
 #include "engine/ProjectController.h"
 #include "engine/commands/CommandSchemaHelpers.h"
 #include "dsp/StarterInstrumentPlugin.h"
 #include "ui/NormaLookAndFeel.h"
 #include "ui/views/MixerViewComponent.h"
+#include "ui/views/StepSequencerView.h"
 
 #include <tracktion_engine/tracktion_engine.h>
 
 #include <cmath>
+#include <set>
 
 namespace kantus::tests {
 
@@ -392,6 +395,242 @@ void runAudioStackTests(const CheckFn& check)
           createdOk && routingOk && mixerOk && flattenOk && flatPeak > -20.0 && undoOk);
 }
 
+te::MidiClip* findMidiClipForTest(te::Edit& edit, const juce::String& idText)
+{
+    if (idText.isEmpty())
+        return nullptr;
+
+    return dynamic_cast<te::MidiClip*>(
+        te::findClipForID(edit, te::EditItemID::fromString(idText)));
+}
+
+int countNotesWithPitch(const te::MidiList& list, int pitch)
+{
+    int count = 0;
+
+    for (const auto* note : list.getNotes())
+        if (note != nullptr && note->getNoteNumber() == pitch)
+            ++count;
+
+    return count;
+}
+
+bool hasNoteAtBeat(const te::MidiList& list, int pitch, double beat, double lengthBeats)
+{
+    for (const auto* note : list.getNotes()) {
+        if (note == nullptr || note->getNoteNumber() != pitch)
+            continue;
+
+        if (std::abs(note->getStartBeat().inBeats() - beat) < 1.0e-6
+            && std::abs(note->getLengthBeats().inBeats() - lengthBeats) < 1.0e-6)
+            return true;
+    }
+
+    return false;
+}
+
+int countDistinctPixels(const juce::Image& image)
+{
+    if (! image.isValid())
+        return 0;
+
+    std::set<juce::uint32> colours;
+
+    for (int y = 0; y < image.getHeight(); y += 2)
+        for (int x = 0; x < image.getWidth(); x += 2)
+            colours.insert(image.getPixelAt(x, y).getARGB());
+
+    return static_cast<int>(colours.size());
+}
+
+void runPatternTests(const CheckFn& check)
+{
+    ScopedTempDir temp("pattern");
+    juce::ignoreUnused(temp);
+
+    AudioSession session(false);
+    auto& edit = session.getEdit();
+    auto& controller = session.getProjectController();
+    auto& host = session.getPluginHostManager();
+    CommandService service(session);
+
+    controller.resetToEmptyProject(host);
+    deleteAllUserTracks(controller, edit);
+
+    auto* track = controller.addMidiTrack("Pattern Track");
+    check("Workflow I-03 pattern fixture builds a MIDI track", track != nullptr);
+
+    if (track == nullptr)
+        return;
+
+    const int createUndoBefore = edit.getUndoManager().getUndoDescriptions().size();
+
+    auto createArgs = makeObject();
+    setProp(createArgs, "trackId", track->itemID.toString());
+    setProp(createArgs, "startBeat", 0.0);
+    setProp(createArgs, "lengthBeats", 4.0);
+    setProp(createArgs, "name", "Pattern 1");
+
+    const auto created = service.execute("kantus.pattern.create", createArgs, "i03-create");
+    const auto clipId = propertyOf(created.readback, "clipId").toString();
+    auto* clip = findMidiClipForTest(edit, clipId);
+    const auto initial = clip != nullptr ? PatternRegion::patternOf(*clip) : std::nullopt;
+
+    const bool defaultsOk = created.status == "applied_verified"
+                            && clip != nullptr
+                            && static_cast<bool>(clip->state.getProperty("kantusPattern", false))
+                            && initial.has_value()
+                            && static_cast<int>(initial->rows.size()) == PatternRegion::kRowCount
+                            && initial->rows[0].length == 16
+                            && initial->rows[0].rate == "1/16"
+                            && edit.getUndoManager().getUndoDescriptions().size()
+                                   == createUndoBefore + 1;
+
+    check("Workflow I-03 pattern.create makes a 16 row 64 step region in one undo step",
+          defaultsOk);
+
+    if (clip == nullptr)
+        return;
+
+    auto setStep = [&service, &clipId](int row, int step, int velocity, double gate,
+                                        int probability, int ratchet, int repeat) {
+        auto args = makeObject();
+        setProp(args, "clipId", clipId);
+        setProp(args, "row", row);
+        setProp(args, "step", step);
+        setProp(args, "enabled", true);
+        setProp(args, "velocity", velocity);
+        setProp(args, "gate", gate);
+        setProp(args, "probability", probability);
+        setProp(args, "ratchet", ratchet);
+        setProp(args, "repeat", repeat);
+        return service.execute("kantus.pattern.setStep", args,
+                               "i03-step-" + juce::String(row) + "-" + juce::String(step));
+    };
+
+    setStep(0, 0, 120, 0.5, 100, 2, 0);
+    setStep(0, 4, 120, 0.5, 100, 2, 0);
+    setStep(0, 8, 120, 0.5, 100, 2, 0);
+    setStep(1, 2, 90, 0.25, 100, 1, 0);
+
+    auto setRowArgs = makeObject();
+    setProp(setRowArgs, "clipId", clipId);
+    setProp(setRowArgs, "row", 2);
+    setProp(setRowArgs, "length", 8);
+    setProp(setRowArgs, "rate", "1/8");
+    const auto rowResult = service.execute("kantus.pattern.setRow", setRowArgs, "i03-row-2");
+
+    setStep(2, 0, 100, 0.5, 100, 1, 2);
+    setStep(3, 0, 110, 0.5, 0, 1, 0);
+
+    const auto pattern = PatternRegion::patternOf(*clip);
+    const bool roundTrip = rowResult.status == "applied_verified"
+                           && pattern.has_value()
+                           && pattern->rows[0].steps[0].enabled
+                           && pattern->rows[0].steps[0].velocity == 120
+                           && std::abs(pattern->rows[0].steps[0].gate - 0.5f) < 1.0e-4f
+                           && pattern->rows[0].steps[0].probability == 100
+                           && pattern->rows[0].steps[0].ratchet == 2
+                           && pattern->rows[0].steps[0].repeat == 0
+                           && pattern->rows[1].steps[2].velocity == 90
+                           && pattern->rows[2].length == 8
+                           && pattern->rows[2].rate == "1/8"
+                           && pattern->rows[2].steps[0].repeat == 2
+                           && pattern->rows[3].steps[0].enabled
+                           && pattern->rows[3].steps[0].probability == 0;
+
+    check("Workflow I-03 per-step velocity gate probability ratchet repeat and per-row length rate round trip",
+          roundTrip);
+
+    const bool undoOk = controller.undo()
+                        && pattern.has_value()
+                        && ! [&] {
+                               const auto afterUndo = PatternRegion::patternOf(*clip);
+                               return afterUndo.has_value()
+                                      && afterUndo->rows[3].steps[0].enabled;
+                           }();
+
+    check("Workflow I-03 a step edit is one undo step", undoOk);
+
+    if (undoOk)
+        controller.redo();
+
+    auto toArgs = makeObject();
+    setProp(toArgs, "clipId", clipId);
+    setProp(toArgs, "name", "Pattern 1 MIDI");
+    const auto converted = service.execute("kantus.pattern.toMidi", toArgs, "i03-to-midi");
+
+    const auto midiClipId = propertyOf(converted.readback, "clipId").toString();
+    const int reportedNotes = static_cast<int>(propertyOf(converted.readback, "noteCount"));
+    auto* midiClip = findMidiClipForTest(edit, midiClipId);
+    const auto* list = midiClip != nullptr ? &midiClip->getSequence() : nullptr;
+
+    const bool notesOk = converted.status == "applied_verified"
+                         && list != nullptr
+                         && reportedNotes == 10
+                         && list->getNumNotes() == 10
+                         && countNotesWithPitch(*list, 60) == 6
+                         && countNotesWithPitch(*list, 61) == 1
+                         && countNotesWithPitch(*list, 62) == 3
+                         && hasNoteAtBeat(*list, 60, 0.0, 0.0625)
+                         && hasNoteAtBeat(*list, 60, 0.125, 0.0625)
+                         && hasNoteAtBeat(*list, 60, 1.0, 0.0625)
+                         && hasNoteAtBeat(*list, 61, 0.5, 0.0625)
+                         && hasNoteAtBeat(*list, 62, 0.0, 0.125)
+                         && hasNoteAtBeat(*list, 62, 0.5, 0.125)
+                         && hasNoteAtBeat(*list, 62, 1.0, 0.125);
+
+    check("Workflow I-03 toMidi renders ratchets repeats gates and deterministic probability",
+          notesOk);
+
+    const bool convertOk = notesOk
+                           && findMidiClipForTest(edit, clipId) == nullptr
+                           && ! static_cast<bool>(midiClip->state.getProperty("kantusPattern", false));
+
+    check("Workflow I-03 Convert to MIDI Region replaces the pattern clip", convertOk);
+
+    bool restoreOk = false;
+
+    if (convertOk) {
+        restoreOk = controller.undo()
+                    && findMidiClipForTest(edit, clipId) != nullptr
+                    && findMidiClipForTest(edit, midiClipId) == nullptr;
+
+        if (restoreOk)
+            controller.redo();
+    }
+
+    check("Workflow I-03 converting to MIDI is one undo step", restoreOk);
+
+    NormaLookAndFeel laf;
+    StepSequencerView sequencer(laf);
+    sequencer.setSize(960, 420);
+
+    auto viewPattern = PatternRegion::normalised(pattern.value_or(PatternRegion::defaultPattern()));
+    sequencer.setPattern(viewPattern);
+
+    int changedRow = -1;
+    int changedStep = -1;
+    sequencer.setStepChangedCallback([&](int row, int step, const PatternRegion::Step& next) {
+        changedRow = row;
+        changedStep = step;
+        viewPattern.rows[static_cast<std::size_t>(row)].steps[static_cast<std::size_t>(step)] = next;
+        sequencer.setPattern(viewPattern);
+    });
+
+    sequencer.toggleStepForTest(1, 3);
+    const auto image = sequencer.createComponentSnapshot(sequencer.getLocalBounds(), false, 1.0f);
+    const int colours = countDistinctPixels(image);
+    const auto cell = sequencer.getStepBoundsForTest(0, 0);
+
+    check("Workflow I-03 Norma step sequencer draws the grid and toggles a step",
+          changedRow == 1 && changedStep == 3
+              && viewPattern.rows[1].steps[3].enabled
+              && sequencer.getPattern().rows[1].steps[3].enabled
+              && colours >= 3
+              && ! cell.isEmpty());
+}
+
 void runMidiStackTests(const CheckFn& check)
 {
     ScopedTempDir temp("midi-stack");
@@ -569,6 +808,7 @@ void runWorkflowSelfTests(AudioSession& session, const CheckFn& check)
     runTemplateTests(check);
     runAudioStackTests(check);
     runMidiStackTests(check);
+    runPatternTests(check);
 }
 
 } // namespace kantus::tests

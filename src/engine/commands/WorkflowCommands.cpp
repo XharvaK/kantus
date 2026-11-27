@@ -1,5 +1,6 @@
 #include "engine/commands/CommandModules.h"
 
+#include "engine/PatternRegion.h"
 #include "engine/ProjectTemplates.h"
 #include "engine/TrackStacks.h"
 #include "engine/commands/CommandSchemaHelpers.h"
@@ -205,6 +206,30 @@ CommandResult handleTrackStackFlatten(CommandService& service, const juce::var& 
     return result;
 }
 
+CommandResult handlePatternCreate(CommandService& service, const juce::var& args)
+{
+    juce::ignoreUnused(service, args);
+    return rejectedResult("rejected.not_implemented", "Pattern regions are not implemented yet.");
+}
+
+CommandResult handlePatternSetStep(CommandService& service, const juce::var& args)
+{
+    juce::ignoreUnused(service, args);
+    return rejectedResult("rejected.not_implemented", "Pattern regions are not implemented yet.");
+}
+
+CommandResult handlePatternSetRow(CommandService& service, const juce::var& args)
+{
+    juce::ignoreUnused(service, args);
+    return rejectedResult("rejected.not_implemented", "Pattern regions are not implemented yet.");
+}
+
+CommandResult handlePatternToMidi(CommandService& service, const juce::var& args)
+{
+    juce::ignoreUnused(service, args);
+    return rejectedResult("rejected.not_implemented", "Pattern regions are not implemented yet.");
+}
+
 } // namespace
 
 // workflow commands such as templates, stacks and Smart Tempo.
@@ -245,6 +270,59 @@ void appendWorkflowSpecs(std::vector<CommandSpec>& list)
                      objectSchema({ { "stackId", stringSchema(1) } }, { "stackId" }),
                      [](CommandService& service, const juce::var& args) {
                          return handleTrackStackFlatten(service, args);
+                     },
+                     false, true });
+
+    list.push_back({ "kantus.pattern.create", "Create Pattern Region", "reversible",
+                     "document",
+                     objectSchema({ { "trackId", stringSchema(1) },
+                                    { "startBeat", numberSchema(0.0) },
+                                    { "lengthBeats", numberSchema(0.25) },
+                                    { "name", stringSchema() } },
+                                  { "trackId" }),
+                     [](CommandService& service, const juce::var& args) {
+                         return handlePatternCreate(service, args);
+                     },
+                     false, true });
+
+    list.push_back({ "kantus.pattern.setStep", "Set Pattern Step", "reversible",
+                     "document",
+                     objectSchema({ { "clipId", stringSchema(1) },
+                                    { "row", integerSchema(0, PatternRegion::kRowCount - 1) },
+                                    { "step", integerSchema(0, PatternRegion::kStepCount - 1) },
+                                    { "enabled", booleanSchema() },
+                                    { "velocity", integerSchema(PatternRegion::kMinVelocity,
+                                                                PatternRegion::kMaxVelocity) },
+                                    { "gate", numberSchema(0.05, 2.0) },
+                                    { "probability", integerSchema(0, 100) },
+                                    { "ratchet", integerSchema(1, 8) },
+                                    { "repeat", integerSchema(0, 8) } },
+                                  { "clipId", "row", "step" }),
+                     [](CommandService& service, const juce::var& args) {
+                         return handlePatternSetStep(service, args);
+                     },
+                     false, true });
+
+    list.push_back({ "kantus.pattern.setRow", "Set Pattern Row", "reversible",
+                     "document",
+                     objectSchema({ { "clipId", stringSchema(1) },
+                                    { "row", integerSchema(0, PatternRegion::kRowCount - 1) },
+                                    { "length", integerSchema(1, PatternRegion::kStepCount) },
+                                    { "rate", enumSchema("string", { "1/4", "1/8", "1/16",
+                                                                     "1/32" }) } },
+                                  { "clipId", "row" }),
+                     [](CommandService& service, const juce::var& args) {
+                         return handlePatternSetRow(service, args);
+                     },
+                     false, true });
+
+    list.push_back({ "kantus.pattern.toMidi", "Convert Pattern to MIDI Region", "reversible",
+                     "document",
+                     objectSchema({ { "clipId", stringSchema(1) },
+                                    { "name", stringSchema() } },
+                                  { "clipId" }),
+                     [](CommandService& service, const juce::var& args) {
+                         return handlePatternToMidi(service, args);
                      },
                      false, true });
 }
