@@ -1816,6 +1816,50 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
         check("Players_TenPresetsPerTypeAndUserPresets (" + detail + ")", countsOk && applyOk && userOk);
     }
 
+    // U-11 (R20 E9 neutral naming): every Drummer persona gets a neutral name and a trait from
+    // the measured pocket and busyness only, never a real musician name.
+    {
+        const auto styles = PlayerController::describeStyles("drummer");
+        const auto personasVar = vget(styles, "personas");
+        const auto* personas = personasVar.getArray();
+        const int count = personas != nullptr ? personas->size() : 0;
+        bool ok = count > 0;
+
+        const juce::StringArray banned {
+            "john", "steve", "jeff", "bill", "bonham", "porcaro", "colaiuta", "gadd",
+            "weckl", "chambers", "starr", "grohl", "moon", "rich", "cobham", "williams"
+        };
+
+        if (personas != nullptr) {
+            for (const auto& persona : *personas) {
+                const int drummer = static_cast<int>(numberOf(vget(persona, "drummer")));
+                const double pocket = numberOf(vget(persona, "pocketMs"));
+                const double busy = numberOf(vget(persona, "busyness"));
+                const auto name = vget(persona, "name").toString();
+                const auto trait = vget(persona, "trait").toString();
+
+                const juce::String expected = busy >= 0.62 ? juce::String("busy")
+                                           : pocket >= 7.0 ? juce::String("laid back")
+                                           : pocket <= -7.0 ? juce::String("tight")
+                                           : busy >= 0.45 ? juce::String("dynamic")
+                                                          : juce::String("steady");
+
+                ok = ok && name == "Drummer " + juce::String(drummer) + ", " + expected
+                     && trait == expected
+                     && !vget(persona, "families").isVoid()
+                     && !vget(persona, "bpmMin").isVoid()
+                     && !vget(persona, "bpmMax").isVoid();
+
+                for (const auto& word : banned)
+                    ok = ok && !name.toLowerCase().contains(word);
+            }
+        }
+
+        const auto again = vget(PlayerController::describeStyles("drummer"), "personas");
+        ok = ok && countOf(again) == count;
+        check("Players_PersonaTraitsAreNeutral (" + juce::String(count) + " personas)", ok);
+    }
+
     // Leave the shared session as this suite found it: later suites walk every track's controls
     // (keyboard focus within a step budget, for one), so the tracks made here must go.
     {
