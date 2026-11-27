@@ -19,6 +19,8 @@ constexpr double kInf = std::numeric_limits<double>::max();
 constexpr int kStepsPerBeat = 4;
 /** R20 BA6: a slide travels back to the note over this window (UNVERIFIED tuning). */
 constexpr double kSlideTimeMs = 80.0;
+/** R20 section 10 neoSoul: the last eighth of a beat sits this late (UNVERIFIED tuning). */
+constexpr double kNeoSoulLateMs = 18.0;
 
 //==============================================================================
 // Small numeric and pitch helpers
@@ -137,6 +139,8 @@ struct StyleSpec
     std::vector<GrooveCell> tier2;
     std::string turn;
     std::vector<FillShape> fills;
+    /** Walking styles: keep half notes whatever the section energy says (jazzTwoFeel). */
+    bool twoFeel = false;
 };
 
 const std::vector<StyleSpec>& styleTable()
@@ -209,6 +213,13 @@ const std::vector<StyleSpec>& styleTable()
           "",
           { walkUp, chromaticRun } },
 
+        { "jazzTwoFeel", "Jazz Two Feel",
+          "Half note walking that stays two feel in every section. Jazz and ballads.",
+          32, -4.0, 0.50, false, false, true,
+          {}, {}, {},
+          "",
+          { walkUp, chromaticRun }, true },
+
         { "discoOctave", "Disco Octave",
           "Driving octave-jumping eighths with a push. Disco and dance.",
           33, 0.0, 0.25, false, false, false,
@@ -256,6 +267,42 @@ const std::vector<StyleSpec>& styleTable()
             "R5R5O5O5R5R5O5O5", "RO5RO5RO5RO5RO5R", "R5O5O5R5R5O5R5" },
           "R.5.O.5.R.5.O.5.",
           { walkUp, octavePickup } },
+
+        { "neoSoul", "Neo Soul",
+          "Sparse laid back soul with the last eighth of the beat behind. Neo soul and R and B.",
+          33, 6.0, 0.65, true, false, false,
+          { "R-----R-----R---", "R---------R-----", "R-----R-----R---",
+            "R-------R-R-----", "R-----R---------", "R-------R-----R-" },
+          { "R-----R-R-----R-", "R-----3-----R---", "R-----R-----5-R-",
+            "R---R-----R---R-", "R-----R-R---R---", "R-----5-----R-R-" },
+          { "R-.R--R-R---R-5-", "R-.R3-R---5-R-A-", "R--R--R-R-5-R---",
+            "R-.R--5-R---3-A-", "R-.R--R-R---5-A-", "R--5--R-R-3-R-A-" },
+          "R-----R-3-5-A---",
+          { walkUp, chromaticRun, arpDown } },
+
+        { "gospel", "Gospel",
+          "Warm roots and thirds that walk up into every change. Gospel and soul.",
+          33, 2.0, 0.70, true, false, false,
+          { "R-------R-------", "R-----R---------", "R-------R---R---",
+            "R---R-----------", "R-------R---R---", "R-----R-----R---" },
+          { "R-----R-5---R---", "R---3-5---R-----", "R-----5-R---3---",
+            "R---R-5---R-3---", "R-----3-5---R---", "R---5---R-3-----" },
+          { "R-3-5-R-3-5-R-A-", "R-5-R-3-5-R-3-A-", "R-3-R-5-3-R-5-A-",
+            "R-5-3-R-5-3-R-A-", "R-3-5-3-R-5-3-A-", "R-5-R-3-R-5-3-A-" },
+          "R-3-5-R-3-5-A-A-",
+          { walkUp, chromaticRun, arpDown } },
+
+        { "afrobeat", "Afrobeat",
+          "Syncopated sixteenth roots and fifths over a rolling groove. Afrobeat and highlife.",
+          33, 1.0, 0.40, false, false, false,
+          { "R--R--R---R--R--", "R---R--R--R-R---", "R--R-R---R--R---",
+            "R---R--R-R---R--", "R-R---R--R--R---", "R--R---R--R-R---" },
+          { "R--R-5-R--R-5-R-", "R-5--R--R-5--R--", "R--R-O--R--R-O--",
+            "R-5--R--R-5-R---", "R--R-5---R--R-5-", "R-5-R--R-5-R--R-" },
+          { "R-5R-5R-R-5R-5R-", "R5-R5-R-R5-R5-R-", "R-5R-5-R-5R-5-R-",
+            "R5-R-R5-R5-R-R5-", "R-5-R5-R-5-R5-R-", "R5-R-5R-R5-R-5R-" },
+          "R-5-R-5-R-5-R-A-",
+          { walkUp, chromaticRun, funkPush } },
 
         { "balladSustain", "Ballad",
           "Long sustained roots and fifths with soft approaches. Slow songs.",
@@ -1529,6 +1576,16 @@ void applyTargets (const Plan& p, std::vector<Note>& notes)
                 continue;
             }
 
+            // A preset pitch (walking, triplet and gospel notes) is deliberate, never re-voiced,
+            // but it still occupies the window so no extra approach is invented over it.
+            if (n.presetPitch)
+            {
+                if (n.straight >= change - 1.0 - kEps && n.straight < change - kEps)
+                    anyInWindow = true;
+
+                continue;
+            }
+
             if (changeNote == nullptr && std::abs (n.straight - change) <= kEps)
                 changeNote = &n;
 
@@ -1979,6 +2036,70 @@ void applySectionPushes (Plan& p, std::vector<Note>& notes)
                       [] (const Note& a, const Note& b) { return a.straight < b.straight; });
 }
 
+/** R20 section 10 gospel: the last beat of a bar that leads into a chord change becomes a
+    chromatic walk-up into the new root. Fill bars keep their fill. */
+void applyGospelWalkUps (Plan& p, std::vector<Note>& notes)
+{
+    if (! anyStyleIs (*p.style, { "gospel" }) || p.ctx.chords.empty() || p.anchors.empty())
+        return;
+
+    const int low = p.request.lowestNote;
+    const int high = p.request.highestNote;
+
+    for (int b = 0; b + 1 < p.numBars; ++b)
+    {
+        if (p.bars[static_cast<std::size_t> (b)].fillBar)
+            continue;
+
+        const double barStart = barStartOf (p, b);
+        const double barEnd = barStart + p.barLength;
+
+        if (! p.ctx.chordChangesAt (barEnd, 0.01) && (b % 4) != 3)
+            continue;
+
+        const double runStart = barEnd - 1.0;
+
+        if (runStart < barStart + kEps)
+            continue;
+
+        const int index = juce::jlimit (0, static_cast<int> (p.anchors.size()) - 1,
+                                        spanIndexAt (p.ctx.chords,
+                                                     juce::jmin (barEnd,
+                                                                 p.ctx.chords.back().endBeat - kEps)));
+        const int target = p.anchors[static_cast<std::size_t> (index)];
+        int start = target - 4;
+
+        if (start < low)
+            start = juce::jmin (high - 3, target + 1);
+
+        notes.erase (std::remove_if (notes.begin(), notes.end(),
+                                     [runStart, barEnd] (const Note& n)
+                                     {
+                                         return ! n.fill && n.straight >= runStart - kEps
+                                                && n.straight < barEnd - kEps;
+                                     }),
+                     notes.end());
+
+        for (int k = 0; k < 4; ++k)
+        {
+            Note n;
+            n.straight = runStart + static_cast<double> (k) * 0.25;
+            n.rawLength = 0.25;
+            n.role = k == 3 ? 'A' : 'S';
+            n.absBar = absBarOf (p, b);
+            n.presetPitch = true;
+            n.pitch = juce::jlimit (low, high, start + k);
+            n.passing = k < 3;
+            n.approach = k == 3;
+            n.articulation = k == 3 ? "approach" : "passing";
+            notes.push_back (n);
+        }
+    }
+
+    std::stable_sort (notes.begin(), notes.end(),
+                      [] (const Note& a, const Note& b) { return a.straight < b.straight; });
+}
+
 //==============================================================================
 // R20 BA3: Walking 2.0. Targets first, then the trajectory between them.
 //
@@ -2127,6 +2248,10 @@ std::vector<WalkingBarPlan> planWalking (const Plan& p)
 
         if (barBeats != 4)
             w.twoFeel = false;
+
+        // R20 section 10: jazzTwoFeel stays in half notes whatever the section energy says.
+        if (p.style->twoFeel && barBeats == 4)
+            w.twoFeel = true;
 
         // 2H-A07: beat 3 is heard against the chord sounding at beat 3, so a two beat chord
         // change like | Dm7 G7 | uses the G7 tones, not the chord at the bar start.
@@ -2570,6 +2695,10 @@ void assignTiming (const Plan& p, std::vector<Note>& notes)
         const int step = barStepOf (p, n.straight);
         const double residual = drawNormal (p.seed, "timing", n.absBar, step, "timing") * (1.0 + 3.0 * r.humanize);
         n.performed = p.ctx.performedBeat (n.straight, p.style->pocketMs + residual);
+
+        // R20 section 10 neoSoul: the last eighth of the beat sits behind the grid.
+        if (anyStyleIs (*p.style, { "neoSoul" }) && step % kStepsPerBeat == 2)
+            n.performed += players::msToBeats (kNeoSoulLateMs, p.bpm);
     }
 }
 
@@ -3295,6 +3424,31 @@ BassRequest BassGenerator::defaultsForStyle (const juce::String& styleId)
         r.ghostsAndMutes = 0.0;
         r.gate = 0.5;
     }
+    else if (r.style == "neoSoul")
+    {
+        r.melody = 0.75;
+        r.phrasing = 0.6;
+        r.slides = 0.2;
+    }
+    else if (r.style == "gospel")
+    {
+        r.melody = 0.8;
+        r.phrasing = 0.55;
+    }
+    else if (r.style == "afrobeat")
+    {
+        r.melody = 0.55;
+        r.octaves = 0.4;
+        r.phrasing = 0.35;
+        r.slides = 0.15;
+    }
+    else if (r.style == "jazzTwoFeel")
+    {
+        r.melody = 0.85;
+        r.phrasing = 0.8;
+        r.ghostsAndMutes = 0.25;
+        r.complexity = 0.35;
+    }
     else if (r.style == "balladSustain")
     {
         r.phrasing = 0.95;
@@ -3564,6 +3718,7 @@ std::vector<PlayerEvent> BassGenerator::generate (const BassRequest& requestIn, 
     std::stable_sort (notes.begin(), notes.end(), [] (const Note& a, const Note& b) { return a.straight < b.straight; });
 
     resolvePitches (p, notes);
+    applyGospelWalkUps (p, notes);
     applySectionPushes (p, notes);
 
     if (! p.style->walking)

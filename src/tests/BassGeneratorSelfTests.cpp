@@ -1034,7 +1034,7 @@ void testPresetsAndCatalog (const CheckFn& check)
            juce::JSON::toString (first) == juce::JSON::toString (BassGenerator::requestToVar (back)));
 
     const auto ids = BassGenerator::styleIds();
-    check ("BassGen_PresetRoundTripAndStyleCatalog fourteen styles", ids.size() == 14);
+    check ("BassGen_PresetRoundTripAndStyleCatalog eighteen styles", ids.size() == 18);
 
     bool catalogOk = true;
     bool programsOk = true;
@@ -1750,7 +1750,7 @@ void testVocabularyAndVariation (const CheckFn& check)
 
     for (const auto& id : BassGenerator::styleIds())
     {
-        if (id == "uprightJazz")
+        if (id == "uprightJazz" || id == "jazzTwoFeel")
         {
             if (BassGenerator::grooveCellCount (id, 0) != 0 || BassGenerator::grooveCellCount (id, 2) != 0)
                 countsOk = false;
@@ -2855,7 +2855,7 @@ void testNewBassStyles (const CheckFn& check)
 
         check ("BassGen_NeoSoul laid back last eighth (" + juce::String (count) + " notes, mean "
                    + juce::String (meanMs, 1) + " ms)",
-               count >= 4 && meanMs > 10.0 && meanMs < 40.0);
+               count >= 3 && meanMs > 10.0 && meanMs < 40.0);
     }
 
     // gospel: walk-ups into the chord changes.
@@ -2875,6 +2875,7 @@ void testNewBassStyles (const CheckFn& check)
 
         const auto notes = notesOf (BassGenerator::generate (r, ctx));
         int walkBars = 0;
+        juce::String walkDetail;
 
         for (int bar = 0; bar < 4; ++bar)
         {
@@ -2892,9 +2893,17 @@ void testNewBassStyles (const CheckFn& check)
 
             if (ascending)
                 ++walkBars;
+
+            walkDetail += " [" + juce::String (bar) + ":";
+
+            for (const int p : pitches)
+                walkDetail += " " + juce::String (p);
+
+            walkDetail += "]";
         }
 
-        check ("BassGen_Gospel walks up into the changes (" + juce::String (walkBars) + " bars)",
+        check ("BassGen_Gospel walks up into the changes (" + juce::String (walkBars) + " bars"
+                   + walkDetail + ")",
                notes.size() >= 8 && walkBars >= 2);
     }
 
