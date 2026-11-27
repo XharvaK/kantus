@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -1566,6 +1567,18 @@ struct Engine
     void fillApproach (double bs, std::uint32_t absBar, double ix, int fillStartStep);
     void generateBar (int bar);
     void addPedal();
+
+    // C3-01 (R20 K6 part 2, I2..I5): the shared band decisions. Every reader is neutral when
+    // the matching vector is empty, so the generator output is unchanged without a band brain.
+    bool barRests (int bar) const;
+    bool barOwnedByAnotherPlayer (int bar) const;
+    bool beatInFillSpan (double beat) const;
+    bool barTouchesFillSpan (int bar) const;
+    std::vector<double> landingBeatsInBar (int bar) const;
+    void pushSectionChords (int bar, double ix, std::size_t firstEvent);
+    void emitLandingChords (int bar, double ix);
+    void followDrumVelocity (int bar, std::size_t firstEvent);
+    void simplifyToHalfBarAnchors (std::string& rhCell, std::string& lhCell) const;
 };
 
 } // namespace
@@ -2477,6 +2490,207 @@ void Engine::fillApproach (double bs, std::uint32_t absBar, double ix, int fillS
     }
 }
 
+bool Engine::barRests (int bar) const
+{
+    const auto& layOut = context.decisions.layOut;
+    return bar >= 0 && static_cast<std::size_t> (bar) < layOut.size()
+        && layOut[static_cast<std::size_t> (bar)];
+}
+
+bool Engine::barOwnedByAnotherPlayer (int bar) const
+{
+    const auto& owners = context.decisions.fillOwner;
+
+    if (bar < 0 || static_cast<std::size_t> (bar) >= owners.size())
+        return false;
+
+    const auto owner = owners[static_cast<std::size_t> (bar)];
+    return owner == FillOwner::drums || owner == FillOwner::bass;
+}
+
+bool Engine::beatInFillSpan (double beat) const
+{
+    for (const auto& span : context.decisions.fillSpans)
+        if (beat >= span.startBeat - 1.0e-6 && beat < span.endBeat - 1.0e-6)
+            return true;
+
+    return false;
+}
+
+bool Engine::barTouchesFillSpan (int bar) const
+{
+    const double bs = bar * beatsPerBar;
+    const double be = bs + beatsPerBar;
+
+    for (const auto& span : context.decisions.fillSpans)
+        if (span.endBeat > bs + 1.0e-6 && span.startBeat < be - 1.0e-6)
+            return true;
+
+    return false;
+}
+
+std::vector<double> Engine::landingBeatsInBar (int bar) const
+{
+    const double bs = bar * beatsPerBar;
+    const double be = bs + beatsPerBar;
+    std::vector<double> beats;
+
+    for (const auto& span : context.decisions.fillSpans)
+        if (span.endBeat > bs - 1.0e-6 && span.endBeat < be - 1.0e-6
+            && span.endBeat < context.regionLengthBeats - 1.0e-6)
+            beats.push_back (span.endBeat);
+
+    return beats;
+}
+
+/** I3: a section the band pushes into is anticipated by an eighth with the landing chord. */
+void Engine::pushSectionChords (int bar, double ix, std::size_t firstEvent)
+{
+    const auto& pushes = context.decisions.pushIntoSection;
+
+    if (pushes.empty())
+        return;
+
+    const double bs = bar * beatsPerBar;
+    const double be = bs + beatsPerBar;
+    const auto absBar = static_cast<std::uint32_t> (context.regionStartBar + bar);
+
+    for (std::size_t i = 0; i < pushes.size() && i < context.sections.size(); ++i)
+    {
+        if (! pushes[i])
+            continue;
+
+        const double landing = context.sections[i].startBeat;
+
+        if (landing <= 1.0e-6 || landing >= context.regionLengthBeats - 1.0e-6)
+            continue;
+
+        const double pushBeat = landing - 0.5;
+
+        if (pushBeat < bs - 1.0e-6 || pushBeat >= be - 1.0e-6)
+            continue;
+
+        if (beatInFillSpan (pushBeat))
+            continue;
+
+        // A turn cell may already hit the same eighth with the old chord. The push replaces it,
+        // voiced as the chord the section lands on.
+        events.erase (std::remove_if (events.begin() + static_cast<std::ptrdiff_t> (firstEvent),
+                                      events.end(),
+                                      [pushBeat] (const PlayerEvent& e)
+                                      {
+                                          return e.isNote() && e.articulation != "left"
+                                              && e.articulation != "landing"
+                                              && std::abs (e.startBeats - pushBeat) <= 0.08;
+                                      }),
+                      events.end());
+
+        const int idx = chordIndexAt (landing + 0.01);
+        const auto& source = voicingAt (idx);
+        const int n = static_cast<int> (source.size());
+
+        if (n == 0)
+            continue;
+
+        std::vector<Hit> hits;
+
+        for (int k = 0; k < n; ++k)
+            hits.push_back ({ source[static_cast<std::size_t> (k)], k,
+                              k == n - 1 ? 0 : (k == 0 ? -1 : -3) });
+
+        const int step = juce::jlimit (0, juce::jmax (0, stepsPerBar - 1),
+                                       static_cast<int> (std::lround ((pushBeat - bs) * 4.0)));
+        emitNotes (hits, pushBeat, 0.4, "push", step, absBar, ix, 4, false, false, idx);
+    }
+}
+
+/** I2: the chord the fill lands on, hit with a crash accent on the downbeat. */
+void Engine::emitLandingChords (int bar, double ix)
+{
+    const auto absBar = static_cast<std::uint32_t> (context.regionStartBar + bar);
+    const auto bs = bar * beatsPerBar;
+
+    for (double beat : landingBeatsInBar (bar))
+    {
+        const int idx = chordIndexAt (beat + 0.01);
+        const auto& source = voicingAt (idx);
+        const int n = static_cast<int> (source.size());
+
+        if (n == 0)
+            continue;
+
+        std::vector<Hit> hits;
+
+        for (int k = 0; k < n; ++k)
+            hits.push_back ({ source[static_cast<std::size_t> (k)], k,
+                              k == n - 1 ? 7 : (k == 0 ? -1 : -3) });
+
+        const int step = juce::jlimit (0, juce::jmax (0, stepsPerBar - 1),
+                                       static_cast<int> (std::lround ((beat - bs) * 4.0)));
+        emitNotes (hits, beat, 0.9, "landing", step, absBar, ix, 10, false, false, idx);
+    }
+}
+
+/** I4: the keys breathe with the followed drummer's bar velocity, mean within plus or minus 8. */
+void Engine::followDrumVelocity (int bar, std::size_t firstEvent)
+{
+    const auto& values = context.decisions.drumBarVelocity;
+
+    if (bar < 0 || static_cast<std::size_t> (bar) >= values.size() || values[static_cast<std::size_t> (bar)] <= 0.0)
+        return;
+
+    const double target = juce::jlimit (1.0, 127.0, values[static_cast<std::size_t> (bar)]);
+
+    for (int pass = 0; pass < 4; ++pass)
+    {
+        double sum = 0.0;
+        int count = 0;
+
+        for (auto k = firstEvent; k < events.size(); ++k)
+            if (events[k].isNote() && events[k].articulation != "left")
+            {
+                sum += static_cast<double> (events[k].velocity);
+                ++count;
+            }
+
+        if (count == 0)
+            return;
+
+        const double mean = sum / static_cast<double> (count);
+
+        if (std::abs (mean - target) < 0.5)
+            return;
+
+        const int delta = static_cast<int> (std::lround (target - mean));
+
+        if (delta == 0)
+            return;
+
+        for (auto k = firstEvent; k < events.size(); ++k)
+            if (events[k].isNote() && events[k].articulation != "left")
+                events[k].velocity = juce::jlimit (1, 127, events[k].velocity + delta);
+    }
+}
+
+/** I5: another player owns the bar, so the keys keep only the half bar anchors. */
+void Engine::simplifyToHalfBarAnchors (std::string& rhCell, std::string& lhCell) const
+{
+    const int steps = static_cast<int> (rhCell.size());
+    const int half = juce::jmax (1, steps / 2);
+
+    for (int s = 0; s < steps; ++s)
+    {
+        if (s % half == 0)
+            continue;
+
+        if (s < static_cast<int> (rhCell.size()))
+            rhCell[static_cast<std::size_t> (s)] = '.';
+
+        if (s < static_cast<int> (lhCell.size()))
+            lhCell[static_cast<std::size_t> (s)] = '.';
+    }
+}
+
 void Engine::generateBar (int bar)
 {
     const double bs = bar * beatsPerBar;
@@ -2486,6 +2700,12 @@ void Engine::generateBar (int bar)
     const int group = bar / 4;
     const bool turnBar = (bar % 4 == 3) || context.isTransitionBar (bar);
     const bool sectionStart = context.isSectionStartBar (bar);
+    const std::size_t firstEvent = events.size();
+
+    if (barRests (bar))
+        return;
+
+    const auto landings = landingBeatsInBar (bar);
 
     std::string rhCell;
     std::string lhCell;
@@ -2533,6 +2753,10 @@ void Engine::generateBar (int bar)
     // C2-06 R20 K10: every cell takes this bar's own length.
     std::string rhBar = fitCellToBar (rhCell.c_str(), stepsPerBar);
     std::string lhBar = fitCellToBar (lhCell.c_str(), stepsPerBar);
+
+    // C3-01 I5: when the drums or the bass own the bar, the keys leave room.
+    if (barOwnedByAnotherPlayer (bar))
+        simplifyToHalfBarAnchors (rhBar, lhBar);
 
     // C2-07 R20 K6: comping listens to the drums.
     if (request.rightHand)
@@ -2602,6 +2826,7 @@ void Engine::generateBar (int bar)
     }
 
     const bool fillBar = turnBar && request.style != "synthPad" && request.fills > 0.15
+                      && ! barTouchesFillSpan (bar) && ! barOwnedByAnotherPlayer (bar)
                       && players::unit (fillSeed, absBar, players::tag ("fill")) < 0.35 + 0.65 * request.fills;
     const int fillBeats = request.fills < 0.5 ? 1 : 2;
     const int fillStartStep = juce::jmax (0, stepsPerBar - fillBeats * 4);
@@ -2616,6 +2841,19 @@ void Engine::generateBar (int bar)
 
         if (beat >= regionLen - 1.0e-9 || (fillBar && s >= fillStartStep))
             break;
+
+        // C3-01 I2: rest where the drummer fills; the landing chord is emitted below.
+        if (beatInFillSpan (beat))
+            continue;
+
+        bool isLanding = false;
+
+        for (double landing : landings)
+            if (std::abs (beat - landing) <= 1.0e-6)
+                isLanding = true;
+
+        if (isLanding)
+            continue;
 
         const char ch = rhBar[static_cast<std::size_t> (s)];
 
@@ -2647,12 +2885,20 @@ void Engine::generateBar (int bar)
             fillApproach (bs, absBar, ctl.ix, fillStartStep);
     }
 
+    // C3-01 I2 and I3: the fill landing chord and the push into a section.
+    emitLandingChords (bar, ctl.ix);
+    pushSectionChords (bar, ctl.ix, firstEvent);
+
     for (int s = 0; s < stepsPerBar; ++s)
     {
         const double beat = bs + s * 0.25;
 
         if (beat >= regionLen - 1.0e-9)
             break;
+
+        // C3-01 I2: the left hand rests through the drummer's fill too.
+        if (beatInFillSpan (beat))
+            continue;
 
         const char ch = lhBar[static_cast<std::size_t> (s)];
 
@@ -2666,6 +2912,9 @@ void Engine::generateBar (int bar)
 
         leftHit (ch, beat, (1 + sustain) * 0.25, s, absBar, ctl.ix, rootlessShell);
     }
+
+    // C3-01 I4: follow the followed drummer's bar velocity.
+    followDrumVelocity (bar, firstEvent);
 }
 
 void Engine::addPedal()

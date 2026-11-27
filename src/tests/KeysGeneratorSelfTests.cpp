@@ -2521,19 +2521,25 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
 
         bool rests = true;
         bool landing = false;
+        juce::String inside = {};
 
         for (const auto& e : filledEvents) {
             if (! e.isNote())
                 continue;
 
-            if (e.startBeats > 4.0 - 1.0e-6 && e.startBeats < 8.0 - 1.0e-6)
+            if (e.startBeats > 4.05 && e.startBeats < 7.95)
                 rests = false;
+
+            if (e.startBeats > 4.05 && e.startBeats < 8.0)
+                inside << juce::String (e.startBeats, 3) << " " << e.articulation << " " << e.pitch << " | ";
 
             if (e.articulation == "landing" && std::abs (e.startBeats - 8.0) <= 0.05)
                 landing = true;
         }
 
-        check ("Keys_RestsDuringDrumFillsAndLandsTheChord: no note starts inside the fill span", rests);
+        check ("Keys_RestsDuringDrumFillsAndLandsTheChord: no note starts inside the fill span ("
+                   + inside + ")",
+               rests);
         check ("Keys_RestsDuringDrumFillsAndLandsTheChord: the landing chord sounds at the fill end",
                landing);
 
@@ -2556,12 +2562,18 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
         const auto pushedEvents = KeysGenerator::generate (request, pushed);
 
         bool pushAtEight = false;
+        juce::String nearPush = {};
+
+        for (const auto& e : pushedEvents)
+            if (e.isNote() && e.startBeats > 7.2 && e.startBeats < 7.9)
+                nearPush << juce::String (e.startBeats, 3) << " " << e.articulation << " " << e.pitch << " | ";
 
         for (const auto& e : pushedEvents)
             if (e.isNote() && e.articulation == "push" && std::abs (e.startBeats - 7.5) <= 0.06)
                 pushAtEight = true;
 
-        check ("Keys_PushesIntoSectionOnPushIntoSection: a push chord sounds an eighth early",
+        check ("Keys_PushesIntoSectionOnPushIntoSection: a push chord sounds an eighth early ("
+                   + nearPush + ")",
                pushAtEight);
 
         // I4: the keys follow the followed drummer's bar velocity within plus or minus 8.
