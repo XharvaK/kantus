@@ -39,7 +39,8 @@ struct TempFileGuard
 double beatsPerBarAt(const te::Edit& edit, double beat)
 {
     const auto& signature = edit.tempoSequence.getTimeSigAt(te::BeatPosition::fromBeats(beat));
-    return juce::jmax(1.0, static_cast<double>(signature.numerator.get()));
+    const double denom = juce::jmax(1, signature.denominator.get());
+    return juce::jmax(1.0, static_cast<double>(signature.numerator.get()) * (4.0 / denom));
 }
 
 bool clipBeatRange(te::Edit& edit, te::Clip& clip, double& startBeat, double& endBeat)
@@ -86,7 +87,8 @@ std::vector<ChordDetectorNote> collectMidiNotes(te::Edit& edit,
                                                 double rangeEndBeat)
 {
     std::vector<ChordDetectorNote> notes;
-    const double clipStart = edit.tempoSequence.toBeats(clip.getPosition().getStart()).inBeats();
+    const double clipStart = edit.tempoSequence.toBeats(
+        clip.getPosition().getStart() - clip.getPosition().getOffset()).inBeats();
 
     for (auto* note : clip.getSequence().getNotes()) {
         if (note == nullptr)
@@ -148,10 +150,10 @@ bool detectAudioClip(te::Edit& edit,
         return false;
     }
 
-    const auto numSamples = static_cast<int>(juce::jmin<juce::int64>(reader->lengthInSamples,
-                                                                    std::numeric_limits<int>::max()));
+    const juce::int64 maxSamples = static_cast<juce::int64>(juce::jmax(1.0, reader->sampleRate) * 600.0);
+    const auto numSamples = static_cast<int>(juce::jmin<juce::int64>(reader->lengthInSamples, maxSamples));
 
-    if (numSamples <= 0) {
+    if (numSamples <= 0 || reader->numChannels <= 0) {
         error = "The rendered audio is empty.";
         return false;
     }
@@ -289,8 +291,11 @@ CommandResult handleChordDetect(CommandService& service, const juce::var& args)
             infos.push_back(info);
         }
 
+        const auto undoLabel = commands::argValue(args, "actor").toString() == "auris"
+                                   ? juce::String("Auris: Detect Chords")
+                                   : juce::String("Detect Chords");
         wroteChords = ChordController::replaceChordsInRange(edit, infos, rangeStartBeat,
-                                                            rangeEndBeat, "Detect Chords");
+                                                            rangeEndBeat, undoLabel);
 
         if (! wroteChords)
             return commands::rejectedResult("rejected.runtime",

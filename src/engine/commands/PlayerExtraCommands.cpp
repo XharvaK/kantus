@@ -1,6 +1,7 @@
 #include "engine/commands/CommandModules.h"
 
 #include "engine/PlayerController.h"
+#include "engine/SessionPlayerPatch.h"
 #include "engine/commands/CommandSchemaHelpers.h"
 
 #include <algorithm>
@@ -296,7 +297,10 @@ CommandResult handlePlayerConvertToMidi(CommandService& service, const juce::var
         return result;
     }
 
-    if (! PlayerController::convertToMidi(*clip))
+    const auto undoLabel = labelFor(args, "Convert "
+                                        + SessionPlayerPatch::displayName(PlayerController::playerType(*clip))
+                                        + " to MIDI");
+    if (! PlayerController::convertToMidi(*clip, undoLabel))
         return commands::badArgsResult("the region is not a Session Player region", "clipId");
 
     auto readback = commands::makeObject();

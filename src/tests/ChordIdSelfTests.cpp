@@ -662,9 +662,10 @@ bool findSteadyWindow(const te::Edit& edit,
         const auto& signature = edit.tempoSequence.getTimeSigAt(
             te::BeatPosition::fromBeats(candidate));
 
+        const double denom = juce::jmax(1, signature.denominator.get());
         startBeat = candidate;
         bpm = startBpm;
-        beatsPerBar = juce::jmax(1.0, static_cast<double>(signature.numerator.get()));
+        beatsPerBar = juce::jmax(1.0, static_cast<double>(signature.numerator.get()) * (4.0 / denom));
         return true;
     }
 
@@ -725,6 +726,7 @@ void testChordDetectCommand(const CheckFn& check, AudioSession& session)
                                     te::BeatDuration::fromBeats(barBeats), 100, 1, nullptr);
 
     const juce::String clipId = clip->itemID.toString();
+    edit.getUndoManager().clearUndoHistory();
     const int beforeChords = static_cast<int>(ChordController::getChords(edit).size());
     const int beforeUndo = edit.getUndoManager().getUndoDescriptions().size();
     const bool beforeHasTrack = ChordController::hasChordTrack(edit);

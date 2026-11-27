@@ -363,8 +363,11 @@ void fillFrame(const juce::AudioBuffer<float>& audio,
     std::fill(fftData.begin(), fftData.end(), 0.0f);
 
     const int numSamples = audio.getNumSamples();
+    const int numChannels = audio.getNumChannels();
+    if (numChannels <= 0 || startSample >= numSamples)
+        return;
+
     const int count = std::min(kFftSize, numSamples - startSample);
-    const int numChannels = std::max(1, audio.getNumChannels());
     const float channelScale = 1.0f / static_cast<float>(numChannels);
 
     for (int i = 0; i < count; ++i) {
@@ -643,7 +646,7 @@ AudioChordResult analyseAudio(const AudioChordRequest& request)
     const auto& audio = *request.audio;
     const int numSamples = audio.getNumSamples();
 
-    if (numSamples <= 0)
+    if (numSamples <= 0 || audio.getNumChannels() <= 0)
         return result;
 
     const double durationSeconds = static_cast<double>(numSamples) / request.sampleRate;

@@ -1,11 +1,14 @@
 #include "tests/OddMeterSelfTests.h"
 
 #include "engine/BandContext.h"
+#include "engine/AudioSession.h"
 #include "engine/BassGenerator.h"
+#include "engine/CommandService.h"
 #include "engine/DrumGrooveEngine.h"
 #include "engine/DrummerGenerator.h"
 #include "engine/GrooveLibrary.h"
 #include "engine/KeysGenerator.h"
+#include "engine/PlayerController.h"
 #include "engine/SessionPlayerPatch.h"
 
 #include <algorithm>
@@ -591,7 +594,7 @@ void runOddMeterSelfTests (const CheckFn& check)
 
         check ("OddMeter_TurkishPopGenreIsListed", named && entry.isObject());
         check ("OddMeter_TurkishPopGenreUsesRealStyles",
-               drummerStyle == "pop" && bassStyle == "turkishPop" && keysStyle == "turkishPop");
+               drummerStyle == "turkishpop" && bassStyle == "turkishPop" && keysStyle == "turkishPop");
 
         const auto drummerProblem = SessionPlayerPatch::validateParams ("drummer", paramsWithStyle (drummerStyle));
         const auto bassProblem = SessionPlayerPatch::validateParams ("bass", paramsWithStyle (bassStyle));
@@ -647,6 +650,39 @@ void runOddMeterSelfTests (const CheckFn& check)
                SessionPlayerJam::aksakProblem (9, 8).isEmpty()
                && ! SessionPlayerJam::aksakProblem (4, 4).isEmpty()
                && SessionPlayerJam::aksakProblem (5, 4).contains ("9/8"));
+
+        // Section 8 #5: Session-backed player.jam execution in 9/8 aksak vs 4/4 rejection.
+        AudioSession jamSession (false);
+        auto& jamEdit = jamSession.getEdit();
+        jamEdit.tempoSequence.getTimeSig (0)->numerator = 9;
+        jamEdit.tempoSequence.getTimeSig (0)->denominator = 8;
+
+        CommandService service (jamSession);
+        auto reqAksak = new juce::DynamicObject();
+        reqAksak->setProperty ("genre", "turkishpop");
+        reqAksak->setProperty ("meter", "9/8");
+        reqAksak->setProperty ("bars", 2);
+        reqAksak->setProperty ("seed", 9876);
+        const auto okResult = service.execute ("player.jam", juce::var (reqAksak), "odd-jam-98");
+
+        jamEdit.tempoSequence.getTimeSig (0)->numerator = 4;
+        jamEdit.tempoSequence.getTimeSig (0)->denominator = 4;
+        auto reqBad = new juce::DynamicObject();
+        reqBad->setProperty ("genre", "turkishpop");
+        reqBad->setProperty ("aksak", true);
+        reqBad->setProperty ("bars", 2);
+        const auto badResult = service.execute ("player.jam", juce::var (reqBad), "odd-jam-44");
+
+        int drumCount = 0;
+        for (auto* t : te::getAudioTracks (jamEdit))
+            for (auto* c : t->getClips())
+                if (auto* mc = dynamic_cast<te::MidiClip*> (c))
+                    if (PlayerController::isPlayerRegion (*mc) && PlayerController::playerType (*mc) == "drummer")
+                        drumCount += mc->getSequence().getNumNotes();
+
+        check ("OddMeter_PlayerJamAksakRunsOnSession",
+               (okResult.status == "applied" || okResult.status == "applied_verified")
+               && drumCount > 0 && badResult.status != "applied" && badResult.status != "applied_verified");
     }
 }
 

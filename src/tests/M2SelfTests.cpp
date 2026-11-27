@@ -29,7 +29,6 @@
 #include "ui/StemSeparationWindow.h"
 #include "ui/TunerWindow.h"
 #include "ui/views/ArrangeTimelineComponent.h"
-#include "ui/views/DrummerEditorView.h"
 #include "ui/views/BuiltInPluginViews.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -1386,6 +1385,8 @@ void runM2SelfTests(AudioSession& session,
         bool laneOk = false;
         bool lanePainted = false;
         {
+            const bool wasGlobalVisible = MarkerController::areGlobalTracksVisible(edit);
+            MarkerController::setGlobalTracksVisible(edit, true);
             auto* visibleChord = ChordController::addChord(edit, "Am", 0.0, 4.0);
             auto& controller = session.getProjectController();
 
@@ -1421,6 +1422,7 @@ void runM2SelfTests(AudioSession& session,
 
             if (visibleChord != nullptr)
                 ChordController::removeChord(edit, visibleChord->itemID);
+            MarkerController::setGlobalTracksVisible(edit, wasGlobalVisible);
         }
 
         check("Chord_ArrangeLaneShowsChords", laneOk && lanePainted);
