@@ -3163,6 +3163,17 @@ void Engine::generateBar (int bar)
         }
     }
 
+    // 2H-A02 and 4M-02: in the sustained left hand modes every hit holds until the next
+    // hit or chord change. The run covers the cells the half bar simplification, the bar
+    // fit and the bass aware tier 0 cell hand over, which otherwise leave a hit with a
+    // stray hold at the half bar and a single 16th note after it.
+    const bool sustainedLeftMode = request.lhStyle == "auto"
+                                || request.lhStyle == "sustainOnly"
+                                || request.lhStyle == "followRightHand";
+
+    if (request.leftHand && request.leftVoicing != "off" && sustainedLeftMode)
+        sustainLeftHits (lhBar, context, bs, stepsPerBar);
+
     const bool fillBar = turnBar && request.style != "synthPad" && request.fills > 0.15
                       && ! barTouchesFillSpan (bar) && ! barOwnedByAnotherPlayer (bar)
                       && players::unit (fillSeed, absBar, players::tag ("fill")) < 0.35 + 0.65 * request.fills;
