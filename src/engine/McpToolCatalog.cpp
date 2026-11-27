@@ -25,7 +25,8 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                 "Read state, sheets and summary, undo and redo, or check out and commit Edit XML.",
                                 { "state.get", "state.summary", "history.undo", "history.redo",
                                   "session.checkout", "session.commit",
-                                  "session.arrangementSheet", "session.scoreSheet" }));
+                                  "session.arrangementSheet", "session.scoreSheet",
+                                  "session.setAudioThreads" }));
 
         list.push_back(makeTool("kantus.transport", "Transport",
                                 "Runtime transport control: play, stop, playhead, cycle and punch settings.",
@@ -46,7 +47,7 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                 "Read and edit region parameters.",
                                 { "region.read", "region.setGain", "region.setFades",
                                   "region.setTranspose", "region.setLoop", "region.setMute",
-                                  "region.rename" }));
+                                  "region.rename", "region.setMidiParams" }));
 
         list.push_back(makeTool("kantus.midi", "MIDI Notes",
                                 "Add, list, remove, transpose or quantize MIDI notes.",
@@ -70,18 +71,22 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                   "plugin.bypass", "plugin.remove", "plugin.list",
                                   "plugin.enable", "plugin.rescan", "plugin.hide",
                                   "plugin.outputs.add", "plugin.outputs.remove",
-                                  "plugin.ir.load" }));
+                                  "kantus.plugin.outputs.add", "kantus.plugin.outputs.remove",
+                                  "plugin.ir.load", "kantus.plugin.ir.load",
+                                  "plugin.sidechain.set", "plugin.sidechain.clear" }));
 
         list.push_back(makeTool("kantus.library", "Channel Strip Library",
-                                "List and load whole channel strip patches (instrument, MIDI FX, audio FX and sends in one step), and read content health.",
-                                { "library.listPatches", "library.loadPatch", "library.health" }));
+                                "List, load and save whole channel strip patches (instrument, MIDI FX, audio FX and sends in one step), and read content health.",
+                                { "library.listPatches", "library.loadPatch", "library.health",
+                                  "kantus.library.health", "kantus.library.savePatch",
+                                  "kantus.library.saveChannelStrip" }));
 
         list.push_back(makeTool("kantus.marker", "Markers",
                                 "Add, list, rename, move, resize or remove markers and navigate between them.",
                                 { "marker.add", "marker.list", "marker.rename", "marker.move",
                                   "marker.resize", "marker.remove", "marker.gotoNext",
                                   "marker.gotoPrevious", "marker.cycleToMarker", "marker.setColor",
-                                  "marker.setNotes", "marker.gotoByNumber",
+                                  "marker.setNotes", "marker.gotoByNumber", "marker.setLaneVisible",
                                   "comment.add", "comment.list", "comment.reply",
                                   "comment.resolve", "comment.reopen", "comment.delete" }));
 

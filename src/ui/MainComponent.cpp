@@ -2117,6 +2117,40 @@ void MainComponent::setupCommands()
                  arrangeView->beginInlineRenameSelectedTrack();
          },
          selectedTrackEnabled);
+
+    auto saveSelectedTrackPatch = [this](bool channelStrip) {
+        auto* track = getSelectedTrack();
+        if (track == nullptr)
+            return;
+
+        auto args = commands::makeObject();
+        commands::setProp(args, "trackId", track->itemID.toString());
+        commands::setProp(args, "name", track->getName());
+
+        CommandService service(session);
+        const auto result = service.execute(channelStrip ? "kantus.library.saveChannelStrip"
+                                                         : "kantus.library.savePatch",
+                                            args);
+
+        auto* readback = result.readback.getDynamicObject();
+        const auto path = readback != nullptr
+                              ? readback->getProperty(juce::Identifier("path")).toString()
+                              : juce::String();
+
+        if (result.status.startsWith("applied") && path.isNotEmpty()) {
+            rebuildLibraryRows();
+            showNotice("Saved " + (channelStrip ? juce::String("channel strip") : juce::String("patch"))
+                       + " to " + path);
+        } else {
+            showNotice("The patch could not be saved.");
+        }
+    };
+
+    bind("kantus.library.savePatch", [saveSelectedTrackPatch] { saveSelectedTrackPatch(false); },
+         selectedTrackEnabled);
+    bind("kantus.library.saveChannelStrip", [saveSelectedTrackPatch] { saveSelectedTrackPatch(true); },
+         selectedTrackEnabled);
+
     bind("kantus.track.toggleMute",
          [this] {
              if (auto* track = getSelectedTrack()) {

@@ -767,6 +767,10 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Put the keyboard in the Library search field.", { ctrlKey('F') }));
     add(makeCommand("kantus.library.health", "Content Health...", "View",
                     "Show which preferred content engines resolve, which fall back, and why."));
+    add(makeCommand("kantus.library.savePatch", "Save Track as Patch", "Track",
+                    "Save the selected track's instrument, MIDI FX, audio FX and sends as a user patch in the Library."));
+    add(makeCommand("kantus.library.saveChannelStrip", "Save Channel Strip", "Track",
+                    "Save the selected track's MIDI FX, audio FX and sends, without its instrument, as a user patch."));
     add(makeCommand("kantus.view.clearLibrarySearch", "Clear Library Search", "View",
                     "Clear the Library search and show every patch."));
     add(makeCommand("kantus.view.fullScreen", "Enter Full Screen", "View",

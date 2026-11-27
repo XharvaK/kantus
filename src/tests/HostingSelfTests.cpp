@@ -662,10 +662,13 @@ void testSidechainCommands(const CheckFn& check, AudioSession& session)
     check("G05 undo and redo move the key with the one labelled step", undone && redone);
 
     // 2M-05: agent state reports the key source without reading the Edit XML.
-    auto sidechainSummary = [&]() -> juce::DynamicObject* {
-        const auto tracksState = SessionStateSerializer::serializeTracks(
-            edit, session.getProjectController());
-        auto* ownerState = tracksState.getProperty(juce::Identifier(owner->itemID.toString()), {})
+    auto sidechainSummary = [&](const juce::var& tracksState) -> juce::DynamicObject* {
+        auto* byId = tracksState.getProperty(juce::Identifier("byId"), {}).getDynamicObject();
+
+        if (byId == nullptr)
+            return nullptr;
+
+        auto* ownerState = byId->getProperty(juce::Identifier(owner->itemID.toString()))
                                .getDynamicObject();
 
         if (ownerState == nullptr)
@@ -679,7 +682,9 @@ void testSidechainCommands(const CheckFn& check, AudioSession& session)
         return plugins->getProperty(juce::Identifier(dynamics->itemID.toString())).getDynamicObject();
     };
 
-    auto* setSummary = sidechainSummary();
+    const auto stateAfterSet = SessionStateSerializer::serializeTracks(
+        edit, session.getProjectController());
+    auto* setSummary = sidechainSummary(stateAfterSet);
     const bool stateExposesSidechain =
         setSummary != nullptr
         && setSummary->getProperty(juce::Identifier("sidechainSourceId")).toString()
@@ -699,7 +704,9 @@ void testSidechainCommands(const CheckFn& check, AudioSession& session)
     const bool clearOneStep = undoManager.getUndoDescriptions().size() == undoBeforeClear + 1
                               && undoManager.getUndoDescription() == "Clear Sidechain Source";
 
-    auto* clearSummary = sidechainSummary();
+    const auto stateAfterClear = SessionStateSerializer::serializeTracks(
+        edit, session.getProjectController());
+    auto* clearSummary = sidechainSummary(stateAfterClear);
     const bool stateDropsSidechain =
         clearSummary != nullptr
         && ! clearSummary->hasProperty(juce::Identifier("sidechainSourceId"));

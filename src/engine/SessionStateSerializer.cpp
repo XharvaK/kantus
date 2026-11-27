@@ -51,6 +51,18 @@ juce::var serializePluginSummary(te::Plugin& plugin, int slotIndex)
     if (role.isNotEmpty())
         obj->setProperty("role", role);
 
+    // 2M-05: sidechain assignments are part of agent-readable state, not only Edit XML.
+    const auto sidechainSourceId = PluginHostManager::getPluginSidechainSourceId(plugin);
+
+    obj->setProperty("canSidechain", PluginHostManager::canPluginUseSidechain(plugin));
+
+    if (sidechainSourceId.isNotEmpty()) {
+        obj->setProperty("sidechainSourceId", sidechainSourceId);
+        obj->setProperty("sidechainSource",
+                         PluginHostManager::getPluginSidechainSourceName(plugin));
+        obj->setProperty("sidechainPreFader", PluginHostManager::isPluginSidechainPreFader(plugin));
+    }
+
     if (auto* starter = dynamic_cast<StarterInstrumentPlugin*>(&plugin)) {
         const int presetIdx = starter->getPreset();
         const auto presetNames = StarterInstrumentPlugin::getPresetNames();
