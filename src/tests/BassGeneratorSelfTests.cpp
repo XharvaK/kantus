@@ -417,8 +417,10 @@ void testLockModes (const CheckFn& check)
 
 // R20 W1 row 30 (B-04) and R20 W3 (B2-07): fixed recipes pin every style's event hash, so a
 // change in the generator nobody asked for fails here. The hashes were rebaselined after the
-// phase 1 bass work, and again after W3: BA2 targets, BA3 Walking 2.0, BA4 vocabulary and
-// mutations, BA7 phrase arc and pickups, BA8 meter-aware cells and the published swing.
+// phase 1 bass work, again after W3: BA2 targets, BA3 Walking 2.0, BA4 vocabulary and
+// mutations, BA7 phrase arc and pickups, BA8 meter-aware cells and the published swing, and
+// again after B3-02 and B3-03: 808 repeats, the pump and sequenced styles and the four new
+// styles.
 void testStyleGoldenHashes (const CheckFn& check)
 {
     struct Golden
@@ -436,11 +438,17 @@ void testStyleGoldenHashes (const CheckFn& check)
         { "motownSoul", 601, "33be571bb7f30f4e" },
         { "uprightJazz", 601, "8926fb0bf0ba7ce6" },
         { "discoOctave", 601, "67f3700c55a5d222" },
-        { "synth808", 601, "c44dcf52a84ae861" },
+        { "synth808", 601, "b12ef843ce36b8ad" },
         { "balladSustain", 601, "e2430e60c0c5bc5a" },
         { "reggaeOneDrop", 601, "4903cfcbcd06e10c" },
         { "countryTwoBeat", 601, "0db61cc7cfbde8ed" },
         { "latinTumbao", 601, "7ce6a45486997a0e" },
+        { "pump", 601, "9d66bb67091118e5" },
+        { "sequenced", 601, "8a6f7d3a22757a19" },
+        { "neoSoul", 601, "aec0eb115b297ac7" },
+        { "gospel", 601, "28f7cf7b78cbe15d" },
+        { "afrobeat", 601, "9f6a3ff4f5fdeedb" },
+        { "jazzTwoFeel", 601, "1fbb45b4c0b2aeeb" },
     };
 
     const int caseCount = static_cast<int> (sizeof (cases) / sizeof (cases[0]));
