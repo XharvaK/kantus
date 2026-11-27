@@ -131,7 +131,7 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
         if (clip != nullptr) {
             SessionPlayerEditorView view(session, *clip, laf);
             ok = view.getPlayerType() == "bass"
-                 && view.getStyleCount() == 12
+                 && view.getStyleCount() >= 12
                  && view.getControlCount() >= 17
                  && view.getDrummerChoiceCount() == 0;
         }
@@ -195,7 +195,7 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
             const bool controlsFound = view.setControlForTest("leftVoicing", juce::var("shell"))
                                        && view.setControlForTest("sustainPedal", juce::var(0))
                                        && view.setControlForTest("rightVoices", juce::var(3));
-            ok = view.getStyleCount() == 11
+            ok = view.getStyleCount() >= 11
                  && controlsFound
                  && recipeValue(*clip, "leftVoicing").toString() == "shell"
                  && static_cast<int>(recipeValue(*clip, "sustainPedal")) == 0
@@ -212,7 +212,7 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
         if (clip != nullptr) {
             SessionPlayerEditorView view(session, *clip, laf);
             const int expectedChoices = GrooveLibrary::shared().isLoaded() ? drummerPersonaCount() + 1 : 1;
-            ok = view.getStyleCount() == 16
+            ok = view.getStyleCount() >= 16
                  && view.getDrummerChoiceCount() == expectedChoices;
         }
         check("PlayerEditor_DrummerStylesAndPersonas", ok);

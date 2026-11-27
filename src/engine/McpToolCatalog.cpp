@@ -19,7 +19,7 @@ const std::vector<ToolDefinition>& toolDefinitions()
 
     static const std::vector<ToolDefinition> tools = [makeTool] {
         std::vector<ToolDefinition> list;
-        list.reserve(18);
+        list.reserve(20);
 
         list.push_back(makeTool("kantus.state", "Session State",
                                 "Read state, sheets and summary, undo and redo, or check out and commit Edit XML.",
@@ -35,8 +35,9 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                   "punch.setAllowQuickPunchIn", "record.captureLastTake" }));
 
         list.push_back(makeTool("kantus.track", "Tracks",
-                                "Create, rename or delete a track.",
-                                { "track.create", "track.rename", "track.delete" }));
+                                "Create, rename or delete a track, or create and flatten audio, folder and MIDI summing stacks.",
+                                { "track.create", "track.rename", "track.delete",
+                                  "kantus.track.stack.create", "kantus.track.stack.flatten" }));
 
         list.push_back(makeTool("kantus.clip", "Clips",
                                 "Create, move, split, trim or delete MIDI and audio clips, create alias clips and convert them to real copies.",
@@ -99,9 +100,10 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                   "player.listStyles", "player.jam", "player.upgradeAll" }));
 
         list.push_back(makeTool("kantus.tempo", "Tempo and Chords",
-                                "Edit tempo and time signature points, and the chord track.",
+                                "Edit tempo and time signature points, the chord track, and detect chords from MIDI or audio.",
                                 { "tempo.add", "tempo.set", "tempo.remove", "tempo.signatureAdd",
-                                  "chord.add", "chord.set", "chord.remove", "chord.list" }));
+                                  "chord.add", "chord.set", "chord.remove", "chord.list",
+                                  "kantus.chord.detect" }));
 
         list.push_back(makeTool("kantus.render", "Render",
                                 "Start an offline export and poll its job status.",
@@ -121,14 +123,21 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                   "compose.updateRecipe", "compose.detachRecipe" }));
 
         list.push_back(makeTool("kantus.project", "Project",
-                                "Save the open project bundle, or manage loudness-matched mix snapshots.",
+                                "Save the open project bundle, start from or save a project template, or manage loudness-matched mix snapshots.",
                                 { "project.save", "snapshot.save", "snapshot.recall", "snapshot.list",
-                                  "snapshot.delete", "snapshot.toggleAb" }));
+                                  "snapshot.delete", "snapshot.toggleAb",
+                                  "kantus.project.newFromTemplate", "kantus.project.saveAsTemplate" }));
 
         list.push_back(makeTool("kantus.ui", "UI Overlay",
                                 "Show or clear the non-mutating agent highlight overlay, capture a screenshot, or read and choose the arrange tools, drag mode and snap grid.",
                                 { "ui.highlight", "ui.clearHighlight", "ui.screenshot", "tool.get", "tool.set",
                                   "arrange.getState", "arrange.setDragMode", "arrange.setSnap" }));
+
+        list.push_back(makeTool("kantus.smart", "Smart Controls and MIDI Learn",
+                                "Map and set the eight per-track or per-stack smart macros, and arm, bind, clear or list MIDI Learn mappings.",
+                                { "kantus.smart.list", "kantus.smart.map", "kantus.smart.set",
+                                  "kantus.midiLearn.arm", "kantus.midiLearn.bind",
+                                  "kantus.midiLearn.clear", "kantus.midiLearn.list" }));
 
         list.push_back(makeTool("kantus.batch", "Batch",
                                 "Apply several ops atomically in one undo step, with dry run and confirmation.",

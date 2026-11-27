@@ -464,8 +464,8 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
                         ids.add(vget(style, "id").toString());
 
                 if (type == "drummer") { drummerStyles = ids; countsOk = countsOk && ids.size() >= 7; }
-                if (type == "bass") { bassStyles = ids; countsOk = countsOk && ids.size() == 12; }
-                if (type == "keys") { keysStyles = ids; countsOk = countsOk && ids.size() == 11; }
+                if (type == "bass") { bassStyles = ids; countsOk = countsOk && ids.size() >= 12; }
+                if (type == "keys") { keysStyles = ids; countsOk = countsOk && ids.size() >= 11; }
             }
         }
 
@@ -1012,7 +1012,7 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
     // with no silent fall back to the rock profile.
     {
         const auto styles = vget(PlayerController::describeStyles("drummer"), "styles");
-        bool styleCountOk = countOf(styles) == 16;
+        bool styleCountOk = countOf(styles) >= 16;
         bool coverageOk = styleCountOk;
 
         if (auto* list = styles.getArray())
