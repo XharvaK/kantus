@@ -275,6 +275,7 @@ private:
     double lastWheelTickMs = 0.0;
 
     std::array<float, kNumSpectrumBins> smoothedSpectrumDb {};
+    std::uint64_t lastDisplayKey = 0;
 
     PluginHeaderBar headerBar;
     juce::Rectangle<int> graphBounds;
@@ -342,6 +343,7 @@ private:
 
     bool updatingControls = false;
     float smoothedGainReductionDb = 0.0f;
+    std::uint64_t lastDisplayKey = 0;
 
     PluginHeaderBar headerBar;
     juce::Rectangle<int> gateCardBounds;
@@ -389,6 +391,7 @@ private:
     float tunerFreqHz = 0.0f;
     int tunerMidiNote = 69;
     float smoothedCents = 0.0f;
+    std::uint64_t lastDisplayKey = 0;
 
     PluginHeaderBar headerBar;
     juce::Rectangle<int> tunerPanelBounds;
@@ -426,6 +429,7 @@ private:
     te::SafeSelectable<StudioReverbPlugin> reverbPlugin;
     NormaLookAndFeel& laf;
     bool updatingControls = false;
+    std::uint64_t lastDisplayKey = 0;
 
     PluginHeaderBar headerBar;
     juce::Rectangle<int> modeRowBounds;
@@ -457,6 +461,7 @@ private:
     te::SafeSelectable<TapeDelayPlugin> delayPlugin;
     NormaLookAndFeel& laf;
     bool updatingControls = false;
+    std::uint64_t lastDisplayKey = 0;
 
     PluginHeaderBar headerBar;
     juce::Rectangle<int> syncRowBounds;
@@ -529,6 +534,7 @@ private:
     te::SafeSelectable<StudioFilterPlugin> filterPlugin;
     NormaLookAndFeel& laf;
     bool updatingControls = false;
+    std::uint64_t lastDisplayKey = 0;
 
     PluginHeaderBar headerBar;
     juce::Rectangle<int> modeRowBounds;
@@ -562,6 +568,7 @@ private:
     NormaLookAndFeel& laf;
     bool updatingControls = false;
     float smoothedActivity = 0.0f;
+    std::uint64_t lastDisplayKey = 0;
 
     PluginHeaderBar headerBar;
     juce::Rectangle<int> modeRowBounds;
@@ -594,6 +601,7 @@ private:
     NormaLookAndFeel& laf;
     bool updatingControls = false;
     float smoothedGrDb = 0.0f;
+    std::uint64_t lastDisplayKey = 0;
 
     PluginHeaderBar headerBar;
     juce::Rectangle<int> meterCardBounds;
@@ -628,6 +636,7 @@ private:
     te::SafeSelectable<te::Plugin> pluginRef;
     NormaLookAndFeel& laf;
     bool updatingControls = false;
+    std::uint64_t lastDisplayKey = 0;
 
     PluginHeaderBar headerBar;
     juce::Rectangle<int> displayBounds;
@@ -658,6 +667,7 @@ private:
     te::SafeSelectable<te::PitchShiftPlugin> pitchPlugin;
     NormaLookAndFeel& laf;
     bool updatingControls = false;
+    std::uint64_t lastDisplayKey = 0;
 
     PluginHeaderBar headerBar;
     juce::Rectangle<int> readoutBounds;
@@ -685,6 +695,7 @@ private:
 
     te::SafeSelectable<StudioMeterPlugin> meterPlugin;
     NormaLookAndFeel& laf;
+    std::uint64_t lastDisplayKey = 0;
 
     PluginHeaderBar headerBar;
     juce::Rectangle<int> targetRowBounds;

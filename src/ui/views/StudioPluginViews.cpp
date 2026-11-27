@@ -158,6 +158,9 @@ StudioFilterEditorView::StudioFilterEditorView(StudioFilterPlugin& plugin, Norma
     syncFromPlugin();
     resized();
     startTimerHz(15);
+
+    // Seed the display key so the first idle timer tick already matches the first frame.
+    timerCallback();
 }
 
 StudioFilterEditorView::~StudioFilterEditorView()
@@ -208,6 +211,27 @@ void StudioFilterEditorView::syncFromPlugin()
 void StudioFilterEditorView::timerCallback()
 {
     syncFromPlugin();
+    auto* p = filterPlugin.get();
+
+    if (p == nullptr) {
+        stopTimer();
+        return;
+    }
+
+    const float values[] {
+        static_cast<float>(p->getCurrentMode()),
+        static_cast<float>(p->getCurrentSlope()),
+        knobs[0].parameter != nullptr ? knobs[0].parameter->getCurrentValue() : 2400.0f,
+        knobs[1].parameter != nullptr ? knobs[1].parameter->getCurrentValue() : 0.0f,
+        knobs[2].parameter != nullptr ? knobs[2].parameter->getCurrentValue() : 0.0f,
+        knobs[3].parameter != nullptr ? knobs[3].parameter->getCurrentValue() : 0.0f
+    };
+    const auto key = displayKey(values, 6, 6u);
+
+    if (key == lastDisplayKey)
+        return;
+
+    lastDisplayKey = key;
     requestBuiltInEditorRepaint(*this, displayBounds);
 }
 
@@ -354,6 +378,9 @@ StudioDriveEditorView::StudioDriveEditorView(StudioDrivePlugin& plugin, NormaLoo
     syncFromPlugin();
     resized();
     startTimerHz(kUiRefreshHz);
+
+    // Seed the display key so the first idle timer tick already matches the first frame.
+    timerCallback();
 }
 
 StudioDriveEditorView::~StudioDriveEditorView()
@@ -398,11 +425,23 @@ void StudioDriveEditorView::syncFromPlugin()
 
 void StudioDriveEditorView::timerCallback()
 {
+    int mode = 0;
+
     if (auto* p = drivePlugin.get()) {
         const float fresh = std::clamp(p->getDriveActivity(), 0.0f, 1.0f);
         smoothedActivity = fresh >= smoothedActivity ? fresh : std::max(0.0f, smoothedActivity * 0.85f);
+        mode = p->getCurrentMode();
     }
+
     syncFromPlugin();
+
+    const float values[] { smoothedActivity, static_cast<float>(mode) };
+    const auto key = displayKey(values, 2, 7u);
+
+    if (key == lastDisplayKey)
+        return;
+
+    lastDisplayKey = key;
     requestBuiltInEditorRepaint(*this, displayBounds);
 }
 
@@ -575,6 +614,9 @@ MasterLimiterEditorView::MasterLimiterEditorView(MasterLimiterPlugin& plugin, No
     syncFromPlugin();
     resized();
     startTimerHz(kUiRefreshHz);
+
+    // Seed the display key so the first idle timer tick already matches the first frame.
+    timerCallback();
 }
 
 MasterLimiterEditorView::~MasterLimiterEditorView()
@@ -634,6 +676,14 @@ void MasterLimiterEditorView::timerCallback()
         smoothedGrDb = freshGr >= smoothedGrDb ? freshGr : std::max(0.0f, smoothedGrDb - 0.5f);
     }
     syncFromPlugin();
+
+    const float values[] { smoothedGrDb };
+    const auto key = displayKey(values, 1, 8u);
+
+    if (key == lastDisplayKey)
+        return;
+
+    lastDisplayKey = key;
     requestBuiltInEditorRepaint(*this, meterCardBounds);
 }
 
@@ -745,6 +795,9 @@ DeEsserEditorView::DeEsserEditorView(te::Plugin& plugin, NormaLookAndFeel& lookA
     syncFromPlugin();
     resized();
     startTimerHz(15);
+
+    // Seed the display key so the first idle timer tick already matches the first frame.
+    timerCallback();
 }
 
 DeEsserEditorView::~DeEsserEditorView()
@@ -791,6 +844,18 @@ void DeEsserEditorView::syncFromPlugin()
 void DeEsserEditorView::timerCallback()
 {
     syncFromPlugin();
+    const float values[] {
+        knobs[0].parameter != nullptr ? knobs[0].parameter->getCurrentNormalisedValue() : 0.4f,
+        knobs[1].parameter != nullptr ? knobs[1].parameter->getCurrentNormalisedValue() : 0.5f,
+        knobs[2].parameter != nullptr ? knobs[2].parameter->getCurrentNormalisedValue() : 0.0f,
+        knobs[3].parameter != nullptr ? knobs[3].parameter->getCurrentNormalisedValue() : 0.55f
+    };
+    const auto key = displayKey(values, 4, 9u);
+
+    if (key == lastDisplayKey)
+        return;
+
+    lastDisplayKey = key;
     requestBuiltInEditorRepaint(*this, displayBounds);
 }
 
@@ -905,6 +970,9 @@ PitchShiftEditorView::PitchShiftEditorView(te::PitchShiftPlugin& plugin, NormaLo
     syncFromPlugin();
     resized();
     startTimerHz(15);
+
+    // Seed the display key so the first idle timer tick already matches the first frame.
+    timerCallback();
 }
 
 PitchShiftEditorView::~PitchShiftEditorView()
@@ -956,6 +1024,15 @@ void PitchShiftEditorView::syncFromPlugin()
 void PitchShiftEditorView::timerCallback()
 {
     syncFromPlugin();
+    const float values[] {
+        knobs[0].parameter != nullptr ? knobs[0].parameter->getCurrentValue() : 0.0f
+    };
+    const auto key = displayKey(values, 1, 10u);
+
+    if (key == lastDisplayKey)
+        return;
+
+    lastDisplayKey = key;
     requestBuiltInEditorRepaint(*this, readoutBounds);
 }
 
@@ -1065,6 +1142,9 @@ StudioMeterEditorView::StudioMeterEditorView(StudioMeterPlugin& plugin, NormaLoo
     syncFromPlugin();
     resized();
     startTimerHz(kUiRefreshHz);
+
+    // Seed the display key so the first idle timer tick already matches the first frame.
+    timerCallback();
 }
 
 StudioMeterEditorView::~StudioMeterEditorView()
@@ -1096,6 +1176,25 @@ void StudioMeterEditorView::syncFromPlugin()
 void StudioMeterEditorView::timerCallback()
 {
     syncFromPlugin();
+    auto* p = meterPlugin.get();
+
+    if (p == nullptr) {
+        stopTimer();
+        return;
+    }
+
+    const auto snap = p->getSnapshot();
+    const float values[] {
+        snap.peakLeftDb, snap.peakRightDb, snap.rmsLeftDb, snap.rmsRightDb,
+        snap.momentaryLufs, snap.shortTermLufs, snap.correlation, snap.maxPeakDb,
+        p->getTargetLufsDb()
+    };
+    const auto key = displayKey(values, 9, 11u);
+
+    if (key == lastDisplayKey)
+        return;
+
+    lastDisplayKey = key;
     requestBuiltInEditorRepaint(*this, displayBounds);
 }
 

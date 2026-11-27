@@ -25,6 +25,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 
 namespace kantus {
 
@@ -523,6 +524,22 @@ void requestBuiltInEditorRepaint(juce::Component& component, juce::Rectangle<int
     else
         component.repaint(area);
 }
+
+/** A cheap 64-bit fingerprint of the values a display actually paints. Equal keys mean
+    the next frame would be identical, so the timer can skip its repaint. */
+std::uint64_t displayKey(const float* values, int count, std::uint64_t seed = 0)
+{
+    std::uint64_t hash = 1469598103934665603ull ^ seed;
+
+    for (int i = 0; i < count; ++i) {
+        std::uint32_t bits = 0;
+        const float value = values[i];
+        std::memcpy(&bits, &value, sizeof(bits));
+        hash = (hash ^ bits) * 1099511628211ull;
+    }
+
+    return hash;
+}
 /** Keyboard gain steps for the EQ graph: a plain arrow press and a Shift arrow press. */
 constexpr float kKeyboardGainStepDb = 0.5f;
 constexpr float kKeyboardFineGainStepDb = 0.1f;
@@ -729,7 +746,10 @@ ChannelEqEditorView::ChannelEqEditorView(ChannelEqPlugin& plugin, NormaLookAndFe
 
     syncControlsFromSelectedBand();
     setSize(px(norma::core::space::s48 * 14.0f), px(norma::core::space::s48 * 9.0f));
-    startTimerHz(kUiRefreshHz);
+    startTimerHz(kUiRefreshHz);
+
+    // Seed the display key so the first idle timer tick already matches the first frame.
+    timerCallback();
 }
 
 ChannelEqEditorView::~ChannelEqEditorView()
@@ -1343,6 +1363,12 @@ void ChannelEqEditorView::timerCallback()
             smoothedSpectrumDb[i] = std::max(kMinSpectrumDb, smoothedSpectrumDb[i] - 2.4f);
     }
 
+    const auto key = displayKey(smoothedSpectrumDb.data(), static_cast<int>(smoothedSpectrumDb.size()), 1u);
+
+    if (key == lastDisplayKey)
+        return;
+
+    lastDisplayKey = key;
     requestBuiltInEditorRepaint(*this, graphBounds);
 }
 
@@ -1426,7 +1452,10 @@ ChannelDynamicsEditorView::ChannelDynamicsEditorView(ChannelDynamicsPlugin& plug
 
     syncFromPlugin();
     setSize(px(norma::core::space::s48 * 12.0f), px(norma::core::space::s48 * 7.0f));
-    startTimerHz(kUiRefreshHz);
+    startTimerHz(kUiRefreshHz);
+
+    // Seed the display key so the first idle timer tick already matches the first frame.
+    timerCallback();
 }
 
 ChannelDynamicsEditorView::~ChannelDynamicsEditorView()
@@ -1698,6 +1727,14 @@ void ChannelDynamicsEditorView::timerCallback()
     smoothedGainReductionDb = std::max(rawGr, smoothedGainReductionDb * 0.80f);
     if (smoothedGainReductionDb < 0.02f)
         smoothedGainReductionDb = 0.0f;
+
+    const float values[] { smoothedGainReductionDb };
+    const auto key = displayKey(values, 1, 2u);
+
+    if (key == lastDisplayKey)
+        return;
+
+    lastDisplayKey = key;
     requestBuiltInEditorRepaint(*this, meterCardBounds);
 }
 
@@ -1771,7 +1808,10 @@ UtilityTunerEditorView::UtilityTunerEditorView(UtilityTunerPlugin& plugin, Norma
 
     syncFromPlugin();
     setSize(px(norma::core::space::s48 * 10.0f), px(norma::core::space::s48 * 7.0f));
-    startTimerHz(kUiRefreshHz);
+    startTimerHz(kUiRefreshHz);
+
+    // Seed the display key so the first idle timer tick already matches the first frame.
+    timerCallback();
 }
 
 UtilityTunerEditorView::~UtilityTunerEditorView()
@@ -2022,6 +2062,14 @@ void UtilityTunerEditorView::timerCallback()
         smoothedCents *= 0.75f;
     }
 
+    const float values[] { tunerValid ? 1.0f : 0.0f, tunerFreqHz,
+                           static_cast<float>(tunerMidiNote), smoothedCents };
+    const auto key = displayKey(values, 4, 3u);
+
+    if (key == lastDisplayKey)
+        return;
+
+    lastDisplayKey = key;
     requestBuiltInEditorRepaint(*this, tunerPanelBounds);
 }
 
@@ -2607,7 +2655,10 @@ StudioReverbEditorView::StudioReverbEditorView(StudioReverbPlugin& plugin, Norma
     applyThemeColours();
     syncFromPlugin();
     resized();
-    startTimerHz(15);
+    startTimerHz(15);
+
+    // Seed the display key so the first idle timer tick already matches the first frame.
+    timerCallback();
 }
 
 StudioReverbEditorView::~StudioReverbEditorView()
@@ -2651,6 +2702,24 @@ void StudioReverbEditorView::syncFromPlugin()
 void StudioReverbEditorView::timerCallback()
 {
     syncFromPlugin();
+
+    if (auto* p = reverbPlugin.get()) {
+        const float values[] {
+            static_cast<float>(p->getCurrentMode()),
+            p->hasImpulseResponse() ? 1.0f : 0.0f,
+            knobs[0].parameter != nullptr ? knobs[0].parameter->getCurrentValue() : 12.0f,
+            knobs[1].parameter != nullptr ? knobs[1].parameter->getCurrentValue() : 2.0f,
+            knobs[5].parameter != nullptr ? knobs[5].parameter->getCurrentValue() : 60.0f,
+            knobs[6].parameter != nullptr ? knobs[6].parameter->getCurrentValue() : 12000.0f
+        };
+        const auto key = displayKey(values, 6, 4u);
+
+        if (key == lastDisplayKey)
+            return;
+
+        lastDisplayKey = key;
+    }
+
     requestBuiltInEditorRepaint(*this, displayBounds);
 }
 
@@ -2806,7 +2875,10 @@ TapeDelayEditorView::TapeDelayEditorView(TapeDelayPlugin& plugin, NormaLookAndFe
     applyThemeColours();
     syncFromPlugin();
     resized();
-    startTimerHz(15);
+    startTimerHz(15);
+
+    // Seed the display key so the first idle timer tick already matches the first frame.
+    timerCallback();
 }
 
 TapeDelayEditorView::~TapeDelayEditorView()
@@ -2859,6 +2931,20 @@ void TapeDelayEditorView::syncFromPlugin()
 void TapeDelayEditorView::timerCallback()
 {
     syncFromPlugin();
+
+    const float values[] {
+        knobs[1].parameter != nullptr ? knobs[1].parameter->getCurrentValue() : 35.0f,
+        knobs[2].parameter != nullptr ? knobs[2].parameter->getCurrentValue() : 120.0f,
+        knobs[3].parameter != nullptr ? knobs[3].parameter->getCurrentValue() : 8500.0f,
+        pingPongButton.getToggleState() ? 1.0f : 0.0f,
+        static_cast<float>(syncDivisionBox.getSelectedId())
+    };
+    const auto key = displayKey(values, 5, 5u);
+
+    if (key == lastDisplayKey)
+        return;
+
+    lastDisplayKey = key;
     requestBuiltInEditorRepaint(*this, displayBounds);
 }
 
