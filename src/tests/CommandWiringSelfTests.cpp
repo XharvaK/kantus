@@ -520,6 +520,43 @@ void runCommandWiringSelfTests(AudioSession& session,
                                              : " (unknown " + unknownMcpOps.joinIntoString(", ") + ")"),
               unknownMcpOps.isEmpty());
     }
+
+    // 3M-02: every Phase 3 command is an MCP op, and the Phase 3 UI entries are bound.
+    {
+        juce::StringArray mcpOps;
+
+        for (const auto& tool : mcp::toolDefinitions())
+            for (const auto& op : tool.ops)
+                mcpOps.addIfNotAlreadyThere(op);
+
+        const juce::StringArray phase3 {
+            "kantus.chord.detect",
+            "kantus.project.newFromTemplate", "kantus.project.saveAsTemplate",
+            "kantus.track.stack.create", "kantus.track.stack.flatten",
+            "kantus.pattern.create", "kantus.pattern.setStep",
+            "kantus.pattern.setRow", "kantus.pattern.toMidi",
+            "kantus.tempo.analyze",
+            "kantus.smart.list", "kantus.smart.map", "kantus.smart.set",
+            "kantus.midiLearn.arm", "kantus.midiLearn.bind",
+            "kantus.midiLearn.clear", "kantus.midiLearn.list",
+            "player.insertSynth"
+        };
+
+        juce::StringArray missing;
+        for (const auto& id : phase3)
+            if (! mcpOps.contains(id))
+                missing.add(id);
+
+        check("3M-02 every Phase 3 command is an MCP op"
+                  + (missing.isEmpty() ? juce::String()
+                                       : " (missing " + missing.joinIntoString(", ") + ")"),
+              missing.isEmpty());
+
+        const bool uiBound = ! registry.isPlaceholder("kantus.view.smartControls")
+                             && ! registry.isPlaceholder("kantus.help.keyCommands")
+                             && ! registry.isPlaceholder("kantus.pattern.edit");
+        check("3M-02 the Phase 3 UI commands are registered and bound", uiBound);
+    }
 }
 
 } // namespace kantus::tests
