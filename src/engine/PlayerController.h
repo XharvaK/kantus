@@ -172,6 +172,13 @@ public:
         tempos and flatten towards even eighths at fast ones (Friberg and Sundstrom 2002). */
     static double defaultSwingFor(const juce::String& type, const juce::String& style, double bpm);
 
+    /**
+        A3-07 (R20 DR10): the MPC style swing percentage a band swing value stands for,
+        50 straight to about 66.7 at a full triplet. UNVERIFIED mapping; MPC hardware
+        percentages are not measured here.
+    */
+    static double mpcSwingPercent(double swing);
+
     /** A2-06 (R20 DR11): the tempo mode in effect, "half", "normal" or "double". An explicit
         halfTime or doubleTime flag on the recipe wins; otherwise tempoMode auto compares the
         song tempo to the style family's measured median (half above 1.6x, double under 0.62x). */

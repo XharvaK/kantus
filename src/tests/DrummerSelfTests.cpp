@@ -2062,6 +2062,336 @@ void runDrummerSelfTests (const CheckFn& check)
                problems.isEmpty());
     }
 
+    // A3-07 (R20 DR10, Owner Q10 c): the six electronic rules profiles, their measured
+    // velocities, the hat roll generator, the per piece complexity keys and the exposed
+    // 16th swing value.
+    {
+        auto electronicRequest = [] (const char* style)
+        {
+            auto request = baseRequest();
+            request.style = style;
+            request.bars = 2;
+            request.fills = 0.0;
+            request.humanize = 0.0;
+            request.swing = 0.0;
+            request.complexity = 0.5;
+            request.intensity = 0.55;
+            request.ghostAmount = 0.3;
+            return request;
+        };
+
+        auto countPitch = [] (const std::vector<DrumNote>& notes, int pitch)
+        {
+            int count = 0;
+
+            for (const auto& note : notes)
+                if (note.pitch == pitch)
+                    ++count;
+
+            return count;
+        };
+
+        auto hasPitchNear = [&countPitch] (const std::vector<DrumNote>& notes, int pitch, double position)
+        {
+            juce::ignoreUnused (countPitch);
+
+            for (const auto& note : notes)
+                if (note.pitch == pitch && std::abs (note.startBeats - position) < 0.05)
+                    return true;
+
+            return false;
+        };
+
+        // House: four on the floor, open hats on the offbeats, clap on 2 and 4.
+        {
+            const auto notes = DrummerGenerator::generate (electronicRequest ("house"));
+            int kickBeats = 0;
+            int openOffbeats = 0;
+
+            for (int bar = 0; bar < 2; ++bar)
+            {
+                for (int beat = 0; beat < 4; ++beat)
+                    if (hasPitchNear (notes, 36, static_cast<double> (bar) * 4.0 + beat))
+                        ++kickBeats;
+
+                for (double off : { 0.5, 1.5, 2.5, 3.5 })
+                    if (hasPitchNear (notes, 46, static_cast<double> (bar) * 4.0 + off))
+                        ++openOffbeats;
+            }
+
+            const int claps = countPitch (notes, 39);
+            check ("A3-07 HouseKickEveryBeatOpenOffbeatHatsClapOnTwoAndFour (kick beats "
+                       + juce::String (kickBeats) + ", opens " + juce::String (openOffbeats)
+                       + ", claps " + juce::String (claps) + ")",
+                   kickBeats == 8 && openOffbeats == 8 && claps == 4);
+        }
+
+        // Techno: as house, with rides and 16th hats.
+        {
+            const auto notes = DrummerGenerator::generate (electronicRequest ("techno"));
+            int kickBeats = 0;
+
+            for (int bar = 0; bar < 2; ++bar)
+                for (int beat = 0; beat < 4; ++beat)
+                    if (hasPitchNear (notes, 36, static_cast<double> (bar) * 4.0 + beat))
+                        ++kickBeats;
+
+            const int closed = countPitch (notes, 42);
+            const int opens = countPitch (notes, 46);
+            const int rides = countPitch (notes, 51);
+            check ("A3-07 TechnoAddsRidesAndSixteenthHats (kick beats " + juce::String (kickBeats)
+                       + ", closed " + juce::String (closed) + ", opens " + juce::String (opens)
+                       + ", rides " + juce::String (rides) + ")",
+                   kickBeats == 8 && closed >= 16 && opens >= 8 && rides >= 8);
+        }
+
+        // Trap: a half time snare on beat 3 and a hat roll in every bar, a half beat window at
+        // 1/32 in four steps, v_i = v0 + D * i / n.
+        {
+            auto request = electronicRequest ("trap");
+            const auto notes = DrummerGenerator::generate (request);
+            int snaresOnThree = 0;
+            std::vector<double> rollStarts;
+
+            for (const auto& note : notes)
+            {
+                if (note.pitch == 38 && (std::abs (note.startBeats - 2.0) < 0.05
+                                         || std::abs (note.startBeats - 6.0) < 0.05))
+                    ++snaresOnThree;
+
+                if (note.articulation == "hat.roll")
+                    rollStarts.push_back (note.startBeats);
+            }
+
+            std::sort (rollStarts.begin(), rollStarts.end());
+            bool spacingOk = rollStarts.size() >= 8;
+
+            for (std::size_t i = 1; i < rollStarts.size() && spacingOk; ++i)
+                if (std::abs (rollStarts[i] - rollStarts[i - 1] - 0.125) > 1.0e-6)
+                    spacingOk = false;
+
+            check ("A3-07 TrapHalfTimeSnareOnBeatThreeAndHatRolls (snares " + juce::String (snaresOnThree)
+                       + ", rolls " + juce::String (static_cast<int> (rollStarts.size())) + ")",
+                   snaresOnThree == 2 && rollStarts.size() == 8 && spacingOk);
+        }
+
+        // The roll formula itself: four rising steps over a half beat.
+        {
+            const auto velocities = DrummerGenerator::hatRollVelocities (80, 24, 4);
+            const bool formula = velocities.size() == 4
+                                 && velocities[0] == 80 && velocities[1] == 86
+                                 && velocities[2] == 92 && velocities[3] == 98;
+            check ("A3-07 HatRollVelocityFormula ("
+                       + juce::String (velocities.size() > 0 ? velocities[0] : -1) + ","
+                       + juce::String (velocities.size() > 1 ? velocities[1] : -1) + ","
+                       + juce::String (velocities.size() > 2 ? velocities[2] : -1) + ","
+                       + juce::String (velocities.size() > 3 ? velocities[3] : -1) + ")",
+                   formula);
+        }
+
+        // Drum and bass: a breakbeat at 170 with the kick pushing the and of 2, and the style
+        // resolves to normal tempo handling at that speed.
+        {
+            auto request = electronicRequest ("drumandbass");
+            request.bpm = 170.0;
+            const auto notes = DrummerGenerator::generate (request);
+            int snares = 0;
+            bool andOfTwo = false;
+
+            for (const auto& note : notes)
+            {
+                if (note.pitch == 38)
+                    ++snares;
+
+                for (int bar = 0; bar < 2; ++bar)
+                    if (note.pitch == 36 && std::abs (note.startBeats - (static_cast<double> (bar) * 4.0 + 1.5)) < 0.05)
+                        andOfTwo = true;
+            }
+
+            const auto mode = PlayerController::resolvedTempoMode ({}, "drumandbass", 170.0, false, false);
+            check ("A3-07 DrumAndBassBreakbeatAtOneSeventy (snares " + juce::String (snares)
+                       + ", and of 2 " + juce::String (static_cast<int> (andOfTwo))
+                       + ", mode " + mode + ")",
+                   snares == 4 && andOfTwo && mode == "normal");
+        }
+
+        // The styles are dedicated profiles and the electronic set is named in one place.
+        {
+            juce::StringArray notElectronic;
+
+            for (const char* style : { "house", "techno", "trap", "boombap", "ukgarage", "drumandbass" })
+                if (! DrummerGenerator::hasDedicatedProfile (style)
+                    || ! DrummerGenerator::isElectronicStyle (style))
+                    notElectronic.add (style);
+
+            check ("A3-07 SixElectronicStylesHaveDedicatedProfiles ("
+                       + notElectronic.joinIntoString (",") + ")",
+                   notElectronic.isEmpty());
+        }
+
+        // Default Humanize 0.1, the exposed 16th swing value and the swing percentages.
+        {
+            DrummerTestEditFixture fixture;
+            auto& edit = fixture.get();
+            pinBandSeed (edit, 7007);
+            auto* track = te::getAudioTracks (edit).getFirst();
+            juce::StringArray problems;
+
+            for (const char* style : { "house", "techno", "trap", "boombap", "ukgarage", "drumandbass" })
+            {
+                if (track == nullptr)
+                {
+                    problems.add ("no track");
+                    break;
+                }
+
+                PlayerController::InsertOptions options;
+                options.type = "drummer";
+                options.startBeat = 0.0;
+                options.bars = 2;
+                options.params = testObject ({ { "style", style }, { "seed", 601 }, { "engine", "rules" },
+                                               { "fills", 0.0 }, { "followTrackId", "" } });
+
+                if (auto* clip = PlayerController::insertRegion (*track, options))
+                {
+                    const auto recipe = PlayerController::getRecipe (*clip);
+
+                    if (std::abs (propertyOf (recipe, "humanize", 0.0).toString().getDoubleValue() - 0.1) > 1.0e-9)
+                        problems.add (juce::String (style) + ": humanize "
+                                      + propertyOf (recipe, "humanize", 0.0).toString());
+
+                    if (juce::String (style) == "boombap" || juce::String (style) == "ukgarage")
+                    {
+                        if (! static_cast<bool> (propertyOf (recipe, "swingSixteenths", false)))
+                            problems.add (juce::String (style) + ": no 16th swing");
+                        if (propertyOf (recipe, "swing", 0.0).toString().getDoubleValue() < 0.2)
+                            problems.add (juce::String (style) + ": swing too low");
+                    }
+                }
+                else
+                {
+                    problems.add (juce::String (style) + ": region did not insert");
+                }
+            }
+
+            const bool percent = std::abs (PlayerController::mpcSwingPercent (0.0) - 50.0) < 1.0e-9
+                                 && std::abs (PlayerController::mpcSwingPercent (1.0) - 66.6667) < 0.01
+                                 && PlayerController::mpcSwingPercent (0.5) > 55.0;
+            check ("A3-07 ElectronicDefaultsAndSixteenthSwingExposure ("
+                       + problems.joinIntoString ("; ") + ")",
+                   problems.isEmpty() && percent);
+        }
+
+        // Per piece complexity: -1 follows the global value, otherwise it steers its layer.
+        {
+            auto request = electronicRequest ("funk");
+            request.complexity = 0.9;
+            request.ghostAmount = 0.8;
+
+            request.kickComplexity = 0.0;
+            const int kickLow = countPitch (DrummerGenerator::generate (request), 36);
+            request.kickComplexity = 1.0;
+            const int kickHigh = countPitch (DrummerGenerator::generate (request), 36);
+
+            request.kickComplexity = -1.0;
+            request.hatComplexity = 0.0;
+            const int hatLow = countPitch (DrummerGenerator::generate (request), 42);
+            request.hatComplexity = 1.0;
+            const int hatHigh = countPitch (DrummerGenerator::generate (request), 42);
+
+            request.hatComplexity = -1.0;
+            request.snareComplexity = 0.0;
+            int ghostLow = 0;
+            for (const auto& note : DrummerGenerator::generate (request))
+                if (note.articulation == "ghost")
+                    ++ghostLow;
+            request.snareComplexity = 1.0;
+            int ghostHigh = 0;
+            for (const auto& note : DrummerGenerator::generate (request))
+                if (note.articulation == "ghost")
+                    ++ghostHigh;
+
+            request.snareComplexity = -1.0;
+            request.percussion = "shaker";
+            request.percComplexity = 0.0;
+            const int shakerLow = countPitch (DrummerGenerator::generate (request), 70);
+            request.percComplexity = 1.0;
+            const int shakerHigh = countPitch (DrummerGenerator::generate (request), 70);
+
+            check ("A3-07 PerPieceComplexityKeysSteerTheirLayers (kick "
+                       + juce::String (kickLow) + "/" + juce::String (kickHigh) + ", hat "
+                       + juce::String (hatLow) + "/" + juce::String (hatHigh) + ", ghost "
+                       + juce::String (ghostLow) + "/" + juce::String (ghostHigh) + ", shaker "
+                       + juce::String (shakerLow) + "/" + juce::String (shakerHigh) + ")",
+                   kickLow < kickHigh && hatLow < hatHigh && ghostLow < ghostHigh
+                       && shakerLow < shakerHigh);
+        }
+
+        // Measured velocities: the house kick takes the corpus family's level, not the profile's
+        // nominal, when the library is present.
+        {
+            const auto& stats = GrooveStats::shared();
+            bool measured = true;
+
+            if (stats.isBuilt())
+            {
+                const int family = stats.familyIndex ("dance");
+                const double table = family >= 0 ? stats.meanVelocity (family, GroovePiece::kick) : 0.0;
+
+                if (table > 0.0)
+                {
+                    const auto notes = DrummerGenerator::generate (electronicRequest ("house"));
+                    double sum = 0.0;
+                    int count = 0;
+
+                    for (const auto& note : notes)
+                        if (note.pitch == 36)
+                        {
+                            sum += static_cast<double> (note.velocity);
+                            ++count;
+                        }
+
+                    const double meanKick = count > 0 ? sum / static_cast<double> (count) : 0.0;
+                    measured = std::abs (meanKick - table) < 12.0;
+                }
+            }
+
+            check ("A3-07 HouseKickUsesTheMeasuredCorpusLevel", measured);
+        }
+    }
+
+    // A3-04: a requested percussion layer must survive the default auto engine, which
+    // otherwise plays a corpus take that has no percussion part.
+    {
+        DrummerTestEditFixture fixture;
+        auto& edit = fixture.get();
+        pinBandSeed (edit, 7005);
+        auto* track = te::getAudioTracks (edit).getFirst();
+        int shakers = 0;
+
+        if (track != nullptr)
+        {
+            PlayerController::InsertOptions options;
+            options.type = "drummer";
+            options.startBeat = 0.0;
+            options.bars = 4;
+            options.params = testObject ({ { "style", "rock" }, { "seed", 41 }, { "engine", "auto" },
+                                           { "fills", 0.0 }, { "humanize", 0.08 }, { "swing", 0.0 },
+                                           { "followTrackId", "" }, { "drumMap", "gm" },
+                                           { "percussion", "shaker" } });
+
+            if (auto* clip = PlayerController::insertRegion (*track, options))
+                for (const auto& note : bakedNotesOf (*clip))
+                    if (note.pitch == 82)
+                        ++shakers;
+        }
+
+        const bool libraryLoaded = GrooveLibrary::shared().isLoaded();
+        check ("A3-04 LayeredPercussionPlaysOnTheAutoEngine (shakers " + juce::String (shakers)
+                   + ", library " + juce::String (static_cast<int> (libraryLoaded)) + ")",
+               ! libraryLoaded || shakers > 0);
+    }
+
     checkHardening (check);
 }
 

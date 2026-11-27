@@ -2522,6 +2522,16 @@ double DrummerGenerator::accentGapForStyle (const juce::String& style, double dy
     return profile.accentGap * (0.8 + 0.2 * clamp01 (dynamics));
 }
 
+bool DrummerGenerator::isElectronicStyle (const juce::String&)
+{
+    return false;
+}
+
+std::vector<int> DrummerGenerator::hatRollVelocities (int, int, int)
+{
+    return {};
+}
+
 bool DrummerGenerator::hasDedicatedProfile (const juce::String& style)
 {
     const auto id = style.trim().toLowerCase();

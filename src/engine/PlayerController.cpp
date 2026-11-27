@@ -826,6 +826,13 @@ double PlayerController::defaultSwingFor(const juce::String& type, const juce::S
     return juce::jlimit(0.15, 1.0, 1.0 - 0.85 * t);
 }
 
+//==============================================================================
+double PlayerController::mpcSwingPercent (double swing)
+{
+    juce::ignoreUnused (swing);
+    return 50.0;
+}
+
 juce::var PlayerController::describeParams(const juce::String& rawType)
 {
     const auto type = normaliseType(rawType);

@@ -70,6 +70,17 @@ struct DrummerRequest
     int closedHatNote = 42;
     int pedalHatNote = 44;
     juce::uint32 pieceMask = 0xffffffffu;
+
+    // A3-07 (R20 DR10): per piece complexity, -1 follows the global Complexity.
+    double kickComplexity = -1.0;
+    double snareComplexity = -1.0;
+    double hatComplexity = -1.0;
+    double percComplexity = -1.0;
+
+    // A3-07: hat roll override, 0 follows the style. The window is in beats, the rate is
+    // the note denominator (24 or 32).
+    double hatRollWindow = 0.0;
+    int hatRollRate = 0;
 };
 
 /**
@@ -153,6 +164,18 @@ public:
 
     /** Accent to ghost velocity gap in MIDI velocity units for a style and Dynamics. */
     static double accentGapForStyle (const juce::String& style, double dynamics);
+
+    /**
+        A3-07 (R20 DR10): true when the style is a programmed electronic profile, so its
+        kit choice and its default Humanize (0.1) come from the electronic set.
+    */
+    static bool isElectronicStyle (const juce::String& style);
+
+    /**
+        A3-07: the velocities of a hat roll, v_i = v0 + delta * i / n, rounded to whole
+        velocity units and clamped to 1..127. n is the count of notes.
+    */
+    static std::vector<int> hatRollVelocities (int startVelocity, int delta, int count);
 
     /** Serialises the recipe to a DynamicObject based var. */
     static juce::var presetToVar (const DrummerRequest& request);
