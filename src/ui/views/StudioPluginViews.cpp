@@ -7,9 +7,11 @@
 #include "dsp/StudioMeterPlugin.h"
 #include "dsp/StudioOscillatorPlugin.h"
 #include "engine/BuiltInPluginPresets.h"
+#include "tests/PerfUiSelfTests.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 
 namespace kantus {
 
@@ -51,6 +53,44 @@ void drawStudioMeterBar(juce::Graphics& g,
         g.setColour(NormaLookAndFeel::colour(fillArgb));
         g.fillRoundedRectangle(fill, norma::core::radius::xs * 0.5f);
     }
+}
+
+/** Test-only counters for the built-in editor paint path (plan 23 item 2F-06). */
+void noteBuiltInEditorPaint()
+{
+    auto& counters = perf_ui::builtInEditorCounters();
+
+    if (counters.enabled)
+        ++counters.paintCalls;
+}
+
+void requestBuiltInEditorRepaint(juce::Component& component, juce::Rectangle<int> area = {})
+{
+    auto& counters = perf_ui::builtInEditorCounters();
+
+    if (counters.enabled)
+        ++counters.repaintRequests;
+
+    if (area.isEmpty())
+        component.repaint();
+    else
+        component.repaint(area);
+}
+
+/** A cheap 64-bit fingerprint of the values a display actually paints. Equal keys mean
+    the next frame would be identical, so the timer can skip its repaint. */
+std::uint64_t displayKey(const float* values, int count, std::uint64_t seed = 0)
+{
+    std::uint64_t hash = 1469598103934665603ull ^ seed;
+
+    for (int i = 0; i < count; ++i) {
+        std::uint32_t bits = 0;
+        const float value = values[i];
+        std::memcpy(&bits, &value, sizeof(bits));
+        hash = (hash ^ bits) * 1099511628211ull;
+    }
+
+    return hash;
 }
 
 } // namespace
@@ -168,7 +208,7 @@ void StudioFilterEditorView::syncFromPlugin()
 void StudioFilterEditorView::timerCallback()
 {
     syncFromPlugin();
-    repaint(displayBounds);
+    requestBuiltInEditorRepaint(*this, displayBounds);
 }
 
 void StudioFilterEditorView::resized()
@@ -206,6 +246,7 @@ void StudioFilterEditorView::resized()
 
 void StudioFilterEditorView::paint(juce::Graphics& g)
 {
+    noteBuiltInEditorPaint();
     studio_ui::paintEditorChromeSurface(g, laf, displayBounds, controlsCardBounds);
     auto* p = filterPlugin.get();
     if (p == nullptr || displayBounds.isEmpty())
@@ -362,7 +403,7 @@ void StudioDriveEditorView::timerCallback()
         smoothedActivity = fresh >= smoothedActivity ? fresh : std::max(0.0f, smoothedActivity * 0.85f);
     }
     syncFromPlugin();
-    repaint(displayBounds);
+    requestBuiltInEditorRepaint(*this, displayBounds);
 }
 
 void StudioDriveEditorView::resized()
@@ -394,6 +435,7 @@ void StudioDriveEditorView::resized()
 
 void StudioDriveEditorView::paint(juce::Graphics& g)
 {
+    noteBuiltInEditorPaint();
     studio_ui::paintEditorChromeSurface(g, laf, displayBounds, controlsCardBounds);
     auto* p = drivePlugin.get();
     if (p == nullptr || displayBounds.isEmpty())
@@ -521,7 +563,7 @@ MasterLimiterEditorView::MasterLimiterEditorView(MasterLimiterPlugin& plugin, No
                 const double val = knobs[i].slider->getValue();
                 applyFn(p, static_cast<float>(val));
                 knobs[i].readout.setText(fmt(val), juce::dontSendNotification);
-                repaint(meterCardBounds);
+                requestBuiltInEditorRepaint(*this, meterCardBounds);
             }
         };
         addAndMakeVisible(*slot.slider);
@@ -592,7 +634,7 @@ void MasterLimiterEditorView::timerCallback()
         smoothedGrDb = freshGr >= smoothedGrDb ? freshGr : std::max(0.0f, smoothedGrDb - 0.5f);
     }
     syncFromPlugin();
-    repaint(meterCardBounds);
+    requestBuiltInEditorRepaint(*this, meterCardBounds);
 }
 
 void MasterLimiterEditorView::resized()
@@ -625,6 +667,7 @@ void MasterLimiterEditorView::resized()
 
 void MasterLimiterEditorView::paint(juce::Graphics& g)
 {
+    noteBuiltInEditorPaint();
     studio_ui::paintEditorChromeSurface(g, laf, meterCardBounds, controlsCardBounds);
     auto* p = limiterPlugin.get();
     if (p == nullptr || meterCardBounds.isEmpty())
@@ -748,7 +791,7 @@ void DeEsserEditorView::syncFromPlugin()
 void DeEsserEditorView::timerCallback()
 {
     syncFromPlugin();
-    repaint(displayBounds);
+    requestBuiltInEditorRepaint(*this, displayBounds);
 }
 
 void DeEsserEditorView::resized()
@@ -773,6 +816,7 @@ void DeEsserEditorView::resized()
 
 void DeEsserEditorView::paint(juce::Graphics& g)
 {
+    noteBuiltInEditorPaint();
     studio_ui::paintEditorChromeSurface(g, laf, displayBounds, controlsCardBounds);
     auto* p = pluginRef.get();
     if (p == nullptr || displayBounds.isEmpty())
@@ -912,7 +956,7 @@ void PitchShiftEditorView::syncFromPlugin()
 void PitchShiftEditorView::timerCallback()
 {
     syncFromPlugin();
-    repaint(readoutBounds);
+    requestBuiltInEditorRepaint(*this, readoutBounds);
 }
 
 void PitchShiftEditorView::resized()
@@ -943,6 +987,7 @@ void PitchShiftEditorView::resized()
 
 void PitchShiftEditorView::paint(juce::Graphics& g)
 {
+    noteBuiltInEditorPaint();
     studio_ui::paintEditorChromeSurface(g, laf, readoutBounds, controlsCardBounds);
     auto* p = pitchPlugin.get();
     if (p == nullptr || readoutBounds.isEmpty())
@@ -1010,7 +1055,7 @@ StudioMeterEditorView::StudioMeterEditorView(StudioMeterPlugin& plugin, NormaLoo
     resetPeakBtn.onClick = [this] {
         if (auto* p = meterPlugin.get()) {
             p->resetHold();
-            repaint(displayBounds);
+            requestBuiltInEditorRepaint(*this, displayBounds);
         }
     };
     addAndMakeVisible(resetPeakBtn);
@@ -1051,7 +1096,7 @@ void StudioMeterEditorView::syncFromPlugin()
 void StudioMeterEditorView::timerCallback()
 {
     syncFromPlugin();
-    repaint(displayBounds);
+    requestBuiltInEditorRepaint(*this, displayBounds);
 }
 
 void StudioMeterEditorView::resized()
@@ -1082,6 +1127,7 @@ void StudioMeterEditorView::resized()
 
 void StudioMeterEditorView::paint(juce::Graphics& g)
 {
+    noteBuiltInEditorPaint();
     studio_ui::paintEditorChromeSurface(g, laf, displayBounds, {});
     auto* p = meterPlugin.get();
     if (p == nullptr || displayBounds.isEmpty())
@@ -1364,6 +1410,7 @@ void TestOscillatorEditorView::resized()
 
 void TestOscillatorEditorView::paint(juce::Graphics& g)
 {
+    noteBuiltInEditorPaint();
     studio_ui::paintEditorChromeSurface(g, laf, {}, controlsCardBounds);
 }
 
@@ -1576,6 +1623,7 @@ void ArpeggiatorEditorView::resized()
 
 void ArpeggiatorEditorView::paint(juce::Graphics& g)
 {
+    noteBuiltInEditorPaint();
     studio_ui::paintEditorChromeSurface(g, laf, {}, controlsCardBounds);
 }
 
@@ -1748,6 +1796,7 @@ void ChordTriggerEditorView::resized()
 
 void ChordTriggerEditorView::paint(juce::Graphics& g)
 {
+    noteBuiltInEditorPaint();
     studio_ui::paintEditorChromeSurface(g, laf, topCardBounds, controlsCardBounds);
 }
 
@@ -1882,6 +1931,7 @@ void MidiTransposerEditorView::resized()
 
 void MidiTransposerEditorView::paint(juce::Graphics& g)
 {
+    noteBuiltInEditorPaint();
     studio_ui::paintEditorChromeSurface(g, laf, topCardBounds, controlsCardBounds);
 }
 
@@ -2067,6 +2117,7 @@ void MidiUtilityPanelView::resized()
 
 void MidiUtilityPanelView::paint(juce::Graphics& g)
 {
+    noteBuiltInEditorPaint();
     studio_ui::paintEditorChromeSurface(g, laf, {}, controlsCardBounds);
 }
 

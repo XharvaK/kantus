@@ -21,6 +21,7 @@
 #include "ui/views/KantusSynthEditorView.h"
 #include "ui/views/QuickSamplerView.h"
 #include "ui/WindowChromeUtils.h"
+#include "tests/PerfUiSelfTests.h"
 
 #include <algorithm>
 #include <cmath>
@@ -500,6 +501,28 @@ bool& modulationAnimationFrozenForScreenshots()
     static bool frozen = false;
     return frozen;
 }
+
+/** Test-only counters for the built-in editor paint path (plan 23 item 2F-06). */
+void noteBuiltInEditorPaint()
+{
+    auto& counters = perf_ui::builtInEditorCounters();
+
+    if (counters.enabled)
+        ++counters.paintCalls;
+}
+
+void requestBuiltInEditorRepaint(juce::Component& component, juce::Rectangle<int> area = {})
+{
+    auto& counters = perf_ui::builtInEditorCounters();
+
+    if (counters.enabled)
+        ++counters.repaintRequests;
+
+    if (area.isEmpty())
+        component.repaint();
+    else
+        component.repaint(area);
+}
 /** Keyboard gain steps for the EQ graph: a plain arrow press and a Shift arrow press. */
 constexpr float kKeyboardGainStepDb = 0.5f;
 constexpr float kKeyboardFineGainStepDb = 0.1f;
@@ -929,6 +952,7 @@ void ChannelEqEditorView::resized()
 
 void ChannelEqEditorView::paint(juce::Graphics& g)
 {
+    noteBuiltInEditorPaint();
     const auto& t = laf.theme();
     const auto& d = laf.daw();
 
@@ -1319,7 +1343,7 @@ void ChannelEqEditorView::timerCallback()
             smoothedSpectrumDb[i] = std::max(kMinSpectrumDb, smoothedSpectrumDb[i] - 2.4f);
     }
 
-    repaint(graphBounds);
+    requestBuiltInEditorRepaint(*this, graphBounds);
 }
 
 //==============================================================================
@@ -1577,6 +1601,7 @@ void ChannelDynamicsEditorView::resized()
 
 void ChannelDynamicsEditorView::paint(juce::Graphics& g)
 {
+    noteBuiltInEditorPaint();
     const auto& t = laf.theme();
     const auto& d = laf.daw();
 
@@ -1673,7 +1698,7 @@ void ChannelDynamicsEditorView::timerCallback()
     smoothedGainReductionDb = std::max(rawGr, smoothedGainReductionDb * 0.80f);
     if (smoothedGainReductionDb < 0.02f)
         smoothedGainReductionDb = 0.0f;
-    repaint(meterCardBounds);
+    requestBuiltInEditorRepaint(*this, meterCardBounds);
 }
 
 //==============================================================================
@@ -1847,6 +1872,7 @@ void UtilityTunerEditorView::resized()
 
 void UtilityTunerEditorView::paint(juce::Graphics& g)
 {
+    noteBuiltInEditorPaint();
     const auto& t = laf.theme();
     const auto& d = laf.daw();
 
@@ -1996,7 +2022,7 @@ void UtilityTunerEditorView::timerCallback()
         smoothedCents *= 0.75f;
     }
 
-    repaint(tunerPanelBounds);
+    requestBuiltInEditorRepaint(*this, tunerPanelBounds);
 }
 
 //==============================================================================
@@ -2469,6 +2495,7 @@ void GenericPluginEditorView::applyThemeColours()
 
 void GenericPluginEditorView::paint(juce::Graphics& g)
 {
+    noteBuiltInEditorPaint();
     g.fillAll(NormaLookAndFeel::colour(laf.theme().surface_chrome));
 }
 
@@ -2624,7 +2651,7 @@ void StudioReverbEditorView::syncFromPlugin()
 void StudioReverbEditorView::timerCallback()
 {
     syncFromPlugin();
-    repaint(displayBounds);
+    requestBuiltInEditorRepaint(*this, displayBounds);
 }
 
 void StudioReverbEditorView::resized()
@@ -2657,6 +2684,7 @@ void StudioReverbEditorView::resized()
 
 void StudioReverbEditorView::paint(juce::Graphics& g)
 {
+    noteBuiltInEditorPaint();
     studio_ui::paintEditorChromeSurface(g, laf, displayBounds, controlsCardBounds);
     auto* p = reverbPlugin.get();
     if (p == nullptr || displayBounds.isEmpty())
@@ -2831,7 +2859,7 @@ void TapeDelayEditorView::syncFromPlugin()
 void TapeDelayEditorView::timerCallback()
 {
     syncFromPlugin();
-    repaint(displayBounds);
+    requestBuiltInEditorRepaint(*this, displayBounds);
 }
 
 void TapeDelayEditorView::resized()
@@ -2861,6 +2889,7 @@ void TapeDelayEditorView::resized()
 
 void TapeDelayEditorView::paint(juce::Graphics& g)
 {
+    noteBuiltInEditorPaint();
     studio_ui::paintEditorChromeSurface(g, laf, displayBounds, controlsCardBounds);
     auto* p = delayPlugin.get();
     if (p == nullptr || displayBounds.isEmpty())
@@ -3065,7 +3094,7 @@ void StudioModulationEditorView::timerCallback()
     syncFromPlugin();
 
     if (animate)
-        repaint(displayBounds);
+        requestBuiltInEditorRepaint(*this, displayBounds);
 }
 
 void StudioModulationEditorView::setAnimationFrozenForScreenshots(bool frozen)
@@ -3112,6 +3141,7 @@ void StudioModulationEditorView::resized()
 
 void StudioModulationEditorView::paint(juce::Graphics& g)
 {
+    noteBuiltInEditorPaint();
     studio_ui::paintEditorChromeSurface(g, laf, displayBounds, controlsCardBounds);
     auto* p = modPlugin.get();
     if (p == nullptr || displayBounds.isEmpty())
@@ -3324,6 +3354,7 @@ void TracktionFxPanelView::timerCallback()
 
 void TracktionFxPanelView::paint(juce::Graphics& g)
 {
+    noteBuiltInEditorPaint();
     const auto& t = laf.theme();
     g.fillAll(NormaLookAndFeel::colour(t.surface_base));
 

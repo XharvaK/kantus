@@ -192,6 +192,20 @@ struct TrackInfoCounters : Counters {
     }
 };
 
+/** Built-in plugin editors: paints and timer repaint requests (plan 23 item 2F-06). */
+struct BuiltInEditorCounters : Counters {
+    int paintCalls = 0;
+    int repaintRequests = 0;
+    int timerTicks = 0;
+
+    void reset() noexcept
+    {
+        paintCalls = 0;
+        repaintRequests = 0;
+        timerTicks = 0;
+    }
+};
+
 inline ArrangeCounters& arrangeCounters()
 {
     static ArrangeCounters counters;
@@ -231,6 +245,12 @@ inline RightPaneCounters& rightPaneCounters()
 inline TrackInfoCounters& trackInfoCounters()
 {
     static TrackInfoCounters counters;
+    return counters;
+}
+
+inline BuiltInEditorCounters& builtInEditorCounters()
+{
+    static BuiltInEditorCounters counters;
     return counters;
 }
 

@@ -3,9 +3,19 @@
 #include "engine/AudioSession.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
+#include "engine/BuiltInEffects.h"
 #include "dsp/ChannelDynamicsProcessor.h"
 #include "dsp/ChannelEqProcessor.h"
+#include "dsp/MasterLimiterProcessor.h"
+#include "dsp/MidiFxPlugins.h"
+#include "dsp/StudioDrivePlugin.h"
+#include "dsp/StudioFilterPlugin.h"
+#include "dsp/StudioMeterPlugin.h"
 #include "dsp/StudioModulationPlugin.h"
+#include "dsp/StudioOscillatorPlugin.h"
+#include "dsp/StudioReverbPlugin.h"
+#include "dsp/TapeDelayPlugin.h"
+#include "dsp/UtilityTunerProcessor.h"
 #include "ui/NormaLookAndFeel.h"
 #include "ui/RightPaneHost.h"
 #include "ui/TextFit.h"
@@ -614,6 +624,130 @@ void runPerfUiSelfTests(AudioSession& session, const CheckFn& check)
 
         check("Perf UI 2F-02 modulation display animates on audio and freezes for screenshots",
               movesWhenProcessing && frozenForScreenshots);
+    }
+
+    // 2F-06: an idle built-in editor must not request a repaint on its 15 to 30 Hz timer.
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        NormaLookAndFeel laf;
+
+        struct Entry {
+            const char* type;
+            const char* label;
+        };
+
+        const Entry entries[] {
+            { ChannelEqPlugin::xmlTypeName, "ChannelEq" },
+            { ChannelDynamicsPlugin::xmlTypeName, "ChannelDynamics" },
+            { MasterLimiterPlugin::xmlTypeName, "MasterLimiter" },
+            { UtilityTunerPlugin::xmlTypeName, "UtilityTuner" },
+            { StudioReverbPlugin::xmlTypeName, "StudioReverb" },
+            { TapeDelayPlugin::xmlTypeName, "TapeDelay" },
+            { StudioModulationPlugin::xmlTypeName, "StudioModulation" },
+            { StudioFilterPlugin::xmlTypeName, "StudioFilter" },
+            { StudioDrivePlugin::xmlTypeName, "StudioDrive" },
+            { StudioMeterPlugin::xmlTypeName, "StudioMeter" },
+            { StudioOscillatorPlugin::xmlTypeName, "TestOscillator" },
+            { "airwindows_debess", "DeEsser" },
+            { KantusArpeggiatorPlugin::xmlTypeName, "Arpeggiator" },
+            { KantusChordTriggerPlugin::xmlTypeName, "ChordTrigger" },
+            { KantusMidiTransposerPlugin::xmlTypeName, "MidiTransposer" },
+            { KantusNoteRepeaterPlugin::xmlTypeName, "NoteRepeater" },
+            { KantusRandomizerPlugin::xmlTypeName, "Randomizer" },
+            { KantusVelocityProcessorPlugin::xmlTypeName, "VelocityProcessor" },
+            { KantusModifierPlugin::xmlTypeName, "Modifier" },
+            { KantusModulatorPlugin::xmlTypeName, "Modulator" }
+        };
+
+        auto& counters = perf_ui::builtInEditorCounters();
+        int editorsTested = 0;
+        int editorsWithRepaints = 0;
+        juce::String repainting;
+
+        for (const auto& entry : entries) {
+            auto plugin = edit != nullptr
+                              ? edit->getPluginCache().createNewPlugin(entry.type, {})
+                              : te::Plugin::Ptr{};
+
+            if (plugin == nullptr && edit != nullptr)
+                plugin = createKantusMidiEffect(*edit, entry.type);
+
+            auto editor = plugin != nullptr ? createBuiltInEditorComponent(*plugin, laf) : nullptr;
+
+            if (editor == nullptr)
+                continue;
+
+            editor->setSize(620, 400);
+            editor->resized();
+
+            // One real paint proves the counter sees this editor's paint calls.
+            counters.reset();
+            counters.enable();
+            paintComponentIntoImage(*editor);
+            const bool sawPaint = counters.paintCalls > 0;
+
+            counters.reset();
+            juce::Thread::sleep(75);
+            juce::Timer::callPendingTimersSynchronously();
+            juce::Thread::sleep(75);
+            juce::Timer::callPendingTimersSynchronously();
+            const int requests = counters.repaintRequests;
+            counters.disable();
+
+            ++editorsTested;
+
+            if (! sawPaint || requests > 0) {
+                ++editorsWithRepaints;
+                repainting << entry.label << "(" << requests << ") ";
+            }
+        }
+
+        check("Perf UI 2F-06 idle built-in editors request no repaint"
+                  " tested=" + juce::String(editorsTested) + " repainted=" + repainting,
+              editorsTested >= 18 && editorsWithRepaints == 0);
+    }
+
+    // 2F-06: a changed parameter still opens the gate exactly once per frame.
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        NormaLookAndFeel laf;
+        auto plugin = edit != nullptr
+                          ? edit->getPluginCache().createNewPlugin(StudioFilterPlugin::xmlTypeName, {})
+                          : te::Plugin::Ptr{};
+        auto editor = plugin != nullptr ? createBuiltInEditorComponent(*plugin, laf) : nullptr;
+        bool gateOpens = false;
+        int requestsSeen = -1;
+        int paintsSeen = -1;
+
+        if (editor != nullptr) {
+            editor->setSize(620, 400);
+            editor->resized();
+            auto& counters = perf_ui::builtInEditorCounters();
+            paintComponentIntoImage(*editor);
+            counters.reset();
+            counters.enable();
+
+            if (auto param = plugin->getAutomatableParameterByID("cutoffHz"))
+                param->setParameter(900.0f, juce::sendNotificationSync);
+
+            juce::Thread::sleep(80);
+            juce::Timer::callPendingTimersSynchronously();
+            juce::Thread::sleep(80);
+            juce::Timer::callPendingTimersSynchronously();
+            requestsSeen = counters.repaintRequests;
+            const auto dirtyImage = renderComponent(*editor);
+            paintsSeen = counters.paintCalls;
+            gateOpens = requestsSeen > 0 && paintsSeen > 0;
+            juce::ignoreUnused(dirtyImage);
+            counters.disable();
+        }
+
+        check("Perf UI 2F-06 a dirty editor still repaints"
+                  " plugin=" + juce::String(plugin != nullptr ? 1 : 0)
+                  + " editor=" + juce::String(editor != nullptr ? 1 : 0)
+                  + " requests=" + juce::String(requestsSeen)
+                  + " paints=" + juce::String(paintsSeen),
+              gateOpens);
     }
 
     // E-08: header widgets and mixer strips are diffed by track id, so a command rebuilds or
