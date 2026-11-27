@@ -55,9 +55,9 @@ struct KeysStyle
     double lfoLength = 0.0;
 };
 
-const std::array<KeysStyle, 17>& styles()
+const std::array<KeysStyle, 18>& styles()
 {
-    static const std::array<KeysStyle, 17> table {{
+    static const std::array<KeysStyle, 18> table {{
         { "blockChords", "Block Chords",
           "Full chords on the beat with a sustained bass, classic piano comping.",
           0, false, 3, 64, 45, 0.90, 2,
@@ -181,7 +181,14 @@ const std::array<KeysStyle, 17>& styles()
           { { "1-2-3-4-3-2-1-2-", "R---------------", "1-2-3-4-3-2-1-2-", "R---------------" },
             { "1-2-3-4-3-2-3-4-", "R-------5-------", "1-2-3-4-3-2-3-4-", "R-------5-------" },
             { "1234321234321234", "R---5---R---5---", "1234321234321234", "R---5---R---5---" } },
-          "1234T4321234T432", "R-------5---8---" }
+          "1234T4321234T432", "R-------5---8---" },
+        { "turkishPop", "Turkish Pop",
+          "Straight comping with a bright top voice and a pickup into the aksak group.",
+          0, false, 3, 64, 45, 0.60, 2,
+          { { "C-------C-------", "O---------------", "C-----C---C-----", "O---------------" },
+            { "C---C---C---C---", "O---------------", "C-----C---C---C-", "O-------O-------" },
+            { "C--C--C-.C--C-A-", "O---O---O---O---", "C--C---C-C--C---", "O---O---O---O---" } },
+          "C---C---C-C-C-A-", "O-------O---O---" }
     }};
 
     return table;

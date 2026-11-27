@@ -642,6 +642,11 @@ void runOddMeterSelfTests (const CheckFn& check)
                DrummerGenerator::goldenHash (drumNotes) == DrummerGenerator::goldenHash (firstDrums)
                && playerEventsHash (bassEvents) == playerEventsHash (BassGenerator::generate (bass, context))
                && playerEventsHash (keysEvents) == playerEventsHash (KeysGenerator::generate (keys, context)));
+
+        check ("OddMeter_AksakRequires9_8",
+               SessionPlayerJam::aksakProblem (9, 8).isEmpty()
+               && ! SessionPlayerJam::aksakProblem (4, 4).isEmpty()
+               && SessionPlayerJam::aksakProblem (5, 4).contains ("9/8"));
     }
 }
 

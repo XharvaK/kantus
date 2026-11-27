@@ -312,6 +312,7 @@ const std::vector<GenreSpec>& genreTable()
         { "electronic", "electronic", "synth808",      "synthPad",     -1.0, false },
         { "afrobeat",   "afrobeat",   "funkSlap",      "funkClav",     -1.0, false },
         { "punk",       "punk",       "indiePick",     "popStabs",     -1.0, false },
+        { "turkishpop", "pop",        "turkishPop",    "turkishPop",   -1.0, false },
     };
     return table;
 }
@@ -750,6 +751,16 @@ juce::var SessionPlayerJam::describeGenres()
     return juce::var(genres);
 }
 
+juce::String SessionPlayerJam::aksakProblem (int numerator, int denominator)
+{
+    if (numerator == 9 && denominator == 8)
+        return {};
+
+    return "aksak needs a 9/8 region; the Edit is "
+           + juce::String (numerator) + "/" + juce::String (denominator)
+           + " at the jam start";
+}
+
 juce::var SessionPlayerJam::run(AudioSession& session, const juce::var& request, juce::String* error)
 {
     auto fail = [error](const juce::String& message) -> juce::var {
@@ -811,6 +822,25 @@ juce::var SessionPlayerJam::run(AudioSession& session, const juce::var& request,
 
     // Existing tracks named by player type.
     auto& edit = session.getEdit();
+
+    // K-03: aksak selects the 9/8 2+2+2+3 Turkish pop feel. The Edit owns the meter, so the
+    // request must already sit on a 9/8 region; a 4/4 edit fails with a clear message rather
+    // than playing a rock feel.
+    const bool aksak = hasProp(request, "aksak")
+                           ? static_cast<bool>(prop(request, "aksak"))
+                           : prop(request, "meter").toString().trim() == "9/8";
+
+    if (aksak) {
+        if (genreRaw != "turkishpop")
+            return fail("aksak requires genre turkishpop; genres: " + genreNames().joinIntoString(", "));
+
+        const auto& sig = edit.tempoSequence.getTimeSigAt(te::BeatPosition::fromBeats(startBeat));
+        const auto problem = aksakProblem(sig.numerator.get(), sig.denominator.get());
+
+        if (problem.isNotEmpty())
+            return fail(problem);
+    }
+
     std::map<juce::String, te::AudioTrack*> tracks;
 
     if (hasProp(request, "trackIds")) {

@@ -1042,7 +1042,7 @@ void testPresetsAndCatalog (const CheckFn& check)
            juce::JSON::toString (first) == juce::JSON::toString (BassGenerator::requestToVar (back)));
 
     const auto ids = BassGenerator::styleIds();
-    check ("BassGen_PresetRoundTripAndStyleCatalog eighteen styles", ids.size() == 18);
+    check ("BassGen_PresetRoundTripAndStyleCatalog nineteen styles", ids.size() == 19);
 
     bool catalogOk = true;
     bool programsOk = true;

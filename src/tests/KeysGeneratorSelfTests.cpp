@@ -679,8 +679,8 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
                                         "Rhodes Groove", "Gospel Soul", "Jazz Comping", "Synth Pad",
                                         "Reggae Skank", "Funk Clav", "Latin Montuno", "Simple Pad",
                                         "Modulated Pad", "Rhythmic Chords", "Neo Soul Extended",
-                                        "House Stabs", "Ballad Arpeggios" };
-        bool catalogue = ids.size() == 17;
+                                        "House Stabs", "Ballad Arpeggios", "Turkish Pop" };
+        bool catalogue = ids.size() == 18;
 
         for (int i = 0; i < ids.size() && catalogue; ++i)
         {
@@ -697,7 +697,7 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
                 catalogue = false;
         }
 
-        check ("Keys_PresetRoundTripAndStyleCatalog: 17 styles with names, descriptions, GM programs and notes",
+        check ("Keys_PresetRoundTripAndStyleCatalog: 18 styles with names, descriptions, GM programs and notes",
                catalogue);
     }
 

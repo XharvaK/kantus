@@ -351,6 +351,18 @@ const std::vector<StyleSpec>& styleTable()
             "R-..R-5-..R-5-N-", "..R-R-5-..R-N-5-", "R-..R-5-R..N-5-A" },
           "......5---S-A---",
           { walkUp, chromaticRun } },
+
+        { "turkishPop", "Turkish Pop",
+          "Straight pop line with root, fifths and a pickup into every aksak group. Turkish pop.",
+          33, -1.0, 0.72, false, false, false,
+          { "R-------R-------", "R-----5---R-----", "R---------R-----",
+            "R-----5-------5-", "R---R-------R---", "R-------5---R---" },
+          { "R---R---R---R---", "R-----5-R-----5-", "R---5---R---5---",
+            "R-----5---R---A-", "R---R-----5-R---", "R-----5-R---R-5-" },
+          { "R-5-R---5-R-A---", "R---5-R-5---R-A-", "R-5---R-5-R---A-",
+            "R---5---R-5-R-A-", "R-5-R-5---R---A-", "R---R-5-R---5-A-" },
+          "R-5-R-5-R-5-R-A-",
+          { walkUp, octavePickup, chromaticRun } },
     };
 
     return table;

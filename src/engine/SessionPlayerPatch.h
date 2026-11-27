@@ -153,9 +153,14 @@ public:
     static juce::var describeGenres();
 
     /** Request keys: genre (required), players, startBeat, bars (default 8), trackIds, params
-        (per player object), intensity, complexity, seed. Returns { genre, startBeat, bars,
-        players: [ { type, trackId, clipId, patched, instrument } ] }, or a void var with error set. */
+        (per player object), intensity, complexity, seed, and aksak (true) or meter ("9/8").
+        aksak requires the Edit to be 9/8 at startBeat and genre turkishpop. Returns
+        { genre, startBeat, bars, players: [ { type, trackId, clipId, patched, instrument } ] },
+        or a void var with error set. */
     static juce::var run (AudioSession& session, const juce::var& request, juce::String* error);
+
+    /** Empty when the signature supports the aksak 9/8 2+2+2+3 feel, else the clear reason. */
+    static juce::String aksakProblem (int numerator, int denominator);
 };
 
 } // namespace kantus
