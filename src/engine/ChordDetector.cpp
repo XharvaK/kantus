@@ -1,8 +1,12 @@
 #include "engine/ChordDetector.h"
 
+#include <juce_dsp/juce_dsp.h>
+
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <thread>
+#include <vector>
 
 namespace kantus {
 
@@ -11,6 +15,18 @@ namespace {
 constexpr double kEmissionScale = 8.0;
 constexpr double kConfidenceTemperature = 6.0;
 constexpr double kMinSegmentBeats = 0.25;
+
+constexpr int kFftOrder = 14;
+constexpr int kFftSize = 1 << kFftOrder;
+constexpr int kHopSize = 2048;
+constexpr double kMinChromaHz = 45.0;
+constexpr double kMaxChromaHz = 4200.0;
+constexpr double kMinBassHz = 40.0;
+constexpr double kMaxBassHz = 220.0;
+constexpr int kMaxTuningFrames = 96;
+constexpr double kHarmonicGate = 0.012; // UNVERIFIED
+constexpr double kHarmonicGateRatio = 1.35; // UNVERIFIED
+constexpr double kActiveToneThreshold = 0.02; // UNVERIFIED
 constexpr double kNonChordPenalty = 1.1; // UNVERIFIED
 constexpr double kMissingTonePenalty = 0.4; // UNVERIFIED
 constexpr double kComplexityPenalty = 0.04; // UNVERIFIED
@@ -156,7 +172,7 @@ double templateScore(const std::array<double, 12>& pitchClasses,
         chordTones[static_cast<std::size_t>(pc)] = true;
         chordMass += weight;
 
-        if (weight > 0.005)
+        if (weight > kActiveToneThreshold)
             ++activeTones;
     }
 
@@ -321,6 +337,350 @@ std::vector<DetectedChord> matchEvidence(const std::vector<SegmentEvidence>& evi
     return chords;
 }
 
+struct FrameChroma
+{
+    double centerSeconds = 0.0;
+    std::array<double, 12> chroma {};
+    std::array<double, 12> bass {};
+};
+
+void fillWindow(std::vector<float>& window)
+{
+    window.resize(kFftSize);
+
+    for (int i = 0; i < kFftSize; ++i) {
+        const double phase = 2.0 * juce::MathConstants<double>::pi
+                             * static_cast<double>(i) / static_cast<double>(kFftSize - 1);
+        window[static_cast<std::size_t>(i)] = static_cast<float>(0.5 - 0.5 * std::cos(phase));
+    }
+}
+
+void fillFrame(const juce::AudioBuffer<float>& audio,
+               int startSample,
+               const std::vector<float>& window,
+               std::vector<float>& fftData)
+{
+    std::fill(fftData.begin(), fftData.end(), 0.0f);
+
+    const int numSamples = audio.getNumSamples();
+    const int count = std::min(kFftSize, numSamples - startSample);
+    const int numChannels = std::max(1, audio.getNumChannels());
+    const float channelScale = 1.0f / static_cast<float>(numChannels);
+
+    for (int i = 0; i < count; ++i) {
+        float mono = 0.0f;
+
+        for (int channel = 0; channel < numChannels; ++channel)
+            mono += audio.getSample(channel, startSample + i);
+
+        fftData[static_cast<std::size_t>(i)]
+            = mono * channelScale * window[static_cast<std::size_t>(i)];
+    }
+}
+
+double estimateTuningFromFrames(const juce::AudioBuffer<float>& audio,
+                                double sampleRate,
+                                juce::dsp::FFT& fft)
+{
+    if (sampleRate <= 0.0 || audio.getNumSamples() < kFftSize / 4)
+        return 0.0;
+
+    std::vector<float> window;
+    fillWindow(window);
+
+    std::vector<float> fftData(static_cast<std::size_t>(kFftSize) * 2, 0.0f);
+    double weightedCents = 0.0;
+    double totalWeight = 0.0;
+    int frames = 0;
+
+    for (int start = 0; start < audio.getNumSamples() && frames < kMaxTuningFrames;
+         start += kHopSize, ++frames) {
+        fillFrame(audio, start, window, fftData);
+        fft.performFrequencyOnlyForwardTransform(fftData.data(), true);
+
+        float maxMagnitude = 0.0f;
+
+        for (int bin = 1; bin < kFftSize / 2; ++bin) {
+            const double frequency = static_cast<double>(bin) * sampleRate / kFftSize;
+
+            if (frequency >= 55.0 && frequency <= 3500.0)
+                maxMagnitude = std::max(maxMagnitude, fftData[static_cast<std::size_t>(bin)]);
+        }
+
+        if (maxMagnitude <= 0.0f)
+            continue;
+
+        for (int bin = 2; bin < kFftSize / 2 - 1; ++bin) {
+            const float previous = fftData[static_cast<std::size_t>(bin - 1)];
+            const float current = fftData[static_cast<std::size_t>(bin)];
+            const float next = fftData[static_cast<std::size_t>(bin + 1)];
+
+            if (current <= previous || current < next || current < maxMagnitude * 0.02f)
+                continue;
+
+            const double frequency = static_cast<double>(bin) * sampleRate / kFftSize;
+
+            if (frequency < 55.0 || frequency > 3500.0)
+                continue;
+
+            const double denominator = static_cast<double>(previous)
+                                       - 2.0 * static_cast<double>(current)
+                                       + static_cast<double>(next);
+            double delta = 0.0;
+
+            if (std::abs(denominator) > 1.0e-12)
+                delta = 0.5 * (static_cast<double>(previous) - static_cast<double>(next))
+                        / denominator;
+
+            delta = juce::jlimit(-0.5, 0.5, delta);
+
+            const double refined = (static_cast<double>(bin) + delta) * sampleRate / kFftSize;
+            const double midi = 69.0 + 12.0 * std::log2(refined / 440.0);
+            const double cents = (midi - std::round(midi)) * 100.0;
+            const double weight = static_cast<double>(current);
+
+            weightedCents += cents * weight;
+            totalWeight += weight;
+        }
+    }
+
+    if (totalWeight <= 0.0)
+        return 0.0;
+
+    return juce::jlimit(-50.0, 50.0, weightedCents / totalWeight);
+}
+
+std::vector<FrameChroma> analyseAudioFrames(const juce::AudioBuffer<float>& audio,
+                                            double sampleRate,
+                                            double tuningCents,
+                                            juce::dsp::FFT& fft)
+{
+    std::vector<FrameChroma> frames;
+
+    if (sampleRate <= 0.0 || audio.getNumSamples() == 0)
+        return frames;
+
+    std::vector<float> window;
+    fillWindow(window);
+
+    std::vector<float> fftData(static_cast<std::size_t>(kFftSize) * 2, 0.0f);
+
+    for (int start = 0; start < audio.getNumSamples(); start += kHopSize) {
+        fillFrame(audio, start, window, fftData);
+        fft.performFrequencyOnlyForwardTransform(fftData.data(), true);
+
+        float maxMagnitude = 0.0f;
+
+        for (int bin = 1; bin < kFftSize / 2; ++bin) {
+            const double frequency = static_cast<double>(bin) * sampleRate / kFftSize;
+
+            if (frequency >= kMinChromaHz && frequency <= kMaxChromaHz)
+                maxMagnitude = std::max(maxMagnitude, fftData[static_cast<std::size_t>(bin)]);
+        }
+
+        if (maxMagnitude <= 0.0f)
+            continue;
+
+        FrameChroma frame;
+        frame.centerSeconds = (static_cast<double>(start) + static_cast<double>(kFftSize) * 0.5)
+                              / sampleRate;
+
+        // Only spectral peaks feed the chroma. Mapping every FFT bin would spread
+        // Hann window leakage into neighbouring semitones and invent chord tones.
+        for (int bin = 2; bin < kFftSize / 2 - 1; ++bin) {
+            const float previous = fftData[static_cast<std::size_t>(bin - 1)];
+            const float current = fftData[static_cast<std::size_t>(bin)];
+            const float next = fftData[static_cast<std::size_t>(bin + 1)];
+
+            if (current <= previous || current < next || current < maxMagnitude * 0.02f)
+                continue;
+
+            const double denominator = static_cast<double>(previous)
+                                       - 2.0 * static_cast<double>(current)
+                                       + static_cast<double>(next);
+            double delta = 0.0;
+
+            if (std::abs(denominator) > 1.0e-12)
+                delta = 0.5 * (static_cast<double>(previous) - static_cast<double>(next))
+                        / denominator;
+
+            delta = juce::jlimit(-0.5, 0.5, delta);
+
+            const double frequency = (static_cast<double>(bin) + delta) * sampleRate / kFftSize;
+
+            if (frequency < kMinChromaHz || frequency > kMaxChromaHz)
+                continue;
+
+            const double relative = static_cast<double>(current)
+                                    / static_cast<double>(maxMagnitude);
+
+            if (relative <= 0.0)
+                continue;
+
+            double weight = std::sqrt(relative);
+
+            // A peak with a strong subharmonic is part of a harmonic series, not a
+            // fundamental. Attenuate it so overtones do not invent chord tones.
+            // UNVERIFIED thresholds.
+            double subharmonic = 0.0;
+
+            for (int divisor = 2; divisor <= 16; ++divisor) {
+                const int subBin = static_cast<int>(std::llround(
+                    frequency / static_cast<double>(divisor) * kFftSize / sampleRate));
+
+                if (subBin >= 1 && subBin < kFftSize / 2)
+                    subharmonic = std::max(subharmonic,
+                                           static_cast<double>(fftData[static_cast<std::size_t>(subBin)])
+                                               / static_cast<double>(maxMagnitude));
+            }
+
+            if (subharmonic > relative * kHarmonicGateRatio)
+                weight *= kHarmonicGate;
+
+            const double midi = 69.0 + 12.0 * std::log2(frequency / 440.0)
+                                - tuningCents / 100.0;
+            const int pitchClass = wrapPitchClass(static_cast<int>(std::llround(midi)));
+
+            frame.chroma[static_cast<std::size_t>(pitchClass)] += weight;
+
+            if (frequency >= kMinBassHz && frequency <= kMaxBassHz) {
+                const double bassWeight = weight * (120.0 / std::max(kMinBassHz, frequency));
+                frame.bass[static_cast<std::size_t>(pitchClass)] += bassWeight;
+            }
+        }
+
+        normalise(frame.chroma);
+        normalise(frame.bass);
+
+        double chromaSum = 0.0;
+
+        for (double value : frame.chroma)
+            chromaSum += value;
+
+        if (chromaSum > 0.0)
+            frames.push_back(frame);
+    }
+
+    return frames;
+}
+
+SegmentEvidence audioEvidence(const std::vector<FrameChroma>& frames,
+                              double startSeconds,
+                              double endSeconds)
+{
+    SegmentEvidence evidence;
+    evidence.startBeat = startSeconds;
+    evidence.endBeat = endSeconds;
+
+    const double span = endSeconds - startSeconds;
+    const double margin = std::min(span * 0.2, 0.12);
+    const double coreStart = startSeconds + margin;
+    const double coreEnd = endSeconds - margin;
+
+    std::array<double, 12> weights {};
+    std::array<double, 12> bassWeights {};
+    int frameCount = 0;
+
+    auto inCore = [coreStart, coreEnd](double center) {
+        return center >= coreStart && center <= coreEnd;
+    };
+
+    for (const auto& frame : frames) {
+        if (! inCore(frame.centerSeconds))
+            continue;
+
+        for (int pc = 0; pc < 12; ++pc) {
+            weights[static_cast<std::size_t>(pc)] += frame.chroma[static_cast<std::size_t>(pc)];
+            bassWeights[static_cast<std::size_t>(pc)] += frame.bass[static_cast<std::size_t>(pc)];
+        }
+
+        ++frameCount;
+    }
+
+    if (frameCount == 0) {
+        for (const auto& frame : frames) {
+            if (frame.centerSeconds < startSeconds || frame.centerSeconds > endSeconds)
+                continue;
+
+            for (int pc = 0; pc < 12; ++pc) {
+                weights[static_cast<std::size_t>(pc)]
+                    += frame.chroma[static_cast<std::size_t>(pc)];
+                bassWeights[static_cast<std::size_t>(pc)]
+                    += frame.bass[static_cast<std::size_t>(pc)];
+            }
+
+            ++frameCount;
+        }
+    }
+
+    normalise(weights);
+
+    double bassSum = 0.0;
+    int bassPc = -1;
+    double bassBest = 0.0;
+
+    for (int pc = 0; pc < 12; ++pc) {
+        bassSum += bassWeights[static_cast<std::size_t>(pc)];
+
+        if (bassWeights[static_cast<std::size_t>(pc)] > bassBest) {
+            bassBest = bassWeights[static_cast<std::size_t>(pc)];
+            bassPc = pc;
+        }
+    }
+
+    evidence.weights = weights;
+    evidence.bassPc = bassSum > 0.0 ? bassPc : -1;
+    return evidence;
+}
+
+AudioChordResult analyseAudio(const AudioChordRequest& request)
+{
+    AudioChordResult result;
+
+    if (request.audio == nullptr || request.sampleRate <= 0.0 || request.bpm <= 0.0)
+        return result;
+
+    const auto& audio = *request.audio;
+    const int numSamples = audio.getNumSamples();
+
+    if (numSamples <= 0)
+        return result;
+
+    const double durationSeconds = static_cast<double>(numSamples) / request.sampleRate;
+    const double inferredBeats = durationSeconds * request.bpm / 60.0;
+    const double lengthBeats = request.lengthBeats > 0.0 ? request.lengthBeats : inferredBeats;
+
+    if (lengthBeats <= 0.0)
+        return result;
+
+    juce::dsp::FFT fft(kFftOrder);
+    result.tuningCents = estimateTuningFromFrames(audio, request.sampleRate, fft);
+
+    const auto frames = analyseAudioFrames(audio, request.sampleRate, result.tuningCents, fft);
+    result.framesAnalysed = static_cast<int>(frames.size());
+
+    const auto segments = makeSegments(lengthBeats, request.options);
+    std::vector<SegmentEvidence> evidence;
+    evidence.reserve(segments.size());
+
+    for (const auto& segment : segments) {
+        const double startSeconds = segment.first * 60.0 / request.bpm;
+        const double endSeconds = segment.second * 60.0 / request.bpm;
+        evidence.push_back(audioEvidence(frames, startSeconds, endSeconds));
+        evidence.back().startBeat = segment.first;
+        evidence.back().endBeat = segment.second;
+    }
+
+    result.chords = matchEvidence(evidence, request.options);
+
+    for (auto& chord : result.chords) {
+        chord.startBeat += request.startBeat;
+        chord.endBeat += request.startBeat;
+    }
+
+    return result;
+}
+
 } // namespace
 
 const std::array<ChordQualityInfo, kChordQualityCount>& chordQualityTable()
@@ -386,14 +746,32 @@ std::vector<DetectedChord> MidiChordDetector::detect(const std::vector<ChordDete
 
 AudioChordResult AudioChordDetector::detect(const AudioChordRequest& request)
 {
-    juce::ignoreUnused(request);
-    return {};
+    AudioChordResult result;
+
+    if (request.audio == nullptr)
+        return result;
+
+    // The FFT, tuning estimate and chroma all run on this worker. detect() blocks the
+    // calling thread until it finishes, so nothing touches the audio callback.
+    std::thread worker([&result, &request] {
+        try {
+            result = analyseAudio(request);
+        } catch (...) {
+            result = AudioChordResult {};
+        }
+    });
+
+    worker.join();
+    return result;
 }
 
 double AudioChordDetector::estimateTuningCents(const juce::AudioBuffer<float>& audio, double sampleRate)
 {
-    juce::ignoreUnused(audio, sampleRate);
-    return 0.0;
+    if (sampleRate <= 0.0)
+        return 0.0;
+
+    juce::dsp::FFT fft(kFftOrder);
+    return estimateTuningFromFrames(audio, sampleRate, fft);
 }
 
 std::vector<DetectedChord> mergeAdjacentChords(std::vector<DetectedChord> chords)
