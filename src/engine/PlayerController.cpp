@@ -525,9 +525,13 @@ Generated generateEvents(const juce::String& type, const juce::var& recipe, cons
     const auto engine = getKey(recipe, "engine", "rules").toString();
     std::vector<DrumNote> notes;
 
+    // R20 DR8 and DR9: the corpus renderer brings its own hats and snare, so a requested
+    // percussion or brush layer plays through the rules profile instead of being dropped.
+    const bool layeredRules = request.percussion != "off" || request.brushMode != "off";
+
     // A-05 (R20 DR2): no auto to rules switch. Auto tries the corpus first for every style
     // the library covers, following or not, and only the explicit "rules" engine skips it.
-    if (engine != "rules") {
+    if (engine != "rules" && ! layeredRules) {
         const auto& library = GrooveLibrary::shared();
         juce::String reason;
         if (library.isLoaded() && DrumGrooveEngine::canServe(request, context, library, &reason)) {
@@ -559,7 +563,8 @@ Generated generateEvents(const juce::String& type, const juce::var& recipe, cons
 
         auto reason = getKey(out.choice, "reason").toString();
         if (reason.isEmpty())
-            reason = "the corpus cannot serve " + request.style;
+            reason = layeredRules ? "the percussion or brush layer only plays on the rules profile"
+                                  : "the corpus cannot serve " + request.style;
         reason += dedicated ? "; the rules profile for " + request.style + " plays it"
                             : "; the rock rules profile plays it";
         setKey(out.choice, "reason", reason);
