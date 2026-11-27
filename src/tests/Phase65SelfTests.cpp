@@ -839,6 +839,33 @@ void testAudit32BuiltInPresetUndoRedo(AudioSession& session, CommandService& ser
     deleteTrack(service, trackId);
 }
 
+// 2M-01: a launch with unchanged content must not rewrite INDEX.md, because the rewrite
+// churns the file's mtime and invalidates every mtime based cache that reads it.
+void testContentIndexWritesOnlyWhenChanged(const CheckFn& check)
+{
+    const auto root = phase65TempFolder("ContentIndex");
+
+    CapabilityExporter::exportContent(root);
+
+    const auto index = root.getChildFile("Content").getChildFile("INDEX.md");
+    const bool firstWritten = index.existsAsFile();
+    const auto firstMtime = index.getLastModificationTime();
+    const auto firstText = index.loadFileAsString();
+
+    juce::Thread::sleep(40);
+
+    CapabilityExporter::exportContent(root);
+
+    const auto secondMtime = index.getLastModificationTime();
+    const auto secondText = index.loadFileAsString();
+
+    check("2M-01 Content/INDEX.md keeps its mtime when a second export finds unchanged content",
+          firstWritten && firstText.isNotEmpty() && secondText == firstText
+              && secondMtime == firstMtime);
+
+    root.deleteRecursively();
+}
+
 void runPhase65SelfTests(AudioSession& session, const CheckFn& check)
 {
     CommandService service(session);
@@ -855,6 +882,9 @@ void runPhase65SelfTests(AudioSession& session, const CheckFn& check)
     testCapabilityExporterWritesCompactVsSplitAndPreservesOverview(check);
     testAudit32PresetFolderNames(check);
     testCapabilityUpdateQueuesSseEvent(check);
+
+    // 2M-01: startup writes generated content only when it changed.
+    testContentIndexWritesOnlyWhenChanged(check);
 }
 
 } // namespace kantus::tests
