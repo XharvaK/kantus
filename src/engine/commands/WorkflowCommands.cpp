@@ -442,8 +442,51 @@ CommandResult handlePatternToMidi(CommandService& service, const juce::var& args
 
 CommandResult handleTempoAnalyze(CommandService& service, const juce::var& args)
 {
-    juce::ignoreUnused(service, args);
-    return rejectedResult("rejected.not_implemented", "Smart Tempo is not implemented yet.");
+    auto& edit = service.getSession().getEdit();
+    const auto clipId = argValue(args, "clipId").toString().trim();
+    auto* clip = dynamic_cast<te::WaveAudioClip*>(
+        te::findClipForID(edit, te::EditItemID::fromString(clipId)));
+
+    if (clip == nullptr)
+        return rejectedResult("rejected.not_found", "No audio clip with id " + clipId);
+
+    const int beatsPerBar = hasArg(args, "beatsPerBar")
+                                ? static_cast<int>(argValue(args, "beatsPerBar"))
+                                : 4;
+    const auto apply = hasArg(args, "apply")
+                           ? argValue(args, "apply").toString().trim()
+                           : juce::String("none");
+
+    const auto analysis = SmartTempo::analyseClip(*clip, beatsPerBar);
+
+    if (! analysis.has_value())
+        return rejectedResult("rejected.analysis_failed",
+                              "No stable tempo was found in the clip.");
+
+    juce::String error;
+
+    if (apply == "project" && ! SmartTempo::applyProjectTempo(edit, *analysis, &error))
+        return rejectedResult("rejected.tempo_failed",
+                              error.isNotEmpty() ? error : juce::String("The tempo could not be applied."));
+
+    if (apply == "clip" && ! SmartTempo::conformClip(*clip, *analysis, &error))
+        return rejectedResult("rejected.conform_failed",
+                              error.isNotEmpty() ? error : juce::String("The clip could not be conformed."));
+
+    auto entry = appliedEntry("kantus.tempo.analyze");
+    setProp(entry, "clipId", clipId);
+    setProp(entry, "bpm", analysis->bpm);
+    setProp(entry, "apply", apply);
+
+    auto readback = SmartTempo::toVar(*analysis);
+    setProp(readback, "clipId", clipId);
+    setProp(readback, "applied", apply);
+
+    CommandResult result;
+    result.status = "applied_verified";
+    result.applied.add(entry);
+    result.readback = readback;
+    return result;
 }
 
 } // namespace
