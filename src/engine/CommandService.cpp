@@ -496,7 +496,7 @@ juce::var playerInsertSchema(bool typeFixed)
 
     if (! typeFixed) {
         auto properties = schema.getDynamicObject()->getProperty("properties");
-        setProp(properties, "type", enumSchema("string", { "drummer", "bass", "keys" }));
+        setProp(properties, "type", enumSchema("string", { "drummer", "bass", "keys", "synth" }));
         setProp(schema, "required", stringArray({ "type" }));
     }
 
@@ -506,7 +506,7 @@ juce::var playerInsertSchema(bool typeFixed)
 juce::var playerInsertPerMarkerSchema()
 {
     return objectSchema({
-        { "type", enumSchema("string", { "drummer", "bass", "keys" }) },
+        { "type", enumSchema("string", { "drummer", "bass", "keys", "synth" }) },
         { "trackId", stringSchema(1) },
         { "params", typeSchema("object") },
         { "instrument", enumSchema("string", { "auto", "keep" }) }
@@ -5082,7 +5082,7 @@ CommandResult handlePlayerInsert(CommandService& service, const juce::var& args,
                                              : SessionPlayerPatch::normaliseType(argValue(args, "type").toString());
 
     if (! PlayerController::isKnownType(type))
-        return badArgsResult("type must be drummer, bass or keys", "type");
+        return badArgsResult("type must be drummer, bass, keys or synth", "type");
 
     double beat = 0.0;
     juce::String positionError;
@@ -5154,7 +5154,7 @@ CommandResult handlePlayerInsertPerMarker(CommandService& service, const juce::v
     const auto type = SessionPlayerPatch::normaliseType(argValue(args, "type").toString());
 
     if (! PlayerController::isKnownType(type))
-        return badArgsResult("type must be drummer, bass or keys", "type");
+        return badArgsResult("type must be drummer, bass, keys or synth", "type");
 
     const auto params = hasArg(args, "params") ? copyPlayerObject(argValue(args, "params")) : makeObject();
 
@@ -5521,7 +5521,7 @@ CommandResult handlePlayerListStyles(CommandService&, const juce::var& args)
         const auto type = SessionPlayerPatch::normaliseType(argValue(args, "type").toString());
 
         if (! PlayerController::isKnownType(type))
-            return badArgsResult("type must be drummer, bass or keys", "type");
+            return badArgsResult("type must be drummer, bass, keys or synth", "type");
 
         types.add(type);
     } else {
@@ -8020,6 +8020,13 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                      [](CommandService& service, const juce::var& args)
                      {
                          return handlePlayerInsert(service, args, juce::String("keys"), "player.insertKeys");
+                     } });
+
+    list.push_back({ "player.insertSynth", "Insert Synth Player Region", "reversible", "document",
+                     playerInsertSchema(true),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handlePlayerInsert(service, args, juce::String("synth"), "player.insertSynth");
                      } });
 
     list.push_back({ "player.insertPerMarker", "Insert Session Players per Marker", "reversible", "document",

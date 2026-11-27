@@ -9,6 +9,7 @@
 #include "engine/KeysGenerator.h"
 #include "engine/PlayerController.h"
 #include "engine/ProjectController.h"
+#include "engine/SynthPlayerGenerator.h"
 #include "engine/UndoScope.h"
 
 #include <algorithm>
@@ -198,6 +199,14 @@ std::vector<Candidate> candidatesFor(const juce::String& type, const juce::Strin
         return list;
     }
 
+    if (type == "synth") {
+        list.push_back(sf2Candidate(soundFont, 0, gmProgram, ""));
+        // Program 38 is the Sub Synth Bass, 89 the Analog Synth Pad, everything else a lead.
+        const int preset = gmProgram == 38 ? 10 : (gmProgram == 89 ? 2 : 8);
+        list.push_back(builtInCandidate(preset, ""));
+        return list;
+    }
+
     // keys
     if (gmProgram == 0) {
         const auto pianos = sfzRoot.getChildFile("AcousticPianos");
@@ -363,6 +372,8 @@ juce::String SessionPlayerPatch::normaliseType(const juce::String& raw)
         return "keys";
     if (type == "drums" || type == "drum")
         return "drummer";
+    if (type == "synth" || type == "synth player" || type == "synthplayer" || type == "synth-player")
+        return "synth";
 
     return type;
 }
@@ -371,6 +382,7 @@ juce::String SessionPlayerPatch::displayName(const juce::String& type)
 {
     if (type == "bass") return "Bass Player";
     if (type == "keys") return "Keyboard Player";
+    if (type == "synth") return "Synth Player";
     return "Drummer";
 }
 
@@ -378,6 +390,7 @@ juce::String SessionPlayerPatch::shortName(const juce::String& type)
 {
     if (type == "bass") return "Bass";
     if (type == "keys") return "Keys";
+    if (type == "synth") return "Synth";
     return "Drummer";
 }
 
@@ -385,6 +398,7 @@ juce::String SessionPlayerPatch::defaultStyle(const juce::String& type)
 {
     if (type == "bass") return "rockFinger";
     if (type == "keys") return "blockChords";
+    if (type == "synth") return "arpUp";
     return "rock";
 }
 
@@ -497,7 +511,7 @@ juce::String SessionPlayerPatch::validateParams(const juce::String& rawType, con
     const auto type = normaliseType(rawType);
 
     if (! PlayerController::isKnownType(type))
-        return "unknown player type '" + rawType + "'; types: drummer, bass, keys";
+        return "unknown player type '" + rawType + "'; types: drummer, bass, keys, synth";
 
     if (params.isVoid() || params.isUndefined())
         return {};
@@ -580,6 +594,7 @@ PlayerPatchResult SessionPlayerPatch::apply(AudioSession& /*session*/, te::Audio
 
     const int gmProgram = type == "bass" ? BassGenerator::gmProgramForStyle(style)
                           : type == "keys" ? KeysGenerator::gmProgramForStyle(style)
+                          : type == "synth" ? SynthPlayerGenerator::gmProgramForStyle(style)
                                            : -1;
 
     for (const auto& candidate : candidatesFor(type, style, contentRoot(), gmProgram)) {
@@ -657,7 +672,7 @@ te::MidiClip* SessionPlayerPatch::insertPlayer(AudioSession& session, const Inse
     const auto type = normaliseType(request.type);
 
     if (! PlayerController::isKnownType(type)) {
-        error = "unknown player type '" + request.type + "'; types: drummer, bass, keys";
+        error = "unknown player type '" + request.type + "'; types: drummer, bass, keys, synth";
         return nullptr;
     }
 

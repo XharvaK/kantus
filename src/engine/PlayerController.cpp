@@ -12,6 +12,7 @@
 #include "engine/KeysGenerator.h"
 #include "engine/MarkerController.h"
 #include "engine/SessionPlayerPatch.h"
+#include "engine/SynthPlayerGenerator.h"
 #include "engine/UndoScope.h"
 
 #include <algorithm>
@@ -89,6 +90,8 @@ juce::String normaliseType(const juce::String& raw)
         return "keys";
     if (type == "drums" || type == "drum")
         return "drummer";
+    if (type == "synth" || type == "synth player" || type == "synthplayer" || type == "synth-player")
+        return "synth";
     return type;
 }
 
@@ -96,7 +99,8 @@ int typeRank(const juce::String& type)
 {
     if (type == "drummer") return 0;
     if (type == "bass") return 1;
-    return 2;
+    if (type == "keys") return 2;
+    return 3;
 }
 
 /** Style keys ignore case, spaces and hyphens, so "Boom Bap" and "boombap" agree. */
@@ -111,6 +115,7 @@ juce::String displayName(const juce::String& type)
 {
     if (type == "bass") return "Bass Player";
     if (type == "keys") return "Keyboard Player";
+    if (type == "synth") return "Synth Player";
     return "Drummer";
 }
 
@@ -118,6 +123,7 @@ juce::String defaultStyle(const juce::String& type)
 {
     if (type == "bass") return "rockFinger";
     if (type == "keys") return "blockChords";
+    if (type == "synth") return "arpUp";
     return "rock";
 }
 
@@ -179,6 +185,7 @@ juce::StringArray stylesFor(const juce::String& type)
 {
     if (type == "bass") return BassGenerator::styleIds();
     if (type == "keys") return KeysGenerator::styleIds();
+    if (type == "synth") return SynthPlayerGenerator::styleIds();
     return kDrummerStyles;
 }
 
@@ -214,6 +221,12 @@ juce::var styleDefaults(const juce::String& type, const juce::String& style)
 
     if (type == "keys") {
         auto v = KeysGenerator::requestToVar(KeysGenerator::defaultsForStyle(style));
+        setKey(v, "humanize", kDefaultHumanize);
+        return v;
+    }
+
+    if (type == "synth") {
+        auto v = SynthPlayerGenerator::requestToVar(SynthPlayerGenerator::defaultsForStyle(style));
         setKey(v, "humanize", kDefaultHumanize);
         return v;
     }
@@ -309,6 +322,9 @@ juce::var normaliseRecipe(const juce::String& type, const juce::var& recipe)
         clamped = BassGenerator::requestToVar(BassGenerator::normalised(BassGenerator::requestFromVar(recipe)));
     else if (type == "keys")
         clamped = KeysGenerator::requestToVar(KeysGenerator::normalised(KeysGenerator::requestFromVar(recipe)));
+    else if (type == "synth")
+        clamped = SynthPlayerGenerator::requestToVar(
+            SynthPlayerGenerator::normalised(SynthPlayerGenerator::requestFromVar(recipe)));
     else
         clamped = drummerRequestVar(drummerRequestFrom(recipe));
 
@@ -521,6 +537,14 @@ Generated generateEvents(const juce::String& type, const juce::var& recipe, cons
         request.bars = bars;
         out.events = KeysGenerator::generate(request, context);
         out.source = "keys";
+        return out;
+    }
+
+    if (type == "synth") {
+        auto request = SynthPlayerGenerator::requestFromVar(recipe);
+        request.bars = bars;
+        out.events = SynthPlayerGenerator::generate(request, context);
+        out.source = "synth";
         return out;
     }
 
@@ -886,7 +910,7 @@ juce::String PlayerController::playerType(const te::MidiClip& clip)
 
 juce::StringArray PlayerController::playerTypes()
 {
-    return { "drummer", "bass", "keys" };
+    return { "drummer", "bass", "keys", "synth" };
 }
 
 bool PlayerController::isKnownType(const juce::String& type)
@@ -976,6 +1000,16 @@ juce::var PlayerController::describeParams(const juce::String& rawType)
             setKey(entry, "range", juce::Array<juce::var> { 0.25, 8.0 });
         else if (key == "lfo.rate")
             setKey(entry, "range", juce::Array<juce::var> { 0.0, 20.0 });
+        else if (key == "rate")
+            setKey(entry, "range", juce::Array<juce::var> { 1, 8 });
+        else if (key == "gate")
+            setKey(entry, "range", juce::Array<juce::var> { 0.05, 1.5 });
+        else if (key == "octaveRange")
+            setKey(entry, "range", juce::Array<juce::var> { 1, 4 });
+        else if (key == "phraseLength")
+            setKey(entry, "range", juce::Array<juce::var> { 1, 8 });
+        else if (key == "slideTime")
+            setKey(entry, "range", juce::Array<juce::var> { 0.0, 8.0 });
         else if (value.isDouble() && key != "seed")
             setKey(entry, "range", juce::Array<juce::var> { 0.0, 1.0 });
 
@@ -1105,6 +1139,14 @@ juce::String PlayerController::validateParamValues(const juce::String& type, con
     if (const auto problem = integerError("slideRange", 0, 24); problem.isNotEmpty()) return problem;
     if (const auto problem = integerError("lfo.cc", 0, 127); problem.isNotEmpty()) return problem;
     if (const auto problem = integerError("fillSeed", -1, 2147483647); problem.isNotEmpty()) return problem;
+    if (const auto problem = integerError("rate", 1, 8); problem.isNotEmpty()) return problem;
+    if (const auto problem = rangeError("gate", 0.05, 1.5); problem.isNotEmpty()) return problem;
+    if (const auto problem = integerError("octaveRange", 1, 4); problem.isNotEmpty()) return problem;
+    if (const auto problem = integerError("phraseLength", 1, 8); problem.isNotEmpty()) return problem;
+    if (const auto problem = rangeError("slideTime", 0.0, 8.0); problem.isNotEmpty()) return problem;
+    if (const auto problem = rangeError("rhythmVariation", 0.0, 1.0); problem.isNotEmpty()) return problem;
+    if (const auto problem = rangeError("octaveVariation", 0.0, 1.0); problem.isNotEmpty()) return problem;
+    if (const auto problem = rangeError("melodyVariation", 0.0, 1.0); problem.isNotEmpty()) return problem;
 
     if (hasValue("hatRollWindow")) {
         double window = 0.0;
@@ -1226,6 +1268,10 @@ juce::var PlayerController::describeStyles(const juce::String& rawType)
             setKey(entry, "name", KeysGenerator::styleDisplayName(id));
             setKey(entry, "description", KeysGenerator::styleDescription(id));
             setKey(entry, "gmProgram", KeysGenerator::gmProgramForStyle(id));
+        } else if (type == "synth") {
+            setKey(entry, "name", SynthPlayerGenerator::styleDisplayName(id));
+            setKey(entry, "description", SynthPlayerGenerator::styleDescription(id));
+            setKey(entry, "gmProgram", SynthPlayerGenerator::gmProgramForStyle(id));
         } else {
             const bool halfTime = id == "halftimerock";
             const bool neoSoul = id == "neosoul";
@@ -2234,6 +2280,7 @@ juce::var PlayerController::describeCommands()
     add("kantus.player.insertDrummer", "Insert a Drummer region at the playhead", "style, bars and any Drummer key");
     add("kantus.player.insertBass", "Insert a Bass Player region at the playhead", "style, bars and any Bass key");
     add("kantus.player.insertKeys", "Insert a Keyboard Player region at the playhead", "style, bars and any Keys key");
+    add("kantus.player.insertSynth", "Insert a Synth Player region at the playhead", "style, bars and any Synth key");
     add("kantus.player.regenerate", "Regenerate with a new seed", "clipId, seed");
     add("kantus.player.setParameter", "Change one Session Player key", "clipId, name, value");
     add("kantus.player.convertToMidi", "Remove the PLAYER block and keep the notes", "clipId");

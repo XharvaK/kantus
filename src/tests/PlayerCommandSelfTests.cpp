@@ -185,6 +185,46 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
         check("Players_BassFollowsDrummerPocket", ok);
     }
 
+    // 2b. 3M-01: the Synth Player insert is deterministic per seed and regenerates in place.
+    {
+        const auto trackId = createMidiTrack(service, "Players Synth Determinism");
+        auto insertSynth = [&service, &trackId](int seed) {
+            return service.execute("player.insertSynth",
+                                   objectOf({ { "trackId", trackId }, { "bar", 331 }, { "bars", 4 },
+                                              { "params", objectOf({ { "style", "arpUp" },
+                                                                     { "seed", seed } }) } }));
+        };
+
+        // The same coordinates and seed must give the same notes, so each compared insert
+        // starts from the edit without the previous region.
+        const auto first = insertSynth(777);
+        const auto firstId = vget(first.readback, "clipId").toString();
+        const auto firstHash = eventsHashOf(service, firstId);
+        service.execute("history.undo", juce::var());
+
+        const auto second = insertSynth(777);
+        const auto secondId = vget(second.readback, "clipId").toString();
+        const auto secondHash = eventsHashOf(service, secondId);
+
+        service.execute("player.regenerate", objectOf({ { "clipId", secondId } }));
+        const auto regeneratedHash = eventsHashOf(service, secondId);
+        service.execute("history.undo", juce::var());
+        service.execute("history.undo", juce::var());
+
+        const auto different = insertSynth(778);
+        const auto differentId = vget(different.readback, "clipId").toString();
+        const auto differentHash = eventsHashOf(service, differentId);
+
+        const bool ok = first.status == "applied_verified"
+                        && second.status == "applied_verified"
+                        && vget(vget(second.readback, "recipe"), "type").toString() == "synth"
+                        && numberOf(vget(vget(second.readback, "digest"), "noteCount")) > 0
+                        && firstHash == secondHash
+                        && regeneratedHash == secondHash
+                        && differentHash != firstHash;
+        check("Players_InsertSynthIsDeterministic", ok);
+    }
+
     // 3. Editing the drummer regenerates its followers, and one undo restores both.
     {
         const auto drummerTrack = createMidiTrack(service, "Players Drummer Edit");
@@ -448,9 +488,9 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
     {
         const auto listed = service.execute("player.listStyles", juce::var());
         const auto types = vget(listed.readback, "types");
-        bool countsOk = countOf(types) == 3;
+        bool countsOk = countOf(types) == 4;
         bool paramsOk = true;
-        juce::StringArray drummerStyles, bassStyles, keysStyles;
+        juce::StringArray drummerStyles, bassStyles, keysStyles, synthStyles;
 
         if (auto* list = types.getArray()) {
             for (const auto& entry : *list) {
@@ -466,6 +506,7 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
                 if (type == "drummer") { drummerStyles = ids; countsOk = countsOk && ids.size() >= 7; }
                 if (type == "bass") { bassStyles = ids; countsOk = countsOk && ids.size() >= 12; }
                 if (type == "keys") { keysStyles = ids; countsOk = countsOk && ids.size() >= 11; }
+                if (type == "synth") { synthStyles = ids; countsOk = countsOk && ids.size() >= 7; }
             }
         }
 
