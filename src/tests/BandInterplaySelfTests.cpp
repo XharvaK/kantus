@@ -8,6 +8,7 @@
 #include "engine/PlayerController.h"
 #include "engine/PlayerLfo.h"
 #include "engine/SessionPlayerPatch.h"
+#include "engine/TempoMapController.h"
 
 #include <algorithm>
 #include <array>
@@ -476,8 +477,188 @@ void checkSp1Sp3BandAndRegion(const CheckFn& check)
 
 } // namespace
 
+// W0-4 (audit A3): tempo and marker edits regenerate only the player regions they change, and
+// only once, after the debounce. Red: every edit still regenerates every region at once.
+te::MidiClip* insertDrummerAtBeat(te::AudioTrack& track, double startBeat, int bars)
+{
+    PlayerController::Settings settings;
+    settings.request.style = "rock";
+    settings.request.seed = 41;
+    settings.request.humanize = 0.2;
+    settings.drumMap = "gm";
+    return PlayerController::insertDrummerRegion(track, startBeat, bars, settings);
+}
+
+// A tempo burst (10 edits in a row) regenerates each region after the bpm at its start or its
+// span changed, once, when the debounce fires. Nothing regenerates before the flush.
+void checkW04TempoBurstRegeneratesOnce(const CheckFn& check)
+{
+    BandInterplayEditFixture fixture;
+    auto& edit = fixture.get();
+    auto* track = te::getAudioTracks(edit).getFirst();
+
+    if (track == nullptr) {
+        check("W0-4 burst test has a track", false);
+        return;
+    }
+
+    auto* early = insertDrummerAtBeat(*track, 0.0, 16);    // beats 0 to 64, ends at bar 16
+    auto* mid = insertDrummerAtBeat(*track, 96.0, 4);      // beats 96 to 112, after the tempo point
+    auto* late = insertDrummerAtBeat(*track, 128.0, 4);    // beats 128 to 144
+
+    TempoMapController map(edit);
+    const auto added = map.setTempoAtBeat(96.0, 120.0);
+    PlayerController::flushPendingRegeneration(edit);
+    PlayerController::resetRegenerationCountsForTests();
+
+    check("W0-4 burst setup: three regions and a tempo point at beat 96",
+          early != nullptr && mid != nullptr && late != nullptr && added.ok && added.pointIndex > 0);
+
+    if (early == nullptr || mid == nullptr || late == nullptr || added.pointIndex <= 0)
+        return;
+
+    for (int step = 0; step < 10; ++step)
+        map.setTempoAtIndex(added.pointIndex, 100.0 + 2.0 * step);
+
+    const int beforeFlush = PlayerController::totalRegenerationCountForTests();
+    check("W0-4 a tempo burst regenerates nothing before the debounce fires (regenerated "
+              + juce::String(beforeFlush) + ")",
+          beforeFlush == 0);
+
+    const int flushed = PlayerController::flushPendingRegeneration(edit);
+    check("W0-4 a tempo burst regenerates each affected region once (mid "
+              + juce::String(PlayerController::regenerationCountForTests(*mid)) + ", late "
+              + juce::String(PlayerController::regenerationCountForTests(*late)) + ")",
+          PlayerController::regenerationCountForTests(*mid) == 1
+              && PlayerController::regenerationCountForTests(*late) == 1);
+    check("W0-4 a tempo burst leaves the region ending at beat 64 alone (regenerated "
+              + juce::String(PlayerController::regenerationCountForTests(*early)) + ")",
+          PlayerController::regenerationCountForTests(*early) == 0);
+    check("W0-4 the burst flush regenerates exactly the two affected regions (flushed "
+              + juce::String(flushed) + ")",
+          flushed == 2 && PlayerController::totalRegenerationCountForTests() == 2);
+    check("W0-4 a second flush with nothing pending regenerates nothing",
+          PlayerController::flushPendingRegeneration(edit) == 0);
+}
+
+// A tempo edit at bar 40 (beat 156) does not regenerate a region that ends at bar 16 (beat 64).
+void checkW04TempoAtBar40SparesEarlierRegion(const CheckFn& check)
+{
+    BandInterplayEditFixture fixture;
+    auto& edit = fixture.get();
+    auto* track = te::getAudioTracks(edit).getFirst();
+
+    if (track == nullptr) {
+        check("W0-4 bar 40 test has a track", false);
+        return;
+    }
+
+    auto* early = insertDrummerAtBeat(*track, 0.0, 16);    // beats 0 to 64, ends at bar 16
+    auto* late = insertDrummerAtBeat(*track, 156.0, 4);    // starts at bar 40
+
+    TempoMapController map(edit);
+    PlayerController::flushPendingRegeneration(edit);
+    PlayerController::resetRegenerationCountsForTests();
+
+    const auto result = map.setTempoAtBeat(156.0, 110.0);
+    PlayerController::flushPendingRegeneration(edit);
+
+    check("W0-4 tempo at bar 40 is accepted and the region starting there regenerates (late "
+              + juce::String(early != nullptr && late != nullptr ? PlayerController::regenerationCountForTests(*late) : -1)
+              + ")",
+          result.ok && late != nullptr && PlayerController::regenerationCountForTests(*late) == 1);
+    check("W0-4 tempo at bar 40 does not regenerate the region that ends at bar 16 (regenerated "
+              + juce::String(early != nullptr ? PlayerController::regenerationCountForTests(*early) : -1)
+              + ")",
+          early != nullptr && PlayerController::regenerationCountForTests(*early) == 0);
+}
+
+// A marker rename that keeps the section role regenerates nothing. A rename that changes the
+// role (Verse to Chorus) does regenerate the region under the marker.
+void checkW04MarkerRenameRegeneratesNothing(const CheckFn& check)
+{
+    BandInterplayEditFixture fixture;
+    auto& edit = fixture.get();
+    auto* track = te::getAudioTracks(edit).getFirst();
+    const auto verse = MarkerController::add(edit, "Verse", 8.0, 16.0);
+
+    if (track == nullptr || !verse.ok) {
+        check("W0-4 rename test has a track and a marker", false);
+        return;
+    }
+
+    auto* drummer = insertDrummerAtBeat(*track, 8.0, 4);
+    PlayerController::flushPendingRegeneration(edit);
+    PlayerController::resetRegenerationCountsForTests();
+
+    MarkerController::rename(edit, verse.markerId, "Verse 2");
+    const int renamed = PlayerController::flushPendingRegeneration(edit);
+    check("W0-4 renaming a verse to Verse 2 regenerates nothing (regenerated "
+              + juce::String(PlayerController::totalRegenerationCountForTests()) + ", flushed "
+              + juce::String(renamed) + ")",
+          renamed == 0 && PlayerController::totalRegenerationCountForTests() == 0);
+
+    MarkerController::rename(edit, verse.markerId, "Chorus");
+    PlayerController::flushPendingRegeneration(edit);
+    check("W0-4 renaming a verse to a chorus regenerates its region once (drummer "
+              + juce::String(drummer != nullptr ? PlayerController::regenerationCountForTests(*drummer) : -1)
+              + ")",
+          drummer != nullptr && PlayerController::regenerationCountForTests(*drummer) == 1);
+}
+
+// One undo of a tempo edit (and of a burst of them) restores the tempo and the notes generated
+// from it. Red: a burst is one undo step per edit, so one undo leaves the regenerated notes behind.
+void checkW04TempoUndoRestoresNotes(const CheckFn& check)
+{
+    BandInterplayEditFixture fixture;
+    auto& edit = fixture.get();
+    auto* track = te::getAudioTracks(edit).getFirst();
+
+    if (track == nullptr) {
+        check("W0-4 undo test has a track", false);
+        return;
+    }
+
+    auto* region = insertDrummerAtBeat(*track, 0.0, 8);
+    TempoMapController map(edit);
+    PlayerController::flushPendingRegeneration(edit);
+
+    if (region == nullptr) {
+        check("W0-4 undo test has a region", false);
+        return;
+    }
+
+    const double originalBpm = map.getBpmAtBeat(0.0);
+    const auto originalNotes = PlayerController::clipContentHash(*region);
+
+    map.setTempoAtIndex(0, 140.0);
+    PlayerController::flushPendingRegeneration(edit);
+    edit.getUndoManager().undo();
+    PlayerController::flushPendingRegeneration(edit);
+
+    check("W0-4 one undo of a tempo edit restores the tempo and the notes from it",
+          std::abs(map.getBpmAtBeat(0.0) - originalBpm) < 1.0e-6
+              && PlayerController::clipContentHash(*region) == originalNotes);
+
+    for (int step = 0; step < 5; ++step)
+        map.setTempoAtIndex(0, 130.0 + 2.0 * step);
+    PlayerController::flushPendingRegeneration(edit);
+    edit.getUndoManager().undo();
+    PlayerController::flushPendingRegeneration(edit);
+
+    check("W0-4 one undo of a tempo burst restores the tempo and the notes generated before it (bpm "
+              + juce::String(map.getBpmAtBeat(0.0), 2) + ")",
+          std::abs(map.getBpmAtBeat(0.0) - originalBpm) < 1.0e-6
+              && PlayerController::clipContentHash(*region) == originalNotes);
+}
+
 void runBandInterplaySelfTests(const CheckFn& check)
 {
+    checkW04TempoBurstRegeneratesOnce(check);
+    checkW04TempoAtBar40SparesEarlierRegion(check);
+    checkW04MarkerRenameRegeneratesNothing(check);
+    checkW04TempoUndoRestoresNotes(check);
+
     // 2M-03: the shared decisions start neutral, so every player behaves as before.
     const BandDecisions neutral;
 

@@ -2246,6 +2246,34 @@ BandContext PlayerController::contextFor(const te::MidiClip& clip)
     return BandContextBuilder::build(clip.edit, start, lengthBeats, options);
 }
 
+namespace {
+// W0-4 test hooks: regenerate() counts every region it writes.
+std::map<juce::String, int> gRegenerationCounts;
+int gRegenerationTotal = 0;
+} // namespace
+
+int PlayerController::regenerationCountForTests(const te::MidiClip& clip)
+{
+    const auto found = gRegenerationCounts.find(clip.itemID.toString());
+    return found == gRegenerationCounts.end() ? 0 : found->second;
+}
+
+int PlayerController::totalRegenerationCountForTests()
+{
+    return gRegenerationTotal;
+}
+
+void PlayerController::resetRegenerationCountsForTests()
+{
+    gRegenerationCounts.clear();
+    gRegenerationTotal = 0;
+}
+
+int PlayerController::flushPendingRegeneration(te::Edit& /*edit*/)
+{
+    return 0; // W0-4 Red: nothing is scheduled yet.
+}
+
 bool PlayerController::regenerate(te::MidiClip& clip, const juce::String& label, bool beginTransaction)
 {
     if (!isPlayerRegion(clip))
@@ -2352,6 +2380,8 @@ bool PlayerController::regenerate(te::MidiClip& clip, const juce::String& label,
         node.setProperty("lastGrooveChoice", juce::JSON::toString(generated.choice, true), um);
     else if (node.hasProperty("lastGrooveChoice"))
         node.removeProperty("lastGrooveChoice", um);
+    ++gRegenerationCounts[clip.itemID.toString()];
+    ++gRegenerationTotal;
     return true;
 }
 

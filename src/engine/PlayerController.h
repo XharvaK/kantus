@@ -229,6 +229,16 @@ public:
         meter, or marker edits). */
     static int regenerateAll(te::Edit& edit, bool beginTransaction = false);
 
+    /** W0-4: runs the regeneration that a tempo, meter or marker edit scheduled, now, instead of
+        after the debounce. Tests call it in place of waiting. Returns the regions regenerated. */
+    static int flushPendingRegeneration(te::Edit& edit);
+
+    /** W0-4 test hooks: how many times regenerate() wrote a region, per clip item id, and in total.
+        Message thread only. */
+    static int regenerationCountForTests(const te::MidiClip& clip);
+    static int totalRegenerationCountForTests();
+    static void resetRegenerationCountsForTests();
+
     /** Region chords: an array of { symbol, startBeat, lengthBeats } with starts relative to the
         region. A non empty array also sets chordSource to region; an empty one clears them and
         sets chordSource to global. Regenerates. */
