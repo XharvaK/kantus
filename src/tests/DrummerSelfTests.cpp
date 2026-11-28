@@ -6,6 +6,7 @@
 #include "engine/DrumGrooveEngine.h"
 #include "engine/DrumMap.h"
 #include "engine/DrummerGenerator.h"
+#include "engine/GrooveLibrary.h"
 #include "engine/GrooveStats.h"
 #include "engine/MarkerController.h"
 #include "engine/PlayerController.h"
@@ -1181,6 +1182,295 @@ void checkSp2SwirlyMap (const CheckFn& check)
                && swirly.getName() != DrumMap::generalMidi().getName()
                && swirly.noteFor (DrumPiece::kick) == 36 && swirly.noteFor (DrumPiece::snare) == 38
                && swirly.noteFor (DrumPiece::hatClosed) == 42 && swirly.noteFor (DrumPiece::crash) == 49);
+}
+
+// W0-2 (A5, A6): SP-3 added chord-stab crashes on every cymbal onset and made every fill of
+// strength 0.35 or more end in a heavy crash. The report 32 corpus rules are: stab crashes only
+// on a phrase or section downbeat, never on beats 2 and 4, at most one per phrase; heavy fills
+// only above 0.66. A landing is beat 0 of the bar after a fill bar. A plain landing has no crash
+// or china within 0.25 beats of it.
+
+// Crash 1 (49), china (52) and crash 2 (57) are the crash family in the General MIDI map.
+bool isCrashLike (const DrumNote& note)
+{
+    return note.pitch == 49 || note.pitch == 52 || note.pitch == 57;
+}
+
+// A melodic track that carries a cymbal onset every 2 beats, the shape that drove the stabs.
+// offset 0 puts the onsets on beats 1 and 3 of each bar, offset 1 on beats 2 and 4.
+BandContext cymbalEveryTwoBeats (int bars, int offset)
+{
+    BandContext context;
+    context.regionLengthBeats = bars * 4.0;
+    context.regionStartBar = 0;
+    context.pocket.bpm = 120.0;
+    context.pocket.beatsPerBar = 4;
+    context.pocket.beatUnit = 1.0;
+    context.pocket.humanize = 0.0;
+    context.pocket.bandSeed = 7;
+
+    for (int beat = offset; beat < bars * 4; beat += 2)
+    {
+        RhythmOnset onset;
+        onset.beat = beat;
+        onset.gridBeat = beat;
+        onset.velocity = 100;
+        onset.cymbal = 1.0f;
+        context.followRhythm.push_back (onset);
+    }
+
+    context.normalise();
+    return context;
+}
+
+struct CrashTally
+{
+    int maxPerPhrase = 0;      // most crashes in one 4-bar phrase, bars that are not section starts
+    int onBeatTwoOrFour = 0;   // crashes at position 1.0 or 3.0 of any bar
+    int total = 0;
+};
+
+CrashTally crashTallyOf (const std::vector<DrumNote>& notes, const BandContext& context, int bars)
+{
+    CrashTally tally;
+    std::vector<int> perPhrase (static_cast<std::size_t> ((bars + 3) / 4), 0);
+
+    for (const auto& note : notes)
+    {
+        if (! isCrashLike (note))
+            continue;
+
+        const int bar = static_cast<int> (std::floor (note.startBeats / 4.0 + 1.0e-9));
+        const double inBar = note.startBeats - bar * 4.0;
+        ++tally.total;
+
+        if (std::abs (inBar - 1.0) < 0.02 || std::abs (inBar - 3.0) < 0.02)
+            ++tally.onBeatTwoOrFour;
+
+        if (bar >= 0 && bar < bars && ! context.isSectionStartBar (bar))
+            ++perPhrase[static_cast<std::size_t> (bar / 4)];
+    }
+
+    for (int count : perPhrase)
+        tally.maxPerPhrase = std::max (tally.maxPerPhrase, count);
+
+    return tally;
+}
+
+struct LandingTally
+{
+    int fillBars = 0;
+    int landings = 0;
+    int plain = 0;
+    int crashes = 0;
+};
+
+// Fill bars come from the receipt's fill spans (output beats). A landing is the downbeat of the
+// bar after a fill bar, and only counts when that bar is inside the region.
+LandingTally landingTallyOf (const std::vector<DrumNote>& notes, const DrummerGenerationInfo& info,
+                             int bars, double barLength)
+{
+    LandingTally tally;
+    std::vector<bool> fill (static_cast<std::size_t> (bars), false);
+
+    for (const auto& span : info.fillSpans)
+    {
+        const int bar = static_cast<int> (std::floor (span.first / barLength + 1.0e-9));
+        if (bar >= 0 && bar < bars && ! fill[static_cast<std::size_t> (bar)])
+        {
+            fill[static_cast<std::size_t> (bar)] = true;
+            ++tally.fillBars;
+        }
+    }
+
+    for (int bar = 0; bar + 1 < bars; ++bar)
+    {
+        if (! fill[static_cast<std::size_t> (bar)])
+            continue;
+
+        const double landing = (bar + 1) * barLength;
+        ++tally.landings;
+
+        const bool crashed = std::any_of (notes.begin(), notes.end(), [landing] (const DrumNote& note)
+        {
+            return isCrashLike (note) && std::abs (note.startBeats - landing) <= 0.25 + 1.0e-9;
+        });
+
+        if (! crashed)
+            ++tally.plain;
+    }
+
+    for (const auto& note : notes)
+        if (isCrashLike (note))
+            ++tally.crashes;
+
+    return tally;
+}
+
+LandingTally pooledLandingsAt (double fills, int seedCount, int bars, int* totalCrashes = nullptr)
+{
+    LandingTally pooled;
+
+    for (int i = 0; i < seedCount; ++i)
+    {
+        auto request = baseRequest();
+        request.style = "rock";
+        request.bars = bars;
+        request.fills = fills;
+        request.seed = static_cast<std::uint32_t> (1000 + 37 * i);
+
+        const auto notes = DrummerGenerator::generate (request);
+        const auto info = DrummerGenerator::lastGenerationInfo();
+        const auto tally = landingTallyOf (notes, info, bars, info.barLengthBeats);
+
+        pooled.fillBars += tally.fillBars;
+        pooled.landings += tally.landings;
+        pooled.plain += tally.plain;
+        pooled.crashes += tally.crashes;
+    }
+
+    if (totalCrashes != nullptr)
+        *totalCrashes = pooled.crashes;
+
+    return pooled;
+}
+
+void checkW02ChordStabs (const CheckFn& check)
+{
+    const int bars = 16;
+    const int seedCount = 8;
+    const double strengths[] = { 0.5, 1.0 };
+    const int offsets[] = { 0, 1 };
+
+    for (int offset : offsets)
+    {
+        const auto context = cymbalEveryTwoBeats (bars, offset);
+        const auto onsets = offset == 0 ? "onsets on beats 1 and 3" : "onsets on beats 2 and 4";
+
+        for (double strength : strengths)
+        {
+            CrashTally worst;
+            int crashesOnBeats24 = 0;
+            int totalCrashes = 0;
+
+            for (int i = 0; i < seedCount; ++i)
+            {
+                auto request = baseRequest();
+                request.style = "rock";
+                request.bars = bars;
+                request.fills = 0.0;
+                request.followStrength = strength;
+                request.seed = static_cast<std::uint32_t> (4242 + i);
+
+                const auto tally = crashTallyOf (DrummerGenerator::generate (request, context), context, bars);
+                worst.maxPerPhrase = std::max (worst.maxPerPhrase, tally.maxPerPhrase);
+                crashesOnBeats24 += tally.onBeatTwoOrFour;
+                totalCrashes += tally.total;
+            }
+
+            const auto label = "rules, " + juce::String (onsets) + ", follow " + juce::String (strength, 1);
+
+            check ("W0-2 " + label + ": most crashes in one 4-bar phrase outside section starts is "
+                       + juce::String (worst.maxPerPhrase) + " (limit 1) over " + juce::String (seedCount)
+                       + " seeds, " + juce::String (totalCrashes) + " crashes in all",
+                   worst.maxPerPhrase <= 1);
+
+            check ("W0-2 " + label + ": crashes on beats 2 and 4 is " + juce::String (crashesOnBeats24)
+                       + " (limit 0)",
+                   crashesOnBeats24 == 0);
+        }
+
+        for (double strength : strengths)
+        {
+            auto request = baseRequest();
+            request.style = "rock";
+            request.bars = bars;
+            request.fills = 0.0;
+            request.followStrength = strength;
+            request.seed = 4242;
+
+            juce::String reason;
+            if (! DrumGrooveEngine::canServe (request, context, GrooveLibrary::shared(), &reason))
+            {
+                check ("W0-2 groove engine serves the cymbal follow test (" + reason + ")", false);
+                continue;
+            }
+
+            CrashTally worst;
+            int crashesOnBeats24 = 0;
+
+            for (int i = 0; i < seedCount; ++i)
+            {
+                request.seed = static_cast<std::uint32_t> (4242 + i);
+                const auto tally = crashTallyOf (DrumGrooveEngine::generate (request, context, GrooveLibrary::shared()),
+                                                 context, bars);
+                worst.maxPerPhrase = std::max (worst.maxPerPhrase, tally.maxPerPhrase);
+                crashesOnBeats24 += tally.onBeatTwoOrFour;
+            }
+
+            const auto label = "groove engine, " + juce::String (onsets) + ", follow " + juce::String (strength, 1);
+
+            check ("W0-2 " + label + ": most crashes in one 4-bar phrase outside section starts is "
+                       + juce::String (worst.maxPerPhrase) + " (limit 1) over " + juce::String (seedCount) + " seeds",
+                   worst.maxPerPhrase <= 1);
+
+            check ("W0-2 " + label + ": crashes on beats 2 and 4 is " + juce::String (crashesOnBeats24)
+                       + " (limit 0)",
+                   crashesOnBeats24 == 0);
+        }
+    }
+}
+
+void checkW02PlainLandings (const CheckFn& check)
+{
+    const int bars = 16;
+    const int seedCount = 32;
+
+    // The DrummerGenerator default request has fills 0.0 and so no fill bars. The Session
+    // Player drummer default is 0.35, which is the default a user actually gets.
+    const auto none = pooledLandingsAt (0.0, seedCount, bars);
+    check ("W0-2 default request fills 0.0 has no fill bars to land on (fill bars "
+               + juce::String (none.fillBars) + ")",
+           none.fillBars == 0 && none.landings == 0);
+
+    struct Point
+    {
+        double fills;
+        const char* label;
+    };
+
+    const Point points[] = { { 0.35, "player default fills 0.35" }, { 0.5, "fills 0.5" } };
+
+    for (const auto& point : points)
+    {
+        int crashes = 0;
+        const auto pooled = pooledLandingsAt (point.fills, seedCount, bars, &crashes);
+        const double rate = pooled.landings > 0 ? static_cast<double> (pooled.plain) / pooled.landings : 0.0;
+
+        check ("W0-2 plain landing rate at " + juce::String (point.label) + " is "
+                   + juce::String (rate, 3) + " (" + juce::String (pooled.plain) + " of "
+                   + juce::String (pooled.landings) + " landings, " + juce::String (pooled.fillBars)
+                   + " fill bars, " + juce::String (seedCount) + " seeds of 16 bars; band 0.850 to 0.920)",
+               pooled.landings > 0 && rate >= 0.85 - 1.0e-9 && rate <= 0.92 + 1.0e-9);
+
+        // Ratchet: the reverted fill curve must not crash more than the SP-3 head did. SP-3 head
+        // measured 7.000 crash notes per 16 bars at fills 0.5 (224 in 32 seeds), all of them heavy
+        // fill-end crashes on a landing.
+        if (point.fills == 0.5)
+        {
+            const double perSixteenBars = static_cast<double> (crashes) / seedCount;
+            check ("W0-2 crash notes per 16 bars at fills 0.5 is " + juce::String (perSixteenBars, 3)
+                       + " (" + juce::String (crashes) + " in " + juce::String (seedCount)
+                       + " seeds; ceiling 7.000 from the SP-3 head)",
+                   perSixteenBars <= 7.0 + 1.0e-9);
+        }
+    }
+}
+
+void checkW02Claims (const CheckFn& check)
+{
+    checkW02ChordStabs (check);
+    checkW02PlainLandings (check);
 }
 
 void checkSp3Claims (const CheckFn& check)
@@ -3374,6 +3664,7 @@ void runDrummerSelfTests (const CheckFn& check)
 
     checkHardening (check);
     checkSp3Claims (check);
+    checkW02Claims (check);
 }
 
 } // namespace kantus::tests
