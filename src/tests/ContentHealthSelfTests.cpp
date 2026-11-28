@@ -165,6 +165,10 @@ void runLibraryManifestHardeningSelfTests(const CheckFn& check)
 
 bool runContentScript(const juce::File& script, const juce::String& arguments, const juce::File& output)
 {
+#if ! JUCE_WINDOWS
+    juce::ignoreUnused(script, arguments, output);
+    return false;
+#else
     const auto powershell = juce::File::getSpecialLocation(juce::File::windowsSystemDirectory)
                                 .getChildFile("WindowsPowerShell")
                                 .getChildFile("v1.0")
@@ -189,6 +193,7 @@ bool runContentScript(const juce::File& script, const juce::String& arguments, c
     }
 
     return process.getExitCode() == 0;
+#endif
 }
 
 // 2H-C09: the fetcher keeps every installed attribution under -Only, fails on a tar error

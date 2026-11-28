@@ -10,6 +10,11 @@ namespace kantus {
 
 namespace te = tracktion;
 
+struct PatternRenderOptions {
+    bool clearExisting = true;
+    int transpose = 0;
+};
+
 /**
     A step pattern region: 16 rows of up to 64 steps, stored on a te::MidiClip.
 
@@ -51,10 +56,8 @@ public:
         std::array<Row, kRowCount> rows {};
     };
 
-    struct RenderOptions {
-        bool clearExisting = true;
-        int transpose = 0;
-    };
+    // Defined at namespace scope so GCC accepts it as a default argument below.
+    using RenderOptions = PatternRenderOptions;
 
     /** The clip state tag that marks a pattern region. */
     static const juce::Identifier& tagProperty();

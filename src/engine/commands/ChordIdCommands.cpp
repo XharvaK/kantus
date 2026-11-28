@@ -151,7 +151,7 @@ bool detectAudioClip(te::Edit& edit,
     }
 
     const juce::int64 maxSamples = static_cast<juce::int64>(juce::jmax(1.0, reader->sampleRate) * 600.0);
-    const auto numSamples = static_cast<int>(juce::jmin<juce::int64>(reader->lengthInSamples, maxSamples));
+    const auto numSamples = static_cast<int>(std::min<juce::int64>(reader->lengthInSamples, maxSamples));
 
     if (numSamples <= 0 || reader->numChannels <= 0) {
         error = "The rendered audio is empty.";

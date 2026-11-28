@@ -9284,7 +9284,7 @@ void MainComponent::cleanupScreenshotTemp()
     if (screenshotTempRoot.isDirectory())
         screenshotTempRoot.deleteRecursively();
 
-    screenshotTempRoot = {};
+    screenshotTempRoot = juce::File();
 }
 
 void MainComponent::configureForScreenshotView(const juce::String& viewMode)

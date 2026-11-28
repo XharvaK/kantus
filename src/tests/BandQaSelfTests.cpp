@@ -728,7 +728,7 @@ double peakOf(const std::optional<juce::File>& file)
 
     while (position < reader->lengthInSamples) {
         const auto remaining = reader->lengthInSamples - position;
-        const int count = static_cast<int>(juce::jmin<juce::int64>(blockSize, remaining));
+        const int count = static_cast<int>(std::min<juce::int64>(blockSize, remaining));
         reader->read(&buffer, 0, count, position, true, true);
 
         for (int channel = 0; channel < numChannels; ++channel)
