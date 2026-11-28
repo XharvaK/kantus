@@ -29,6 +29,7 @@
 #include "tests/M2SelfTests.h"
 #include "tests/PlayerMetricsSelfTests.h"
 #include "tests/ListeningPackSelfTests.h"
+#include "engine/ListeningPack.h"
 #include "tests/DrummerSelfTests.h"
 #include "tests/EssentialsSelfTests.h"
 #include "tests/LibrarySelfTests.h"
@@ -686,6 +687,64 @@ int runMeasureCommand(const juce::StringArray& args)
     return 0;
 }
 
+/** The repo root: the first folder above the executable that holds CMakeLists.txt and src. */
+juce::File findRepoRoot()
+{
+    auto dir = juce::File::getSpecialLocation(juce::File::currentExecutableFile).getParentDirectory();
+
+    for (int depth = 0; depth < 12 && dir.isDirectory(); ++depth) {
+        if (dir.getChildFile("CMakeLists.txt").existsAsFile() && dir.getChildFile("src").isDirectory())
+            return dir;
+        dir = dir.getParentDirectory();
+    }
+
+    return {};
+}
+
+juce::String gitShortHash(const juce::File& repo)
+{
+    if (! repo.isDirectory())
+        return "unknown";
+
+    juce::ChildProcess process;
+    const juce::StringArray command { "git", "-C", repo.getFullPathName(), "rev-parse", "--short", "HEAD" };
+    if (! process.start(command))
+        return "unknown";
+
+    const auto hash = process.readAllProcessOutput().trim();
+    process.waitForProcessToFinish(10000);
+    return hash.isNotEmpty() ? hash : juce::String("unknown");
+}
+
+// W1-5: Kantus.exe --render-player-pack --out <folder> [--wave <name>]
+int runRenderPlayerPackCommand(const juce::StringArray& args)
+{
+    const int waveIndex = args.indexOf("--wave");
+    const juce::String wave = (waveIndex >= 0 && waveIndex + 1 < args.size()) ? args[waveIndex + 1].trim()
+                                                                             : juce::String("W1");
+    const auto repo = findRepoRoot();
+
+    juce::File outDir;
+    const int outIndex = args.indexOf("--out");
+    if (outIndex >= 0 && outIndex + 1 < args.size()) {
+        outDir = resolveCliFile(args[outIndex + 1]);
+    } else {
+        // Default: Kantus_Reports/listening/<wave> beside the repo, only when Kantus_Reports exists.
+        const auto reports = repo.isDirectory() ? repo.getSiblingFile("Kantus_Reports") : juce::File();
+        if (! reports.isDirectory()) {
+            writeConsoleLine("Usage: Kantus --render-player-pack --out <folder> [--wave <name>]");
+            writeConsoleLine("Without --out the pack goes to Kantus_Reports/listening/<wave>, which needs an existing Kantus_Reports folder beside the repo.");
+            return 2;
+        }
+        outDir = reports.getChildFile("listening").getChildFile(wave);
+    }
+
+    writeConsoleLine("Listening pack " + wave + " to " + outDir.getFullPathName());
+    kantus::AudioSession session(false);
+    return kantus::ListeningPack::renderPack(session.getEngine(), outDir, wave, gitShortHash(repo),
+                                             [](const juce::String& line) { writeConsoleLine(line); });
+}
+
 int runEvaluateCommand(const juce::StringArray& args)
 {
     const int index = args.indexOf("--evaluate");
@@ -1268,6 +1327,7 @@ public:
                || args.contains("--self-test-renderhash")
                || args.contains("--screenshot")
                || args.contains("--measure")
+               || args.contains("--render-player-pack")
                || args.contains("--evaluate")
                || args.contains("--craft-check")
                || args.contains("--craft-diff")
@@ -1407,6 +1467,13 @@ public:
 
         if (args.contains("--export-capabilities")) {
             const int code = runExportCapabilitiesCommand(args);
+            setApplicationReturnValue(code);
+            quit();
+            return;
+        }
+
+        if (args.contains("--render-player-pack")) {
+            const int code = runRenderPlayerPackCommand(args);
             setApplicationReturnValue(code);
             quit();
             return;

@@ -72,8 +72,9 @@ public:
 
     struct LaneCoverage {
         juce::String label;              // for example "Drums pop (Mason)"
-        int firstEmptyBar = 0;           // 0 when every bar of the lane's spans has notes
+        int firstEmptyBar = 0;           // first bar with no sounding note and no band layout, 0 when none
         int barsChecked = 0;
+        int layOutBars = 0;              // silent bars the band lays out on purpose (intro bar 1, breakdowns)
     };
 
     static const std::vector<Song>& songs();
@@ -89,7 +90,9 @@ public:
     static std::unique_ptr<te::Edit> buildSong(te::Engine& engine, const Song& song,
                                                juce::String* error = nullptr);
 
-    /** For every lane's bars, whether each bar holds at least one note. A null edit reports every bar empty. */
+    /** For every lane's bars, whether a note sounds in the bar (a note that starts earlier and is still
+        sounding counts). Bars the band lays out on purpose are counted apart, not as empty. A null edit
+        reports every bar empty. */
     static std::vector<LaneCoverage> coverage(te::Edit* edit, const Song& song);
 
     /** Builds, renders and writes the eight songs, then ratings.md, into outDir. Returns 0 on success. */

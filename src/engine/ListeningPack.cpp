@@ -1,46 +1,897 @@
 #include "engine/ListeningPack.h"
 
+#include "engine/BandContextBuilder.h"
+#include "engine/ChordController.h"
+#include "engine/ExportController.h"
+#include "engine/MarkerController.h"
+#include "engine/PlayerController.h"
+#include "engine/RenderThreading.h"
+#include "engine/SessionPlayerPatch.h"
+#include "engine/TempoMapController.h"
+
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <optional>
+
 namespace kantus {
 
-// W1-5 red stub: no songs yet, so the listening pack checks fail until the pack is implemented.
+namespace {
+
+using Pack = ListeningPack;
+
+constexpr double kBeatEpsilon = 1.0e-6;
+constexpr double kRenderLimitMs = 40.0 * 60.0 * 1000.0;
+constexpr double kRenderSampleRate = 44100.0;
+
+Pack::MeterSpan meter(int from, int to, int numerator, int denominator, const char* groups = "")
+{
+    Pack::MeterSpan span;
+    span.fromBar = from;
+    span.toBar = to;
+    span.numerator = numerator;
+    span.denominator = denominator;
+    span.groups = groups;
+    return span;
+}
+
+Pack::TempoSpan tempo(int fromBar, double bpm)
+{
+    Pack::TempoSpan span;
+    span.fromBar = fromBar;
+    span.bpm = bpm;
+    return span;
+}
+
+Pack::Section section(const char* name, int bars, std::initializer_list<const char*> chords)
+{
+    Pack::Section out;
+    out.name = name;
+    out.bars = bars;
+    for (const auto* chord : chords)
+        out.chords.add(chord);
+    return out;
+}
+
+using Settings = std::vector<std::pair<juce::String, double>>;
+
+/** A player span. An empty nominal means the table names the engine style itself. */
+Pack::PlayerSpan span(int from, int to, const char* style, const char* nominal = "",
+                      int lowNote = 0, int highNote = 0, Settings settings = {})
+{
+    Pack::PlayerSpan out;
+    out.fromBar = from;
+    out.toBar = to;
+    out.style = style;
+    out.nominal = juce::String(nominal).isEmpty() ? juce::String(style) : juce::String(nominal);
+    out.lowNote = lowNote;
+    out.highNote = highNote;
+    out.settings = std::move(settings);
+    return out;
+}
+
+Pack::Player player(const char* type, const char* persona, std::vector<Pack::PlayerSpan> spans)
+{
+    Pack::Player out;
+    out.type = type;
+    out.persona = persona;
+    out.spans = std::move(spans);
+    return out;
+}
+
+juce::String typeLabel(const juce::String& type)
+{
+    if (type == "drummer") return "Drums";
+    if (type == "bass") return "Bass";
+    if (type == "keys") return "Keys";
+    if (type == "synth") return "Synth";
+    return type;
+}
+
+/** The lane label used in the check names and in ratings.md, for example "Drums pop (Mason)". */
+juce::String laneLabel(const Pack::Player& lane)
+{
+    juce::StringArray chain;
+    for (const auto& part : lane.spans)
+        if (! chain.contains(part.nominal))
+            chain.add(part.nominal);
+
+    juce::String label = typeLabel(lane.type) + " " + chain.joinIntoString(" then ");
+    if (lane.persona.isNotEmpty())
+        label += " (" + lane.persona + ")";
+    return label;
+}
+
+std::vector<Pack::Song> buildSongs()
+{
+    std::vector<Pack::Song> songs;
+
+    // 1. Glass Skyline: core pop with a pre-chorus pedal.
+    {
+        Pack::Song song;
+        song.number = 1;
+        song.title = "Glass Skyline";
+        song.slug = "glass_skyline";
+        song.genre = "Pop, 118 BPM, 4/4";
+        song.tempo = { tempo(1, 118.0) };
+        song.meter = { meter(1, 32, 4, 4) };
+        song.sections = {
+            section("Intro", 4, { "C", "G", "Am", "F" }),
+            section("Verse", 8, { "C", "G", "Am", "F" }),
+            section("Pre-Chorus", 4, { "Dm", "F", "G", "G" }),
+            section("Chorus", 8, { "C", "G/B", "Am7", "F" }),
+            section("Bridge", 4, { "Am", "F", "C", "G" }),
+            section("Outro", 4, { "F", "G", "C", "C" }),
+        };
+        song.players = {
+            player("drummer", "Mason", { span(1, 32, "pop") }),
+            player("bass", "Nolan", { span(1, 32, "popModern", "", 28, 52) }),
+            player("keys", "Elena", { span(1, 32, "blockChords", "", 48, 79) }),
+            player("keys", "Sora", { span(1, 32, "synthPad", "", 55, 84) }),
+        };
+        songs.push_back(song);
+    }
+
+    // 2. Velvet Pocket: funk sixteenths.
+    {
+        Pack::Song song;
+        song.number = 2;
+        song.title = "Velvet Pocket";
+        song.slug = "velvet_pocket";
+        song.genre = "Funk, 98 BPM, 4/4";
+        song.tempo = { tempo(1, 98.0) };
+        song.meter = { meter(1, 32, 4, 4) };
+        song.sections = {
+            section("Intro", 4, { "Em9", "Em9", "A13", "A13" }),
+            section("Verse", 8, { "Em9", "Em9", "A13", "A13" }),
+            section("Chorus", 8, { "Cmaj9", "B7#9", "Em9", "A13" }),
+            section("Breakdown", 4, { "Em9" }),
+            section("Chorus 2", 6, { "Cmaj9", "B7#9", "Em9", "A13" }),
+            section("Outro", 2, { "A13", "Em9" }),
+        };
+        song.players = {
+            player("drummer", "Devon", { span(1, 32, "funk") }),
+            player("bass", "Tasha", { span(1, 32, "funkSlap", "", 28, 55) }),
+            player("keys", "Marcus", { span(1, 32, "rhodesGroove", "", 52, 81) }),
+        };
+        songs.push_back(song);
+    }
+
+    // 3. Midnight Turnaround: walking bass and a tempo change at bar 17.
+    {
+        Pack::Song song;
+        song.number = 3;
+        song.title = "Midnight Turnaround";
+        song.slug = "midnight_turnaround";
+        song.genre = "Jazz, 132 then 152 BPM, 4/4 swing";
+        song.tempo = { tempo(1, 132.0), tempo(17, 152.0) };
+        song.meter = { meter(1, 32, 4, 4) };
+        const std::initializer_list<const char*> head {
+            "Dm7", "G7", "Cmaj7", "Cmaj7", "Fm7", "Bb7", "Ebmaj7", "A7alt"
+        };
+        song.sections = {
+            section("Intro", 4, { "Dm7", "G7", "Cmaj7", "A7b9" }),
+            section("Head A", 8, head),
+            section("Bridge B", 8, { "Am7", "D7", "Gmaj7", "Gmaj7", "Gm7", "C7", "Fmaj7", "A7" }),
+            section("Solo A'", 8, head),
+            section("Tag", 4, { "Dm7", "G7", "Cmaj9", "Cmaj9" }),
+        };
+        song.players = {
+            player("drummer", "Clara", { span(1, 32, "jazz") }),
+            player("bass", "Arthur", { span(1, 32, "uprightJazz", "", 28, 57) }),
+            player("keys", "Julian", { span(1, 32, "jazzComp", "", 52, 79) }),
+        };
+        songs.push_back(song);
+    }
+
+    // 4. Winter Window: ballad in 6/8.
+    {
+        Pack::Song song;
+        song.number = 4;
+        song.title = "Winter Window";
+        song.slug = "winter_window";
+        song.genre = "Ballad, 72 BPM (dotted quarter 48), 6/8 in 3+3";
+        song.tempo = { tempo(1, 72.0) };
+        song.meter = { meter(1, 32, 6, 8, "3+3") };
+        song.sections = {
+            section("Intro", 4, { "G", "D/F#", "Em7", "Cmaj9" }),
+            section("Verse", 8, { "G", "D/F#", "Em7", "C", "Am7", "G/B", "C", "Dsus4" }),
+            section("Chorus", 8, { "G", "Bm7", "Em7", "Cmaj9" }),
+            section("Bridge", 8, { "Em7", "C", "G", "D", "Am7", "Bm7", "C", "D" }),
+            section("Outro", 4, { "Cmaj9", "D", "Gmaj9", "Gmaj9" }),
+        };
+        song.players = {
+            player("drummer", "Clara", { span(1, 32, "ballad") }),
+            player("bass", "Arthur", { span(1, 32, "balladSustain", "", 28, 52) }),
+            player("keys", "Elena", { span(1, 32, "balladArpeggios", "", 43, 84) }),
+        };
+        songs.push_back(song);
+    }
+
+    // 5. Kopanitsa Dawn: Balkan 11/8 and 7/8.
+    {
+        Pack::Song song;
+        song.number = 5;
+        song.title = "Kopanitsa Dawn";
+        song.slug = "kopanitsa_dawn";
+        song.genre = "Balkan folk, 138 BPM, 11/8 and 7/8";
+        song.tempo = { tempo(1, 138.0) };
+        song.meter = {
+            meter(1, 16, 11, 8, "2+2+3+2+2"),
+            meter(17, 24, 7, 8, "2+2+3"),
+            meter(25, 32, 11, 8, "2+2+3+2+2"),
+        };
+        song.sections = {
+            section("Intro", 4, { "D", "Eb", "D", "Cm" }),
+            section("Theme A", 12, { "D", "Eb", "D", "Cm" }),
+            section("Dance B", 8, { "Gm", "F", "Eb", "D" }),
+            section("Finale A'", 8, { "D", "Eb", "C", "A7", "D", "Gm", "A7", "D" }),
+        };
+        song.players = {
+            player("drummer", "Kerem", { span(1, 32, "rock", "balkan") }),
+            player("bass", "Nolan", { span(1, 32, "indiePick", "folkDronePluck", 26, 50) }),
+            player("keys", "Elena", { span(1, 32, "balladPiano", "folkLeadAccordion", 38, 86) }),
+        };
+        songs.push_back(song);
+    }
+
+    // 6. Skewed Horizon: alternating 7/8, 7/8, 4/4 and a 5/4 outro.
+    {
+        Pack::Song song;
+        song.number = 6;
+        song.title = "Skewed Horizon";
+        song.slug = "skewed_horizon";
+        song.genre = "Prog rock, 126 BPM, alternating meters";
+        song.tempo = { tempo(1, 126.0) };
+        song.meter = {
+            meter(1, 8, 4, 4),
+            meter(9, 10, 7, 8, "2+2+3"),
+            meter(11, 11, 4, 4),
+            meter(12, 13, 7, 8, "2+2+3"),
+            meter(14, 14, 4, 4),
+            meter(15, 16, 7, 8, "2+2+3"),
+            meter(17, 17, 4, 4),
+            meter(18, 19, 7, 8, "2+2+3"),
+            meter(20, 28, 4, 4),
+            meter(29, 32, 5, 4, "3+2"),
+        };
+        song.sections = {
+            section("Intro", 4, { "Em", "C", "D", "Bm" }),
+            section("Verse", 4, { "Em", "C", "D", "Bm" }),
+            section("Riff", 12, { "Em", "Em", "G/D", "Em", "Em", "G/D", "C", "C", "D/F#", "C", "C", "D/F#" }),
+            section("Chorus", 8, { "C", "D", "Em", "G" }),
+            section("Outro", 4, { "Am", "Bm", "C", "Em" }),
+        };
+        song.players = {
+            player("drummer", "Kerem", { span(1, 32, "rock") }),
+            player("bass", "Nolan", { span(1, 32, "indiePick", "", 28, 55) }),
+            player("keys", "Marcus", { span(1, 32, "rhodesGroove", "", 52, 81) }),
+            player("synth", "", { span(1, 32, "arpUp") }),
+        };
+        songs.push_back(song);
+    }
+
+    // 7. Phase Drift: trip-hop into IDM, with the polymeter build.
+    {
+        Pack::Song song;
+        song.number = 7;
+        song.title = "Phase Drift";
+        song.slug = "phase_drift";
+        song.genre = "Trip-hop into IDM, 92 BPM, 4/4";
+        song.tempo = { tempo(1, 92.0) };
+        song.meter = { meter(1, 32, 4, 4) };
+        song.sections = {
+            section("Intro", 4, { "Fm9", "DbMaj7", "Bbm9", "C7b9" }),
+            section("Verse", 8, { "Fm9", "DbMaj7", "Bbm9", "C7b9" }),
+            section("Polymeter Build", 8, { "Fm9" }),
+            section("Drop", 8, { "Fm9", "Eb", "DbMaj7", "C7alt" }),
+            section("Outro", 4, { "DbMaj7", "Fm9", "Fm9", "Fm9" }),
+        };
+        song.players = {
+            player("drummer", "Vex", {
+                span(1, 20, "hiphop", "triphop"),
+                span(21, 28, "electronic", "idm"),
+                span(29, 32, "hiphop", "triphop"),
+            }),
+            player("bass", "Zara", { span(1, 32, "synth808", "", 24, 48) }),
+            player("keys", "Sora", { span(1, 32, "synthPad", "", 53, 84) }),
+            player("synth", "Sora", { span(1, 32, "padPulses") }),
+        };
+        songs.push_back(song);
+    }
+
+    // 8. Iron Cathedral: doom into death metal with no guitar, tempo change and odd bars.
+    {
+        Pack::Song song;
+        song.number = 8;
+        song.title = "Iron Cathedral";
+        song.slug = "iron_cathedral";
+        song.genre = "Doom into melodic death metal, 84 and 168 BPM";
+        song.tempo = { tempo(1, 84.0), tempo(13, 168.0), tempo(29, 84.0) };
+        song.meter = {
+            meter(1, 11, 4, 4),
+            meter(12, 12, 6, 4),
+            meter(13, 21, 4, 4),
+            meter(22, 23, 7, 8, "2+2+3"),
+            meter(24, 32, 4, 4),
+        };
+        song.sections = {
+            section("Doom Intro", 4, { "C#5", "D5", "C#5", "G5" }),
+            section("Doom Verse", 8, { "C#5", "D5", "C#5", "G5" }),
+            section("Fast Riff", 8, { "C#5", "E5", "D5", "B5" }),
+            section("Odd Riff", 4, { "C#5", "A5", "G#5", "D5" }),
+            section("Blast Chorus", 4, { "C#m", "A", "E", "B" }),
+            section("Doom Outro", 4, { "D5", "C#5", "C#5", "C#5" }),
+        };
+        song.players = {
+            player("drummer", "Tor", {
+                span(1, 12, "rock", "doomMetal", 0, 0, { { "humanize", 0.2 }, { "fills", 0.5 } }),
+                span(13, 28, "rock", "deathMetal", 0, 0, { { "humanize", 0.2 }, { "fills", 0.6 } }),
+                span(29, 32, "rock", "doomMetal", 0, 0, { { "humanize", 0.2 }, { "fills", 0.5 } }),
+            }),
+            player("bass", "Nolan", { span(1, 32, "rockFinger", "metalRiffBass", 23, 43) }),
+            player("keys", "Sora", {
+                span(1, 12, "synthPad", "choirDark", 38, 58),
+                span(29, 32, "synthPad", "choirDark", 38, 58),
+            }),
+            player("synth", "Sora", { span(13, 28, "sequencedBass", "metalSynthLead") }),
+        };
+        songs.push_back(song);
+    }
+
+    // Per-song limits, recorded in ratings.md so Doc hears them as written.
+    songs[0].limits = { "None." };
+    songs[1].limits = { "None." };
+    songs[2].limits = {
+        "Tempo change at bar 17 is expressed as a tempo point on the beat.",
+        "Solo A' has no chord list in the table, so the Head A progression is used.",
+        "Swing comes from the jazz drummer and jazzComp defaults; no separate swing setting."
+    };
+    songs[3].limits = {
+        "Tempo is 72 quarter note BPM, which is the table's dotted quarter at 48.",
+        "Each 6/8 bar is three beats, so the 3+3 grouping is the meter's own pulse."
+    };
+    songs[4].limits = {
+        "Theme A uses the D Eb D Cm cycle; the table gives an A7 cadence without bar positions, so no A7 bar is placed.",
+        "The 11/8 and 7/8 groups come from the meter; the balkan drummer is played by rock, whose odd meter layer is shared by all styles."
+    };
+    songs[5].limits = {
+        "Every 7/8 and 4/4 bar of the alternating riff is a meter change on a whole beat, so the whole cycle is expressed.",
+        "Each bar of the riff is its own player region because the meter changes every bar.",
+        "Bar 6 of the verse is silent for the Rhodes: rhodesGroove clears every hit that lands on a followed snare (applyFollowWeights), and the rock snare covers that bar. Open issue, not fixed by this pack."
+    };
+    songs[6].limits = {
+        "NOT EXPRESSED: the 5 sixteenth polymeter ostinato in bars 13 to 20. The synth plays padPulses in 4/4 there.",
+        "Drums: triphop is played by hiphop and idm by electronic, as the fallback table says.",
+        "The CC74 filter sweep in the polymeter build is not written; the padPulses style has its own LFO."
+    };
+    songs[7].limits = {
+        "NOT EXPRESSED AS WRITTEN: the engine only takes meter changes on whole beats. The table's 4/4, 7/8, 4/4, 7/8 in bars 21 to 24 "
+        "would place a 4/4 bar at beat 89.5, so the order is 4/4, 7/8, 7/8, 4/4. Bar count and bar 25 start are unchanged.",
+        "Bar 12 is 6/4 as written; the tempo steps to 168 at bar 13 and back to 84 at bar 29.",
+        "Doom and death drums are the rock style with heavier humanize and fill settings."
+    };
+
+    return songs;
+}
+
+const std::vector<Pack::Song>& songList()
+{
+    static const std::vector<Pack::Song> songs = buildSongs();
+    return songs;
+}
+
+/** Splits one span into runs that share a meter, so each run is one region. */
+struct Run
+{
+    int fromBar = 1;
+    int toBar = 1;
+};
+
+std::vector<Run> meterRuns(const Pack::Song& song, const Pack::PlayerSpan& spanToSplit)
+{
+    std::vector<Run> runs;
+    auto meterOf = [&song](int bar) {
+        for (const auto& m : song.meter)
+            if (bar >= m.fromBar && bar <= m.toBar)
+                return std::pair<int, int>(m.numerator, m.denominator);
+        return std::pair<int, int>(4, 4);
+    };
+
+    int bar = spanToSplit.fromBar;
+    while (bar <= spanToSplit.toBar) {
+        int end = bar;
+        while (end + 1 <= spanToSplit.toBar && meterOf(end + 1) == meterOf(bar))
+            ++end;
+        runs.push_back({ bar, end });
+        bar = end + 1;
+    }
+    return runs;
+}
+
+juce::var regionParams(const Pack::Player& lane, const Pack::PlayerSpan& part, int seed)
+{
+    auto* object = new juce::DynamicObject();
+    object->setProperty("style", part.style);
+    // A fixed seed keeps every wave's render identical; an unseeded region draws a random one.
+    object->setProperty("seed", seed);
+
+    for (const auto& setting : part.settings)
+        object->setProperty(setting.first, setting.second);
+
+    if (lane.type == "bass" && part.lowNote > 0) {
+        object->setProperty("lowestNote", juce::jlimit(23, 36, part.lowNote));
+        object->setProperty("highestNote", juce::jlimit(43, 64, part.highNote));
+    }
+
+    if (lane.type == "keys" && part.lowNote > 0) {
+        // The left hand sits above the register floor, the right hand below its ceiling.
+        object->setProperty("leftPosition", juce::jlimit(36, 57, part.lowNote + 8));
+        object->setProperty("rightPosition", juce::jlimit(55, 79, part.highNote - 10));
+    }
+
+    return juce::var(object);
+}
+
+bool onWholeBeat(double beat)
+{
+    return std::abs(beat - std::round(beat)) < kBeatEpsilon;
+}
+
+/** True when a note sounds at any point in [fromBeat, toBeat): it starts before the end and ends after the start. */
+bool trackHasNoteIn(te::Edit& edit, te::AudioTrack& track, double fromBeat, double toBeat)
+{
+    for (auto* clip : track.getClips()) {
+        auto* midi = dynamic_cast<te::MidiClip*>(clip);
+        if (midi == nullptr)
+            continue;
+
+        const double clipStart = edit.tempoSequence.toBeats(midi->getPosition().getStart()).inBeats();
+        const double clipEnd = edit.tempoSequence.toBeats(midi->getPosition().getEnd()).inBeats();
+        if (clipEnd <= fromBeat + kBeatEpsilon || clipStart >= toBeat - kBeatEpsilon)
+            continue;
+
+        for (auto* note : midi->getSequence().getNotes()) {
+            const double noteStart = clipStart + note->getStartBeat().inBeats();
+            const double noteEnd = noteStart + note->getLengthBeats().inBeats();
+            if (noteStart < toBeat - kBeatEpsilon && noteEnd > fromBeat + kBeatEpsilon)
+                return true;
+        }
+    }
+
+    return false;
+}
+
+/** The bars (1-based) the band lays out on purpose, read from the band decisions of the whole song. */
+std::vector<int> layOutBarsOf(te::Edit& edit, int bars)
+{
+    std::vector<int> laidOut;
+    const auto info = PlayerController::inspectBand(edit, 0.0, bars);
+    const auto layOut = info.getProperty("decisions", {}).getProperty("layOut", {});
+
+    for (int index = 0; index < layOut.size() && index < bars; ++index)
+        if (static_cast<bool>(layOut[index]))
+            laidOut.push_back(index + 1);
+
+    return laidOut;
+}
+
+/** Runs one WAV export on a worker thread and pumps the message loop until it ends or the limit passes. */
+class ListeningRenderThread final : public juce::Thread
+{
+public:
+    ListeningRenderThread(te::Edit& editToRender, const juce::File& destination)
+        : juce::Thread("Listening pack render"),
+          edit(editToRender),
+          file(destination)
+    {
+    }
+
+    void run() override
+    {
+        ExportController exporter(edit);
+
+        ExportSettings settings;
+        settings.format = ExportSettings::Format::wav;
+        settings.bitDepth = 24;
+        settings.rangeMode = ExportSettings::RangeMode::wholeSong;
+        settings.sampleRate = kRenderSampleRate;
+        settings.includeMaster = true;
+
+        outcome = exporter.exportTo(file, settings, {}, [this] { return threadShouldExit(); });
+        finished.store(true, std::memory_order_release);
+    }
+
+    te::Edit& edit;
+    juce::File file;
+    ExportOutcome outcome;
+    std::atomic<bool> finished { false };
+};
+
+/** Returns the duration of a WAV in seconds, or -1 when it cannot be read. */
+double wavSeconds(const juce::File& file)
+{
+    juce::AudioFormatManager formats;
+    formats.registerBasicFormats();
+    std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(file));
+    if (reader == nullptr || reader->sampleRate <= 0.0)
+        return -1.0;
+
+    return static_cast<double>(reader->lengthInSamples) / reader->sampleRate;
+}
+
+juce::String plainHeader(const juce::String& wave, const juce::String& commit)
+{
+    return "- **Wave:** `" + wave + "`  |  **Commit:** `" + commit + "`  |  **Date:** `"
+           + juce::Time::getCurrentTime().formatted("%Y-%m-%d") + "`  |  **Listener:** `Doc`";
+}
+
+juce::String ratingsDocument(const juce::String& wave, const juce::String& commit,
+                             const std::vector<juce::String>& songSections)
+{
+    juce::String text;
+    text << "# Kantus Listening Check (ratings.md)\n\n";
+    text << plainHeader(wave, commit) << "\n";
+    text << "- **Score Scale:** `5` = release-ready musical feel; `4` = solid, minor tweak only; "
+            "`3` = playable but mechanical or slightly off-pocket; `2` = clashes/wrong feel; `1` = broken/silent.\n";
+    text << "- **Listen for:** the 'Listen For', 'Sounds Like' and 'Most Likely Failure' items of "
+            "47_LISTENING_RUBRIC_VERIFIED.md, under the same song numbers.\n";
+    text << "- **Sound:** the content packs may be missing on the machine that rendered this; check the sound "
+            "was loaded before scoring.\n\n";
+
+    for (const auto& part : songSections)
+        text << part << "\n";
+
+    return text;
+}
+
+} // namespace
 
 const std::vector<ListeningPack::Song>& ListeningPack::songs()
 {
-    static const std::vector<Song> none;
-    return none;
+    return songList();
 }
 
-int ListeningPack::totalBars(const Song&)
+int ListeningPack::totalBars(const Song& song)
 {
-    return 0;
+    int bars = 0;
+    for (const auto& section : song.sections)
+        bars += section.bars;
+    return bars;
 }
 
-std::vector<double> ListeningPack::barStartBeats(const Song&)
+std::vector<double> ListeningPack::barStartBeats(const Song& song)
 {
-    return {};
+    std::vector<double> starts;
+    double beat = 0.0;
+    starts.push_back(beat);
+
+    for (int bar = 1; bar <= totalBars(song); ++bar) {
+        int numerator = 4;
+        int denominator = 4;
+        for (const auto& m : song.meter)
+            if (bar >= m.fromBar && bar <= m.toBar) {
+                numerator = m.numerator;
+                denominator = m.denominator;
+            }
+
+        beat += static_cast<double>(numerator) * 4.0 / static_cast<double>(denominator);
+        starts.push_back(beat);
+    }
+
+    return starts;
 }
 
-juce::StringArray ListeningPack::fallbackLabels(const Song&)
+juce::StringArray ListeningPack::fallbackLabels(const Song& song)
 {
-    return {};
+    juce::StringArray labels;
+
+    for (const auto& lane : song.players)
+        for (const auto& part : lane.spans)
+            if (part.nominal != part.style) {
+                const auto label = "fallback: " + part.nominal + " played by " + part.style;
+                if (! labels.contains(label))
+                    labels.add(label);
+            }
+
+    return labels;
 }
 
-std::unique_ptr<te::Edit> ListeningPack::buildSong(te::Engine&, const Song&, juce::String* error)
+std::unique_ptr<te::Edit> ListeningPack::buildSong(te::Engine& engine, const Song& song, juce::String* error)
 {
-    if (error != nullptr)
-        *error = "not implemented";
-    return nullptr;
+    auto fail = [error](const juce::String& message) -> std::unique_ptr<te::Edit> {
+        if (error != nullptr)
+            *error = message;
+        return nullptr;
+    };
+
+    if (totalBars(song) <= 0)
+        return fail("song has no bars");
+
+    auto edit = te::Edit::createSingleTrackEdit(engine);
+    if (edit == nullptr)
+        return fail("could not create an edit");
+
+    edit->ensureNumberOfAudioTracks(static_cast<int>(song.players.size()));
+    const auto starts = barStartBeats(song);
+
+    // The band seed decides fills and layouts across players. An unseeded edit draws a random one
+    // the first time a region is made, so every song gets its own fixed seed before any region.
+    BandContextBuilder::setBandSeed(*edit, static_cast<juce::uint32>(0x4c50u + song.number * 7919u), nullptr);
+
+    // Tempo: the first point is the song tempo at beat 0, later points sit on their bar.
+    TempoMapController tempoMap(*edit);
+    for (std::size_t i = 0; i < song.tempo.size(); ++i) {
+        const auto& point = song.tempo[i];
+        const double beat = starts[static_cast<std::size_t>(point.fromBar - 1)];
+        const auto result = (i == 0) ? tempoMap.setTempoAtIndex(0, point.bpm)
+                                     : tempoMap.setTempoAtBeat(beat, point.bpm);
+        if (! result.ok)
+            return fail("tempo at bar " + juce::String(point.fromBar) + ": " + result.message);
+    }
+
+    // Meter: a point wherever the meter differs from the bar before. The engine takes whole beats only.
+    int previousNumerator = 4;
+    int previousDenominator = 4;
+    for (int bar = 1; bar <= totalBars(song); ++bar) {
+        int numerator = 4;
+        int denominator = 4;
+        for (const auto& m : song.meter)
+            if (bar >= m.fromBar && bar <= m.toBar) {
+                numerator = m.numerator;
+                denominator = m.denominator;
+            }
+
+        if (bar > 1 && numerator == previousNumerator && denominator == previousDenominator)
+            continue;
+
+        const double beat = starts[static_cast<std::size_t>(bar - 1)];
+        if (bar == 1 && numerator == 4 && denominator == 4) {
+            previousNumerator = numerator;
+            previousDenominator = denominator;
+            continue;
+        }
+
+        if (! onWholeBeat(beat))
+            return fail("meter change at bar " + juce::String(bar) + " is not on a whole beat");
+
+        const auto result = (bar == 1) ? tempoMap.setSignatureAtIndex(0, numerator, denominator)
+                                       : tempoMap.setSignatureAtBeat(beat, numerator, denominator);
+        if (! result.ok)
+            return fail("meter at bar " + juce::String(bar) + ": " + result.message);
+
+        previousNumerator = numerator;
+        previousDenominator = denominator;
+    }
+
+    // Markers: one per form section, sized to its bars.
+    for (const auto& section : song.sections) {
+        const int firstBar = 1 + [&song, &section] {
+            int bars = 0;
+            for (const auto& other : song.sections) {
+                if (&other == &section)
+                    break;
+                bars += other.bars;
+            }
+            return bars;
+        }();
+
+        const double startBeat = starts[static_cast<std::size_t>(firstBar - 1)];
+        const double endBeat = starts[static_cast<std::size_t>(firstBar - 1 + section.bars)];
+        const auto result = MarkerController::add(*edit, section.name, startBeat, endBeat - startBeat);
+        if (! result.ok)
+            return fail("marker " + section.name + ": " + result.message);
+    }
+
+    // Chords: one per bar, cycling the section's pattern.
+    ChordController::ensureChordTrack(*edit, true);
+    int sectionFirstBar = 1;
+    for (const auto& section : song.sections) {
+        for (int offset = 0; offset < section.bars; ++offset) {
+            const int bar = sectionFirstBar + offset;
+            const double startBeat = starts[static_cast<std::size_t>(bar - 1)];
+            const double lengthBeats = starts[static_cast<std::size_t>(bar)] - startBeat;
+            const auto chord = section.chords[offset % juce::jmax(1, section.chords.size())];
+
+            if (ChordController::addChord(*edit, chord, startBeat, lengthBeats, true) == nullptr)
+                return fail("chord " + chord + " at bar " + juce::String(bar) + " was not accepted");
+        }
+        sectionFirstBar += section.bars;
+    }
+
+    // Players: one track per lane. The sound is picked first, then the regions are generated.
+    const auto tracks = te::getAudioTracks(*edit);
+    if (tracks.size() < static_cast<int>(song.players.size()))
+        return fail("could not create one track per player");
+
+    for (std::size_t laneIndex = 0; laneIndex < song.players.size(); ++laneIndex) {
+        const auto& lane = song.players[laneIndex];
+        auto* track = tracks.getUnchecked(static_cast<int>(laneIndex));
+        track->setName(laneLabel(lane));
+        SessionPlayerPatch::apply(*track, lane.type, lane.spans.front().style, false);
+
+        int runIndex = 0;
+        for (const auto& part : lane.spans) {
+            for (const auto& run : meterRuns(song, part)) {
+                PlayerController::InsertOptions options;
+                options.type = lane.type;
+                options.startBeat = starts[static_cast<std::size_t>(run.fromBar - 1)];
+                options.bars = run.toBar - run.fromBar + 1;
+                const int seed = song.number * 1009 + static_cast<int>(laneIndex) * 101 + ++runIndex * 7;
+                options.params = regionParams(lane, part, seed);
+                options.name = laneLabel(lane);
+
+                juce::String insertError;
+                if (PlayerController::insertRegion(*track, options, &insertError) == nullptr)
+                    return fail(lane.type + " region at bar " + juce::String(run.fromBar) + ": " + insertError);
+            }
+        }
+    }
+
+    return edit;
 }
 
-std::vector<ListeningPack::LaneCoverage> ListeningPack::coverage(te::Edit*, const Song&)
+std::vector<ListeningPack::LaneCoverage> ListeningPack::coverage(te::Edit* edit, const Song& song)
 {
-    return {};
+    std::vector<LaneCoverage> lanes;
+    const auto starts = barStartBeats(song);
+    const auto tracks = (edit != nullptr) ? te::getAudioTracks(*edit) : juce::Array<te::AudioTrack*>();
+    const auto laidOut = (edit != nullptr) ? layOutBarsOf(*edit, totalBars(song)) : std::vector<int>();
+
+    for (std::size_t laneIndex = 0; laneIndex < song.players.size(); ++laneIndex) {
+        const auto& lane = song.players[laneIndex];
+        LaneCoverage result;
+        result.label = laneLabel(lane);
+
+        const bool hasTrack = edit != nullptr && static_cast<int>(laneIndex) < tracks.size();
+
+        for (const auto& part : lane.spans) {
+            for (int bar = part.fromBar; bar <= part.toBar; ++bar) {
+                ++result.barsChecked;
+
+                bool hasNote = false;
+                if (hasTrack) {
+                    const double from = starts[static_cast<std::size_t>(bar - 1)];
+                    const double to = starts[static_cast<std::size_t>(bar)];
+                    hasNote = trackHasNoteIn(*edit, *tracks.getUnchecked(static_cast<int>(laneIndex)), from, to);
+                }
+
+                if (hasNote)
+                    continue;
+
+                if (std::find(laidOut.begin(), laidOut.end(), bar) != laidOut.end())
+                    ++result.layOutBars;
+                else if (result.firstEmptyBar == 0)
+                    result.firstEmptyBar = bar;
+            }
+        }
+
+        lanes.push_back(result);
+    }
+
+    return lanes;
 }
 
-int ListeningPack::renderPack(te::Engine&, const juce::File&, const juce::String&, const juce::String&,
-                              const std::function<void(const juce::String&)>&)
+int ListeningPack::renderPack(te::Engine& engine, const juce::File& outDir, const juce::String& wave,
+                              const juce::String& commit, const std::function<void(const juce::String&)>& log)
 {
-    return 1;
+    auto say = [&log](const juce::String& line) {
+        if (log)
+            log(line);
+    };
+
+    if (! outDir.createDirectory()) {
+        say("Could not create " + outDir.getFullPathName());
+        return 1;
+    }
+
+    int failures = 0;
+    std::vector<juce::String> sections;
+
+    for (const auto& song : songs()) {
+        const juce::String base = juce::String(song.number).paddedLeft('0', 2) + "_" + song.slug;
+        const juce::String name = "Song " + juce::String(song.number) + " " + song.title;
+        say("Building " + name);
+
+        juce::String error;
+        auto edit = buildSong(engine, song, &error);
+        if (edit == nullptr) {
+            say("  build failed: " + error);
+            ++failures;
+            continue;
+        }
+
+        juce::String section = "## Song " + juce::String(song.number) + ": " + song.title + " (" + song.genre + ")\n\n";
+        section << "Files: `" << base << ".wav`, `" << base << ".mid`\n\n";
+        section << "Form: ";
+        juce::StringArray formParts;
+        for (const auto& s : song.sections)
+            formParts.add(s.name + "(" + juce::String(s.bars) + ")");
+        section << formParts.joinIntoString(", ") << "\n\n";
+
+        for (const auto& lane : coverage(edit.get(), song)) {
+            const bool ok = lane.firstEmptyBar == 0;
+            const juce::String laid = lane.layOutBars > 0 ? " (" + juce::String(lane.layOutBars) + " bars laid out by the band)" : juce::String();
+            say("  " + lane.label + (ok ? ": every bar sounds" : ": first empty bar " + juce::String(lane.firstEmptyBar)) + laid);
+            if (! ok)
+                ++failures;
+        }
+
+        const auto mid = outDir.getChildFile(base + ".mid");
+        juce::String midiError;
+        ExportController midiExporter(*edit);
+        const bool midiOk = midiExporter.exportMidi(mid, std::nullopt, {}, &midiError);
+        if (! midiOk) {
+            say("  MIDI export failed: " + midiError);
+            ++failures;
+        }
+
+        const auto wav = outDir.getChildFile(base + ".wav");
+        const double started = juce::Time::getMillisecondCounterHiRes();
+        ListeningRenderThread worker(*edit, wav);
+        worker.startThread(juce::Thread::Priority::normal);
+
+        auto* messageManager = juce::MessageManager::getInstance();
+        const double deadline = started + kRenderLimitMs;
+        while (! worker.finished.load(std::memory_order_acquire) && juce::Time::getMillisecondCounterHiRes() < deadline)
+            messageManager->runDispatchLoopUntil(20);
+
+        if (! worker.finished.load(std::memory_order_acquire))
+            worker.signalThreadShouldExit();
+
+        worker.waitForThreadToExit(-1);
+        MessageThreadRenderStatus::releaseOrphans();
+
+        const double wallSeconds = (juce::Time::getMillisecondCounterHiRes() - started) / 1000.0;
+        const bool wavOk = worker.outcome.success && wav.existsAsFile();
+        const double seconds = wavOk ? wavSeconds(wav) : -1.0;
+
+        if (! wavOk) {
+            say("  WAV render failed: " + (worker.outcome.error.isNotEmpty() ? worker.outcome.error : juce::String("timed out")));
+            ++failures;
+        } else {
+            say("  wrote " + wav.getFileName() + " (" + juce::String(wav.getSize()) + " bytes, "
+                + juce::String(seconds, 1) + " s of audio, rendered in " + juce::String(wallSeconds, 1) + " s)");
+        }
+
+        if (midiOk)
+            say("  wrote " + mid.getFileName() + " (" + juce::String(mid.getSize()) + " bytes)");
+
+        section << "| Player (persona) | Score (1 to 5) | Action |\n| --- | --- | --- |\n";
+        for (const auto& lane : song.players) {
+            const auto label = laneLabel(lane);
+            section << "| " << label << " | Score: `[ ] / 5` | `[ ] Keep  [ ] Re-roll  [ ] Tune` |\n";
+        }
+        section << "\n";
+
+        const auto fallbacks = fallbackLabels(song);
+        if (fallbacks.isEmpty())
+            section << "Fallbacks: none.\n\n";
+        else {
+            section << "Fallbacks:\n";
+            for (const auto& label : fallbacks)
+                section << "- `" << label << "`\n";
+            section << "\n";
+        }
+
+        section << "Limits:\n";
+        for (const auto& limit : song.limits)
+            section << "- " << limit << "\n";
+        if (std::any_of(song.meter.begin(), song.meter.end(), [](const MeterSpan& m) { return m.denominator == 8; }))
+            section << "- KNOWN ENGINE ISSUE: x/8 bars play at about half the intended length, so the tempo and "
+                       "groove judgement of this song is not valid until the beat unit is fixed (open issue, see the W1-5 report).\n";
+        section << "\n";
+
+        sections.push_back(section);
+        say("  done " + name);
+
+        edit.reset();
+    }
+
+    outDir.getChildFile("ratings.md").replaceWithText(ratingsDocument(wave, commit, sections));
+    say("Wrote " + outDir.getChildFile("ratings.md").getFullPathName());
+
+    return failures == 0 ? 0 : 1;
 }
 
 } // namespace kantus

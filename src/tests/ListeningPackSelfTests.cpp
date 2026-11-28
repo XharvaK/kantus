@@ -69,7 +69,7 @@ void runListeningPackSelfTests (const CheckFn& check)
                 : juce::String("none");
 
             check("ListeningPack " + songName + " " + lane.label + " has notes in every bar, first empty bar "
-                      + empty,
+                      + empty + " (" + juce::String(lane.layOutBars) + " bars laid out by the band)",
                   lane.firstEmptyBar == 0);
         }
     }
