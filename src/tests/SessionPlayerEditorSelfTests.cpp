@@ -652,6 +652,9 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
 
             ok = drummerControls && drummerStored && bassControls && bassStored && keysControls && keysStored
                  && synthControls && synthStored
+                 // W0-1 re-baseline: the synth count moved from 20 to 21. SP-1 (e68d0d3) added a synth recipe key
+                 // "complexity" (SynthPlayerGenerator.h and .cpp), which is the likely new control. The region-end
+                 // clamp does not change a control count, so this is not claim 10. The control list itself was not read.
                  && drummerCount == 15 && bassCount == 21 && keysCount == 21 && synthCount == 21;
             detail = "d " + juce::String(drummerCount) + " b " + juce::String(bassCount)
                      + " k " + juce::String(keysCount) + " s " + juce::String(synthCount)

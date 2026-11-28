@@ -922,6 +922,9 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
             { "drummer", "trap", 203, "5c0ac7736938a795" },
             // M4: hatWithSnare multiplies snare timing residual by style.humanizeScale.
             { "drummer", "boombap", 204, "d08b10ac71616acb" },
+            // W0-1 re-baseline: SP-1 (e68d0d3) claim 10, the region-end overhang clamp. DrummerGenerator drops hits
+            // at the region end and caps note lengths at the region end (writeEvents also applies the 8 ms flam
+            // separation, which the diff does not separate from the clamp).
             { "drummer", "ukgarage", 205, "12cb2a4d888ba6bf" },
             { "drummer", "drumandbass", 206, "6694338593a0aee0" },
             { "bass", "rockFinger", 103, "7cfc2a518ff1b6c1" },

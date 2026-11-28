@@ -2908,6 +2908,10 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
             { "rhodesGroove", "a46b04d844cb0491" },
             { "gospelSoul", "a6d5b4f3ff5f6bec" },
             { "jazzComp", "4f2c1af047505304" },
+            // W0-1 re-baseline: SP-1 (e68d0d3) claim 10, the region-end overhang clamp. KeysGenerator now drops
+            // notes that start at or past the region end and caps note lengths at the region end, which changes the
+            // synthPad notes. The same commit also changed writeEvents (8 ms flam separation), so the diff alone
+            // does not isolate which one moves this hash.
             { "synthPad", "0c49a76eeefcd381" },
             { "reggaeSkank", "9ee28b74cfa09ae5" },
             { "funkClav", "62ca88342205b8f6" },
