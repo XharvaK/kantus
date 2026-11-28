@@ -325,6 +325,8 @@ target_sources(Kantus
         src/engine/RegionController.cpp
         src/engine/PlayerController.h
         src/engine/PlayerController.cpp
+        src/engine/PlayerMetrics.h
+        src/engine/PlayerMetrics.cpp
         src/engine/SessionPlayerPatch.h
         src/engine/SessionPlayerPatch.cpp
         src/engine/PluginHostManager.h
@@ -492,6 +494,8 @@ target_sources(Kantus
         src/tests/KeysGeneratorSelfTests.cpp
         src/tests/PlayerCommandSelfTests.h
         src/tests/PlayerCommandSelfTests.cpp
+        src/tests/PlayerMetricsSelfTests.h
+        src/tests/PlayerMetricsSelfTests.cpp
         src/tests/SessionPlayerEditorSelfTests.h
         src/tests/SessionPlayerEditorSelfTests.cpp
         src/tests/StemSelfTests.h

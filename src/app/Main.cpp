@@ -27,6 +27,7 @@
 #include "tests/Pass1DefectSelfTests.h"
 #include "tests/ControlBarSelfTests.h"
 #include "tests/M2SelfTests.h"
+#include "tests/PlayerMetricsSelfTests.h"
 #include "tests/DrummerSelfTests.h"
 #include "tests/EssentialsSelfTests.h"
 #include "tests/LibrarySelfTests.h"
@@ -837,6 +838,7 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     }
 
     if (args.contains("--self-test-players")) {
+        kantus::tests::runPlayerMetricsSelfTests(check);
         kantus::tests::runGrooveLibrarySelfTests(check);
         kantus::tests::runDrummerSelfTests(check);
         kantus::tests::runDrummerV2aSelfTests(check);
@@ -1108,6 +1110,7 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     if (shouldRun("drum-groove-engine")) kantus::tests::runDrumGrooveEngineSelfTests(check);
     if (shouldRun("bass-generator")) kantus::tests::runBassGeneratorSelfTests(check);
     if (shouldRun("keys-generator")) kantus::tests::runKeysGeneratorSelfTests(check);
+    if (shouldRun("player-metrics")) kantus::tests::runPlayerMetricsSelfTests(check);
     if (shouldRun("player-command")) kantus::tests::runPlayerCommandSelfTests(session, check);
     if (shouldRun("session-player-editor")) kantus::tests::runSessionPlayerEditorSelfTests(session, check);
 
