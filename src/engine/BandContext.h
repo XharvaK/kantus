@@ -385,6 +385,15 @@ struct BandContext
     /** Tonic triad of the key, used for empty Chord tracks. */
     ChordSpan tonicChord (double start, double end) const;
 
+    /** W0-7: gives every no-chord span (N.C.) the chord tones of the nearest real chord before
+        it, else after it, else the key tonic, so a generator's chord logic can run unchanged.
+        The span keeps noChord set. Call on a copy, then dropRestNotes on the output. */
+    void fillNoChordSpans();
+
+    /** W0-7: the band rests in no-chord spans. Removes note events that start inside one and
+        shortens notes that run into one from before. Controllers and bends are left alone. */
+    void dropRestNotes (std::vector<PlayerEvent>& events) const;
+
     //==========================================================================
     // Arrangement
 

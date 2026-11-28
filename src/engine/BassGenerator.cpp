@@ -3887,6 +3887,10 @@ std::vector<PlayerEvent> BassGenerator::generate (const BassRequest& requestIn, 
     if (p.request.followChords && p.ctx.hasNextChord)
         p.ctx.chords.push_back (p.ctx.nextChord);
 
+    // W0-7: an N.C. span gets the chord tones of its neighbour so the planning below runs on a
+    // real voicing. No note is kept inside it (see BandContext::dropRestNotes).
+    p.ctx.fillNoChordSpans();
+
     p.regionLength = p.ctx.regionLengthBeats;
 
     if (p.regionLength <= kEps)
@@ -3935,7 +3939,9 @@ std::vector<PlayerEvent> BassGenerator::generate (const BassRequest& requestIn, 
     clipNotesToGroupBoundaries (p, notes);
     assignSlides (p, notes);
 
-    return finishEvents (p, notes);
+    auto events = finishEvents (p, notes);
+    p.ctx.dropRestNotes (events); // W0-7: the band rests in N.C. spans
+    return events;
 }
 
 std::vector<BassApproachPlan> BassGenerator::planApproaches (const BassRequest& requestIn,
@@ -3953,6 +3959,10 @@ std::vector<BassApproachPlan> BassGenerator::planApproaches (const BassRequest& 
 
     if (p.request.followChords && p.ctx.hasNextChord)
         p.ctx.chords.push_back (p.ctx.nextChord);
+
+    // W0-7: an N.C. span gets the chord tones of its neighbour so the planning below runs on a
+    // real voicing. No note is kept inside it (see BandContext::dropRestNotes).
+    p.ctx.fillNoChordSpans();
 
     p.regionLength = p.ctx.regionLengthBeats;
 

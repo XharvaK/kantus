@@ -49,11 +49,13 @@ ChordSpan spanFromSymbol (const juce::String& symbol, double start, double end)
         span.rootPc = parsed->rootPc;
         span.bassPc = parsed->bassPc;
         span.intervals = parsed->intervals;
+        span.noChord = parsed->noChord;
     }
 
     std::sort (span.intervals.begin(), span.intervals.end());
 
-    if (span.intervals.empty() || span.intervals.front() != 0)
+    // W0-7: an N.C. span has no chord tones at all, so the root is not added back.
+    if (! span.noChord && (span.intervals.empty() || span.intervals.front() != 0))
         span.intervals.insert (span.intervals.begin(), 0);
 
     return span;

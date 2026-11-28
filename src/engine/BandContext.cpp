@@ -426,6 +426,71 @@ ChordSpan BandContext::tonicChord (double start, double end) const
     return c;
 }
 
+void BandContext::fillNoChordSpans()
+{
+    for (std::size_t i = 0; i < chords.size(); ++i)
+    {
+        if (! chords[i].noChord)
+            continue;
+
+        const ChordSpan* source = nullptr;
+
+        for (std::size_t j = i; j-- > 0 && source == nullptr;)
+            if (! chords[j].noChord)
+                source = &chords[j];
+
+        for (std::size_t j = i + 1; j < chords.size() && source == nullptr; ++j)
+            if (! chords[j].noChord)
+                source = &chords[j];
+
+        const ChordSpan filler = source != nullptr ? *source
+                                                   : tonicChord (chords[i].startBeat, chords[i].endBeat);
+        chords[i].rootPc = filler.rootPc;
+        chords[i].bassPc = filler.bassPc;
+        chords[i].intervals = filler.intervals;
+    }
+
+    if (hasNextChord && nextChord.noChord)
+    {
+        const ChordSpan* source = nullptr;
+
+        for (auto it = chords.rbegin(); it != chords.rend() && source == nullptr; ++it)
+            if (! it->noChord)
+                source = &*it;
+
+        const ChordSpan filler = source != nullptr ? *source
+                                                   : tonicChord (nextChord.startBeat, nextChord.endBeat);
+        nextChord.rootPc = filler.rootPc;
+        nextChord.bassPc = filler.bassPc;
+        nextChord.intervals = filler.intervals;
+    }
+}
+
+void BandContext::dropRestNotes (std::vector<PlayerEvent>& events) const
+{
+    for (const auto& span : chords)
+    {
+        if (! span.noChord)
+            continue;
+
+        const double from = span.startBeat;
+        const double to = span.endBeat;
+
+        for (auto& event : events)
+            if (event.isNote() && event.startBeats < from - 1.0e-6 && event.endBeats() > from + 1.0e-6)
+                event.lengthBeats = from - event.startBeats;
+
+        events.erase (std::remove_if (events.begin(), events.end(),
+                                      [from, to] (const PlayerEvent& event)
+                                      {
+                                          return event.isNote()
+                                                 && event.startBeats >= from - 1.0e-6
+                                                 && event.startBeats < to - 1.0e-6;
+                                      }),
+                      events.end());
+    }
+}
+
 void BandContext::normalise()
 {
     std::vector<ChordSpan> sorted;

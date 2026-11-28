@@ -258,9 +258,31 @@ std::optional<ComposeEngine::Key> ComposeEngine::parseKey(const juce::String& te
 //==============================================================================
 namespace {
 
+// W0-7: common symbol aliases, rewritten to the spelling the table below understands. A
+// hyphen is minor ("C-7" is Cm7), a capital delta (U+0394) or a caret is major seventh ("C^7"
+// is Cmaj7) and an o with a stroke (U+00F8) is half diminished ("Co7" is Cm7b5). The non ASCII
+// characters are UTF-8 escapes so this source file stays ASCII.
+juce::String canonicalSuffix(const juce::String& suffix)
+{
+    if (suffix.startsWith("-"))
+        return "m" + suffix.substring(1);
+
+    if (suffix.startsWith(juce::String::fromUTF8("\xce\x94")) || suffix.startsWith("^")) {
+        const auto rest = suffix.substring(1);
+        return rest.isEmpty() || rest == "7" ? juce::String("maj7") : "maj" + rest;
+    }
+
+    if (suffix.startsWith(juce::String::fromUTF8("\xc3\xb8")) || suffix.startsWith(juce::String::fromUTF8("\xc3\x98"))) {
+        const auto rest = suffix.substring(1);
+        return rest.isEmpty() || rest == "7" ? juce::String("m7b5") : "m7b5" + rest;
+    }
+
+    return suffix;
+}
+
 std::vector<int> chordIntervalsForSuffix(const juce::String& suffixIn)
 {
-    const auto suffix = suffixIn.trim();
+    const auto suffix = canonicalSuffix(suffixIn.trim());
 
     if (suffix.isEmpty())
         return { 0, 4, 7 };
@@ -416,6 +438,17 @@ std::optional<ComposeEngine::Chord> ComposeEngine::parseChordSymbol(const juce::
 
     if (trimmed.isEmpty())
         return std::nullopt;
+
+    // W0-7: "N.C.", "NC" and "N.C" mean no chord. The band rests, so there are no intervals.
+    const auto upper = trimmed.toUpperCase();
+
+    if (upper == "N.C." || upper == "NC" || upper == "N.C") {
+        Chord none;
+        none.symbol = trimmed;
+        none.intervals.clear();
+        none.noChord = true;
+        return none;
+    }
 
     int rootPc = noteNameToPitchClass(trimmed.substring(0, 1));
     int consumed = 1;
