@@ -823,7 +823,9 @@ BandContext BandContextBuilder::build (const te::Edit& edit, double regionStartB
                 if (spansRaw.isNotEmpty())
                 {
                     const double prevLen = juce::jmax (0.25, ce - cs);
-                    if (const auto* list = juce::JSON::parse (spansRaw).getArray())
+                    // Keep the parsed var alive: getArray() points into it.
+                    const auto parsedSpans = juce::JSON::parse (spansRaw);
+                    if (const auto* list = parsedSpans.getArray())
                     {
                         for (const auto& entry : *list)
                         {
