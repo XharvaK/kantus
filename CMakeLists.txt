@@ -329,6 +329,8 @@ target_sources(Kantus
         src/engine/PlayerMetrics.cpp
         src/engine/ListeningPack.h
         src/engine/ListeningPack.cpp
+        src/engine/PlayerBeatMap.h
+        src/engine/PlayerBeatMap.cpp
         src/engine/SessionPlayerPatch.h
         src/engine/SessionPlayerPatch.cpp
         src/engine/PluginHostManager.h
@@ -500,6 +502,8 @@ target_sources(Kantus
         src/tests/PlayerMetricsSelfTests.cpp
         src/tests/ListeningPackSelfTests.h
         src/tests/ListeningPackSelfTests.cpp
+        src/tests/PlayerBeatMapSelfTests.h
+        src/tests/PlayerBeatMapSelfTests.cpp
         src/tests/SessionPlayerEditorSelfTests.h
         src/tests/SessionPlayerEditorSelfTests.cpp
         src/tests/StemSelfTests.h

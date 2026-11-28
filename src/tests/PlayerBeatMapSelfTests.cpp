@@ -1,0 +1,389 @@
+#include "tests/PlayerBeatMapSelfTests.h"
+
+#include "engine/AudioSession.h"
+#include "engine/BandContextBuilder.h"
+#include "engine/PlayerBeatMap.h"
+#include "engine/PlayerController.h"
+#include "engine/ProjectController.h"
+#include "engine/TempoGrid.h"
+#include "engine/TempoMapController.h"
+
+#include <cmath>
+#include <vector>
+
+namespace kantus::tests {
+
+namespace {
+
+namespace te = tracktion;
+
+constexpr double kTolerance = 1.0e-3;
+
+bool near (double a, double b, double tolerance = kTolerance)
+{
+    return std::abs (a - b) <= tolerance;
+}
+
+juce::var seededParams (int seed)
+{
+    auto params = juce::var (new juce::DynamicObject());
+    params.getDynamicObject()->setProperty ("seed", seed);
+    return params;
+}
+
+void resetProject (AudioSession& session)
+{
+    session.getProjectController().resetToEmptyProject (session.getPluginHostManager());
+    BandContextBuilder::setBandSeed (session.getEdit(), 4242u);
+}
+
+te::AudioTrack* addTrack (AudioSession& session, const juce::String& name)
+{
+    return session.getProjectController().addMidiTrack (name);
+}
+
+/** Engine beat of the clip start and end on the edit timeline. */
+double clipStartEngine (const te::Edit& edit, const te::MidiClip& clip)
+{
+    return edit.tempoSequence.toBeats (clip.getPosition().getStart()).inBeats();
+}
+
+double clipEndEngine (const te::Edit& edit, const te::MidiClip& clip)
+{
+    return edit.tempoSequence.toBeats (clip.getPosition().getEnd()).inBeats();
+}
+
+/** Quarter beat of a note relative to its clip start, from the stored (engine) note position. */
+double noteQuarterFromClip (const te::Edit& edit, const te::MidiClip& clip, const te::MidiNote& note)
+{
+    const double absolute = clip.getContentStartBeat().inBeats() + note.getStartBeat().inBeats();
+    return playerbeats::engineToQuarter (edit.tempoSequence, absolute)
+           - playerbeats::engineToQuarter (edit.tempoSequence, clipStartEngine (edit, clip));
+}
+
+/** Quarter length of a note: the engine span from its start to its end, in quarter beats. */
+double noteQuarterLength (const te::Edit& edit, const te::MidiClip& clip, const te::MidiNote& note)
+{
+    const double absolute = clip.getContentStartBeat().inBeats() + note.getStartBeat().inBeats();
+    return playerbeats::engineSpanToQuarters (edit.tempoSequence, absolute, note.getLengthBeats().inBeats());
+}
+
+juce::String noteListHash (const te::MidiClip& clip)
+{
+    juce::String text;
+
+    for (const auto* note : clip.getSequence().getNotes())
+        text << note->getNoteNumber() << "|" << juce::String (note->getStartBeat().inBeats(), 6)
+             << "|" << juce::String (note->getLengthBeats().inBeats(), 6) << "|"
+             << note->getVelocity() << ";";
+
+    return juce::String::toHexString (text.hashCode64()).paddedLeft ('0', 16);
+}
+
+//==============================================================================
+
+void testHelperIdentityIn44 (const CheckFn& check)
+{
+    AudioSession session (false);
+    resetProject (session);
+    const auto& sequence = session.getEdit().tempoSequence;
+
+    check ("PlayerBeatMap 4/4 identity: engine 3.25 is quarter 3.25 (an engine beat is a quarter in x/4)",
+           near (playerbeats::engineToQuarter (sequence, 3.25), 3.25));
+    check ("PlayerBeatMap 4/4 identity: quarter 7.5 is engine 7.5 (an engine beat is a quarter in x/4)",
+           near (playerbeats::quarterToEngine (sequence, 7.5), 7.5));
+    check ("PlayerBeatMap 4/4 identity: a 2 engine beat span is 2 quarter beats",
+           near (playerbeats::engineSpanToQuarters (sequence, 1.0, 2.0), 2.0));
+}
+
+void testHelperSixEight (const CheckFn& check)
+{
+    AudioSession session (false);
+    resetProject (session);
+    session.setTimeSignature (6, 8);
+    const auto& sequence = session.getEdit().tempoSequence;
+
+    check ("PlayerBeatMap 6/8 engine 6.0 is quarter 3.0 (a 6/8 bar is six eighths, three quarters)",
+           near (playerbeats::engineToQuarter (sequence, 6.0), 3.0));
+    check ("PlayerBeatMap 6/8 quarter 3.0 is engine 6.0 (back to the engine beat of the bar end)",
+           near (playerbeats::quarterToEngine (sequence, 3.0), 6.0));
+    check ("PlayerBeatMap 6/8 span of 6 engine beats from bar 1 is 3 quarter beats",
+           near (playerbeats::engineSpanToQuarters (sequence, 0.0, 6.0), 3.0));
+    check ("PlayerBeatMap 6/8 span of 3 quarter beats from bar 1 is 6 engine beats",
+           near (playerbeats::quarterSpanToEngine (sequence, 0.0, 3.0), 6.0));
+}
+
+void testHelperMixedMeters (const CheckFn& check)
+{
+    AudioSession session (false);
+    resetProject (session);
+    TempoMapController map (session.getEdit());
+    map.setSignatureAtBeat (4.0, 7, 8);   // bar 2, engine beat 4
+    map.setSignatureAtBeat (18.0, 6, 8);  // bar 4, engine beat 18
+    const auto& sequence = session.getEdit().tempoSequence;
+
+    // Bar starts in quarter beats 0, 4, 7.5 and 11 are engine beats 0, 4, 11 and 18.
+    const double quarters[] = { 0.0, 4.0, 7.5, 11.0 };
+    const double engines[] = { 0.0, 4.0, 11.0, 18.0 };
+
+    for (int i = 0; i < 4; ++i) {
+        const auto label = juce::String (quarters[i], 2);
+        check ("PlayerBeatMap mixed meters: bar start quarter " + label + " is engine "
+                   + juce::String (engines[i], 1) + " (4/4, 7/8, 6/8 segments)",
+               near (playerbeats::quarterToEngine (sequence, quarters[i]), engines[i]));
+        check ("PlayerBeatMap mixed meters: bar start engine " + juce::String (engines[i], 1)
+                   + " is quarter " + label + " (round trip through the 7/8 and 6/8 segments)",
+               near (playerbeats::engineToQuarter (sequence, engines[i]), quarters[i]));
+    }
+}
+
+void testDrummerSixEightRegion (const CheckFn& check)
+{
+    AudioSession session (false);
+    resetProject (session);
+    session.setBpm (72.0);
+    session.setTimeSignature (6, 8);
+    auto& edit = session.getEdit();
+    const auto& sequence = edit.tempoSequence;
+
+    PlayerController::InsertOptions options;
+    options.type = "drummer";
+    options.startBeat = 0.0;
+    options.bars = 4;
+    options.params = seededParams (4242);
+    options.label = "W1-X8 6/8 Drummer";
+
+    juce::String error;
+    auto* clip = PlayerController::insertRegion (*addTrack (session, "W1-X8 Drums"), options, &error);
+    check ("W1-X8 6/8 Drummer region is created (" + error + ")", clip != nullptr);
+
+    if (clip == nullptr)
+        return;
+
+    const double endEngine = clipEndEngine (edit, *clip);
+    check ("W1-X8 6/8 Drummer region ends at engine beat 24 (4 bars of 6 engine beats), got "
+               + juce::String (endEngine, 3),
+           near (endEngine, 24.0));
+    const int drummerBars = static_cast<int> (tempoGrid::buildBars (sequence, 0.0, endEngine).size());
+    check ("W1-X8 6/8 Drummer region spans 4 TempoGrid bars, got " + juce::String (drummerBars),
+           drummerBars == 4);
+    check ("W1-X8 6/8 Drummer region lasts 10.0 s at 72 BPM (2.5 s a bar), got "
+               + juce::String (clip->getPosition().getEnd().inSeconds(), 3) + " s",
+           near (clip->getPosition().getEnd().inSeconds(), 10.0));
+
+    double lastStart = -1.0;
+    double lastEnd = 0.0;
+    for (const auto* note : clip->getSequence().getNotes()) {
+        const double start = noteQuarterFromClip (edit, *clip, *note);
+        if (start > lastStart) {
+            lastStart = start;
+            lastEnd = start + noteQuarterLength (edit, *clip, *note);
+        }
+    }
+
+    check ("W1-X8 6/8 Drummer last note starts inside bar 4 (quarter 9 to 12), got "
+               + juce::String (lastStart, 3),
+           lastStart >= 9.0 - kTolerance && lastStart < 12.0);
+    check ("W1-X8 6/8 Drummer last note ends by the region end (quarter 12), got "
+               + juce::String (lastEnd, 3),
+           lastEnd <= 12.0 + kTolerance);
+}
+
+void testBassSevenEightRegion (const CheckFn& check)
+{
+    AudioSession session (false);
+    resetProject (session);
+    session.setBpm (110.0);
+    session.setTimeSignature (7, 8);
+    auto& edit = session.getEdit();
+    const auto& sequence = edit.tempoSequence;
+
+    PlayerController::InsertOptions options;
+    options.type = "bass";
+    options.startBeat = 0.0;
+    options.bars = 4;
+    options.params = seededParams (4242);
+    options.params.getDynamicObject()->setProperty ("style", "rockFinger");
+    options.label = "W1-X8 7/8 Bass";
+
+    juce::String error;
+    auto* clip = PlayerController::insertRegion (*addTrack (session, "W1-X8 Bass"), options, &error);
+    check ("W1-X8 7/8 Bass region is created (" + error + ")", clip != nullptr);
+
+    if (clip == nullptr)
+        return;
+
+    const double endEngine = clipEndEngine (edit, *clip);
+    const int bassBars = static_cast<int> (tempoGrid::buildBars (sequence, 0.0, endEngine).size());
+    check ("W1-X8 7/8 Bass region spans 4 TempoGrid bars (engine beat 28), got " + juce::String (endEngine, 3)
+               + " over " + juce::String (bassBars) + " bars",
+           near (endEngine, 28.0) && bassBars == 4);
+
+    // Downbeats of the four 7/8 bars are quarter beats 0, 3.5, 7 and 10.5.
+    const double downbeats[] = { 0.0, 3.5, 7.0, 10.5 };
+    for (int bar = 0; bar < 4; ++bar) {
+        bool found = false;
+        for (const auto* note : clip->getSequence().getNotes())
+            if (std::abs (noteQuarterFromClip (edit, *clip, *note) - downbeats[bar]) <= 0.03)
+                found = true;
+
+        check ("W1-X8 7/8 Bass bar " + juce::String (bar + 1) + " has a note on its downbeat (quarter "
+                   + juce::String (downbeats[bar], 1) + " within 0.03)",
+               found);
+    }
+}
+
+void testKeysStraddlesMeterChange (const CheckFn& check)
+{
+    AudioSession session (false);
+    resetProject (session);
+    session.setBpm (96.0);
+    TempoMapController map (session.getEdit());
+    map.setSignatureAtBeat (4.0, 6, 8);   // bar 2 is 6/8, engine beat 4
+    auto& edit = session.getEdit();
+
+    PlayerController::InsertOptions options;
+    options.type = "keys";
+    options.startBeat = 0.0;
+    options.bars = 3;                      // 4/4 bar 1 then 6/8 bars 2 and 3 (region is 12 quarter beats)
+    options.params = seededParams (4242);
+    options.params.getDynamicObject()->setProperty ("style", "blockChords");
+    options.label = "W1-X8 Keys straddle";
+
+    juce::String error;
+    auto* clip = PlayerController::insertRegion (*addTrack (session, "W1-X8 Keys"), options, &error);
+    check ("W1-X8 Keys region straddling 4/4 to 6/8 is created (" + error + ")", clip != nullptr);
+
+    if (clip == nullptr)
+        return;
+
+    const double endEngine = clipEndEngine (edit, *clip);
+    check ("W1-X8 Keys region ends at engine beat 20 (4/4 bar, then 6/8 bars, 12 quarter beats), got "
+               + juce::String (endEngine, 3),
+           near (endEngine, 20.0));
+
+    const double regionEnd = endEngine;
+    int outside = 0;
+    int bar2 = 0;
+    int bar3 = 0;
+    for (const auto* note : clip->getSequence().getNotes()) {
+        const double absolute = clip->getContentStartBeat().inBeats() + note->getStartBeat().inBeats();
+        if (absolute < -kTolerance || absolute >= regionEnd - kTolerance)
+            ++outside;
+        if (absolute >= 4.0 && absolute < 10.0)
+            ++bar2;
+        if (absolute >= 10.0 && absolute < 16.0)
+            ++bar3;
+    }
+
+    check ("W1-X8 Keys region has no note outside the region (" + juce::String (outside) + " outside)",
+           outside == 0);
+    check ("W1-X8 Keys 6/8 bar 2 holds notes inside its TempoGrid span (engine 4 to 10), got "
+               + juce::String (bar2),
+           bar2 > 0);
+    check ("W1-X8 Keys 6/8 bar 3 holds notes inside its TempoGrid span (engine 10 to 16), got "
+               + juce::String (bar3),
+           bar3 > 0);
+}
+
+void testFollowedSixEightKick (const CheckFn& check)
+{
+    AudioSession session (false);
+    resetProject (session);
+    session.setTimeSignature (6, 8);
+    auto& edit = session.getEdit();
+
+    // A two bar 6/8 MIDI clip (engine beats 0 to 12) with a kick on every dotted quarter.
+    auto* track = addTrack (session, "W1-X8 Followed");
+    const auto start = edit.tempoSequence.toTime (te::BeatPosition::fromBeats (0.0));
+    const auto end = edit.tempoSequence.toTime (te::BeatPosition::fromBeats (12.0));
+    auto* clip = track->insertMIDIClip ("W1-X8 kicks", te::TimeRange (start, end), nullptr).get();
+    check ("W1-X8 followed 6/8 kick clip is created", clip != nullptr);
+
+    if (clip == nullptr)
+        return;
+
+    for (double beat : { 0.0, 3.0, 6.0, 9.0 })
+        clip->getSequence().addNote (36, te::BeatPosition::fromBeats (beat),
+                                     te::BeatDuration::fromBeats (0.25), 100, 0, nullptr);
+
+    const auto frame = BandContextBuilder::build (edit, 0.0, 6.0, BandContextBuilder::Options());
+    const auto onsets = BandContextBuilder::rhythmFromTrack (edit, track->itemID, 0.0, 6.0, frame, nullptr);
+
+    int kicks = 0;
+    for (const auto& onset : onsets)
+        if (onset.kick > 0.0f)
+            ++kicks;
+
+    check ("W1-X8 followed 6/8 kick reads four kicks in two 6/8 bars (quarter 0 to 6), got "
+               + juce::String (kicks),
+           kicks == 4);
+
+    const double expected[] = { 0.0, 1.5, 3.0, 4.5 };
+    for (double quarter : expected) {
+        bool found = false;
+        for (const auto& onset : onsets)
+            if (std::abs (onset.beat - quarter) <= 0.02 && onset.kick > 0.0f)
+                found = true;
+
+        check ("W1-X8 followed 6/8 kick is read back at quarter beat " + juce::String (quarter, 1)
+                   + " (engine beat " + juce::String (quarter * 2.0, 1) + ")",
+               found);
+    }
+}
+
+void testFourFourGoldens (const CheckFn& check)
+{
+    // Pinned from the 4/4 behaviour before W1-X8. Meters in x/4 must keep these note lists byte
+    // identical, because an engine beat is a quarter there and nothing may move.
+    {
+        AudioSession session (false);
+        resetProject (session);
+        session.setBpm (120.0);
+        PlayerController::InsertOptions options;
+        options.type = "drummer";
+        options.startBeat = 0.0;
+        options.bars = 4;
+        options.params = seededParams (4242);
+        options.label = "W1-X8 4/4 Drummer golden";
+
+        auto* clip = PlayerController::insertRegion (*addTrack (session, "W1-X8 4/4 Drums"), options, nullptr);
+        const auto hash = clip != nullptr ? noteListHash (*clip) : juce::String();
+        check ("W1-X8 4/4 Drummer note list keeps its golden (actual " + hash + ")",
+               hash == "f55bc3818c74b743");
+    }
+
+    {
+        AudioSession session (false);
+        resetProject (session);
+        session.setBpm (120.0);
+        PlayerController::InsertOptions options;
+        options.type = "bass";
+        options.startBeat = 0.0;
+        options.bars = 4;
+        options.params = seededParams (4242);
+        options.params.getDynamicObject()->setProperty ("style", "rockFinger");
+        options.label = "W1-X8 4/4 Bass golden";
+
+        auto* clip = PlayerController::insertRegion (*addTrack (session, "W1-X8 4/4 Bass"), options, nullptr);
+        const auto hash = clip != nullptr ? noteListHash (*clip) : juce::String();
+        check ("W1-X8 4/4 Bass note list keeps its golden (actual " + hash + ")",
+               hash == "c6793a4dbe56c40b");
+    }
+}
+
+} // namespace
+
+void runPlayerBeatMapSelfTests (const CheckFn& check)
+{
+    testHelperIdentityIn44 (check);
+    testHelperSixEight (check);
+    testHelperMixedMeters (check);
+    testDrummerSixEightRegion (check);
+    testBassSevenEightRegion (check);
+    testKeysStraddlesMeterChange (check);
+    testFollowedSixEightKick (check);
+    testFourFourGoldens (check);
+}
+
+} // namespace kantus::tests
