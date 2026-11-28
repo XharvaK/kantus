@@ -1,0 +1,100 @@
+#pragma once
+
+#include <juce_core/juce_core.h>
+#include <tracktion_engine/tracktion_engine.h>
+
+#include <functional>
+#include <memory>
+#include <utility>
+#include <vector>
+
+namespace kantus {
+
+namespace te = tracktion;
+
+/**
+    The W1-5 listening pack: the eight songs of spec 38 section 2, built as Edits with markers,
+    chords, tempo and meter maps and one player lane per player, then rendered to WAV and MIDI
+    for Doc's ten minute ear check (file 47).
+
+    Bars are 1-based and inclusive. Beats are quarter notes, the engine's beat, so a 7/8 bar is
+    3.5 beats and a 6/8 bar is 3 beats. The engine rounds every meter change to a whole beat,
+    so the song data only places meter changes on whole beats.
+*/
+class ListeningPack final {
+public:
+    struct MeterSpan {
+        int fromBar = 1;
+        int toBar = 1;
+        int numerator = 4;
+        int denominator = 4;
+        juce::String groups;             // additive groups, text only, for example "2+2+3"
+    };
+
+    struct TempoSpan {
+        int fromBar = 1;
+        double bpm = 120.0;              // quarter note BPM, the engine's tempo
+    };
+
+    struct Section {
+        juce::String name;
+        int bars = 4;
+        juce::StringArray chords;        // one chord per bar, cycled through the section
+    };
+
+    struct PlayerSpan {
+        int fromBar = 1;
+        int toBar = 1;
+        juce::String style;              // the engine style id that plays
+        juce::String nominal;            // the style the table names; differs from style for NEW styles
+        int lowNote = 0;                 // register from the table, 0 when the table gives none
+        int highNote = 0;
+        std::vector<std::pair<juce::String, double>> settings;   // extra numeric recipe keys
+    };
+
+    struct Player {
+        juce::String type;               // drummer, bass, keys or synth
+        juce::String persona;            // recorded in ratings.md only; empty when the table names none
+        std::vector<PlayerSpan> spans;
+    };
+
+    struct Song {
+        int number = 0;
+        juce::String title;
+        juce::String slug;
+        juce::String genre;
+        std::vector<TempoSpan> tempo;
+        std::vector<MeterSpan> meter;
+        std::vector<Section> sections;
+        std::vector<Player> players;
+        juce::StringArray limits;        // what the engine could not express, and what was done instead
+    };
+
+    struct LaneCoverage {
+        juce::String label;              // for example "Drums pop (Mason)"
+        int firstEmptyBar = 0;           // 0 when every bar of the lane's spans has notes
+        int barsChecked = 0;
+    };
+
+    static const std::vector<Song>& songs();
+    static int totalBars(const Song& song);
+
+    /** The absolute beat where each bar starts, totalBars + 1 entries (the last one is the song end). */
+    static std::vector<double> barStartBeats(const Song& song);
+
+    /** The "fallback: <new id> played by <existing id>" labels a song uses, one per NEW style span. */
+    static juce::StringArray fallbackLabels(const Song& song);
+
+    /** Builds one song as a fresh Edit on the engine, with no audio rendering. Null with error on failure. */
+    static std::unique_ptr<te::Edit> buildSong(te::Engine& engine, const Song& song,
+                                               juce::String* error = nullptr);
+
+    /** For every lane's bars, whether each bar holds at least one note. A null edit reports every bar empty. */
+    static std::vector<LaneCoverage> coverage(te::Edit* edit, const Song& song);
+
+    /** Builds, renders and writes the eight songs, then ratings.md, into outDir. Returns 0 on success. */
+    static int renderPack(te::Engine& engine, const juce::File& outDir, const juce::String& wave,
+                          const juce::String& commit, const std::function<void(const juce::String&)>& log);
+};
+
+} // namespace kantus
