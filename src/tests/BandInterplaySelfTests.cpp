@@ -7,6 +7,7 @@
 #include "engine/MarkerController.h"
 #include "engine/PlayerController.h"
 #include "engine/PlayerLfo.h"
+#include "engine/SessionPlayerPatch.h"
 
 #include <algorithm>
 #include <array>
@@ -120,6 +121,357 @@ bool sameDecisions(const BandDecisions& a, const BandDecisions& b)
             return false;
 
     return true;
+}
+
+// W0-1: pins SP-1 claims 1, 7, 8 and 10 and SP-3 claim 11 at the band and region level.
+
+juce::var numberParams(std::initializer_list<std::pair<const char*, juce::var>> entries)
+{
+    auto* object = new juce::DynamicObject();
+
+    for (const auto& entry : entries)
+        object->setProperty(entry.first, entry.second);
+
+    return juce::var(object);
+}
+
+te::MidiClip* addMidiClipWithNotes(te::AudioTrack& track, double startBeat, double endBeat,
+                                   const std::vector<std::pair<double, int>>& notes)
+{
+    auto& edit = track.edit;
+    const auto start = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat));
+    const auto end = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(endBeat));
+    auto* clip = track.insertMIDIClip("W0-1 MIDI", te::TimeRange(start, end), nullptr).get();
+
+    if (clip != nullptr)
+        for (const auto& note : notes)
+            clip->getSequence().addNote(note.second, te::BeatPosition::fromBeats(note.first),
+                                        te::BeatDuration::fromBeats(0.25), 100, 0, nullptr);
+
+    return clip;
+}
+
+// SP-1 claim 1: a looped MIDI clip unrolls its loop across the whole follow window.
+void checkSp1LoopedMidiUnroll(const CheckFn& check)
+{
+    BandInterplayEditFixture fixture;
+    auto& edit = fixture.get();
+    auto* track = te::getAudioTracks(edit).getFirst();
+
+    if (track == nullptr) {
+        check("SP1_1 looped MIDI unroll has a track to test on", false);
+        return;
+    }
+
+    // One bar of kick notes looped over 16 beats: the loop is 4 beats long, the clip 16.
+    auto* clip = addMidiClipWithNotes(*track, 0.0, 16.0, { { 0.0, 36 } });
+
+    if (clip == nullptr) {
+        check("SP1_1 looped MIDI unroll has a clip to test on", false);
+        return;
+    }
+
+    clip->setLoopRangeBeats({ te::BeatPosition::fromBeats(0.0), te::BeatPosition::fromBeats(4.0) });
+
+    BandContext frame;
+    frame.regionLengthBeats = 16.0;
+    frame.pocket.bpm = 120.0;
+    frame.pocket.beatsPerBar = 4;
+    frame.pocket.beatUnit = 1.0;
+    frame.pocket.humanize = 0.0;
+
+    const auto onsets = BandContextBuilder::rhythmFromTrack(edit, track->itemID, 0.0, 16.0, frame, nullptr);
+    juce::String starts;
+    bool allBars = true;
+
+    for (const auto& onset : onsets)
+        starts << juce::String(onset.gridBeat, 1) << " ";
+
+    for (double expected : { 0.0, 4.0, 8.0, 12.0 }) {
+        bool found = false;
+        for (const auto& onset : onsets)
+            found = found || std::abs(onset.gridBeat - expected) < 0.05;
+        allBars = allBars && found;
+    }
+
+    check("SP1_1 looped one-bar MIDI clip unrolls over the 16 beat follow window (" + juce::String(onsets.size())
+              + " onsets at " + starts.trim() + ")",
+          onsets.size() == 4 && allBars);
+}
+
+// SP-3 claim 11: the previous Drummer's lastFillSpans decide whether it ended with a fill.
+bool previousEndedWithFill(const juce::String& spans, double fills)
+{
+    BandInterplayEditFixture fixture;
+    auto& edit = fixture.get();
+    auto* track = te::getAudioTracks(edit).getFirst();
+
+    if (track == nullptr)
+        return false;
+
+    auto* previous = addMidiClipWithNotes(*track, 0.0, 4.0, { { 0.0, 36 } });
+    auto* self = addMidiClipWithNotes(*track, 4.0, 8.0, { { 4.0, 36 } });
+
+    if (previous == nullptr || self == nullptr)
+        return false;
+
+    juce::ValueTree player("PLAYER");
+    player.setProperty("type", "drummer", nullptr);
+    player.setProperty("fills", fills, nullptr);
+
+    if (spans.isNotEmpty())
+        player.setProperty("lastFillSpans", spans, nullptr);
+
+    previous->state.appendChild(player, nullptr);
+
+    BandContextBuilder::Options options;
+    options.playerType = "drummer";
+    options.self = self;
+
+    return BandContextBuilder::build(edit, 4.0, 4.0, options).previousRegionEndedWithFill;
+}
+
+void checkSp3PreviousFillSpans(const CheckFn& check)
+{
+    const auto fillAtEnd = juce::String(R"([{"bar":0,"startBeats":3.0,"lengthBeats":1.0}])");
+    const auto fillMidRegion = juce::String(R"([{"bar":0,"startBeats":0.0,"lengthBeats":1.0}])");
+
+    const bool endedWithSpan = previousEndedWithFill(fillAtEnd, 0.0);
+    const bool spanMidRegionOverFills = previousEndedWithFill(fillMidRegion, 0.9);
+    const bool fallbackHigh = previousEndedWithFill({}, 0.5);
+    const bool fallbackLow = previousEndedWithFill({}, 0.3);
+
+    check("SP3_11 lastFillSpans with a fill at the end sets previousRegionEndedWithFill (end span "
+              + juce::String(endedWithSpan ? 1 : 0) + ")",
+          endedWithSpan);
+
+    check("SP3_11 lastFillSpans wins over fills 0.9 when the fill is mid region (flag "
+              + juce::String(spanMidRegionOverFills ? 1 : 0) + ")",
+          ! spanMidRegionOverFills);
+
+    check("SP3_11 without lastFillSpans fills 0.5 falls back to a fill at the end (flag "
+              + juce::String(fallbackHigh ? 1 : 0) + ", 0.3 gives " + juce::String(fallbackLow ? 1 : 0) + ")",
+          fallbackHigh && ! fallbackLow);
+}
+
+te::MidiClip* insertRegionOf(te::AudioTrack& track, const char* type, double startBeat, int bars, juce::var params)
+{
+    PlayerController::InsertOptions options;
+    options.type = type;
+    options.startBeat = startBeat;
+    options.bars = bars;
+    options.params = params;
+    return PlayerController::insertRegion(track, options);
+}
+
+// SP-1 claim 7: an exact sub-bar lengthBeats is stored beside the integer bars.
+void checkSp1ExactLength(const CheckFn& check)
+{
+    BandInterplayEditFixture fixture;
+    auto* track = te::getAudioTracks(fixture.get()).getFirst();
+    auto* clip = track != nullptr
+                     ? insertRegionOf(*track, "drummer", 0.0, 2,
+                                      numberParams({ { "style", "rock" }, { "engine", "rules" }, { "seed", 17 },
+                                                     { "fills", 0.0 }, { "followTrackId", "" },
+                                                     { "lengthBeats", 6.5 } }))
+                     : nullptr;
+
+    if (clip == nullptr) {
+        check("SP1_7 exact lengthBeats region could be inserted", false);
+        return;
+    }
+
+    const auto recipe = PlayerController::getRecipe(*clip);
+    const double stored = static_cast<double>(recipe["lengthBeats"]);
+    const int bars = static_cast<int>(recipe["bars"]);
+    const double length = clip->getLengthInBeats().inBeats();
+
+    check("SP1_7 6.5 beat region stores lengthBeats 6.5 beside bars (lengthBeats " + juce::String(stored, 2)
+              + ", bars " + juce::String(bars) + ", clip " + juce::String(length, 2) + ")",
+          std::abs(stored - 6.5) < 1.0e-6 && bars == 2 && std::abs(length - 6.5) < 1.0e-3);
+}
+
+// SP-1 claim 8: lengthening a 4 bar region to 8 bars regenerates bars 5 to 8 with no silent bar
+// and no note past the new region end.
+void checkSp1ResizeRegenerates(const CheckFn& check)
+{
+    BandInterplayEditFixture fixture;
+    auto* track = te::getAudioTracks(fixture.get()).getFirst();
+    auto* clip = track != nullptr
+                     ? insertRegionOf(*track, "drummer", 0.0, 4,
+                                      numberParams({ { "style", "rock" }, { "engine", "rules" }, { "seed", 17 },
+                                                     { "fills", 0.0 }, { "followTrackId", "" } }))
+                     : nullptr;
+
+    if (clip == nullptr) {
+        check("SP1_8 resize test region could be inserted", false);
+        return;
+    }
+
+    PlayerController::resizeRegion(*clip, 0.0, 32.0, false);
+
+    std::array<int, 8> perBar {};
+    double furthest = 0.0;
+
+    for (auto* note : clip->getSequence().getNotes()) {
+        const double start = note->getStartBeat().inBeats();
+        const double end = start + note->getLengthBeats().inBeats();
+        const int bar = static_cast<int>(std::floor(start / 4.0 + 1.0e-9));
+
+        if (bar >= 0 && bar < 8)
+            ++perBar[static_cast<std::size_t>(bar)];
+
+        furthest = std::max(furthest, end);
+    }
+
+    const int silent = static_cast<int>(std::count(perBar.begin() + 4, perBar.end(), 0));
+    const int recipeBars = static_cast<int>(PlayerController::getRecipe(*clip)["bars"]);
+
+    check("SP1_8 resize 4 to 8 bars fills bars 5 to 8 (notes per bar 5-8 " + juce::String(perBar[4]) + ", "
+              + juce::String(perBar[5]) + ", " + juce::String(perBar[6]) + ", " + juce::String(perBar[7])
+              + ", silent " + juce::String(silent) + ")",
+          silent == 0 && recipeBars == 8);
+
+    check("SP1_8 no note runs past the 32 beat region end after resize (furthest end "
+              + juce::String(furthest, 3) + ")",
+          furthest <= 32.0 + 1.0e-3);
+}
+
+// SP-1 claim 10: writeEvents keeps every note inside the region (the overhang clamp), and a synth
+// region whose LFO drives CC11 gets the end of region reset back to 127.
+void checkSp1RegionEndClamp(const CheckFn& check)
+{
+    BandInterplayEditFixture fixture;
+    auto* track = te::getAudioTracks(fixture.get()).getFirst();
+
+    if (track == nullptr) {
+        check("SP1_10 region clamp test has a track", false);
+        return;
+    }
+
+    const double regionLength = 6.5;
+    auto* drums = insertRegionOf(*track, "drummer", 0.0, 2,
+                                 numberParams({ { "style", "rock" }, { "engine", "rules" }, { "seed", 17 },
+                                                { "fills", 0.6 }, { "humanize", 0.5 }, { "followTrackId", "" },
+                                                { "lengthBeats", regionLength } }));
+    int overhang = 0;
+    double furthest = 0.0;
+    int drumNotes = 0;
+
+    if (drums != nullptr)
+        for (auto* note : drums->getSequence().getNotes()) {
+            const double start = note->getStartBeat().inBeats();
+            const double end = start + note->getLengthBeats().inBeats();
+            ++drumNotes;
+            furthest = std::max(furthest, end);
+
+            if (start >= regionLength - 1.0e-6 || end > regionLength + 1.0e-3)
+                ++overhang;
+        }
+
+    check("SP1_10 drum notes stay inside the 6.5 beat region (" + juce::String(drumNotes) + " notes, overhang "
+              + juce::String(overhang) + ", furthest end " + juce::String(furthest, 3) + ")",
+          drumNotes > 0 && overhang == 0);
+
+    auto* synth = insertRegionOf(*track, "synth", 16.0, 2,
+                                 numberParams({ { "style", "arpUp" }, { "seed", 21 }, { "lengthBeats", regionLength },
+                                                { "lfoEnabled", true }, { "lfoController", 11 }, { "lfoDepth", 50 },
+                                                { "lfoRate", 1.0 } }));
+    int cc11 = 0;
+    int lastValue = -1;
+    double lastBeat = -1.0;
+    int resetValue = -1;
+    double resetBeat = -1.0;
+
+    if (synth != nullptr)
+        for (auto* event : synth->getSequence().getControllerEvents()) {
+            if (event->getType() != 11)
+                continue;
+
+            ++cc11;
+            const double beat = event->getBeatPosition().inBeats();
+
+            if (beat >= regionLength - 0.02) {
+                resetValue = event->getControllerValue();
+                resetBeat = beat;
+            } else if (beat >= lastBeat) {
+                lastBeat = beat;
+                lastValue = event->getControllerValue();
+            }
+        }
+
+    // Controller values are 14 bit here (value << 7), so the 7 bit CC value is value >> 7.
+    const int lastCc = lastValue >> 7;
+    const int resetCc = resetValue >> 7;
+    const bool needsReset = lastCc >= 0 && lastCc != 127;
+    check("SP1_10 region end resets CC11 to 127 after an LFO left it at " + juce::String(lastCc) + " ("
+              + juce::String(cc11) + " CC11 events, reset to " + juce::String(resetCc) + " at "
+              + juce::String(resetBeat, 3) + ")",
+          cc11 > 0 && needsReset && resetCc == 127 && resetBeat >= regionLength - 0.02);
+}
+
+// SP-2: managed Change Patch plugins are tagged kantusSessionPatchFx, and a user effect on the
+// track stops the curated chain from overwriting anything (the chain is never loaded).
+void checkSp2ManagedFxTag(const CheckFn& check)
+{
+    auto taggedCount = [](te::AudioTrack& track) {
+        int tagged = 0;
+        for (auto* plugin : track.pluginList)
+            if (plugin != nullptr && static_cast<bool>(plugin->state.getProperty("kantusSessionPatchFx", false)))
+                ++tagged;
+        return tagged;
+    };
+
+    {
+        BandInterplayEditFixture fixture;
+        auto* track = te::getAudioTracks(fixture.get()).getFirst();
+
+        if (track == nullptr) {
+            check("SP2_2 managed tag test has a track", false);
+            return;
+        }
+
+        const auto result = SessionPlayerPatch::apply(*track, "drummer", "rock", false);
+        const int tagged = taggedCount(*track);
+        check("SP2_2 curated chain on an empty track tags its managed plugins (kind " + result.kind + ", tagged "
+                  + juce::String(tagged) + ")",
+              tagged > 0);
+    }
+
+    {
+        BandInterplayEditFixture fixture;
+        auto* track = te::getAudioTracks(fixture.get()).getFirst();
+
+        if (track == nullptr) {
+            check("SP2_2 user FX test has a track", false);
+            return;
+        }
+
+        if (auto plugin = fixture.get().getPluginCache().createNewPlugin(te::ReverbPlugin::xmlTypeName, {}))
+            track->pluginList.insertPlugin(*plugin, 0, nullptr);
+        SessionPlayerPatch::apply(*track, "drummer", "rock", false);
+
+        int userFx = 0;
+        for (auto* plugin : track->pluginList)
+            if (plugin != nullptr && dynamic_cast<te::ReverbPlugin*>(plugin) != nullptr)
+                ++userFx;
+
+        const int tagged = taggedCount(*track);
+        check("SP2_2 a user effect blocks the curated chain, so nothing is tagged (user FX " + juce::String(userFx)
+                  + ", tagged " + juce::String(tagged) + ")",
+              userFx == 1 && tagged == 0);
+    }
+}
+
+// Band and region checks for SP-1 and SP-3 (see the claims in each function).
+void checkSp1Sp3BandAndRegion(const CheckFn& check)
+{
+    checkSp1LoopedMidiUnroll(check);
+    checkSp3PreviousFillSpans(check);
+    checkSp1ExactLength(check);
+    checkSp1ResizeRegenerates(check);
+    checkSp1RegionEndClamp(check);
+    checkSp2ManagedFxTag(check);
 }
 
 } // namespace
@@ -398,6 +750,8 @@ void runBandInterplaySelfTests(const CheckFn& check)
                   + juce::String(noteStartsIn(heldEvents, 0.0, 16.0)) + ")",
               noteStartsIn(heldEvents, 0.0, 16.0) > 0);
     }
+
+    checkSp1Sp3BandAndRegion(check);
 }
 
 } // namespace kantus::tests
