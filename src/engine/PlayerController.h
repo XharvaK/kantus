@@ -238,6 +238,23 @@ public:
     /** Removes the PLAYER block and keeps every baked note. */
     static bool convertToMidi(te::MidiClip& clip, const juce::String& label = {});
 
+    /** W0-3: notes in a Session Player region are generated, so hand edits are refused. Every
+        note-mutating midi command and the piano roll ask this one question. False for a region. */
+    static bool isNoteEditable(const te::MidiClip& clip);
+
+    /** W0-3: the message a refused note edit returns. It names the two ways out. */
+    static juce::String handEditRefusal();
+
+    /** W0-3: a hash of the clip's own notes and controllers, stored as lastClipHash at every write.
+        A mismatch on load means the notes were edited outside the guard. */
+    static juce::String clipContentHash(const te::MidiClip& clip);
+
+    /** W0-3: converts every region whose notes no longer match its stored lastClipHash to plain MIDI,
+        keeping the notes exactly. Runs on project load before upgradeAll, so an edited region is not
+        regenerated over its edits. Regions without a stored hash (written before W0-3) are left alone.
+        One undo step. Returns the number converted and, when given, their clip ids. */
+    static int convertHandEditedRegions(te::Edit& edit, juce::StringArray* convertedIds = nullptr);
+
     /** The band context the region was (or would be) generated against. */
     static BandContext contextFor(const te::MidiClip& clip);
 

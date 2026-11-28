@@ -611,13 +611,14 @@ float ProjectController::getStackVolumeNormalized(const te::FolderTrack& stack) 
 }
 
 
-te::AudioTrack* ProjectController::duplicateTrack(te::AudioTrack& track)
+te::AudioTrack* ProjectController::duplicateTrack(te::AudioTrack& track, bool copyClips,
+                                                   const juce::String& label)
 {
     if (edit == nullptr || !te::containsTrack(*edit, track))
         return nullptr;
 
     auto& um = edit->getUndoManager();
-    undo::beginTransaction(*edit, "Duplicate Track");
+    undo::beginTransaction(*edit, label);
 
     const bool isBus = isAuxBusTrack(track);
     const bool isMidi = isMidiTrack(track);
@@ -681,7 +682,7 @@ te::AudioTrack* ProjectController::duplicateTrack(te::AudioTrack& track)
 
     // Copy clips cleanly with fresh EditItemIDs.
     for (auto* clip : track.getClips()) {
-        if (clip == nullptr)
+        if (clip == nullptr || !copyClips)
             continue;
         const auto clipCopy = te::ClipCopy::fromClip(*clip).withNewItemID(*edit);
         te::insertClipCopy(*newTrack, clipCopy);
@@ -2111,11 +2112,22 @@ std::unique_ptr<te::Edit> ProjectController::loadProjectBundle(const juce::File&
     const int storedVersion = static_cast<int>(loaded->state.getProperty(kFormatVersionProp, 0));
     migrateProject(*loaded, storedVersion);
 
+    // W0-3: a region whose notes were edited outside the guard becomes plain MIDI before any
+    // upgrade, so the upgrade cannot regenerate the edits away. The notice says what happened.
+    juce::StringArray convertedIds;
+    const int convertedEdits = PlayerController::convertHandEditedRegions(*loaded, &convertedIds);
+
     // Session Players written by an older generator are regenerated once, in one undo step,
     // so an old project opens with current behaviour. Regions converted to MIDI have no
     // PLAYER node and are not touched.
     loadedFormatState = loaded->state;
     loadedPlayerUpgrades = PlayerController::upgradeAll(*loaded);
+    loadedPlayerConversionNotice = convertedEdits == 0
+        ? juce::String()
+        : (convertedEdits == 1
+               ? juce::String("Converted 1 hand edited Session Player region to MIDI. Its notes are kept.")
+               : "Converted " + juce::String(convertedEdits)
+                     + " hand edited Session Player regions to MIDI. Their notes are kept.");
 
     loadedFormatVersion = storedVersion;
     loadedFormatWarning = storedVersion > kProjectFormatVersion
@@ -2141,6 +2153,14 @@ int ProjectController::getLoadedPlayerUpgrades() const
         return 0;
 
     return loadedPlayerUpgrades;
+}
+
+juce::String ProjectController::getLoadedPlayerConversionNotice() const
+{
+    if (edit == nullptr || !(edit->state == loadedFormatState))
+        return {};
+
+    return loadedPlayerConversionNotice;
 }
 
 juce::String ProjectController::getLoadedFormatWarning() const

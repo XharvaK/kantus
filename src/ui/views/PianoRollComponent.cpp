@@ -2,6 +2,7 @@
 
 #include "tests/PerfUiSelfTests.h"
 #include "engine/AutomationController.h"
+#include "engine/PlayerController.h"
 #include "engine/ProjectController.h"
 #include "ui/NoteNames.h"
 
@@ -537,6 +538,13 @@ te::MidiClip* PianoRollComponent::getTargetClip() const noexcept
     return targetClip.get();
 }
 
+bool PianoRollComponent::isReadOnly() const
+{
+    // W0-3: the notes of a Session Player region are generated. The same rule the midi commands use.
+    const auto* clip = targetClip.get();
+    return clip != nullptr && !PlayerController::isNoteEditable(*clip);
+}
+
 void PianoRollComponent::setPopOutCallback(std::function<void()> cb)
 {
     popOutCallback = std::move(cb);
@@ -950,7 +958,7 @@ juce::Point<float> PianoRollComponent::noteCentreForTest(const te::MidiNote& not
 
 void PianoRollComponent::pasteAtPlayhead()
 {
-    if (edit == nullptr)
+    if (edit == nullptr || isReadOnly())
         return;
 
     std::vector<LocalClipboardNote> toPaste;
@@ -1008,7 +1016,7 @@ void PianoRollComponent::pasteAtPlayhead()
 void PianoRollComponent::repeatSelection()
 {
     auto* clip = targetClip.get();
-    if (edit == nullptr || clip == nullptr || !clip->hasValidSequence())
+    if (edit == nullptr || clip == nullptr || isReadOnly() || !clip->hasValidSequence())
         return;
 
     pruneSelection();
@@ -1072,7 +1080,7 @@ void PianoRollComponent::deleteSelection()
 void PianoRollComponent::deleteSelectedNotes()
 {
     auto* clip = targetClip.get();
-    if (edit == nullptr || clip == nullptr || !clip->hasValidSequence())
+    if (edit == nullptr || clip == nullptr || isReadOnly() || !clip->hasValidSequence())
         return;
 
     pruneSelection();
@@ -1100,7 +1108,7 @@ void PianoRollComponent::deleteSelectedNotes()
 void PianoRollComponent::toggleMuteSelection()
 {
     auto* clip = targetClip.get();
-    if (edit == nullptr || clip == nullptr || !clip->hasValidSequence())
+    if (edit == nullptr || clip == nullptr || isReadOnly() || !clip->hasValidSequence())
         return;
 
     pruneSelection();
@@ -1161,7 +1169,7 @@ void PianoRollComponent::zoomVertical(float factor)
 void PianoRollComponent::transposeSelectedNotes(int semitoneDelta)
 {
     auto* clip = targetClip.get();
-    if (edit == nullptr || clip == nullptr || !clip->hasValidSequence())
+    if (edit == nullptr || clip == nullptr || isReadOnly() || !clip->hasValidSequence())
         return;
 
     pruneSelection();
@@ -1193,7 +1201,7 @@ void PianoRollComponent::transposeSelectedNotes(int semitoneDelta)
 void PianoRollComponent::nudgeSelectedNotes(double beatDelta)
 {
     auto* clip = targetClip.get();
-    if (edit == nullptr || clip == nullptr || !clip->hasValidSequence())
+    if (edit == nullptr || clip == nullptr || isReadOnly() || !clip->hasValidSequence())
         return;
 
     pruneSelection();
@@ -1222,7 +1230,7 @@ void PianoRollComponent::nudgeSelectedNotes(double beatDelta)
 void PianoRollComponent::quantizeSelection()
 {
     auto* clip = targetClip.get();
-    if (edit == nullptr || clip == nullptr || !clip->hasValidSequence())
+    if (edit == nullptr || clip == nullptr || isReadOnly() || !clip->hasValidSequence())
         return;
 
     pruneSelection();
@@ -1292,7 +1300,7 @@ te::MidiNote* PianoRollComponent::hitTestNote(juce::Point<float> pos, bool& hitR
 void PianoRollComponent::createNoteAt(juce::Point<float> pos, bool startResizeDrag)
 {
     auto* clip = ensureTargetClipForEditing();
-    if (edit == nullptr || clip == nullptr || !clip->hasValidSequence())
+    if (edit == nullptr || clip == nullptr || isReadOnly() || !clip->hasValidSequence())
         return;
 
     const double snappedStart = floorSnapBeat(xToBeat(pos.x));
@@ -1770,7 +1778,18 @@ void PianoRollComponent::paint(juce::Graphics& g)
 
 void PianoRollComponent::paintOverChildren(juce::Graphics& g)
 {
-    juce::ignoreUnused(g);
+    if (!isReadOnly() || gridBounds.isEmpty())
+        return;
+
+    // W0-3: the one line that says why the grid does not respond to edits.
+    const auto& theme = laf.theme();
+    const auto font = laf.makeFont(norma::core::text::meta);
+    const auto hint = gridBounds.reduced(px(norma::core::space::s4), px(norma::core::space::s2))
+                          .removeFromTop(static_cast<int>(std::ceil(font.getHeight())));
+    g.setFont(font);
+    g.setColour(NormaLookAndFeel::colour(theme.text_tertiary));
+    g.drawFittedText("Session Player notes are read only. Convert to MIDI or copy to a new MIDI track to edit.",
+                     hint, juce::Justification::centredLeft, 1);
 }
 
 void PianoRollComponent::paintToolbar(juce::Graphics& g, juce::Rectangle<int> area)
@@ -2457,7 +2476,7 @@ void PianoRollComponent::mouseDown(const juce::MouseEvent& event)
     // 3. Velocity Lane -> live velocity edit
     if (showVelocityLane && velocityLaneBounds.toFloat().contains(pos) && !event.mods.isPopupMenu()) {
         auto* clip = targetClip.get();
-        if (edit == nullptr || clip == nullptr || !clip->hasValidSequence())
+        if (edit == nullptr || clip == nullptr || isReadOnly() || !clip->hasValidSequence())
             return;
 
         dragMode = DragMode::velocityEdit;
@@ -2499,6 +2518,9 @@ void PianoRollComponent::mouseDown(const juce::MouseEvent& event)
 
     // 3c. CC Lane: add, edit, or delete CC points
     if (showCcLane && ccLaneBounds.toFloat().contains(pos)) {
+        if (isReadOnly())
+            return;
+
         if (event.mods.isPopupMenu()) {
             deleteNearestCcPointAt(pos);
         } else {
@@ -2535,6 +2557,20 @@ void PianoRollComponent::mouseDown(const juce::MouseEvent& event)
             repaint();
         }
         showNoteContextMenu(pos, hitNote != nullptr);
+        return;
+    }
+
+    // W0-3: a Session Player region is read only. Clicks select, and nothing is dragged, drawn or duplicated.
+    if (isReadOnly()) {
+        if (hitNote != nullptr) {
+            if (!isNoteSelected(hitNote->state)) {
+                clearSelection();
+                addToSelection(hitNote->state);
+            }
+        } else {
+            clearSelection();
+        }
+        repaint();
         return;
     }
 
@@ -3538,7 +3574,7 @@ bool PianoRollComponent::stepInputNoteAt(int pitch, double rawBeat)
 {
     auto* clip = targetClip.get();
 
-    if (! stepInputEnabled || edit == nullptr || clip == nullptr || ! clip->hasValidSequence())
+    if (! stepInputEnabled || edit == nullptr || clip == nullptr || isReadOnly() || ! clip->hasValidSequence())
         return false;
 
     const double gridBeats = getGridBeats();
@@ -3608,7 +3644,7 @@ void PianoRollComponent::showCcTypeMenu(juce::Point<int> screenPos)
 void PianoRollComponent::handleCcLaneClickOrDrag(juce::Point<float> pos)
 {
     auto* clip = targetClip.get();
-    if (edit == nullptr || clip == nullptr || !clip->hasValidSequence() || ccLaneBounds.isEmpty())
+    if (edit == nullptr || clip == nullptr || isReadOnly() || !clip->hasValidSequence() || ccLaneBounds.isEmpty())
         return;
 
     const double beat = std::max(0.0, xToBeat(pos.x));
@@ -3653,7 +3689,7 @@ void PianoRollComponent::handleCcLaneClickOrDrag(juce::Point<float> pos)
 void PianoRollComponent::deleteNearestCcPointAt(juce::Point<float> pos)
 {
     auto* clip = targetClip.get();
-    if (edit == nullptr || clip == nullptr || !clip->hasValidSequence() || ccLaneBounds.isEmpty())
+    if (edit == nullptr || clip == nullptr || isReadOnly() || !clip->hasValidSequence() || ccLaneBounds.isEmpty())
         return;
 
     auto& seq = clip->getSequence();

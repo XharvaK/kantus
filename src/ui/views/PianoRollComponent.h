@@ -33,6 +33,10 @@ public:
     void setTargetClip(te::MidiClip* clip);
     te::MidiClip* getTargetClip() const noexcept;
 
+    /** True when the target clip is a Session Player region. Its notes are generated, so the note
+        gestures and edit commands do nothing and the grid says why (W0-3). Selecting still works. */
+    bool isReadOnly() const;
+
     /** Embeds [Mixer | Piano Roll] in the left side of the single 32px toolbar when docked. */
     void setDockedTabBar(bool docked, std::function<void()> onSwitchToMixer);
 

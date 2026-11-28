@@ -2241,6 +2241,7 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
             pianoRoll.quantizeSelection();
             check("Players_PianoRollEditsIgnoredOnPlayerRegion",
                   selected && playerClip != nullptr && midiTextOf(*playerClip) == playerBefore);
+            check("Players_PianoRollIsReadOnlyForPlayerRegion", pianoRoll.isReadOnly());
             pianoRoll.setTargetClip(nullptr);
         }
     }
@@ -2309,7 +2310,12 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
             tempoKeepsNotes = midiTextOf(*loadedRegion) == editedText;
         }
 
+        // The load says what it did, in one line, through the same channel as the upgrade notice.
+        const auto notice = projectController.getLoadedPlayerConversionNotice();
+
         bundle.deleteRecursively();
+        check("Players_HandEditedRegionLoadNoticeNamesTheConversion",
+              notice.startsWith("Converted 1 hand edited Session Player region to MIDI") && ! notice.contains("\n"));
         check("Players_HandEditedRegionLoadsAsMidiWithNotesKept", converted);
         check("Players_UneditedRegionStaysPlayerOnLoad", untouchedStaysLive);
         check("Players_TempoEditLeavesConvertedRegionNotes", tempoKeepsNotes);

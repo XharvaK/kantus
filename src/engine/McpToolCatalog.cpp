@@ -97,7 +97,7 @@ const std::vector<ToolDefinition>& toolDefinitions()
                                 { "player.insert", "player.insertDrummer", "player.insertBass",
                                   "player.insertKeys", "player.insertSynth", "player.insertPerMarker", "player.setParam",
                                   "player.setParams", "player.setFollow", "player.setRegionChords",
-                                  "player.regenerate", "player.convertToMidi", "player.inspectRegion",
+                                  "player.regenerate", "player.convertToMidi", "player.copyToNewMidiTrack", "player.inspectRegion",
                                   "player.listStyles", "player.jam", "player.upgradeAll",
                                   "player.newTake", "player.takes.list", "player.takes.pin",
                                   "player.setPattern",

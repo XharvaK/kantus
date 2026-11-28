@@ -1654,6 +1654,47 @@ std::vector<te::MidiClip*> playerRegions(te::Edit& edit)
     return result;
 }
 
+/** W0-3: a hash of the clip's own notes and controllers. lastEventsHash cannot serve here, because it
+    hashes the player events, which carry fields a MIDI note cannot hold. Beats are rounded to a
+    millionth so a save and load round trip compares equal. */
+juce::String clipContentHashOf(const te::MidiClip& clip)
+{
+    const auto micro = [](double beats) {
+        return juce::String(static_cast<juce::int64>(std::llround(beats * 1.0e6)));
+    };
+
+    juce::String text;
+
+    for (const auto* note : clip.getSequence().getNotes())
+        if (note != nullptr)
+            text << "n" << juce::String(note->getNoteNumber()) << "|" << micro(note->getStartBeat().inBeats())
+                 << "|" << micro(note->getLengthBeats().inBeats()) << "|" << juce::String(note->getVelocity())
+                 << (note->isMute() ? "m" : "-") << "\n";
+
+    for (const auto* event : clip.getSequence().getControllerEvents())
+        if (event != nullptr)
+            text << "c" << juce::String(event->getType()) << "|" << micro(event->getBeatPosition().inBeats())
+                 << "|" << juce::String(event->getControllerValue()) << "\n";
+
+    // The same 64-bit FNV-1a the player events hash uses, written as 16 hex digits.
+    static constexpr char digits[] = "0123456789abcdef";
+    const auto* bytes = reinterpret_cast<const unsigned char*>(text.toRawUTF8());
+    const auto numBytes = text.getNumBytesAsUTF8();
+    std::uint64_t h = 14695981039346656037ULL;
+
+    for (std::size_t i = 0; i < numBytes; ++i) {
+        h ^= static_cast<std::uint64_t>(bytes[i]);
+        h *= 1099511628211ULL;
+    }
+
+    juce::String hex;
+
+    for (int shift = 60; shift >= 0; shift -= 4)
+        hex += juce::String::charToString(static_cast<juce::juce_wchar>(digits[(h >> shift) & 0xfu]));
+
+    return hex;
+}
+
 void sortBandOrder(std::vector<te::MidiClip*>& clips)
 {
     std::stable_sort(clips.begin(), clips.end(), [](te::MidiClip* a, te::MidiClip* b) {
@@ -2306,6 +2347,7 @@ bool PlayerController::regenerate(te::MidiClip& clip, const juce::String& label,
     node.setProperty("lastSource", generated.source, um);
     node.setProperty("lastWriteMode", stats.batched ? "batched" : "incremental", um);
     node.setProperty("lastEventsHash", playerEventsHash(generated.events), um);
+    node.setProperty("lastClipHash", clipContentHashOf(clip), um);
     if (generated.choice.isObject())
         node.setProperty("lastGrooveChoice", juce::JSON::toString(generated.choice, true), um);
     else if (node.hasProperty("lastGrooveChoice"))
@@ -2781,6 +2823,52 @@ juce::var PlayerController::getRegionChords(const te::MidiClip& clip)
         result.add(entry);
     }
     return result;
+}
+
+bool PlayerController::isNoteEditable(const te::MidiClip& clip)
+{
+    return !isPlayerRegion(clip);
+}
+
+juce::String PlayerController::handEditRefusal()
+{
+    return "Session Player notes are generated and cannot be edited by hand. "
+           "Use player.convertToMidi to keep the notes as an editable MIDI region, "
+           "or player.copyToNewMidiTrack to copy them to a new MIDI track and keep the region live.";
+}
+
+juce::String PlayerController::clipContentHash(const te::MidiClip& clip)
+{
+    return clipContentHashOf(clip);
+}
+
+int PlayerController::convertHandEditedRegions(te::Edit& edit, juce::StringArray* convertedIds)
+{
+    std::vector<te::MidiClip*> edited;
+
+    for (auto* clip : playerRegions(edit)) {
+        const auto stored = findPlayerNode(*clip).getProperty("lastClipHash").toString();
+
+        // No stored hash means the region was written before W0-3, so there is nothing to compare.
+        if (stored.isNotEmpty() && stored != clipContentHashOf(*clip))
+            edited.push_back(clip);
+    }
+
+    if (edited.empty())
+        return 0;
+
+    undo::beginTransaction(edit, "Convert Edited Session Players to MIDI");
+    auto* um = &edit.getUndoManager();
+
+    for (auto* clip : edited) {
+        clip->state.removeChild(findPlayerNode(*clip), um);
+
+        if (convertedIds != nullptr)
+            convertedIds->add(clip->itemID.toString());
+    }
+
+    undo::sealOpenTransaction(edit);
+    return static_cast<int>(edited.size());
 }
 
 bool PlayerController::convertToMidi(te::MidiClip& clip, const juce::String& label)
@@ -3417,6 +3505,7 @@ juce::var PlayerController::describeCommands()
     add("kantus.player.regenerate", "Regenerate with a new seed", "clipId, seed");
     add("kantus.player.setParameter", "Change one Session Player key", "clipId, name, value");
     add("kantus.player.convertToMidi", "Remove the PLAYER block and keep the notes", "clipId");
+    add("kantus.player.copyToNewMidiTrack", "Copy the notes to a new MIDI track and keep the region live", "clipId");
     add("kantus.player.insertPerMarker", "Create one region per arrangement marker", "type, style");
     add("kantus.player.upgradeAll", "Upgrade out of date Session Player regions", "dryRun");
 

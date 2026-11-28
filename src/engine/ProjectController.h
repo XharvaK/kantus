@@ -98,7 +98,10 @@ public:
     /** Folder stack fader: the submix volume plugin, or the VCA of a plain folder. */
     void setStackVolumeNormalized(te::FolderTrack& stack, float normalized);
     float getStackVolumeNormalized(const te::FolderTrack& stack) const;
-    te::AudioTrack* duplicateTrack(te::AudioTrack& track);
+    /** Copies the track's instrument and effects onto a new track right below it. copyClips false
+        leaves the clips off, for a caller that writes its own. One undo step labelled `label`. */
+    te::AudioTrack* duplicateTrack(te::AudioTrack& track, bool copyClips = true,
+                                   const juce::String& label = "Duplicate Track");
     bool deleteTrack(te::Track& track);
     void renameTrack(te::Track& track, const juce::String& newName);
 
@@ -203,6 +206,9 @@ public:
     juce::String getLoadedFormatWarning() const;
     /** Session Player regions that were upgraded when the project was opened, 0 when none. */
     int getLoadedPlayerUpgrades() const;
+    /** W0-3: one line saying which hand edited Session Player regions were converted to MIDI when the
+        project was opened, empty when none were. */
+    juce::String getLoadedPlayerConversionNotice() const;
     /** Applies the data steps from fromVersion up to kProjectFormatVersion. Called once after load. */
     static void migrateProject(te::Edit& editToMigrate, int fromVersion);
     /** Installs runtime-only bypass hooks so every save, render and export writes a
@@ -474,6 +480,7 @@ private:
     int loadedFormatVersion = kProjectFormatVersion;
     juce::String loadedFormatWarning;
     int loadedPlayerUpgrades = 0;
+    juce::String loadedPlayerConversionNotice;
 
     std::function<void()> suspendRuntimeBypass;
     std::function<void()> resumeRuntimeBypass;

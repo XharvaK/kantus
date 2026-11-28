@@ -576,6 +576,8 @@ std::vector<CommandSpec> makeCoreCommandCatalog()
                     "Generate a new performance with the same settings."));
     add(makeCommand("kantus.player.convertToMidi", "Convert Session Player to MIDI", "Track",
                     "Delete the player block and keep every note."));
+    add(makeCommand("kantus.player.copyToNewMidiTrack", "Copy Session Player to New MIDI Track", "Track",
+                    "Copy the region's notes to a new MIDI track with the same instrument. The region stays live."));
     add(makeCommand("kantus.player.edit", "Edit Session Player...", "Track",
                     "Open the Session Player controls for the player region on the selected track."));
     add(makeCommand("kantus.player.editDrummer", "Edit Drummer Region...", "Track",

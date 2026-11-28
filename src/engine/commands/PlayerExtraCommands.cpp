@@ -1,6 +1,7 @@
 #include "engine/commands/CommandModules.h"
 
 #include "engine/PlayerController.h"
+#include "engine/ProjectController.h"
 #include "engine/SessionPlayerPatch.h"
 #include "engine/commands/CommandSchemaHelpers.h"
 
@@ -310,6 +311,49 @@ CommandResult handlePlayerConvertToMidi(CommandService& service, const juce::var
     return writeResult("player.convertToMidi", readback);
 }
 
+// W0-3: copies the region's baked notes and controllers to a plain MIDI clip on a new track directly
+// below the region's track. The new track keeps the instrument and effects of the source. The region
+// stays live. One undo step.
+CommandResult handlePlayerCopyToNewMidiTrack(CommandService& service, const juce::var& args)
+{
+    auto& session = service.getSession();
+    auto& edit = session.getEdit();
+    auto* clip = findPlayerClip(edit, commands::argValue(args, "clipId").toString());
+
+    if (clip == nullptr || ! PlayerController::isPlayerRegion(*clip))
+        return commands::rejectedResult("rejected.not_found", "No Session Player region with that id.");
+
+    auto* sourceTrack = dynamic_cast<te::AudioTrack*>(clip->getTrack());
+
+    if (sourceTrack == nullptr)
+        return commands::rejectedResult("rejected.no_op", "The region is not on a track that can take a copy.");
+
+    const auto label = labelFor(args, "Copy "
+                                      + SessionPlayerPatch::displayName(PlayerController::playerType(*clip))
+                                      + " to New MIDI Track");
+    auto* copyTrack = session.getProjectController().duplicateTrack(*sourceTrack, false, label);
+
+    if (copyTrack == nullptr)
+        return commands::rejectedResult("rejected.no_op", "Could not create the new MIDI track.");
+
+    // Same undo step as the track: the clip is written inside the transaction duplicateTrack opened.
+    auto created = copyTrack->insertMIDIClip(clip->getName(), clip->getPosition().time, nullptr);
+    auto* copyClip = created.get();
+
+    if (copyClip == nullptr)
+        return commands::rejectedResult("rejected.no_op", "Could not create the MIDI clip.");
+
+    copyClip->getSequence().copyFrom(clip->getSequence(), &edit.getUndoManager());
+    session.notifySessionMutated();
+
+    auto readback = commands::makeObject();
+    commands::setProp(readback, "trackId", copyTrack->itemID.toString());
+    commands::setProp(readback, "clipId", copyClip->itemID.toString());
+    commands::setProp(readback, "sourceClipId", clip->itemID.toString());
+    commands::setProp(readback, "noteCount", copyClip->getSequence().getNumNotes());
+    return writeResult("player.copyToNewMidiTrack", readback);
+}
+
 CommandResult handlePlayerExplain(CommandService& service, const juce::var& args)
 {
     auto& edit = service.getSession().getEdit();
@@ -410,6 +454,14 @@ void appendPlayerExtraSpecs(std::vector<CommandSpec>& list)
                         {
                             return handlePlayerConvertToMidi(service, args);
                         } });
+
+    list.push_back({ "player.copyToNewMidiTrack", "Copy Session Player to New MIDI Track", "reversible", "document",
+                     objectSchema({ { "clipId", stringSchema(1) }, { "actor", stringSchema() } },
+                                  { "clipId" }),
+                     [](CommandService& service, const juce::var& args)
+                     {
+                         return handlePlayerCopyToNewMidiTrack(service, args);
+                     } });
 
     list.push_back({ "player.newTake", "New Session Player Take", "reversible", "document",
                      objectSchema({ { "clipId", stringSchema(1) }, { "actor", stringSchema() } },

@@ -399,6 +399,16 @@ te::Track* findTrackById(te::Edit& edit, const juce::String& id)
     return TrackStacks::findAnyTrackById(edit, id);
 }
 
+/** W0-3: the one guard every note-mutating midi.* command runs before it touches a clip. The notes of
+    a Session Player region are generated, so a hand edit is refused and the message names the two ways out. */
+std::optional<CommandResult> refuseNoteEditOnPlayerRegion(const te::MidiClip& clip)
+{
+    if (PlayerController::isNoteEditable(clip))
+        return std::nullopt;
+
+    return rejectedResult("rejected.player_region", PlayerController::handEditRefusal());
+}
+
 te::MidiClip* findMidiClipById(te::Edit& edit,
                                const juce::String& id,
                                juce::String* trackId = nullptr)
@@ -1305,6 +1315,9 @@ CommandResult handleMidiAddNotes(CommandService& service, const juce::var& args)
 
     if (clip == nullptr)
         return rejectedResult("rejected.not_found", "No MIDI clip with id " + clipId);
+
+    if (auto refused = refuseNoteEditOnPlayerRegion(*clip))
+        return *refused;
 
     const auto notesVar = argValue(args, "notes");
     auto* notes = notesVar.getArray();
@@ -4170,6 +4183,9 @@ CommandResult handleMidiRemoveNotes(CommandService& service, const juce::var& ar
     if (clip == nullptr)
         return rejectedResult("rejected.not_found", "No MIDI clip with that id.");
 
+    if (auto refused = refuseNoteEditOnPlayerRegion(*clip))
+        return *refused;
+
     auto& sequence = clip->getSequence();
     std::vector<int> pitches;
 
@@ -4234,6 +4250,9 @@ CommandResult handleMidiTranspose(CommandService& service, const juce::var& args
     if (clip == nullptr)
         return rejectedResult("rejected.not_found", "No MIDI clip with that id.");
 
+    if (auto refused = refuseNoteEditOnPlayerRegion(*clip))
+        return *refused;
+
     const int semitones = static_cast<int>(argValue(args, "semitones"));
     auto& undoManager = edit.getUndoManager();
     undo::beginTransaction(edit, "Transpose MIDI Notes");
@@ -4283,6 +4302,9 @@ CommandResult handleMidiQuantize(CommandService& service, const juce::var& args)
 
     if (clip == nullptr)
         return rejectedResult("rejected.not_found", "No MIDI clip with that id.");
+
+    if (auto refused = refuseNoteEditOnPlayerRegion(*clip))
+        return *refused;
 
     const double gridBeats = static_cast<double>(argValue(args, "gridBeats"));
 

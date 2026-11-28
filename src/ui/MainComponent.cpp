@@ -2347,6 +2347,18 @@ void MainComponent::setupCommands()
             PlayerController::convertToMidi(*midi);
         refreshAfterCommand();
     }, selectedTrackHasPlayerRegion);
+    bind("kantus.player.copyToNewMidiTrack", [this, resolveTargetPlayerClip] {
+        if (auto* midi = resolveTargetPlayerClip(getSelectedTrack())) {
+            // The engine command makes the track and the clip in one undo step.
+            CommandService service(session);
+            auto args = juce::DynamicObject::Ptr(new juce::DynamicObject());
+            args->setProperty("clipId", midi->itemID.toString());
+            const auto result = service.execute("player.copyToNewMidiTrack", juce::var(args.get()));
+            if (result.status == "rejected")
+                showNotice("Could not copy the Session Player to a new MIDI track.");
+        }
+        refreshAfterCommand();
+    }, selectedTrackHasPlayerRegion);
     bind("kantus.track.delete",
          [this] {
              if (auto* track = getSelectedTrack()) {
@@ -6071,6 +6083,10 @@ void MainComponent::openProjectFile(const juce::File& target)
         if (upgradedPlayers > 0)
             showNotice("Session Players updated (" + juce::String(upgradedPlayers) + " regions)");
 
+        const auto conversionNotice = session.getProjectController().getLoadedPlayerConversionNotice();
+        if (conversionNotice.isNotEmpty())
+            showNotice(conversionNotice);
+
         const auto recovery = SessionSafety::findRecovery(target);
         if (recovery.isValid())
             promptForRecovery(recovery, nullptr);
@@ -6142,6 +6158,10 @@ void MainComponent::promptForRecovery(const SessionSafety::RecoveryInfo& info, s
                 const auto upgradedPlayers = safeThis->session.getProjectController().getLoadedPlayerUpgrades();
                 if (upgradedPlayers > 0)
                     safeThis->showNotice("Session Players updated (" + juce::String(upgradedPlayers) + " regions)");
+
+                const auto conversionNotice = safeThis->session.getProjectController().getLoadedPlayerConversionNotice();
+                if (conversionNotice.isNotEmpty())
+                    safeThis->showNotice(conversionNotice);
             } else {
                 safeThis->showNotice("Could not open " + projectName + ". The current project is still open.");
             }
