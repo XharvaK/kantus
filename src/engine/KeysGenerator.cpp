@@ -3499,6 +3499,11 @@ std::vector<PlayerEvent> KeysGenerator::generate (const KeysRequest& requestIn, 
     if (context.regionLengthBeats <= 1.0e-6 || context.chords.empty())
         return {};
 
+    // W0-7: an N.C. span gets the chord tones of its neighbour so the voicing logic runs on a
+    // real chord. No note is kept inside it (see BandContext::dropRestNotes). This runs before
+    // the tonic fallback below so a region that starts on N.C. still gets real chord tones.
+    context.fillNoChordSpans();
+
     if (! request.followChords && ! context.chords.empty())
     {
         auto tonic = context.chords.front();
@@ -3513,10 +3518,6 @@ std::vector<PlayerEvent> KeysGenerator::generate (const KeysRequest& requestIn, 
     // really comes next. No note is placed in it: the bar loop stops at the region end.
     if (request.followChords && context.hasNextChord)
         context.chords.push_back (context.nextChord);
-
-    // W0-7: an N.C. span gets the chord tones of its neighbour so the voicing logic runs on a
-    // real chord. No note is kept inside it (see BandContext::dropRestNotes).
-    context.fillNoChordSpans();
 
     Engine engine (request, context);
     engine.computeVoicings();

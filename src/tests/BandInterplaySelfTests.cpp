@@ -384,6 +384,19 @@ void runBandInterplaySelfTests(const CheckFn& check)
               bassPlayed > 0 && keysPlayed > 0
                   && noteStartsIn(bassEvents, 0.0, 4.0) > 0 && noteStartsIn(bassEvents, 12.0, 16.0) > 0
                   && noteStartsIn(keysEvents, 0.0, 4.0) > 0 && noteStartsIn(keysEvents, 12.0, 16.0) > 0);
+
+        // Keys that ignore the chords hold one chord for the region. When the region starts on
+        // N.C. that chord must still get real chord tones and play.
+        BandContext leadingRest = keysContext;
+        for (auto& span : leadingRest.chords)
+            if (std::abs(span.startBeat) < 1.0e-6)
+                span = ChordSpan { span.startBeat, span.endBeat, "N.C.", 0, -1, {}, false, true };
+        KeysRequest unfollowed = keysRequest;
+        unfollowed.followChords = false;
+        const auto heldEvents = KeysGenerator::generate(unfollowed, leadingRest);
+        check("W0-7 Keys not following chords still play when the region starts on N.C. (notes "
+                  + juce::String(noteStartsIn(heldEvents, 0.0, 16.0)) + ")",
+              noteStartsIn(heldEvents, 0.0, 16.0) > 0);
     }
 }
 
