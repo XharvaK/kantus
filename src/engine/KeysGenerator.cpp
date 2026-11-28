@@ -2377,6 +2377,47 @@ void applyFollowWeights (std::string& cell, const BandContext& context, double b
     }
 }
 
+/** W1-5: a bar that had a hit before the half-bar anchors and the snare pass, and has none after
+    them, keeps one of its own hits: the one on the weakest followed snare (earliest on a tie), with
+    the sustain tail it owned. Without it a Rhodes bar owned by the drums could go silent. */
+void keepOneHitIfCleared (std::string& cell, const std::string& before, const BandContext& context,
+                          double barStartBeat)
+{
+    if (cell.size() != before.size())
+        return;
+
+    const auto hasHit = [] (const std::string& text)
+    {
+        return std::any_of (text.begin(), text.end(), [] (char c) { return isCellHitChar (c); });
+    };
+
+    if (hasHit (cell) || ! hasHit (before))
+        return;
+
+    int best = -1;
+    float bestWeight = 0.0f;
+
+    for (int s = 0; s < static_cast<int> (before.size()); ++s)
+    {
+        if (! isCellHitChar (before[static_cast<std::size_t> (s)]))
+            continue;
+
+        const float weight = context.snareAt (barStartBeat + s * 0.25);
+
+        if (best < 0 || weight < bestWeight)
+        {
+            best = s;
+            bestWeight = weight;
+        }
+    }
+
+    cell[static_cast<std::size_t> (best)] = before[static_cast<std::size_t> (best)];
+
+    for (int k = best + 1; k < static_cast<int> (before.size())
+                           && before[static_cast<std::size_t> (k)] == '-'; ++k)
+        cell[static_cast<std::size_t> (k)] = '-';
+}
+
 /** 2H-A02: holds each left hand hit up to the next hit or chord change, so the left hand
     plays a sustained chord instead of a single 16th. Only '.' steps become '-', so a hit
     that already owns a written sustain keeps it. */
@@ -3129,6 +3170,8 @@ void Engine::generateBar (int bar)
     std::string rhBar = fitCellToBar (rhCell.c_str(), stepsPerBar);
     std::string lhBar = fitCellToBar (lhCell.c_str(), stepsPerBar);
 
+    const std::string rhBeforeRules = rhBar;
+
     // C3-01 I5: when the drums or the bass own the bar, the keys leave room.
     if (barOwnedByAnotherPlayer (bar))
         simplifyToHalfBarAnchors (rhBar, lhBar);
@@ -3136,6 +3179,10 @@ void Engine::generateBar (int bar)
     // C2-07 R20 K6: comping listens to the drums.
     if (request.rightHand)
         applyFollowWeights (rhBar, context, bs, request.style);
+
+    // W1-5: the anchors and the snare pass may clear every Rhodes hit of a bar; keep one.
+    if (request.rightHand && request.style == "rhodesGroove")
+        keepOneHitIfCleared (rhBar, rhBeforeRules, context, bs);
 
     // C2-07 R20 K6: the left hand styles. The bass-aware left hand above keeps its room.
     if (request.leftHand && request.leftVoicing == "auto" && ! context.bandHasBass
