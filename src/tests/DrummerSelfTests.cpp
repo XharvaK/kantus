@@ -14,6 +14,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <iterator>
+#include <map>
 #include <memory>
 #include <vector>
 
@@ -544,6 +546,656 @@ void checkHardening (const CheckFn& check)
                worst <= 18.0 + 1.0e-9);
     }
 }
+
+
+
+// W0-1: pins what SP-1 and SP-3 (commits e68d0d3 and 0a910e7) claimed for the rules drummer, and
+// the SP-2 swirly drum map. Only the check name reaches the log, so each name carries the numbers.
+namespace {
+
+double inBarBeat (double beat, double barLength)
+{
+    return beat - std::floor (beat / barLength + 1.0e-9) * barLength;
+}
+
+bool nearBeat (double a, double b, double tolerance = 0.02)
+{
+    return std::abs (a - b) <= tolerance;
+}
+
+std::vector<DrumNote> hitsOfPitch (const std::vector<DrumNote>& notes, int pitch)
+{
+    std::vector<DrumNote> result;
+
+    for (const auto& note : notes)
+        if (note.pitch == pitch)
+            result.push_back (note);
+
+    return result;
+}
+
+/** Distinct in-bar positions (in hundredths of a quarter beat) of the notes that pass the filter. */
+template <typename Filter>
+std::vector<double> distinctInBarPositions (const std::vector<DrumNote>& notes, double barLength, Filter keep)
+{
+    std::vector<double> positions;
+
+    for (const auto& note : notes)
+    {
+        if (! keep (note))
+            continue;
+
+        const double position = std::round (inBarBeat (note.startBeats, barLength) * 100.0) / 100.0;
+
+        if (std::none_of (positions.begin(), positions.end(), [position] (double p) { return nearBeat (p, position, 1.0e-6); }))
+            positions.push_back (position);
+    }
+
+    std::sort (positions.begin(), positions.end());
+    return positions;
+}
+
+juce::String positionsText (const std::vector<double>& positions)
+{
+    juce::StringArray parts;
+
+    for (double p : positions)
+        parts.add (juce::String (p, 2));
+
+    return "{" + parts.joinIntoString (", ") + "}";
+}
+
+/** A native meter request: the legacy beatsPerBar is only read by the rules path, the meter comes from the context. */
+DrummerRequest meterRequest (int bars, int numerator, double kickComplexity, std::uint32_t seed)
+{
+    DrummerRequest request;
+    request.style = "rock";
+    request.bars = bars;
+    request.beatsPerBar = numerator;
+    request.bpm = 120.0;
+    request.complexity = 0.5;
+    request.intensity = 0.55;
+    request.ghostAmount = 0.5;
+    request.dynamics = 0.7;
+    request.feel = 0.0;
+    request.humanize = 0.0;
+    request.swing = 0.0;
+    request.fills = 0.0;
+    request.followStrength = 0.0;
+    request.kickComplexity = kickComplexity;
+    request.seed = seed;
+    return request;
+}
+
+BandContext meterContext (int numerator, int denominator, int bars)
+{
+    BandContext context;
+    context.pocket.bpm = 120.0;
+    context.pocket.beatsPerBar = numerator;
+    context.pocket.beatUnit = 4.0 / static_cast<double> (denominator);
+    context.pocket.humanize = 0.0;
+    context.pocket.swing = 0.0;
+    context.pocket.feel = 0.0;
+    context.pocket.bandSeed = 4242;
+    context.regionStartBar = 0;
+    context.regionLengthBeats = static_cast<double> (bars) * context.beatsPerBar();
+    return context;
+}
+
+// SP-3 #1: followStrength blends style kicks toward followed onsets. Followed kicks sit off the
+// backbeat (0.5, 2.5, 3.5), so the backbeat filter in the engine does not drop them.
+void checkSp3FollowBlending (const CheckFn& check)
+{
+    const double barLength = 4.0;
+    const int bars = 8;
+    const double followed[] = { 0.5, 2.5, 3.5 };
+    const std::uint32_t seeds[] = { 11u, 23u, 37u, 51u };
+
+    BandContext context;
+    context.regionLengthBeats = bars * barLength;
+    context.regionStartBar = 0;
+    context.pocket.bpm = 120.0;
+    context.pocket.beatsPerBar = 4;
+    context.pocket.beatUnit = 1.0;
+    context.pocket.humanize = 0.0;
+    context.pocket.bandSeed = 7;
+
+    for (int bar = 0; bar < bars; ++bar)
+        for (double p : followed)
+        {
+            RhythmOnset onset;
+            onset.beat = bar * barLength + p;
+            onset.gridBeat = onset.beat;
+            onset.velocity = 110;
+            onset.kick = 1.0f;
+            context.followRhythm.push_back (onset);
+        }
+
+    context.normalise();
+
+    struct Rates
+    {
+        double share = 0.0;     // off-downbeat kicks that land on a followed onset
+        double coverage = 0.0;  // followed onsets that get a kick
+        int kicks = 0;
+    };
+
+    auto ratesAt = [&] (double strength)
+    {
+        Rates rates;
+        int onFollowed = 0;
+        int offDownbeat = 0;
+        int covered = 0;
+
+        for (auto seed : seeds)
+        {
+            auto request = baseRequest();
+            request.style = "rock";
+            request.bars = bars;
+            request.fills = 0.0;
+            request.humanize = 0.0;
+            request.complexity = 0.6;
+            request.followStrength = strength;
+            request.seed = seed;
+
+            const auto kicks = hitsOfPitch (DrummerGenerator::generate (request, context), 36);
+
+            for (int bar = 0; bar < bars; ++bar)
+                for (double p : followed)
+                {
+                    const double target = bar * barLength + p;
+                    for (const auto& kick : kicks)
+                        if (nearBeat (kick.startBeats, target))
+                        {
+                            ++covered;
+                            break;
+                        }
+                }
+
+            for (const auto& kick : kicks)
+            {
+                const double inBar = inBarBeat (kick.startBeats, barLength);
+
+                if (inBar < 0.02 || inBar > barLength - 0.02)
+                    continue;
+
+                ++offDownbeat;
+
+                for (double p : followed)
+                    if (nearBeat (inBar, p))
+                    {
+                        ++onFollowed;
+                        break;
+                    }
+            }
+
+            rates.kicks += static_cast<int> (kicks.size());
+        }
+
+        rates.share = offDownbeat > 0 ? static_cast<double> (onFollowed) / offDownbeat : 0.0;
+        rates.coverage = static_cast<double> (covered) / (static_cast<double> (std::size (seeds)) * bars * 3);
+        return rates;
+    };
+
+    const auto none = ratesAt (0.0);
+    const auto half = ratesAt (0.5);
+    const auto full = ratesAt (1.0);
+
+    check ("SP3_1 follow blend share of off-downbeat kicks on followed onsets rises 0.0 to 0.5 to 1.0 ("
+               + juce::String (none.share, 2) + ", " + juce::String (half.share, 2) + ", "
+               + juce::String (full.share, 2) + ")",
+           none.share < half.share && half.share < full.share && full.share >= 0.9);
+
+    check ("SP3_1 follow at 1.0 gives every followed onset a kick (coverage "
+               + juce::String (full.coverage, 3) + " of 24 per seed set)",
+           full.coverage >= 0.999);
+}
+
+// SP-3 #2: odd meters (5/4, 7/8, 9/8) add kicks on followed kick onsets when followStrength > 0.
+void checkSp3OddMeterFollow (const CheckFn& check)
+{
+    struct Meter
+    {
+        int numerator;
+        int denominator;
+        const char* label;
+    };
+
+    for (const auto& meter : { Meter { 5, 4, "5/4" }, Meter { 7, 8, "7/8" }, Meter { 9, 8, "9/8" } })
+    {
+        const int bars = 4;
+        const double barLength = meter.numerator * (4.0 / meter.denominator);
+        auto context = meterContext (meter.numerator, meter.denominator, bars);
+        std::vector<double> followed;
+
+        for (double p = 0.5; p < barLength - 0.4; p += 1.0)
+            followed.push_back (p);
+
+        for (int bar = 0; bar < bars; ++bar)
+            for (double p : followed)
+            {
+                RhythmOnset onset;
+                onset.beat = bar * barLength + p;
+                onset.gridBeat = onset.beat;
+                onset.velocity = 110;
+                onset.kick = 1.0f;
+                context.followRhythm.push_back (onset);
+            }
+
+        context.normalise();
+
+        int missedOnSnare = 0;
+        int missedTotal = 0;
+
+        auto coverageAt = [&] (double strength)
+        {
+            int covered = 0;
+            const std::uint32_t seeds[] = { 11u, 23u, 37u };
+
+            for (auto seed : seeds)
+            {
+                auto request = meterRequest (bars, meter.numerator, -1.0, seed);
+                request.followStrength = strength;
+                const auto notes = DrummerGenerator::generate (request, context);
+                const auto kicks = hitsOfPitch (notes, 36);
+                const auto snares = hitsOfPitch (notes, 38);
+
+                for (int bar = 0; bar < bars; ++bar)
+                    for (double p : followed)
+                    {
+                        const double target = bar * barLength + p;
+                        bool hit = false;
+
+                        for (const auto& kick : kicks)
+                            if (nearBeat (kick.startBeats, target))
+                                hit = true;
+
+                        if (hit)
+                        {
+                            ++covered;
+                            continue;
+                        }
+
+                        if (strength > 0.5)
+                        {
+                            ++missedTotal;
+
+                            for (const auto& snare : snares)
+                                if (nearBeat (snare.startBeats, target))
+                                {
+                                    ++missedOnSnare;
+                                    break;
+                                }
+                        }
+                    }
+            }
+
+            return static_cast<double> (covered) / (3.0 * bars * static_cast<double> (followed.size()));
+        };
+
+        const double off = coverageAt (0.0);
+        const double on = coverageAt (1.0);
+        check (juce::String ("SP3_2 ") + meter.label + " follow adds kicks on followed onsets (coverage "
+                   + juce::String (off, 2) + " at 0.0, " + juce::String (on, 2) + " at 1.0; missed "
+                   + juce::String (missedTotal) + ", of which on a snare " + juce::String (missedOnSnare) + ")",
+               on >= 0.8 && on > off + 0.5);
+    }
+}
+
+// SP-3 #3: Hat Openness above 0.55 adds offbeat open hats, even for jazz (openHatChance 0),
+// below 0.05 there are no open hats at all, and the 0.5 default is the shipped value.
+void checkSp3HatOpenness (const CheckFn& check)
+{
+    auto openHatsOf = [] (const juce::String& style, double openness, std::uint32_t seed, int& offbeat)
+    {
+        auto request = baseRequest();
+        request.style = style;
+        request.bars = 8;
+        request.fills = 0.0;
+        request.humanize = 0.0;
+        request.hatOpenness = openness;
+        request.seed = seed;
+        int count = 0;
+        offbeat = 0;
+
+        for (const auto& note : hitsOfPitch (DrummerGenerator::generate (request), 46))
+        {
+            ++count;
+            if (std::abs (inBarBeat (note.startBeats, 4.0) - std::floor (inBarBeat (note.startBeats, 4.0)) - 0.5) < 0.01)
+                ++offbeat;
+        }
+
+        return count;
+    };
+
+    int rockOffbeatHigh = 0;
+    int rockNone = 0;
+    int rockDefault = 0;
+    int rockHigh = 0;
+    int jazzNone = 0;
+    int jazzHigh = 0;
+    int jazzDefault = 0;
+    const std::uint32_t seeds[] = { 5u, 9u, 13u };
+
+    for (auto seed : seeds)
+    {
+        int offbeat = 0;
+        int ignored = 0;
+        rockNone += openHatsOf ("rock", 0.0, seed, ignored);
+        rockDefault += openHatsOf ("rock", 0.5, seed, ignored);
+        rockHigh += openHatsOf ("rock", 0.9, seed, offbeat);
+        rockOffbeatHigh += offbeat;
+        jazzNone += openHatsOf ("jazz", 0.0, seed, ignored);
+        jazzDefault += openHatsOf ("jazz", 0.5, seed, ignored);
+        jazzHigh += openHatsOf ("jazz", 0.9, seed, ignored);
+    }
+
+    check ("SP3_3 hatOpenness 0.0 gives no open hats (rock " + juce::String (rockNone) + ", jazz "
+               + juce::String (jazzNone) + ")",
+           rockNone == 0 && jazzNone == 0);
+
+    check ("SP3_3 hatOpenness 0.9 adds open hats above 0.5 (rock " + juce::String (rockDefault) + " to "
+               + juce::String (rockHigh) + ")",
+           rockHigh > rockDefault);
+
+    check ("SP3_3 hatOpenness 0.9 open rock hats are all offbeat eighths (" + juce::String (rockOffbeatHigh)
+               + " of " + juce::String (rockHigh) + ")",
+           rockHigh > 0 && rockOffbeatHigh == rockHigh);
+
+    check ("SP3_3 DrummerRequest default hatOpenness is the shipped 0.5 (" + juce::String (DrummerRequest().hatOpenness, 2) + ")",
+           std::abs (DrummerRequest().hatOpenness - 0.5) < 1.0e-9);
+}
+
+// SP-3 #5: native 3/4, 6/8 and 12/8 skeletons. The kick complexity is set below 0.4 so the
+// two-bar kick variation does not change the skeleton.
+void checkSp3NativeSkeletons (const CheckFn& check)
+{
+    // 6/8: a bar of 3 quarter beats, kick on the bar, snare on the dotted half beat, eighth hats.
+    {
+        auto context = meterContext (6, 8, 4);
+        context.normalise();
+        const auto notes = DrummerGenerator::generate (meterRequest (4, 6, 0.3, 4242), context);
+        const auto kicks = distinctInBarPositions (hitsOfPitch (notes, 36), 3.0, [] (const DrumNote&) { return true; });
+        const auto snares = distinctInBarPositions (hitsOfPitch (notes, 38), 3.0,
+                                                    [] (const DrumNote& n) { return n.articulation != "ghost"; });
+        bool eighths = true;
+
+        for (const auto& hat : hitsOfPitch (notes, 42))
+            if (std::abs (inBarBeat (hat.startBeats, 3.0) * 2.0 - std::round (inBarBeat (hat.startBeats, 3.0) * 2.0)) > 1.0e-3)
+                eighths = false;
+
+        check ("SP3_5 6/8 kick on the bar only and snare on dotted beat 1.5 only (kicks "
+                   + positionsText (kicks) + ", snares " + positionsText (snares) + ")",
+               kicks.size() == 1 && nearBeat (kicks[0], 0.0, 1.0e-6)
+                   && snares.size() == 1 && nearBeat (snares[0], 1.5, 1.0e-6));
+
+        check ("SP3_5 6/8 closed hats sit on the eighth grid", eighths && ! hitsOfPitch (notes, 42).empty());
+    }
+
+    // 12/8: kicks on 0 and 3, backbeats on 1.5 and 4.5 (bar of 6 quarter beats).
+    {
+        auto context = meterContext (12, 8, 4);
+        context.normalise();
+        const auto notes = DrummerGenerator::generate (meterRequest (4, 12, 0.3, 4242), context);
+        const auto kicks = distinctInBarPositions (hitsOfPitch (notes, 36), 6.0, [] (const DrumNote&) { return true; });
+        const auto snares = distinctInBarPositions (hitsOfPitch (notes, 38), 6.0,
+                                                    [] (const DrumNote& n) { return n.articulation != "ghost"; });
+
+        check ("SP3_5 12/8 kicks on 0 and 3 and backbeats on 1.5 and 4.5 (kicks " + positionsText (kicks)
+                   + ", snares " + positionsText (snares) + ")",
+               kicks.size() == 2 && nearBeat (kicks[0], 0.0, 1.0e-6) && nearBeat (kicks[1], 3.0, 1.0e-6)
+                   && snares.size() == 2 && nearBeat (snares[0], 1.5, 1.0e-6) && nearBeat (snares[1], 4.5, 1.0e-6));
+    }
+
+    // 3/4: kick on 1, snare on beat 2, and the two never share a time.
+    {
+        auto context = meterContext (3, 4, 4);
+        context.normalise();
+        const auto notes = DrummerGenerator::generate (meterRequest (4, 3, 0.3, 4242), context);
+        const auto kicks = distinctInBarPositions (hitsOfPitch (notes, 36), 3.0, [] (const DrumNote&) { return true; });
+        const auto snares = distinctInBarPositions (hitsOfPitch (notes, 38), 3.0,
+                                                    [] (const DrumNote& n) { return n.articulation != "ghost"; });
+        bool collide = false;
+
+        for (const auto& kick : hitsOfPitch (notes, 36))
+            for (const auto& snare : hitsOfPitch (notes, 38))
+                if (nearBeat (kick.startBeats, snare.startBeats, 1.0e-3))
+                    collide = true;
+
+        check ("SP3_5 3/4 kick on beat 1 and snare on beat 2 without collision (kicks " + positionsText (kicks)
+                   + ", snares " + positionsText (snares) + ", collide " + juce::String (collide ? 1 : 0) + ")",
+               kicks.size() == 1 && nearBeat (kicks[0], 0.0, 1.0e-6)
+                   && snares.size() == 1 && nearBeat (snares[0], 1.0, 1.0e-6) && ! collide);
+    }
+}
+
+// SP-3 #6: trap hat rolls scale with half time and double time and never cross a bar line.
+void checkSp3TrapRolls (const CheckFn& check)
+{
+    struct Mode
+    {
+        const char* label;
+        bool halfTime;
+        bool doubleTime;
+        double barLength;   // output beats per groove bar
+    };
+
+    for (const auto& mode : { Mode { "normal", false, false, 4.0 }, Mode { "half time", true, false, 8.0 },
+                              Mode { "double time", false, true, 2.0 } })
+    {
+        auto request = baseRequest();
+        request.style = "trap";
+        request.bars = 8;
+        request.fills = 0.0;
+        request.humanize = 0.0;
+        request.halfTime = mode.halfTime;
+        request.doubleTime = mode.doubleTime;
+        request.seed = 77;
+
+        int rolls = 0;
+        int crossing = 0;
+
+        for (const auto& note : hitsOfPitch (DrummerGenerator::generate (request), 42))
+        {
+            if (note.articulation != "hat.roll")
+                continue;
+
+            ++rolls;
+            const double barStart = std::floor (note.startBeats / mode.barLength + 1.0e-9) * mode.barLength;
+
+            if (note.startBeats + note.lengthBeats > barStart + mode.barLength + 1.0e-6)
+                ++crossing;
+        }
+
+        check (juce::String ("SP3_6 trap hat rolls stay inside a ") + mode.label + " bar (rolls "
+                   + juce::String (rolls) + ", crossing a bar line " + juce::String (crossing) + ")",
+               rolls > 0 && crossing == 0);
+    }
+}
+
+// SP-3 #7: afrobeat and disco have dedicated profiles, and generating them does not fall back to rock.
+void checkSp3DedicatedProfiles (const CheckFn& check)
+{
+    const bool dedicated = DrummerGenerator::hasDedicatedProfile ("afrobeat")
+                           && DrummerGenerator::hasDedicatedProfile ("disco");
+    check ("SP3_7 afrobeat and disco report a dedicated profile", dedicated);
+
+    for (const char* style : { "afrobeat", "disco" })
+    {
+        auto request = baseRequest();
+        request.style = style;
+        request.bars = 4;
+        request.fills = 0.0;
+        request.humanize = 0.0;
+        const auto notes = DrummerGenerator::generate (request);
+        const auto info = DrummerGenerator::lastGenerationInfo();
+
+        check (juce::String ("SP3_7 ") + style + " plays its own rules profile (profile '" + info.rulesProfile
+                   + "', rock fallback " + juce::String (info.rockFallback ? 1 : 0) + ", notes "
+                   + juce::String (static_cast<int> (notes.size())) + ")",
+               ! notes.empty() && info.rulesProfile == style && ! info.rockFallback);
+    }
+}
+
+// SP-3 #9: the piece mask runs before the crash and tom rule, so a muted tom never takes a
+// hat or snare away, and humanize 0 keeps the systematic lean but strips the random jitter.
+void checkSp3PieceMaskAndHumanize (const CheckFn& check)
+{
+    const auto gm = DrumMap::generalMidi();
+    const int tomPitches[] = { gm.noteFor (DrumPiece::tomLow), gm.noteFor (DrumPiece::tomMid),
+                               gm.noteFor (DrumPiece::tomHigh) };
+    const std::uint32_t tomBits = (1u << static_cast<unsigned> (DrumPiece::tomLow))
+                                  | (1u << static_cast<unsigned> (DrumPiece::tomMid))
+                                  | (1u << static_cast<unsigned> (DrumPiece::tomHigh));
+    const std::uint32_t seeds[] = { 3u, 17u, 29u, 41u, 59u, 73u };
+
+    // Muting the toms must not change any other note. At HEAD the tom rule never removes a
+    // hat or snare in these outputs, so this pins the invariant rather than the order of passes.
+    int differingSeeds = 0;
+    int tomsLeft = 0;
+    int otherNotes = 0;
+
+    for (auto seed : seeds)
+    {
+        auto plain = baseRequest();
+        plain.style = "rock";
+        plain.bars = 8;
+        plain.fills = 0.7;
+        plain.seed = seed;
+        auto masked = plain;
+        masked.pieceMask = 0xffffffffu & ~tomBits;
+
+        const auto plainNotes = DrummerGenerator::generate (plain);
+        const auto maskedNotes = DrummerGenerator::generate (masked);
+
+        auto withoutToms = [&tomPitches] (const std::vector<DrumNote>& notes)
+        {
+            std::vector<std::pair<int, long long>> keys;
+
+            for (const auto& note : notes)
+            {
+                if (std::find (std::begin (tomPitches), std::end (tomPitches), note.pitch) != std::end (tomPitches))
+                    continue;
+
+                keys.emplace_back (note.pitch, std::llround (note.startBeats * 100000.0));
+            }
+
+            std::sort (keys.begin(), keys.end());
+            return keys;
+        };
+
+        const auto kept = withoutToms (plainNotes);
+        const auto remaining = withoutToms (maskedNotes);
+        otherNotes += static_cast<int> (kept.size());
+
+        if (kept != remaining)
+            ++differingSeeds;
+
+        for (const auto& note : maskedNotes)
+            if (std::find (std::begin (tomPitches), std::end (tomPitches), note.pitch) != std::end (tomPitches))
+                ++tomsLeft;
+    }
+
+    check ("SP3_9 muting toms leaves every other note unchanged (" + juce::String (otherNotes) + " other notes, "
+               + juce::String (differingSeeds) + " of " + juce::String (static_cast<int> (std::size (seeds)))
+               + " seeds differ, toms left " + juce::String (tomsLeft) + ")",
+           differingSeeds == 0 && tomsLeft == 0 && otherNotes > 0);
+
+    // Humanize 0: a snare on a fixed in-bar position lands at the same time every bar, and the
+    // ghost snares on off sixteenths keep the systematic lean (a non zero offset from the grid).
+    auto humanized = baseRequest();
+    humanized.style = "rock";
+    humanized.bars = 8;
+    humanized.fills = 0.0;
+    humanized.humanize = 0.0;
+    humanized.feel = 0.0;
+    humanized.ghostAmount = 1.0;
+    humanized.seed = 4242;
+
+    // Spread: the widest gap between two snares on the same sixteenth of the bar, in milliseconds.
+    // Lean: the largest offset of an off-beat snare from its sixteenth, in milliseconds (120 bpm).
+    struct Timing
+    {
+        double spreadMs = 0.0;
+        double leanMs = 0.0;
+    };
+
+    auto timingOf = [] (const std::vector<DrumNote>& notes)
+    {
+        // Offset of each snare from its nominal sixteenth, in ms, grouped by sixteenth index.
+        std::map<int, std::pair<double, double>> range;   // sixteenth index, with the lowest and highest offset in beats
+        Timing timing;
+
+        for (const auto& note : notes)
+        {
+            if (note.pitch != 38)
+                continue;
+
+            const int index = static_cast<int> (std::llround (inBarBeat (note.startBeats, 4.0) * 4.0)) % 16;
+            const double offset = note.startBeats - (std::floor (note.startBeats / 4.0 + 1.0e-9) * 4.0 + index / 4.0);
+            auto found = range.find (index);
+
+            if (found == range.end())
+                range[index] = { offset, offset };
+            else
+            {
+                found->second.first = std::min (found->second.first, offset);
+                found->second.second = std::max (found->second.second, offset);
+            }
+
+            if (index % 4 != 0)
+                timing.leanMs = std::max (timing.leanMs, std::abs (offset) * 500.0);
+        }
+
+        for (const auto& entry : range)
+            timing.spreadMs = std::max (timing.spreadMs, (entry.second.second - entry.second.first) * 500.0);
+
+        return timing;
+    };
+
+    const auto flat = timingOf (DrummerGenerator::generate (humanized));
+    auto loose = humanized;
+    loose.humanize = 0.5;
+    const auto jittered = timingOf (DrummerGenerator::generate (loose));
+
+    check ("SP3_9 humanize 0 repeats each snare position exactly (spread " + juce::String (flat.spreadMs, 4)
+               + " ms at 0, " + juce::String (jittered.spreadMs, 1) + " ms at 0.5)",
+           flat.spreadMs < 1.0e-3 && jittered.spreadMs > 1.0);
+
+    check ("SP3_9 humanize 0 keeps the sixteenth lean on off-beat snares (lean " + juce::String (flat.leanMs, 2)
+               + " ms)",
+           flat.leanMs > 0.5);
+}
+
+// SP-2: the swirly drum map is registered by id, and resolves the General MIDI roles it names.
+void checkSp2SwirlyMap (const CheckFn& check)
+{
+    const auto swirly = DrumMap::byId ("swirly");
+    const auto ids = DrumMap::ids();
+
+    check ("SP2_1 swirly is registered in ids() and byId() (" + swirly.getName() + ", kick "
+               + juce::String (swirly.noteFor (DrumPiece::kick)) + ", snare "
+               + juce::String (swirly.noteFor (DrumPiece::snare)) + ", hat "
+               + juce::String (swirly.noteFor (DrumPiece::hatClosed)) + ")",
+           ids.contains ("swirly") && swirly.getName() == DrumMap::swirlyDrums().getName()
+               && swirly.getName() != DrumMap::generalMidi().getName()
+               && swirly.noteFor (DrumPiece::kick) == 36 && swirly.noteFor (DrumPiece::snare) == 38
+               && swirly.noteFor (DrumPiece::hatClosed) == 42 && swirly.noteFor (DrumPiece::crash) == 49);
+}
+
+void checkSp3Claims (const CheckFn& check)
+{
+    checkSp3FollowBlending (check);
+    checkSp3OddMeterFollow (check);
+    checkSp3HatOpenness (check);
+    checkSp3NativeSkeletons (check);
+    checkSp3TrapRolls (check);
+    checkSp3DedicatedProfiles (check);
+    checkSp3PieceMaskAndHumanize (check);
+    checkSp2SwirlyMap (check);
+}
+
+} // namespace
 
 void runDrummerSelfTests (const CheckFn& check)
 {
@@ -2721,6 +3373,7 @@ void runDrummerSelfTests (const CheckFn& check)
     }
 
     checkHardening (check);
+    checkSp3Claims (check);
 }
 
 } // namespace kantus::tests
