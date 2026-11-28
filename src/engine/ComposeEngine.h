@@ -95,6 +95,7 @@ public:
         int bassPc = -1; // -1 means no slash bass
         juce::String symbol;
         std::vector<int> intervals { 0, 4, 7 };
+        bool noChord = false; // "N.C.": the band rests, intervals is empty
     };
 
     /** Parses "Cm", "Eb", "G7", "Fmaj7", "Bbm7", "D/F#" and similar symbols. */

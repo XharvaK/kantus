@@ -5,6 +5,7 @@
 #include "engine/ChordController.h"
 #include "engine/ChordDetector.h"
 #include "engine/CommandService.h"
+#include "engine/ComposeEngine.h"
 #include "engine/ProjectController.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -888,6 +889,106 @@ void testSilence(const CheckFn& check)
           midi.empty() && audio.chords.empty() && audio.framesAnalysed == 0);
 }
 
+juce::String describeChord(const ComposeEngine::Chord& chord)
+{
+    juce::String text = "root " + juce::String(chord.rootPc) + " bass " + juce::String(chord.bassPc)
+                        + " intervals";
+
+    for (const int interval : chord.intervals)
+        text << " " << interval;
+
+    if (chord.noChord)
+        text << " noChord";
+
+    return text;
+}
+
+juce::String describeParse(const std::optional<ComposeEngine::Chord>& chord)
+{
+    return chord.has_value() ? describeChord(*chord) : juce::String("unparsed");
+}
+
+// W0-7: a symbol parses to the same root, slash bass, intervals and no-chord flag as the
+// canonical spelling. The got and want values go in the check name for the log.
+void checkSameChord(const CheckFn& check,
+                    const juce::String& label,
+                    const juce::String& symbol,
+                    const juce::String& canonical)
+{
+    const auto got = ComposeEngine::parseChordSymbol(symbol);
+    const auto want = ComposeEngine::parseChordSymbol(canonical);
+
+    const bool ok = got.has_value() && want.has_value()
+                    && got->rootPc == want->rootPc
+                    && got->bassPc == want->bassPc
+                    && got->intervals == want->intervals
+                    && got->noChord == want->noChord;
+
+    check(label + " (got " + describeParse(got) + ", want " + describeParse(want) + ")", ok);
+}
+
+void testSymbolAliasesAndNoChord(const CheckFn& check)
+{
+    // Minor shorthand: a hyphen is minor, and the seventh and flat five keep their meaning.
+    checkSameChord(check, "CH-01 C-7 parses as Cm7", "C-7", "Cm7");
+    checkSameChord(check, "CH-01 C- parses as Cm", "C-", "Cm");
+    checkSameChord(check, "CH-01 C-7b5 parses as Cm7b5", "C-7b5", "Cm7b5");
+
+    // Major seventh: the Greek capital delta (U+0394) and the caret, alone or with a 7.
+    checkSameChord(check, "CH-02 C(delta)7 parses as Cmaj7",
+                   juce::String::fromUTF8("C\xce\x94" "7"), "Cmaj7");
+    checkSameChord(check, "CH-02 C(delta) parses as Cmaj7",
+                   juce::String::fromUTF8("C\xce\x94"), "Cmaj7");
+    checkSameChord(check, "CH-02 C^7 parses as Cmaj7", "C^7", "Cmaj7");
+    checkSameChord(check, "CH-02 C^ parses as Cmaj7", "C^", "Cmaj7");
+
+    // Half diminished: the o with stroke (U+00F8, or U+00D8 in capitals).
+    checkSameChord(check, "CH-03 C(o-stroke)7 parses as Cm7b5",
+                   juce::String::fromUTF8("C\xc3\xb8" "7"), "Cm7b5");
+    checkSameChord(check, "CH-03 C(o-stroke) parses as Cm7b5",
+                   juce::String::fromUTF8("C\xc3\xb8"), "Cm7b5");
+    checkSameChord(check, "CH-03 C(O-stroke)7 parses as Cm7b5",
+                   juce::String::fromUTF8("C\xc3\x98" "7"), "Cm7b5");
+
+    // No chord: N.C., NC and N.C all parse to a value with noChord set and no intervals.
+    for (const char* text : { "N.C.", "NC", "N.C" }) {
+        const auto parsed = ComposeEngine::parseChordSymbol(juce::String(text));
+        const bool ok = parsed.has_value() && parsed->noChord && parsed->intervals.empty();
+        check(juce::String("CH-04 ") + text + " parses as no chord (got " + describeParse(parsed) + ")",
+              ok);
+    }
+
+    const auto major = ComposeEngine::parseChordSymbol("C");
+    check("CH-04 C keeps noChord false and its triad (got " + describeParse(major) + ")",
+          major.has_value() && ! major->noChord && major->intervals.size() == 3);
+
+    // The slash and progression helpers take a no-chord value without indexing an empty list.
+    const auto noChord = ComposeEngine::parseChordSymbol("N.C.");
+    const bool voiceEmpty = noChord.has_value()
+                            && ComposeEngine::voiceChord(*noChord, {}, 48, 72).empty();
+
+    ComposeEngine::ProgressionRequest request;
+    request.chords = { "C", "N.C.", "F" };
+    request.beatsPerChord = 4.0;
+    request.voicing = "lead";
+    request.perform = "block";
+    const auto notes = ComposeEngine::progression(request);
+
+    int restStarts = 0;
+    int otherStarts = 0;
+
+    for (const auto& note : notes) {
+        if (note.startBeats >= 4.0 - 1.0e-6 && note.startBeats < 8.0 - 1.0e-6)
+            ++restStarts;
+        else
+            ++otherStarts;
+    }
+
+    check("CH-05 voiceChord and progression rest on an N.C. bar (rest notes "
+              + juce::String(restStarts) + ", other notes " + juce::String(otherStarts) + ")",
+          voiceEmpty && restStarts == 0 && otherStarts > 0);
+}
+
 void testNames(const CheckFn& check)
 {
     const bool namesOk = chordDisplayName(0, ChordQuality::major) == "C"
@@ -915,6 +1016,7 @@ void runChordIdSelfTests(AudioSession& session, const CheckFn& check)
     testChordDetectAudioCommand(check, session);
     testSilence(check);
     testNames(check);
+    testSymbolAliasesAndNoChord(check);
 }
 
 } // namespace kantus::tests

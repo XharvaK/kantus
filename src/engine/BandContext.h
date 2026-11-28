@@ -139,6 +139,7 @@ struct ChordSpan
     int bassPc = -1;                       // slash bass (D/F# gives 6), -1 when none
     std::vector<int> intervals { 0, 4, 7 }; // semitones above the root, sorted, 0 first
     bool synthesized = false;              // tonic fallback, not from the Chord track
+    bool noChord = false;                  // "N.C.": Bass and Keys rest, intervals is empty
 
     /** The note a bass player anchors on: the slash bass when present, else the root. */
     int anchorPc() const noexcept { return bassPc >= 0 ? bassPc : rootPc; }

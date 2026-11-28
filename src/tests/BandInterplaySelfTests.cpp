@@ -1,6 +1,9 @@
 #include "tests/BandInterplaySelfTests.h"
 
 #include "engine/BandContextBuilder.h"
+#include "engine/BassGenerator.h"
+#include "engine/ChordController.h"
+#include "engine/KeysGenerator.h"
 #include "engine/MarkerController.h"
 #include "engine/PlayerController.h"
 #include "engine/PlayerLfo.h"
@@ -313,6 +316,74 @@ void runBandInterplaySelfTests(const CheckFn& check)
                   && meter.decisions.drumBarVelocity.size() == 2
                   && std::abs(meter.decisions.drumBarVelocity[0] - 86.0) < 1.0e-9
                   && std::abs(meter.decisions.drumBarVelocity[1] - 60.0) < 1.0e-9);
+    }
+
+    // W0-7: "C | N.C. | F | G" through the chord track. The N.C. bar keeps its ChordSpan with no
+    // intervals and no root, Bass and Keys start no note in it, and the other bars still play.
+    {
+        BandInterplayEditFixture fixture;
+        auto& edit = fixture.get();
+        edit.getUndoManager().clearUndoHistory();
+
+        const std::array<const char*, 4> symbols { "C", "N.C.", "F", "G" };
+
+        for (int bar = 0; bar < 4; ++bar)
+            ChordController::addChord(edit, symbols[static_cast<std::size_t>(bar)], bar * 4.0, 4.0);
+
+        auto buildFor = [&edit](const char* playerType) {
+            BandContextBuilder::Options options;
+            options.playerType = playerType;
+            options.followChords = true;
+            options.chordSource = "global";
+            return BandContextBuilder::build(edit, 0.0, 16.0, options);
+        };
+
+        const auto bassContext = buildFor("bass");
+        const auto keysContext = buildFor("keys");
+
+        const ChordSpan* restSpan = nullptr;
+
+        for (const auto& span : bassContext.chords)
+            if (span.noChord)
+                restSpan = &span;
+
+        const bool spanOk = restSpan != nullptr && restSpan->intervals.empty()
+                            && std::abs(restSpan->startBeat - 4.0) < 1.0e-6
+                            && std::abs(restSpan->endBeat - 8.0) < 1.0e-6;
+
+        check("W0-7 N.C. chord span carries noChord with no root interval (span "
+                  + juce::String(restSpan != nullptr ? 1 : 0) + ")",
+              spanOk);
+
+        auto noteStartsIn = [](const std::vector<PlayerEvent>& events, double from, double to) {
+            int count = 0;
+
+            for (const auto& event : events)
+                if (event.isNote() && event.startBeats >= from - 1.0e-6 && event.startBeats < to - 1.0e-6)
+                    ++count;
+
+            return count;
+        };
+
+        const auto bassEvents = BassGenerator::generate(
+            BassGenerator::defaultsForStyle("motownSoul"), bassContext);
+        KeysRequest keysRequest = KeysGenerator::defaultsForStyle("balladPiano");
+        keysRequest.seed = 21;
+        const auto keysEvents = KeysGenerator::generate(keysRequest, keysContext);
+
+        const int bassRest = noteStartsIn(bassEvents, 4.0, 8.0);
+        const int keysRest = noteStartsIn(keysEvents, 4.0, 8.0);
+        const int bassPlayed = noteStartsIn(bassEvents, 0.0, 4.0) + noteStartsIn(bassEvents, 8.0, 16.0);
+        const int keysPlayed = noteStartsIn(keysEvents, 0.0, 4.0) + noteStartsIn(keysEvents, 8.0, 16.0);
+
+        check("W0-7 Bass and Keys start no note in the N.C. bar (bass " + juce::String(bassRest)
+                  + ", keys " + juce::String(keysRest) + ")",
+              bassRest == 0 && keysRest == 0);
+        check("W0-7 Bass and Keys still play bars 1, 3 and 4 (bass " + juce::String(bassPlayed)
+                  + ", keys " + juce::String(keysPlayed) + ")",
+              bassPlayed > 0 && keysPlayed > 0
+                  && noteStartsIn(bassEvents, 0.0, 4.0) > 0 && noteStartsIn(bassEvents, 12.0, 16.0) > 0
+                  && noteStartsIn(keysEvents, 0.0, 4.0) > 0 && noteStartsIn(keysEvents, 12.0, 16.0) > 0);
     }
 }
 
