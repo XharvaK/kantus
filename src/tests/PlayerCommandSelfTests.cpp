@@ -2373,6 +2373,124 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
         check("Players_CopyToNewMidiTrackIsRegisteredReversible", registered);
     }
 
+    // 15. W0-5: a region longer than 64 bars keeps playing after bar 64. Notes must start in every
+    //     bar of a 96 bar region (drummer, bass and keys), a 256 bar drummer must generate within
+    //     budget, and a bar count above the cap is refused. Bars 801 and up are free of the earlier
+    //     regions in this suite. Assumes the 4/4 meter the Edit starts with.
+    {
+        constexpr int kStartBar = 801;
+        constexpr double kBeatsPerBar = 4.0;
+        constexpr int kBudgetMs = 3000;
+
+        // A chord every four bars over the 96 bar region, so the Bass and Keys regions have chords to follow.
+        const char* const symbols[] = { "C", "Am", "F", "G" };
+        std::vector<juce::String> chordIds;
+        for (int bar = kStartBar; bar < kStartBar + 96; bar += 4) {
+            const auto added = service.execute("chord.add", objectOf({ { "name", symbols[((bar - kStartBar) / 4) % 4] },
+                                                                      { "bar", bar } }));
+            chordIds.push_back(vget(added.readback, "chordId").toString());
+        }
+
+        // The first bar, 1 based, in fromBar..toBar that has no note starting in it. 0 when every bar has
+        // one, -1 when the region is missing.
+        auto firstEmptyBar = [&](const juce::String& clipId, int fromBar, int toBar) {
+            auto* clip = midiClipById(edit, clipId);
+            if (clip == nullptr)
+                return -1;
+
+            std::set<int> filled;
+            for (auto* note : clip->getSequence().getNotes())
+                if (note != nullptr)
+                    filled.insert(static_cast<int>(std::floor(note->getStartBeat().inBeats() / kBeatsPerBar + 1.0e-9)));
+
+            for (int bar = fromBar; bar <= toBar; ++bar)
+                if (filled.count(bar - 1) == 0)
+                    return bar;
+
+            return 0;
+        };
+
+        const auto drumTrack = createMidiTrack(service, "W05 Drummer 96");
+        const auto drumRegion = service.execute("player.insertDrummer",
+                                                objectOf({ { "trackId", drumTrack }, { "bar", kStartBar }, { "bars", 96 },
+                                                           { "style", "rock" }, { "seed", 21 } }));
+        const auto drumClipId = vget(drumRegion.readback, "clipId").toString();
+        const int drumEmpty = firstEmptyBar(drumClipId, 65, 96);
+        check("Players_W05Drummer96BarsHaveNotesFrom65To96 (status " + drumRegion.status + ", first empty bar "
+                  + juce::String(drumEmpty) + ")",
+              drumEmpty == 0);
+
+        const auto bassTrack = createMidiTrack(service, "W05 Bass 96");
+        const auto bassRegion = insertPlayerRegion(service, "bass", bassTrack, kStartBar, 96,
+                                                   objectOf({ { "seed", 11 } }));
+        const auto bassClipId = vget(bassRegion, "clipId").toString();
+        const int bassEmpty = firstEmptyBar(bassClipId, 65, 96);
+        check("Players_W05Bass96BarsHaveNotesFrom65To96 (first empty bar " + juce::String(bassEmpty) + ")",
+              bassEmpty == 0);
+
+        const auto keysTrack = createMidiTrack(service, "W05 Keys 96");
+        const auto keysRegion = insertPlayerRegion(service, "keys", keysTrack, kStartBar, 96,
+                                                   objectOf({ { "seed", 12 } }));
+        const auto keysClipId = vget(keysRegion, "clipId").toString();
+        const int keysEmpty = firstEmptyBar(keysClipId, 65, 96);
+        check("Players_W05Keys96BarsHaveNotesFrom65To96 (first empty bar " + juce::String(keysEmpty) + ")",
+              keysEmpty == 0);
+
+        // Bars and lengthBeats agree: bars = ceil(lengthBeats / beatsPerBar).
+        if (auto* drumClip = midiClipById(edit, drumClipId)) {
+            const auto recipe = PlayerController::getRecipe(*drumClip);
+            const double length = numberOf(vget(recipe, "lengthBeats"));
+            const int bars = static_cast<int>(numberOf(vget(recipe, "bars")));
+            check("Players_W05RegionBarsMatchLengthBeats (bars " + juce::String(bars) + ", lengthBeats "
+                      + juce::String(length, 2) + ")",
+                  bars == 96 && std::abs(length - 96.0 * kBeatsPerBar) < 1.0e-6);
+        } else {
+            check("Players_W05RegionBarsMatchLengthBeats (no drummer region)", false);
+        }
+
+        // A length in beats sets the bar count: 1000 beats is 250 bars at 4/4 and stays 1000 beats long.
+        const auto lengthTrack = createMidiTrack(service, "W05 Length 1000");
+        const auto lengthRegion = service.execute("player.insertDrummer",
+                                                  objectOf({ { "trackId", lengthTrack }, { "bar", kStartBar }, { "bars", 4 },
+                                                             { "style", "rock" }, { "seed", 22 },
+                                                             { "params", objectOf({ { "lengthBeats", 1000.0 } }) } }));
+        if (auto* lengthClip = midiClipById(edit, vget(lengthRegion.readback, "clipId").toString())) {
+            const auto recipe = PlayerController::getRecipe(*lengthClip);
+            const int bars = static_cast<int>(numberOf(vget(recipe, "bars")));
+            const double length = numberOf(vget(recipe, "lengthBeats"));
+            check("Players_W05LengthBeatsSetsBarCount (bars " + juce::String(bars) + ", lengthBeats "
+                      + juce::String(length, 2) + ")",
+                  bars == 250 && std::abs(length - 1000.0) < 1.0e-6);
+        } else {
+            check("Players_W05LengthBeatsSetsBarCount (no drummer region)", false);
+        }
+
+        // The 256 bar drummer generates inside the budget and still has notes in its last bar.
+        const auto longTrack = createMidiTrack(service, "W05 Drummer 256");
+        const double startMs = juce::Time::getMillisecondCounterHiRes();
+        const auto longRegion = service.execute("player.insertDrummer",
+                                                objectOf({ { "trackId", longTrack }, { "bar", kStartBar }, { "bars", 256 },
+                                                           { "style", "rock" }, { "seed", 23 } }));
+        const double elapsedMs = juce::Time::getMillisecondCounterHiRes() - startMs;
+        const auto longClipId = vget(longRegion.readback, "clipId").toString();
+        check("Players_W05Drummer256BarsGenerateWithinBudget (" + juce::String(elapsedMs, 1) + " ms, budget "
+                  + juce::String(kBudgetMs) + " ms, status " + longRegion.status + ")",
+              longClipId.isNotEmpty() && elapsedMs < kBudgetMs);
+        const int longEmpty = firstEmptyBar(longClipId, 1, 256);
+        check("Players_W05Drummer256BarsHaveNotesInEveryBar (first empty bar " + juce::String(longEmpty) + ")",
+              longEmpty == 0);
+
+        // Above the cap the command is refused with a message that names the cap, and nothing is inserted.
+        const auto tooLong = service.execute("player.insertDrummer",
+                                             objectOf({ { "trackId", longTrack }, { "bar", 1101 }, { "bars", 257 },
+                                                        { "style", "rock" }, { "seed", 24 } }));
+        check("Players_W05BarsAbove256AreRejected (status " + tooLong.status + ", " + tooLong.errorMessage + ")",
+              tooLong.status == "rejected" && tooLong.errorMessage.contains("256"));
+
+        for (const auto& chordId : chordIds)
+            service.execute("chord.remove", objectOf({ { "chordId", chordId } }));
+    }
+
     // Leave the shared session as this suite found it: later suites walk every track's controls
     // (keyboard focus within a step budget, for one), so the tracks made here must go.
     {
