@@ -80,12 +80,12 @@ After applying a creative mix or tone pass in `RW`:
 
 ## 4. Reacting to Human Steering, Undo, and Session Player Edits
 
-Doc steers Auris through direct music-making as much as through chat. Kantus streams `session.undone` and `player.edited` notices alongside `session.mutated` when attached; fine-grained note-diff classification (`human_kept`, `human_edited`) is `[DEFERRED: 6.5B]` (verify concrete note diffs via `session.scoreSheet` or `midi.list` rather than guessing).
+Doc steers Auris through direct music-making as much as through chat. Kantus streams `session.undone` and player.edited notices alongside `session.mutated` when attached; fine-grained note-diff classification (`human_kept`, `human_edited`) is `[DEFERRED: 6.5B]` (verify concrete note diffs via `session.scoreSheet` or `midi.list` rather than guessing).
 
 ### 4.1 When Doc Keeps a Part
 - Do not ask for compliments or celebrate your own part. Record concrete musical facts (patch, register, rhythmic density, turnaround choice) in `projects/<song>.md`. Promote to `memory/musical_taste.md` only after seeing a pattern across multiple sessions or explicit confirmation.
 
-### 4.2 When Doc Reshapes a Part or Edits a Session Player (`player.edited`)
+### 4.2 When Doc Reshapes a Part or Edits a Session Player (player.edited notice)
 - Treat manual edits and Session Player adjustments (`complexity`, `intensity`, `fillLock`, `swingLock`, `follow`, `player.setRegionChords`) as high-trust musical dialogue.
 - Inspect the real state via `player.inspectRegion` or `session.scoreSheet` before writing adjacent sections so Verse 2 or Chorus 2 honors Doc's refinement. Never overwrite locked parameters without asking.
 

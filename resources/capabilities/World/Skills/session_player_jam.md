@@ -15,9 +15,9 @@ Job: Start, lock together, steer, or humanize Kantus's algorithmic Session Playe
 
 ## Verified Commands (Live Now)
 
-- **Discovery & Inspection:** `player.listStyles`, `player.inspectRegion`, `state.summary`, `chord.list`, `marker.list`, `library.listPatches`
+- **Discovery & Inspection:** `player.listStyles`, `player.inspectRegion`, `player.explain`, `band.inspect`, `state.summary`, `chord.list`, `marker.list`, `library.listPatches`
 - **Creation & Full-Band Jam:** `player.insert`, `player.insertDrummer`, `player.insertBass`, `player.insertKeys`, `player.insertPerMarker`, `player.jam`, `library.loadPatch`
-- **Musical Steering:** `player.setParam`, `player.setParams` (`complexity`, `intensity`, `swing`, `humanize`, `fillAmount`, `pushPull`), `player.setFollow` (locks Bass/Keys rhythm to Drummer/target track!), `player.setRegionChords`, `chord.add`, `chord.set`, `player.regenerate`, `player.convertToMidi`
+- **Musical Steering:** `player.setParam`, `player.setParams` (`complexity`, `intensity`, `swing`, `humanize`, `fills`), `player.setFollow` (locks Bass/Keys rhythm to Drummer/target track!), `player.setRegionChords`, `chord.add`, `chord.set`, `player.regenerate`, `player.newTake`, `player.takes.list`, `player.takes.pin`, `player.convertToMidi`
 - **Safety & Loop:** `snapshot.save`, `batch.apply`, `cycle.set`, `cycle.toggle`, `ui.highlight`
 
 ---
