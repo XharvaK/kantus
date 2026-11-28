@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <cstring>
 #include <memory>
+#include <map>
 #include <set>
 #include <vector>
 
@@ -1523,6 +1524,8 @@ void checkAuditHardening (const CheckFn& check)
     }
 }
 
+void checkSp3GrooveOverrides (const CheckFn& check);
+
 void runDrumGrooveEngineSelfTests (const CheckFn& check)
 {
     const auto& library = GrooveLibrary::shared();
@@ -1549,6 +1552,93 @@ void runDrumGrooveEngineSelfTests (const CheckFn& check)
     checkAudit32FillChoiceVaries (check, library);
     checkAudit32SwungOnsetsSnapToTheStraightGrid (check);
     checkAuditHardening (check);
+    checkSp3GrooveOverrides (check);
+}
+
+// SP-3 #10: the kick, snare and hat complexity overrides reach the groove engine (-1 keeps the
+// default), and Hat Openness above 0.65 promotes open hats while below 0.25 suppresses them.
+void checkSp3GrooveOverrides (const CheckFn& check)
+{
+    const std::uint32_t seeds[] = { 4242u, 7u, 99u };
+
+    struct Counts
+    {
+        int kicks = 0;
+        int offEighthHats = 0;
+        int ghosts = 0;
+        int openHatVoice = 0;   // pitch 46, the open hat piece
+        int openLabel = 0;      // articulation "open" on any hat pitch
+        int semiLabel = 0;      // articulation "semi" on any hat pitch
+    };
+
+    auto countsAt = [&] (double kickCx, double hatCx, double snareCx, double openness)
+    {
+        Counts counts;
+
+        for (auto seed : seeds)
+        {
+            auto request = makeRequest ("rock", 8);
+            request.seed = seed;
+            request.kickComplexity = kickCx;
+            request.hatComplexity = hatCx;
+            request.snareComplexity = snareCx;
+            request.hatOpenness = openness;
+            const auto notes = renderWith (request, makeContext (8, 100.0));
+
+            for (const auto& note : notes)
+            {
+                if (note.pitch == 36)
+                    ++counts.kicks;
+
+                if (note.pitch == 42 && std::abs (std::fmod (note.startBeats, 0.5)) > 0.01)
+                    ++counts.offEighthHats;
+
+                if (note.pitch == 38 && note.articulation.contains ("ghost"))
+                    ++counts.ghosts;
+
+                if (note.pitch == 46)
+                    ++counts.openHatVoice;
+
+                if (note.articulation == "open")
+                    ++counts.openLabel;
+
+                if (note.articulation == "semi")
+                    ++counts.semiLabel;
+            }
+        }
+
+        return counts;
+    };
+
+    const auto defaults = countsAt (-1.0, -1.0, -1.0, 0.5);
+    const auto thinKick = countsAt (0.1, -1.0, -1.0, 0.5);
+    const auto thinHat = countsAt (-1.0, 0.1, -1.0, 0.5);
+    const auto ghostLow = countsAt (-1.0, -1.0, 0.0, 0.5);
+    const auto ghostHigh = countsAt (-1.0, -1.0, 1.0, 0.5);
+
+    check ("SP3_10 kickComplexity 0.1 thins kicks below the default (" + juce::String (thinKick.kicks) + " vs "
+               + juce::String (defaults.kicks) + ")",
+           thinKick.kicks < defaults.kicks);
+
+    check ("SP3_10 hatComplexity 0.1 thins sixteenth hats below the default (" + juce::String (thinHat.offEighthHats)
+               + " vs " + juce::String (defaults.offEighthHats) + ")",
+           thinHat.offEighthHats < defaults.offEighthHats);
+
+    check ("SP3_10 snareComplexity 1.0 adds ghosts over 0.0 (" + juce::String (ghostHigh.ghosts) + " vs "
+               + juce::String (ghostLow.ghosts) + ")",
+           ghostHigh.ghosts > ghostLow.ghosts);
+
+    // Labelled open and semi hats on pitch 42 survive hatOpenness 0.1 (FALSE for "suppresses", see
+    // the report), so only the open hat voice on pitch 46 is pinned here.
+    const auto openAt09 = countsAt (-1.0, -1.0, -1.0, 0.9);
+    check ("SP3_10 hatOpenness 0.9 promotes open hat notes over 0.5 (pitch 46: "
+               + juce::String (openAt09.openHatVoice) + " vs " + juce::String (defaults.openHatVoice) + ")",
+           openAt09.openHatVoice > defaults.openHatVoice && defaults.openHatVoice > 0);
+
+    const auto openAt01 = countsAt (-1.0, -1.0, -1.0, 0.1);
+    check ("SP3_10 hatOpenness 0.1 writes no open hat notes on pitch 46 (" + juce::String (openAt01.openHatVoice)
+               + " vs " + juce::String (defaults.openHatVoice) + " at 0.5)",
+           openAt01.openHatVoice == 0 && defaults.openHatVoice > 0);
 }
 
 } // namespace kantus::tests
