@@ -3506,7 +3506,7 @@ BassRequest BassGenerator::normalised (const BassRequest& request)
     if (! isKnownStyle (r.style))
         r.style = "rockFinger";
 
-    r.bars = juce::jlimit (1, 64, r.bars);
+    r.bars = juce::jlimit (1, kMaxPlayerBars, r.bars);
     r.complexity = clampUnit (r.complexity);
     r.intensity = clampUnit (r.intensity);
     r.dynamics = clampUnit (r.dynamics);

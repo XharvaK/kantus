@@ -356,7 +356,8 @@ juce::var normaliseRecipe(const juce::String& type, const juce::var& recipe)
         for (const auto& p : o->getProperties())
             result.getDynamicObject()->setProperty(p.name, p.value);
 
-    setKey(result, "bars", juce::jlimit(1, 64, static_cast<int>(std::lround(number(getKey(result, "bars"), 4.0)))));
+    setKey(result, "bars", juce::jlimit(1, kMaxPlayerBars,
+                                        static_cast<int>(std::lround(number(getKey(result, "bars"), 4.0)))));
     setKey(result, "lengthBeats", juce::jlimit(0.0, 1024.0, number(getKey(result, "lengthBeats"), 0.0)));
     setKey(result, "swing", juce::jlimit(0.0, 1.0, number(getKey(result, "swing"), 0.0)));
     setKey(result, "feel", juce::jlimit(-1.0, 1.0, number(getKey(result, "feel"), 0.0)));
@@ -1721,15 +1722,27 @@ struct RegionTiming
     double lengthBeats = 16.0;
 };
 
+/** The longest region at a meter: kMaxPlayerBars bars, or the 1024 beat lengthBeats limit when that is shorter. */
+double longestRegionBeats(double beatsPerBar)
+{
+    return juce::jmin(1024.0, static_cast<double>(kMaxPlayerBars) * beatsPerBar);
+}
+
+/** W0-5: an explicit lengthBeats sets the bar count, bars = ceil(lengthBeats / beatsPerBar), and both
+    are capped at kMaxPlayerBars. Regions of 64 bars or less are timed exactly as before. */
 RegionTiming regionTimingOf(const juce::var& recipe, double beatsPerBar)
 {
     const double explicitLength = number(getKey(recipe, "lengthBeats"), 0.0);
     RegionTiming timing;
-    timing.bars = explicitLength >= 0.25
-                      ? juce::jlimit(1, 64, static_cast<int>(std::ceil(explicitLength / beatsPerBar - 1.0e-6)))
-                      : juce::jlimit(1, 64, static_cast<int>(std::lround(number(getKey(recipe, "bars"), 4.0))));
-    timing.lengthBeats = explicitLength >= 0.25 ? explicitLength
-                                                : static_cast<double>(timing.bars) * beatsPerBar;
+    if (explicitLength >= 0.25) {
+        timing.lengthBeats = juce::jmin(explicitLength, longestRegionBeats(beatsPerBar));
+        timing.bars = juce::jlimit(1, kMaxPlayerBars,
+                                   static_cast<int>(std::ceil(timing.lengthBeats / beatsPerBar - 1.0e-6)));
+    } else {
+        timing.bars = juce::jlimit(1, kMaxPlayerBars,
+                                   static_cast<int>(std::lround(number(getKey(recipe, "bars"), 4.0))));
+        timing.lengthBeats = static_cast<double>(timing.bars) * beatsPerBar;
+    }
     return timing;
 }
 
@@ -2059,6 +2072,8 @@ juce::var PlayerController::describeParams(const juce::String& rawType)
             setKey(entry, "range", juce::Array<juce::var> { 0.25, 8.0 });
         else if (key == "lfo.rate")
             setKey(entry, "range", juce::Array<juce::var> { 0.0, 20.0 });
+        else if (key == "bars")
+            setKey(entry, "range", juce::Array<juce::var> { 1, kMaxPlayerBars });
         else if (key == "lengthBeats")
             setKey(entry, "range", juce::Array<juce::var> { 0.0, 1024.0 });
         else if (key == "rate")
@@ -2225,6 +2240,7 @@ juce::String PlayerController::validateParamValues(const juce::String& type, con
     if (const auto problem = rangeError("octaveVariation", 0.0, 1.0); problem.isNotEmpty()) return problem;
     if (const auto problem = rangeError("melodyVariation", 0.0, 1.0); problem.isNotEmpty()) return problem;
     if (const auto problem = rangeError("complexity", 0.0, 1.0); problem.isNotEmpty()) return problem;
+    if (const auto problem = integerError("bars", 1, kMaxPlayerBars); problem.isNotEmpty()) return problem;
     if (const auto problem = rangeError("lengthBeats", 0.0, 1024.0); problem.isNotEmpty()) return problem;
 
     if (hasValue("hatRollWindow")) {
@@ -2457,10 +2473,9 @@ BandContext PlayerController::contextFor(const te::MidiClip& clip)
     const auto node = findPlayerNode(clip);
     const auto recipe = nodeToVar(node);
     const double start = clipStartBeat(clip);
-    const int bars = juce::jlimit(1, 64, static_cast<int>(std::lround(number(getKey(recipe, "bars"), 4.0))));
-    const double explicitLength = number(getKey(recipe, "lengthBeats"), 0.0);
-    const double lengthBeats = explicitLength >= 0.25 ? explicitLength
-                                                      : static_cast<double>(bars) * beatsPerBarAt(clip.edit, start);
+    const auto timing = regionTimingOf(recipe, beatsPerBarAt(clip.edit, start));
+    const int bars = timing.bars;
+    const double lengthBeats = timing.lengthBeats;
 
     BandContextBuilder::Options options;
     options.playerType = playerType(clip);
@@ -2659,11 +2674,11 @@ bool PlayerController::resizeRegion(te::MidiClip& clip, double newStartBeat, dou
     auto* um = &edit.getUndoManager();
     auto node = findPlayerNode(clip);
     const double clampedStart = juce::jmax(0.0, newStartBeat);
-    const double clampedLen = juce::jlimit(0.25, 1024.0, newLengthBeats);
+    const double bpb = beatsPerBarAt(edit, clampedStart);
+    const double clampedLen = juce::jlimit(0.25, longestRegionBeats(bpb), newLengthBeats);
     const double oldStart = clipStartBeat(clip);
     const double oldEnd = clipEndBeat(clip);
-    const double bpb = beatsPerBarAt(edit, clampedStart);
-    const int bars = juce::jlimit(1, 64, static_cast<int>(std::ceil(clampedLen / bpb - 1.0e-6)));
+    const int bars = juce::jlimit(1, kMaxPlayerBars, static_cast<int>(std::ceil(clampedLen / bpb - 1.0e-6)));
 
     clip.setStart(edit.tempoSequence.toTime(te::BeatPosition::fromBeats(clampedStart)), false, true);
     clip.setOffset(te::TimeDuration());
@@ -2691,8 +2706,8 @@ bool PlayerController::syncAfterClipGeometryChange(te::MidiClip& clip, bool begi
     auto* um = &edit.getUndoManager();
     auto node = findPlayerNode(clip);
     const double start = clipStartBeat(clip);
-    const double totalLen = juce::jlimit(0.25, 1024.0, clipEndBeat(clip) - start);
     const double bpb = beatsPerBarAt(edit, start);
+    const double totalLen = juce::jlimit(0.25, longestRegionBeats(bpb), clipEndBeat(clip) - start);
 
     // Preserve self-follow suppression if the clip was moved onto its own follow target.
     if (const auto follow = resolvedFollowTrack(clip);
@@ -2703,7 +2718,7 @@ bool PlayerController::syncAfterClipGeometryChange(te::MidiClip& clip, bool begi
         // Keep the source loop length and followers in sync without collapsing the loop tail.
         regenerate(clip, {}, false);
     } else {
-        const int bars = juce::jlimit(1, 64, static_cast<int>(std::ceil(totalLen / bpb - 1.0e-6)));
+        const int bars = juce::jlimit(1, kMaxPlayerBars, static_cast<int>(std::ceil(totalLen / bpb - 1.0e-6)));
         clip.setOffset(te::TimeDuration());
         node.setProperty("bars", bars, um);
         node.setProperty("lengthBeats", totalLen, um);
@@ -2902,9 +2917,9 @@ te::MidiClip* PlayerController::insertRegion(te::AudioTrack& selected, const Ins
             if (!kControlKeys.contains(p.name.toString()))
                 recipe.getDynamicObject()->setProperty(p.name, p.value);
 
-    setKey(recipe, "bars", juce::jlimit(1, 64, hasKey(options.params, "bars")
-                                                   ? static_cast<int>(number(getKey(options.params, "bars"), 4.0))
-                                                   : options.bars));
+    setKey(recipe, "bars", juce::jlimit(1, kMaxPlayerBars, hasKey(options.params, "bars")
+                                                              ? static_cast<int>(number(getKey(options.params, "bars"), 4.0))
+                                                              : options.bars));
     if (!hasKey(options.params, "seed"))
         setKey(recipe, "seed", static_cast<juce::int64>(juce::Random().nextInt(0x7ffffffe) + 1));
     recipe = normaliseRecipe(type, recipe);
@@ -2915,8 +2930,9 @@ te::MidiClip* PlayerController::insertRegion(te::AudioTrack& selected, const Ins
     auto* um = &edit.getUndoManager();
     BandContextBuilder::bandBrain(edit, true, um);
 
-    const int bars = static_cast<int>(getKey(recipe, "bars"));
-    const double lengthBeats = static_cast<double>(bars) * beatsPerBarAt(edit, start);
+    const auto timing = regionTimingOf(recipe, beatsPerBarAt(edit, start));
+    setKey(recipe, "bars", timing.bars);
+    const double lengthBeats = timing.lengthBeats;
     const auto range = te::TimeRange(edit.tempoSequence.toTime(te::BeatPosition::fromBeats(start)),
                                      edit.tempoSequence.toTime(te::BeatPosition::fromBeats(start + lengthBeats)));
     const auto name = options.name.isNotEmpty() ? options.name : displayName(type);
@@ -3020,6 +3036,7 @@ bool PlayerController::setParams(te::MidiClip& clip, const juce::var& params, ju
     auto next = recipeWithParams(type, current, params, clip.edit, start);
     if (hasKey(params, "bars") && !hasKey(params, "lengthBeats"))
         setKey(next, "lengthBeats", 0.0);
+    setKey(next, "bars", regionTimingOf(next, beatsPerBarAt(clip.edit, start)).bars);
 
     const bool styleChanged = getKey(next, "style").toString() != getKey(current, "style").toString();
     const bool changePatch = static_cast<bool>(getKey(next, "changePatch", true));
@@ -4007,7 +4024,7 @@ juce::var PlayerController::previewParams(const te::MidiClip& clip, const juce::
 
     const auto node = findPlayerNode(clip);
     const auto recipe = recipeWithParams(type, nodeToVar(node), params, clip.edit, clipStartBeat(clip));
-    const int bars = juce::jlimit(1, 64, static_cast<int>(std::lround(number(getKey(recipe, "bars"), 4.0))));
+    const int bars = regionTimingOf(recipe, beatsPerBarAt(clip.edit, clipStartBeat(clip))).bars;
 
     BandContextBuilder::Options ctxOpts;
     ctxOpts.playerType = type;
@@ -4196,7 +4213,7 @@ juce::var PlayerController::listTakes(const te::MidiClip& clip)
     const auto seeds = seedsFromText(getKey(recipe, "takeSeeds"));
     const auto pins = seedsFromText(getKey(recipe, "takePins"));
     const int activeSeed = static_cast<int>(std::lround(number(getKey(recipe, "seed"), 1.0)));
-    const int bars = juce::jlimit(1, 64, static_cast<int>(std::lround(number(getKey(recipe, "bars"), 4.0))));
+    const int bars = regionTimingOf(recipe, beatsPerBarAt(clip.edit, clipStartBeat(clip))).bars;
     const auto context = contextFor(clip);
     const double beatsPerBar = beatsPerBarAt(clip.edit, clipStartBeat(clip));
 
@@ -4427,7 +4444,7 @@ juce::var PlayerController::explain(const te::MidiClip& clip)
 
 juce::var PlayerController::inspectBand(te::Edit& edit, double startBeat, int bars)
 {
-    bars = juce::jlimit(1, 64, bars);
+    bars = juce::jlimit(1, kMaxPlayerBars, bars);
     startBeat = juce::jmax(0.0, startBeat);
     const double beatsPerBar = beatsPerBarAt(edit, startBeat);
 

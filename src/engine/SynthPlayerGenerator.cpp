@@ -292,7 +292,7 @@ SynthPlayerRequest SynthPlayerGenerator::normalised (const SynthPlayerRequest& r
     SynthPlayerRequest r = request;
 
     r.style = isKnownStyle (r.style) ? r.style : juce::String ("arpUp");
-    r.bars = clampInt (r.bars, 1, 256);
+    r.bars = clampInt (r.bars, 1, kMaxPlayerBars);
 
     if (r.rate != 1 && r.rate != 2 && r.rate != 4 && r.rate != 8)
         r.rate = 4;

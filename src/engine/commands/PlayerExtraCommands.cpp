@@ -398,8 +398,8 @@ CommandResult handleBandInspect(CommandService& service, const juce::var& args)
             bars = static_cast<int>(commands::argValue(args, "bars"));
     }
 
-    if (bars < 1 || bars > 64)
-        return commands::badArgsResult("bars must be between 1 and 64", "bars");
+    if (bars < 1 || bars > kMaxPlayerBars)
+        return commands::badArgsResult("bars must be between 1 and " + juce::String(kMaxPlayerBars), "bars");
 
     return readResult(PlayerController::inspectBand(edit, startBeat, bars));
 }
@@ -533,7 +533,7 @@ void appendPlayerExtraSpecs(std::vector<CommandSpec>& list)
 
     list.push_back({ "band.inspect", "Inspect Band Context", "read", "document",
                      objectSchema({ { "startBeat", numberSchema(0.0) },
-                                    { "bars", integerSchema(1, 64) },
+                                    { "bars", integerSchema(1, kMaxPlayerBars) },
                                     { "trackId", stringSchema(1) } }),
                      [](CommandService& service, const juce::var& args)
                      {

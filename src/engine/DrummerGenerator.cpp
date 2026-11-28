@@ -3327,7 +3327,7 @@ DrummerRequest normalised (const DrummerRequest& input)
     if (r.style.isEmpty())
         r.style = "rock";
 
-    r.bars = juce::jlimit (1, 64, r.bars);
+    r.bars = juce::jlimit (1, kMaxPlayerBars, r.bars);
     r.beatsPerBar = juce::jlimit (1, 16, r.beatsPerBar);
     r.bpm = juce::jlimit (20.0, 400.0, r.bpm);
     r.complexity = clamp01 (r.complexity);

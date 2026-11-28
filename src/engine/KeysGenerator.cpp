@@ -316,7 +316,7 @@ KeysRequest KeysGenerator::normalised (const KeysRequest& request)
     KeysRequest r = request;
 
     r.style = isKnownStyle (r.style) ? r.style : juce::String ("blockChords");
-    r.bars = clampInt (r.bars, 1, 64);
+    r.bars = clampInt (r.bars, 1, kMaxPlayerBars);
     r.complexity = clamp01 (r.complexity);
     r.intensity = clamp01 (r.intensity);
     r.dynamics = clamp01 (r.dynamics);

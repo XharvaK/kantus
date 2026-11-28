@@ -1050,8 +1050,8 @@ juce::var SessionPlayerJam::run(AudioSession& session, const juce::var& request,
     // Length and place.
     const int bars = hasProp(request, "bars") ? static_cast<int>(prop(request, "bars")) : 8;
 
-    if (bars < 1 || bars > 64)
-        return fail("bars must be from 1 to 64");
+    if (bars < 1 || bars > kMaxPlayerBars)
+        return fail("bars must be from 1 to " + juce::String(kMaxPlayerBars));
 
     const double startBeat = hasProp(request, "startBeat") ? static_cast<double>(prop(request, "startBeat")) : 0.0;
 

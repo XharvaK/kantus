@@ -7,6 +7,10 @@
 
 namespace kantus {
 
+/** The longest Session Player region, in bars (W0-5). The generators, the command schemas and
+    the region timing all read this one cap, so a region is never silent after a shorter limit. */
+inline constexpr int kMaxPlayerBars = 256;
+
 /**
     The shared band brain for Session Players (Drummer, Bass, Keys).
 

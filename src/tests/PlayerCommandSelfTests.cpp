@@ -2436,14 +2436,18 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
         check("Players_W05Keys96BarsHaveNotesFrom65To96 (first empty bar " + juce::String(keysEmpty) + ")",
               keysEmpty == 0);
 
-        // Bars and lengthBeats agree: bars = ceil(lengthBeats / beatsPerBar).
+        // Bars and lengthBeats agree: bars = ceil(lengthBeats / beatsPerBar). A stored lengthBeats of 0 means
+        // the length is bars * beatsPerBar, so that is the length compared here.
         if (auto* drumClip = midiClipById(edit, drumClipId)) {
             const auto recipe = PlayerController::getRecipe(*drumClip);
-            const double length = numberOf(vget(recipe, "lengthBeats"));
+            const double stored = numberOf(vget(recipe, "lengthBeats"));
+            const double length = stored >= 0.25 ? stored : 96.0 * kBeatsPerBar;
             const int bars = static_cast<int>(numberOf(vget(recipe, "bars")));
             check("Players_W05RegionBarsMatchLengthBeats (bars " + juce::String(bars) + ", lengthBeats "
-                      + juce::String(length, 2) + ")",
-                  bars == 96 && std::abs(length - 96.0 * kBeatsPerBar) < 1.0e-6);
+                      + juce::String(length, 2) + ", bars from length " + juce::String(std::ceil(length / kBeatsPerBar))
+                      + ")",
+                  bars == 96 && std::abs(length - 96.0 * kBeatsPerBar) < 1.0e-6
+                      && std::abs(std::ceil(length / kBeatsPerBar - 1.0e-6) - bars) < 1.0e-6);
         } else {
             check("Players_W05RegionBarsMatchLengthBeats (no drummer region)", false);
         }
