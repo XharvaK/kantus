@@ -1,5 +1,7 @@
 #include "engine/UndoScope.h"
 
+#include "engine/PlayerController.h"
+
 #include <tracktion_engine/tracktion_engine.h>
 
 namespace kantus {
@@ -29,18 +31,26 @@ bool isBatchActive() noexcept
 
 void beginTransaction(te::Edit& edit, const juce::String& label)
 {
-    if (! isBatchActive())
+    if (! isBatchActive()) {
+        // A regeneration still waiting for its debounce joins the step that caused it, so it
+        // is written before this step closes and cannot split off into a step of its own.
+        PlayerController::flushPendingRegeneration(edit);
         edit.getUndoManager().beginNewTransaction(label);
+    }
 }
 
 void beginBatchTransaction(te::Edit& edit, const juce::String& label)
 {
+    PlayerController::flushPendingRegeneration(edit);
     edit.getUndoManager().beginNewTransaction(label);
 }
 
 void sealOpenTransaction(te::Edit& edit)
 {
     auto& undoManager = edit.getUndoManager();
+
+    if (! isBatchActive())
+        PlayerController::flushPendingRegeneration(edit);
 
     if (! isBatchActive() && undoManager.getNumActionsInCurrentTransaction() > 0) {
         // Close the open transaction, so the next action starts a new undo step. Nothing

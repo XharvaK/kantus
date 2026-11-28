@@ -1654,6 +1654,27 @@ std::vector<te::MidiClip*> playerRegions(te::Edit& edit)
     return result;
 }
 
+/** The 64-bit FNV-1a of a text, as 16 hex digits. */
+juce::String fnv1aHexOf(const juce::String& text)
+{
+    static constexpr char digits[] = "0123456789abcdef";
+    const auto* bytes = reinterpret_cast<const unsigned char*>(text.toRawUTF8());
+    const auto numBytes = text.getNumBytesAsUTF8();
+    std::uint64_t h = 14695981039346656037ULL;
+
+    for (std::size_t i = 0; i < numBytes; ++i) {
+        h ^= static_cast<std::uint64_t>(bytes[i]);
+        h *= 1099511628211ULL;
+    }
+
+    juce::String hex;
+
+    for (int shift = 60; shift >= 0; shift -= 4)
+        hex += juce::String::charToString(static_cast<juce::juce_wchar>(digits[(h >> shift) & 0xfu]));
+
+    return hex;
+}
+
 /** W0-3: a hash of the clip's own notes and controllers. lastEventsHash cannot serve here, because it
     hashes the player events, which carry fields a MIDI note cannot hold. Beats are rounded to a
     millionth so a save and load round trip compares equal. */
@@ -1677,22 +1698,7 @@ juce::String clipContentHashOf(const te::MidiClip& clip)
                  << "|" << juce::String(event->getControllerValue()) << "\n";
 
     // The same 64-bit FNV-1a the player events hash uses, written as 16 hex digits.
-    static constexpr char digits[] = "0123456789abcdef";
-    const auto* bytes = reinterpret_cast<const unsigned char*>(text.toRawUTF8());
-    const auto numBytes = text.getNumBytesAsUTF8();
-    std::uint64_t h = 14695981039346656037ULL;
-
-    for (std::size_t i = 0; i < numBytes; ++i) {
-        h ^= static_cast<std::uint64_t>(bytes[i]);
-        h *= 1099511628211ULL;
-    }
-
-    juce::String hex;
-
-    for (int shift = 60; shift >= 0; shift -= 4)
-        hex += juce::String::charToString(static_cast<juce::juce_wchar>(digits[(h >> shift) & 0xfu]));
-
-    return hex;
+    return fnv1aHexOf(text);
 }
 
 void sortBandOrder(std::vector<te::MidiClip*>& clips)
@@ -1705,6 +1711,232 @@ void sortBandOrder(std::vector<te::MidiClip*>& clips)
         return clipStartBeat(*a) < clipStartBeat(*b);
     });
 }
+
+
+/** The bars and length a region is generated and clipped to. regenerate and the inputs hash both use
+    it, so they cannot disagree. */
+struct RegionTiming
+{
+    int bars = 4;
+    double lengthBeats = 16.0;
+};
+
+RegionTiming regionTimingOf(const juce::var& recipe, double beatsPerBar)
+{
+    const double explicitLength = number(getKey(recipe, "lengthBeats"), 0.0);
+    RegionTiming timing;
+    timing.bars = explicitLength >= 0.25
+                      ? juce::jlimit(1, 64, static_cast<int>(std::ceil(explicitLength / beatsPerBar - 1.0e-6)))
+                      : juce::jlimit(1, 64, static_cast<int>(std::lround(number(getKey(recipe, "bars"), 4.0))));
+    timing.lengthBeats = explicitLength >= 0.25 ? explicitLength
+                                                : static_cast<double>(timing.bars) * beatsPerBar;
+    return timing;
+}
+
+/** W0-4: everything a region's generation reads, as text: the type, the recipe without the keys a
+    generate writes back (every key starting with "last", and measuredSwing), the region's start and
+    length, and the band context. Two equal texts generate the same notes. */
+juce::String generationInputsSignature(const juce::String& type, const juce::var& recipe, double startBeat,
+                                       const RegionTiming& timing, const BandContext& context)
+{
+    juce::String text;
+    text << type << "\n" << juce::String(startBeat, 12) << "|" << juce::String(timing.lengthBeats, 12) << "|"
+         << juce::String(timing.bars) << "\n";
+
+    if (const auto* object = recipe.getDynamicObject()) {
+        juce::StringArray keys;
+
+        for (const auto& property : object->getProperties()) {
+            const auto name = property.name.toString();
+            if (!name.startsWith("last") && name != "measuredSwing")
+                keys.add(name);
+        }
+
+        keys.sort(false);
+
+        for (const auto& key : keys)
+            text << key << "=" << juce::JSON::toString(object->getProperty(juce::Identifier(key)), true) << "\n";
+    }
+
+    text << context.inputsSignature();
+    return text;
+}
+
+/** W0-4: the inputs hash of a region as it stands, stored as lastInputsHash by every generate. */
+juce::String regenerationInputsHashOf(const te::MidiClip& clip)
+{
+    const auto recipe = nodeToVar(findPlayerNode(clip));
+    const double start = clipStartBeat(clip);
+    const auto timing = regionTimingOf(recipe, beatsPerBarAt(clip.edit, start));
+    const auto context = PlayerController::contextFor(clip);
+    return fnv1aHexOf(generationInputsSignature(PlayerController::playerType(clip), recipe, start, timing, context));
+}
+
+/** W0-4: a span of beats, both ends inclusive for the overlap test. */
+struct BeatRange
+{
+    double low = 0.0;
+    double high = 0.0;
+};
+
+constexpr double kToEndOfEdit = 1.0e9;
+constexpr double kTouchEpsilon = 1.0e-6;
+
+/** The regions whose span touches one of the ranges, in band order. A region that only touches an
+    edge is checked too: its inputs decide whether it changes. */
+std::vector<te::MidiClip*> regionsTouching(te::Edit& edit, const std::vector<BeatRange>& ranges)
+{
+    std::vector<te::MidiClip*> result;
+
+    for (auto* clip : playerRegions(edit)) {
+        const double start = clipStartBeat(*clip);
+        const double end = clipEndBeat(*clip);
+
+        for (const auto& range : ranges)
+            if (start <= range.high + kTouchEpsilon && end >= range.low - kTouchEpsilon) {
+                result.push_back(clip);
+                break;
+            }
+    }
+
+    sortBandOrder(result);
+    return result;
+}
+
+/** W0-4: regenerates the touched regions whose inputs changed, in band order, and skips the rest.
+    A region whose notes changed can change the inputs of its neighbours (fills, followed rhythm),
+    so the pass repeats over the spans of the changed regions until nothing changes. The first
+    write opens a named step only when no step is open, so the regeneration joins the step of the
+    edit that caused it. Returns the regions regenerated. */
+int regenerateTouchedRegions(te::Edit& edit, std::vector<BeatRange> ranges)
+{
+    constexpr int kMaxPasses = 8;
+    auto& undoManager = edit.getUndoManager();
+    int count = 0;
+
+    for (int pass = 0; pass < kMaxPasses; ++pass) {
+        bool outputChanged = false;
+
+        for (auto* clip : regionsTouching(edit, ranges)) {
+            const auto stored = findPlayerNode(*clip).getProperty("lastInputsHash").toString();
+
+            if (stored.isNotEmpty() && stored == regenerationInputsHashOf(*clip))
+                continue;
+
+            if (!undo::hasOpenTransaction(undoManager))
+                undo::beginTransaction(edit, "Update Session Players");
+
+            const auto before = findPlayerNode(*clip).getProperty("lastEventsHash").toString();
+            if (!PlayerController::regenerate(*clip, {}, false))
+                continue;
+
+            ++count;
+
+            if (findPlayerNode(*clip).getProperty("lastEventsHash").toString() != before) {
+                ranges.push_back({ clipStartBeat(*clip), clipEndBeat(*clip) });
+                outputChanged = true;
+            }
+        }
+
+        if (!outputChanged)
+            break;
+    }
+
+    return count;
+}
+
+/** W0-4: the debounced regeneration. Pending ranges are kept per Edit through a SafeSelectable, so an
+    Edit destroyed before the timer fires is dropped instead of touched. Message thread only. The
+    instance is never destroyed, so a juce::Timer is not torn down during static destruction. */
+class RegenerationScheduler final : private juce::Timer
+{
+public:
+    static RegenerationScheduler& instance()
+    {
+        static auto* scheduler = new RegenerationScheduler();
+        return *scheduler;
+    }
+
+    void request(te::Edit& edit, BeatRange range)
+    {
+        prune();
+
+        auto* entry = find(edit);
+        if (entry == nullptr) {
+            pending.push_back({ te::SafeSelectable<te::Edit>(edit), {} });
+            entry = &pending.back();
+        }
+
+        entry->ranges.push_back(range);
+        startTimer(kDebounceMs);
+    }
+
+    bool hasPending(const te::Edit& edit) const
+    {
+        for (const auto& entry : pending)
+            if (static_cast<const te::Edit*>(entry.edit.get()) == &edit)
+                return true;
+
+        return false;
+    }
+
+    int flush(te::Edit& edit)
+    {
+        for (auto it = pending.begin(); it != pending.end(); ++it)
+            if (it->edit.get() == &edit) {
+                auto ranges = std::move(it->ranges);
+                pending.erase(it);
+
+                if (pending.empty())
+                    stopTimer();
+
+                // The entry is gone before the work runs, so a step opened by the work finds nothing
+                // pending and does not come back here.
+                return regenerateTouchedRegions(edit, std::move(ranges));
+            }
+
+        return 0;
+    }
+
+private:
+    static constexpr int kDebounceMs = 250;
+
+    struct Pending
+    {
+        te::SafeSelectable<te::Edit> edit;
+        std::vector<BeatRange> ranges;
+    };
+
+    std::vector<Pending> pending;
+
+    Pending* find(const te::Edit& edit)
+    {
+        for (auto& entry : pending)
+            if (static_cast<const te::Edit*>(entry.edit.get()) == &edit)
+                return &entry;
+
+        return nullptr;
+    }
+
+    void prune()
+    {
+        pending.erase(std::remove_if(pending.begin(), pending.end(),
+                                     [](const Pending& entry) { return entry.edit.get() == nullptr; }),
+                      pending.end());
+    }
+
+    void timerCallback() override
+    {
+        stopTimer();
+
+        std::vector<Pending> due;
+        due.swap(pending);
+
+        for (auto& entry : due)
+            if (auto* edit = entry.edit.get())
+                regenerateTouchedRegions(*edit, std::move(entry.ranges));
+    }
+};
 
 } // namespace
 
@@ -2269,9 +2501,39 @@ void PlayerController::resetRegenerationCountsForTests()
     gRegenerationTotal = 0;
 }
 
-int PlayerController::flushPendingRegeneration(te::Edit& /*edit*/)
+void PlayerController::regenerateRange(te::Edit& edit, double startBeat, double endBeat)
 {
-    return 0; // W0-4 Red: nothing is scheduled yet.
+    const BeatRange range = std::isfinite(startBeat) && std::isfinite(endBeat)
+                                ? BeatRange { juce::jmin(startBeat, endBeat), juce::jmax(startBeat, endBeat) }
+                                : BeatRange { 0.0, kToEndOfEdit };
+
+    // Off the message thread the timer cannot run, so the work is done now, as regenerateAll did.
+    if (!juce::MessageManager::existsAndIsCurrentThread()) {
+        regenerateTouchedRegions(edit, { range });
+        return;
+    }
+
+    RegenerationScheduler::instance().request(edit, range);
+}
+
+void PlayerController::beginScheduledEditTransaction(te::Edit& edit, const juce::String& label)
+{
+    // A burst of the same edit inside the debounce window (the same label, still open, regeneration
+    // pending) joins its step, so the regeneration lands in that step and one undo reverts the burst
+    // and the notes it changed. A different edit always starts its own step: the pending regeneration
+    // is written into the previous step first (undo::beginTransaction flushes it).
+    auto& undoManager = edit.getUndoManager();
+
+    if (RegenerationScheduler::instance().hasPending(edit) && undo::hasOpenTransaction(undoManager)
+        && undoManager.getUndoDescription() == label)
+        return;
+
+    undo::beginTransaction(edit, label);
+}
+
+int PlayerController::flushPendingRegeneration(te::Edit& edit)
+{
+    return RegenerationScheduler::instance().flush(edit);
 }
 
 bool PlayerController::regenerate(te::MidiClip& clip, const juce::String& label, bool beginTransaction)
@@ -2310,13 +2572,11 @@ bool PlayerController::regenerate(te::MidiClip& clip, const juce::String& label,
     const auto recipe = nodeToVar(node);
     const double start = clipStartBeat(clip);
     const double bpb = beatsPerBarAt(edit, start);
-    const double explicitLength = number(getKey(recipe, "lengthBeats"), 0.0);
-    const int bars = explicitLength >= 0.25
-                         ? juce::jlimit(1, 64, static_cast<int>(std::ceil(explicitLength / bpb - 1.0e-6)))
-                         : juce::jlimit(1, 64, static_cast<int>(std::lround(number(getKey(recipe, "bars"), 4.0))));
-    const double lengthBeats = explicitLength >= 0.25 ? explicitLength
-                                                      : static_cast<double>(bars) * bpb;
+    const auto timing = regionTimingOf(recipe, bpb);
+    const int bars = timing.bars;
+    const double lengthBeats = timing.lengthBeats;
     const auto context = contextFor(clip);
+    const auto inputsHash = fnv1aHexOf(generationInputsSignature(type, recipe, start, timing, context));
     auto generated = generateEvents(type, recipe, context, bars);
 
     if (type == "drummer") {
@@ -2376,6 +2636,7 @@ bool PlayerController::regenerate(te::MidiClip& clip, const juce::String& label,
     node.setProperty("lastWriteMode", stats.batched ? "batched" : "incremental", um);
     node.setProperty("lastEventsHash", playerEventsHash(generated.events), um);
     node.setProperty("lastClipHash", clipContentHashOf(clip), um);
+    node.setProperty("lastInputsHash", inputsHash, um);
     if (generated.choice.isObject())
         node.setProperty("lastGrooveChoice", juce::JSON::toString(generated.choice, true), um);
     else if (node.hasProperty("lastGrooveChoice"))

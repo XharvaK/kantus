@@ -18,6 +18,20 @@ const juce::Identifier kMarkerTextProp { "kantusMarkerText" };
 const juce::Identifier kMarkerLaneVisibleProp { "kantusShowMarkerLane" };
 const juce::Identifier kGlobalTracksVisibleProp { "kantusShowGlobalTracks" };
 
+/** W0-4: a marker edit changes the section that starts at the marker and the section before it (its
+    end is the next marker), so every region from the marker before the edit on is checked. Regions
+    whose inputs did not change are skipped when the regeneration runs. */
+void regenerateAroundMarker(te::Edit& edit, double beat)
+{
+    double before = 0.0;
+
+    for (const auto& marker : MarkerController::getMarkers(edit))
+        if (marker.startBeat < beat - 1.0e-6)
+            before = std::max(before, marker.startBeat);
+
+    PlayerController::regenerateRange(edit, before, 1.0e9);
+}
+
 std::vector<te::MarkerClip*> collectMarkerClips(const te::Edit& edit)
 {
     std::vector<te::MarkerClip*> result;
@@ -181,7 +195,7 @@ MarkerController::Result MarkerController::add(te::Edit& edit,
                             ? edit.tempoSequence.toTime(te::BeatPosition::fromBeats(beat + lengthBeats)) - start
                             : te::TimeDuration();
 
-    undo::beginTransaction(edit, "Add Marker");
+    PlayerController::beginScheduledEditTransaction(edit, "Add Marker");
 
     const int nextId = edit.getMarkerManager().getNextUniqueID();
     auto markerPtr = edit.getMarkerManager().createMarker(nextId, start, length, te::Clip::syncBarsBeats, nullptr);
@@ -190,7 +204,7 @@ MarkerController::Result MarkerController::add(te::Edit& edit,
         return Result::failure("kantus.marker.add", "createFailed", "Could not create the marker clip.");
 
     marker->setName(name.isNotEmpty() ? name : "Marker " + juce::String(nextId));
-    PlayerController::regenerateAll(edit, false);
+    regenerateAroundMarker(edit, beat);
     return Result::success("kantus.marker.add", "Add Marker", marker->getMarkerID(), beat);
 }
 
@@ -204,11 +218,11 @@ MarkerController::Result MarkerController::rename(te::Edit& edit, int markerId, 
     if (trimmed.isEmpty())
         return Result::failure("kantus.marker.rename", "emptyName", "Marker name must not be empty.");
 
-    undo::beginTransaction(edit, "Rename Marker");
+    PlayerController::beginScheduledEditTransaction(edit, "Rename Marker");
     marker->setName(trimmed);
-    PlayerController::regenerateAll(edit, false);
-    return Result::success("kantus.marker.rename", "Rename Marker", markerId,
-                           edit.tempoSequence.toBeats(marker->getPosition().getStart()).inBeats());
+    const double markerBeat = edit.tempoSequence.toBeats(marker->getPosition().getStart()).inBeats();
+    regenerateAroundMarker(edit, markerBeat);
+    return Result::success("kantus.marker.rename", "Rename Marker", markerId, markerBeat);
 }
 
 MarkerController::Result MarkerController::setColor(te::Edit& edit, int markerId, juce::uint32 argb)
@@ -296,9 +310,10 @@ MarkerController::Result MarkerController::move(te::Edit& edit, int markerId, do
         return Result::failure("kantus.marker.move", "badBeat", "Marker position must be zero or greater.");
 
     const auto position = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat));
-    undo::beginTransaction(edit, "Move Marker");
+    const double oldBeat = edit.tempoSequence.toBeats(marker->getPosition().getStart()).inBeats();
+    PlayerController::beginScheduledEditTransaction(edit, "Move Marker");
     marker->setStart(position, true, true);
-    PlayerController::regenerateAll(edit, false);
+    regenerateAroundMarker(edit, juce::jmin(oldBeat, startBeat));
     return Result::success("kantus.marker.move", "Move Marker", markerId, startBeat);
 }
 
@@ -318,9 +333,9 @@ MarkerController::Result MarkerController::resize(te::Edit& edit, int markerId, 
                              ? edit.tempoSequence.getTempoAt(start).getMatchingTimeSig().numerator.get()
                              : lengthBeats;
 
-    undo::beginTransaction(edit, "Resize Marker");
+    PlayerController::beginScheduledEditTransaction(edit, "Resize Marker");
     marker->setEnd(edit.tempoSequence.toTime(te::BeatPosition::fromBeats(startBeat + beats)), true);
-    PlayerController::regenerateAll(edit, false);
+    regenerateAroundMarker(edit, startBeat);
     return Result::success("kantus.marker.resize", "Resize Marker", markerId, startBeat);
 }
 
@@ -331,9 +346,9 @@ MarkerController::Result MarkerController::remove(te::Edit& edit, int markerId)
         return Result::failure("kantus.marker.remove", "unknownMarker", "No marker with id " + juce::String(markerId));
 
     const double beat = edit.tempoSequence.toBeats(marker->getPosition().getStart()).inBeats();
-    undo::beginTransaction(edit, "Delete Marker");
+    PlayerController::beginScheduledEditTransaction(edit, "Delete Marker");
     marker->removeFromParent();
-    PlayerController::regenerateAll(edit, false);
+    regenerateAroundMarker(edit, beat);
     return Result::success("kantus.marker.remove", "Delete Marker", markerId, beat);
 }
 

@@ -3,6 +3,7 @@
 #include "engine/AudioSession.h"
 #include "engine/CycleController.h"
 #include "engine/CycleStripModel.h"
+#include "engine/PlayerController.h"
 #include "engine/PluginHostManager.h"
 #include "engine/ProjectController.h"
 #include "engine/SessionSafety.h"
@@ -1410,14 +1411,18 @@ void runCycleTakeSelfTests(AudioSession& session,
                 return true;
             };
 
+            // W0-4: each edit is settled (its regeneration written) before the next, so every edit
+            // stays its own undo step, as the loop below expects. Without the settle, back to back
+            // edits with the same label join one step while the regeneration is pending.
+            auto settle = [&edit] { PlayerController::flushPendingRegeneration(edit); return true; };
             ok = checkFolders()
-                 && map.setSignatureAtIndex(0, 3, 4).ok && checkFolders()
-                 && map.setSignatureAtBeat(12.0, 7, 8).ok && checkFolders()
-                 && map.setSignatureAtBeat(26.0, 4, 4).ok && checkFolders()
-                 && map.setTempoAtIndex(0, 110.0).ok && checkFolders()
-                 && map.setTempoAtBeat(8.0, 95.0).ok && checkFolders()
-                 && map.setTempoAtBeat(12.25, 135.0).ok && checkFolders()
-                 && map.setTempoAtBeat(24.0, 150.0).ok && checkFolders();
+                 && map.setSignatureAtIndex(0, 3, 4).ok && settle() && checkFolders()
+                 && map.setSignatureAtBeat(12.0, 7, 8).ok && settle() && checkFolders()
+                 && map.setSignatureAtBeat(26.0, 4, 4).ok && settle() && checkFolders()
+                 && map.setTempoAtIndex(0, 110.0).ok && settle() && checkFolders()
+                 && map.setTempoAtBeat(8.0, 95.0).ok && settle() && checkFolders()
+                 && map.setTempoAtBeat(12.25, 135.0).ok && settle() && checkFolders()
+                 && map.setTempoAtBeat(24.0, 150.0).ok && settle() && checkFolders();
 
             for (int i = 0; i < 7; ++i) {
                 edit.undo();

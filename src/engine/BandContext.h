@@ -463,6 +463,11 @@ struct BandContext
 
     /** Summary for state readback and receipts. */
     juce::var toVar() const;
+
+    /** W0-4: every field the generators read, as text, so a region whose inputs did not change
+        can be skipped by a tempo or marker edit. A section enters by its normalised name (trimmed,
+        digits removed), the form the drum groove reads, so renaming Verse to Verse 2 keeps it. */
+    juce::String inputsSignature() const;
 };
 
 } // namespace kantus

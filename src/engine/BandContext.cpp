@@ -956,4 +956,84 @@ juce::var BandContext::toVar() const
     return juce::var (o);
 }
 
+juce::String BandContext::inputsSignature() const
+{
+    juce::String text;
+
+    // Doubles are written with 12 decimals: enough to tell two musical states apart, and the
+    // same text for the same state on every run.
+    const auto real = [] (double value) { return juce::String (value, 12) + ";"; };
+    const auto flag = [] (bool value) { return juce::String (value ? "1;" : "0;"); };
+
+    text << real (regionLengthBeats) << juce::String (regionStartBar) << ";" << juce::String (keyRootPc) << ";"
+         << flag (keyIsMinor);
+
+    text << real (pocket.bpm) << juce::String (pocket.beatsPerBar) << ";" << real (pocket.beatUnit)
+         << real (pocket.swing) << flag (pocket.swingSixteenths) << real (pocket.feel) << real (pocket.humanize)
+         << juce::String (static_cast<juce::int64> (pocket.bandSeed)) << ";";
+
+    for (const auto& bar : pocket.groupStarts) {
+        text << "g";
+        for (const double start : bar)
+            text << real (start);
+        text << "|";
+    }
+
+    const auto chordText = [&real, &flag] (const ChordSpan& chord) {
+        juce::String out;
+        out << real (chord.startBeat) << real (chord.endBeat) << chord.symbol << ";"
+            << juce::String (chord.rootPc) << ";" << juce::String (chord.bassPc) << ";";
+        for (const int interval : chord.intervals)
+            out << juce::String (interval) << ",";
+        out << flag (chord.synthesized) << flag (chord.noChord);
+        return out;
+    };
+
+    for (const auto& chord : chords)
+        text << "c" << chordText (chord) << "|";
+
+    text << "n" << flag (hasNextChord) << chordText (nextChord) << "|";
+
+    for (const auto& section : sections) {
+        // The drum groove matches sections by this normalised name (see DrumGrooveEngine).
+        const auto key = section.name.trim().removeCharacters ("0123456789").trim();
+        text << "s" << key << ";" << roleId (section.role) << ";" << real (section.startBeat)
+             << real (section.endBeat) << real (section.energy) << "|";
+    }
+
+    for (const auto& onset : followRhythm)
+        text << "o" << real (onset.beat) << real (onset.gridBeat) << real (onset.offsetMs)
+             << real (onset.kick) << real (onset.snare) << real (onset.hat) << real (onset.cymbal)
+             << juce::String (onset.velocity) << "|";
+
+    text << flag (hasFollowTrack) << flag (audioFollowUnavailable) << flag (chordsFromFollowTrack)
+         << flag (previousRegionEndedWithFill) << flag (regionEndsAtSectionChange) << flag (bandHasBass)
+         << flag (bandHasKeys) << flag (bandHasDrums);
+
+    for (const bool push : decisions.pushIntoSection)
+        text << (push ? "1" : "0");
+    text << "|";
+
+    for (const auto owner : decisions.fillOwner)
+        text << juce::String (static_cast<int> (owner));
+    text << "|";
+
+    for (const auto& span : decisions.fillSpans)
+        text << real (span.startBeat) << real (span.endBeat);
+    text << "|";
+
+    for (const bool lay : decisions.layOut)
+        text << (lay ? "1" : "0");
+    text << "|";
+
+    for (const int accent : decisions.accentMap)
+        text << juce::String (accent) << ",";
+    text << "|";
+
+    for (const double velocity : decisions.drumBarVelocity)
+        text << real (velocity);
+
+    return text;
+}
+
 } // namespace kantus

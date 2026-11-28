@@ -225,12 +225,26 @@ public:
     static int regenerateChordFollowers(te::Edit& edit, double startBeat, double endBeat,
                                         const juce::String& label = {}, bool beginTransaction = false);
 
-    /** Regenerates every Session Player region in the Edit in band order (after tempo,
-        meter, or marker edits). */
+    /** Regenerates every Session Player region in the Edit in band order. Explicit commands and the
+        project upgrade use it; tempo, meter and marker edits use regenerateRange (W0-4). */
     static int regenerateAll(te::Edit& edit, bool beginTransaction = false);
 
+    /** W0-4: marks the Session Player regions whose span touches [startBeat, endBeat] for
+        regeneration, and schedules one coalesced regeneration about 250 ms after the last request
+        on the message thread. When it runs, a region is regenerated only if its generation inputs
+        (its recipe and the band context it reads) changed since its last generate. Off the message
+        thread the regeneration runs at once. Open the edit's undo step with
+        beginScheduledEditTransaction first, so the regeneration joins the step that caused it. */
+    static void regenerateRange(te::Edit& edit, double startBeat, double endBeat);
+
+    /** W0-4: opens the undo step of a tempo, meter or marker edit that schedules a regeneration. A
+        burst of the same edit (same label) inside the debounce window joins the step that is open, so
+        one undo reverts the burst and the notes it regenerated. A different edit starts its own step. */
+    static void beginScheduledEditTransaction(te::Edit& edit, const juce::String& label);
+
     /** W0-4: runs the regeneration that a tempo, meter or marker edit scheduled, now, instead of
-        after the debounce. Tests call it in place of waiting. Returns the regions regenerated. */
+        after the debounce. Tests call it in place of waiting, and saving calls it first. Returns the
+        regions regenerated. */
     static int flushPendingRegeneration(te::Edit& edit);
 
     /** W0-4 test hooks: how many times regenerate() wrote a region, per clip item id, and in total.

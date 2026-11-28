@@ -1836,6 +1836,10 @@ bool ProjectController::writeProjectBundle(const juce::File& bundleDir, bool mar
     if (edit == nullptr || bundleDir == juce::File{})
         return false;
 
+    // W0-4: a regeneration still waiting for its debounce is written first, so the saved notes
+    // match the saved tempo and markers.
+    PlayerController::flushPendingRegeneration(*edit);
+
     // A manual save never races a queued background autosave copy.
     if (pendingAutosaveWaiter)
         pendingAutosaveWaiter();
@@ -2041,6 +2045,9 @@ bool ProjectController::writeEditFile(const juce::File& editFile, bool markSaved
 {
     if (edit == nullptr || editFile == juce::File{} || editFile.isDirectory())
         return false;
+
+    // W0-4: the same flush as a bundle save, so a plain edit file holds the regenerated notes too.
+    PlayerController::flushPendingRegeneration(*edit);
 
     // A manual save never races a queued background autosave copy.
     if (pendingAutosaveWaiter)
