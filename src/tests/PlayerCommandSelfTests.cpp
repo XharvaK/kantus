@@ -584,6 +584,42 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
         check("Players_W09_StyleMenuSourcesOmitTurkishStyles", menusClean);
     }
 
+    // W0-9: a project or recipe that already names turkishPop (bass, keys) or turkishpop
+    // (drummer) still validates, inserts and generates the same notes. The note counts and
+    // pitch sums were read from the build before the styles were hidden; they must not move.
+    {
+        const auto trackId = createMidiTrack(service, "Players W09 Turkish");
+
+        struct TurkishCase { const char* type; const char* style; int bar; int notes; int pitchSum; };
+        const std::vector<TurkishCase> cases {
+            { "drummer", "turkishpop", 991, 29, 1186 },
+            { "bass", "turkishPop", 993, 8, 268 },
+            { "keys", "turkishPop", 995, 32, 1864 },
+        };
+
+        bool allStillGenerate = true;
+        for (const auto& turkish : cases) {
+            const auto params = objectOf({ { "style", turkish.style }, { "seed", 7 } });
+            const bool valid = SessionPlayerPatch::validateParams(turkish.type, params).isEmpty();
+
+            const auto readback = insertPlayerRegion(service, turkish.type, trackId, turkish.bar, 2, params);
+            const auto clipId = vget(readback, "clipId").toString();
+            int pitchSum = 0;
+            int noteCount = 0;
+
+            if (auto* clip = midiClipById(edit, clipId))
+                for (auto* note : clip->getSequence().getNotes()) {
+                    ++noteCount;
+                    pitchSum += note->getNoteNumber();
+                }
+
+            allStillGenerate = allStillGenerate && valid && noteCount == turkish.notes
+                               && pitchSum == turkish.pitchSum;
+        }
+
+        check("Players_W09_TurkishStylesStillLoadAndGenerateUnchanged", allStillGenerate);
+    }
+
     // 14. A Drummer on a drum machine kit writes to the kit's conductor with the kit's pad notes,
     //     a pad selects the same conductor, Bass refuses the kit, and a Bass follows the kit's kicks.
     {
