@@ -12,7 +12,10 @@
 #include "engine/ProjectController.h"
 #include "engine/SessionPlayerPatch.h"
 #include "engine/SynthPlayerGenerator.h"
+#include "engine/TempoMapController.h"
 #include "engine/UndoScope.h"
+#include "ui/NormaLookAndFeel.h"
+#include "ui/views/PianoRollComponent.h"
 
 #include <juce_core/juce_core.h>
 
@@ -157,6 +160,57 @@ bool anyValueNamesTurkish(const juce::var& values)
                 return true;
 
     return false;
+}
+
+/** Every note and controller event of a clip as one text, for exact before and after comparisons (W0-3). */
+juce::String midiTextOf(const te::MidiClip& clip)
+{
+    juce::StringArray rows;
+
+    for (const auto* note : clip.getSequence().getNotes())
+        if (note != nullptr)
+            rows.add("n" + juce::String(note->getNoteNumber()) + "@"
+                     + juce::String(note->getStartBeat().inBeats(), 6) + "+"
+                     + juce::String(note->getLengthBeats().inBeats(), 6) + "v"
+                     + juce::String(note->getVelocity()) + (note->isMute() ? "m" : ""));
+
+    for (const auto* event : clip.getSequence().getControllerEvents())
+        if (event != nullptr)
+            rows.add("c" + juce::String(event->getType()) + "@"
+                     + juce::String(event->getBeatPosition().inBeats(), 6) + "="
+                     + juce::String(event->getControllerValue()));
+
+    return rows.joinIntoString("|");
+}
+
+/** One note as a midi.addNotes entry. */
+juce::var noteEntry(int pitch, double startBeat)
+{
+    return objectOf({ { "pitch", pitch }, { "startBeat", startBeat }, { "lengthBeats", 0.5 }, { "velocity", 90 } });
+}
+
+/** A JSON array argument from plain values. */
+juce::var arrayOf(std::initializer_list<juce::var> values)
+{
+    juce::Array<juce::var> items;
+
+    for (const auto& value : values)
+        items.add(value);
+
+    return juce::var(items);
+}
+
+/** Plugins on a track that are not the default volume and meter (the instrument and effects). */
+int insertPluginCount(const te::AudioTrack& track)
+{
+    int count = 0;
+
+    for (auto* plugin : track.pluginList)
+        if (plugin != nullptr && dynamic_cast<te::VolumeAndPanPlugin*>(plugin) == nullptr
+            && dynamic_cast<te::LevelMeterPlugin*>(plugin) == nullptr)
+            ++count;
+
+    return count;
 }
 
 } // namespace
@@ -2111,6 +2165,206 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
         const auto jamUndoDesc = edit.getUndoManager().getUndoDescription();
         check("Players_WaveS2_AurisUndoLabels",
               insertUndoDesc.startsWith("Auris: ") && jamUndoDesc.startsWith("Auris: "));
+    }
+
+    // 17. W0-3: a Session Player region cannot be edited by hand. The note commands refuse it, name
+    //     the two ways out and leave the notes alone; a plain MIDI clip still accepts all four.
+    {
+        const auto handTrackId = createMidiTrack(service, "W0-3 Hand Edit Track");
+        const auto playerClipId = vget(insertPlayerRegion(service, "bass", handTrackId, 341, 2,
+                                                          objectOf({ { "seed", 51 } })),
+                                       "clipId").toString();
+        auto* playerClip = midiClipById(edit, playerClipId);
+        const auto playerBefore = playerClip != nullptr ? midiTextOf(*playerClip) : juce::String();
+
+        const auto refusedWithBothWays = [&](const char* checkName, const auto& result)
+        {
+            const bool ok = result.status == "rejected"
+                            && result.errorMessage.contains("player.convertToMidi")
+                            && result.errorMessage.contains("player.copyToNewMidiTrack")
+                            && playerClip != nullptr && midiTextOf(*playerClip) == playerBefore;
+            check(juce::String(checkName) + (ok ? juce::String()
+                                                : ": status " + result.status + ", message " + result.errorMessage),
+                  ok);
+        };
+
+        refusedWithBothWays("Players_HandEditAddNotesRefused",
+                            service.execute("midi.addNotes",
+                                            objectOf({ { "clipId", playerClipId },
+                                                       { "notes", arrayOf({ noteEntry(64, 1.0) }) } })));
+        refusedWithBothWays("Players_HandEditRemoveNotesRefused",
+                            service.execute("midi.removeNotes",
+                                            objectOf({ { "clipId", playerClipId },
+                                                       { "pitches", arrayOf({ 60 }) } })));
+        refusedWithBothWays("Players_HandEditQuantizeRefused",
+                            service.execute("midi.quantize",
+                                            objectOf({ { "clipId", playerClipId }, { "gridBeats", 0.25 } })));
+        refusedWithBothWays("Players_HandEditTransposeRefused",
+                            service.execute("midi.transpose",
+                                            objectOf({ { "clipId", playerClipId }, { "semitones", 2 } })));
+
+        // A plain MIDI clip is not a player region, so every one of the four still applies.
+        const auto plainTrackId = createMidiTrack(service, "W0-3 Plain Track");
+        auto plainClipArgs = objectOf({ { "trackId", plainTrackId }, { "name", "W0-3 Plain" },
+                                        { "lengthBars", 2 } });
+        vset(plainClipArgs, "start", objectOf({ { "bar", 341 } }));
+        const auto plainClipId = vget(service.execute("clip.createMidi", plainClipArgs).readback,
+                                      "clipId").toString();
+
+        const auto plainAdd = service.execute("midi.addNotes",
+                                              objectOf({ { "clipId", plainClipId },
+                                                         { "notes", arrayOf({ noteEntry(64, 1.0) }) } }));
+        const auto plainTranspose = service.execute("midi.transpose",
+                                                    objectOf({ { "clipId", plainClipId }, { "semitones", 2 } }));
+        const auto plainQuantize = service.execute("midi.quantize",
+                                                   objectOf({ { "clipId", plainClipId }, { "gridBeats", 0.25 } }));
+        const auto plainRemove = service.execute("midi.removeNotes",
+                                                 objectOf({ { "clipId", plainClipId },
+                                                            { "pitches", arrayOf({ 66 }) } }));
+        const bool plainAccepts = plainAdd.status == "applied_verified"
+                                  && plainTranspose.status == "applied_verified"
+                                  && plainQuantize.status == "applied_verified"
+                                  && plainRemove.status == "applied_verified";
+        check("Players_PlainMidiClipAcceptsAllFourNoteCommands", plainAccepts);
+
+        // Piano roll: the edit gestures do nothing to a player region, and selecting still works.
+        {
+            NormaLookAndFeel look;
+            PianoRollComponent pianoRoll(edit, look);
+            pianoRoll.setSize(1100, 680);
+            pianoRoll.setProjectController(&session.getProjectController());
+            pianoRoll.setTargetClip(playerClip);
+            pianoRoll.selectAll();
+            const bool selected = pianoRoll.hasNoteSelection();
+            pianoRoll.deleteSelection();
+            pianoRoll.toggleMuteSelection();
+            pianoRoll.quantizeSelection();
+            check("Players_PianoRollEditsIgnoredOnPlayerRegion",
+                  selected && playerClip != nullptr && midiTextOf(*playerClip) == playerBefore);
+            pianoRoll.setTargetClip(nullptr);
+        }
+    }
+
+    // 18. W0-3: a region whose notes were edited outside the guard loads as plain MIDI with its notes
+    //     kept exactly, so a later tempo edit cannot regenerate it away. An untouched region stays live.
+    {
+        auto projectEdit = te::Edit::createSingleTrackEdit(session.getEngine());
+        auto tracks = te::getAudioTracks(*projectEdit);
+        te::MidiClip* region = nullptr;
+        te::MidiClip* untouched = nullptr;
+
+        if (! tracks.isEmpty()) {
+            PlayerController::InsertOptions options;
+            options.type = "bass";
+            options.startBeat = 0.0;
+            options.bars = 2;
+            options.params = objectOf({ { "seed", 81 } });
+            region = PlayerController::insertRegion(*tracks.getFirst(), options);
+
+            options.startBeat = 8.0;
+            options.params = objectOf({ { "seed", 82 } });
+            untouched = PlayerController::insertRegion(*tracks.getFirst(), options);
+        }
+
+        const auto regionId = region != nullptr ? region->itemID.toString() : juce::String();
+        const auto untouchedId = untouched != nullptr ? untouched->itemID.toString() : juce::String();
+
+        // The hand edit goes straight into the clip's MIDI list, so the stored events hash no longer matches.
+        if (region != nullptr)
+            region->getSequence().addNote(70, te::BeatPosition::fromBeats(0.75),
+                                          te::BeatDuration::fromBeats(0.25), 100, 0, nullptr);
+
+        const auto editedText = region != nullptr ? midiTextOf(*region) : juce::String();
+        const auto bundle = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                .getChildFile("kantus-players-edited-" + juce::Uuid().toString());
+
+        ProjectController projectController(session.getEngine(), *projectEdit);
+        const bool saved = region != nullptr && untouched != nullptr && projectController.saveProjectBundle(bundle);
+        auto loaded = saved ? projectController.loadProjectBundle(bundle) : nullptr;
+
+        te::MidiClip* loadedRegion = nullptr;
+        te::MidiClip* loadedUntouched = nullptr;
+
+        if (loaded != nullptr) {
+            projectController.setEdit(*loaded);
+
+            for (auto* track : te::getAudioTracks(*loaded))
+                for (auto* clip : track->getClips()) {
+                    if (clip->itemID.toString() == regionId)
+                        loadedRegion = dynamic_cast<te::MidiClip*>(clip);
+                    else if (clip->itemID.toString() == untouchedId)
+                        loadedUntouched = dynamic_cast<te::MidiClip*>(clip);
+                }
+        }
+
+        const bool converted = loadedRegion != nullptr && ! PlayerController::isPlayerRegion(*loadedRegion)
+                               && midiTextOf(*loadedRegion) == editedText;
+        const bool untouchedStaysLive = loadedUntouched != nullptr && PlayerController::isPlayerRegion(*loadedUntouched);
+
+        bool tempoKeepsNotes = false;
+
+        if (loaded != nullptr && loadedRegion != nullptr) {
+            TempoMapController tempoMap(*loaded);
+            tempoMap.setTempoAtBeat(4.0, 150.0);
+            tempoKeepsNotes = midiTextOf(*loadedRegion) == editedText;
+        }
+
+        bundle.deleteRecursively();
+        check("Players_HandEditedRegionLoadsAsMidiWithNotesKept", converted);
+        check("Players_UneditedRegionStaysPlayerOnLoad", untouchedStaysLive);
+        check("Players_TempoEditLeavesConvertedRegionNotes", tempoKeepsNotes);
+    }
+
+    // 19. W0-3: player.copyToNewMidiTrack puts a plain MIDI copy on a new track right below the region's
+    //     track, with the same instrument, and leaves the region live. One undo step removes the copy.
+    {
+        const auto copySourceId = createMidiTrack(service, "W0-3 Copy Source");
+        const auto copyClipId = vget(insertPlayerRegion(service, "bass", copySourceId, 351, 2,
+                                                        objectOf({ { "seed", 61 } })),
+                                     "clipId").toString();
+        const auto* sourceClip = midiClipById(edit, copyClipId);
+        const auto sourceText = sourceClip != nullptr ? midiTextOf(*sourceClip) : juce::String();
+        auto* sourceTrack = trackById(edit, copySourceId);
+        const int sourcePlugins = sourceTrack != nullptr ? insertPluginCount(*sourceTrack) : -1;
+        const int tracksBefore = trackCount(service);
+
+        const auto copy = service.execute("player.copyToNewMidiTrack", objectOf({ { "clipId", copyClipId } }));
+        const auto newTrackId = vget(copy.readback, "trackId").toString();
+        const auto newClipId = vget(copy.readback, "clipId").toString();
+        auto* newTrack = trackById(edit, newTrackId);
+        const auto* newClip = midiClipById(edit, newClipId);
+        const auto tracksInOrder = te::getAudioTracks(edit);
+        const bool belowSource = newTrack != nullptr && sourceTrack != nullptr
+                                 && tracksInOrder.indexOf(newTrack)
+                                        == tracksInOrder.indexOf(sourceTrack) + 1;
+
+        const bool copied = copy.status == "applied_verified" && belowSource && newClip != nullptr
+                            && ! PlayerController::isPlayerRegion(*newClip) && sourceText.isNotEmpty()
+                            && midiTextOf(*newClip) == sourceText;
+        check("Players_CopyToNewMidiTrackMakesPlainCopyBelowRegion", copied);
+
+        const bool sameInstrument = newTrack != nullptr && sourcePlugins >= 0
+                                    && insertPluginCount(*newTrack) == sourcePlugins;
+        check("Players_CopyToNewMidiTrackKeepsInstrument", sameInstrument);
+
+        const bool sourceLive = sourceClip != nullptr && PlayerController::isPlayerRegion(*sourceClip)
+                                && midiTextOf(*sourceClip) == sourceText;
+        check("Players_CopyToNewMidiTrackLeavesRegionLive", sourceLive);
+
+        service.execute("history.undo", juce::var());
+        const auto* afterUndo = midiClipById(edit, copyClipId);
+        const bool oneUndo = trackCount(service) == tracksBefore && afterUndo != nullptr
+                             && PlayerController::isPlayerRegion(*afterUndo)
+                             && midiTextOf(*afterUndo) == sourceText;
+        check("Players_CopyToNewMidiTrackIsOneUndoStep", oneUndo);
+
+        // Registered as a reversible document command, like convertToMidi.
+        const auto& specs = CommandService::specs();
+        const bool registered = std::any_of(specs.begin(), specs.end(), [](const auto& spec)
+        {
+            return spec.id == "player.copyToNewMidiTrack" && spec.safetyClass == "reversible";
+        });
+        check("Players_CopyToNewMidiTrackIsRegisteredReversible", registered);
     }
 
     // Leave the shared session as this suite found it: later suites walk every track's controls
