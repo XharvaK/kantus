@@ -480,6 +480,8 @@ target_sources(Kantus
         src/tests/DrummerSelfTests.cpp
         src/tests/DrummerV2aSelfTests.h
         src/tests/DrummerV2aSelfTests.cpp
+        src/tests/CapabilityDriftSelfTests.h
+        src/tests/CapabilityDriftSelfTests.cpp
         src/tests/DrumGrooveEngineSelfTests.h
         src/tests/DrumGrooveEngineSelfTests.cpp
         src/tests/GrooveLibrarySelfTests.h

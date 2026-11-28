@@ -102,6 +102,7 @@
 #include "tests/BassGeneratorSelfTests.h"
 #include "tests/DrumGrooveEngineSelfTests.h"
 #include "tests/DrummerV2aSelfTests.h"
+#include "tests/CapabilityDriftSelfTests.h"
 #include "tests/GrooveLibrarySelfTests.h"
 #include "tests/KeysGeneratorSelfTests.h"
 #include "tests/PlayerCommandSelfTests.h"
@@ -848,6 +849,7 @@ int runHeadlessSelfTest(const juce::StringArray& args)
         kantus::tests::runSynthPlayerSelfTests(check);
         kantus::tests::runChordIdSelfTests(session, check);
         kantus::tests::runOddMeterSelfTests(check);
+        kantus::tests::runCapabilityDriftSelfTests(check);
         writeConsoleLine("---------------------------------------------------------------");
         writeConsoleLine("Self-Test Summary: " + juce::String(passed) + " passed, "
                           + juce::String(failed) + " failed.");
@@ -1216,6 +1218,9 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     if (shouldRun("band-qa")) kantus::tests::runBandQaSelfTests(session, check);
     if (shouldRun("smart-controls")) kantus::tests::runSmartControlsSelfTests(session, check);
     if (shouldRun("odd-meter")) kantus::tests::runOddMeterSelfTests(check);
+
+    // Auris capability files name only commands and parameters that exist
+    if (shouldRun("capability-drift")) kantus::tests::runCapabilityDriftSelfTests(check);
 
     // Code audit suites that replace the session Edit run after every other suite.
     // 30. Code audit: render threading, Edit replacement and shutdown
