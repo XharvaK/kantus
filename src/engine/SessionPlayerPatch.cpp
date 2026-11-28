@@ -1064,13 +1064,15 @@ juce::var SessionPlayerJam::run(AudioSession& session, const juce::var& request,
     // K-03: aksak selects the 9/8 2+2+2+3 Turkish pop feel. The Edit owns the meter, so the
     // request must already sit on a 9/8 region; a 4/4 edit fails with a clear message rather
     // than playing a rock feel.
+    // W0-9: a bare "9/8" meter implies aksak only for the hidden turkishpop genre, so a 9/8 jam
+    // in any other genre (Balkan folk, for example) is not refused.
     const bool aksak = hasProp(request, "aksak")
                            ? static_cast<bool>(prop(request, "aksak"))
-                           : prop(request, "meter").toString().trim() == "9/8";
+                           : genreRaw == "turkishpop" && prop(request, "meter").toString().trim() == "9/8";
 
     if (aksak) {
         if (genreRaw != "turkishpop")
-            return fail("aksak requires genre turkishpop; genres: " + genreNames().joinIntoString(", "));
+            return fail("aksak is only available for the turkishpop genre, which is hidden");
 
         const auto& sig = edit.tempoSequence.getTimeSigAt(te::BeatPosition::fromBeats(startBeat));
         const auto problem = aksakProblem(sig.numerator.get(), sig.denominator.get());
