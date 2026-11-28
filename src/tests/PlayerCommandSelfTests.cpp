@@ -137,6 +137,28 @@ juce::var insertPlayerRegion(CommandService& service, const char* type, const ju
     return service.execute("player.insert", args).readback;
 }
 
+/** True when any row's `key` text names a Turkish style or genre (W0-9). */
+bool anyRowNamesTurkish(const juce::var& rows, const char* key)
+{
+    if (auto* list = rows.getArray())
+        for (const auto& row : *list)
+            if (vget(row, key).toString().containsIgnoreCase("turkish"))
+                return true;
+
+    return false;
+}
+
+/** True when any plain string in a values array names a Turkish style (W0-9). */
+bool anyValueNamesTurkish(const juce::var& values)
+{
+    if (auto* list = values.getArray())
+        for (const auto& value : *list)
+            if (value.toString().containsIgnoreCase("turkish"))
+                return true;
+
+    return false;
+}
+
 } // namespace
 
 void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
@@ -525,6 +547,41 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
         }
 
         check("Players_ListStylesAndGenres", countsOk && paramsOk && genresOk);
+    }
+
+    // W0-9 (Doc's rule: no Turkish music in Session Players). turkishPop and turkishpop are
+    // hidden from every listing. Each list source is checked: the listStyles command, then the
+    // functions the Inspector and the new-track dialog read their style menus from.
+    {
+        const auto listed = service.execute("player.listStyles", juce::var());
+        bool listingClean = ! anyRowNamesTurkish(vget(listed.readback, "genres"), "name");
+
+        if (auto* types = vget(listed.readback, "types").getArray())
+            for (const auto& entry : *types)
+                listingClean = listingClean && ! anyRowNamesTurkish(vget(entry, "styles"), "id");
+
+        check("Players_W09_ListStylesOmitsTurkishStyles", listingClean);
+
+        bool menusClean = true;
+        for (const char* type : { "drummer", "bass", "keys" }) {
+            // Named locals keep the describe results alive while their arrays are read.
+            const auto styleRows = PlayerController::describeStyles(type);
+            const auto paramRows = PlayerController::describeParams(type);
+            menusClean = menusClean && ! anyRowNamesTurkish(vget(styleRows, "styles"), "id");
+
+            const auto params = vget(paramRows, "params");
+            if (auto* list = params.getArray())
+                for (const auto& param : *list)
+                    if (vget(param, "name").toString() == "style")
+                        menusClean = menusClean && ! anyValueNamesTurkish(vget(param, "values"));
+        }
+
+        for (const auto& genre : SessionPlayerJam::genreNames())
+            menusClean = menusClean && ! genre.containsIgnoreCase("turkish");
+
+        const auto genreRows = SessionPlayerJam::describeGenres();
+        menusClean = menusClean && ! anyRowNamesTurkish(genreRows, "name");
+        check("Players_W09_StyleMenuSourcesOmitTurkishStyles", menusClean);
     }
 
     // 14. A Drummer on a drum machine kit writes to the kit's conductor with the kit's pad notes,
