@@ -175,18 +175,6 @@ bool crossesGroupBoundaryBeyondTie (const std::vector<PlayerEvent>& events,
     return false;
 }
 
-juce::var genreEntry (const juce::String& name)
-{
-    const auto genres = SessionPlayerJam::describeGenres();
-
-    if (auto* list = genres.getArray())
-        for (const auto& entry : *list)
-            if (entry.getProperty (juce::Identifier ("name"), juce::var()).toString() == name)
-                return entry;
-
-    return {};
-}
-
 juce::var paramsWithStyle (const juce::String& style)
 {
     auto* object = new juce::DynamicObject();
@@ -582,19 +570,19 @@ void runOddMeterSelfTests (const CheckFn& check)
         check ("OddMeter_BassAlignsChangeToSecond9_8Grouping", hasPlanAt (plans, 2.5));
     }
 
-    // K-03: the Turkish pop jam genre exists, validates through the patch layer, and its
-    // three styles are real. The drummer style is an existing dedicated profile; the
-    // Turkish pop voice comes from the odd meter group layer.
+    // K-03: the Turkish pop jam genre validates through the patch layer, and its three styles
+    // generate. The drummer style is an existing dedicated profile; the Turkish pop voice
+    // comes from the odd meter group layer.
+    // W0-9 hides the genre and its styles from every list (Doc's rule: no Turkish music in
+    // Session Players). A project or recipe that names them still works, so the style names
+    // are written out here instead of read from the genre listing.
     {
-        const bool named = SessionPlayerJam::genreNames().contains ("turkishpop");
-        const auto entry = genreEntry ("turkishpop");
-        const auto drummerStyle = entry.getProperty (juce::Identifier ("drummer"), juce::var()).toString();
-        const auto bassStyle = entry.getProperty (juce::Identifier ("bass"), juce::var()).toString();
-        const auto keysStyle = entry.getProperty (juce::Identifier ("keys"), juce::var()).toString();
+        check ("OddMeter_TurkishPopGenreHiddenFromListings",
+               ! SessionPlayerJam::genreNames().contains ("turkishpop"));
 
-        check ("OddMeter_TurkishPopGenreIsListed", named && entry.isObject());
-        check ("OddMeter_TurkishPopGenreUsesRealStyles",
-               drummerStyle == "turkishpop" && bassStyle == "turkishPop" && keysStyle == "turkishPop");
+        const juce::String drummerStyle { "turkishpop" };
+        const juce::String bassStyle { "turkishPop" };
+        const juce::String keysStyle { "turkishPop" };
 
         const auto drummerProblem = SessionPlayerPatch::validateParams ("drummer", paramsWithStyle (drummerStyle));
         const auto bassProblem = SessionPlayerPatch::validateParams ("bass", paramsWithStyle (bassStyle));
@@ -602,9 +590,13 @@ void runOddMeterSelfTests (const CheckFn& check)
 
         check ("OddMeter_TurkishPopGenreValidates",
                drummerProblem.isEmpty() && bassProblem.isEmpty() && keysProblem.isEmpty());
+        // W0-9: the bass and keys turkish styles are hidden from styleIds() and kept in the
+        // full list (includeHidden), which is what validation reads for old projects.
         check ("OddMeter_TurkishPopStyleLists",
-               BassGenerator::styleIds().contains (bassStyle)
-               && KeysGenerator::styleIds().contains (keysStyle)
+               ! BassGenerator::styleIds().contains (bassStyle)
+               && BassGenerator::styleIds (true).contains (bassStyle)
+               && ! KeysGenerator::styleIds().contains (keysStyle)
+               && KeysGenerator::styleIds (true).contains (keysStyle)
                && DrummerGenerator::hasDedicatedProfile (drummerStyle)
                && DrummerGenerator::hasDedicatedProfile ("turkishpop"));
 

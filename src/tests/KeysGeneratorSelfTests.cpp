@@ -674,13 +674,16 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
         check ("Keys_PresetRoundTripAndStyleCatalog: unknown style normalises to blockChords",
                KeysGenerator::requestFromVar (juce::var ("nonsense")).style == "blockChords");
 
+        // W0-9 hides Turkish Pop (Doc's rule), so the listed catalogue is 17 styles. The
+        // hidden style is still described and generated; it is checked on its own below.
         const auto ids = KeysGenerator::styleIds();
         const juce::StringArray names { "Block Chords", "Broken Chords", "Ballad Piano", "Pop Stabs",
                                         "Rhodes Groove", "Gospel Soul", "Jazz Comping", "Synth Pad",
                                         "Reggae Skank", "Funk Clav", "Latin Montuno", "Simple Pad",
                                         "Modulated Pad", "Rhythmic Chords", "Neo Soul Extended",
-                                        "House Stabs", "Ballad Arpeggios", "Turkish Pop" };
-        bool catalogue = ids.size() == 18;
+                                        "House Stabs", "Ballad Arpeggios" };
+        bool catalogue = ids.size() == 17 && ! ids.contains ("turkishPop")
+                         && KeysGenerator::styleIds (true).size() == 18;
 
         for (int i = 0; i < ids.size() && catalogue; ++i)
         {
@@ -697,8 +700,14 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
                 catalogue = false;
         }
 
-        check ("Keys_PresetRoundTripAndStyleCatalog: 18 styles with names, descriptions, GM programs and notes",
+        check ("Keys_PresetRoundTripAndStyleCatalog: 17 listed styles with names, descriptions, GM programs and notes",
                catalogue);
+
+        // W0-9: the hidden Turkish Pop style keeps its name and still plays when named.
+        check ("Keys_W09_HiddenTurkishPopStillNamesAndGenerates",
+               KeysGenerator::styleDisplayName ("turkishPop") == "Turkish Pop"
+               && ! notesOf (KeysGenerator::generate (KeysGenerator::defaultsForStyle ("turkishPop"),
+                                                       cMajorContext (16.0))).empty());
     }
 
     // 14. Every style over C, Am, F, G7 with seeds 1 to 4: no pitch twice within 5 ms, and every left hand

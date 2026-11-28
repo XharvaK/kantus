@@ -86,6 +86,10 @@ public:
     static juce::var describeParams(const juce::String& type);
     static juce::var describeStyles(const juce::String& type);
 
+    /** Every style id a type accepts, hidden ones included (W0-9). Validation and old
+        projects use this; menus and listings use describeStyles, which leaves hidden styles out. */
+    static juce::StringArray knownStyleIds(const juce::String& type);
+
     /** Checks the value of every recipe key that has a documented range or set of values.
         Returns an empty string when fine. Key names are checked by validateParams. */
     static juce::String validateParamValues(const juce::String& type, const juce::var& params);

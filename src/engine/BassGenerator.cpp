@@ -141,6 +141,8 @@ struct StyleSpec
     std::vector<FillShape> fills;
     /** Walking styles: keep half notes whatever the section energy says (jazzTwoFeel). */
     bool twoFeel = false;
+    /** W0-9: hidden from styleIds() and every list built on it. A named style still generates. */
+    bool hidden = false;
 };
 
 const std::vector<StyleSpec>& styleTable()
@@ -362,7 +364,7 @@ const std::vector<StyleSpec>& styleTable()
           { "R-5-R---5-R-A---", "R---5-R-5---R-A-", "R-5---R-5-R---A-",
             "R---5---R-5-R-A-", "R-5-R-5---R---A-", "R---R-5-R---5-A-" },
           "R-5-R-5-R-5-R-A-",
-          { walkUp, octavePickup, chromaticRun } },
+          { walkUp, octavePickup, chromaticRun }, false, true },   // W0-9: hidden (Doc's rule)
     };
 
     return table;
@@ -3456,12 +3458,13 @@ std::vector<PlayerEvent> finishEvents (const Plan& p, std::vector<Note> notes)
 //==============================================================================
 // Public interface
 
-juce::StringArray BassGenerator::styleIds()
+juce::StringArray BassGenerator::styleIds (bool includeHidden)
 {
     juce::StringArray ids;
 
     for (const auto& spec : styleTable())
-        ids.add (spec.id);
+        if (includeHidden || ! spec.hidden)
+            ids.add (spec.id);
 
     return ids;
 }

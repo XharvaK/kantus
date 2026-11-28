@@ -180,8 +180,9 @@ public:
         phi in [0, 1], clamped to [0, 1]. At phi 0 it is 1 - amount, at phi 1 it is 1. */
     static double pumpEnvelope (double phi, double amount, double shape) noexcept;
 
-    /** Style ids in display order, with display names and one line descriptions. */
-    static juce::StringArray styleIds();
+    /** Style ids in display order, with display names and one line descriptions. Hidden styles
+        (W0-9) are left out unless includeHidden is set; they still generate when named. */
+    static juce::StringArray styleIds (bool includeHidden = false);
     static juce::String styleDisplayName (const juce::String& styleId);
     static juce::String styleDescription (const juce::String& styleId);
 

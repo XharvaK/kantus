@@ -388,15 +388,10 @@ juce::StringArray allowedParamKeys(const juce::String& type, juce::StringArray& 
     return keys;
 }
 
+// Validation accepts hidden styles too (W0-9), so saved projects that name one still load.
 juce::StringArray styleIdsOf(const juce::String& type)
 {
-    juce::StringArray ids;
-    const auto described = PlayerController::describeStyles(type);
-    const auto styleRows = prop(described, "styles");
-    if (auto* list = styleRows.getArray())
-        for (const auto& entry : *list)
-            ids.add(prop(entry, "id").toString());
-    return ids;
+    return PlayerController::knownStyleIds(type);
 }
 
 struct GenreSpec
@@ -407,6 +402,7 @@ struct GenreSpec
     const char* keys;
     double swing;            // negative leaves swing to the style default
     bool swingSixteenths;
+    bool hidden = false;     // W0-9: left out of genre listings; findGenre still accepts it
 };
 
 const std::vector<GenreSpec>& genreTable()
@@ -430,7 +426,7 @@ const std::vector<GenreSpec>& genreTable()
         { "electronic", "electronic", "synth808",      "synthPad",     -1.0, false },
         { "afrobeat",   "afrobeat",   "funkSlap",      "funkClav",     -1.0, false },
         { "punk",       "punk",       "indiePick",     "popStabs",     -1.0, false },
-        { "turkishpop", "turkishpop", "turkishPop",    "turkishPop",   -1.0, false },
+        { "turkishpop", "turkishpop", "turkishPop",    "turkishPop",   -1.0, false, true },   // W0-9: hidden
     };
     return table;
 }
@@ -961,7 +957,8 @@ juce::StringArray SessionPlayerJam::genreNames()
     juce::StringArray names;
 
     for (const auto& genre : genreTable())
-        names.add(genre.name);
+        if (! genre.hidden)
+            names.add(genre.name);
 
     return names;
 }
@@ -971,6 +968,9 @@ juce::var SessionPlayerJam::describeGenres()
     juce::Array<juce::var> genres;
 
     for (const auto& genre : genreTable()) {
+        if (genre.hidden)
+            continue;
+
         auto entry = makeObject();
         setProp(entry, "name", juce::String(genre.name));
         setProp(entry, "drummer", juce::String(genre.drummer));

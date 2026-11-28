@@ -53,6 +53,9 @@ struct KeysStyle
     double lfoRate = 1.0;
     double lfoVelocity = 0.0;
     double lfoLength = 0.0;
+
+    /** W0-9: hidden from styleIds() and every list built on it. A named style still generates. */
+    bool hidden = false;
 };
 
 const std::array<KeysStyle, 18>& styles()
@@ -188,7 +191,8 @@ const std::array<KeysStyle, 18>& styles()
           { { "C-------C-------", "O---------------", "C-----C---C-----", "O---------------" },
             { "C---C---C---C---", "O---------------", "C-----C---C---C-", "O-------O-------" },
             { "C--C--C-.C--C-A-", "O---O---O---O---", "C--C---C-C--C---", "O---O---O---O---" } },
-          "C---C---C-C-C-A-", "O-------O---O---" }
+          "C---C---C-C-C-A-", "O-------O---O---",
+          false, "sine", "beats", 0, 1.0, 0.0, 0.0, true }   // W0-9: hidden (Doc's rule)
     }};
 
     return table;
@@ -414,12 +418,13 @@ KeysRequest KeysGenerator::defaultsForStyle (const juce::String& styleId)
     return normalised (r);
 }
 
-juce::StringArray KeysGenerator::styleIds()
+juce::StringArray KeysGenerator::styleIds (bool includeHidden)
 {
     juce::StringArray ids;
 
     for (const auto& s : styles())
-        ids.add (s.id);
+        if (includeHidden || ! s.hidden)
+            ids.add (s.id);
 
     return ids;
 }

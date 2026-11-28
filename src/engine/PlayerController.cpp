@@ -184,12 +184,27 @@ double number(const juce::var& value, double fallback)
 }
 
 //==============================================================================
+// W0-9 (Doc's rule: no Turkish music in Session Players). Hidden styles are left out of every
+// list and menu. A recipe or project that already names one still validates and generates.
+const juce::StringArray kHiddenDrummerStyles { "turkishpop" };
+
+juce::StringArray styleListFor(const juce::String& type, bool includeHidden)
+{
+    if (type == "bass") return BassGenerator::styleIds(includeHidden);
+    if (type == "keys") return KeysGenerator::styleIds(includeHidden);
+    if (type == "synth") return SynthPlayerGenerator::styleIds();
+
+    auto ids = kDrummerStyles;
+    if (! includeHidden)
+        for (const auto& hidden : kHiddenDrummerStyles)
+            ids.removeString(hidden);
+    return ids;
+}
+
+// The styles offered in lists, menus and listing commands.
 juce::StringArray stylesFor(const juce::String& type)
 {
-    if (type == "bass") return BassGenerator::styleIds();
-    if (type == "keys") return KeysGenerator::styleIds();
-    if (type == "synth") return SynthPlayerGenerator::styleIds();
-    return kDrummerStyles;
+    return styleListFor(type, false);
 }
 
 juce::var drummerRequestVar(const DrummerRequest& request)
@@ -375,7 +390,8 @@ juce::String validateParams(const juce::String& type, const juce::var& params, c
 
     if (hasKey(params, "style")) {
         const auto style = getKey(params, "style").toString();
-        if (!stylesFor(type).contains(style))
+        // Validation accepts hidden styles too (W0-9), so saved projects still load.
+        if (!styleListFor(type, true).contains(style))
             return "unknown " + type + " style '" + style + "'; styles: " + stylesFor(type).joinIntoString(", ");
     }
 
@@ -2065,6 +2081,11 @@ juce::String PlayerController::validateParamValues(const juce::String& type, con
     }
 
     return {};
+}
+
+juce::StringArray PlayerController::knownStyleIds(const juce::String& rawType)
+{
+    return styleListFor(normaliseType(rawType), true);
 }
 
 juce::var PlayerController::describeStyles(const juce::String& rawType)
