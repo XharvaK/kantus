@@ -1132,6 +1132,9 @@ void appendSkeleton (std::vector<RawHit>& hits,
     const auto openStream = players::stream (request.seed, players::tag ("drum.open"));
     const auto hatStream = players::stream (request.seed, players::tag ("drum.hatVariation"));
 
+    // W0-2 (A5): one chord-stab crash per 4-bar phrase at most, tracked by absolute phrase.
+    std::vector<std::uint32_t> stabbedPhrases;
+
     auto add = [&hits, scale] (DrumPiece piece, int pitch, double grooveBeat, double grooveLength,
                                int velocity, const char* articulation, bool swingable)
     {
@@ -1273,7 +1276,14 @@ void appendSkeleton (std::vector<RawHit>& hits,
                 std::sort (kicks.begin(), kicks.end());
             }
 
-            if (followStr >= 0.35 && barComplexity >= 0.3)
+            // W0-2 (A5): a chord stab lands only on the downbeat of a 4-bar phrase start or a
+            // section start, never on beats 2 and 4, and at most one per phrase.
+            const std::uint32_t stabPhrase = absBar / 4u;
+            const bool stabAnchor = absBar % 4u == 0u || context.isSectionStartBar (bar);
+            const bool stabTaken = std::find (stabbedPhrases.begin(), stabbedPhrases.end(), stabPhrase)
+                                   != stabbedPhrases.end();
+
+            if (followStr >= 0.35 && barComplexity >= 0.3 && stabAnchor && ! stabTaken)
             {
                 for (const auto& onset : context.followRhythm)
                 {
@@ -1285,6 +1295,9 @@ void appendSkeleton (std::vector<RawHit>& hits,
                         continue;
 
                     const double q = std::round (std::clamp (rel, 0.0, barLength - 0.25) * 4.0) / 4.0;
+                    if (! sameGrid (q, 0.0))
+                        continue;
+
                     const double outBeat = (barStart + q) * scale;
                     const bool nearCrash = std::any_of (hits.begin(), hits.end(), [outBeat] (const RawHit& h) {
                         return (h.piece == DrumPiece::crash || h.piece == DrumPiece::china)
@@ -1294,9 +1307,13 @@ void appendSkeleton (std::vector<RawHit>& hits,
                     {
                         const auto slot = static_cast<std::uint32_t> (slotTickOf (q));
                         if (players::unit (followStream, absBar, slot, players::tag ("stab")) < followStr)
+                        {
                             add (DrumPiece::crash, request.crashNote, barStart + q, 0.85,
                                  juce::jlimit (75, 124, style.snareVelocity + intensityShift (request.intensity, 0.8)),
                                  "crash", false);
+                            stabbedPhrases.push_back (stabPhrase);
+                            break;
+                        }
                     }
                 }
             }
@@ -2047,7 +2064,8 @@ std::vector<FillSpan> fillSpansFor (const DrummerRequest& request, const StylePr
     const double step = fillStepFor (style, request.fills, request.fillComplexity);
     const double endFillBeats = 1.0 + 1.5 * request.fills;
     const double midFactor = request.fills > 0.66 ? 0.5 : 0.4;
-    const bool heavy = request.fills >= 0.35;
+    // W0-2 (A6): heavy fills, which end in a crash on the landing, start above 0.66 (report 32).
+    const bool heavy = request.fills > 0.66;
     const int phraseBars = 4;
 
     auto addSpan = [&spans, barLength, step, heavy, scale] (int bar, double length, bool phraseEnd)
@@ -3493,6 +3511,40 @@ std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawReque
                 crash.beat = crashBeat;
                 crash.length = 1.0 * scale;
                 crash.velocity = 118 + juce::roundToInt (6.0 * request.intensity);
+                crash.swingable = false;
+                crash.articulation = "crash";
+                hits.push_back (crash);
+            }
+        }
+        else
+        {
+            // W0-2 (spec 38 10.2, GMD report 32): a fill that is not heavy lands on a crash
+            // about 0.05 + 0.15 * fills of the time (about 10 percent at fills 0.35, 12 at 0.5).
+            // The draw has its own stream and tag, so no existing stream shifts. The landing
+            // never doubles a crash or china already within 0.25 beats. The piece mask and the
+            // region end clamp run later over every hit, as they do for the heavy crash.
+            const double crashBeat = span.startOut + span.lengthOut;
+            const bool crashNearLanding = std::any_of (hits.begin(), hits.end(),
+                                                       [crashBeat] (const RawHit& hit)
+                                                       {
+                                                           return (hit.piece == DrumPiece::crash
+                                                                   || hit.piece == DrumPiece::china)
+                                                                  && std::abs (hit.beat - crashBeat) <= 0.25 + 1.0e-9;
+                                                       });
+            const double chance = 0.05 + 0.15 * clamp01 (request.fills);
+            const auto landingStream = players::stream (request.seed, players::tag ("drum.landingCrash"));
+            const auto landingAbsBar = static_cast<std::uint32_t> (context.regionStartBar + span.bar);
+
+            if (! crashNearLanding && crashBeat < limitBeats - 1.0e-9
+                && players::unit (landingStream, landingAbsBar, static_cast<std::uint32_t> (span.bar),
+                                  players::tag ("landingCrash")) < chance)
+            {
+                RawHit crash;
+                crash.piece = DrumPiece::crash;
+                crash.pitch = request.crashNote;
+                crash.beat = crashBeat;
+                crash.length = 1.0 * scale;
+                crash.velocity = 110 + juce::roundToInt (6.0 * request.intensity);
                 crash.swingable = false;
                 crash.articulation = "crash";
                 hits.push_back (crash);

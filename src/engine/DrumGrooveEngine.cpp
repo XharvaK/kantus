@@ -1493,8 +1493,12 @@ public:
                 hit.dead = true;
         }
 
+        // W0-2 (A5): a chord stab lands only on the downbeat of a 4-bar phrase start or a
+        // section start, never on beats 2 and 4, and at most one per phrase.
         if (followStrength >= 0.4)
         {
+            std::vector<int> stabbedPhrases;
+
             for (const auto& onset : context.followRhythm)
             {
                 if (onset.cymbal < 0.65f)
@@ -1502,6 +1506,13 @@ public:
 
                 const int bar = static_cast<int> (std::floor (onset.gridBeat / kBarBeats + 1.0e-9));
                 if (bar < 0 || bar >= bars || barLaysOut (bar))
+                    continue;
+
+                const int absBar = context.regionStartBar + bar;
+                const int phrase = absBar / 4;
+                const bool downbeat = std::abs (onset.gridBeat - bar * kBarBeats) < 0.02;
+                const bool anchor = absBar % 4 == 0 || context.isSectionStartBar (bar);
+                if (! downbeat || ! anchor || std::find (stabbedPhrases.begin(), stabbedPhrases.end(), phrase) != stabbedPhrases.end())
                     continue;
 
                 const bool nearCrash = std::any_of (hits.begin(), hits.end(), [&onset] (const Hit& existing) {
@@ -1512,8 +1523,11 @@ public:
                 {
                     const int slotInBar = ((static_cast<int> (std::llround (onset.gridBeat * 4.0)) % 16) + 16) % 16;
                     if (players::unit (seed, u32 (bar), u32 (slotInBar), players::tag ("conformStab")) < followStrength)
+                    {
                         addFixed (GroovePiece::crash, bar, onset.gridBeat,
                                   juce::jlimit (78, 122, onset.velocity), 0, false);
+                        stabbedPhrases.push_back (phrase);
+                    }
                 }
             }
         }

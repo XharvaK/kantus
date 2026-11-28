@@ -1333,7 +1333,7 @@ LandingTally landingTallyOf (const std::vector<DrumNote>& notes, const DrummerGe
     return tally;
 }
 
-LandingTally pooledLandingsAt (double fills, int seedCount, int bars, int* totalCrashes = nullptr)
+LandingTally pooledLandingsAt (double fills, int seedCount, int bars)
 {
     LandingTally pooled;
 
@@ -1354,9 +1354,6 @@ LandingTally pooledLandingsAt (double fills, int seedCount, int bars, int* total
         pooled.plain += tally.plain;
         pooled.crashes += tally.crashes;
     }
-
-    if (totalCrashes != nullptr)
-        *totalCrashes = pooled.crashes;
 
     return pooled;
 }
@@ -1487,8 +1484,7 @@ void checkW02PlainLandings (const CheckFn& check)
 
     for (const auto& point : points)
     {
-        int crashes = 0;
-        const auto pooled = pooledLandingsAt (point.fills, seedCount, bars, &crashes);
+        const auto pooled = pooledLandingsAt (point.fills, seedCount, bars);
         const double rate = pooled.landings > 0 ? static_cast<double> (pooled.plain) / pooled.landings : 0.0;
 
         check ("W0-2 plain landing rate at " + juce::String (point.label) + " is "
@@ -1497,17 +1493,19 @@ void checkW02PlainLandings (const CheckFn& check)
                    + " fill bars, " + juce::String (seedCount) + " seeds of 16 bars; band 0.850 to 0.920)",
                pooled.landings > 0 && rate >= 0.85 - 1.0e-9 && rate <= 0.92 + 1.0e-9);
 
-        // Ratchet: the reverted fill curve must not crash more than the SP-3 head did. SP-3 head
-        // measured 7.000 crash notes per 16 bars at fills 0.5 (224 in 32 seeds), all of them heavy
-        // fill-end crashes on a landing.
-        if (point.fills == 0.5)
-        {
-            const double perSixteenBars = static_cast<double> (crashes) / seedCount;
-            check ("W0-2 crash notes per 16 bars at fills 0.5 is " + juce::String (perSixteenBars, 3)
-                       + " (" + juce::String (crashes) + " in " + juce::String (seedCount)
-                       + " seeds; ceiling 7.000 from the SP-3 head)",
-                   perSixteenBars <= 7.0 + 1.0e-9);
-        }
+        // At these fills every crash note is a landing crash, so the crash notes equal the
+        // non-plain landings. The expected landing crash share is 0.05 + 0.15 * fills. The SP-3
+        // head had 7.000 per 16 bars at fills 0.5 (heavy fill ends only); this replaces that
+        // ceiling, which pinned the heavy curve and not the landing behaviour.
+        const int landingCrashes = pooled.landings - pooled.plain;
+        const double perSixteenBars = static_cast<double> (pooled.crashes) / seedCount;
+        const double expectedShare = 0.05 + 0.15 * point.fills;
+        check ("W0-2 crash notes at " + juce::String (point.label) + " are only landing crashes: "
+                   + juce::String (pooled.crashes) + " notes against " + juce::String (landingCrashes)
+                   + " non-plain landings over " + juce::String (seedCount) + " seeds ("
+                   + juce::String (perSixteenBars, 3) + " per 16 bars; expected landing share "
+                   + juce::String (expectedShare, 3) + ")",
+               pooled.crashes == landingCrashes);
     }
 }
 
