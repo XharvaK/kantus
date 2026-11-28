@@ -2146,6 +2146,64 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
                off - on >= 0.10);
     }
 
+    // W1-5 (listening pack, song 6): when the drums own a bar, the keys simplify to the bar's half-bar
+    // anchors (beat 1 and beat 3). A Rhodes cell whose hits all fall off those anchors, with the followed
+    // snare on the eighths, then lost every hit and the bar went silent. A bar that had a hit must keep one.
+    {
+        auto context = makeContext (8.0, { makeChord (0.0, 8.0, 0, { 0, 3, 7, 10 }, "Cm7") });
+        context.hasFollowTrack = true;
+        context.decisions.fillOwner.assign (2, FillOwner::none);
+        context.decisions.fillOwner[0] = FillOwner::drums;
+
+        for (int i = 0; i < 8; ++i)
+        {
+            RhythmOnset onset;
+            onset.beat = i * 0.5;        // the followed snare sits on every eighth of bar 1
+            onset.gridBeat = onset.beat;
+            onset.snare = 1.0f;
+            onset.velocity = 110;
+            context.followRhythm.push_back (onset);
+        }
+
+        int silentRuns = 0;
+        int firstSilentSeed = -1;
+        double firstSilentComplexity = 0.0;
+
+        for (double complexity : { 0.2, 0.5, 0.8, 0.95 })
+        for (int seed = 1; seed <= 24; ++seed)
+        {
+            auto request = KeysGenerator::defaultsForStyle ("rhodesGroove");
+            request.seed = seed;
+            request.complexity = complexity;
+            request.fills = 0.0;
+            request.humanize = 0.0;
+            request.strum = 0.0;
+            request.leftHand = false;
+
+            bool hitInSnareBar = false;
+
+            for (const auto& n : rightNotesOf (KeysGenerator::generate (request, context)))
+                if (n.startBeats >= -1.0e-6 && n.startBeats < 4.0 - 1.0e-6)
+                    hitInSnareBar = true;
+
+            if (! hitInSnareBar)
+            {
+                ++silentRuns;
+
+                if (firstSilentSeed < 0)
+                {
+                    firstSilentSeed = seed;
+                    firstSilentComplexity = complexity;
+                }
+            }
+        }
+
+        check ("Keys_RhodesKeepsAHitInADrumOwnedBar: bar 1 has no Rhodes onset in " + juce::String (silentRuns)
+                   + " of 96 runs (first seed " + juce::String (firstSilentSeed) + " at complexity "
+                   + juce::String (firstSilentComplexity, 2) + "), though the drums own the bar and the followed snare is on every eighth",
+               silentRuns == 0);
+    }
+
     // C2-07 R20 K6: the new left hand styles.
     {
         const auto context = makeContext (16.0, { makeChord (0.0, 16.0, 0, { 0, 4, 7, 10 }, "C7") });
