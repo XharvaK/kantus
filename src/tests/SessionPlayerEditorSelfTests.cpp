@@ -3,8 +3,10 @@
 #include "engine/AudioSession.h"
 #include "engine/BassGenerator.h"
 #include "engine/GrooveLibrary.h"
+#include "engine/PatchLibrary.h"
 #include "engine/PlayerController.h"
 #include "engine/ProjectController.h"
+#include "engine/SessionPlayerPatch.h"
 #include "engine/UndoScope.h"
 #include "ui/MainComponent.h"
 #include "ui/NormaLookAndFeel.h"
@@ -151,12 +153,123 @@ bool labelTextFits(juce::Label* label)
     return text_fit::widthOf(font, label->getText()) <= textWidth;
 }
 
+/** W1-SND: the curated patch each style plays on. Every style id a player accepts (hidden ones
+    included) must name a .kpatch that ships under resources/patches, and the category picks a
+    listener would notice first must hold. Turkish styles stay on the generic default (Doc's rule). */
+void checkCuratedPatchMap(const CheckFn& check)
+{
+    juce::StringArray curated;
+    for (const auto& file : PatchLibrary::resourcesRoot().getChildFile ("patches")
+                                .findChildFiles (juce::File::findFiles, true, "*.kpatch"))
+        curated.add (file.getFileNameWithoutExtension());
+
+    const juce::StringArray types { "drummer", "bass", "keys", "synth" };
+
+    for (const auto& type : types)
+        for (const auto& style : PlayerController::knownStyleIds (type))
+        {
+            const auto patchId = SessionPlayerPatch::curatedPatchIdFor (type, style);
+            const bool exists = curated.contains (patchId);
+
+            check ("W1-SND " + type + " style '" + style + "' maps to curated patch '" + patchId + "' which "
+                       + (exists ? "exists" : "has no .kpatch under resources/patches"),
+                   exists);
+            check ("W1-SND " + type + " style '" + style + "' does not use a guitar patch (" + patchId + ")",
+                   ! patchId.startsWith ("gtr."));
+        }
+
+    const auto patchFor = [] (const juce::String& type, const juce::String& style) {
+        return SessionPlayerPatch::curatedPatchIdFor (type, style);
+    };
+
+    {
+        const auto patch = patchFor ("keys", "rhodesGroove");
+        check ("W1-SND keys rhodesGroove plays an ep.* Rhodes, not a grand piano (" + patch + ")",
+               patch.startsWith ("ep."));
+    }
+    {
+        const auto patch = patchFor ("keys", "funkClav");
+        check ("W1-SND keys funkClav plays org.funky_clavinet (" + patch + ")",
+               patch == "org.funky_clavinet");
+    }
+    {
+        const auto patch = patchFor ("keys", "synthPad");
+        check ("W1-SND keys synthPad plays a syn.* pad, not a grand piano (" + patch + ")",
+               patch.startsWith ("syn.") && patch.contains ("pad"));
+    }
+    {
+        const auto patch = patchFor ("keys", "modulatedPad");
+        check ("W1-SND keys modulatedPad plays a syn.* pad, not a grand piano (" + patch + ")",
+               patch.startsWith ("syn.") && patch.contains ("pad"));
+    }
+    {
+        const auto patch = patchFor ("keys", "houseStabs");
+        check ("W1-SND keys houseStabs plays an ep.* or syn.* stab sound (" + patch + ")",
+               patch.startsWith ("ep.") || patch.startsWith ("syn."));
+    }
+    {
+        const auto patch = patchFor ("keys", "gospelSoul");
+        check ("W1-SND keys gospelSoul plays org.gospel_b3_tonewheel (" + patch + ")",
+               patch == "org.gospel_b3_tonewheel");
+    }
+    {
+        const auto patch = patchFor ("bass", "synth808");
+        check ("W1-SND bass synth808 plays bass.808_sub_glide, not the fingered P-bass (" + patch + ")",
+               patch == "bass.808_sub_glide");
+    }
+    {
+        const auto patch = patchFor ("bass", "uprightJazz");
+        check ("W1-SND bass uprightJazz plays bass.warm_upright_acoustic (" + patch + ")",
+               patch == "bass.warm_upright_acoustic");
+    }
+    {
+        const auto patch = patchFor ("bass", "funkSlap");
+        check ("W1-SND bass funkSlap plays a punchy P-bass, not the default fingered P (" + patch + ")",
+               patch == "bass.muted_soul_p_bass");
+    }
+    {
+        const auto patch = patchFor ("drummer", "jazz");
+        check ("W1-SND drummer jazz plays drum.swirly_brush_kit (" + patch + ")",
+               patch == "drum.swirly_brush_kit");
+    }
+    {
+        const auto patch = patchFor ("drummer", "trap");
+        check ("W1-SND drummer trap plays edrum.classic_analog_808 (" + patch + ")",
+               patch == "edrum.classic_analog_808");
+    }
+
+    // Acoustic piano only for the piano styles. Any other Keys style that lands on an ap.* patch
+    // is listed here with its reason: latinMontuno (bright pop piano, the Latin piano voice),
+    // jazzComp (studio grand, acoustic comping), turkishPop (the generic Keys default, W0-9).
+    const juce::StringArray acousticPianoKeys { "blockChords", "brokenChords", "balladPiano",
+                                                "balladArpeggios", "jazzComp", "latinMontuno",
+                                                "turkishPop" };
+
+    for (const auto& style : PlayerController::knownStyleIds ("keys"))
+    {
+        const auto patch = patchFor ("keys", style);
+        check ("W1-SND keys style '" + style + "' plays an acoustic ap.* piano only when it is a piano style ("
+                   + patch + ")",
+               ! patch.startsWith ("ap.") || acousticPianoKeys.contains (style));
+    }
+
+    // Turkish styles are hidden and stay on the generic default, with no new sound (W0-9).
+    check ("W1-SND drummer turkishpop stays on the generic drum default (studio tight kit)",
+           patchFor ("drummer", "turkishpop") == "drum.studio_tight_kit_black_pearl");
+    check ("W1-SND bass turkishPop stays on the generic bass default (fingered studio P-bass)",
+           patchFor ("bass", "turkishPop") == "bass.fingered_studio_p_bass");
+    check ("W1-SND keys turkishPop stays on the generic keys default (studio grand)",
+           patchFor ("keys", "turkishPop") == "ap.studio_grand");
+}
+
 } // namespace
 
 void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check)
 {
     auto& edit = session.getEdit();
     auto& projects = session.getProjectController();
+
+    checkCuratedPatchMap (check);
 
     // Each editor test adds undo transactions. Start from an empty stack and clear it again at
     // the end, as the other Session Player suites do.
