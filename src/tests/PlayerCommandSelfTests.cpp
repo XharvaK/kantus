@@ -355,6 +355,28 @@ void checkW12InspectReadouts(CommandService& service, te::Edit& edit, const Chec
     const char* readouts[] = { "ghostVelocityGap", "physicalSpeedViolations", "groupAccentRatio", "swingRatio8",
                                "swingRatio16", "microtimingSdMs", "arcMetrics" };
 
+    // W1-PC1: an installed kit that calibrates the gm map (the Virtuosity soul kit on the PC) leaves
+    // its velocity curves in the process, and the Drummer's default gm map then plays the snare at
+    // velocities that leave no ghost or no accent for ghostVelocityGap. Register such a kit here, as
+    // an earlier block does, so the readouts are checked against the content the PC has.
+    SessionPlayerPatch::KitCalibrationGuard calibrationGuard ("gm");
+    {
+        const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                                .getChildFile ("kantus-w12-calibration-" + juce::Uuid().toString());
+        folder.createDirectory();
+        const auto sfz = folder.getChildFile ("CalibratedKit.sfz");
+        sfz.replaceWithText (
+            "<region> key=38 lovel=1 hivel=40 sample=snare_soft.wav\n"
+            "<region> key=38 lovel=41 hivel=90 sample=snare_mid.wav\n"
+            "<region> key=38 lovel=91 hivel=127 sample=snare_hard.wav\n"
+            "<region> key=36 lovel=1 hivel=60 sample=kick_soft.wav\n"
+            "<region> key=36 lovel=61 hivel=127 sample=kick_hard.wav\n"
+            "<region> key=42 lovel=1 hivel=64 sample=hat_soft.wav\n"
+            "<region> key=42 lovel=65 hivel=127 sample=hat_hard.wav\n");
+        SessionPlayerPatch::calibrateKitFromSfz ("gm", sfz);
+        folder.deleteRecursively();
+    }
+
     // A rock Drummer in 4/4 with a fixed seed. Every readout applies here except the bass-only and 7/8 ones.
     const auto drumTrackId = createMidiTrack(service, "W12 Drummer Readouts");
     const auto drummer = service.execute("player.insertDrummer",
