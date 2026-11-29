@@ -1,4 +1,5 @@
 #include "dsp/TrimProcessor.h"
+#include "dsp/PluginParameterDetach.h"
 
 #include <algorithm>
 #include <cmath>
@@ -45,6 +46,8 @@ TrimPlugin::TrimPlugin(te::PluginCreationInfo info)
 
 TrimPlugin::~TrimPlugin()
 {
+    // Detach before the CachedValue members are destroyed (see PluginParameterDetach.h).
+    detachParametersFromCachedValues(*this);
     notifyListenersOfDeletion();
 }
 

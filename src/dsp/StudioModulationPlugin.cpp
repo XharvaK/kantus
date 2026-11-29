@@ -1,4 +1,5 @@
 #include "dsp/StudioModulationPlugin.h"
+#include "dsp/PluginParameterDetach.h"
 
 #include <algorithm>
 #include <cmath>
@@ -141,6 +142,8 @@ StudioModulationPlugin::StudioModulationPlugin(te::PluginCreationInfo info)
 
 StudioModulationPlugin::~StudioModulationPlugin()
 {
+    // Detach before the CachedValue members are destroyed (see PluginParameterDetach.h).
+    detachParametersFromCachedValues(*this);
     notifyListenersOfDeletion();
 }
 

@@ -1,4 +1,5 @@
 #include "dsp/StudioDrivePlugin.h"
+#include "dsp/PluginParameterDetach.h"
 
 #include "engine/Profiling.h"
 #include "tests/RtAllocationProbe.h"
@@ -108,6 +109,8 @@ StudioDrivePlugin::StudioDrivePlugin(te::PluginCreationInfo info)
 
 StudioDrivePlugin::~StudioDrivePlugin()
 {
+    // Detach before the CachedValue members are destroyed (see PluginParameterDetach.h).
+    detachParametersFromCachedValues(*this);
     notifyListenersOfDeletion();
 }
 

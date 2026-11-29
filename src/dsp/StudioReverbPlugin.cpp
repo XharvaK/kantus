@@ -1,4 +1,5 @@
 #include "dsp/StudioReverbPlugin.h"
+#include "dsp/PluginParameterDetach.h"
 
 #include <algorithm>
 #include <cmath>
@@ -168,6 +169,8 @@ StudioReverbPlugin::StudioReverbPlugin(te::PluginCreationInfo info)
 
 StudioReverbPlugin::~StudioReverbPlugin()
 {
+    // Detach before the CachedValue members are destroyed (see PluginParameterDetach.h).
+    detachParametersFromCachedValues(*this);
     notifyListenersOfDeletion();
 }
 

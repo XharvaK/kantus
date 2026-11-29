@@ -1,4 +1,5 @@
 #include "dsp/TapeDelayPlugin.h"
+#include "dsp/PluginParameterDetach.h"
 
 #include <algorithm>
 #include <cmath>
@@ -159,6 +160,8 @@ TapeDelayPlugin::TapeDelayPlugin(te::PluginCreationInfo info)
 
 TapeDelayPlugin::~TapeDelayPlugin()
 {
+    // Detach before the CachedValue members are destroyed (see PluginParameterDetach.h).
+    detachParametersFromCachedValues(*this);
     notifyListenersOfDeletion();
 }
 

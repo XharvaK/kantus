@@ -1,4 +1,5 @@
 #include "dsp/StudioOscillatorPlugin.h"
+#include "dsp/PluginParameterDetach.h"
 
 #include <algorithm>
 #include <cmath>
@@ -71,6 +72,8 @@ StudioOscillatorPlugin::StudioOscillatorPlugin(te::PluginCreationInfo info)
 
 StudioOscillatorPlugin::~StudioOscillatorPlugin()
 {
+    // Detach before the CachedValue members are destroyed (see PluginParameterDetach.h).
+    detachParametersFromCachedValues(*this);
     notifyListenersOfDeletion();
 }
 

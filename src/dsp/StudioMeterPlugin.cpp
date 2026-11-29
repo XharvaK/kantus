@@ -1,4 +1,5 @@
 #include "dsp/StudioMeterPlugin.h"
+#include "dsp/PluginParameterDetach.h"
 
 #include <algorithm>
 #include <cmath>
@@ -53,6 +54,8 @@ StudioMeterPlugin::StudioMeterPlugin(te::PluginCreationInfo info)
 
 StudioMeterPlugin::~StudioMeterPlugin()
 {
+    // Detach before the CachedValue members are destroyed (see PluginParameterDetach.h).
+    detachParametersFromCachedValues(*this);
     notifyListenersOfDeletion();
 }
 

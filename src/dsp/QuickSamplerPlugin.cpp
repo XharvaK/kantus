@@ -1,4 +1,5 @@
 #include "dsp/QuickSamplerPlugin.h"
+#include "dsp/PluginParameterDetach.h"
 
 #include <algorithm>
 #include <cmath>
@@ -125,6 +126,8 @@ QuickSamplerPlugin::QuickSamplerPlugin(te::PluginCreationInfo info)
 
 QuickSamplerPlugin::~QuickSamplerPlugin()
 {
+    // Detach before the CachedValue members are destroyed (see PluginParameterDetach.h).
+    detachParametersFromCachedValues(*this);
     activeSnapshot.store(nullptr, std::memory_order_seq_cst);
     notifyListenersOfDeletion();
 

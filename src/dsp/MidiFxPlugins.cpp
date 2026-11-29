@@ -1,4 +1,5 @@
 #include "dsp/MidiFxPlugins.h"
+#include "dsp/PluginParameterDetach.h"
 
 #include <algorithm>
 #include <cmath>
@@ -228,6 +229,8 @@ KantusArpeggiatorPlugin::KantusArpeggiatorPlugin(te::PluginCreationInfo info)
 
 KantusArpeggiatorPlugin::~KantusArpeggiatorPlugin()
 {
+    // Detach before the CachedValue members are destroyed (see PluginParameterDetach.h).
+    detachParametersFromCachedValues(*this);
     notifyListenersOfDeletion();
 }
 
@@ -724,6 +727,8 @@ KantusChordTriggerPlugin::KantusChordTriggerPlugin(te::PluginCreationInfo info)
 
 KantusChordTriggerPlugin::~KantusChordTriggerPlugin()
 {
+    // Detach before the CachedValue members are destroyed (see PluginParameterDetach.h).
+    detachParametersFromCachedValues(*this);
     notifyListenersOfDeletion();
 }
 
@@ -1088,6 +1093,8 @@ KantusMidiTransposerPlugin::KantusMidiTransposerPlugin(te::PluginCreationInfo in
 
 KantusMidiTransposerPlugin::~KantusMidiTransposerPlugin()
 {
+    // Detach before the CachedValue members are destroyed (see PluginParameterDetach.h).
+    detachParametersFromCachedValues(*this);
     notifyListenersOfDeletion();
 }
 
@@ -1282,6 +1289,8 @@ KantusNoteRepeaterPlugin::KantusNoteRepeaterPlugin(te::PluginCreationInfo info)
 
 KantusNoteRepeaterPlugin::~KantusNoteRepeaterPlugin()
 {
+    // Detach before the CachedValue members are destroyed (see PluginParameterDetach.h).
+    detachParametersFromCachedValues(*this);
     notifyListenersOfDeletion();
 }
 
@@ -1556,6 +1565,8 @@ KantusRandomizerPlugin::KantusRandomizerPlugin(te::PluginCreationInfo info)
 
 KantusRandomizerPlugin::~KantusRandomizerPlugin()
 {
+    // Detach before the CachedValue members are destroyed (see PluginParameterDetach.h).
+    detachParametersFromCachedValues(*this);
     notifyListenersOfDeletion();
 }
 
@@ -1743,6 +1754,8 @@ KantusVelocityProcessorPlugin::KantusVelocityProcessorPlugin(te::PluginCreationI
 
 KantusVelocityProcessorPlugin::~KantusVelocityProcessorPlugin()
 {
+    // Detach before the CachedValue members are destroyed (see PluginParameterDetach.h).
+    detachParametersFromCachedValues(*this);
     notifyListenersOfDeletion();
 }
 
@@ -1857,6 +1870,8 @@ KantusModifierPlugin::KantusModifierPlugin(te::PluginCreationInfo info)
 
 KantusModifierPlugin::~KantusModifierPlugin()
 {
+    // Detach before the CachedValue members are destroyed (see PluginParameterDetach.h).
+    detachParametersFromCachedValues(*this);
     notifyListenersOfDeletion();
 }
 
@@ -1989,6 +2004,8 @@ KantusModulatorPlugin::KantusModulatorPlugin(te::PluginCreationInfo info)
 
 KantusModulatorPlugin::~KantusModulatorPlugin()
 {
+    // Detach before the CachedValue members are destroyed (see PluginParameterDetach.h).
+    detachParametersFromCachedValues(*this);
     notifyListenersOfDeletion();
 }
 

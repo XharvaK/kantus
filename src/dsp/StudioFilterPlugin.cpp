@@ -1,4 +1,5 @@
 #include "dsp/StudioFilterPlugin.h"
+#include "dsp/PluginParameterDetach.h"
 
 #include "engine/Profiling.h"
 #include "tests/RtAllocationProbe.h"
@@ -97,6 +98,8 @@ StudioFilterPlugin::StudioFilterPlugin(te::PluginCreationInfo info)
 
 StudioFilterPlugin::~StudioFilterPlugin()
 {
+    // Detach before the CachedValue members are destroyed (see PluginParameterDetach.h).
+    detachParametersFromCachedValues(*this);
     notifyListenersOfDeletion();
 }
 
