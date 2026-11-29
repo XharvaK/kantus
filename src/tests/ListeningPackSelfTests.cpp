@@ -137,6 +137,118 @@ const ListeningPack::Song* songNumbered(const std::vector<ListeningPack::Song>& 
     return nullptr;
 }
 
+/** N4: the phrase plan of a pack song, one entry per bar. The drum lane has one region per meter run
+    (buildSong), and each region plans its own bars, as the N3 checks do. */
+std::vector<PhraseBar> songPhrasePlan(te::Edit& edit, const std::vector<double>& starts, int bars)
+{
+    std::vector<int> firsts;
+    const auto drumTracks = te::getAudioTracks(edit);
+
+    for (auto* clip : drumTracks.getUnchecked(0)->getClips()) {
+        auto* midi = dynamic_cast<te::MidiClip*>(clip);
+        if (midi == nullptr)
+            continue;
+
+        const double engineStart = edit.tempoSequence.toBeats(midi->getPosition().getStart()).inBeats();
+        const double quarter = playerbeats::engineToQuarter(edit.tempoSequence, engineStart);
+        for (int b = 0; b < bars; ++b)
+            if (std::abs(starts[static_cast<std::size_t>(b)] - quarter) < 1.0e-3) {
+                firsts.push_back(b);
+                break;
+            }
+    }
+    std::sort(firsts.begin(), firsts.end());
+
+    std::vector<PhraseBar> plan(static_cast<std::size_t>(bars));
+    BandContextBuilder::Options options;
+    for (std::size_t r = 0; r < firsts.size(); ++r) {
+        const int first = firsts[r];
+        const int last = r + 1 < firsts.size() ? firsts[r + 1] : bars;
+        const auto region = BandContextBuilder::build(edit, starts[static_cast<std::size_t>(first)],
+                                                      starts[static_cast<std::size_t>(last)]
+                                                          - starts[static_cast<std::size_t>(first)],
+                                                      options);
+        const auto regionPlan = region.phrasePlan();
+        for (int b = first; b < last && b - first < static_cast<int>(regionPlan.size()); ++b)
+            plan[static_cast<std::size_t>(b)] = regionPlan[static_cast<std::size_t>(b - first)];
+    }
+
+    return plan;
+}
+
+/** N4: one key per bar for chordReturnRepeat. The key is the section and the chord symbol the pack gives
+    the bar ("2|Am"). A fill bar gets an empty key: it keeps its own turnaround and is not compared. */
+std::vector<juce::String> chordReturnKeys(const ListeningPack::Song& song, const std::vector<PhraseBar>& plan)
+{
+    std::vector<juce::String> keys;
+    int ordinal = 0;
+
+    for (const auto& section : song.sections) {
+        for (int offset = 0; offset < section.bars; ++offset) {
+            const auto symbol = section.chords[offset % juce::jmax(1, section.chords.size())];
+            const auto bar = keys.size();
+            const bool fill = bar < plan.size()
+                              && (plan[bar].role == PhraseRole::smallFill || plan[bar].role == PhraseRole::bigFill);
+            keys.push_back(fill ? juce::String() : juce::String(ordinal) + "|" + symbol);
+        }
+        ++ordinal;
+    }
+
+    return keys;
+}
+
+/** N4: a lane's bar returns to the chord it had before. For every bar with a key, it is compared with the
+    last earlier bar that has the same key (same section, same chord symbol), and the two match when their
+    sets of (16th step, pitch) share at least 75 percent of their union. Bars of another length are not
+    compared. Returns the share of matching pairs; compared counts the pairs, and the result is 0 when no
+    pair is compared. */
+double chordReturnRepeat(const std::vector<PackNote>& notes, const std::vector<double>& barStarts,
+                         const std::vector<juce::String>& chords, int& compared)
+{
+    const int bars = static_cast<int>(barStarts.size()) - 1;
+    std::vector<std::set<std::pair<int, int>>> cells(static_cast<std::size_t>(juce::jmax(0, bars)));
+
+    for (const auto& note : notes)
+        for (int b = 0; b < bars; ++b)
+            if (note.quarter >= barStarts[static_cast<std::size_t>(b)] - 1.0e-6
+                && note.quarter < barStarts[static_cast<std::size_t>(b + 1)] - 1.0e-6) {
+                const int step = static_cast<int>(std::llround((note.quarter - barStarts[static_cast<std::size_t>(b)]) * 4.0));
+                cells[static_cast<std::size_t>(b)].insert({ step, note.pitch });
+                break;
+            }
+
+    compared = 0;
+    int matching = 0;
+    for (int b = 0; b < bars && static_cast<std::size_t>(b) < chords.size(); ++b) {
+        if (chords[static_cast<std::size_t>(b)].isEmpty())
+            continue;
+
+        int ref = -1;
+        for (int r = b - 1; r >= 0 && ref < 0; --r)
+            if (chords[static_cast<std::size_t>(r)] == chords[static_cast<std::size_t>(b)])
+                ref = r;
+
+        if (ref < 0)
+            continue;
+
+        const auto rb = static_cast<std::size_t>(b);
+        const auto rr = static_cast<std::size_t>(ref);
+        if (std::abs((barStarts[rb + 1] - barStarts[rb]) - (barStarts[rr + 1] - barStarts[rr])) > 1.0e-6)
+            continue;
+
+        int shared = 0;
+        for (const auto& cell : cells[rb])
+            shared += cells[rr].count(cell);
+        const int unionSize = static_cast<int>(cells[rb].size() + cells[rr].size()) - shared;
+
+        ++compared;
+        if (unionSize == 0 || shared * 4 >= unionSize * 3)
+            ++matching;
+    }
+
+    return compared > 0 ? static_cast<double>(matching) / static_cast<double>(compared) : 0.0;
+}
+
 } // namespace
 
 void runListeningPackSelfTests (const CheckFn& check)
@@ -910,6 +1022,122 @@ void runListeningPackSelfTests (const CheckFn& check)
                 check("N3 Glass Skyline closed, open and ride hits are at least half of all hat and ride hits ("
                           + juce::String(hatCore) + " of " + juce::String(hatAll) + ")",
                       hatAll > 0 && hatCore * 2 >= hatAll);
+            }
+        }
+    }
+
+    // N4: the bass keeps a figure and plays it again. A chord that comes back in its section gets the same
+    // notes again (figure memory), a pop or rock pre-chorus holds the dominant as a pedal, and a walking bass
+    // lands chord tones on beats 1 and 3. The checks read the bass lanes (lane 1) of the pack songs.
+    {
+        struct BassSong {
+            int number;
+            const char* label;
+        };
+
+        const std::vector<BassSong> returnSongs { { 1, "Glass Skyline" }, { 2, "Velvet Pocket" }, { 6, "Skewed Horizon" } };
+        for (const auto& entry : returnSongs) {
+            const auto* song = songNumbered(songs, entry.number);
+            if (song == nullptr) {
+                check(juce::String("N4 pack song ") + entry.label + " is listed", false);
+                continue;
+            }
+
+            juce::String error;
+            auto edit = ListeningPack::buildSong(engine, *song, &error, false);
+            if (edit == nullptr) {
+                check(juce::String("N4 ") + entry.label + " builds headless (" + error + ")", false);
+                continue;
+            }
+
+            const auto starts = ListeningPack::barStartBeats(*song);
+            const int bars = ListeningPack::totalBars(*song);
+            const auto plan = songPhrasePlan(*edit, starts, bars);
+            const auto keys = chordReturnKeys(*song, plan);
+            const auto bass = laneNotes(*edit, 1);
+
+            int compared = 0;
+            const double share = chordReturnRepeat(bass, starts, keys, compared);
+            const juce::String shareText = juce::String(static_cast<int>(std::lround(share * 100.0))) + " percent of "
+                                           + juce::String(compared) + " pairs";
+
+            // Skewed Horizon changes meter, so only the bars of one length are compared (chordReturnRepeat).
+            check(juce::String("N4 ") + entry.label + " bass plays a chord's notes again when the chord returns in its section, "
+                      + "outside fill bars (" + shareText + ", want at least 50 percent)",
+                  compared > 0 && share >= 0.5);
+        }
+
+        // Glass Skyline pre-chorus: the pop bass holds the dominant G as a pedal through bars 13 to 16.
+        if (const auto* glassSong = songNumbered(songs, 1)) {
+            juce::String error;
+            auto edit = ListeningPack::buildSong(engine, *glassSong, &error, false);
+
+            if (edit != nullptr) {
+                const auto starts = ListeningPack::barStartBeats(*glassSong);
+                const auto bass = laneNotes(*edit, 1);
+                int inSection = 0;
+                int gNotes = 0;
+                for (const auto& note : bass)
+                    if (note.quarter >= starts[12] - 1.0e-6 && note.quarter < starts[16] - 1.0e-6) {
+                        ++inSection;
+                        gNotes += note.pitch % 12 == 7 ? 1 : 0;
+                    }
+
+                check("N4 Glass Skyline bass holds the G pedal through the pre-chorus, bars 13 to 16 ("
+                          + juce::String(gNotes) + " of " + juce::String(inSection) + " notes are G, want at least 80 percent)",
+                      inSection > 0 && gNotes * 5 >= inSection * 4);
+            } else {
+                check("N4 Glass Skyline builds headless for the pedal check (" + error + ")", false);
+            }
+        }
+
+        // Midnight Turnaround: walking bass. Beats 1 and 3 of each 4/4 bar are chord tones of the chord
+        // sounding at that beat (root, third, fifth or seventh).
+        if (const auto* midnightSong = songNumbered(songs, 3)) {
+            juce::String error;
+            auto edit = ListeningPack::buildSong(engine, *midnightSong, &error, false);
+
+            if (edit != nullptr) {
+                const auto starts = ListeningPack::barStartBeats(*midnightSong);
+                const int bars = ListeningPack::totalBars(*midnightSong);
+                const auto bass = laneNotes(*edit, 1);
+
+                BandContextBuilder::Options options;
+                const auto whole = BandContextBuilder::build(*edit, starts.front(), starts.back() - starts.front(), options);
+
+                int strong = 0;
+                int tones = 0;
+                for (const auto& note : bass) {
+                    int bar = -1;
+                    for (int b = 0; b < bars && bar < 0; ++b)
+                        if (note.quarter >= starts[static_cast<std::size_t>(b)] - 1.0e-6
+                            && note.quarter < starts[static_cast<std::size_t>(b + 1)] - 1.0e-6)
+                            bar = b;
+
+                    if (bar < 0)
+                        continue;
+
+                    const double offset = note.quarter - starts[static_cast<std::size_t>(bar)];
+                    const bool beatOne = std::abs(offset) <= 0.05;
+                    const bool beatThree = std::abs(offset - 2.0) <= 0.05;
+                    if (! beatOne && ! beatThree)
+                        continue;
+
+                    ++strong;
+                    const auto& chord = whole.chordAt(note.quarter - starts.front());
+                    std::set<int> chordTones;
+                    chordTones.insert(chord.rootPc % 12);
+                    if (chord.third() >= 0) chordTones.insert((chord.rootPc + chord.third()) % 12);
+                    if (chord.fifth() >= 0) chordTones.insert((chord.rootPc + chord.fifth()) % 12);
+                    if (chord.seventh() >= 0) chordTones.insert((chord.rootPc + chord.seventh()) % 12);
+                    tones += chordTones.count(note.pitch % 12) > 0 ? 1 : 0;
+                }
+
+                check("N4 Midnight Turnaround walking bass lands chord tones on beats 1 and 3 ("
+                          + juce::String(tones) + " of " + juce::String(strong) + " notes, want at least 85 percent)",
+                      strong > 0 && tones * 100 >= strong * 85);
+            } else {
+                check("N4 Midnight Turnaround builds headless for the walking check (" + error + ")", false);
             }
         }
     }
