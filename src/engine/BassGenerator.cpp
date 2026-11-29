@@ -1103,8 +1103,12 @@ void writeCells (Plan& p)
             role = melodyRole (p, role, absBar, s, bp.tier);
             role = meterSkeletonRole (p, s, role);
 
+            // N6: a chorus-level bar plays more octave pops (the pops stay inside the planned register).
+            const bool chorusBar = BandContext::isChorusLevel (p.ctx.energyAt (barStartOf (p, b) + 0.01));
+            const double octaveChance = (p.request.octaves + (chorusBar ? 0.3 : 0.0)) * 0.5;
+
             if (role == 'R' && s > 0 && s % 4 == 2
-                && drawUnit (p.seed, "octavePop", absBar, s, "octavePop") < p.request.octaves * 0.5)
+                && drawUnit (p.seed, "octavePop", absBar, s, "octavePop") < octaveChance)
                 role = 'O';
 
             p.grid[static_cast<std::size_t> (g)].role = role;
@@ -3759,19 +3763,9 @@ void assignVelocity (const Plan& p, std::vector<Note>& notes)
     ghost table. Empty values change nothing. */
 void applyDrumBarVelocity (const Plan& p, std::vector<Note>& notes)
 {
-    const auto& table = p.ctx.decisions.drumBarVelocity;
-
-    if (table.empty())
-        return;
-
-    for (int bar = 0; bar < p.numBars && bar < static_cast<int> (table.size()); ++bar)
+    for (int bar = 0; bar < p.numBars; ++bar)
     {
-        const double rawTarget = table[static_cast<std::size_t> (bar)];
-
-        if (rawTarget <= 0.0)
-            continue;
-
-        const double target = juce::jlimit (1.0, 127.0, rawTarget);
+        const double drumLevel = p.ctx.drumLevelAt (bar);
         std::vector<Note*> inBar;
         double sum = 0.0;
 
@@ -3786,6 +3780,19 @@ void applyDrumBarVelocity (const Plan& p, std::vector<Note>& notes)
         if (inBar.empty())
             continue;
 
+        // N6: a bar with no drum level (no drummer, or the drums rest it) follows its section energy: the bar's
+        // notes move by the energy offset, so the bar's own shape stays.
+        if (drumLevel <= 0.0)
+        {
+            const int offset = static_cast<int> (std::lround (p.ctx.energyVelocityOffset (bar)));
+
+            for (auto* n : inBar)
+                n->velocity = juce::jlimit (1, 127, n->velocity + offset);
+
+            continue;
+        }
+
+        const double target = juce::jlimit (1.0, 127.0, drumLevel);
         const double delta = target - sum / static_cast<double> (inBar.size());
         const double low = juce::jmax (1.0, target - 8.0);
         const double high = juce::jmin (127.0, target + 8.0);

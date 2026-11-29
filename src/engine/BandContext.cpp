@@ -929,6 +929,25 @@ bool BandContext::drummerRestsIntro (const juce::String& style) noexcept
     return id == "pop" || id == "turkishpop" || id == "ballad";
 }
 
+double BandContext::levelForEnergy (double energy) noexcept
+{
+    // 74 at energy 0.30, 112 at 0.90: 38 velocity points over 0.60 of energy.
+    return juce::jlimit (40.0, 120.0, 74.0 + (energy - 0.30) * (38.0 / 0.60));
+}
+
+double BandContext::drumLevelAt (int bar) const noexcept
+{
+    if (bar >= 0 && static_cast<std::size_t> (bar) < decisions.drumBarVelocity.size())
+        return juce::jmax (0.0, decisions.drumBarVelocity[static_cast<std::size_t> (bar)]);
+
+    return 0.0;
+}
+
+double BandContext::energyVelocityOffset (int bar) const noexcept
+{
+    return levelForEnergy (energyAt (barStart (bar) + 0.01)) - levelForEnergy (0.50);
+}
+
 double BandContext::defaultEnergy (SectionRole role) noexcept
 {
     switch (role)

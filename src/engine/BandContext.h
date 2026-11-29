@@ -493,6 +493,25 @@ struct BandContext
     static double defaultEnergy (SectionRole role) noexcept;
     static juce::String roleId (SectionRole role);
 
+    /** N6: energy at or above this is a chorus-level section: the drums open the hat, the bass plays more
+        octaves and the keys lift the right hand. */
+    static constexpr double chorusLevelEnergy = 0.80;
+
+    /** N6: a section role's second and later occurrence in the song sits this much above its first. */
+    static constexpr double repeatedRoleEnergyLift = 0.05;
+
+    static bool isChorusLevel (double energy) noexcept { return energy >= chorusLevelEnergy; }
+
+    /** N6: the mean velocity a section of this energy plays at, rising from 74 at 0.30 to 112 at 0.90. */
+    static double levelForEnergy (double energy) noexcept;
+
+    /** N6: the drummer's measured level of a bar (its kit hits), or 0 where the drums do not play it. */
+    double drumLevelAt (int bar) const noexcept;
+
+    /** N6: how far a bar's section energy lifts or drops a follower with no drum level: the energy level minus the
+        level at energy 0.50, in velocity points. Added to each note, so the bar's own shape survives. */
+    double energyVelocityOffset (int bar) const noexcept;
+
     //==========================================================================
     // Pocket and timing, shared so the whole band swings and breathes together
 

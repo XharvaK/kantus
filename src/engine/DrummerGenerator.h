@@ -185,6 +185,15 @@ public:
     static std::vector<DrumNote> generate (const DrummerRequest& request, const BandContext& context);
 
     /**
+        N6: the section level and arc of a rendered region, applied by both engines. Each section's kit hits
+        (not ghosts, not percussion, not controllers) take one scale so their mean velocity lands on the level of
+        the section energy, shifted by Intensity. Relative accents and ghost levels are kept. In a chorus-level
+        section the offbeat hats of beats 2 and 4 open, when the piece mask allows the open hat.
+    */
+    static void applySectionEnergy (std::vector<DrumNote>& notes, const BandContext& context,
+                                    const DrummerRequest& request);
+
+    /**
         Stable FNV-1a 64 bit hash over the rounded note values, as 16 lowercase hex
         characters. The hashed text is one line per note:
 

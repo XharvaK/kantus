@@ -429,6 +429,7 @@ juce::var regionParams(const Pack::Player& lane, const Pack::PlayerSpan& part, i
         // The left hand sits above the register floor, the right hand below its ceiling.
         object->setProperty("leftPosition", juce::jlimit(36, 57, part.lowNote + 8));
         object->setProperty("rightPosition", juce::jlimit(55, 79, part.highNote - 10));
+        object->setProperty("registerTop", part.highNote);
     }
 
     return juce::var(object);

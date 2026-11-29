@@ -3437,6 +3437,75 @@ std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawReque
     return generate (request, context);
 }
 
+void DrummerGenerator::applySectionEnergy (std::vector<DrumNote>& notes, const BandContext& context,
+                                           const DrummerRequest& request)
+{
+    if (context.sections.empty() || notes.empty())
+        return;
+
+    const auto sectionIndex = [&context] (const SectionSpan* section)
+    {
+        return section != nullptr ? static_cast<std::size_t> (section - context.sections.data()) : context.sections.size();
+    };
+
+    const auto isKitHit = [] (const DrumNote& note)
+    {
+        return note.pitch != 4 && note.articulation != "ghost" && note.articulation != "cc4"
+               && ! note.articulation.startsWith ("percussion.");
+    };
+
+    // One factor per section, from the mean of its kit hits.
+    std::vector<double> sums (context.sections.size(), 0.0);
+    std::vector<int> counts (context.sections.size(), 0);
+
+    for (const auto& note : notes)
+    {
+        const auto index = sectionIndex (context.sectionAt (note.startBeats));
+
+        if (index < context.sections.size() && isKitHit (note))
+        {
+            sums[index] += note.velocity;
+            ++counts[index];
+        }
+    }
+
+    const double intensityShift = (clamp01 (request.intensity) - 0.5) * 20.0;
+    std::vector<double> factors (context.sections.size(), 1.0);
+
+    for (std::size_t i = 0; i < context.sections.size(); ++i)
+        if (counts[i] > 0 && sums[i] > 0.0)
+        {
+            const double target = BandContext::levelForEnergy (context.sections[i].energy) + intensityShift;
+            factors[i] = target / (sums[i] / counts[i]);
+        }
+
+    const bool openHatAllowed = ((request.pieceMask >> static_cast<unsigned int> (DrumPiece::hatOpen)) & 1u) != 0u;
+
+    for (auto& note : notes)
+    {
+        const auto index = sectionIndex (context.sectionAt (note.startBeats));
+
+        if (index >= context.sections.size() || ! isKitHit (note))
+            continue;
+
+        note.velocity = juce::jlimit (1, 127, juce::roundToInt (note.velocity * factors[index]));
+
+        // N6: the arc. A chorus-level section opens the hat on the offbeats of beats 2 and 4.
+        const auto& section = context.sections[index];
+        const double barLength = juce::jmax (1.0, context.beatsPerBar());
+        const double inBar = std::fmod (note.startBeats, barLength);
+        const double offbeat = inBar - std::floor (inBar);
+        const auto beatInBar = static_cast<long long> (std::floor (inBar));
+
+        if (openHatAllowed && BandContext::isChorusLevel (section.energy) && note.pitch == 42
+            && std::abs (offbeat - 0.5) < 1.0e-3 && beatInBar % 2 == 1)
+        {
+            note.pitch = 46;
+            note.articulation = "open";
+        }
+    }
+}
+
 std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawRequest, const BandContext& context)
 {
     const auto request = normalised (rawRequest);
@@ -3685,6 +3754,7 @@ std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawReque
     applyLimbWindow (hits, removed, bpm);
 
     auto notes = materialise (hits, removed, limitBeats, map, bpm);
+    applySectionEnergy (notes, context, request);
     gLastGenerationInfo = info;
     return notes;
 }

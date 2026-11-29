@@ -810,6 +810,17 @@ BandContext BandContextBuilder::build (const te::Edit& edit, double regionStartB
             section.endBeat = juce::jmin (mEnd, end + 1024.0) - start;
             section.energy = BandContext::defaultEnergy (section.role);
 
+            // N6: a role's second and later occurrence in the song sits a little above its first (a second chorus
+            // is louder than the first). Counted over every marker of the edit before this one.
+            {
+                int earlier = 0;
+                for (std::size_t j = 0; j < i; ++j)
+                    earlier += BandContext::roleForName (markers[j].name) == section.role ? 1 : 0;
+
+                if (earlier > 0 && section.role != SectionRole::generic)
+                    section.energy = juce::jmin (1.0, section.energy + BandContext::repeatedRoleEnergyLift);
+            }
+
             // N3: the section's first bar and bar count from the tempo map, so mixed meters count bars.
             {
                 const auto barAtQuarter = [&edit] (double quarter)
@@ -1157,8 +1168,15 @@ void BandContextBuilder::populateDecisions (BandContext& context, juce::uint32 s
                 continue;
 
             const int bar = barOfBeat (onset.gridBeat);
-            velocitySums[static_cast<std::size_t> (bar)] += onset.velocity;
-            ++velocityCounts[static_cast<std::size_t> (bar)];
+
+            // N6: a ghost snare (under velocity 50, the corpus rule) is not the bar's level, so the level the
+            // followers shape toward is the kit's hits. The accents below still count every onset.
+            const bool ghost = onset.snare > 0.2f && onset.velocity < 50;
+            if (! ghost)
+            {
+                velocitySums[static_cast<std::size_t> (bar)] += onset.velocity;
+                ++velocityCounts[static_cast<std::size_t> (bar)];
+            }
 
             const int piece = onset.cymbal > 0.2f ? 3
                             : (onset.snare > 0.2f ? 2 : (onset.kick > 0.2f ? 1 : 0));

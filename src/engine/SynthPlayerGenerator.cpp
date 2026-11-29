@@ -874,13 +874,22 @@ struct SynthEngine
 
     void followDrumVelocity (int bar, std::size_t firstEvent)
     {
-        const auto& values = context.decisions.drumBarVelocity;
-
-        if (bar < 0 || static_cast<std::size_t> (bar) >= values.size()
-            || values[static_cast<std::size_t> (bar)] <= 0.0)
+        if (bar < 0)
             return;
 
-        const double target = juce::jlimit (1.0, 127.0, values[static_cast<std::size_t> (bar)]);
+        // N6: a bar with no drum level follows its section energy: every note of the bar moves by the energy offset.
+        if (context.drumLevelAt (bar) <= 0.0)
+        {
+            const int offset = static_cast<int> (std::lround (context.energyVelocityOffset (bar)));
+
+            for (auto k = firstEvent; k < events.size(); ++k)
+                if (events[k].isNote())
+                    events[k].velocity = juce::jlimit (1, 127, events[k].velocity + offset);
+
+            return;
+        }
+
+        const double target = juce::jlimit (1.0, 127.0, context.drumLevelAt (bar));
 
         for (int pass = 0; pass < 4; ++pass)
         {

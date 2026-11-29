@@ -31,6 +31,7 @@ struct KeysRequest
     int rightVoices = 0;           // 0 auto (style), else 2..5 notes
     int leftPosition = 45;         // centre of the left hand, MIDI 36..57
     int rightPosition = 64;        // centre of the right hand, MIDI 55..79
+    int registerTop = 0;           // N6: the planned top of the right hand (the pack sets it from its highNote), 0 none
     double extensions = 0.5;       // 0 triads, 0.5 sevenths, 1 ninths and thirteenths
     double strum = 0.0;            // -1 high to low .. +1 low to high roll, 0 none
     int sustainPedal = -1;         // -1 auto by style, 0 off, 1 on

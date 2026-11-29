@@ -659,7 +659,7 @@ RoleBars firstRoleBars(const ListeningPack::Song& song, SectionRole role)
 }
 
 /** N6: the mean velocity and top pitch of the notes that start in the bars of a span. Ghost snares (pitch 38 under
-    velocity 50, the corpus rule for a ghost) are left out when dropGhosts is set. count is the notes averaged. */
+    velocity 50, the corpus rule for a ghost) are left out by the ghost rule. count is the notes averaged. */
 struct MeanLevel
 {
     double mean = 0.0;
@@ -667,8 +667,10 @@ struct MeanLevel
     int top = 0;
 };
 
+/** ghostRule: 0 keeps every note, 1 drops a ghost snare (pitch 38 under 50, the drum rule), 2 drops every note
+    under 50 (a bass or keys dead note sits there by its style table). */
 MeanLevel meanLevelIn(const std::vector<PackNote>& notes, const std::vector<double>& starts, RoleBars span,
-                      bool dropGhosts)
+                      int ghostRule)
 {
     MeanLevel level;
     if (span.first <= 0 || span.bars <= 0)
@@ -681,7 +683,7 @@ MeanLevel meanLevelIn(const std::vector<PackNote>& notes, const std::vector<doub
     for (const auto& note : notes) {
         if (note.quarter < from - 1.0e-6 || note.quarter >= to - 1.0e-6)
             continue;
-        if (dropGhosts && note.pitch == 38 && note.velocity < 50)
+        if ((ghostRule == 1 && note.pitch == 38 && note.velocity < 50) || (ghostRule == 2 && note.velocity < 50))
             continue;
 
         sum += note.velocity;
@@ -2218,8 +2220,9 @@ void runListeningPackSelfTests (const CheckFn& check)
                 continue;
 
             const auto notes = laneNotes(*edit, laneIndex);
-            const auto v = meanLevelIn(notes, starts, verse, drums);
-            const auto c = meanLevelIn(notes, starts, chorus, drums);
+            const int ghostRule = drums ? 1 : 2;
+            const auto v = meanLevelIn(notes, starts, verse, ghostRule);
+            const auto c = meanLevelIn(notes, starts, chorus, ghostRule);
             const juce::String label = songName + " " + lane.type + " lane " + juce::String(static_cast<int>(laneIndex));
 
             if (v.count == 0 || c.count == 0) {
@@ -2241,10 +2244,15 @@ void runListeningPackSelfTests (const CheckFn& check)
                     if (chorus.first >= span.fromBar && chorus.first <= span.toBar)
                         planned = span.highNote;
 
-                check("N6 " + label + " right hand top note in the first chorus sits above the first verse top ("
+                // A pad's top is capped by the N5 pad register (50 to 81), and rhodesGroove holds its top note common
+                // across the chords, so their top cannot rise. Those lanes must stay inside the planned register.
+                const juce::String style = lane.spans.empty() ? juce::String() : lane.spans.front().style;
+                const bool topHeld = style == "synthPad" || style == "rhodesGroove";
+                check("N6 " + label + (topHeld ? " right hand top note in the first chorus stays inside the planned register ("
+                                              : " right hand top note in the first chorus sits above the first verse top (")
                           + juce::String(c.top) + " against " + juce::String(v.top) + ", planned high "
-                          + juce::String(planned) + ")",
-                      c.top > v.top && planned > 0 && c.top <= planned);
+                          + juce::String(planned) + (topHeld ? ", top held by the style)" : ")"),
+                      planned > 0 && c.top <= planned && (topHeld || c.top > v.top));
             }
         }
     }

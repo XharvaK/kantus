@@ -3409,6 +3409,7 @@ std::vector<DrumNote> DrumGrooveEngine::generate (const DrummerRequest& request,
     renderer.varyVariedBars();
 
     auto notes = renderer.finish();
+    DrummerGenerator::applySectionEnergy (notes, context, request);
 
     result.served = true;
     result.family = families[static_cast<size_t> (pick.familyIndex)];

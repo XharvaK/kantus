@@ -533,6 +533,7 @@ juce::var KeysGenerator::requestToVar (const KeysRequest& request)
     o->setProperty ("rightVoices", request.rightVoices);
     o->setProperty ("leftPosition", request.leftPosition);
     o->setProperty ("rightPosition", request.rightPosition);
+    o->setProperty ("registerTop", request.registerTop);
     o->setProperty ("extensions", request.extensions);
     o->setProperty ("strum", request.strum);
     o->setProperty ("sustainPedal", request.sustainPedal);
@@ -567,6 +568,7 @@ KeysRequest KeysGenerator::requestFromVar (const juce::var& value)
     r.rightVoices = readInt (value, "rightVoices", d.rightVoices);
     r.leftPosition = readInt (value, "leftPosition", d.leftPosition);
     r.rightPosition = readInt (value, "rightPosition", d.rightPosition);
+    r.registerTop = readInt (value, "registerTop", 0);
     r.extensions = readDouble (value, "extensions", d.extensions);
     r.strum = readDouble (value, "strum", d.strum);
     r.sustainPedal = readInt (value, "sustainPedal", d.sustainPedal);
@@ -1844,6 +1846,10 @@ struct Engine
 //==============================================================================
 namespace {
 
+/** N6: a chorus-level bar lifts the right hand this many semitones (3 to 5 in the plan) and adds a voice. The
+    pad fold ceiling lifts with it, so the top of the right hand stays inside the planned register. */
+constexpr int kKeysChorusLift = 3;
+
 int Engine::voiceCount (double ix) const
 {
     int n = request.rightVoices != 0 ? request.rightVoices : style.voices;
@@ -1887,7 +1893,9 @@ void Engine::computeVoicings()
                            || (request.style == "rhodesGroove" && context.bandHasBass);
         const bool aeolian = context.keyIsMinor && pcOf (chord.rootPc) == context.keyRootPc;
         const auto policy = voicingPolicyFor (chord, aeolian);
-        const int target = request.rightPosition + static_cast<int> (std::lround ((ctl.ix - 0.5) * 6.0));
+        const bool chorusBar = BandContext::isChorusLevel (ctl.energy);
+        const int target = request.rightPosition + static_cast<int> (std::lround ((ctl.ix - 0.5) * 6.0))
+                           + (chorusBar ? kKeysChorusLift : 0);
         const int voices = voiceCount (ctl.ix);
         const bool rightAddsRoot = request.rightHand && ! request.leftHand && ! context.bandHasBass;
         policies[i] = policy;
@@ -2082,6 +2090,36 @@ void Engine::computeVoicings()
     {
         auto notes = chosen[i];
         enforceVoicingRules (notes, policies[i]);
+
+        // N6: a non-pad chorus-level bar adds a voice, the top note doubled an octave up, when it fits under the
+        // register top (the pack sets it; without one the ceiling is the top of the MIDI range). The lift itself
+        // is in the voicing target. With a register top, a note above it drops an octave first.
+        if (! isPadStyle (request.style)
+            && BandContext::isChorusLevel (controlsForBar (context.barOf (context.chords[i].startBeat)).energy)
+            && ! notes.empty())
+        {
+            bool changed = false;
+
+            if (request.registerTop > 0)
+                for (auto& pitch : notes)
+                    while (pitch > request.registerTop && pitch - 12 >= 0)
+                    {
+                        pitch -= 12;
+                        changed = true;
+                    }
+
+            const int top = *std::max_element (notes.begin(), notes.end());
+            const int ceiling = request.registerTop > 0 ? request.registerTop : 127;
+
+            if (top + 12 <= ceiling && notes.size() < 5)
+            {
+                notes.push_back (top + 12);
+                changed = true;
+            }
+
+            if (changed)
+                enforceVoicingRules (notes, policies[i]);
+        }
 
         // N5: a pad voices inside its register, and the voicing rules run again on the folded notes. A pair the
         // register cannot fix (the upper note has no octave left in it) drops the upper note.
@@ -3133,12 +3171,22 @@ void clipEventsToGroupBoundaries (std::vector<PlayerEvent>& events, const BandCo
 /** I4: the keys breathe with the followed drummer's bar velocity, mean within plus or minus 8. */
 void Engine::followDrumVelocity (int bar, std::size_t firstEvent)
 {
-    const auto& values = context.decisions.drumBarVelocity;
-
-    if (bar < 0 || static_cast<std::size_t> (bar) >= values.size() || values[static_cast<std::size_t> (bar)] <= 0.0)
+    if (bar < 0)
         return;
 
-    const double target = juce::jlimit (1.0, 127.0, values[static_cast<std::size_t> (bar)]);
+    // N6: a bar with no drum level follows its section energy: every note of the bar moves by the energy offset.
+    if (context.drumLevelAt (bar) <= 0.0)
+    {
+        const int offset = static_cast<int> (std::lround (context.energyVelocityOffset (bar)));
+
+        for (auto k = firstEvent; k < events.size(); ++k)
+            if (events[k].isNote() && events[k].articulation != "left")
+                events[k].velocity = juce::jlimit (1, 127, events[k].velocity + offset);
+
+        return;
+    }
+
+    const double target = juce::jlimit (1.0, 127.0, context.drumLevelAt (bar));
 
     for (int pass = 0; pass < 4; ++pass)
     {
