@@ -2068,6 +2068,43 @@ private:
     }
 };
 
+/** The drummer's post passes in the order regenerate runs them: the per group pattern, the kit mode
+    rules, then the fill seed candidate that replaces only the bars the events call fills. Other
+    types pass through unchanged. */
+std::vector<PlayerEvent> drummerPostPasses(const juce::String& type, const juce::var& recipe,
+                                           const BandContext& context, int bars, double bpb,
+                                           std::vector<PlayerEvent> events)
+{
+    if (type != "drummer")
+        return events;
+
+    std::vector<PlayerEvent> patterned;
+    applyPatternToEvents(type, recipe, events, patterned, bars, bpb);
+    std::vector<PlayerEvent> moded;
+    applyKitModeRules(type, recipe, patterned, moded, bpb);
+    events = std::move(moded);
+
+    // U-06: a fill seed renders a second candidate and replaces only the bars the previous
+    // receipt called fills, so every note outside them stays exactly as it was.
+    const int fillSeed = static_cast<int>(std::lround(number(getKey(recipe, "fillSeed"), -1.0)));
+    if (fillSeed >= 0) {
+        const auto fillBars = fillBarsOfEvents(events, bpb);
+        if (! fillBars.empty()) {
+            auto fillRecipe = copyObject(recipe);
+            setKey(fillRecipe, "seed", fillSeed);
+            setKey(fillRecipe, "fillSeed", -1);
+            auto candidate = generateEvents(type, fillRecipe, context, bars);
+            std::vector<PlayerEvent> candidatePatterned;
+            applyPatternToEvents(type, fillRecipe, candidate.events, candidatePatterned, bars, bpb);
+            std::vector<PlayerEvent> candidateModed;
+            applyKitModeRules(type, fillRecipe, candidatePatterned, candidateModed, bpb);
+            events = spliceFillEvents(events, candidateModed, fillBars, bpb);
+        }
+    }
+
+    return events;
+}
+
 } // namespace
 
 //==============================================================================
@@ -2714,34 +2751,7 @@ bool PlayerController::regenerate(te::MidiClip& clip, const juce::String& label,
     const auto context = contextFor(clip);
     const auto inputsHash = fnv1aHexOf(generationInputsSignature(type, recipe, start, timing, context));
     auto generated = generateEvents(type, recipe, context, bars);
-
-    if (type == "drummer") {
-        // U-01 (R20 DR12): the post render pattern rule, classified through the same DrumMap
-        // roles writeEvents bakes with.
-        std::vector<PlayerEvent> patterned;
-        applyPatternToEvents(type, recipe, generated.events, patterned, bars, bpb);
-        std::vector<PlayerEvent> moded;
-        applyKitModeRules(type, recipe, patterned, moded, bpb);
-        generated.events = std::move(moded);
-
-        // U-06: a fill seed renders a second candidate and replaces only the bars the previous
-        // receipt called fills, so every note outside them stays exactly as it was.
-        const int fillSeed = static_cast<int>(std::lround(number(getKey(recipe, "fillSeed"), -1.0)));
-        if (fillSeed >= 0) {
-            const auto fillBars = fillBarsOfEvents(generated.events, bpb);
-            if (! fillBars.empty()) {
-                auto fillRecipe = copyObject(recipe);
-                setKey(fillRecipe, "seed", fillSeed);
-                setKey(fillRecipe, "fillSeed", -1);
-                auto candidate = generateEvents(type, fillRecipe, context, bars);
-                std::vector<PlayerEvent> candidatePatterned;
-                applyPatternToEvents(type, fillRecipe, candidate.events, candidatePatterned, bars, bpb);
-                std::vector<PlayerEvent> candidateModed;
-                applyKitModeRules(type, fillRecipe, candidatePatterned, candidateModed, bpb);
-                generated.events = spliceFillEvents(generated.events, candidateModed, fillBars, bpb);
-            }
-        }
-    }
+    generated.events = drummerPostPasses(type, recipe, context, bars, bpb, std::move(generated.events));
 
     // Baked notes are relative to the content start, so a trimmed start must not shift them.
     if (clip.getPosition().getOffset() > te::TimeDuration())
@@ -2780,6 +2790,21 @@ bool PlayerController::regenerate(te::MidiClip& clip, const juce::String& label,
     ++gRegenerationCounts[clip.itemID.toString()];
     ++gRegenerationTotal;
     return true;
+}
+
+std::vector<PlayerEvent> PlayerController::generatedEventsFor(const te::MidiClip& clip)
+{
+    if (!isPlayerRegion(clip))
+        return {};
+
+    const auto type = playerType(clip);
+    const auto recipe = nodeToVar(findPlayerNode(clip));
+    const double start = clipStartBeat(clip);
+    const double bpb = beatsPerBarAt(clip.edit, start);
+    const auto timing = regionTimingOf(recipe, bpb);
+    const auto context = contextFor(clip);
+    auto generated = generateEvents(type, recipe, context, timing.bars);
+    return drummerPostPasses(type, recipe, context, timing.bars, bpb, std::move(generated.events));
 }
 
 bool PlayerController::resizeRegion(te::MidiClip& clip, double newStartBeat, double newLengthBeats,

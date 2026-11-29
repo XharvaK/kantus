@@ -77,6 +77,7 @@ struct PlayerMetricsOptions
 struct PlayerMetricsReport
 {
     bool ok = false;
+    bool usageError = false;     // a --type or --style filter that matches nothing
     juce::String error;
     juce::var json;              // version 1 report, see PlayerMetricsReport.cpp
     juce::String text;           // the table and the summary, ready for stdout

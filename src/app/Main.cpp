@@ -31,6 +31,7 @@
 #include "tests/ListeningPackSelfTests.h"
 #include "engine/ListeningPack.h"
 #include "tests/PlayerBeatMapSelfTests.h"
+#include "engine/PlayerMetricsReport.h"
 #include "tests/DrummerSelfTests.h"
 #include "tests/EssentialsSelfTests.h"
 #include "tests/LibrarySelfTests.h"
@@ -746,6 +747,55 @@ int runRenderPlayerPackCommand(const juce::StringArray& args)
                                              [](const juce::String& line) { writeConsoleLine(line); });
 }
 
+// W1-4: Kantus.exe --player-metrics [--style <id>] [--type drummer|bass|keys|synth] [--json <path>]
+// Report only: the exit code is 0 whatever the scores. 2 is a usage error or a missing bands file.
+int runPlayerMetricsCommand(const juce::StringArray& args)
+{
+    kantus::PlayerMetricsOptions options;
+
+    const int styleIndex = args.indexOf("--style");
+    const int typeIndex = args.indexOf("--type");
+    const int jsonIndex = args.indexOf("--json");
+    if ((styleIndex >= 0 && styleIndex + 1 >= args.size()) || (typeIndex >= 0 && typeIndex + 1 >= args.size())
+        || (jsonIndex >= 0 && jsonIndex + 1 >= args.size())) {
+        writeConsoleLine("Usage: Kantus --player-metrics [--style <id>] [--type drummer|bass|keys|synth] [--json <path>]");
+        return 2;
+    }
+
+    if (styleIndex >= 0)
+        options.styleFilter = args[styleIndex + 1].trim();
+    if (typeIndex >= 0)
+        options.typeFilter = args[typeIndex + 1].trim();
+
+    const auto repo = findRepoRoot();
+    options.commit = gitShortHash(repo);
+    options.bandsFile = kantus::defaultPlayerBandsFile();
+    if (! options.bandsFile.existsAsFile()) {
+        writeConsoleLine("Missing resources/players/bands.json, searched from the executable and the working directory");
+        return 2;
+    }
+
+    kantus::AudioSession session(false);
+    const auto report = kantus::runPlayerMetricsReport(session.getEngine(), options);
+    if (! report.ok) {
+        writeConsoleLine(report.error);
+        return report.usageError ? 2 : 1;
+    }
+
+    writeConsoleLine(report.text);
+
+    if (jsonIndex >= 0) {
+        const auto file = resolveCliFile(args[jsonIndex + 1]);
+        if (! file.getParentDirectory().createDirectory() || ! file.replaceWithText(juce::JSON::toString(report.json, false))) {
+            writeConsoleLine("Could not write " + file.getFullPathName());
+            return 1;
+        }
+        writeConsoleLine("JSON: " + file.getFullPathName());
+    }
+
+    return 0;
+}
+
 int runEvaluateCommand(const juce::StringArray& args)
 {
     const int index = args.indexOf("--evaluate");
@@ -1331,6 +1381,7 @@ public:
                || args.contains("--screenshot")
                || args.contains("--measure")
                || args.contains("--render-player-pack")
+               || args.contains("--player-metrics")
                || args.contains("--evaluate")
                || args.contains("--craft-check")
                || args.contains("--craft-diff")
@@ -1477,6 +1528,13 @@ public:
 
         if (args.contains("--render-player-pack")) {
             const int code = runRenderPlayerPackCommand(args);
+            setApplicationReturnValue(code);
+            quit();
+            return;
+        }
+
+        if (args.contains("--player-metrics")) {
+            const int code = runPlayerMetricsCommand(args);
             setApplicationReturnValue(code);
             quit();
             return;

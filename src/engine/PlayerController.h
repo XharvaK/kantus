@@ -292,6 +292,11 @@ public:
     /** The band context the region was (or would be) generated against. */
     static BandContext contextFor(const te::MidiClip& clip);
 
+    /** W1-4: the notes a region bakes, as PlayerEvents in quarter beats from the region start, before
+        the write. Runs the generator and the drummer post passes regenerate runs; nothing on the clip
+        changes. Empty for a region that is not a Session Player. */
+    static std::vector<PlayerEvent> generatedEventsFor(const te::MidiClip& clip);
+
     /** The track id the region follows after resolving "auto", or an invalid id. */
     static te::EditItemID resolvedFollowTrack(const te::MidiClip& clip);
 
