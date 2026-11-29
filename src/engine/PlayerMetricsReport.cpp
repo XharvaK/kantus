@@ -107,8 +107,9 @@ juce::StringArray metricOrder()
 std::array<int, 3> tempiFor (const juce::String& type, const juce::String& style)
 {
     if (type == "drummer" && style == "drumandbass") {
+        // Integer arithmetic: 0.85 * 170 is 144.49999 in floating point. Half up: 144.5 is 145.
         const int typical = 170;
-        return { juce::roundToInt (0.85 * typical), typical, juce::roundToInt (1.15 * typical) };
+        return { (85 * typical + 50) / 100, typical, (115 * typical + 50) / 100 };
     }
     return { 80, 100, 124 };
 }
