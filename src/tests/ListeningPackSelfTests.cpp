@@ -1295,10 +1295,30 @@ void runListeningPackSelfTests (const CheckFn& check)
                       drumCheck.pairs > 0 && drumCheck.worst >= 0.75 - 1.0e-9);
             }
 
+            // The bass is checked in two parts, as spec 48 section 0.3 and card N4b ask: the rhythm (the set of 16th
+            // steps of every note in the bar) must repeat, and so must the pitches of the notes that start before the
+            // bar's last beat. The last beat carries the approach to the bar's own next chord (applyTargets), so its
+            // pitch may differ between two bars with the same figure.
             if (bassLane >= 0 && ! bassPairs.empty()) {
-                const auto bassCheck = lowestPair(bassCells, bassPairs);
-                check("N4b " + songName + " bass: anchor bars of the sections " + multiNames + " that span meter regions match the nearest earlier anchor bar of the same section, parity, meter and chord (" + describePairs(bassCheck) + ")",
-                      bassCheck.pairs > 0 && bassCheck.worst >= 0.75 - 1.0e-9);
+                std::vector<std::set<std::pair<int, int>>> rhythmCells(bassCells.size());
+                std::vector<std::set<std::pair<int, int>>> earlyCells(bassCells.size());
+                for (std::size_t b = 0; b < bassCells.size(); ++b) {
+                    const long long steps = std::llround((starts[b + 1] - starts[b]) * 4.0);
+                    const int lastBeat = static_cast<int>(4 * ((steps - 1) / 4));
+                    for (const auto& [step, pitch] : bassCells[b]) {
+                        rhythmCells[b].insert({ step, 0 });
+                        if (step < lastBeat)
+                            earlyCells[b].insert({ step, pitch });
+                    }
+                }
+
+                const auto rhythmCheck = lowestPair(rhythmCells, bassPairs);
+                check("N4b " + songName + " bass rhythm: anchor bars of the sections " + multiNames + " that span meter regions repeat their 16th steps, the same parity, meter and chord (" + describePairs(rhythmCheck) + ")",
+                      rhythmCheck.pairs > 0 && rhythmCheck.worst >= 0.75 - 1.0e-9);
+
+                const auto earlyCheck = lowestPair(earlyCells, bassPairs);
+                check("N4b " + songName + " bass pitches before the last beat: anchor bars of the sections " + multiNames + " that span meter regions repeat their (16th step, pitch) before the last beat, the same parity, meter and chord (" + describePairs(earlyCheck) + ")",
+                      earlyCheck.pairs > 0 && earlyCheck.worst >= 0.75 - 1.0e-9);
             }
         }
 
