@@ -891,12 +891,15 @@ std::optional<double> downbeatRootShare (const PlayerMetricsInput& input)
         const auto& bar = timeline.bars[index];
         const double nextStart = (index + 1 < timeline.bars.size()) ? timeline.bars[index + 1].start
                                                                     : bar.start + bar.length;
-        const double distance = std::min (std::abs (note.startBeats - bar.start),
-                                          std::abs (note.startBeats - nextStart));
-        if (distance > kDownbeatTolerance + kEps)
+        const double toStart = std::abs (note.startBeats - bar.start);
+        const double toNext = std::abs (note.startBeats - nextStart);
+        if (std::min (toStart, toNext) > kDownbeatTolerance + kEps)
             continue;
 
-        const auto* chord = chordAtBeat (input.chords, note.startBeats);
+        // The note belongs to the downbeat it lands on, so an anticipated downbeat reads the chord of
+        // the bar it starts, not the chord still sounding at the note start.
+        const double downbeat = toStart <= toNext ? bar.start : nextStart;
+        const auto* chord = chordAtBeat (input.chords, downbeat);
         if (chord == nullptr || chord->noChord)
             continue;
 
