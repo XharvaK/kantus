@@ -157,6 +157,10 @@ juce::String styleKeyNormalised(const juce::String& style)
     return key;
 }
 
+/** N6 / K1: the default level of a player lane's track, in dB. Four lanes peaking near -4 dBFS each sum past 0 dBFS
+    on a full chorus, so each lane starts this far down. */
+constexpr float kPlayerLaneDefaultDb = -5.0f;
+
 PatchLibrary& sharedPatchLibrary()
 {
     static PatchLibrary instance;
@@ -910,6 +914,12 @@ PlayerPatchResult SessionPlayerPatch::apply(te::AudioTrack& track,
     const auto type = normaliseType(rawType);
     const auto style = rawStyle.isNotEmpty() ? rawStyle : defaultStyle(type);
     PlayerPatchResult result;
+
+    // N6 / K1: gain staging. Each player lane starts at a default trim, so a full band of three or four lanes
+    // that peak on the same beats keeps headroom (the summed chorus peaks sit under -1 dBFS) and never clips.
+    // The trim is a default track level: the user can move the fader like on any track.
+    if (auto* volume = track.getVolumePlugin())
+        volume->setVolumeDb (kPlayerLaneDefaultDb);
 
     for (auto* plugin : track.pluginList) {
         if (plugin != nullptr && plugin->isSynth()
