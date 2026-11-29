@@ -12,6 +12,8 @@ namespace kantus {
 
 namespace te = tracktion;
 
+struct PlayerPatchResult;
+
 /**
     The W1-5 listening pack: the eight songs of spec 38 section 2, built as Edits with markers,
     chords, tempo and meter maps and one player lane per player, then rendered to WAV and MIDI
@@ -97,6 +99,9 @@ public:
         sounding counts). Bars the band lays out on purpose are counted apart, not as empty. A null edit
         reports every bar empty. */
     static std::vector<LaneCoverage> coverage(te::Edit* edit, const Song& song);
+
+    /** The player table of ratings.md for one song: a header, then one row per lane. */
+    static juce::String playerRatingsRows(const Song& song, const std::vector<PlayerPatchResult>& lanes);
 
     /** Builds, renders and writes the eight songs, then ratings.md, into outDir. Returns 0 on success. */
     static int renderPack(te::Engine& engine, const juce::File& outDir, const juce::String& wave,

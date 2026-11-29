@@ -792,6 +792,16 @@ std::vector<ListeningPack::LaneCoverage> ListeningPack::coverage(te::Edit* edit,
     return lanes;
 }
 
+juce::String ListeningPack::playerRatingsRows(const Song& song, const std::vector<PlayerPatchResult>& /*lanes*/)
+{
+    juce::String text;
+    text << "| Player (persona) | Score (1 to 5) | Action |\n| --- | --- | --- |\n";
+    for (const auto& lane : song.players)
+        text << "| " << laneLabel(lane) << " | Score: `[ ] / 5` | `[ ] Keep  [ ] Re-roll  [ ] Tune` |\n";
+    text << "\n";
+    return text;
+}
+
 int ListeningPack::renderPack(te::Engine& engine, const juce::File& outDir, const juce::String& wave,
                               const juce::String& commit, const std::function<void(const juce::String&)>& log)
 {
@@ -877,12 +887,7 @@ int ListeningPack::renderPack(te::Engine& engine, const juce::File& outDir, cons
         if (midiOk)
             say("  wrote " + mid.getFileName() + " (" + juce::String(mid.getSize()) + " bytes)");
 
-        section << "| Player (persona) | Score (1 to 5) | Action |\n| --- | --- | --- |\n";
-        for (const auto& lane : song.players) {
-            const auto label = laneLabel(lane);
-            section << "| " << label << " | Score: `[ ] / 5` | `[ ] Keep  [ ] Re-roll  [ ] Tune` |\n";
-        }
-        section << "\n";
+        section << playerRatingsRows(song, {});
 
         const auto fallbacks = fallbackLabels(song);
         if (fallbacks.isEmpty())

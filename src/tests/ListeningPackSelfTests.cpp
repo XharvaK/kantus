@@ -1,6 +1,7 @@
 #include "tests/ListeningPackSelfTests.h"
 
 #include "engine/ListeningPack.h"
+#include "engine/SessionPlayerPatch.h"
 
 #include <juce_core/juce_core.h>
 
@@ -74,6 +75,35 @@ void runListeningPackSelfTests (const CheckFn& check)
                       + empty + " (" + juce::String(lane.layOutBars) + " bars laid out by the band)",
                   lane.firstEmptyBar == 0);
         }
+    }
+
+    // W1-PC3: every player row of ratings.md names the sound its lane loaded. The rows come from
+    // synthetic lane results (an SFZ kit, then a built-in preset), so the check needs no content.
+    for (const auto& song : songs) {
+        const juce::String songName = "song " + juce::String(song.number) + " " + song.title;
+        std::vector<PlayerPatchResult> lanes;
+
+        for (std::size_t laneIndex = 0; laneIndex < song.players.size(); ++laneIndex) {
+            PlayerPatchResult lane;
+            lane.kind = laneIndex % 2 == 0 ? "sfz" : "builtIn";
+            lane.name = laneIndex % 2 == 0 ? "Test Kit" : "Test Preset";
+            lanes.push_back(lane);
+        }
+
+        int playerRows = 0;
+        int labelled = 0;
+        for (const auto& line : juce::StringArray::fromLines(ListeningPack::playerRatingsRows(song, lanes))) {
+            if (! line.startsWith("| ") || line.startsWith("| Player") || line.startsWith("| ---"))
+                continue;
+
+            ++playerRows;
+            if (line.contains("sound: "))
+                ++labelled;
+        }
+
+        check("ListeningPack " + songName + " ratings.md names the sound of every player row ("
+                  + juce::String(labelled) + " of " + juce::String(playerRows) + ")",
+              playerRows == static_cast<int>(song.players.size()) && labelled == playerRows);
     }
 }
 
