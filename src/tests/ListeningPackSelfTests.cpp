@@ -2,11 +2,15 @@
 
 #include "engine/BandContext.h"
 #include "engine/BandContextBuilder.h"
+#include "engine/DrumGrooveEngine.h"
+#include "engine/DrummerGenerator.h"
+#include "engine/GrooveLibrary.h"
 #include "engine/ListeningPack.h"
 #include "engine/PlayerBeatMap.h"
 #include "engine/PlayerController.h"
 #include "engine/SessionPlayerPatch.h"
 
+#include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_core/juce_core.h>
 
 #include <algorithm>
@@ -634,6 +638,117 @@ RepeatShare grooveRepeat(const std::vector<std::set<std::pair<int, int>>>& cells
     }
 
     return result;
+}
+
+/** N6: the first section of a role, as its first bar (1-based) and its bar count. Zeros when the song has none. */
+struct RoleBars
+{
+    int first = 0;
+    int bars = 0;
+};
+
+RoleBars firstRoleBars(const ListeningPack::Song& song, SectionRole role)
+{
+    int first = 1;
+    for (const auto& section : song.sections) {
+        if (BandContext::roleForName(section.name) == role)
+            return { first, section.bars };
+        first += section.bars;
+    }
+    return {};
+}
+
+/** N6: the mean velocity and top pitch of the notes that start in the bars of a span. Ghost snares (pitch 38 under
+    velocity 50, the corpus rule for a ghost) are left out when dropGhosts is set. count is the notes averaged. */
+struct MeanLevel
+{
+    double mean = 0.0;
+    int count = 0;
+    int top = 0;
+};
+
+MeanLevel meanLevelIn(const std::vector<PackNote>& notes, const std::vector<double>& starts, RoleBars span,
+                      bool dropGhosts)
+{
+    MeanLevel level;
+    if (span.first <= 0 || span.bars <= 0)
+        return level;
+
+    const double from = starts[static_cast<std::size_t>(span.first - 1)];
+    const double to = starts[static_cast<std::size_t>(span.first - 1 + span.bars)];
+    double sum = 0.0;
+
+    for (const auto& note : notes) {
+        if (note.quarter < from - 1.0e-6 || note.quarter >= to - 1.0e-6)
+            continue;
+        if (dropGhosts && note.pitch == 38 && note.velocity < 50)
+            continue;
+
+        sum += note.velocity;
+        ++level.count;
+        level.top = std::max(level.top, note.pitch);
+    }
+
+    level.mean = level.count > 0 ? sum / level.count : 0.0;
+    return level;
+}
+
+/** N6: a region with one verse section at the given energy. The same seed gives the same phrase at both energies,
+    so only the level can differ. */
+BandContext energyContext(double energy, int bars)
+{
+    BandContext context;
+    context.regionLengthBeats = bars * 4.0;
+    context.regionStartBar = 0;
+    context.pocket.bpm = 100.0;
+    context.pocket.beatsPerBar = 4;
+    context.pocket.beatUnit = 1.0;
+    context.pocket.swing = 0.0;
+    context.pocket.humanize = 0.5;
+    context.pocket.bandSeed = 7;
+
+    SectionSpan section;
+    section.name = "Verse";
+    section.role = SectionRole::verse;
+    section.startBeat = 0.0;
+    section.endBeat = bars * 4.0;
+    section.energy = energy;
+    context.sections = { section };
+    return context;
+}
+
+DrummerRequest energyRequest(const char* style, int bars)
+{
+    DrummerRequest request;
+    request.style = style;
+    request.bars = bars;
+    request.beatsPerBar = 4;
+    request.bpm = 100.0;
+    request.complexity = 0.5;
+    request.intensity = 0.5;
+    request.ghostAmount = 0.3;
+    request.dynamics = 0.5;
+    request.feel = 0.0;
+    request.humanize = 0.5;
+    request.swing = 0.0;
+    request.fills = 0.0;
+    request.fillComplexity = 0.5;
+    request.seed = 4242;
+    return request;
+}
+
+/** Mean velocity of the drum hits a generator returned, with ghosts (articulation "ghost") and cc lanes left out. */
+double meanHitVelocity(const std::vector<DrumNote>& notes)
+{
+    double sum = 0.0;
+    int count = 0;
+    for (const auto& note : notes) {
+        if (note.pitch == 4 || note.articulation == "ghost")
+            continue;
+        sum += note.velocity;
+        ++count;
+    }
+    return count > 0 ? sum / count : 0.0;
 }
 
 } // namespace
@@ -2076,6 +2191,132 @@ void runListeningPackSelfTests (const CheckFn& check)
                       checked > 0 && offenders == 0);
             }
         }
+    }
+
+    // N6: the band's level follows the section energy. Every song with a verse and a chorus role: the first chorus
+    // plays at least 8 above the first verse, for the drums and for each bass and keys lane (a lane that rests in
+    // either section is exempt). The keys' right hand sits higher in the first chorus, inside the planned register.
+    for (const auto& song : songs) {
+        const auto verse = firstRoleBars(song, SectionRole::verse);
+        const auto chorus = firstRoleBars(song, SectionRole::chorus);
+        if (verse.bars == 0 || chorus.bars == 0)
+            continue;
+
+        const juce::String songName = "song " + juce::String(song.number) + " " + song.title;
+        juce::String error;
+        auto edit = ListeningPack::buildSong(engine, song, &error, false);
+        if (edit == nullptr) {
+            check("N6 " + songName + " builds headless (" + error + ")", false);
+            continue;
+        }
+
+        const auto starts = ListeningPack::barStartBeats(song);
+        for (std::size_t laneIndex = 0; laneIndex < song.players.size(); ++laneIndex) {
+            const auto& lane = song.players[laneIndex];
+            const bool drums = lane.type == "drummer";
+            if (! drums && lane.type != "bass" && lane.type != "keys")
+                continue;
+
+            const auto notes = laneNotes(*edit, laneIndex);
+            const auto v = meanLevelIn(notes, starts, verse, drums);
+            const auto c = meanLevelIn(notes, starts, chorus, drums);
+            const juce::String label = songName + " " + lane.type + " lane " + juce::String(static_cast<int>(laneIndex));
+
+            if (v.count == 0 || c.count == 0) {
+                check("N6 " + label + " rests in the verse or the chorus, so the level check is exempt", true);
+                continue;
+            }
+
+            const juce::String detail = "chorus " + juce::String(c.mean, 1) + " in bars " + juce::String(chorus.first)
+                                        + " to " + juce::String(chorus.first + chorus.bars - 1) + ", verse "
+                                        + juce::String(v.mean, 1) + " in bars " + juce::String(verse.first) + " to "
+                                        + juce::String(verse.first + verse.bars - 1);
+            check("N6 " + label + " mean velocity in the first chorus is at least 8 above the first verse (" + detail + ")",
+                  c.mean >= v.mean + 8.0);
+
+            if (lane.type == "keys") {
+                // The planned register top of the lane in the first chorus: the span that holds its first bar.
+                int planned = 0;
+                for (const auto& span : lane.spans)
+                    if (chorus.first >= span.fromBar && chorus.first <= span.toBar)
+                        planned = span.highNote;
+
+                check("N6 " + label + " right hand top note in the first chorus sits above the first verse top ("
+                          + juce::String(c.top) + " against " + juce::String(v.top) + ", planned high "
+                          + juce::String(planned) + ")",
+                      c.top > v.top && planned > 0 && c.top <= planned);
+            }
+        }
+    }
+
+    // N6: the same seed and phrase at two section energies: the louder section plays louder. The corpus engine and the
+    // rules engine are both checked, so a corpus phrase cannot hide a flat level.
+    {
+        const auto& library = GrooveLibrary::shared();
+        if (! library.isLoaded()) {
+            check("N6 groove library is loaded for the energy level check", false);
+        } else {
+            const auto quiet = energyContext(0.30, 8);
+            const auto loud = energyContext(0.85, 8);
+            const auto request = energyRequest("rock", 8);
+            const double corpusQuiet = meanHitVelocity(DrumGrooveEngine::generate(request, quiet, library, {}, nullptr));
+            const double corpusLoud = meanHitVelocity(DrumGrooveEngine::generate(request, loud, library, {}, nullptr));
+            check("N6 corpus drums at energy 0.85 play higher than at 0.30 on the same phrase (" + juce::String(corpusLoud, 1)
+                      + " against " + juce::String(corpusQuiet, 1) + ")",
+                  corpusLoud > corpusQuiet + 4.0);
+
+            const auto rulesRequest = energyRequest("pop", 8);
+            const double rulesQuiet = meanHitVelocity(DrummerGenerator::generate(rulesRequest, quiet));
+            const double rulesLoud = meanHitVelocity(DrummerGenerator::generate(rulesRequest, loud));
+            check("N6 rules drums at energy 0.85 play higher than at 0.30 on the same phrase (" + juce::String(rulesLoud, 1)
+                      + " against " + juce::String(rulesQuiet, 1) + ")",
+                  rulesLoud > rulesQuiet + 4.0);
+        }
+    }
+
+    // K1: the pack render clips nothing. Every WAV holds no sample at 0.999 of full scale or more.
+    {
+        const auto dir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                             .getChildFile("KantusN6Pack_" + juce::Uuid().toString());
+        const int code = ListeningPack::renderPack(engine, dir, "N6", "test", [](const juce::String&) {});
+        check("K1 the pack render exits 0 (code " + juce::String(code) + ")", code == 0);
+
+        juce::AudioFormatManager formats;
+        formats.registerBasicFormats();
+        auto wavs = dir.findChildFiles(juce::File::findFiles, false, "*.wav");
+        wavs.sort();
+        check("K1 the pack render wrote the eight songs (" + juce::String(wavs.size()) + " WAV files)", wavs.size() == 8);
+
+        for (const auto& wav : wavs) {
+            std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(wav));
+            if (reader == nullptr) {
+                check("K1 " + wav.getFileName() + " opens as audio", false);
+                continue;
+            }
+
+            juce::AudioBuffer<float> block(static_cast<int>(reader->numChannels), 4096);
+            juce::int64 position = 0;
+            juce::int64 clipped = 0;
+            float peak = 0.0f;
+            while (position < reader->lengthInSamples) {
+                const int count = static_cast<int>(juce::jmin(static_cast<juce::int64>(4096), reader->lengthInSamples - position));
+                reader->read(&block, 0, count, position, true, true);
+                for (int ch = 0; ch < block.getNumChannels(); ++ch)
+                    for (int i = 0; i < count; ++i) {
+                        const float a = std::abs(block.getSample(ch, i));
+                        peak = std::max(peak, a);
+                        clipped += a >= 0.999f ? 1 : 0;
+                    }
+                position += count;
+            }
+
+            const double peakDb = peak > 0.0f ? 20.0 * std::log10(static_cast<double>(peak)) : -120.0;
+            check("K1 " + wav.getFileName() + " has no clipped samples (" + juce::String(clipped) + " at 0.999 or more, peak "
+                      + juce::String(peakDb, 1) + " dBFS)",
+                  clipped == 0);
+        }
+
+        dir.deleteRecursively();
     }
 }
 
