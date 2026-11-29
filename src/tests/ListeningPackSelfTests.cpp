@@ -1,12 +1,14 @@
 #include "tests/ListeningPackSelfTests.h"
 
 #include "engine/BandContext.h"
+#include "engine/BandContextBuilder.h"
 #include "engine/ListeningPack.h"
 #include "engine/PlayerBeatMap.h"
 #include "engine/SessionPlayerPatch.h"
 
 #include <juce_core/juce_core.h>
 
+#include <algorithm>
 #include <cmath>
 #include <memory>
 
@@ -51,10 +53,12 @@ private:
 struct PackNote
 {
     double quarter = 0.0;
+    double endQuarter = 0.0;
     int pitch = 0;
+    int velocity = 0;
 };
 
-/** Every note of one lane (lane index in song order), with its start in quarter beats. */
+/** Every note of one lane (lane index in song order), with its start and end in quarter beats. */
 std::vector<PackNote> laneNotes(te::Edit& edit, std::size_t laneIndex)
 {
     std::vector<PackNote> notes;
@@ -71,7 +75,10 @@ std::vector<PackNote> laneNotes(te::Edit& edit, std::size_t laneIndex)
         const double clipStart = edit.tempoSequence.toBeats(midi->getPosition().getStart()).inBeats();
         for (auto* note : midi->getSequence().getNotes()) {
             const double engineBeat = clipStart + note->getStartBeat().inBeats();
-            notes.push_back({ playerbeats::engineToQuarter(edit.tempoSequence, engineBeat), note->getNoteNumber() });
+            const double engineEnd = engineBeat + note->getLengthBeats().inBeats();
+            notes.push_back({ playerbeats::engineToQuarter(edit.tempoSequence, engineBeat),
+                              playerbeats::engineToQuarter(edit.tempoSequence, engineEnd),
+                              note->getNoteNumber(), note->getVelocity() });
         }
     }
 
@@ -377,6 +384,215 @@ void runListeningPackSelfTests (const CheckFn& check)
                   + juce::String(laneMatches) + " of " + juce::String(laneCount) + " lanes, "
                   + juce::String(static_cast<int>(song.players.size())) + " expected)",
               laneCount == static_cast<int>(song.players.size()) && laneMatches == laneCount);
+    }
+
+    // N2: a song ends in its final bar. Every lane stops on beat 1 of the last bar, and no region plays
+    // into a bar that does not exist. The checks read the notes of buildSong (no instruments), and every
+    // beat here is a quarter beat, the unit the notes are read in.
+    {
+        std::vector<std::unique_ptr<te::Edit>> built;
+        for (const auto& song : songs) {
+            juce::String error;
+            built.push_back(ListeningPack::buildSong(engine, song, &error, false));
+        }
+
+        auto editOf = [&songs, &built](int number) -> te::Edit* {
+            for (std::size_t i = 0; i < songs.size(); ++i)
+                if (songs[i].number == number)
+                    return built[i].get();
+            return nullptr;
+        };
+
+        auto startsOf = [](const ListeningPack::Song& song) {
+            return ListeningPack::barStartBeats(song);
+        };
+
+        for (std::size_t songIndex = 0; songIndex < songs.size(); ++songIndex) {
+            const auto& song = songs[songIndex];
+            const juce::String songName = "song " + juce::String(song.number) + " " + song.title;
+            auto* edit = built[songIndex].get();
+            if (edit == nullptr)
+                continue;
+
+            const auto starts = startsOf(song);
+            const int totalBars = ListeningPack::totalBars(song);
+            const double songEnd = starts[static_cast<std::size_t>(totalBars)];
+            const double finalStart = starts[static_cast<std::size_t>(totalBars - 1)];
+            const auto lanes = ListeningPack::coverage(edit, song);
+
+            for (std::size_t laneIndex = 0; laneIndex < song.players.size(); ++laneIndex) {
+                const auto& lane = song.players[laneIndex];
+                const juce::String label = lanes[laneIndex].label;
+                const auto notes = laneNotes(*edit, laneIndex);
+
+                int inLastHalfBeat = 0;
+                int pastEnd = 0;
+                for (const auto& note : notes) {
+                    inLastHalfBeat += (note.quarter >= songEnd - 0.5 - 1.0e-6 && note.quarter < songEnd - 1.0e-6) ? 1 : 0;
+                    pastEnd += note.endQuarter > songEnd + 1.0e-3 ? 1 : 0;
+                }
+
+                check("N2 " + songName + " " + label + " starts no note in the last half beat of the song, so no pickup leads into a bar that does not exist (" + juce::String(inLastHalfBeat) + " found)",
+                      inLastHalfBeat == 0);
+                check("N2 " + songName + " " + label + " sounds nothing past the song end, every note ends by the final bar (" + juce::String(pastEnd) + " run past it)",
+                      pastEnd == 0);
+
+                // A lane that plays into the final bar stops on its beat 1. Song 8's synth ends at bar 28 and has no ending.
+                if (lane.spans.empty() || lane.spans.back().toBar != totalBars)
+                    continue;
+
+                double lastOnset = -1.0;
+                for (const auto& note : notes)
+                    lastOnset = juce::jmax(lastOnset, note.quarter);
+
+                const bool balladHold = song.number == 4 && (lane.type == "bass" || lane.type == "keys");
+                const double tolerance = balladHold ? 0.3 : 0.05;
+                check("N2 " + songName + " " + label + " has its last note on the final bar's beat 1 (last onset "
+                          + juce::String(lastOnset - finalStart, 3) + " beats after it, tolerance "
+                          + juce::String(tolerance, 2) + ")",
+                      std::abs(lastOnset - finalStart) <= tolerance);
+            }
+        }
+
+        // Song 1, pop: the crash on the final beat 1, the bass ends on C, and the keys' final chord is the tonic add9.
+        if (auto* glass = editOf(1)) {
+            const auto& song = *songNumbered(songs, 1);
+            const double finalStart = startsOf(song)[static_cast<std::size_t>(ListeningPack::totalBars(song) - 1)];
+            const auto drums = laneNotes(*glass, 0);
+            const auto bass = laneNotes(*glass, 1);
+            const auto keys = laneNotes(*glass, 2);
+
+            int loudestCrash = 0;
+            for (const auto& note : drums)
+                if (note.pitch == 49 && std::abs(note.quarter - finalStart) <= 0.05)
+                    loudestCrash = juce::jmax(loudestCrash, note.velocity);
+            check("N2 Glass Skyline pop drums hit a crash at velocity 110 or more on the final beat 1 (loudest "
+                      + juce::String(loudestCrash) + ")",
+                  loudestCrash >= 110);
+
+            int lastPitchClass = -1;
+            double lastOnset = -1.0;
+            for (const auto& note : bass)
+                if (note.quarter > lastOnset) {
+                    lastOnset = note.quarter;
+                    lastPitchClass = note.pitch % 12;
+                }
+            check("N2 Glass Skyline bass (Nolan) rings the low root C to the end (last pitch class "
+                      + juce::String(lastPitchClass) + ", C is 0)",
+                  lastPitchClass == 0);
+
+            bool keysHaveD = false;
+            for (const auto& note : keys)
+                keysHaveD = keysHaveD || (note.quarter >= finalStart - 1.0e-6 && note.pitch % 12 == 2);
+            check("N2 Glass Skyline keys (Elena) final chord contains D, the add9 of the tonic", keysHaveD);
+        }
+
+        // Song 2, funk: the final bar is one short stinger, and the drums pick up on e, and or a of beat 4 of bar 31.
+        if (auto* velvet = editOf(2)) {
+            const auto& song = *songNumbered(songs, 2);
+            const auto starts = startsOf(song);
+            const double finalStart = starts[static_cast<std::size_t>(ListeningPack::totalBars(song) - 1)];
+            const double bar31 = starts[30];
+
+            int longFinal = 0;
+            for (std::size_t laneIndex = 0; laneIndex < song.players.size(); ++laneIndex)
+                for (const auto& note : laneNotes(*velvet, laneIndex))
+                    if (note.quarter >= finalStart - 1.0e-6 && note.endQuarter - note.quarter > 0.2 + 1.0e-6)
+                        ++longFinal;
+            check("N2 Velvet Pocket every note of the final bar is 0.2 beats or shorter (" + juce::String(longFinal) + " longer)",
+                  longFinal == 0);
+
+            bool pickup = false;
+            for (const auto& note : laneNotes(*velvet, 0)) {
+                const double offset = note.quarter - bar31;
+                for (const double target : { 3.25, 3.5, 3.75 })
+                    pickup = pickup || std::abs(offset - target) <= 0.01;
+            }
+            check("N2 Velvet Pocket drums play a 16th on e, and or a of beat 4 of bar 31 (the pickup into the stinger)",
+                  pickup);
+        }
+
+        // Song 4, ballad: no crash in the last two bars, the keys end on a high maj9 bell, the bass walks 5 4 3 1 of G.
+        if (auto* winter = editOf(4)) {
+            const auto& song = *songNumbered(songs, 4);
+            const auto starts = startsOf(song);
+            const double bar31 = starts[30];
+            const double songEnd = starts[32];
+            const double finalStart = starts[31];
+
+            int crashes = 0;
+            for (const auto& note : laneNotes(*winter, 0))
+                if ((note.pitch == 49 || note.pitch == 57) && note.quarter >= bar31 - 1.0e-6 && note.quarter < songEnd - 1.0e-6)
+                    ++crashes;
+            check("N2 Winter Window ballad drums play no crash in bars 31 and 32 (" + juce::String(crashes) + " found)",
+                  crashes == 0);
+
+            int highestFinal = -1;
+            for (const auto& note : laneNotes(*winter, 2))
+                if (note.quarter >= finalStart - 1.0e-6)
+                    highestFinal = juce::jmax(highestFinal, note.pitch);
+            check("N2 Winter Window ballad keys end on a high maj9 bell in MIDI 74 to 81 (highest final note "
+                      + juce::String(highestFinal) + ")",
+                  highestFinal >= 74 && highestFinal <= 81);
+
+            auto bass = laneNotes(*winter, 1);
+            std::stable_sort(bass.begin(), bass.end(), [](const PackNote& a, const PackNote& b) { return a.quarter < b.quarter; });
+            bool walk = bass.size() >= 5;
+            if (walk) {
+                const std::size_t n = bass.size();
+                const int expected[] { 2, 0, 11, 7 };   // D C B G, the 5 4 3 1 of G
+                for (std::size_t step = 0; step < 4; ++step)
+                    walk = walk && bass[n - 5 + step].pitch % 12 == expected[step];
+            }
+            check("N2 Winter Window ballad bass steps 5 4 3 1 of G (D C B G) into the final hold", walk);
+        }
+
+        // A region with no region after it on its track, that does not end at the song end, plays no pickup
+        // into nothing: song 1 with the drums stopping at bar 28.
+        {
+            auto variant = *songNumbered(songs, 1);
+            variant.players[0].spans.front().toBar = 28;
+            juce::String error;
+            auto edit = ListeningPack::buildSong(engine, variant, &error, false);
+            if (edit != nullptr) {
+                const double end28 = ListeningPack::barStartBeats(variant)[28];
+                // Only the drums stop at bar 28; the other lanes still run to the end and are not checked here.
+                int pickups = 0;
+                for (const auto& note : laneNotes(*edit, 0))
+                    pickups += (note.quarter >= end28 - 0.5 - 1.0e-6 && note.quarter < end28 - 1.0e-6) ? 1 : 0;
+                check("N2 Glass Skyline drums that stop at bar 28 with no region after them play no pickup into the gap ("
+                          + juce::String(pickups) + " notes in the last half beat)",
+                      pickups == 0);
+            } else {
+                check("N2 Glass Skyline variant with drums to bar 28 builds (" + error + ")", false);
+            }
+        }
+
+        // A region followed by another region on its track keeps its pickup: song 6 drums, the per-meter runs.
+        if (auto* skewed = editOf(6)) {
+            const auto& song = *songNumbered(songs, 6);
+            const auto starts = startsOf(song);
+            int pickups = 0;
+            for (const int bar : { 8, 10, 11, 13, 14, 16, 17, 19, 28 }) {
+                const double boundary = starts[static_cast<std::size_t>(bar)];
+                for (const auto& note : laneNotes(*skewed, 0))
+                    pickups += (note.quarter >= boundary - 0.5 - 1.0e-6 && note.quarter < boundary - 1.0e-6) ? 1 : 0;
+            }
+            check("N2 Skewed Horizon drums keep their pickups into the next region at the meter run boundaries (" + juce::String(pickups) + " notes in the last half beats)",
+                  pickups > 0);
+        }
+
+        // The band context names the song end: a region over the whole song holds it, a region over half does not.
+        if (auto* glass = editOf(1)) {
+            const auto starts = startsOf(*songNumbered(songs, 1));
+            BandContextBuilder::Options options;
+            const auto whole = BandContextBuilder::build(*glass, 0.0, starts[32], options).toVar();
+            const auto half = BandContextBuilder::build(*glass, 0.0, starts[16], options).toVar();
+            check("N2 BandContext holdsSongEnd is true for a region that ends at the song end",
+                  static_cast<bool>(whole["holdsSongEnd"]));
+            check("N2 BandContext holdsSongEnd is false for a region that ends before the song end",
+                  ! static_cast<bool>(half["holdsSongEnd"]));
+        }
     }
 }
 
