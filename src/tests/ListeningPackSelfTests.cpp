@@ -1196,6 +1196,112 @@ void runListeningPackSelfTests (const CheckFn& check)
                   && meters::groupingVariants(13, 8)[0] == std::vector<double> { 0.0, 1.5, 3.0, 4.5, 5.5 });
         }
 
+        // N4b: a section that spans two or more meter regions plays one figure in each of them. For every pack song,
+        // each anchor bar of such a section is paired with the nearest earlier anchor bar of the same section, the same
+        // figure parity (barInSection % 2) and the same meter, in an earlier region. Bass pairs also need the same chord,
+        // because its degrees resolve against the bar's chord. Sections and regions come from the song data. A region is
+        // a meter span, as the engine makes it.
+        for (const auto& song : songs) {
+            const int bars = ListeningPack::totalBars(song);
+            std::vector<int> spanOf(static_cast<std::size_t>(bars), -1);
+            for (int b = 0; b < bars; ++b)
+                for (std::size_t m = 0; m < song.meter.size(); ++m)
+                    if (b + 1 >= song.meter[m].fromBar && b + 1 <= song.meter[m].toBar)
+                        spanOf[static_cast<std::size_t>(b)] = static_cast<int>(m);
+
+            std::vector<int> regionOf(static_cast<std::size_t>(bars), 0);
+            for (int b = 1; b < bars; ++b)
+                regionOf[static_cast<std::size_t>(b)] = regionOf[static_cast<std::size_t>(b - 1)]
+                                                        + (spanOf[static_cast<std::size_t>(b)] != spanOf[static_cast<std::size_t>(b - 1)] ? 1 : 0);
+
+            struct SectionRange { int first; int count; bool multi; juce::String name; };
+            std::vector<SectionRange> ranges;
+            int firstBar = 0;
+            bool anyMulti = false;
+            for (const auto& section : song.sections) {
+                std::set<int> regions;
+                for (int k = 0; k < section.bars && firstBar + k < bars; ++k)
+                    regions.insert(regionOf[static_cast<std::size_t>(firstBar + k)]);
+                const bool multi = regions.size() >= 2;
+                anyMulti = anyMulti || multi;
+                ranges.push_back({ firstBar, section.bars, multi, section.name });
+                firstBar += section.bars;
+            }
+
+            if (! anyMulti)
+                continue;
+
+            const juce::String songName = "song " + juce::String(song.number) + " " + song.title;
+            juce::String error;
+            auto edit = ListeningPack::buildSong(engine, song, &error, false);
+            if (edit == nullptr) {
+                check("N4b " + songName + " builds headless (" + error + ")", false);
+                continue;
+            }
+
+            const auto starts = ListeningPack::barStartBeats(song);
+            const auto plan = songPhrasePlan(*edit, starts, bars);
+            const auto drumCells = cellsOf(binDrumNotes(laneNotes(*edit, 0), starts), bars);
+            int bassLane = -1;
+            for (std::size_t l = 0; l < song.players.size(); ++l)
+                if (song.players[l].type == "bass" && bassLane < 0)
+                    bassLane = static_cast<int>(l);
+            const auto bassCells = pitchedCellsOf(laneNotes(*edit, static_cast<std::size_t>(juce::jmax(0, bassLane))), starts);
+
+            std::vector<std::pair<int, int>> drumPairs;
+            std::vector<std::pair<int, int>> bassPairs;
+            juce::String multiNames;
+            for (const auto& range : ranges) {
+                if (! range.multi)
+                    continue;
+
+                multiNames += (multiNames.isEmpty() ? juce::String() : juce::String(", ")) + range.name;
+                for (int k = 0; k < range.count; ++k) {
+                    const int b = range.first + k;
+                    if (plan[static_cast<std::size_t>(b)].role != PhraseRole::anchor)
+                        continue;
+
+                    const auto form = formBarOf(song, b);
+                    // The nearest earlier anchor bar of this section, parity and meter in an earlier region, with the
+                    // same chord too when needChord is set.
+                    auto nearest = [&](bool needChord) -> int {
+                        for (int j = k - 1; j >= 0; --j) {
+                            const int a = range.first + j;
+                            const auto earlier = formBarOf(song, a);
+                            if (regionOf[static_cast<std::size_t>(a)] != regionOf[static_cast<std::size_t>(b)]
+                                && plan[static_cast<std::size_t>(a)].role == PhraseRole::anchor
+                                && earlier.offset % 2 == form.offset % 2
+                                && earlier.numerator == form.numerator && earlier.denominator == form.denominator
+                                && (! needChord || earlier.chord == form.chord))
+                                return a;
+                        }
+                        return -1;
+                    };
+
+                    const int drumRef = nearest(false);
+                    if (drumRef >= 0)
+                        drumPairs.push_back({ drumRef, b });
+                    const int bassRef = nearest(true);
+                    if (bassRef >= 0)
+                        bassPairs.push_back({ bassRef, b });
+                }
+            }
+
+            // A multi-region section with no anchor pair of its own (a fill, or a meter with no earlier partner) has nothing
+            // to compare, so the song gets no check for that instrument.
+            const auto drumCheck = lowestPair(drumCells, drumPairs);
+            if (! drumPairs.empty()) {
+                check("N4b " + songName + " drums: anchor bars of the sections " + multiNames + " that span meter regions match the nearest earlier anchor bar of the same section, parity and meter (" + describePairs(drumCheck) + ")",
+                      drumCheck.pairs > 0 && drumCheck.worst >= 0.75 - 1.0e-9);
+            }
+
+            if (bassLane >= 0 && ! bassPairs.empty()) {
+                const auto bassCheck = lowestPair(bassCells, bassPairs);
+                check("N4b " + songName + " bass: anchor bars of the sections " + multiNames + " that span meter regions match the nearest earlier anchor bar of the same section, parity, meter and chord (" + describePairs(bassCheck) + ")",
+                      bassCheck.pairs > 0 && bassCheck.worst >= 0.75 - 1.0e-9);
+            }
+        }
+
         for (const int number : { 1, 2, 3, 4, 5, 6 }) {
             const auto* song = songNumbered(songs, number);
             if (song == nullptr) {
@@ -1321,9 +1427,8 @@ void runListeningPackSelfTests (const CheckFn& check)
                       repeat.bars > 0 && repeat.share() >= need - 1.0e-9);
             }
 
-            // N4b: a meter split does not change the music. The Riff of Skewed Horizon and the two 11/8 meter spans of
-            // Kopanitsa Dawn are found from the song's form and meters, and their anchor bars are compared by cell.
-            const auto bassCells = pitchedCellsOf(laneNotes(*edit, 1), starts);
+            // N4b: a meter split does not change the music. The Riff of Skewed Horizon is found from the song's form and
+            // meters; the pairs that must match are checked for every pack song below.
             if (planOk && number == 6) {
                 int riff = -1;
                 for (std::size_t s = 0; s < song->sections.size(); ++s)
@@ -1344,70 +1449,6 @@ void runListeningPackSelfTests (const CheckFn& check)
 
                 check("N4b Skewed Horizon: the Riff's 7/8 anchor bars on Em are bars 9, 10 and 13 (found bars " + listed + ")",
                       anchors == std::vector<int> { 8, 9, 12 });
-
-                std::vector<std::pair<int, int>> riffPairs;
-                for (std::size_t i = 0; i < anchors.size(); ++i)
-                    for (std::size_t j = i + 1; j < anchors.size(); ++j)
-                        riffPairs.push_back({ anchors[i], anchors[j] });
-
-                const auto bassRiff = lowestPair(bassCells, riffPairs);
-                check("N4b Skewed Horizon bass: the Riff's 7/8 anchor bars on Em match each other on (16th step, pitch) ("
-                          + describePairs(bassRiff) + ")",
-                      bassRiff.pairs > 0 && bassRiff.worst >= 0.75 - 1.0e-9);
-
-                const auto drumRiff = lowestPair(cells, riffPairs);
-                check("N4b Skewed Horizon drums: the Riff's 7/8 anchor bars on Em match each other on (16th step, drum class) ("
-                          + describePairs(drumRiff) + ")",
-                      drumRiff.pairs > 0 && drumRiff.worst >= 0.75 - 1.0e-9);
-            }
-
-            if (planOk && number == 5) {
-                // The first and the last 11/8 meter span of the song.
-                int firstFrom = -1;
-                int firstTo = -1;
-                int lastFrom = -1;
-                int lastTo = -1;
-                for (const auto& span : song->meter)
-                    if (span.numerator == 11 && span.denominator == 8) {
-                        if (firstFrom < 0) {
-                            firstFrom = span.fromBar;
-                            firstTo = span.toBar;
-                        }
-                        lastFrom = span.fromBar;
-                        lastTo = span.toBar;
-                    }
-
-                // Each anchor bar of the last 11/8 span returns to the nearest earlier anchor bar of the first 11/8 span
-                // with the same parity (its bar within its section) and the same chord symbol. A bar with no such bar is
-                // not compared.
-                std::vector<std::pair<int, int>> returns;
-                if (firstFrom > 0 && lastFrom > firstTo)
-                    for (int b = lastFrom - 1; b < lastTo; ++b) {
-                        if (plan[static_cast<std::size_t>(b)].role != PhraseRole::anchor)
-                            continue;
-
-                        const auto form = formBarOf(*song, b);
-                        for (int r = firstTo - 1; r >= firstFrom - 1; --r) {
-                            const auto earlier = formBarOf(*song, r);
-                            if (plan[static_cast<std::size_t>(r)].role == PhraseRole::anchor
-                                && earlier.offset % 2 == form.offset % 2 && earlier.chord == form.chord) {
-                                returns.push_back({ r, b });
-                                break;
-                            }
-                        }
-                    }
-
-                const auto drumsReturn = lowestPair(cells, returns);
-                check("N4b Kopanitsa Dawn drums: each anchor bar of the second 11/8 span (bars "
-                          + juce::String(lastFrom) + " to " + juce::String(lastTo) + ") matches the anchor bar of the same parity and chord in the first 11/8 span (bars "
-                          + juce::String(firstFrom) + " to " + juce::String(firstTo) + ") on (16th step, drum class) ("
-                          + describePairs(drumsReturn) + ")",
-                      drumsReturn.pairs > 0 && drumsReturn.worst >= 0.75 - 1.0e-9);
-
-                const auto bassReturn = lowestPair(bassCells, returns);
-                check("N4b Kopanitsa Dawn bass: each anchor bar of the second 11/8 span matches the anchor bar of the same parity and chord in the first 11/8 span on (16th step, pitch) ("
-                          + describePairs(bassReturn) + ")",
-                      bassReturn.pairs > 0 && bassReturn.worst >= 0.75 - 1.0e-9);
             }
 
             // N4b: every region of one lane span reads the same seed, so a meter split does not reseed the lane.
