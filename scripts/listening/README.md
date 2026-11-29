@@ -14,6 +14,8 @@ It reads `NN_slug_plan.json` (bars, sections, chords, meters, tempos, lanes), `N
 The gate it prints per song:
 - pitched parts repeat what they played one of the last 2 times the same chord came in its section (at least 50% of bars)
 - the drums repeat their groove (at least 60% of bars match one of the 2 bars before)
+
+Both repeat checks score only anchor and varied bars (fill bars are left out), and compare a bar only with earlier anchor or varied bars of the same section that have the same length in 16th steps. The role of a bar mirrors `phraseRoleInSection` in `BandContext.cpp` (`phrase_role` in the analyser).
 - the chorus is at least 2 dB louder than the verse
 - bar 1 is not silent (within 6 dB of the song median)
 - no part starts a note in the last half beat (the song ends instead of being cut off)

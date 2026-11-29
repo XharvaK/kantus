@@ -229,10 +229,12 @@ double chordReturnRepeat(const std::vector<PackNote>& notes, const std::vector<d
         if (chords[static_cast<std::size_t>(b)].isEmpty())
             continue;
 
-        // The last two earlier bars with the same key: a bar may repeat either of them.
+        // N4b: the last two earlier bars with the same key and the same length in 16th steps. A bar may repeat either.
         std::vector<int> refs;
         for (int r = b - 1; r >= 0 && refs.size() < 2; --r)
-            if (chords[static_cast<std::size_t>(r)] == chords[static_cast<std::size_t>(b)])
+            if (chords[static_cast<std::size_t>(r)] == chords[static_cast<std::size_t>(b)]
+                && start16[static_cast<std::size_t>(r + 1)] - start16[static_cast<std::size_t>(r)]
+                       == start16[static_cast<std::size_t>(b + 1)] - start16[static_cast<std::size_t>(b)])
                 refs.push_back(r);
 
         const auto rb = static_cast<std::size_t>(b);
@@ -355,16 +357,19 @@ ReturnShare chordReturnRepeat(const std::vector<PackNote>& notes, const std::vec
             }
     }
 
+    // N4b: a bar's length in 16th steps. A bar repeats only a bar of its own length.
+    auto stepsOf = [&starts](std::size_t b) { return std::llround(starts[b + 1] * 4.0) - std::llround(starts[b] * 4.0); };
+
     ReturnShare result;
     for (std::size_t b = 0; b < bars; ++b) {
         if (! counted[b])
             continue;
 
-        // The two most recent earlier counted bars with the same chord key. A 2-bar figure is idiomatic (spec 48
-        // section 0.3), so the pair counts when the better of the two matches.
+        // The two most recent earlier counted bars with the same chord key and length. A 2-bar figure is idiomatic
+        // (spec 48 section 0.3), so the pair counts when the better of the two matches.
         std::vector<std::size_t> refs;
         for (std::size_t r = b; r-- > 0 && refs.size() < 2;)
-            if (counted[r] && chordKeys[r] == chordKeys[b])
+            if (counted[r] && chordKeys[r] == chordKeys[b] && stepsOf(r) == stepsOf(b))
                 refs.push_back(r);
 
         if (refs.empty())
@@ -471,8 +476,9 @@ std::vector<std::set<std::pair<int, int>>> cellsOf(const std::vector<BinnedDrum>
 }
 
 /** N3b: the share of bars that repeat their groove, mirroring analyze_pack.py grooveRepeat. A bar counts when it
-    is not empty and sits in the same section as the bar before it. It matches when the better of the two bars
-    before it in the same section (the sets of cells) reaches a Jaccard of 0.75. */
+    is a scored bar (anchor or varied, N4b: fill bars are left out), is not empty, and sits in the same section as
+    the bar before it. It matches when the better of the last two earlier scored bars of its section with the same
+    length in 16th steps (the sets of cells) reaches a Jaccard of 0.75. */
 struct RepeatShare
 {
     int bars = 0;
@@ -484,7 +490,8 @@ struct RepeatShare
     }
 };
 
-RepeatShare grooveRepeat(const std::vector<std::set<std::pair<int, int>>>& cells, const std::vector<int>& sectionOfBar)
+RepeatShare grooveRepeat(const std::vector<std::set<std::pair<int, int>>>& cells, const std::vector<int>& sectionOfBar,
+                         const std::vector<bool>& scored, const std::vector<long long>& steps)
 {
     RepeatShare result;
     const int bars = static_cast<int>(cells.size());
@@ -501,24 +508,22 @@ RepeatShare grooveRepeat(const std::vector<std::set<std::pair<int, int>>>& cells
 
     for (int i = 1; i < bars; ++i) {
         const auto bi = static_cast<std::size_t>(i);
-        if (cells[bi].empty() || sectionOfBar[bi] != sectionOfBar[bi - 1])
+        if (! scored[bi] || cells[bi].empty() || sectionOfBar[bi] != sectionOfBar[bi - 1])
             continue;
 
-        bool any = false;
+        // N4b: the last two earlier scored bars of the same section with the same length in 16th steps.
         bool matched = false;
-        for (const int j : { i - 1, i - 2 }) {
-            if (j < 0)
-                continue;
-
+        int refs = 0;
+        for (int j = i - 1; j >= 0 && refs < 2; --j) {
             const auto bj = static_cast<std::size_t>(j);
-            if (sectionOfBar[bj] != sectionOfBar[bi] || cells[bj].empty())
+            if (! scored[bj] || cells[bj].empty() || sectionOfBar[bj] != sectionOfBar[bi] || steps[bj] != steps[bi])
                 continue;
 
-            any = true;
+            ++refs;
             matched = matched || matches(cells[bi], cells[bj]);
         }
 
-        if (! any)
+        if (refs == 0)
             continue;
 
         ++result.bars;
@@ -1197,7 +1202,15 @@ void runListeningPackSelfTests (const CheckFn& check)
             // N3b: drums repeat their groove. Velvet Pocket, Midnight Turnaround, Glass Skyline, Winter Window and
             // Kopanitsa Dawn are checked (Skewed Horizon has no share check).
             if (number != 6 && planOk) {
-                const auto repeat = grooveRepeat(cells, songSection);
+                // N4b: fill bars are not scored, and a bar is compared only with bars of its own length in 16th steps.
+                std::vector<bool> scoredBars(static_cast<std::size_t>(bars), false);
+                std::vector<long long> steps16(static_cast<std::size_t>(bars), 0);
+                for (int b = 0; b < bars; ++b) {
+                    const auto rb = static_cast<std::size_t>(b);
+                    scoredBars[rb] = plan[rb].role == PhraseRole::anchor || plan[rb].role == PhraseRole::varied;
+                    steps16[rb] = std::llround(starts[rb + 1] * 4.0) - std::llround(starts[rb] * 4.0);
+                }
+                const auto repeat = grooveRepeat(cells, songSection, scoredBars, steps16);
                 const double need = number == 3 ? 0.5 : 0.6;
                 check("N3b " + songName + " drums repeat their groove on " + juce::String(static_cast<int>(std::lround(repeat.share() * 100.0)))
                           + "% of bars (" + juce::String(repeat.matching) + " of " + juce::String(repeat.bars)

@@ -145,6 +145,21 @@ ROLE_ENERGY = {'intro': .30, 'verse': .45, 'preChorus': .62, 'chorus': .85, 'pos
                'solo': .80, 'breakdown': .25, 'outro': .40, 'generic': .50}
 
 
+def phrase_role(bar_in_section, length):  # mirror of phraseRoleInSection in src/engine/BandContext.cpp (spec 48 section 0.3)
+    if length <= 3:
+        return 'smallFill' if bar_in_section == length - 1 else 'anchor'
+    if bar_in_section == length - 1:
+        return 'bigFill' if length >= 8 else 'smallFill'
+    if (bar_in_section + 1) % 8 == 0:
+        return 'bigFill'
+    m = bar_in_section % 4
+    if m == 2:
+        return 'varied'
+    if m == 3:
+        return 'smallFill'
+    return 'anchor'
+
+
 def role_for_name(name):  # mirror of BandContext::roleForName (word matching, card N1)
     words = re.findall(r'[a-z]+', name.lower())
     has = lambda *ws: any(w in words for w in ws)
@@ -201,6 +216,15 @@ def analyze(slug_base):
     for s in paper['sections']:
         for k in range(s['bars']):
             sec_of_bar.append(s['name'])
+    # N4b: each bar's phrase role in its section (a bar no section covers is an anchor, as in the engine), and its
+    # length in 16th steps. Repeat checks score only anchor and varied bars, and compare them only with bars of
+    # the same length, so a fill bar and a bar of another meter never count.
+    bar_role = ['anchor'] * nbars
+    for s in paper['sections']:
+        for k in range(s['bars']):
+            if 0 <= s['firstBar'] - 1 + k < nbars:
+                bar_role[s['firstBar'] - 1 + k] = phrase_role(k, s['bars'])
+    steps16 = [round((starts[i + 1] - starts[i]) * 4) for i in range(nbars)]
 
     def bar_of(beat):
         lo, hi = 0, nbars - 1
@@ -292,11 +316,22 @@ def analyze(slug_base):
             return {(round(n['pos'] * 4), n['p']) for n in b}
         gs = [gsig(b) for b in per_bar]
         jac = lambda a, b: len(a & b) / len(a | b) if (a or b) else 1.0
+        # N4b: a bar is scored when it is an anchor or varied bar with cells. It is compared with the last two earlier
+        # scored bars of its section that have the same length in 16th steps (and, for chord return, the same chord).
+        scored = lambda k: bool(gs[k]) and bar_role[k] in ('anchor', 'varied')
+        def last_two(i, same):
+            out = []
+            for j in range(i - 1, -1, -1):
+                if len(out) == 2:
+                    break
+                if scored(j) and sec_of_bar[j] == sec_of_bar[i] and steps16[j] == steps16[i] and same(j):
+                    out.append(j)
+            return out
         rep = []
         for i in range(nbars):
-            if not gs[i] or sec_of_bar[i] != sec_of_bar[i - 1] if i else True:
+            if i == 0 or not scored(i) or sec_of_bar[i] != sec_of_bar[i - 1]:
                 continue
-            prev = [jac(gs[i], gs[j]) for j in (i - 1, i - 2) if j >= 0 and sec_of_bar[j] == sec_of_bar[i] and gs[j]]
+            prev = [jac(gs[i], gs[j]) for j in last_two(i, lambda j: True)]
             if prev: rep.append(max(prev))
         if L['type'] != 'drummer':
             rs = [{x[0] for x in g} for g in gs]
@@ -310,9 +345,8 @@ def analyze(slug_base):
             # spec 48 section 0.3), and counts when the better of the two matches.
             crep = []
             for i in range(nbars):
-                if not gs[i]: continue
-                same = [j for j in range(i) if paper['chords'][j] == paper['chords'][i]
-                        and sec_of_bar[j] == sec_of_bar[i] and gs[j]][-2:]
+                if not scored(i): continue
+                same = last_two(i, lambda j: paper['chords'][j] == paper['chords'][i])
                 if same: crep.append(max(jac(gs[i], gs[j]) for j in same))
             st['chordReturnRepeat'] = round(sum(1 for x in crep if x >= 0.75) / len(crep), 2) if crep else None
             st['chordReturnSimilarity'] = round(statistics.mean(crep), 2) if crep else None
