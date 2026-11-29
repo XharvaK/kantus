@@ -10,7 +10,9 @@
 #include "engine/TempoGrid.h"
 #include "engine/TempoMapController.h"
 
+#include <algorithm>
 #include <cmath>
+#include <tuple>
 #include <vector>
 
 namespace kantus::tests {
@@ -77,17 +79,59 @@ constexpr double kHashTicksPerBeat = 960.0;
     std::lround and pitch and velocity stay integers, so a last bit difference in std::pow, std::exp
     or std::sin between GCC and MSVC cannot change the text. The earlier 6 decimal text exposed those
     differences, which is why the 4/4 Drummer golden differed on the PC. */
+/** One note as integers: pitch, start and length in whole ticks (960 per beat), velocity. */
+struct HashNote
+{
+    int pitch = 0;
+    juce::int64 startTick = 0;
+    juce::int64 lengthTick = 0;
+    int velocity = 0;
+
+    bool operator< (const HashNote& other) const noexcept
+    {
+        return std::tie (startTick, pitch, lengthTick, velocity)
+             < std::tie (other.startTick, other.pitch, other.lengthTick, other.velocity);
+    }
+};
+
+/** The clip's notes as integers, sorted by start, pitch, length and velocity, so two notes that
+    start together hash the same whatever order the sequence holds them in (std::sort and the MIDI
+    list may order ties differently on MSVC and GCC). */
+std::vector<HashNote> hashNotesOf (const te::MidiClip& clip)
+{
+    std::vector<HashNote> notes;
+
+    for (const auto* note : clip.getSequence().getNotes())
+        notes.push_back ({ note->getNoteNumber(),
+                           static_cast<juce::int64> (std::lround (note->getStartBeat().inBeats() * kHashTicksPerBeat)),
+                           static_cast<juce::int64> (std::lround (note->getLengthBeats().inBeats() * kHashTicksPerBeat)),
+                           note->getVelocity() });
+
+    std::sort (notes.begin(), notes.end());
+    return notes;
+}
+
 juce::String noteListHash (const te::MidiClip& clip)
 {
     juce::String text;
 
-    for (const auto* note : clip.getSequence().getNotes())
-        text << note->getNoteNumber() << "|"
-             << static_cast<juce::int64> (std::lround (note->getStartBeat().inBeats() * kHashTicksPerBeat)) << "|"
-             << static_cast<juce::int64> (std::lround (note->getLengthBeats().inBeats() * kHashTicksPerBeat)) << "|"
-             << note->getVelocity() << ";";
+    for (const auto& note : hashNotesOf (clip))
+        text << note.pitch << "|" << note.startTick << "|" << note.lengthTick << "|" << note.velocity << ";";
 
     return juce::String::toHexString (text.hashCode64()).paddedLeft ('0', 16);
+}
+
+/** A compact note list for a failing golden's check name (only the check name reaches the log):
+    pitch@startTick+lengthTick:velocity, sorted like the hash. */
+juce::String noteListDump (const te::MidiClip& clip)
+{
+    juce::StringArray parts;
+
+    for (const auto& note : hashNotesOf (clip))
+        parts.add (juce::String (note.pitch) + "@" + juce::String (note.startTick) + "+"
+                   + juce::String (note.lengthTick) + ":" + juce::String (note.velocity));
+
+    return parts.joinIntoString (" ");
 }
 
 //==============================================================================
@@ -386,11 +430,15 @@ void testFourFourGoldens (const CheckFn& check)
 
         auto* clip = PlayerController::insertRegion (*addTrack (session, "W1-X8 4/4 Drums"), options, nullptr);
         const auto hash = clip != nullptr ? noteListHash (*clip) : juce::String();
-        // W1-FIX2: the hash now rounds start and length to whole ticks (960 per beat), so it is
-        // stable across GCC and MSVC. Cross-platform stability only, no behaviour change: the notes
-        // are the same, only the text being hashed changed. The old value was f55bc3818c74b743.
-        check ("W1-X8 4/4 Drummer note list keeps its golden (actual " + hash + ")",
-               hash == "5ba9786ab45ecc1f");
+        // W1-FIX2 and W1-FIX4: the hash rounds start and length to whole ticks (960 per beat) and
+        // sorts the notes by start, pitch, length and velocity first. The Windows build held notes
+        // that start together in a different order than the Linux build, with identical notes, so
+        // the unsorted hash differed (Windows bbf473dd69f1f79f, Linux 5ba9786ab45ecc1f). No
+        // behaviour change: only the text being hashed changed.
+        const bool drummerMatches = hash == "bbf473dd69f1f79f";
+        check ("W1-X8 4/4 Drummer note list keeps its golden (actual " + hash + ")"
+                   + (drummerMatches || clip == nullptr ? juce::String() : " notes " + noteListDump (*clip)),
+               drummerMatches);
     }
 
     // W1-PC1: the golden must not depend on installed content. A real SFZ kit that calibrates the
@@ -430,11 +478,15 @@ void testFourFourGoldens (const CheckFn& check)
 
         auto* clip = PlayerController::insertRegion (*addTrack (session, "W1-PC1 4/4 Drums"), options, nullptr);
         const auto hash = clip != nullptr ? noteListHash (*clip) : juce::String();
-        // W1-FIX2: the hash now rounds start and length to whole ticks (960 per beat), so it is
-        // stable across GCC and MSVC. Cross-platform stability only, no behaviour change: the notes
-        // are the same, only the text being hashed changed. The old value was f55bc3818c74b743.
-        check ("W1-PC1 4/4 Drummer note list keeps its golden with a calibrated gm kit (actual " + hash + ")",
-               hash == "5ba9786ab45ecc1f");
+        // W1-FIX2 and W1-FIX4: the hash rounds start and length to whole ticks (960 per beat) and
+        // sorts the notes by start, pitch, length and velocity first. The Windows build held notes
+        // that start together in a different order than the Linux build, with identical notes, so
+        // the unsorted hash differed (Windows bbf473dd69f1f79f, Linux 5ba9786ab45ecc1f). No
+        // behaviour change: only the text being hashed changed.
+        const bool calibratedMatches = hash == "bbf473dd69f1f79f";
+        check ("W1-PC1 4/4 Drummer note list keeps its golden with a calibrated gm kit (actual " + hash + ")"
+                   + (calibratedMatches || clip == nullptr ? juce::String() : " notes " + noteListDump (*clip)),
+               calibratedMatches);
 
         folder.deleteRecursively();
     }
