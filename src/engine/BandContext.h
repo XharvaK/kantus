@@ -259,8 +259,16 @@ struct BandDecisions
     std::vector<FillOwner> fillOwner;
     /** The followed drummer's fills. */
     std::vector<FillSpan> fillSpans;
-    /** Per bar: a player may rest for drama. */
+    /** Per bar: the drums rest. Breakdown bars 1 and 2 always; intro bars 1 and 2 when a pop or
+        ballad drummer is in the band (BandContext::bandDrumsRestIntro). The drum generators read it. */
     std::vector<bool> layOut;
+    /** Per bar: the bass rests. Every breakdown bar when the band has keys or synth; intro bars 1
+        and 2 when the drums rest them and the band has keys or synth. */
+    std::vector<bool> layOutBass;
+    /** Per bar: a breakdown bar from its third on, where the drums play a kick or rim heartbeat only. */
+    std::vector<bool> drumHeartbeat;
+    /** Per bar: a breakdown bar with no keys or synth in the band, where the bass holds the root. */
+    std::vector<bool> bassHoldRoot;
     /** Per 16th: 0 none, 1 kick, 2 snare, 3 crash. */
     std::vector<int> accentMap;
     /** Per bar: mean velocity of the followed drum region. */
@@ -269,7 +277,8 @@ struct BandDecisions
     bool isEmpty() const noexcept
     {
         return pushIntoSection.empty() && fillOwner.empty() && fillSpans.empty()
-               && layOut.empty() && accentMap.empty() && drumBarVelocity.empty();
+               && layOut.empty() && layOutBass.empty() && drumHeartbeat.empty() && bassHoldRoot.empty()
+               && accentMap.empty() && drumBarVelocity.empty();
     }
 };
 
@@ -304,7 +313,15 @@ struct BandContext
     // Band membership, so players leave room for each other.
     bool bandHasBass = false;
     bool bandHasKeys = false;
+    bool bandHasSynth = false;
     bool bandHasDrums = false;
+
+    /** A pop or ballad drummer plays in the band (the player itself included), so the drums rest
+        bars 1 and 2 of an intro. Every player reads the same flag, so they agree on the rests. */
+    bool bandDrumsRestIntro = false;
+
+    /** True when the band has a keys or a synth player: the bass then rests in a breakdown. */
+    bool bandHasKeysOrSynth() const noexcept { return bandHasKeys || bandHasSynth; }
 
     /** Shared decisions, filled once per band build. Empty means neutral behaviour. */
     BandDecisions decisions;
@@ -415,6 +432,9 @@ struct BandContext
     bool isSectionStartBar (int bar) const noexcept;
 
     static SectionRole roleForName (const juce::String& markerName) noexcept;
+
+    /** True for the drummer styles that rest bars 1 and 2 of an intro: pop, turkish pop and ballad. */
+    static bool drummerRestsIntro (const juce::String& style) noexcept;
     static double defaultEnergy (SectionRole role) noexcept;
     static juce::String roleId (SectionRole role);
 

@@ -410,7 +410,10 @@ void runSynthPlayerSelfTests (const CheckFn& check)
             if (e.startBeats >= -0.06 && e.startBeats < 4.0)
                 rested = false;
 
-        check ("SynthPlayer_LaysOutWhenAsked: a layOut bar has no notes", rested && ! laidOutNotes.empty());
+        // N1: the synth never rests on the band layout (keys and synth play through intros and
+        // breakdowns). The drums and the bass own the rests now, so a layOut bar keeps its notes.
+        check ("SynthPlayer_KeepsPlayingThroughALayOutBar (N1: the synth never rests on the layout): a layOut bar has notes",
+               ! rested && ! laidOutNotes.empty());
     }
 
     // No same pitch twice within 5 ms and nothing past the region end.

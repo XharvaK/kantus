@@ -2,6 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
+#include <string>
+#include <vector>
 
 namespace kantus {
 
@@ -666,30 +669,94 @@ bool BandContext::isSectionStartBar (int bar) const noexcept
     return false;
 }
 
+namespace {
+
+/** The lowercase letter words of a section name: "Pre-Chorus 2" gives "pre" and "chorus". */
+std::vector<std::string> letterWordsOf (const juce::String& markerName)
+{
+    std::vector<std::string> words;
+    std::string word;
+
+    for (const char c : markerName.toLowerCase().toStdString())
+    {
+        if (c >= 'a' && c <= 'z')
+        {
+            word.push_back (c);
+            continue;
+        }
+
+        if (! word.empty())
+            words.push_back (word);
+
+        word.clear();
+    }
+
+    if (! word.empty())
+        words.push_back (word);
+
+    return words;
+}
+
+/** True when a word equals the role word exactly. */
+bool hasWord (const std::vector<std::string>& words, const char* exact)
+{
+    return std::find (words.begin(), words.end(), std::string (exact)) != words.end();
+}
+
+/** True when a word starts with the stem. Stems are four or more letters, so a short word
+    such as "end" or "tag" never matches a longer word by accident. */
+bool hasWordStarting (const std::vector<std::string>& words, const char* stem)
+{
+    for (const auto& word : words)
+        if (word.size() >= std::strlen (stem) && word.compare (0, std::strlen (stem), stem) == 0)
+            return true;
+
+    return false;
+}
+
+} // namespace
+
 SectionRole BandContext::roleForName (const juce::String& markerName) noexcept
 {
-    const auto n = markerName.toLowerCase().removeCharacters (" -_.0123456789");
+    // Role words match anywhere in the name, in this order: a name with a pre-chorus word is a
+    // pre-chorus even when it also says chorus. Build and lift lead into the chorus, so they
+    // read as pre-chorus; drop and riff are chorus-level energy.
+    const auto words = letterWordsOf (markerName);
 
-    if (n.startsWith ("prechorus") || n.startsWith ("pre") || n.startsWith ("build") || n.startsWith ("lift"))
+    if (hasWord (words, "prechorus") || (hasWord (words, "pre") && (hasWord (words, "chorus") || words.size() == 1)))
         return SectionRole::preChorus;
-    if (n.startsWith ("postchorus") || n.startsWith ("post"))
+    if (hasWord (words, "postchorus") || hasWord (words, "post"))
         return SectionRole::postChorus;
-    if (n.startsWith ("intro"))
+    if (hasWordStarting (words, "intro"))
         return SectionRole::intro;
-    if (n.startsWith ("verse") || n == "v" || n.startsWith ("strophe"))
-        return SectionRole::verse;
-    if (n.startsWith ("chorus") || n.startsWith ("refrain") || n.startsWith ("hook") || n == "c" || n.startsWith ("drop"))
-        return SectionRole::chorus;
-    if (n.startsWith ("bridge") || n.startsWith ("middle"))
-        return SectionRole::bridge;
-    if (n.startsWith ("solo") || n.startsWith ("instrumental"))
-        return SectionRole::solo;
-    if (n.startsWith ("breakdown") || n.startsWith ("break") || n.startsWith ("interlude"))
-        return SectionRole::breakdown;
-    if (n.startsWith ("outro") || n.startsWith ("ending") || n.startsWith ("coda") || n.startsWith ("end"))
+    if (hasWordStarting (words, "outro") || hasWordStarting (words, "ending") || hasWord (words, "end")
+        || hasWord (words, "coda") || hasWord (words, "tag"))
         return SectionRole::outro;
+    if (hasWordStarting (words, "breakdown") || hasWordStarting (words, "break") || hasWordStarting (words, "interlude"))
+        return SectionRole::breakdown;
+    if (hasWordStarting (words, "build") || hasWordStarting (words, "lift"))
+        return SectionRole::preChorus;
+    if (hasWordStarting (words, "drop"))
+        return SectionRole::chorus;
+    if (hasWordStarting (words, "chorus") || hasWordStarting (words, "refrain") || hasWordStarting (words, "hook")
+        || hasWordStarting (words, "finale") || hasWordStarting (words, "blast") || hasWordStarting (words, "riff")
+        || hasWord (words, "c"))
+        return SectionRole::chorus;
+    if (hasWordStarting (words, "bridge") || hasWordStarting (words, "middle") || hasWordStarting (words, "dance"))
+        return SectionRole::bridge;
+    if (hasWordStarting (words, "solo") || hasWordStarting (words, "instrumental"))
+        return SectionRole::solo;
+    if (hasWordStarting (words, "verse") || hasWordStarting (words, "head") || hasWordStarting (words, "theme")
+        || hasWordStarting (words, "strophe") || hasWord (words, "v"))
+        return SectionRole::verse;
 
     return SectionRole::generic;
+}
+
+bool BandContext::drummerRestsIntro (const juce::String& style) noexcept
+{
+    const auto id = style.trim().toLowerCase();
+    return id == "pop" || id == "turkishpop" || id == "ballad";
 }
 
 double BandContext::defaultEnergy (SectionRole role) noexcept
@@ -1008,7 +1075,7 @@ juce::String BandContext::inputsSignature() const
 
     text << flag (hasFollowTrack) << flag (audioFollowUnavailable) << flag (chordsFromFollowTrack)
          << flag (previousRegionEndedWithFill) << flag (regionEndsAtSectionChange) << flag (bandHasBass)
-         << flag (bandHasKeys) << flag (bandHasDrums);
+         << flag (bandHasKeys) << flag (bandHasDrums) << flag (bandHasSynth) << flag (bandDrumsRestIntro);
 
     for (const bool push : decisions.pushIntoSection)
         text << (push ? "1" : "0");
@@ -1025,6 +1092,13 @@ juce::String BandContext::inputsSignature() const
     for (const bool lay : decisions.layOut)
         text << (lay ? "1" : "0");
     text << "|";
+
+    for (const auto* rests : { &decisions.layOutBass, &decisions.drumHeartbeat, &decisions.bassHoldRoot })
+    {
+        for (const bool flagged : *rests)
+            text << (flagged ? "1" : "0");
+        text << "|";
+    }
 
     for (const int accent : decisions.accentMap)
         text << juce::String (accent) << ",";

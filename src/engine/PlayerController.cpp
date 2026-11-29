@@ -644,6 +644,53 @@ double measuredSwingOfEvents (const std::vector<PlayerEvent>& events)
     return count > 0 ? sum / static_cast<double>(count) : 0.5;
 }
 
+/** N1: the drums' own rests and heartbeat, applied after either drum engine. A rest bar has no drum
+    note that starts in it, so a pickup or push the engine placed there is dropped. A breakdown from
+    its third bar on is a heartbeat: whatever the engine wrote there is dropped, and the drums play a
+    kick on the bar's first beat and on its middle beat, with no fill, no percussion and no other
+    piece. Both drum engines pass through here, so the rule holds for each. */
+void applyDrumRestsAndHeartbeat(std::vector<DrumNote>& notes, const BandContext& context, int bars)
+{
+    const auto& heartbeat = context.decisions.drumHeartbeat;
+    const auto& rests = context.decisions.layOut;
+    if (heartbeat.empty() && rests.empty())
+        return;
+
+    const double barLength = juce::jmax(1.0, context.beatsPerBar());
+    const auto flaggedIn = [](const std::vector<bool>& flags, int bar) {
+        return bar >= 0 && static_cast<std::size_t>(bar) < flags.size() && flags[static_cast<std::size_t>(bar)];
+    };
+    const auto isHeartbeatBar = [&](int bar) { return flaggedIn(heartbeat, bar); };
+
+    notes.erase(std::remove_if(notes.begin(), notes.end(),
+                               [&](const DrumNote& note) {
+                                   const int bar = static_cast<int>(std::floor(juce::jmax(0.0, note.startBeats) / barLength + 1.0e-9));
+                                   return flaggedIn(rests, bar) || isHeartbeatBar(bar);
+                               }),
+                notes.end());
+
+    for (int bar = 0; bar < bars; ++bar) {
+        if (! isHeartbeatBar(bar))
+            continue;
+
+        const double barStart = static_cast<double>(bar) * barLength;
+        std::vector<double> kickBeats { barStart };
+        if (barLength >= 2.0)
+            kickBeats.push_back(barStart + 0.5 * barLength);
+
+        for (const double beat : kickBeats) {
+            DrumNote kick;
+            kick.pitch = 36;
+            kick.startBeats = beat;
+            kick.lengthBeats = 0.25;
+            kick.velocity = 92;
+            kick.channel = 10;
+            kick.articulation = "breakdown.heartbeat";
+            notes.push_back(kick);
+        }
+    }
+}
+
 Generated generateEvents(const juce::String& type, const juce::var& recipe, const BandContext& context, int bars){
     Generated out;
 
@@ -828,6 +875,8 @@ Generated generateEvents(const juce::String& type, const juce::var& recipe, cons
                             : "; the rock rules profile plays it";
         setKey(out.choice, "reason", reason);
     }
+
+    applyDrumRestsAndHeartbeat(notes, context, bars);
 
     for (const auto& note : notes)
         if (!note.muted)
@@ -4709,10 +4758,18 @@ juce::var PlayerController::inspectBand(te::Edit& edit, double startBeat, int ba
         owners.add(ownerId(owner));
     setKey(decisions, "fillOwner", juce::var(owners));
 
-    juce::Array<juce::var> layOut;
-    for (bool rest : context.decisions.layOut)
-        layOut.add(rest);
-    setKey(decisions, "layOut", juce::var(layOut));
+    // layOut is the drums' rests; layOutBass the bass rests. The heartbeat and the bass hold
+    // mark the breakdown bars the drums and the bass play on (N1).
+    const auto boolArray = [](const std::vector<bool>& values) {
+        juce::Array<juce::var> list;
+        for (bool value : values)
+            list.add(value);
+        return juce::var(list);
+    };
+    setKey(decisions, "layOut", boolArray(context.decisions.layOut));
+    setKey(decisions, "layOutBass", boolArray(context.decisions.layOutBass));
+    setKey(decisions, "drumHeartbeat", boolArray(context.decisions.drumHeartbeat));
+    setKey(decisions, "bassHoldRoot", boolArray(context.decisions.bassHoldRoot));
 
     juce::Array<juce::var> fillSpans;
     for (const auto& span : context.decisions.fillSpans) {

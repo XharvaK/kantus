@@ -794,14 +794,16 @@ void runBandInterplaySelfTests(const CheckFn& check)
                              && first.decisions.fillOwner[static_cast<std::size_t>(bar)] == FillOwner::drums;
         }
 
-        check("A3-01 BandDecisionsRepeatForTheSameSongAndCarryTheDrummerFills",
+        // N1: the fixture drummer is rock, and only pop, turkish pop and ballad drummers rest bars 1
+        // and 2 of an intro, so bar 0 is no longer laid out here. The rests now follow the drummer style.
+        check("A3-01 BandDecisionsRepeatForTheSameSongAndCarryTheDrummerFills (rock drummer plays its intro, bar 0 not laid out)",
               drummerClip != nullptr && sameDecisions(first.decisions, second.decisions)
                   && first.decisions.fillSpans.size() > 0 && fillsOwned
                   && static_cast<int>(first.decisions.fillOwner.size()) == 8
                   && first.decisions.pushIntoSection.size() == first.sections.size()
                   && first.sections.size() == 3
                   && static_cast<int>(first.decisions.layOut.size()) == 8
-                  && first.decisions.layOut[0]);
+                  && ! first.decisions.layOut[0]);
     }
 
     // A3-02 (R20 I1, I4): the accent map is per 16th and the drum bar velocity is the mean

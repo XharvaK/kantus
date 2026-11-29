@@ -831,6 +831,16 @@ BandContext BandContextBuilder::build (const te::Edit& edit, double regionStartB
     // Band membership, the previous region on this track, and the follow source.
     const te::Track* selfTrack = options.self != nullptr ? options.self->getTrack() : nullptr;
 
+    // The region being generated counts for the drums style, so every player reads the same
+    // intro rests whichever region it is generated for (N1).
+    if (options.self != nullptr) {
+        const auto selfNode = playerNodeOf (*options.self);
+
+        if (selfNode.isValid() && selfNode.getProperty ("type").toString() == "drummer"
+            && BandContext::drummerRestsIntro (selfNode.getProperty ("style").toString()))
+            context.bandDrumsRestIntro = true;
+    }
+
     for (auto* track : te::getAudioTracks (edit))
     {
         for (auto* clip : track->getClips())
@@ -881,7 +891,11 @@ BandContext BandContextBuilder::build (const te::Edit& edit, double regionStartB
 
             if (type == "bass") context.bandHasBass = true;
             if (type == "keys" || type == "keyboard") context.bandHasKeys = true;
+            if (type == "synth") context.bandHasSynth = true;
             if (type == "drummer") context.bandHasDrums = true;
+
+            if (type == "drummer" && BandContext::drummerRestsIntro (node.getProperty ("style").toString()))
+                context.bandDrumsRestIntro = true;
         }
     }
 
@@ -1045,7 +1059,15 @@ void BandContextBuilder::populateDecisions (BandContext& context, juce::uint32 s
         }
     }
 
-    // Layout: a breakdown empties the band, and bar 0 of an intro may rest first.
+    // Layout (N1). Each player reads its own rests. The drums rest bars 1 and 2 of a breakdown,
+    // then play a kick or rim heartbeat for the rest of it. In an intro they rest bars 1 and 2
+    // only when a pop or ballad drummer plays. The bass rests through a breakdown when the band
+    // has keys or synth, and holds the root otherwise. The bass rests an intro's first two bars
+    // only when the drums do and the band has keys or synth. Keys and synth never rest here.
+    decisions.layOutBass.assign (static_cast<std::size_t> (bars), false);
+    decisions.drumHeartbeat.assign (static_cast<std::size_t> (bars), false);
+    decisions.bassHoldRoot.assign (static_cast<std::size_t> (bars), false);
+
     for (int bar = 0; bar < bars; ++bar)
     {
         const auto* section = context.sectionAt (context.barStart (bar) + 0.5 * barLength);
@@ -1053,9 +1075,27 @@ void BandContextBuilder::populateDecisions (BandContext& context, juce::uint32 s
         if (section == nullptr)
             continue;
 
-        if (section->role == SectionRole::breakdown
-            || (bar == 0 && section->role == SectionRole::intro))
-            decisions.layOut[static_cast<std::size_t> (bar)] = true;
+        // Bars into the section, from its first bar: 0 is bar 1 of the section.
+        const int intoSection = static_cast<int> (std::floor ((context.barStart (bar) - section->startBeat) / barLength + 1.0e-6));
+        const auto index = static_cast<std::size_t> (bar);
+
+        if (section->role == SectionRole::intro && intoSection < 2)
+        {
+            decisions.layOut[index] = context.bandDrumsRestIntro;
+            decisions.layOutBass[index] = context.bandDrumsRestIntro && context.bandHasKeysOrSynth();
+        }
+        else if (section->role == SectionRole::breakdown)
+        {
+            if (intoSection < 2)
+                decisions.layOut[index] = true;
+            else
+                decisions.drumHeartbeat[index] = true;
+
+            if (context.bandHasKeysOrSynth())
+                decisions.layOutBass[index] = true;
+            else
+                decisions.bassHoldRoot[index] = true;
+        }
     }
 
     // I1 and I4: the followed drums give the accent of every 16th (kick 1, snare 2,

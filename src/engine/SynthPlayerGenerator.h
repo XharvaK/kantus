@@ -56,8 +56,9 @@ struct SynthPlayerRequest
 
     Every style reads BandDecisions: it rests through the followed drummer's fillSpans
     and lands the chord at the fill end, pushes into a section flagged in
-    pushIntoSection, follows drumBarVelocity within plus or minus 8, rests on a layOut
-    bar and simplifies to half bar anchors when another player owns the bar.
+    pushIntoSection, follows drumBarVelocity within plus or minus 8, never rests (N1: the
+    band layout lets the synth play through intros and breakdowns) and simplifies to half bar
+    anchors when another player owns the bar.
 */
 class SynthPlayerGenerator
 {

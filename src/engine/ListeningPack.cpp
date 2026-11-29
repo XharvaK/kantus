@@ -473,18 +473,31 @@ bool trackHasNoteIn(te::Edit& edit, te::AudioTrack& track, double fromBeat, doub
     return false;
 }
 
-/** The bars (1-based) the band lays out on purpose, read from the band decisions of the whole song. */
-std::vector<int> layOutBarsOf(te::Edit& edit, int bars)
+/** The bars (1-based) each role lays out on purpose, read from the band decisions of the whole song.
+    drums is the drums' rests (layOut), bass the bass rests (layOutBass). Keys and synth never rest. */
+struct LaidOutBars
 {
-    std::vector<int> laidOut;
+    std::vector<int> drums;
+    std::vector<int> bass;
+};
+
+LaidOutBars layOutBarsOf(te::Edit& edit, int bars)
+{
     const auto info = PlayerController::inspectBand(edit, 0.0, bars);
-    const auto layOut = info.getProperty("decisions", {}).getProperty("layOut", {});
+    const auto decisions = info.getProperty("decisions", {});
 
-    for (int index = 0; index < layOut.size() && index < bars; ++index)
-        if (static_cast<bool>(layOut[index]))
-            laidOut.push_back(index + 1);
+    const auto barsOf = [&decisions, bars](const char* key) {
+        std::vector<int> laidOut;
+        const auto list = decisions.getProperty(key, {});
 
-    return laidOut;
+        for (int index = 0; index < list.size() && index < bars; ++index)
+            if (static_cast<bool>(list[index]))
+                laidOut.push_back(index + 1);
+
+        return laidOut;
+    };
+
+    return { barsOf("layOut"), barsOf("layOutBass") };
 }
 
 /** Runs one WAV export on a worker thread and pumps the message loop until it ends or the limit passes. */
@@ -778,6 +791,17 @@ std::unique_ptr<te::Edit> ListeningPack::buildSong(te::Engine& engine, const Son
         }
     }
 
+    // N1: the band membership a region reads (keys and synth for the bass, the bass and drums for the
+    // rests) only covers the regions that exist when it is generated. Now every lane is in the edit, so
+    // each region is generated once more, in lane order, the same call player.regenerate makes. The
+    // seeds stay in the region params, so the pass is deterministic.
+    for (std::size_t laneIndex = 0; laneIndex < song.players.size(); ++laneIndex) {
+        auto* track = tracks.getUnchecked(static_cast<int>(laneIndex));
+        for (auto* clip : track->getClips())
+            if (auto* midi = dynamic_cast<te::MidiClip*>(clip))
+                PlayerController::regenerate(*midi, {}, false);
+    }
+
     return edit;
 }
 
@@ -786,7 +810,7 @@ std::vector<ListeningPack::LaneCoverage> ListeningPack::coverage(te::Edit* edit,
     std::vector<LaneCoverage> lanes;
     const auto starts = barStartBeats(song);
     const auto tracks = (edit != nullptr) ? te::getAudioTracks(*edit) : juce::Array<te::AudioTrack*>();
-    const auto laidOut = (edit != nullptr) ? layOutBarsOf(*edit, totalBars(song)) : std::vector<int>();
+    const auto laidOut = (edit != nullptr) ? layOutBarsOf(*edit, totalBars(song)) : LaidOutBars();
     const auto engineStarts = (edit != nullptr) ? engineBarStarts(*edit, starts) : std::vector<double>();
 
     for (std::size_t laneIndex = 0; laneIndex < song.players.size(); ++laneIndex) {
@@ -810,7 +834,11 @@ std::vector<ListeningPack::LaneCoverage> ListeningPack::coverage(te::Edit* edit,
                 if (hasNote)
                     continue;
 
-                if (std::find(laidOut.begin(), laidOut.end(), bar) != laidOut.end())
+                // Each lane counts only the rests of its own role (N1): drums and bass rest, keys and synth never do.
+                const auto& restBars = lane.type == "drummer" ? laidOut.drums
+                                       : lane.type == "bass" ? laidOut.bass
+                                                             : std::vector<int>();
+                if (std::find(restBars.begin(), restBars.end(), bar) != restBars.end())
                     ++result.layOutBars;
                 else if (result.firstEmptyBar == 0)
                     result.firstEmptyBar = bar;

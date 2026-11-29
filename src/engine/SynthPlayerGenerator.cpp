@@ -479,13 +479,6 @@ struct SynthEngine
 
     int absBarOf (int bar) const { return context.regionStartBar + bar; }
 
-    bool barRests (int bar) const
-    {
-        const auto& layOut = context.decisions.layOut;
-        return bar >= 0 && static_cast<std::size_t> (bar) < layOut.size()
-            && layOut[static_cast<std::size_t> (bar)];
-    }
-
     bool barOwnedByAnotherPlayer (int bar) const
     {
         const auto& owners = context.decisions.fillOwner;
@@ -706,9 +699,6 @@ struct SynthEngine
         const double straightStart = beat + (rhythm ? stepBeats * 0.5 : 0.0);
         double start = juce::jmax (0.0, context.performedBeat (straightStart, extraMs, true));
 
-        if (bar > 0 && barRests (bar - 1))
-            start = juce::jmax (static_cast<double> (bar) * beatsPerBar, start);
-
         if (start >= context.regionLengthBeats - 1.0e-9)
             return;
 
@@ -925,9 +915,6 @@ struct SynthEngine
 
     void generateBar (int bar)
     {
-        if (barRests (bar))
-            return;
-
         const double bs = bar * beatsPerBar;
         const double regionLen = context.regionLengthBeats;
         const auto absBar = absBarOf (bar);

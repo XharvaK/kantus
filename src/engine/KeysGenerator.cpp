@@ -1738,7 +1738,7 @@ struct Engine
 
     // C3-01 (R20 K6 part 2, I2..I5): the shared band decisions. Every reader is neutral when
     // the matching vector is empty, so the generator output is unchanged without a band brain.
-    bool barRests (int bar) const;
+    // N1: the keys never rest in an intro or a breakdown, so they no longer read the layout.
     bool barOwnedByAnotherPlayer (int bar) const;
     bool beatInFillSpan (double beat) const;
     bool barTouchesFillSpan (int bar) const;
@@ -2701,13 +2701,6 @@ void Engine::fillApproach (double bs, std::uint32_t absBar, double ix, int fillS
     }
 }
 
-bool Engine::barRests (int bar) const
-{
-    const auto& layOut = context.decisions.layOut;
-    return bar >= 0 && static_cast<std::size_t> (bar) < layOut.size()
-        && layOut[static_cast<std::size_t> (bar)];
-}
-
 bool Engine::barOwnedByAnotherPlayer (int bar) const
 {
     const auto& owners = context.decisions.fillOwner;
@@ -3117,9 +3110,6 @@ void Engine::generateBar (int bar)
     const bool turnBar = (bar % 4 == 3) || context.isTransitionBar (bar);
     const bool sectionStart = context.isSectionStartBar (bar);
     const std::size_t firstEvent = events.size();
-
-    if (barRests (bar))
-        return;
 
     const auto landings = landingBeatsInBar (bar);
 

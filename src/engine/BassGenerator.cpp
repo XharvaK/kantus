@@ -1270,8 +1270,8 @@ void buildGrid (Plan& p)
     for (int b = 0; b < p.numBars; ++b)
     {
         const int contextBar = contextBarOf (p, b);
-        if (contextBar >= 0 && static_cast<std::size_t> (contextBar) < p.ctx.decisions.layOut.size()
-            && p.ctx.decisions.layOut[static_cast<std::size_t> (contextBar)])
+        if (contextBar >= 0 && static_cast<std::size_t> (contextBar) < p.ctx.decisions.layOutBass.size()
+            && p.ctx.decisions.layOutBass[static_cast<std::size_t> (contextBar)])
             clearGridRange (p, barStartOf (p, b), barStartOf (p, b + 1));
     }
 }
@@ -2512,8 +2512,8 @@ void planWalkingTargets (Plan& p)
     for (int b = 0; b < p.numBars; ++b)
     {
         const int contextBar = contextBarOf (p, b);
-        if (contextBar >= 0 && static_cast<std::size_t> (contextBar) < p.ctx.decisions.layOut.size()
-            && p.ctx.decisions.layOut[static_cast<std::size_t> (contextBar)])
+        if (contextBar >= 0 && static_cast<std::size_t> (contextBar) < p.ctx.decisions.layOutBass.size()
+            && p.ctx.decisions.layOutBass[static_cast<std::size_t> (contextBar)])
             continue;
 
         const auto& w = plan[static_cast<std::size_t> (b)];
@@ -2551,8 +2551,8 @@ std::vector<Note> walkingNotes (const Plan& p)
     for (int b = 0; b < p.numBars; ++b)
     {
         const int contextBar = contextBarOf (p, b);
-        if (contextBar >= 0 && static_cast<std::size_t> (contextBar) < p.ctx.decisions.layOut.size()
-            && p.ctx.decisions.layOut[static_cast<std::size_t> (contextBar)])
+        if (contextBar >= 0 && static_cast<std::size_t> (contextBar) < p.ctx.decisions.layOutBass.size()
+            && p.ctx.decisions.layOutBass[static_cast<std::size_t> (contextBar)])
             continue;
 
         const auto& w = plan[static_cast<std::size_t> (b)];
@@ -3111,6 +3111,87 @@ PlayerLfoSync lfoSyncFromId (const juce::String& id) noexcept
     if (id == "free") return PlayerLfoSync::free;
     if (id == "random") return PlayerLfoSync::random;
     return PlayerLfoSync::beats;
+}
+
+/** N1: the bass's own rests. No bass note starts in a bar the band lays the bass out in, so a pickup
+    or a walk the planner placed there is dropped. A note that rings into the rest bar is cut at its
+    start. */
+void applyBassRests (const Plan& p, std::vector<PlayerEvent>& events)
+{
+    const auto& rests = p.ctx.decisions.layOutBass;
+
+    for (int b = 0; b < p.numBars; ++b)
+    {
+        const int contextBar = contextBarOf (p, b);
+        if (contextBar < 0 || static_cast<std::size_t> (contextBar) >= rests.size()
+            || ! rests[static_cast<std::size_t> (contextBar)])
+            continue;
+
+        const double from = barStartOf (p, b);
+        const double to = juce::jmin (from + p.barLength, p.regionLength);
+
+        for (auto& event : events)
+            if (event.isNote() && event.startBeats < from - kEps && event.startBeats + event.lengthBeats > from + kEps)
+                event.lengthBeats = from - event.startBeats;
+
+        events.erase (std::remove_if (events.begin(), events.end(),
+                                      [from, to] (const PlayerEvent& event)
+                                      {
+                                          return event.isNote() && event.startBeats >= from - kEps
+                                                 && event.startBeats < to - kEps;
+                                      }),
+                      events.end());
+    }
+}
+
+/** N1: a breakdown with no keys or synth in the band. The bass holds the chord root of each bar as
+    one whole-bar note, in the low register (MIDI 28 to 40 where the range allows), and whatever it
+    played in that bar is dropped. A note that rings into the bar is cut at the bar line. */
+void applyBreakdownRoots (const Plan& p, std::vector<PlayerEvent>& events)
+{
+    for (int b = 0; b < p.numBars; ++b)
+    {
+        const int contextBar = contextBarOf (p, b);
+        const auto& holds = p.ctx.decisions.bassHoldRoot;
+
+        if (contextBar < 0 || static_cast<std::size_t> (contextBar) >= holds.size()
+            || ! holds[static_cast<std::size_t> (contextBar)])
+            continue;
+
+        const double from = barStartOf (p, b);
+        const double to = juce::jmin (from + p.barLength, p.regionLength);
+
+        for (auto& event : events)
+            if (event.isNote() && event.startBeats + event.lengthBeats > from + kEps && event.startBeats < to - kEps)
+            {
+                if (event.startBeats < from - kEps)
+                    event.lengthBeats = from - event.startBeats;
+            }
+
+        events.erase (std::remove_if (events.begin(), events.end(),
+                                      [from, to] (const PlayerEvent& event)
+                                      {
+                                          return event.isNote() && event.startBeats >= from - kEps
+                                                 && event.startBeats < to - kEps;
+                                      }),
+                      events.end());
+
+        const auto chord = p.ctx.chordAt (from);
+        const int high = juce::jmin (40, p.request.highestNote);
+        const int low = juce::jmin (p.request.lowestNote, high);
+
+        PlayerEvent root;
+        root.kind = PlayerEvent::Kind::note;
+        root.pitch = closestPitch (pcOf (chord.anchorPc()), 34, low, high);
+        root.startBeats = from;
+        root.lengthBeats = to - from;
+        root.velocity = 96;
+        root.articulation = "root";
+        events.push_back (root);
+    }
+
+    std::stable_sort (events.begin(), events.end(),
+                      [] (const PlayerEvent& a, const PlayerEvent& b) { return a.startBeats < b.startBeats; });
 }
 
 std::vector<PlayerEvent> finishEvents (const Plan& p, std::vector<Note> notes)
@@ -3943,6 +4024,8 @@ std::vector<PlayerEvent> BassGenerator::generate (const BassRequest& requestIn, 
     assignSlides (p, notes);
 
     auto events = finishEvents (p, notes);
+    applyBassRests (p, events);
+    applyBreakdownRoots (p, events);
     p.ctx.dropRestNotes (events); // W0-7: the band rests in N.C. spans
     return events;
 }
