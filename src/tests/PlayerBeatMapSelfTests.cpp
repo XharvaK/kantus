@@ -70,13 +70,21 @@ double noteQuarterLength (const te::Edit& edit, const te::MidiClip& clip, const 
     return playerbeats::engineSpanToQuarters (edit.tempoSequence, absolute, note.getLengthBeats().inBeats());
 }
 
+/** Ticks per beat for the note list hash. 960 is the usual MIDI resolution per quarter. */
+constexpr double kHashTicksPerBeat = 960.0;
+
+/** A stable hash of a clip's note list. W1-FIX2: start and length are rounded to whole ticks with
+    std::lround and pitch and velocity stay integers, so a last bit difference in std::pow, std::exp
+    or std::sin between GCC and MSVC cannot change the text. The earlier 6 decimal text exposed those
+    differences, which is why the 4/4 Drummer golden differed on the PC. */
 juce::String noteListHash (const te::MidiClip& clip)
 {
     juce::String text;
 
     for (const auto* note : clip.getSequence().getNotes())
-        text << note->getNoteNumber() << "|" << juce::String (note->getStartBeat().inBeats(), 6)
-             << "|" << juce::String (note->getLengthBeats().inBeats(), 6) << "|"
+        text << note->getNoteNumber() << "|"
+             << static_cast<juce::int64> (std::lround (note->getStartBeat().inBeats() * kHashTicksPerBeat)) << "|"
+             << static_cast<juce::int64> (std::lround (note->getLengthBeats().inBeats() * kHashTicksPerBeat)) << "|"
              << note->getVelocity() << ";";
 
     return juce::String::toHexString (text.hashCode64()).paddedLeft ('0', 16);
@@ -378,8 +386,11 @@ void testFourFourGoldens (const CheckFn& check)
 
         auto* clip = PlayerController::insertRegion (*addTrack (session, "W1-X8 4/4 Drums"), options, nullptr);
         const auto hash = clip != nullptr ? noteListHash (*clip) : juce::String();
+        // W1-FIX2: the hash now rounds start and length to whole ticks (960 per beat), so it is
+        // stable across GCC and MSVC. Cross-platform stability only, no behaviour change: the notes
+        // are the same, only the text being hashed changed. The old value was f55bc3818c74b743.
         check ("W1-X8 4/4 Drummer note list keeps its golden (actual " + hash + ")",
-               hash == "f55bc3818c74b743");
+               hash == "5ba9786ab45ecc1f");
     }
 
     // W1-PC1: the golden must not depend on installed content. A real SFZ kit that calibrates the
@@ -419,8 +430,11 @@ void testFourFourGoldens (const CheckFn& check)
 
         auto* clip = PlayerController::insertRegion (*addTrack (session, "W1-PC1 4/4 Drums"), options, nullptr);
         const auto hash = clip != nullptr ? noteListHash (*clip) : juce::String();
+        // W1-FIX2: the hash now rounds start and length to whole ticks (960 per beat), so it is
+        // stable across GCC and MSVC. Cross-platform stability only, no behaviour change: the notes
+        // are the same, only the text being hashed changed. The old value was f55bc3818c74b743.
         check ("W1-PC1 4/4 Drummer note list keeps its golden with a calibrated gm kit (actual " + hash + ")",
-               hash == "f55bc3818c74b743");
+               hash == "5ba9786ab45ecc1f");
 
         folder.deleteRecursively();
     }
@@ -439,8 +453,11 @@ void testFourFourGoldens (const CheckFn& check)
 
         auto* clip = PlayerController::insertRegion (*addTrack (session, "W1-X8 4/4 Bass"), options, nullptr);
         const auto hash = clip != nullptr ? noteListHash (*clip) : juce::String();
+        // W1-FIX2: the hash now rounds start and length to whole ticks (960 per beat), so it is
+        // stable across GCC and MSVC. Cross-platform stability only, no behaviour change: the notes
+        // are the same, only the text being hashed changed. The old value was c6793a4dbe56c40b.
         check ("W1-X8 4/4 Bass note list keeps its golden (actual " + hash + ")",
-               hash == "c6793a4dbe56c40b");
+               hash == "165114c71a6e3a8e");
     }
 }
 
