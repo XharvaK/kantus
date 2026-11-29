@@ -389,6 +389,145 @@ ReturnShare chordReturnRepeat(const std::vector<PackNote>& notes, const std::vec
     return result;
 }
 
+/** Drum cells of a lane: the piece class of a GM note. The closed, open, pedal and ride hats merge into one
+    class, as the spec compares hats as one piece. */
+int drumClass(int pitch)
+{
+    switch (pitch) {
+        case 35:
+        case 36: return 0;                                                    // kick
+        case 37:
+        case 38:
+        case 40: return 1;                                                    // snare, rim and side stick
+        case 42:
+        case 44:
+        case 46:
+        case 51:
+        case 53:
+        case 59: return 2;                                                    // hat and ride
+        case 41:
+        case 43:
+        case 45:
+        case 47:
+        case 48:
+        case 50: return 3;                                                    // toms
+        case 49:
+        case 55:
+        case 57: return 4;                                                    // crashes
+        default: return 100 + pitch;
+    }
+}
+
+/** One drum note of a lane, binned to its bar and 16th step the way analyze_pack.py bins it. */
+struct BinnedDrum
+{
+    int bar = -1;
+    int step = 0;
+    int cls = 0;
+    int pitch = 0;
+    int velocity = 0;
+    double quarter = 0.0;      // the note's own quarter beat
+    double beatInBar = 0.0;    // quarter beats from the bar's first beat, negative when early
+};
+
+/** N3b: a note up to a 64th early (humanized timing) is binned into the bar it leads into, at step 0 of that
+    bar. Notes outside the song are left out. */
+std::vector<BinnedDrum> binDrumNotes(const std::vector<PackNote>& notes, const std::vector<double>& starts)
+{
+    std::vector<BinnedDrum> out;
+    const int bars = static_cast<int>(starts.size()) - 1;
+
+    for (const auto& note : notes) {
+        const double key = note.quarter + 0.0625;
+
+        for (int b = 0; b < bars; ++b) {
+            if (key + 1.0e-6 < starts[static_cast<std::size_t>(b)] || key + 1.0e-6 >= starts[static_cast<std::size_t>(b + 1)])
+                continue;
+
+            const double inBar = note.quarter - starts[static_cast<std::size_t>(b)];
+            BinnedDrum drum;
+            drum.bar = b;
+            drum.step = static_cast<int>(std::llround(inBar * 4.0));
+            drum.cls = drumClass(note.pitch);
+            drum.pitch = note.pitch;
+            drum.velocity = note.velocity;
+            drum.quarter = note.quarter;
+            drum.beatInBar = inBar;
+            out.push_back(drum);
+            break;
+        }
+    }
+
+    return out;
+}
+
+/** N3b: the (16th step, class) set of every bar of a lane. */
+std::vector<std::set<std::pair<int, int>>> cellsOf(const std::vector<BinnedDrum>& drums, int bars)
+{
+    std::vector<std::set<std::pair<int, int>>> cells(static_cast<std::size_t>(bars));
+    for (const auto& drum : drums)
+        cells[static_cast<std::size_t>(drum.bar)].insert({ drum.step, drum.cls });
+    return cells;
+}
+
+/** N3b: the share of bars that repeat their groove, mirroring analyze_pack.py grooveRepeat. A bar counts when it
+    is not empty and sits in the same section as the bar before it. It matches when the better of the two bars
+    before it in the same section (the sets of cells) reaches a Jaccard of 0.75. */
+struct RepeatShare
+{
+    int bars = 0;
+    int matching = 0;
+
+    double share() const
+    {
+        return bars == 0 ? 0.0 : static_cast<double>(matching) / static_cast<double>(bars);
+    }
+};
+
+RepeatShare grooveRepeat(const std::vector<std::set<std::pair<int, int>>>& cells, const std::vector<int>& sectionOfBar)
+{
+    RepeatShare result;
+    const int bars = static_cast<int>(cells.size());
+
+    // Jaccard of two cell sets is at least 0.75 when 4 * common >= 3 * union (no division, no rounding).
+    auto matches = [](const std::set<std::pair<int, int>>& a, const std::set<std::pair<int, int>>& b)
+    {
+        int common = 0;
+        for (const auto& cell : a)
+            common += b.count(cell) > 0 ? 1 : 0;
+        const int unionSize = static_cast<int>(a.size() + b.size()) - common;
+        return unionSize == 0 || 4 * common >= 3 * unionSize;
+    };
+
+    for (int i = 1; i < bars; ++i) {
+        const auto bi = static_cast<std::size_t>(i);
+        if (cells[bi].empty() || sectionOfBar[bi] != sectionOfBar[bi - 1])
+            continue;
+
+        bool any = false;
+        bool matched = false;
+        for (const int j : { i - 1, i - 2 }) {
+            if (j < 0)
+                continue;
+
+            const auto bj = static_cast<std::size_t>(j);
+            if (sectionOfBar[bj] != sectionOfBar[bi] || cells[bj].empty())
+                continue;
+
+            any = true;
+            matched = matched || matches(cells[bi], cells[bj]);
+        }
+
+        if (! any)
+            continue;
+
+        ++result.bars;
+        result.matching += matched ? 1 : 0;
+    }
+
+    return result;
+}
+
 } // namespace
 
 void runListeningPackSelfTests (const CheckFn& check)
@@ -915,35 +1054,41 @@ void runListeningPackSelfTests (const CheckFn& check)
               planSized && twoSections[0].figureKey != twoSections[8].figureKey
               && twoSections[1].figureKey != twoSections[9].figureKey);
 
-        // Drum cells of a lane: the bar's (16th step, piece) set. The closed, open, pedal and ride hats
-        // merge into one class, as the spec compares hats as one piece.
-        auto drumClass = [](int pitch) {
-            switch (pitch) {
-                case 35:
-                case 36: return 0;                                                    // kick
-                case 37:
-                case 38:
-                case 40: return 1;                                                    // snare
-                case 42:
-                case 44:
-                case 46:
-                case 51:
-                case 53:
-                case 59: return 2;                                                    // hat and ride
-                case 41:
-                case 43:
-                case 45:
-                case 47:
-                case 48:
-                case 50: return 3;                                                    // toms
-                case 49:
-                case 55:
-                case 57: return 4;                                                    // crashes
-                default: return 100 + pitch;
-            }
-        };
+        // N3b: an odd meter keeps its written grouping (spec 45 Part C). Every asymmetric signature is odd, and the
+        // regular meters are not. Each signature is a hand built context with its own beats per bar and beat unit.
+        {
+            auto oddOf = [](int numerator, int denominator)
+            {
+                BandContext context;
+                context.pocket.beatsPerBar = numerator;
+                context.pocket.beatUnit = 4.0 / denominator;
+                return context.isOddMeter();
+            };
 
-        for (const int number : { 1, 4, 5, 6 }) {
+            const std::vector<std::pair<std::pair<int, int>, bool>> oddCases {
+                { { 11, 8 }, true }, { { 5, 8 }, true }, { { 13, 8 }, true }, { { 7, 4 }, true },
+                { { 4, 4 }, false }, { { 3, 4 }, false }, { { 6, 8 }, false }, { { 12, 8 }, false },
+            };
+
+            for (const auto& [signature, expected] : oddCases) {
+                const bool actual = oddOf(signature.first, signature.second);
+                check("N3b isOddMeter of " + meters::signatureId(signature.first, signature.second) + " is "
+                          + (expected ? juce::String("true") : juce::String("false")) + " (got "
+                          + (actual ? juce::String("true") : juce::String("false")) + ")",
+                      actual == expected);
+            }
+
+            check("N3b 11/8 has a default grouping 2+2+3+2+2 and an alternate 3+2+2+2+2 (variant count "
+                      + juce::String(meters::groupingVariantCount(11, 8)) + ")",
+                  meters::groupingVariantCount(11, 8) == 2 && meters::groupingVariants(11, 8).size() == 2
+                  && meters::groupingVariants(11, 8)[0] == std::vector<double> { 0.0, 1.0, 2.0, 3.5, 4.5 });
+            check("N3b 13/8 has one grouping 3+3+3+2+2 and no alternate (variant count "
+                      + juce::String(meters::groupingVariantCount(13, 8)) + ")",
+                  meters::groupingVariantCount(13, 8) == 1 && meters::groupingVariants(13, 8).size() == 1
+                  && meters::groupingVariants(13, 8)[0] == std::vector<double> { 0.0, 1.5, 3.0, 4.5, 5.5 });
+        }
+
+        for (const int number : { 1, 2, 3, 4, 5, 6 }) {
             const auto* song = songNumbered(songs, number);
             if (song == nullptr) {
                 check("N3 pack song " + juce::String(number) + " is listed", false);
@@ -1027,36 +1172,37 @@ void runListeningPackSelfTests (const CheckFn& check)
                       + " meter regions (" + juce::String(planned) + " of " + juce::String(bars) + ")",
                   planOk);
 
-            std::vector<std::set<std::pair<int, int>>> cells(static_cast<std::size_t>(bars));
             std::vector<int> toms(static_cast<std::size_t>(bars), 0);
             std::vector<int> crashes(static_cast<std::size_t>(bars), 0);
             int hatAll = 0;
             int hatCore = 0;
 
-            // Each onset quantizes to the nearest 16th of the song first, so a note a few milliseconds early
-            // (humanized timing) still sits on its own bar's downbeat and not on the bar before it.
-            for (const auto& note : laneNotes(*edit, 0)) {
-                const long long grid = std::llround(note.quarter * 4.0);
-                int bar = -1;
-                for (int b = 0; b < bars && bar < 0; ++b)
-                    if (grid >= std::llround(starts[static_cast<std::size_t>(b)] * 4.0)
-                        && grid < std::llround(starts[static_cast<std::size_t>(b + 1)] * 4.0))
-                        bar = b;
-                if (bar < 0)
-                    continue;
-
-                const auto b = static_cast<std::size_t>(bar);
-                const int cls = drumClass(note.pitch);
-                cells[b].insert({ static_cast<int>(grid - std::llround(starts[b] * 4.0)), cls });
+            // N3b: each onset is binned as analyze_pack.py bins it (a 64th early counts in the bar it leads into).
+            const auto binnedDrums = binDrumNotes(laneNotes(*edit, 0), starts);
+            for (const auto& drum : binnedDrums) {
+                const auto b = static_cast<std::size_t>(drum.bar);
+                const int cls = drum.cls;
                 toms[b] += cls == 3 ? 1 : 0;
 
                 bool pushCrash = false;
                 for (const double anticipation : pushAnticipations)
-                    pushCrash = pushCrash || std::abs(note.quarter - anticipation) <= 0.05;
+                    pushCrash = pushCrash || std::abs(drum.quarter - anticipation) <= 0.05;
 
                 crashes[b] += (cls == 4 && ! pushCrash) ? 1 : 0;
                 hatAll += cls == 2 ? 1 : 0;
-                hatCore += (cls == 2 && note.pitch != 44) ? 1 : 0;
+                hatCore += (cls == 2 && drum.pitch != 44) ? 1 : 0;
+            }
+            const auto cells = cellsOf(binnedDrums, bars);
+
+            // N3b: drums repeat their groove. Velvet Pocket, Midnight Turnaround, Glass Skyline, Winter Window and
+            // Kopanitsa Dawn are checked (Skewed Horizon has no share check).
+            if (number != 6 && planOk) {
+                const auto repeat = grooveRepeat(cells, songSection);
+                const double need = number == 3 ? 0.5 : 0.6;
+                check("N3b " + songName + " drums repeat their groove on " + juce::String(static_cast<int>(std::lround(repeat.share() * 100.0)))
+                          + "% of bars (" + juce::String(repeat.matching) + " of " + juce::String(repeat.bars)
+                          + " bars, need at least " + juce::String(static_cast<int>(std::lround(need * 100.0))) + "%)",
+                      repeat.bars > 0 && repeat.share() >= need - 1.0e-9);
             }
 
             if (number == 1 || number == 4) {
@@ -1162,6 +1308,195 @@ void runListeningPackSelfTests (const CheckFn& check)
                 check("N3 Glass Skyline closed, open and ride hits are at least half of all hat and ride hits ("
                           + juce::String(hatCore) + " of " + juce::String(hatAll) + ")",
                       hatAll > 0 && hatCore * 2 >= hatAll);
+
+                // N3b: an anchor bar is a groove, not a fill. No tom, and at most 3 loud snares (velocity 50 or
+                // more, 16th step 8 or later, the midpoint of a 4/4 bar) in any anchor bar.
+                int anchors = 0;
+                int anchorsWithTom = 0;
+                int anchorsOverLoudSnares = 0;
+                for (int b = 0; planOk && b < bars; ++b) {
+                    if (plan[static_cast<std::size_t>(b)].role != PhraseRole::anchor)
+                        continue;
+
+                    ++anchors;
+                    int loudLate = 0;
+                    int toms = 0;
+                    for (const auto& drum : binnedDrums) {
+                        if (drum.bar != b)
+                            continue;
+
+                        toms += drum.cls == 3 ? 1 : 0;
+                        loudLate += (drum.cls == 1 && drum.velocity >= 50 && drum.step >= 8) ? 1 : 0;
+                    }
+
+                    anchorsWithTom += toms > 0 ? 1 : 0;
+                    anchorsOverLoudSnares += loudLate > 3 ? 1 : 0;
+                }
+
+                check("N3b Glass Skyline anchor bars have no tom (" + juce::String(anchorsWithTom) + " of "
+                          + juce::String(anchors) + " anchor bars)",
+                      planOk && anchors > 0 && anchorsWithTom == 0);
+                check("N3b Glass Skyline anchor bars have at most 3 loud snares after the midpoint ("
+                          + juce::String(anchorsOverLoudSnares) + " of " + juce::String(anchors) + " anchor bars over)",
+                      planOk && anchors > 0 && anchorsOverLoudSnares == 0);
+
+                // N3b: a varied bar replays its parity's anchor with 1 to 3 changed steps. Its nearest earlier anchor
+                // bar of the same parity in its section must share at least 75% of its (16th step, class) set, and
+                // differ in at least one cell.
+                int varied = 0;
+                int variedWithoutRef = 0;
+                int variedFarFromRef = 0;
+                int variedSameAsRef = 0;
+                juce::String firstFar;
+                for (int b = 0; planOk && b < bars; ++b) {
+                    const auto& bar = plan[static_cast<std::size_t>(b)];
+                    if (bar.role != PhraseRole::varied)
+                        continue;
+
+                    ++varied;
+                    int ref = -1;
+                    for (int r = b - 1; r >= 0 && ref < 0; --r) {
+                        const auto& earlier = plan[static_cast<std::size_t>(r)];
+                        if (earlier.role == PhraseRole::anchor
+                            && songSection[static_cast<std::size_t>(r)] == songSection[static_cast<std::size_t>(b)]
+                            && (earlier.barInSection % 2) == (bar.barInSection % 2))
+                            ref = r;
+                    }
+
+                    if (ref < 0) {
+                        ++variedWithoutRef;
+                        continue;
+                    }
+
+                    const auto& a = cells[static_cast<std::size_t>(b)];
+                    const auto& c = cells[static_cast<std::size_t>(ref)];
+                    int common = 0;
+                    for (const auto& cell : a)
+                        common += c.count(cell) > 0 ? 1 : 0;
+                    const int unionSize = static_cast<int>(a.size() + c.size()) - common;
+                    const bool similar = unionSize == 0 || 4 * common >= 3 * unionSize;
+                    const bool differs = a != c;
+
+                    if (! similar || ! differs) {
+                        ++variedFarFromRef;
+                        if (firstFar.isEmpty())
+                            firstFar = "bar " + juce::String(b + 1) + " vs bar " + juce::String(ref + 1)
+                                       + (similar ? ", no cell differs" : ", Jaccard below 0.75");
+                    }
+                    variedSameAsRef += differs ? 0 : 1;
+                }
+
+                check("N3b Glass Skyline varied bars share 75% of their nearest earlier anchor and differ in a cell ("
+                          + juce::String(variedFarFromRef) + " of " + juce::String(varied) + " varied bars off, "
+                          + juce::String(variedWithoutRef) + " without an anchor to compare, first: "
+                          + (firstFar.isEmpty() ? juce::String("none") : firstFar) + ")",
+                      planOk && varied > 0 && variedFarFromRef == 0 && variedWithoutRef == 0);
+            }
+
+            if (number == 5) {
+                // N3b: Kopanitsa Dawn is 11/8 (bars 1 to 16 and 25 to 32) and 7/8 (bars 17 to 24). In every bar but
+                // the fill bars, the first kick sits on 16th step 0, the loudest snare sits within a 32nd of a group
+                // start of the written grouping (11/8 2+2+3+2+2, 7/8 2+2+3), and no 7/8 bar's backbeat sits on 2.5
+                // (the 3+2+2 grouping).
+                const std::vector<double> group11 { 0.0, 1.0, 2.0, 3.5, 4.5 };
+                const std::vector<double> group7 { 0.0, 1.0, 2.0 };
+                std::vector<std::vector<BinnedDrum>> byBar(static_cast<std::size_t>(bars));
+                for (const auto& drum : binnedDrums)
+                    byBar[static_cast<std::size_t>(drum.bar)].push_back(drum);
+
+                int checkedBars = 0;
+                int kickOff = 0;
+                int snareOff = 0;
+                int snareBars = 0;
+                int backbeatAt25 = 0;
+                int unknownMeter = 0;
+                juce::String firstKickOff;
+                juce::String firstSnareOff;
+
+                for (int b = 0; planOk && b < bars; ++b) {
+                    const auto b_ = static_cast<std::size_t>(b);
+                    const auto role = plan[b_].role;
+                    if (role == PhraseRole::smallFill || role == PhraseRole::bigFill)
+                        continue;
+
+                    const double length = starts[b_ + 1] - starts[b_];
+                    const bool sevenEight = std::abs(length - 3.5) < 1.0e-6;
+                    const bool elevenEight = std::abs(length - 5.5) < 1.0e-6;
+                    if (! sevenEight && ! elevenEight) {
+                        ++unknownMeter;
+                        continue;
+                    }
+
+                    ++checkedBars;
+                    const auto& groups = elevenEight ? group11 : group7;
+
+                    const BinnedDrum* firstKick = nullptr;
+                    const BinnedDrum* loudest = nullptr;
+                    for (const auto& drum : byBar[b_]) {
+                        if (drum.cls == 0 && (firstKick == nullptr || drum.beatInBar < firstKick->beatInBar))
+                            firstKick = &drum;
+                        if (drum.cls == 1 && (loudest == nullptr || drum.velocity > loudest->velocity))
+                            loudest = &drum;
+                    }
+
+                    if (firstKick == nullptr || firstKick->step != 0) {
+                        ++kickOff;
+                        if (firstKickOff.isEmpty())
+                            firstKickOff = "bar " + juce::String(b + 1) + " (" + juce::String(elevenEight ? "11/8" : "7/8") + ")";
+                    }
+
+                    if (loudest == nullptr)
+                        continue;
+
+                    ++snareBars;
+                    bool onGroup = false;
+                    for (const double g : groups)
+                        onGroup = onGroup || std::abs(loudest->beatInBar - g) <= 0.125 + 1.0e-6;
+
+                    if (! onGroup) {
+                        ++snareOff;
+                        if (firstSnareOff.isEmpty())
+                            firstSnareOff = "bar " + juce::String(b + 1) + " at beat "
+                                            + juce::String(loudest->beatInBar, 3);
+                    }
+
+                    if (sevenEight && std::abs(loudest->beatInBar - 2.5) <= 0.125 + 1.0e-6)
+                        ++backbeatAt25;
+                }
+
+                check("N3b Kopanitsa Dawn: the first kick of every bar but its fill bars sits on 16th step 0 ("
+                          + juce::String(kickOff) + " of " + juce::String(checkedBars) + " bars off, first: "
+                          + (firstKickOff.isEmpty() ? juce::String("none") : firstKickOff) + ")",
+                      planOk && checkedBars > 0 && kickOff == 0 && unknownMeter == 0);
+                check("N3b Kopanitsa Dawn: the loudest snare of every bar sits on a group start of the written grouping ("
+                          + juce::String(snareOff) + " of " + juce::String(snareBars) + " snare bars off, first: "
+                          + (firstSnareOff.isEmpty() ? juce::String("none") : firstSnareOff) + ")",
+                      planOk && snareBars > 0 && snareOff == 0);
+                check("N3b Kopanitsa Dawn: no 7/8 bar puts its backbeat at 2.5, the 3+2+2 grouping (" + juce::String(backbeatAt25)
+                          + " bars)",
+                      planOk && backbeatAt25 == 0);
+
+                // N3b: a built 7/8 region has the same group starts in every bar (2+2+3, { 0, 1, 2 }). Bars 17 to 24
+                // of the song are the 7/8 bars, so the region starts on the 16th bar (0-based 16) and runs 8 bars.
+                {
+                    BandContextBuilder::Options regionOptions;
+                    const auto region = BandContextBuilder::build(*edit, starts[16], starts[24] - starts[16], regionOptions);
+                    bool sameStarts = region.regionStartBar >= 0;
+                    juce::String seen;
+                    for (int rb = 0; rb < 4; ++rb) {
+                        const auto relative = region.groupStartsRelative(rb);
+                        juce::String text;
+                        for (const double g : relative)
+                            text << juce::String(g, 1) << " ";
+                        seen << "[" << text.trimEnd() << "] ";
+                        sameStarts = sameStarts && relative.size() == group7.size()
+                                     && std::equal(relative.begin(), relative.end(), group7.begin(),
+                                                   [](double x, double y) { return std::abs(x - y) < 1.0e-9; });
+                    }
+                    check("N3b Kopanitsa Dawn: a built 7/8 region has the group starts { 0, 1, 2 } in bars 0 to 3 (got "
+                              + seen.trimEnd() + ")",
+                          sameStarts);
+                }
             }
         }
     }
