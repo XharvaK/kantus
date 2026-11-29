@@ -731,6 +731,86 @@ struct FillPool
     std::vector<double> ranks;    // density percentile among the pool
 };
 
+/** N4b: a template bar as a var, for the cross-region memory a later region of the track reads. Each hit keeps
+    every field the replay uses. */
+juce::var templateToVar (const BarTemplate& templ, int steps)
+{
+    juce::Array<juce::var> hits;
+
+    for (const auto& hit : templ.hits)
+    {
+        juce::Array<juce::var> item;
+        item.add (static_cast<int> (hit.piece));
+        item.add (hit.bar);
+        item.add (hit.tick);
+        item.add (hit.grid);
+        item.add (hit.beat);
+        item.add (hit.velocity);
+        item.add (hit.openness);
+        item.add (hit.fill ? 1 : 0);
+        item.add (hit.fixed ? 1 : 0);
+        item.add (hit.conformed ? 1 : 0);
+        item.add (hit.dead ? 1 : 0);
+        hits.add (juce::var (item));
+    }
+
+    auto* object = new juce::DynamicObject();
+    object->setProperty ("steps", steps);
+    object->setProperty ("phrase", templ.phrase);
+    object->setProperty ("hits", juce::var (hits));
+    return juce::var (object);
+}
+
+/** N4b: reads one carried template back. False when it does not fit this region (another bar length, or a damaged
+    entry). */
+bool templateFromVar (const juce::var& value, int steps, BarTemplate& templ)
+{
+    const auto* object = value.getDynamicObject();
+
+    if (object == nullptr || static_cast<int> (object->getProperty (juce::Identifier ("steps"))) != steps)
+        return false;
+
+    const auto* hits = object->getProperty (juce::Identifier ("hits")).getArray();
+
+    if (hits == nullptr || hits->isEmpty())
+        return false;
+
+    BarTemplate loaded;
+    loaded.valid = true;
+    loaded.phrase = static_cast<int> (object->getProperty (juce::Identifier ("phrase")));
+
+    for (const auto& item : *hits)
+    {
+        const auto* fields = item.getArray();
+
+        if (fields == nullptr || fields->size() != 11)
+            return false;
+
+        Hit hit;
+        hit.piece = static_cast<GroovePiece> (static_cast<int> (fields->getUnchecked (0)));
+        hit.bar = static_cast<int> (fields->getUnchecked (1));
+        hit.tick = static_cast<int> (fields->getUnchecked (2));
+        hit.grid = static_cast<double> (fields->getUnchecked (3));
+        hit.beat = static_cast<double> (fields->getUnchecked (4));
+        hit.velocity = static_cast<int> (fields->getUnchecked (5));
+        hit.openness = static_cast<int> (fields->getUnchecked (6));
+        hit.fill = static_cast<int> (fields->getUnchecked (7)) != 0;
+        hit.fixed = static_cast<int> (fields->getUnchecked (8)) != 0;
+        hit.conformed = static_cast<int> (fields->getUnchecked (9)) != 0;
+        hit.dead = static_cast<int> (fields->getUnchecked (10)) != 0;
+        loaded.hits.push_back (hit);
+    }
+
+    templ = loaded;
+    return true;
+}
+
+/** N4b: the key a template is saved under: the hex of its figure key, the same key the bass uses. */
+juce::String templateKeyText (std::uint32_t key)
+{
+    return juce::String::toHexString (static_cast<juce::uint64> (key));
+}
+
 class Renderer
 {
 public:
@@ -1008,6 +1088,72 @@ public:
                 sourceOfBar[static_cast<size_t> (bar)] = parity;
             }
         }
+
+        // N4b: a source whose figure an earlier region of the track stated takes that template and renders nothing:
+        // its bars replay the carried template, as the bars of this region would replay their own.
+        for (auto& [section, parities] : sourceBars)
+            for (int parity = 0; parity < 2; ++parity)
+            {
+                const int bar = parities[static_cast<size_t> (parity)];
+                BarTemplate carried;
+
+                if (bar < 0 || ! carriedTemplate (plan[static_cast<size_t> (bar)].figureKey, carried))
+                    continue;
+
+                sectionTemplates[section].parity[static_cast<size_t> (parity)] = carried;
+                sourceOfBar[static_cast<size_t> (bar)] = -1;
+            }
+    }
+
+    /** N4b: the template an earlier region of the track stated for this figure key and bar length, if any. */
+    bool carriedTemplate (std::uint32_t key, BarTemplate& templ) const
+    {
+        const auto* root = context.carriedFigures.getDynamicObject();
+
+        if (root == nullptr)
+            return false;
+
+        const auto* drums = root->getProperty (juce::Identifier ("drums")).getDynamicObject();
+
+        if (drums == nullptr)
+            return false;
+
+        const auto value = drums->getProperty (juce::Identifier (templateKeyText (key)));
+        return ! value.isVoid() && templateFromVar (value, templateSteps(), templ);
+    }
+
+    /** N4b: the bar length of this region in 16th steps, the length a template is saved for. */
+    int templateSteps() const noexcept
+    {
+        return juce::jmax (1, static_cast<int> (std::lround (context.beatsPerBar() * 4.0)));
+    }
+
+    /** N4b: every template this region holds as a section's source, keyed by its source bar's figure key. */
+    juce::var templatesVar() const
+    {
+        auto* object = new juce::DynamicObject();
+
+        for (const auto& [section, parities] : sourceBars)
+        {
+            const auto found = sectionTemplates.find (section);
+
+            if (found == sectionTemplates.end())
+                continue;
+
+            for (int parity = 0; parity < 2; ++parity)
+            {
+                const int bar = parities[static_cast<size_t> (parity)];
+                const auto& templ = found->second.parity[static_cast<size_t> (parity)];
+
+                if (bar < 0 || static_cast<size_t> (bar) >= plan.size() || ! templ.valid)
+                    continue;
+
+                object->setProperty (juce::Identifier (templateKeyText (plan[static_cast<size_t> (bar)].figureKey)),
+                                     templateToVar (templ, templateSteps()));
+            }
+        }
+
+        return juce::var (object);
     }
 
     /** N3b: a source bar of parity 0, or the only source of its section, is checked for fill-likeness. */
@@ -3252,6 +3398,7 @@ std::vector<DrumNote> DrumGrooveEngine::generate (const DrummerRequest& request,
 
     const auto run = renderer.chooseRun (playablePhrases (library, pick.performance));
     renderer.renderGrooves (run);
+    result.figures = renderer.templatesVar();
     renderer.conformKicks();
     renderer.applyFills();
     renderer.applyPushes();

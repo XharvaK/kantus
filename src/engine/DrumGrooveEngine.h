@@ -22,6 +22,7 @@ struct DrumGrooveChoice
     int sourceBpm = 0;
     std::vector<int> phraseIndices;
     std::vector<int> fillIndices;
+    juce::var figures;            // N4b: the templates this region stated, for the cross-region memory (not in toVar)
     juce::var toVar() const;
 };
 

@@ -361,6 +361,12 @@ struct BandContext
     /** Shared decisions, filled once per band build. Empty means neutral behaviour. */
     BandDecisions decisions;
 
+    /** N4b cross-region figure memory: the figures the earlier regions of the same track stated, read from their
+        clips (see PlayerController::carriedFiguresFor). An object with "bass" and "drums" members, each keyed by the
+        figure key in hex. A region that starts inside a section reuses the stated figure of the same key and bar
+        length instead of stating its own. Empty when no earlier region holds one. */
+    juce::var carriedFigures;
+
     //==========================================================================
     // Meter helpers
 

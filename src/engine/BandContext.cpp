@@ -1280,6 +1280,9 @@ juce::String BandContext::inputsSignature() const
     for (const double velocity : decisions.drumBarVelocity)
         text << real (velocity);
 
+    // N4b: an earlier region's figure changes what this region states, so the memory is part of the inputs.
+    text << "f" << juce::JSON::toString (carriedFigures, true) << "|";
+
     return text;
 }
 

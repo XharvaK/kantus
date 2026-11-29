@@ -542,7 +542,19 @@ struct Generated {
     std::vector<PlayerEvent> events;
     juce::String source;   // rules, groove or the generator name
     juce::var choice;      // groove engine choice readback
+    juce::var figures;     // N4b: {"bass": {...}} or {"drums": {...}}, the figures this region stated (void when none)
 };
+
+/** N4b: a region's stated figures under the kind of its generator, the shape the cross-region memory reads. */
+juce::var figureMemoryOf(const char* kind, const juce::var& figures)
+{
+    if (! figures.isObject())
+        return {};
+
+    auto* object = new juce::DynamicObject();
+    object->setProperty(juce::Identifier(kind), figures);
+    return juce::var(object);
+}
 
 PlayerEvent fromDrumNote(const DrumNote& note)
 {
@@ -698,7 +710,9 @@ Generated generateEvents(const juce::String& type, const juce::var& recipe, cons
     if (type == "bass") {
         auto request = BassGenerator::requestFromVar(recipe);
         request.bars = bars;
-        out.events = BassGenerator::generate(request, context);
+        juce::var bassFigures;
+        out.events = BassGenerator::generate(request, context, &bassFigures);
+        out.figures = figureMemoryOf("bass", bassFigures);
         out.source = "bass";
         return out;
     }
@@ -759,6 +773,7 @@ Generated generateEvents(const juce::String& type, const juce::var& recipe, cons
             notes = DrumGrooveEngine::generate(request, context, library, options, &choice);
             out.source = "groove";
             out.choice = choice.toVar();
+            out.figures = figureMemoryOf("drums", choice.figures);
 
             if (request.percussion != "off") {
                 const double barLength = juce::jmax(1.0, context.beatsPerBar());
@@ -2682,6 +2697,55 @@ te::EditItemID PlayerController::resolvedFollowTrack(const te::MidiClip& clip)
     return itemId;
 }
 
+/** N4b: the figures the earlier regions of this clip's track stated, merged so the earliest stated figure of a key
+    wins. Read from each earlier clip's last generation (lastFigureMemory), so a region that starts inside a section
+    repeats the figure the section's first region stated, whatever its own start. */
+juce::var carriedFiguresFor(const te::MidiClip& clip)
+{
+    const auto* clipTrack = dynamic_cast<const te::ClipTrack*>(clip.getTrack());
+
+    if (clipTrack == nullptr)
+        return {};
+
+    const double ownStart = clip.getPosition().getStart().inSeconds();
+    std::vector<std::pair<double, const te::MidiClip*>> earlier;
+
+    for (const auto* other : clipTrack->getClips())
+        if (const auto* midi = dynamic_cast<const te::MidiClip*>(other); midi != nullptr && midi != &clip) {
+            const double start = midi->getPosition().getStart().inSeconds();
+            if (start < ownStart - 1.0e-9)
+                earlier.push_back({ start, midi });
+        }
+
+    std::stable_sort(earlier.begin(), earlier.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+
+    auto* merged = new juce::DynamicObject();
+
+    for (const auto& [start, midi] : earlier) {
+        const auto saved = juce::JSON::parse(findPlayerNode(*midi).getProperty("lastFigureMemory").toString());
+
+        for (const char* kind : { "bass", "drums" }) {
+            const auto* stored = saved.getDynamicObject() != nullptr
+                                     ? saved.getDynamicObject()->getProperty(juce::Identifier(kind)).getDynamicObject()
+                                     : nullptr;
+            if (stored == nullptr)
+                continue;
+
+            auto* into = merged->getProperty(juce::Identifier(kind)).getDynamicObject();
+            if (into == nullptr) {
+                merged->setProperty(juce::Identifier(kind), juce::var(new juce::DynamicObject()));
+                into = merged->getProperty(juce::Identifier(kind)).getDynamicObject();
+            }
+
+            for (const auto& property : stored->getProperties())
+                if (! into->hasProperty(property.name))
+                    into->setProperty(property.name, property.value);
+        }
+    }
+
+    return merged->getProperties().size() > 0 ? juce::var(merged) : juce::var();
+}
+
 BandContext PlayerController::contextFor(const te::MidiClip& clip)
 {
     const auto node = findPlayerNode(clip);
@@ -2704,7 +2768,9 @@ BandContext PlayerController::contextFor(const te::MidiClip& clip)
     options.humanize = number(getKey(recipe, "humanize"), 0.5);
     options.self = &clip;
 
-    return BandContextBuilder::build(clip.edit, start, lengthBeats, options);
+    auto context = BandContextBuilder::build(clip.edit, start, lengthBeats, options);
+    context.carriedFigures = carriedFiguresFor(clip);
+    return context;
 }
 
 namespace {
@@ -2840,6 +2906,12 @@ bool PlayerController::regenerate(te::MidiClip& clip, const juce::String& label,
     }
 
     node.setProperty("lastSource", generated.source, um);
+
+    // N4b: this region's stated figures, read by the regions that start after it on the same track.
+    if (generated.figures.isObject())
+        node.setProperty("lastFigureMemory", juce::JSON::toString(generated.figures, true), um);
+    else if (node.hasProperty("lastFigureMemory"))
+        node.removeProperty("lastFigureMemory", um);
     node.setProperty("lastWriteMode", stats.batched ? "batched" : "incremental", um);
     node.setProperty("lastEventsHash", playerEventsHash(generated.events), um);
     node.setProperty("lastClipHash", clipContentHashOf(clip), um);
@@ -4330,8 +4402,9 @@ juce::var PlayerController::previewParams(const te::MidiClip& clip, const juce::
     ctxOpts.self = &clip;
 
     const double beatsPerBar = beatsPerBarAtQuarter(clip.edit, clipStartBeat(clip));
-    const auto context = BandContextBuilder::build(clip.edit, clipStartBeat(clip),
-                                                   static_cast<double>(bars) * beatsPerBar, ctxOpts);
+    auto context = BandContextBuilder::build(clip.edit, clipStartBeat(clip),
+                                             static_cast<double>(bars) * beatsPerBar, ctxOpts);
+    context.carriedFigures = carriedFiguresFor(clip);
 
     auto generated = generateEvents(type, recipe, context, bars);
 

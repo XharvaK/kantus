@@ -1451,6 +1451,148 @@ int figureDrawBar (const Plan& p, int bar) noexcept
     return absBarOf (p, bar);
 }
 
+/** N4b: one stated figure as a var, so a later region of the same track can read it. The row, the tiers and the
+    pitches of the figure are kept whole; the steps tell a bar length apart. */
+juce::var figureMemoryToVar (const FigureMemory& memory, int steps)
+{
+    juce::Array<juce::var> row;
+
+    for (const auto& cell : memory.row)
+    {
+        juce::Array<juce::var> item;
+        item.add (static_cast<int> (cell.role));
+        item.add (cell.fillIndex);
+        item.add (cell.fill ? 1 : 0);
+        item.add (cell.pickup ? 1 : 0);
+        row.add (juce::var (item));
+    }
+
+    juce::Array<juce::var> tiers;
+
+    for (const auto& [step, tier] : memory.tierByStep)
+    {
+        juce::Array<juce::var> item;
+        item.add (step);
+        item.add (tier);
+        tiers.add (juce::var (item));
+    }
+
+    juce::Array<juce::var> pitches;
+
+    for (const auto& [step, figure] : memory.pitchByStep)
+    {
+        juce::Array<juce::var> item;
+        item.add (step);
+        item.add (static_cast<int> (figure.role));
+        item.add (figure.semitones);
+        pitches.add (juce::var (item));
+    }
+
+    auto* object = new juce::DynamicObject();
+    object->setProperty ("steps", steps);
+    object->setProperty ("row", juce::var (row));
+    object->setProperty ("tiers", juce::var (tiers));
+    object->setProperty ("pitches", juce::var (pitches));
+    return juce::var (object);
+}
+
+/** N4b: reads one carried figure back. False when it does not fit this region (another bar length, or a damaged
+    entry), and the region then states its own figure as before. */
+bool figureMemoryFromVar (const juce::var& value, int steps, FigureMemory& memory)
+{
+    const auto* object = value.getDynamicObject();
+
+    if (object == nullptr || static_cast<int> (object->getProperty (juce::Identifier ("steps"))) != steps)
+        return false;
+
+    const auto* row = object->getProperty (juce::Identifier ("row")).getArray();
+
+    if (row == nullptr || static_cast<int> (row->size()) != steps)
+        return false;
+
+    FigureMemory loaded;
+    loaded.stated = true;
+
+    for (const auto& item : *row)
+    {
+        const auto* cell = item.getArray();
+
+        if (cell == nullptr || cell->size() != 4)
+            return false;
+
+        GridCell gridCell;
+        gridCell.role = static_cast<char> (static_cast<int> (cell->getUnchecked (0)));
+        gridCell.fillIndex = static_cast<int> (cell->getUnchecked (1));
+        gridCell.fill = static_cast<int> (cell->getUnchecked (2)) != 0;
+        gridCell.pickup = static_cast<int> (cell->getUnchecked (3)) != 0;
+        loaded.row.push_back (gridCell);
+    }
+
+    if (const auto* tiers = object->getProperty (juce::Identifier ("tiers")).getArray())
+        for (const auto& item : *tiers)
+            if (const auto* pair = item.getArray(); pair != nullptr && pair->size() == 2)
+                loaded.tierByStep[static_cast<int> (pair->getUnchecked (0))] = static_cast<int> (pair->getUnchecked (1));
+
+    if (const auto* pitches = object->getProperty (juce::Identifier ("pitches")).getArray())
+        for (const auto& item : *pitches)
+            if (const auto* triple = item.getArray(); triple != nullptr && triple->size() == 3)
+            {
+                FigurePitch figure;
+                figure.role = static_cast<char> (static_cast<int> (triple->getUnchecked (1)));
+                figure.semitones = static_cast<int> (triple->getUnchecked (2));
+                loaded.pitchByStep[static_cast<int> (triple->getUnchecked (0))] = figure;
+            }
+
+    memory = loaded;
+    return true;
+}
+
+/** N4b: the key a figure is saved under in the memory: the hex of its figure key. */
+juce::String figureKeyText (std::uint32_t key)
+{
+    return juce::String::toHexString (static_cast<juce::uint64> (key));
+}
+
+/** N4b: the carried figures of this region's bass (see BandContext::carriedFigures) become stated figures of the
+    region before any bar plans. Their keys are taken as stated by an earlier bar (bar -1 here), so an anchor bar
+    with one repeats it and a varied bar with one changes it, exactly as a bar of this region would. */
+void loadCarriedFigures (Plan& p, std::map<std::uint32_t, int>& statedBar)
+{
+    const auto* root = p.ctx.carriedFigures.getDynamicObject();
+
+    if (root == nullptr)
+        return;
+
+    const auto* bass = root->getProperty (juce::Identifier ("bass")).getDynamicObject();
+
+    if (bass == nullptr)
+        return;
+
+    for (const auto& property : bass->getProperties())
+    {
+        FigureMemory memory;
+
+        if (! figureMemoryFromVar (property.value, p.stepsPerBar, memory))
+            continue;
+
+        const auto key = static_cast<std::uint32_t> (property.name.toString().getHexValue64());
+        p.figures[key] = memory;
+        statedBar[key] = -1;
+    }
+}
+
+/** N4b: every figure this region holds as stated, for the memory a later region reads. */
+juce::var figuresVarOf (const Plan& p)
+{
+    auto* object = new juce::DynamicObject();
+
+    for (const auto& [key, memory] : p.figures)
+        if (memory.stated)
+            object->setProperty (juce::Identifier (figureKeyText (key)), figureMemoryToVar (memory, p.stepsPerBar));
+
+    return juce::var (object);
+}
+
 /** N4: decides every bar's figure use before any draw is made. The first anchor bar of each figure key
     in a section (not a fill, not laid out by the drums) states the figure, later anchors of that key
     repeat it, and a varied bar copies the figure of its section's parity once that figure is stated.
@@ -1461,6 +1603,7 @@ void planFigureUses (Plan& p)
         return;
 
     std::map<std::uint32_t, int> statedBar;
+    loadCarriedFigures (p, statedBar);
 
     for (int b = 0; b < p.numBars; ++b)
     {
@@ -4649,7 +4792,8 @@ BassRequest BassGenerator::requestFromVar (const juce::var& value)
     return normalised (r);
 }
 
-std::vector<PlayerEvent> BassGenerator::generate (const BassRequest& requestIn, const BandContext& contextIn)
+std::vector<PlayerEvent> BassGenerator::generate (const BassRequest& requestIn, const BandContext& contextIn,
+                                                 juce::var* figuresOut)
 {
     Plan p;
     p.request = normalised (requestIn);
@@ -4734,6 +4878,10 @@ std::vector<PlayerEvent> BassGenerator::generate (const BassRequest& requestIn, 
     applyBassRests (p, events);
     applyBreakdownRoots (p, events);
     p.ctx.dropRestNotes (events); // W0-7: the band rests in N.C. spans
+
+    if (figuresOut != nullptr)
+        *figuresOut = figuresVarOf (p);
+
     return events;
 }
 

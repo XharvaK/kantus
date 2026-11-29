@@ -166,7 +166,10 @@ struct BassApproachPlan
 class BassGenerator
 {
 public:
-    static std::vector<PlayerEvent> generate (const BassRequest& request, const BandContext& context);
+    /** figuresOut, when given, receives the figures this region stated (and the carried ones it reused), keyed by
+        the figure key in hex, for the cross-region memory (N4b). */
+    static std::vector<PlayerEvent> generate (const BassRequest& request, const BandContext& context,
+                                              juce::var* figuresOut = nullptr);
 
     /** R20 BA2 and BA3: the target-note plan the generator draws for this request and context.
         One entry per chord change for the cell styles, one per bar for the walking style.

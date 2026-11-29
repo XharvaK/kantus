@@ -773,14 +773,17 @@ std::unique_ptr<te::Edit> ListeningPack::buildSong(te::Engine& engine, const Son
         if (lanePatches != nullptr)
             lanePatches->push_back(patch);
 
-        int runIndex = 0;
-        for (const auto& part : lane.spans) {
+        for (std::size_t spanIndex = 0; spanIndex < lane.spans.size(); ++spanIndex) {
+            const auto& part = lane.spans[spanIndex];
+
+            // N4b: every meter run of one lane span reads the same seed. A run is one region, so a meter split
+            // must not reseed the lane: the figure a section plays depends on the span, not on where a region starts.
+            const int seed = song.number * 1009 + static_cast<int>(laneIndex) * 101 + (static_cast<int>(spanIndex) + 1) * 7;
             for (const auto& run : meterRuns(song, part)) {
                 PlayerController::InsertOptions options;
                 options.type = lane.type;
                 options.startBeat = engineStarts[static_cast<std::size_t>(run.fromBar - 1)];
                 options.bars = run.toBar - run.fromBar + 1;
-                const int seed = song.number * 1009 + static_cast<int>(laneIndex) * 101 + ++runIndex * 7;
                 options.params = regionParams(lane, part, seed);
                 options.name = laneLabel(lane);
 
