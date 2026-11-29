@@ -310,6 +310,22 @@ void checkW06PatchTweakKept(CommandService& service, te::Edit& edit, const Check
               + juce::String(reloaded ? "yes" : "no") + ")",
           reloaded);
 
+    // The kept kit cannot play the new style's piece (the swirly kit has no clap, trap needs one),
+    // so the style change still loads the new style's kit, as it did before W0-6.
+    const auto jazzKit = service.execute("player.setParams",
+                                         objectOf({ { "clipId", clipId },
+                                                    { "params", objectOf({ { "style", "jazz" },
+                                                                           { "drumMap", "swirly" },
+                                                                           { "changePatch", true } }) } }));
+    const auto chainSwirly = track != nullptr ? chainSignature(*track) : juce::String();
+    const auto toTrap = service.execute("player.setParams",
+                                        objectOf({ { "clipId", clipId }, { "params", objectOf({ { "style", "trap" } }) } }));
+    const bool trapKit = track != nullptr && chainSignature(*track) != chainSwirly;
+    check("Players_W06MissingKitPieceStillLoadsNewKit (jazz kit status " + jazzKit.status
+              + ", trap status " + toTrap.status + ", chain reloaded for trap: "
+              + juce::String(trapKit ? "yes" : "no") + ")",
+          jazzKit.status != "rejected" && toTrap.status != "rejected" && trapKit);
+
     // A new region on an empty track still loads its curated patch, as it did before W0-6.
     const auto freshTrackId = createMidiTrack(service, "W06 Fresh Insert");
     service.execute("player.insert",
