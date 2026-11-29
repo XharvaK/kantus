@@ -107,6 +107,10 @@ public:
         sound that lane loaded ("sound: SFZ ...", "sound: built-in preset ..."). */
     static juce::String playerRatingsRows(const Song& song, const std::vector<PlayerPatchResult>& lanes);
 
+    /** The plan of one song as JSON, written beside each WAV as <base>_plan.json: the bar map, form,
+        chords, meters, tempos and the player lanes with their spans and their MIDI track index. */
+    static juce::var planJson(const Song& song);
+
     /** Builds, renders and writes the eight songs, then ratings.md, into outDir. Returns 0 on success. */
     static int renderPack(te::Engine& engine, const juce::File& outDir, const juce::String& wave,
                           const juce::String& commit, const std::function<void(const juce::String&)>& log);

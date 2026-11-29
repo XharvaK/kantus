@@ -864,6 +864,13 @@ juce::String ListeningPack::playerRatingsRows(const Song& song, const std::vecto
     return text;
 }
 
+juce::var ListeningPack::planJson(const Song& song)
+{
+    // Red stub: the plan writer lands with the green change.
+    juce::ignoreUnused(song);
+    return juce::var();
+}
+
 int ListeningPack::renderPack(te::Engine& engine, const juce::File& outDir, const juce::String& wave,
                               const juce::String& commit, const std::function<void(const juce::String&)>& log)
 {

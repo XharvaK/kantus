@@ -31,6 +31,7 @@
 #include "tests/ListeningPackSelfTests.h"
 #include "engine/ListeningPack.h"
 #include "tests/PlayerBeatMapSelfTests.h"
+#include "tests/MidiExportSelfTests.h"
 #include "engine/PlayerMetricsReport.h"
 #include "tests/DrummerSelfTests.h"
 #include "tests/EssentialsSelfTests.h"
@@ -965,6 +966,7 @@ int runHeadlessSelfTest(const juce::StringArray& args)
         kantus::tests::runChordIdSelfTests(session, check);
         kantus::tests::runOddMeterSelfTests(check);
         kantus::tests::runPlayerBeatMapSelfTests(check);
+        kantus::tests::runMidiExportSelfTests(check);
         kantus::tests::runCapabilityDriftSelfTests(check);
         writeConsoleLine("---------------------------------------------------------------");
         writeConsoleLine("Self-Test Summary: " + juce::String(passed) + " passed, "
@@ -1340,6 +1342,7 @@ int runHeadlessSelfTest(const juce::StringArray& args)
     if (shouldRun("smart-controls")) kantus::tests::runSmartControlsSelfTests(session, check);
     if (shouldRun("odd-meter")) kantus::tests::runOddMeterSelfTests(check);
     if (shouldRun("player-beat-map")) kantus::tests::runPlayerBeatMapSelfTests(check);
+    if (shouldRun("midi-export")) kantus::tests::runMidiExportSelfTests(check);
 
     // Auris capability files name only commands and parameters that exist
     if (shouldRun("capability-drift")) kantus::tests::runCapabilityDriftSelfTests(check);

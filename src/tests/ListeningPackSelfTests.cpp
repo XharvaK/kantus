@@ -7,6 +7,7 @@
 
 #include <juce_core/juce_core.h>
 
+#include <cmath>
 #include <memory>
 
 namespace kantus::tests {
@@ -326,6 +327,56 @@ void runListeningPackSelfTests (const CheckFn& check)
                       + juce::String(outside) + ")",
                   outside == 0);
         }
+    }
+
+    // N0: the plan beside each WAV. Song 5 is 32 bars in four sections with three meters (11/8, 7/8, 11/8),
+    // so bar 17 starts at 16 bars of 5.5 quarter beats, which is quarter beat 88. Each lane's midiTrack is its
+    // index plus one, because the conductor is track 0 of the song's MIDI file.
+    for (const auto& song : songs) {
+        if (song.number != 5)
+            continue;
+
+        const auto plan = ListeningPack::planJson(song);
+        const auto* chords = plan["chords"].getArray();
+        const auto* sections = plan["sections"].getArray();
+        const auto* meters = plan["meters"].getArray();
+        const auto* barStarts = plan["barStarts"].getArray();
+        const auto* lanes = plan["lanes"].getArray();
+
+        const int chordCount = chords != nullptr ? chords->size() : 0;
+        const int sectionCount = sections != nullptr ? sections->size() : 0;
+        const int meterCount = meters != nullptr ? meters->size() : 0;
+        const int startCount = barStarts != nullptr ? barStarts->size() : 0;
+        const double bar17Start = (barStarts != nullptr && barStarts->size() > 16)
+                                      ? static_cast<double>(barStarts->getReference(16))
+                                      : -1.0;
+
+        check("ListeningPack song 5 plan has 32 chords, one per bar (got " + juce::String(chordCount) + ")",
+              chordCount == 32);
+        check("ListeningPack song 5 plan has 4 sections (got " + juce::String(sectionCount) + ")",
+              sectionCount == 4);
+        check("ListeningPack song 5 plan has 3 meters, 11/8, 7/8 and 11/8 (got " + juce::String(meterCount) + ")",
+              meterCount == 3);
+        check("ListeningPack song 5 plan has 33 bar starts, totalBars + 1 (got " + juce::String(startCount) + ")",
+              startCount == 33);
+        check("ListeningPack song 5 plan puts bar 17 at quarter beat 88 (got " + juce::String(bar17Start, 3) + ")",
+              std::abs(bar17Start - 88.0) < 1.0e-9);
+
+        int laneCount = 0;
+        int laneMatches = 0;
+        if (lanes != nullptr) {
+            for (int index = 0; index < lanes->size(); ++index) {
+                const auto& lane = lanes->getReference(index);
+                ++laneCount;
+                if (static_cast<int>(lane["midiTrack"]) == index + 1)
+                    ++laneMatches;
+            }
+        }
+
+        check("ListeningPack song 5 plan: each lane's midiTrack is its lane index + 1 ("
+                  + juce::String(laneMatches) + " of " + juce::String(laneCount) + " lanes, "
+                  + juce::String(static_cast<int>(song.players.size())) + " expected)",
+              laneCount == static_cast<int>(song.players.size()) && laneMatches == laneCount);
     }
 }
 

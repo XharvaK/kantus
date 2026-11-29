@@ -508,6 +508,8 @@ target_sources(Kantus
         src/tests/ListeningPackSelfTests.cpp
         src/tests/PlayerBeatMapSelfTests.h
         src/tests/PlayerBeatMapSelfTests.cpp
+        src/tests/MidiExportSelfTests.h
+        src/tests/MidiExportSelfTests.cpp
         src/tests/SessionPlayerEditorSelfTests.h
         src/tests/SessionPlayerEditorSelfTests.cpp
         src/tests/StemSelfTests.h
