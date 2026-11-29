@@ -80,6 +80,9 @@ public:
     static std::size_t getBankCacheSizeForTest();
     static void clearBankCacheForTest();
     static std::uint64_t getBankDecodeCountForTest();
+    /** W1-FIX2 test hook: the loader thread waits this many milliseconds before it decodes, so a
+        test can destroy the plugin while a load is still in flight. Zero, the default, adds no wait. */
+    static void setLoadDelayForTest(int milliseconds);
 
     struct SfzLoadStatus {
         bool success = false;

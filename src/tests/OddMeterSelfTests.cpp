@@ -9,10 +9,13 @@
 #include "engine/GrooveLibrary.h"
 #include "engine/KeysGenerator.h"
 #include "engine/PlayerController.h"
+#include "dsp/StarterInstrumentPlugin.h"
 #include "engine/SessionPlayerPatch.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
+#include <memory>
 #include <vector>
 
 namespace kantus::tests {
@@ -180,6 +183,129 @@ juce::var paramsWithStyle (const juce::String& style)
     auto* object = new juce::DynamicObject();
     object->setProperty ("style", style);
     return juce::var (object);
+}
+
+/** W1-FIX2: a one-cycle sine SFZ bank in a fresh folder, so an async load really decodes on the loader
+    thread. Returns the SFZ file, or an empty file when the folder cannot be written. */
+juce::File writeAsyncLoadTestSfz (const juce::File& folder)
+{
+    folder.createDirectory();
+    const auto wav = folder.getChildFile ("asyncTone.wav");
+    wav.deleteFile();
+    std::unique_ptr<juce::OutputStream> stream (wav.createOutputStream().release());
+
+    if (stream == nullptr)
+        return {};
+
+    juce::WavAudioFormat wavFormat;
+    auto writer = wavFormat.createWriterFor (stream, juce::AudioFormatWriterOptions()
+                                                         .withSampleRate (44100.0)
+                                                         .withNumChannels (1)
+                                                         .withBitsPerSample (16));
+    if (writer == nullptr)
+        return {};
+
+    juce::AudioBuffer<float> tone (1, 4410);
+
+    for (int i = 0; i < tone.getNumSamples(); ++i)
+        tone.setSample (0, i, static_cast<float> (0.4 * std::sin (juce::MathConstants<double>::twoPi * 220.0 * i / 44100.0)));
+
+    if (! writer->writeFromAudioSampleBuffer (tone, 0, tone.getNumSamples()))
+        return {};
+
+    writer.reset();
+
+    const auto sfz = folder.getChildFile ("asyncTone.sfz");
+    sfz.replaceWithText ("<region> sample=asyncTone.wav pitch_keycenter=60 lokey=0 hikey=127 lovel=1 hivel=127\n");
+    return sfz;
+}
+
+/** W1-FIX2: a load still decoding when its plugin is destroyed must never reach the plugin, and no
+    completion callback may run after the destruction. The loader thread is slowed by the test hook,
+    so the destruction always lands mid load. The message loop is pumped after each destruction, which
+    is where a publish posted by the loader thread would run. */
+void testAsyncLoadDestroyedMidLoad (const CheckFn& check)
+{
+    const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                            .getChildFile ("kantus-w1fix2-async-" + juce::Uuid().toString());
+    const auto sfz = writeAsyncLoadTestSfz (folder);
+
+    if (sfz == juce::File()) {
+        check ("W1-FIX2 async load test bank could not be written", false);
+        return;
+    }
+
+    constexpr int kRounds = 30;
+    constexpr int kDelayMs = 40;
+    StarterInstrumentPlugin::setLoadDelayForTest (kDelayMs);
+
+    auto lateCallbacks = std::make_shared<std::atomic<int>> (0);
+    int loadsStarted = 0;
+    int pluginsGone = 0;
+
+    for (int round = 0; round < kRounds; ++round) {
+        auto destroyed = std::make_shared<std::atomic<bool>> (false);
+        std::unique_ptr<te::SafeSelectable<te::Plugin>> watch;
+
+        {
+            // The session owns the edit and its plugin cache, so closing it destroys the plugin.
+            AudioSession session (false);
+            auto plugin = session.getEdit().getPluginCache().createNewPlugin (StarterInstrumentPlugin::xmlTypeName, {});
+            auto* starter = dynamic_cast<StarterInstrumentPlugin*> (plugin.get());
+
+            if (starter == nullptr)
+                continue;
+
+            watch = std::make_unique<te::SafeSelectable<te::Plugin>> (*plugin);
+            const bool started = starter->loadSfzFileAsync (sfz, [destroyed, lateCallbacks] (bool) {
+                if (destroyed->load())
+                    lateCallbacks->fetch_add (1);
+            });
+            loadsStarted += started ? 1 : 0;
+        }
+
+        pluginsGone += (watch != nullptr && watch->get() == nullptr) ? 1 : 0;
+        destroyed->store (true);
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (kDelayMs + 60);
+    }
+
+    StarterInstrumentPlugin::setLoadDelayForTest (0);
+    folder.deleteRecursively();
+
+    check ("W1-FIX2 async loads destroyed mid load ran no callback after destruction (late "
+               + juce::String (lateCallbacks->load()) + ", plugins gone " + juce::String (pluginsGone) + " of "
+               + juce::String (kRounds) + ")",
+           lateCallbacks->load() == 0 && loadsStarted == kRounds && pluginsGone == kRounds);
+}
+
+/** W1-FIX2: a player jam whose instrument loads run asynchronously, with its session destroyed straight
+    after the jam returns, again and again. The test passes by surviving every round. */
+void testAsyncJamSessionsDestroyedMidLoad (const CheckFn& check)
+{
+    constexpr int kRounds = 30;
+    StarterInstrumentPlugin::setLoadDelayForTest (25);
+    int completed = 0;
+
+    for (int round = 0; round < kRounds; ++round) {
+        {
+            AudioSession jamSession (false);
+            CommandService service (jamSession);
+            auto request = new juce::DynamicObject();
+            request->setProperty ("genre", "turkishpop");
+            request->setProperty ("meter", "4/4");
+            request->setProperty ("bars", 2);
+            request->setProperty ("seed", 1000 + round);
+            service.execute ("player.jam", juce::var (request), "w1fix2-jam-" + juce::String (round));
+            ++completed;
+        }
+
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (10);
+    }
+
+    StarterInstrumentPlugin::setLoadDelayForTest (0);
+    check ("W1-FIX2 async jam sessions destroyed mid load all survive " + juce::String (kRounds) + " rounds (completed "
+               + juce::String (completed) + ")",
+           completed == kRounds);
 }
 
 } // namespace
@@ -676,6 +802,9 @@ void runOddMeterSelfTests (const CheckFn& check)
                (okResult.status == "applied" || okResult.status == "applied_verified")
                && drumCount > 0 && badResult.status != "applied" && badResult.status != "applied_verified");
     }
+
+    testAsyncLoadDestroyedMidLoad (check);
+    testAsyncJamSessionsDestroyedMidLoad (check);
 }
 
 } // namespace kantus::tests

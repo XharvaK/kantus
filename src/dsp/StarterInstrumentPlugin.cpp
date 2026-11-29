@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cmath>
 #include <map>
 
@@ -69,6 +70,9 @@ constexpr int kMaxSfzSampleFrames = 48000 * 24;
 
 /** Counts every real bank decode, so the cache tests can prove a reload was skipped. */
 std::atomic<std::uint64_t> bankDecodeCount { 0 };
+
+/** Test hook: how long the loader thread waits before a claimed decode (see setLoadDelayForTest). */
+std::atomic<int> loadDelayMsForTest { 0 };
 
 enum DrumType : int {
     kDrumKick = 0,
@@ -1791,6 +1795,11 @@ bool StarterInstrumentPlugin::startAsyncBankLoad(const juce::File& file, bool is
                 }
             }
 
+            // W1-FIX2 test hook: keep the decode in flight long enough for a test to destroy the plugin.
+            for (int waited = 0, delayMs = loadDelayMsForTest.load(std::memory_order_relaxed);
+                 waited < delayMs && !shouldCancel(); waited += 5)
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+
             std::shared_ptr<SfzBank> bank;
             juce::String error;
             const bool decoded = isSf2
@@ -1983,6 +1992,11 @@ void StarterInstrumentPlugin::clearBankCacheForTest()
 std::uint64_t StarterInstrumentPlugin::getBankDecodeCountForTest()
 {
     return bankDecodeCount.load(std::memory_order_relaxed);
+}
+
+void StarterInstrumentPlugin::setLoadDelayForTest(int milliseconds)
+{
+    loadDelayMsForTest.store(std::max(0, milliseconds), std::memory_order_relaxed);
 }
 
 bool StarterInstrumentPlugin::isSfzMissing() const
