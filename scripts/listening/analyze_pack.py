@@ -48,6 +48,9 @@ GM = {35: 'kick', 36: 'kick', 37: 'rim', 38: 'snare', 40: 'snare', 39: 'clap', 4
       75: 'clave', 76: 'block', 77: 'block'}
 
 
+EARLY_TOLERANCE = 0.0625  # quarter beats: a 64th note
+
+
 def read_midi_tracks(path):
     """Notes per MTrk as dicts with s, l (quarter beats), p, v, ch, plus the track names."""
     data = open(path, 'rb').read()
@@ -222,7 +225,9 @@ def analyze(slug_base):
         else:
             notes = []
         for n in notes:
-            n['bar'] = bar_of(n['s'])
+            # A note played up to a 64th early (humanize) still belongs to the bar it leads into,
+            # so an early downbeat counts as step 0 of its own bar, not the end of the bar before.
+            n['bar'] = bar_of(n['s'] + EARLY_TOLERANCE)
             n['pos'] = n['s'] - starts[n['bar']]
             n['t'] = beat_secs(n['s'])
         lanes.append({'type': lane['type'], 'label': lane['label'], 'spans': lane['spans'], 'notes': notes})
