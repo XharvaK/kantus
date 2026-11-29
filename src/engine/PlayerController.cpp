@@ -2799,8 +2799,9 @@ std::vector<PlayerEvent> PlayerController::generatedEventsFor(const te::MidiClip
 
     const auto type = playerType(clip);
     const auto recipe = nodeToVar(findPlayerNode(clip));
+    // Quarter start, as regenerate reads it (W1-X8 beat units).
     const double start = clipStartBeat(clip);
-    const double bpb = beatsPerBarAt(clip.edit, start);
+    const double bpb = beatsPerBarAtQuarter(clip.edit, start);
     const auto timing = regionTimingOf(recipe, bpb);
     const auto context = contextFor(clip);
     auto generated = generateEvents(type, recipe, context, timing.bars);
