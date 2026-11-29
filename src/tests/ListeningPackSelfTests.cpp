@@ -58,7 +58,9 @@ void runListeningPackSelfTests (const CheckFn& check)
     for (const auto& song : songs) {
         const juce::String songName = "song " + juce::String(song.number) + " " + song.title;
         juce::String error;
-        auto edit = ListeningPack::buildSong(engine, song, &error);
+        // The checks read notes only, so the lanes build without loading real instruments. That keeps
+        // the suite quick where installed SFZ kits are big, and the notes are the same either way.
+        auto edit = ListeningPack::buildSong(engine, song, &error, false);
 
         check("ListeningPack " + songName + " builds headless" + (edit != nullptr ? juce::String() : " (" + error + ")"),
               edit != nullptr);

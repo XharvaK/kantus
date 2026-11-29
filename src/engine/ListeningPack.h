@@ -86,9 +86,12 @@ public:
     /** The "fallback: <new id> played by <existing id>" labels a song uses, one per NEW style span. */
     static juce::StringArray fallbackLabels(const Song& song);
 
-    /** Builds one song as a fresh Edit on the engine, with no audio rendering. Null with error on failure. */
+    /** Builds one song as a fresh Edit on the engine, with no audio rendering. Null with error on failure.
+        loadInstruments true (the render path) loads each lane's sound through SessionPlayerPatch, so the
+        lanes play installed SFZ kits and pianos. False skips that step: the regions and notes are the same,
+        but no real instrument is loaded, which is all the note checks need and keeps them quick. */
     static std::unique_ptr<te::Edit> buildSong(te::Engine& engine, const Song& song,
-                                               juce::String* error = nullptr);
+                                               juce::String* error = nullptr, bool loadInstruments = true);
 
     /** For every lane's bars, whether a note sounds in the bar (a note that starts earlier and is still
         sounding counts). Bars the band lays out on purpose are counted apart, not as empty. A null edit

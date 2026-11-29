@@ -608,7 +608,8 @@ juce::StringArray ListeningPack::fallbackLabels(const Song& song)
     return labels;
 }
 
-std::unique_ptr<te::Edit> ListeningPack::buildSong(te::Engine& engine, const Song& song, juce::String* error)
+std::unique_ptr<te::Edit> ListeningPack::buildSong(te::Engine& engine, const Song& song, juce::String* error,
+                                                   bool loadInstruments)
 {
     auto fail = [error](const juce::String& message) -> std::unique_ptr<te::Edit> {
         if (error != nullptr)
@@ -725,7 +726,8 @@ std::unique_ptr<te::Edit> ListeningPack::buildSong(te::Engine& engine, const Son
         const auto& lane = song.players[laneIndex];
         auto* track = tracks.getUnchecked(static_cast<int>(laneIndex));
         track->setName(laneLabel(lane));
-        SessionPlayerPatch::apply(*track, lane.type, lane.spans.front().style, false);
+        if (loadInstruments)
+            SessionPlayerPatch::apply(*track, lane.type, lane.spans.front().style, false);
 
         int runIndex = 0;
         for (const auto& part : lane.spans) {
