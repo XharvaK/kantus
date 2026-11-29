@@ -4,6 +4,7 @@
 #include "engine/GrooveStats.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -709,12 +710,19 @@ struct Hit
     bool dead = false;
 };
 
-/** N3: the hits of a section's first anchor chunk, which its later anchor chunks replay bar for bar. */
-struct AnchorTemplate
+/** N3b: one template bar of a section, bar relative (bar 0, with grid and beat counted from the bar start). Its
+    hits are the live hits of the source bar, ghosts and velocities included. */
+struct BarTemplate
 {
-    int chunk = 0;
+    bool valid = false;
     int phrase = -1;
     std::vector<Hit> hits;
+};
+
+/** N3b: a section's two templates, one per figure parity (barInSection % 2). */
+struct SectionTemplate
+{
+    std::array<BarTemplate, 2> parity;
 };
 
 struct FillPool
@@ -763,7 +771,12 @@ public:
     int restOpenness = 0;                 // A-06: the take's resting closed hat openness
     std::vector<int> familyStyles;
     std::vector<PhraseBar> plan;          // N3: the phrase plan of the region, shared with the other players
-    std::map<int, AnchorTemplate> anchorTemplates;   // N3: each anchor section's first anchor chunk, by section index
+    // N3b: bar templates. Each section keeps one template per figure parity (barInSection % 2), taken from
+    // the section's first anchor bar of that parity. sourceOfBar marks those source bars (parity, or -1).
+    std::map<int, SectionTemplate> sectionTemplates;
+    std::map<int, std::array<int, 2>> sourceBars;    // section index -> first anchor bar of each parity, -1 if none
+    std::vector<int> sourceOfBar;
+    std::vector<int> variedBars;                     // N3b: the varied bars replayed from a template, in bar order
 
     // Outputs of the rendering.
     std::vector<int> usedPhrases;
@@ -796,31 +809,6 @@ public:
             return plan[static_cast<size_t> (bar)].figureKey;
 
         return u32 (context.regionStartBar + bar);
-    }
-
-    /** N3: a two bar chunk repeats the section's anchor phrase when each of its bars is an anchor at the
-        same figure parity as its place in the chunk, so bar 1 matches bar 5 and bar 2 matches bar 6. */
-    bool anchorChunk (int chunk) const noexcept
-    {
-        bool any = false;
-
-        for (int k = 0; k < spanBars; ++k)
-        {
-            const int bar = chunk * spanBars + k;
-
-            if (bar >= bars)
-                break;
-
-            if (! anchorBar (bar))
-                return false;
-
-            if ((((plan[static_cast<size_t> (bar)].barInSection % 2) + 2) % 2) != k % 2)
-                return false;
-
-            any = true;
-        }
-
-        return any;
     }
 
     bool fillOwnedByOther (int bar) const noexcept
@@ -956,206 +944,792 @@ public:
         return bestRun;
     }
 
-    /** Every 2 bar chunk (4 bars half time, 1 bar double time) takes the next phrase of the run. */
+    /** N3b: the parity of a region bar inside its section (0 or 1). */
+    int figureParityOf (int bar) const noexcept
+    {
+        return ((plan[static_cast<size_t> (bar)].barInSection % 2) + 2) % 2;
+    }
+
+    /** N3b: the template a bar of this parity plays: its own parity's template, else the other parity's. Null while
+        the section has no ready template, and the bar then plays the run as before. */
+    const BarTemplate* templateFor (int section, int parity) const noexcept
+    {
+        const auto found = sectionTemplates.find (section);
+
+        if (found == sectionTemplates.end())
+            return nullptr;
+
+        const auto& own = found->second.parity[static_cast<size_t> (parity)];
+
+        if (own.valid)
+            return &own;
+
+        const auto& other = found->second.parity[static_cast<size_t> (1 - parity)];
+        return other.valid ? &other : nullptr;
+    }
+
+    /** N3b: true when a bar plays its section's template: it is in a section, it is not a template source
+        (a source renders its own phrase first), and its parity's template is ready. */
+    bool replaysTemplate (int bar) const noexcept
+    {
+        if (bar < 0 || bar >= bars || static_cast<size_t> (bar) >= plan.size() || barLaysOut (bar))
+            return false;
+
+        if (sourceOfBar[static_cast<size_t> (bar)] >= 0)
+            return false;
+
+        const int section = plan[static_cast<size_t> (bar)].sectionIndex;
+        return section >= 0 && templateFor (section, figureParityOf (bar)) != nullptr;
+    }
+
+    /** N3b: the template source bars of each section: the first anchor bar of each figure parity. */
+    void prepareTemplates()
+    {
+        sectionTemplates.clear();
+        sourceBars.clear();
+        sourceOfBar.assign (static_cast<size_t> (bars), -1);
+
+        for (int bar = 0; bar < bars && static_cast<size_t> (bar) < plan.size(); ++bar)
+        {
+            const auto& entry = plan[static_cast<size_t> (bar)];
+
+            if (barLaysOut (bar) || entry.sectionIndex < 0 || entry.role != PhraseRole::anchor)
+                continue;
+
+            const int parity = figureParityOf (bar);
+            auto found = sourceBars.find (entry.sectionIndex);
+
+            if (found == sourceBars.end())
+                found = sourceBars.emplace (entry.sectionIndex, std::array<int, 2> { -1, -1 }).first;
+
+            if (found->second[static_cast<size_t> (parity)] < 0)
+            {
+                found->second[static_cast<size_t> (parity)] = bar;
+                sourceOfBar[static_cast<size_t> (bar)] = parity;
+            }
+        }
+    }
+
+    /** N3b: a source bar of parity 0, or the only source of its section, is checked for fill-likeness. */
+    bool fillChecked (int bar) const noexcept
+    {
+        const int parity = sourceOfBar[static_cast<size_t> (bar)];
+
+        if (parity == 0)
+            return true;
+
+        const auto found = sourceBars.find (plan[static_cast<size_t> (bar)].sectionIndex);
+        return found == sourceBars.end() || found->second[0] < 0;
+    }
+
+    /** N3b: the live hits of one bar of a render, bar relative (bar 0, grid and beat from the bar start). */
+    static std::vector<Hit> relativeHits (const std::vector<Hit>& source, std::size_t from, int bar)
+    {
+        std::vector<Hit> out;
+
+        for (std::size_t i = from; i < source.size(); ++i)
+        {
+            const Hit& hit = source[i];
+
+            if (hit.dead || hit.bar != bar)
+                continue;
+
+            Hit rel = hit;
+            rel.bar = 0;
+            rel.grid -= bar * kBarBeats;
+            rel.beat -= bar * kBarBeats;
+            out.push_back (rel);
+        }
+
+        return out;
+    }
+
+    /** N3b: the class of a cell: kick, snare family, hat and ride, tom, crash, or the piece itself. */
+    static int cellClassOf (GroovePiece piece) noexcept
+    {
+        if (piece == GroovePiece::kick)
+            return 0;
+
+        if (isSnarePiece (piece))
+            return 1;
+
+        if (isHatPiece (piece) || isRidePiece (piece))
+            return 2;
+
+        if (isTomPiece (piece))
+            return 3;
+
+        if (isCrashPiece (piece))
+            return 4;
+
+        return 5 + static_cast<int> (piece);
+    }
+
+    /** N3b: the (16th step, class) set of a bar's live hits, from bar relative hits. The step is rounded as the
+        analyser rounds a note's position. */
+    static std::set<std::pair<int, int>> cellsOfRelative (const std::vector<Hit>& barHits)
+    {
+        std::set<std::pair<int, int>> cells;
+
+        for (const auto& hit : barHits)
+            if (! hit.dead)
+                cells.insert ({ static_cast<int> (std::lround (hit.beat * 4.0)), cellClassOf (hit.piece) });
+
+        return cells;
+    }
+
+    /** N3b: the cells of a bar's live hits without its ghost snares (velocity below 50). Ghost Amount only adds or drops
+        ghosts, so a comparison that leaves them out does not change when Ghost Amount changes. */
+    static std::set<std::pair<int, int>> nonGhostCellsOfRelative (const std::vector<Hit>& barHits)
+    {
+        std::vector<Hit> kept;
+
+        for (const auto& hit : barHits)
+            if (! (isSnarePiece (hit.piece) && hit.velocity < 50))
+                kept.push_back (hit);
+
+        return cellsOfRelative (kept);
+    }
+
+    /** N3b: two cell sets are similar at a Jaccard of 0.75 or more (4 * common >= 3 * union, no rounding). */
+    static bool similarCells (const std::set<std::pair<int, int>>& a, const std::set<std::pair<int, int>>& b)
+    {
+        int common = 0;
+
+        for (const auto& cell : a)
+            common += b.count (cell) > 0 ? 1 : 0;
+
+        const int unionSize = static_cast<int> (a.size() + b.size()) - common;
+        return unionSize == 0 || 4 * common >= 3 * unionSize;
+    }
+
+    /** N3b: non-ghost snare hits (velocity 50 or more) and toms from the bar's midpoint (16th step 8) on. */
+    static int lateSnareAndTomCount (const std::vector<Hit>& barHits)
+    {
+        int count = 0;
+
+        for (const auto& hit : barHits)
+        {
+            if (hit.dead || static_cast<int> (std::lround (hit.beat * 4.0)) < 8)
+                continue;
+
+            if (isTomPiece (hit.piece) || (isSnarePiece (hit.piece) && hit.velocity >= 50))
+                ++count;
+        }
+
+        return count;
+    }
+
+    /** N3b: a fill-like bar has a tom, or more than 3 non-ghost snare hits (velocity 50 or more) from its midpoint. */
+    static bool fillLikeRelative (const std::vector<Hit>& barHits)
+    {
+        int loudLate = 0;
+
+        for (const auto& hit : barHits)
+        {
+            if (hit.dead)
+                continue;
+
+            if (isTomPiece (hit.piece))
+                return true;
+
+            if (isSnarePiece (hit.piece) && hit.velocity >= 50 && static_cast<int> (std::lround (hit.beat * 4.0)) >= 8)
+                ++loudLate;
+        }
+
+        return loudLate > 3;
+    }
+
+    /** N3b: the mean velocity of a bar's kicks, or a steady 96 when the bar has none. */
+    static int kickVelocityOf (const std::vector<Hit>& barHits)
+    {
+        int total = 0;
+        int count = 0;
+
+        for (const auto& hit : barHits)
+            if (! hit.dead && hit.piece == GroovePiece::kick)
+            {
+                total += hit.velocity;
+                ++count;
+            }
+
+        return count > 0 ? total / count : 96;
+    }
+
+    static std::size_t pickIndex (double draw, std::size_t count) noexcept
+    {
+        const auto index = static_cast<std::size_t> (draw * static_cast<double> (count));
+        return index < count ? index : count - 1;
+    }
+
+    /** N3b: a hit's 16th step in a bar's relative hits, and whether a live hit sits on a step. */
+    static bool stepTaken (const std::vector<Hit>& barHits, int step, std::size_t ignore = static_cast<std::size_t> (-1))
+    {
+        for (std::size_t i = 0; i < barHits.size(); ++i)
+            if (i != ignore && ! barHits[i].dead && static_cast<int> (std::lround (barHits[i].beat * 4.0)) == step)
+                return true;
+
+        return false;
+    }
+
+    /** N3b change: a kick on an empty 16th. */
+    static bool addKick (std::vector<Hit>& barHits, double draw, int velocity)
+    {
+        std::vector<int> freeSteps;
+
+        for (int step = 0; step < 16; ++step)
+            if (! stepTaken (barHits, step))
+                freeSteps.push_back (step);
+
+        if (freeSteps.empty())
+            return false;
+
+        const int step = freeSteps[pickIndex (draw, freeSteps.size())];
+        Hit hit;
+        hit.piece = GroovePiece::kick;
+        hit.bar = 0;
+        hit.tick = step * 120;
+        hit.grid = step / 4.0;
+        hit.beat = step / 4.0;
+        hit.velocity = juce::jlimit (1, 127, velocity);
+        barHits.push_back (hit);
+        return true;
+    }
+
+    /** N3b change: one kick that is not on beat 1 moves a 16th, earlier or later, onto an empty 16th. */
+    static bool moveKick (std::vector<Hit>& barHits, double draw, double directionDraw)
+    {
+        std::vector<std::size_t> candidates;
+
+        for (std::size_t i = 0; i < barHits.size(); ++i)
+            if (! barHits[i].dead && barHits[i].piece == GroovePiece::kick
+                && static_cast<int> (std::lround (barHits[i].beat * 4.0)) != 0)
+                candidates.push_back (i);
+
+        if (candidates.empty())
+            return false;
+
+        const auto index = candidates[pickIndex (draw, candidates.size())];
+        const int step = static_cast<int> (std::lround (barHits[index].beat * 4.0));
+        int direction = directionDraw < 0.5 ? 1 : -1;
+
+        for (int attempt = 0; attempt < 2; ++attempt, direction = -direction)
+        {
+            const int target = step + direction;
+
+            if (target < 0 || target > 15 || stepTaken (barHits, target, index))
+                continue;
+
+            barHits[index].beat += (target - step) / 4.0;
+            barHits[index].grid += (target - step) / 4.0;
+            barHits[index].tick = target * 120;
+            return true;
+        }
+
+        return false;
+    }
+
+    /** N3b change: one closed hat on an offbeat 8th opens. */
+    static bool openHat (std::vector<Hit>& barHits, double draw)
+    {
+        std::vector<std::size_t> candidates;
+
+        for (std::size_t i = 0; i < barHits.size(); ++i)
+            if (! barHits[i].dead && barHits[i].piece == GroovePiece::hatClosed
+                && static_cast<int> (std::lround (barHits[i].beat * 4.0)) % 4 == 2)
+                candidates.push_back (i);
+
+        if (candidates.empty())
+            return false;
+
+        auto& hit = barHits[candidates[pickIndex (draw, candidates.size())]];
+        hit.piece = GroovePiece::hatOpen;
+        hit.openness = 95;
+        return true;
+    }
+
+    /** N3b change: one ghost snare is added on an empty 16th, or one ghost snare is dropped. */
+    static bool ghostChange (std::vector<Hit>& barHits, double draw, bool add)
+    {
+        if (add)
+        {
+            std::vector<int> freeSteps;
+
+            for (int step = 0; step < 16; ++step)
+                if (! stepTaken (barHits, step))
+                    freeSteps.push_back (step);
+
+            if (freeSteps.empty())
+                return false;
+
+            const int step = freeSteps[pickIndex (draw, freeSteps.size())];
+            Hit hit;
+            hit.piece = GroovePiece::snare;
+            hit.bar = 0;
+            hit.tick = step * 120;
+            hit.grid = step / 4.0;
+            hit.beat = step / 4.0;
+            hit.velocity = 30;
+            barHits.push_back (hit);
+            return true;
+        }
+
+        std::vector<std::size_t> candidates;
+
+        for (std::size_t i = 0; i < barHits.size(); ++i)
+            if (! barHits[i].dead && isSnarePiece (barHits[i].piece) && barHits[i].velocity < 50)
+                candidates.push_back (i);
+
+        if (candidates.empty())
+            return false;
+
+        barHits.erase (barHits.begin() + static_cast<std::ptrdiff_t> (candidates[pickIndex (draw, candidates.size())]));
+        return true;
+    }
+
+    /** N3b: a varied bar replays its template, then changes 1 to 3 steps (1 at Variation 0, 3 at Variation 1). A
+        step is one of: a kick on an empty 16th, a kick off beat 1 moved a 16th, a closed offbeat 8th hat opened, or a
+        ghost snare added or dropped. Its draws are keyed by the absolute bar. A step is kept only while the bar keeps
+        a Jaccard of 0.75 with the template. A bar that ends identical to its template gets a kick on an empty 16th. */
+    void varyBar (std::vector<Hit>& barHits, std::uint32_t key, const std::set<std::pair<int, int>>& templateCells,
+                  int kickVelocity) const
+    {
+        const int steps = 1 + static_cast<int> (std::lround (2.0 * clamp01 (variation)));
+
+        for (int k = 0; k < steps; ++k)
+        {
+            const auto stepKey = u32 (k);
+            const double pick = players::unit (seed, key, stepKey, players::tag ("anchorVary.pick"));
+            const double where = players::unit (seed, key, stepKey, players::tag ("anchorVary.step"));
+            const double direction = players::unit (seed, key, stepKey, players::tag ("anchorVary.dir"));
+            const int kind = static_cast<int> (std::min (3.0, std::floor (pick * 4.0)));
+
+            std::vector<Hit> trial = barHits;
+            bool changed = false;
+
+            // Ghost Amount and Hat Openness keep their own rules: no ghost is added at Ghost Amount 0, and no hat
+            // opens below Hat Openness 0.25 (the same floor the hat colour rules use).
+            const bool addGhost = ghostAmount > 0.0 && direction < 0.5;
+
+            switch (kind)
+            {
+                case 0: changed = addKick (trial, where, kickVelocity); break;
+                case 1: changed = moveKick (trial, where, direction); break;
+                case 2: changed = request.hatOpenness >= 0.25 && openHat (trial, where); break;
+                default:
+                    changed = ghostChange (trial, where, addGhost);
+                    if (! changed)
+                        changed = ghostChange (trial, where, false);
+                    break;
+            }
+
+            if (changed && similarCells (cellsOfRelative (trial), templateCells))
+                barHits = trial;
+        }
+
+        if (cellsOfRelative (barHits) == templateCells)
+        {
+            std::vector<Hit> trial = barHits;
+
+            if (addKick (trial, players::unit (seed, key, u32 (steps), players::tag ("anchorVary.step")), kickVelocity)
+                && similarCells (cellsOfRelative (trial), templateCells))
+                barHits = trial;
+        }
+    }
+
+    /** N3b: appends a bar's template hits, moved to the bar. A varied bar is noted here and changes last, in
+        varyVariedBars, once its reference bar has its final cells. */
+    void appendTemplateBar (int bar)
+    {
+        const int section = plan[static_cast<size_t> (bar)].sectionIndex;
+        const auto* templ = templateFor (section, figureParityOf (bar));
+
+        if (templ == nullptr)
+            return;
+
+        if (plan[static_cast<size_t> (bar)].role == PhraseRole::varied)
+            variedBars.push_back (bar);
+
+        for (auto hit : templ->hits)
+        {
+            hit.bar = bar;
+            hit.grid += bar * kBarBeats;
+            hit.beat += bar * kBarBeats;
+            hits.push_back (hit);
+        }
+    }
+
+    /** N3b: the phrase after a phrase in the run (the first one when the phrase is not in the run). */
+    static int nextInRun (const std::vector<int>& run, int phrase) noexcept
+    {
+        for (std::size_t i = 0; i < run.size(); ++i)
+            if (run[i] == phrase)
+                return run[(i + 1) % run.size()];
+
+        return run.front();
+    }
+
+    /** N3b: the nearest earlier anchor bar of the same section and parity that sounds (has live hits), or -1. */
+    int referenceBarOf (int bar) const
+    {
+        const auto& entry = plan[static_cast<size_t> (bar)];
+
+        for (int r = bar - 1; r >= 0 && static_cast<size_t> (r) < plan.size(); --r)
+        {
+            const auto& earlier = plan[static_cast<size_t> (r)];
+
+            if (earlier.role != PhraseRole::anchor || earlier.sectionIndex != entry.sectionIndex
+                || figureParityOf (r) != figureParityOf (bar) || barLaysOut (r))
+                continue;
+
+            if (! cellsOfRelative (relativeHits (hits, 0, r)).empty())
+                return r;
+        }
+
+        return -1;
+    }
+
+    /** N3b: the varied bars change their steps last, after the crashes, the fills and the hand limit, so each one
+        is checked against the final cells of its reference bar (see referenceBarOf). A varied bar with no sounding
+        reference keeps its template copy. */
+    void varyVariedBars()
+    {
+        for (const int bar : variedBars)
+        {
+            if (barLaysOut (bar) || static_cast<size_t> (bar) >= plan.size())
+                continue;
+
+            const auto* templ = templateFor (plan[static_cast<size_t> (bar)].sectionIndex, figureParityOf (bar));
+            const int reference = referenceBarOf (bar);
+
+            if (templ == nullptr || reference < 0)
+                continue;
+
+            // The bar's own groove: its live hits that a template or a run phrase placed, bar relative.
+            std::vector<Hit> rel;
+
+            for (const auto& hit : hits)
+                if (! hit.dead && ! hit.fixed && ! hit.fill && hit.bar == bar)
+                {
+                    Hit own = hit;
+                    own.bar = 0;
+                    own.grid -= bar * kBarBeats;
+                    own.beat -= bar * kBarBeats;
+                    rel.push_back (own);
+                }
+
+            varyBar (rel, drawKey (bar), cellsOfRelative (relativeHits (hits, 0, reference)),
+                     kickVelocityOf (templ->hits));
+
+            hits.erase (std::remove_if (hits.begin(), hits.end(),
+                                        [bar] (const Hit& hit) { return ! hit.fixed && ! hit.fill && hit.bar == bar; }),
+                        hits.end());
+
+            for (auto hit : rel)
+            {
+                hit.bar = bar;
+                hit.grid += bar * kBarBeats;
+                hit.beat += bar * kBarBeats;
+                hits.push_back (hit);
+            }
+        }
+    }
+
+    /** Every 2 bar chunk (4 bars half time, 1 bar double time) takes the next phrase of the run. N3b: a bar of a
+        section whose template is ready replays it (see replaysTemplate), and the chunk's phrase renders the other
+        bars. The first anchor bar of each figure parity is a template source: its chunk's phrase is rendered first,
+        and a fill-like source takes the next phrase of the run, up to the run's length. */
     void renderGrooves (const std::vector<int>& run)
     {
         if (run.empty())
             return;
 
-        const auto& phrases = library.phrases();
+        prepareTemplates();
+
         const int chunks = (bars + spanBars - 1) / spanBars;
         int previousPhrase = -1;
         int priorPhrase = -1;
 
         for (int chunk = 0; chunk < chunks; ++chunk)
         {
-            // N3: an anchor chunk takes the section's first anchor phrase again, so every anchor bar of the
-            // section plays the same figure. Other chunks take the next phrase of the run.
-            const bool anchored = anchorChunk (chunk);
             const int firstBar = chunk * spanBars;
-            const int sectionKey = static_cast<size_t> (firstBar) < plan.size()
-                                       ? plan[static_cast<size_t> (firstBar)].sectionIndex
-                                       : -1;
+            const int lastBar = juce::jmin (bars, firstBar + spanBars);
 
-            if (anchored)
+            // The chunk's bars are classified before anything renders, so a source's template does not change which
+            // bars of this chunk replay.
+            std::vector<bool> replay (static_cast<size_t> (juce::jmax (0, lastBar - firstBar)), false);
+            bool renderNeeded = false;
+            bool checkSource = false;
+
+            for (int bar = firstBar; bar < lastBar; ++bar)
             {
-                const auto found = anchorTemplates.find (sectionKey);
+                if (barLaysOut (bar))
+                    continue;
 
-                if (found != anchorTemplates.end())
+                if (sourceOfBar[static_cast<size_t> (bar)] >= 0)
                 {
-                    // A later anchor chunk replays the section's first anchor chunk, shifted by whole bars, so
-                    // every anchor bar of the section sounds the same events, ghosts included.
-                    const auto& source = found->second;
-                    const int shiftBars = (chunk - source.chunk) * spanBars;
-                    priorPhrase = previousPhrase;
-                    previousPhrase = source.phrase;
-                    usedPhrases.push_back (source.phrase);
-
-                    for (Hit hit : source.hits)
-                    {
-                        hit.bar += shiftBars;
-
-                        if (hit.dead || hit.bar < 0 || hit.bar >= bars || barLaysOut (hit.bar))
-                            continue;
-
-                        hit.grid += shiftBars * kBarBeats;
-                        hit.beat += shiftBars * kBarBeats;
-                        hits.push_back (hit);
-                    }
-
+                    renderNeeded = true;
+                    checkSource = checkSource || fillChecked (bar);
                     continue;
                 }
+
+                replay[static_cast<size_t> (bar - firstBar)] = replaysTemplate (bar);
+                renderNeeded = renderNeeded || ! replay[static_cast<size_t> (bar - firstBar)];
             }
 
-            const int phraseIndex = chunkPhrase (chunk, run, previousPhrase, priorPhrase);
-            usedPhrases.push_back (phraseIndex);
-
-            const auto& phrase = phrases[static_cast<size_t> (phraseIndex)];
-            const GrooveEvent* events = library.phraseEvents (phrase);
-
-            if (events == nullptr)
-                continue;
-
-            const double chunkStart = static_cast<double> (chunk * spanBars) * kBarBeats;
-            const std::size_t firstHit = hits.size();
-
-            // 2H-A11: a sibling take swap changes the source tempo and swing for this chunk.
-            double chunkBpm = performanceBpm;
-            double chunkSwingRatio = sourceSwingRatio;
-            const auto chunkTempoEntry = chunkTempo.find (chunk);
-
-            if (chunkTempoEntry != chunkTempo.end())
+            if (! renderNeeded)
             {
-                chunkBpm = chunkTempoEntry->second.first;
-                chunkSwingRatio = chunkTempoEntry->second.second;
-            }
+                // Every bar of this chunk replays its template, so no phrase of the run is used here.
+                bool recorded = false;
 
-            const bool chunkSwung = chunkSwingRatio >= kSwungSwingRatio;
-
-            for (int e = 0; e < phrase.eventCount; ++e)
-            {
-                const GrooveEvent& event = events[e];
-                const auto point = gridFor (event.tick, chunkSwung, chunkBpm);
-                const double grid = chunkStart + static_cast<double> (point.tick) / kTicksPerBeat * timeScale;
-                const int bar = static_cast<int> (std::floor (grid / kBarBeats + 1.0e-9));
-
-                if (bar < 0 || bar >= bars || barLaysOut (bar))
-                    continue;
-
-                const double inBar = grid - bar * kBarBeats;
-                const double frac = inBar - std::floor (inBar);
-                const bool eOrA = std::abs (frac - 0.25) < 1.0e-3 || std::abs (frac - 0.75) < 1.0e-3;
-                const bool backbeat = std::abs (inBar - 1.0) < 0.05 || std::abs (inBar - 3.0) < 0.05;
-                const int absBar = context.regionStartBar + bar;
-                const auto b = static_cast<size_t> (bar);
-                const double ix = ixBar[b];
-
-                const double barKickCx = kickComplexity >= 0.0 ? clamp01 (kickComplexity) : cxBar[b];
-                const double barHatCx = hatComplexity >= 0.0 ? clamp01 (hatComplexity) : cxBar[b];
-                const bool simpKicks = simplifyBar[b] || (kickComplexity >= 0.0 && barKickCx < 0.35);
-
-                if (simpKicks && event.piece == GroovePiece::kick && eOrA
-                    && players::unit (seed, drawKey (bar), u32 (event.tick), players::tag ("simpKick")) < 0.6)
-                    continue;
-
-                if (kickComplexity >= 0.0 && barKickCx < 0.2 && event.piece == GroovePiece::kick && ! keepsSparseKick (inBar))
-                    continue;
-
-                // Sparse grooves and explicit low Hat Complexity thin 16th hats to 8ths.
-                if ((thinBar[b] || (hatComplexity >= 0.0 && barHatCx < 0.35))
-                    && isHatPiece (event.piece) && ! onEighthGrid (frac))
-                    continue;
-
-                if (thinBar[b] && event.piece == GroovePiece::kick && ! keepsSparseKick (inBar))
-                    continue;
-
-                // Open hat colour is an embellishment too; a sparse groove keeps closed 8ths only.
-                if (thinBar[b] && event.piece == GroovePiece::hatOpen)
-                    continue;
-
-                // A sparse ride keeps its quarter notes and drops the 8th offbeats.
-                if (thinBar[b] && isRidePiece (event.piece) && std::abs (frac - 0.5) < 1.0e-3)
-                    continue;
-
-                GroovePiece piece = event.piece;
-                int openness = normalisedOpenness (event.piece, event.openness, restOpenness);
-
-                if (request.hatOpenness < 0.25 && piece == GroovePiece::hatOpen)
+                for (int bar = firstBar; bar < lastBar; ++bar)
                 {
-                    piece = GroovePiece::hatClosed;
-                    openness = 0;
-                }
+                    if (! replay[static_cast<size_t> (bar - firstBar)])
+                        continue;
 
-                if (piece == GroovePiece::hatClosed && liftBar[b])
-                {
-                    const double liftChance = juce::jlimit (0.0, 1.0, 0.5 + 0.4 * (request.hatOpenness - 0.5));
-
-                    if (players::unit (seed, u32 (sectionOfBar[b]), players::tag ("liftHat")) < liftChance)
-                        openness = kSemiOpenness;
-                    else
-                        piece = GroovePiece::ride;
-                }
-
-                // A-06: Hat Openness shifts the per bar probability of semi and open hats.
-                if (piece == GroovePiece::hatClosed && ! thinBar[b] && request.hatOpenness >= 0.05)
-                {
-                    const double openBias = juce::jlimit (-0.5, 0.5, request.hatOpenness - 0.5);
-                    const double semiChance = juce::jlimit (0.0, 0.5, 0.10 + 0.4 * openBias);
-
-                    if (players::unit (seed, drawKey (bar), u32 (event.tick), players::tag ("hatSemi")) < semiChance)
-                        openness = kSemiOpenness;
-
-                    if (request.hatOpenness > 0.65 && std::abs (frac - 0.5) < 1.0e-3)
+                    if (! recorded)
                     {
-                        const double fullOpenChance = juce::jlimit (0.0, 0.4, (request.hatOpenness - 0.65) * 0.75);
-                        if (players::unit (seed, drawKey (bar), u32 (event.tick), players::tag ("hatFullOpen")) < fullOpenChance)
+                        const auto* templ = templateFor (plan[static_cast<size_t> (bar)].sectionIndex,
+                                                         figureParityOf (bar));
+                        if (templ != nullptr)
                         {
-                            piece = GroovePiece::hatOpen;
-                            openness = 95;
+                            usedPhrases.push_back (templ->phrase);
+                            recorded = true;
                         }
                     }
+
+                    appendTemplateBar (bar);
                 }
 
-                int velocity = performedVelocity (event.velocity, phrase.meanVelocity, ix);
+                continue;
+            }
 
-                if (piece == GroovePiece::snare && backbeat && liftBar[b] && velocity > 90)
-                    piece = GroovePiece::snareRim;
+            // The chunk's phrase, as before: the run's next phrase, varied by A2-03.
+            const int previousBefore = previousPhrase;
+            const int base = chunkPhrase (chunk, run, previousPhrase, priorPhrase);
 
-                if (piece == GroovePiece::snareRim && softBar[b])
-                    piece = GroovePiece::snare;
+            // Render the phrase; a fill-like source takes the next phrase of the run, at most one full run.
+            int phrase = base;
+            std::vector<Hit> chosen;
 
-                if (piece == GroovePiece::snare && backbeat && ballad && ix < 0.15)
-                    piece = GroovePiece::sideStick;
+            for (std::size_t attempt = 0;; ++attempt)
+            {
+                if (phrase != base)
+                    chunkTempo.erase (chunk);
 
-                // A2-01 (R20 DR3): the old hard 1.6 saturation is gone. The ghost count of
-                // each two bar chunk is set by GrooveStats::ghostTarget in shapeGhosts().
+                const std::size_t mark = hits.size();
+                renderPhrase (chunk, phrase);
+                chosen.assign (hits.begin() + static_cast<std::ptrdiff_t> (mark), hits.end());
+                hits.resize (mark);
 
-                // Sparse grooves drop ghosts off the backbeat; backbeat ghosts stay.
-                if (thinBar[b] && piece == GroovePiece::snare && velocity < 50 && ! backbeat)
+                bool fillLike = false;
+
+                if (checkSource)
+                    for (int bar = firstBar; bar < lastBar; ++bar)
+                        if (sourceOfBar[static_cast<size_t> (bar)] >= 0 && fillChecked (bar))
+                            fillLike = fillLike || fillLikeRelative (relativeHits (chosen, 0, bar));
+
+                if (! fillLike || attempt + 1 >= run.size())
+                    break;
+
+                phrase = nextInRun (run, phrase);
+            }
+
+            previousPhrase = phrase;
+            priorPhrase = previousBefore;
+            usedPhrases.push_back (phrase);
+
+            const std::size_t firstHit = hits.size();
+            hits.insert (hits.end(), chosen.begin(), chosen.end());
+
+            // A source states its section's template from this render: parity 0 first, then parity 1, which is used
+            // only when it is similar to parity 0 and no busier after the midpoint (at most one more hit).
+            for (int pass = 0; pass < 2; ++pass)
+                for (int bar = firstBar; bar < lastBar; ++bar)
+                {
+                    if (sourceOfBar[static_cast<size_t> (bar)] != pass)
+                        continue;
+
+                    const int section = plan[static_cast<size_t> (bar)].sectionIndex;
+                    auto& state = sectionTemplates[section];
+                    BarTemplate candidate;
+                    candidate.phrase = phrase;
+                    candidate.hits = relativeHits (hits, firstHit, bar);
+                    candidate.valid = ! candidate.hits.empty();
+
+                    if (pass == 1 && state.parity[0].valid && candidate.valid)
+                        candidate.valid = similarCells (nonGhostCellsOfRelative (candidate.hits),
+                                                        nonGhostCellsOfRelative (state.parity[0].hits))
+                                          && lateSnareAndTomCount (candidate.hits)
+                                                 <= lateSnareAndTomCount (state.parity[0].hits) + 1;
+
+                    state.parity[static_cast<size_t> (pass)] = candidate;
+                }
+
+            // Replay the bars that take a template, and a source whose parity has no template of its own (it then plays
+            // the other parity's template).
+            for (int bar = firstBar; bar < lastBar; ++bar)
+            {
+                if (barLaysOut (bar))
                     continue;
 
-                Hit hit;
-                hit.piece = piece;
-                hit.bar = bar;
-                hit.tick = event.tick;
-                hit.grid = grid;
-                hit.beat = placeBeat (grid, point.offsetMs, chunkSwingRatio, isSnarePiece (piece));
-                hit.velocity = velocity;
-                hit.openness = openness;
-                hits.push_back (hit);
-            }
+                const int parity = sourceOfBar[static_cast<size_t> (bar)];
+                const int section = plan[static_cast<size_t> (bar)].sectionIndex;
+                const bool replaces = replay[static_cast<size_t> (bar - firstBar)]
+                                      || (parity >= 0 && ! sectionTemplates[section].parity[static_cast<size_t> (parity)].valid
+                                          && templateFor (section, parity) != nullptr);
 
-            shapeGhosts (chunk, firstHit);
+                if (! replaces)
+                    continue;
 
-            if (anchored)
-            {
-                AnchorTemplate source;
-                source.chunk = chunk;
-                source.phrase = phraseIndex;
-                source.hits.assign (hits.begin() + static_cast<std::ptrdiff_t> (firstHit), hits.end());
-                anchorTemplates[sectionKey] = source;
+                hits.erase (std::remove_if (hits.begin() + static_cast<std::ptrdiff_t> (firstHit), hits.end(),
+                                            [bar] (const Hit& hit) { return hit.bar == bar; }),
+                            hits.end());
+                appendTemplateBar (bar);
             }
         }
+    }
+
+    /** N3b: one phrase rendered over a chunk, appended to the hits, with the chunk's ghosts shaped. */
+    void renderPhrase (int chunk, int phraseIndex)
+    {
+        const auto& phrases = library.phrases();
+        const auto& phrase = phrases[static_cast<size_t> (phraseIndex)];
+        const GrooveEvent* events = library.phraseEvents (phrase);
+
+        if (events == nullptr)
+            return;
+
+        const double chunkStart = static_cast<double> (chunk * spanBars) * kBarBeats;
+        const std::size_t firstHit = hits.size();
+
+        // 2H-A11: a sibling take swap changes the source tempo and swing for this chunk.
+        double chunkBpm = performanceBpm;
+        double chunkSwingRatio = sourceSwingRatio;
+        const auto chunkTempoEntry = chunkTempo.find (chunk);
+
+        if (chunkTempoEntry != chunkTempo.end())
+        {
+            chunkBpm = chunkTempoEntry->second.first;
+            chunkSwingRatio = chunkTempoEntry->second.second;
+        }
+
+        const bool chunkSwung = chunkSwingRatio >= kSwungSwingRatio;
+
+        for (int e = 0; e < phrase.eventCount; ++e)
+        {
+            const GrooveEvent& event = events[e];
+            const auto point = gridFor (event.tick, chunkSwung, chunkBpm);
+            const double grid = chunkStart + static_cast<double> (point.tick) / kTicksPerBeat * timeScale;
+            const int bar = static_cast<int> (std::floor (grid / kBarBeats + 1.0e-9));
+
+            if (bar < 0 || bar >= bars || barLaysOut (bar))
+                continue;
+
+            const double inBar = grid - bar * kBarBeats;
+            const double frac = inBar - std::floor (inBar);
+            const bool eOrA = std::abs (frac - 0.25) < 1.0e-3 || std::abs (frac - 0.75) < 1.0e-3;
+            const bool backbeat = std::abs (inBar - 1.0) < 0.05 || std::abs (inBar - 3.0) < 0.05;
+            const int absBar = context.regionStartBar + bar;
+            const auto b = static_cast<size_t> (bar);
+            const double ix = ixBar[b];
+
+            const double barKickCx = kickComplexity >= 0.0 ? clamp01 (kickComplexity) : cxBar[b];
+            const double barHatCx = hatComplexity >= 0.0 ? clamp01 (hatComplexity) : cxBar[b];
+            const bool simpKicks = simplifyBar[b] || (kickComplexity >= 0.0 && barKickCx < 0.35);
+
+            if (simpKicks && event.piece == GroovePiece::kick && eOrA
+                && players::unit (seed, drawKey (bar), u32 (event.tick), players::tag ("simpKick")) < 0.6)
+                continue;
+
+            if (kickComplexity >= 0.0 && barKickCx < 0.2 && event.piece == GroovePiece::kick && ! keepsSparseKick (inBar))
+                continue;
+
+            // Sparse grooves and explicit low Hat Complexity thin 16th hats to 8ths.
+            if ((thinBar[b] || (hatComplexity >= 0.0 && barHatCx < 0.35))
+                && isHatPiece (event.piece) && ! onEighthGrid (frac))
+                continue;
+
+            if (thinBar[b] && event.piece == GroovePiece::kick && ! keepsSparseKick (inBar))
+                continue;
+
+            // Open hat colour is an embellishment too; a sparse groove keeps closed 8ths only.
+            if (thinBar[b] && event.piece == GroovePiece::hatOpen)
+                continue;
+
+            // A sparse ride keeps its quarter notes and drops the 8th offbeats.
+            if (thinBar[b] && isRidePiece (event.piece) && std::abs (frac - 0.5) < 1.0e-3)
+                continue;
+
+            GroovePiece piece = event.piece;
+            int openness = normalisedOpenness (event.piece, event.openness, restOpenness);
+
+            if (request.hatOpenness < 0.25 && piece == GroovePiece::hatOpen)
+            {
+                piece = GroovePiece::hatClosed;
+                openness = 0;
+            }
+
+            if (piece == GroovePiece::hatClosed && liftBar[b])
+            {
+                const double liftChance = juce::jlimit (0.0, 1.0, 0.5 + 0.4 * (request.hatOpenness - 0.5));
+
+                if (players::unit (seed, u32 (sectionOfBar[b]), players::tag ("liftHat")) < liftChance)
+                    openness = kSemiOpenness;
+                else
+                    piece = GroovePiece::ride;
+            }
+
+            // A-06: Hat Openness shifts the per bar probability of semi and open hats.
+            if (piece == GroovePiece::hatClosed && ! thinBar[b] && request.hatOpenness >= 0.05)
+            {
+                const double openBias = juce::jlimit (-0.5, 0.5, request.hatOpenness - 0.5);
+                const double semiChance = juce::jlimit (0.0, 0.5, 0.10 + 0.4 * openBias);
+
+                if (players::unit (seed, drawKey (bar), u32 (event.tick), players::tag ("hatSemi")) < semiChance)
+                    openness = kSemiOpenness;
+
+                if (request.hatOpenness > 0.65 && std::abs (frac - 0.5) < 1.0e-3)
+                {
+                    const double fullOpenChance = juce::jlimit (0.0, 0.4, (request.hatOpenness - 0.65) * 0.75);
+                    if (players::unit (seed, drawKey (bar), u32 (event.tick), players::tag ("hatFullOpen")) < fullOpenChance)
+                    {
+                        piece = GroovePiece::hatOpen;
+                        openness = 95;
+                    }
+                }
+            }
+
+            int velocity = performedVelocity (event.velocity, phrase.meanVelocity, ix);
+
+            if (piece == GroovePiece::snare && backbeat && liftBar[b] && velocity > 90)
+                piece = GroovePiece::snareRim;
+
+            if (piece == GroovePiece::snareRim && softBar[b])
+                piece = GroovePiece::snare;
+
+            if (piece == GroovePiece::snare && backbeat && ballad && ix < 0.15)
+                piece = GroovePiece::sideStick;
+
+            // A2-01 (R20 DR3): the old hard 1.6 saturation is gone. The ghost count of
+            // each two bar chunk is set by GrooveStats::ghostTarget in shapeGhosts().
+
+            // Sparse grooves drop ghosts off the backbeat; backbeat ghosts stay.
+            if (thinBar[b] && piece == GroovePiece::snare && velocity < 50 && ! backbeat)
+                continue;
+
+            Hit hit;
+            hit.piece = piece;
+            hit.bar = bar;
+            hit.tick = event.tick;
+            hit.grid = grid;
+            hit.beat = placeBeat (grid, point.offsetMs, chunkSwingRatio, isSnarePiece (piece));
+            hit.velocity = velocity;
+            hit.openness = openness;
+            hits.push_back (hit);
+        }
+
+        shapeGhosts (chunk, firstHit);
     }
 
     /**
@@ -2685,6 +3259,7 @@ std::vector<DrumNote> DrumGrooveEngine::generate (const DrummerRequest& request,
     renderer.limitCrashes();
     renderer.cutAtRegionEnd();
     renderer.limitHands();
+    renderer.varyVariedBars();
 
     auto notes = renderer.finish();
 

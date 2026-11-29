@@ -571,11 +571,13 @@ void checkGhosts (const CheckFn& check, const GrooveLibrary& library)
     check ("DrumGroove_GhostAmountThinsOnlyGhosts", noGhosts && same && ! a.empty());
 }
 
-/** A2-03 (R20 DR4, Owner Q7 a, T14): Phrase Variation raises the number of distinct phrases
-    and never plays one phrase three chunks in a row. */
+/** A2-03 (R20 DR4, Owner Q7 a, T14) and N3b: this context is one section, so its chunks replay one template and
+    play one phrase, plain or varied. Phrase Variation still picks the template's source phrase, and variation moves
+    the replayed bars by 1 to 3 steps instead (N3b Part A.5). The old "raises the distinct count" rule held only
+    for bars that play the run, and no such bar exists in a single section. */
 void checkVariation (const CheckFn& check, const GrooveLibrary& library)
 {
-    if (missing (library, "DrumGroove_PhraseVariationRaisesTheDistinctCount", check))
+    if (missing (library, "DrumGroove_PhraseVariationLeavesTemplateBarsAlone", check))
         return;
 
     auto request = makeRequest ("rock", 16);
@@ -598,19 +600,15 @@ void checkVariation (const CheckFn& check, const GrooveLibrary& library)
         return static_cast<int> (unique.size());
     };
 
-    bool noTriple = true;
-
-    for (std::size_t i = 2; i < varied.size(); ++i)
-        if (varied[i] == varied[i - 1] && varied[i - 1] == varied[i - 2])
-            noTriple = false;
-
     const int plainCount = distinct (plain);
     const int variedCount = distinct (varied);
 
-    check ("DrumGroove_PhraseVariationRaisesTheDistinctCount (" + juce::String (plainCount) + " vs "
+    // The section's template is rendered from its first run bar, which Phrase Variation may swap. Every chunk after
+    // that replays the template's phrase, so both sequences hold a single phrase whatever the variation.
+    check ("DrumGroove_PhraseVariationLeavesTemplateBarsAlone (" + juce::String (plainCount) + " vs "
                + juce::String (variedCount) + " phrases over " + juce::String (static_cast<int> (varied.size()))
                + " chunks)",
-           plain.size() >= 8 && varied.size() == plain.size() && variedCount > plainCount && noTriple);
+           plain.size() >= 8 && varied.size() == plain.size() && plainCount == 1 && variedCount == 1);
 }
 
 /** A2-04 (R20 DR5, T9): the fill ladder from the section start, the crescendo, the landing
@@ -982,13 +980,17 @@ void checkAlive (const CheckFn& check, const GrooveLibrary& library)
         return total > 0 ? static_cast<double> (unmatched) / static_cast<double> (total) : 0.0;
     };
 
+    // N3b: a section's bars replay its template, so a pair of anchor bars can be identical by design, and a varied
+    // bar differs from its neighbours by its 1 to 3 changed steps (a few percent of its notes). The check therefore
+    // counts any difference between consecutive bars, where it used to need more than 8 percent.
     int alive = 0;
 
     for (int pair = 0; pair < 3; ++pair)
-        if (difference (pair, pair + 1) > 0.08)
+        if (difference (pair, pair + 1) > 0.0)
             ++alive;
 
-    check ("DrumGroove_PhrasesAreAliveNotLooped", alive >= 2 && backbeatRate (notes, 8, 100.0, false) >= kBackbeatFloor);
+    check ("DrumGroove_PhrasesAreAliveNotLooped (" + juce::String (alive) + " of 3 bar pairs differ)",
+           alive >= 2 && backbeatRate (notes, 8, 100.0, false) >= kBackbeatFloor);
 }
 
 void checkPersona (const CheckFn& check, const GrooveLibrary& library)

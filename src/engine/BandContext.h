@@ -220,18 +220,22 @@ struct PocketFrame
 /** The grouping vocabulary shared by the builder, the players and the tests.
 
     Group starts are quarter note beats relative to the bar, so the same values work for
-    every player. A signature with two named groups has two variants; the builder picks one
-    per bar deterministically from the absolute bar parity, so a region starting on an even
-    bar states the first named grouping and the next bar its rotation.
+    every player. The first variant of a signature is its default grouping (spec 45 Part C),
+    which the builder stores for every bar. A second variant is the named alternate, kept for a
+    later grouping override; no bar picks it by its position.
 */
 namespace meters {
 
-/** Number of named groupings for a signature: 2 for 9/8, 7/8 and 5/4, 1 for the regular
-    meters, 0 for a signature with no model. */
+/** Number of named groupings for a signature: 2 for 5/8, 7/8, 9/8, 11/8, 5/4 and 7/4, 1 for 13/8 and the
+    regular meters (4/4, 3/4, 6/8, 12/8), 0 for a signature with no model. */
 int groupingVariantCount (int numerator, int denominator) noexcept;
 
-/** The named groupings as bar relative group starts in quarter note beats. */
+/** The named groupings as bar relative group starts in quarter note beats. The first is the default. */
 std::vector<std::vector<double>> groupingVariants (int numerator, int denominator);
+
+/** True when the default grouping has groups of unequal length (5/8, 7/8, 9/8, 11/8, 13/8, 5/4, 7/4).
+    The regular meters, whose groups are all equal, are false, and so is a signature with no model. */
+bool isAsymmetric (int numerator, int denominator);
 
 /** The canonical name, for example "2+2+2+3" or "3+2+2+2"; empty when there is no model. */
 juce::String groupingName (int numerator, int denominator, int variant);
@@ -381,11 +385,12 @@ struct BandContext
         return unit < 0.999 ? 8 : 4;
     }
 
-    /** True for a signature with more than one named grouping: 9/8, 7/8 and 5/4.
-        Regular meters (4/4, 3/4, 6/8, 12/8) keep their existing player behaviour. */
+    /** True for a meter whose default grouping is asymmetric (see meters::isAsymmetric): 5/8, 7/8,
+        9/8, 11/8, 13/8, 5/4 and 7/4. Regular meters (4/4, 3/4, 6/8, 12/8) keep their existing player
+        behaviour. */
     bool isOddMeter() const noexcept
     {
-        return meters::groupingVariantCount (pocket.beatsPerBar, meterDenominator()) > 1;
+        return meters::isAsymmetric (pocket.beatsPerBar, meterDenominator());
     }
 
     /** The meter's own pulse in quarter note beats: the denominator unit. The last pulse

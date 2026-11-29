@@ -254,33 +254,40 @@ namespace meters {
 
 int groupingVariantCount (int numerator, int denominator) noexcept
 {
-    if (denominator == 8)
-    {
-        if (numerator == 9 || numerator == 7)
-            return 2;
-    }
-
-    if (denominator == 4 && numerator == 5)
-        return 2;
-
-    return 1;
+    return static_cast<int> (groupingVariants (numerator, denominator).size());
 }
 
 std::vector<std::vector<double>> groupingVariants (int numerator, int denominator)
 {
-    // Group starts in quarter note beats. The two named variants of an asymmetric meter
-    // rotate the same group lengths, so a region can state either one deterministically.
-    if (denominator == 8 && numerator == 9)
-        return { { 0.0, 1.0, 2.0, 3.0 },        // 2+2+2+3
-                 { 0.0, 1.5, 2.5, 3.5 } };      // 3+2+2+2
+    // Group starts in quarter note beats. The default grouping is the first entry, the
+    // alternate (where the spec names one) is the second. A bar uses the default unless a
+    // caller asks for the alternate by name (spec 45 Part C); the bar parity never picks it.
+    if (denominator == 8 && numerator == 5)
+        return { { 0.0, 1.5 },                  // 3+2 eighths
+                 { 0.0, 1.0 } };                // 2+3
 
     if (denominator == 8 && numerator == 7)
         return { { 0.0, 1.0, 2.0 },             // 2+2+3
                  { 0.0, 1.5, 2.5 } };           // 3+2+2
 
+    if (denominator == 8 && numerator == 9)
+        return { { 0.0, 1.0, 2.0, 3.0 },        // 2+2+2+3
+                 { 0.0, 1.5, 2.5, 3.5 } };      // 3+2+2+2
+
+    if (denominator == 8 && numerator == 11)
+        return { { 0.0, 1.0, 2.0, 3.5, 4.5 },   // 2+2+3+2+2
+                 { 0.0, 1.5, 2.5, 3.5, 4.5 } }; // 3+2+2+2+2
+
+    if (denominator == 8 && numerator == 13)
+        return { { 0.0, 1.5, 3.0, 4.5, 5.5 } }; // 3+3+3+2+2, no alternate
+
     if (denominator == 4 && numerator == 5)
         return { { 0.0, 3.0 },                  // 3+2
                  { 0.0, 2.0 } };                // 2+3
+
+    if (denominator == 4 && numerator == 7)
+        return { { 0.0, 4.0 },                  // 4+3
+                 { 0.0, 3.0 } };                // 3+4
 
     if (denominator == 4 && numerator == 4)
         return { { 0.0, 1.0, 2.0, 3.0 } };      // four quarter pulses, 2+2+2+2 eighths
@@ -297,16 +304,60 @@ std::vector<std::vector<double>> groupingVariants (int numerator, int denominato
     return {};
 }
 
+bool isAsymmetric (int numerator, int denominator)
+{
+    // The default grouping's group lengths, the last group running to the end of the bar. A
+    // grouping whose lengths are all equal (4/4, 3/4, 6/8, 12/8) is a regular meter.
+    const auto variants = groupingVariants (numerator, denominator);
+
+    if (variants.empty())
+        return false;
+
+    const double barLength = static_cast<double> (numerator) * 4.0 / static_cast<double> (denominator);
+    std::vector<double> starts;
+
+    for (double start : variants.front())
+        if (start < barLength - 1.0e-9)
+            starts.push_back (start);
+
+    if (starts.size() < 2)
+        return false;
+
+    const double first = starts[1] - starts[0];
+
+    for (std::size_t i = 0; i < starts.size(); ++i)
+    {
+        const double end = i + 1 < starts.size() ? starts[i + 1] : barLength;
+
+        if (std::abs ((end - starts[i]) - first) > 1.0e-9)
+            return true;
+    }
+
+    return false;
+}
+
 juce::String groupingName (int numerator, int denominator, int variant)
 {
-    if (denominator == 8 && numerator == 9)
-        return variant == 1 ? "3+2+2+2" : "2+2+2+3";
+    if (denominator == 8 && numerator == 5)
+        return variant == 1 ? "2+3" : "3+2";
 
     if (denominator == 8 && numerator == 7)
         return variant == 1 ? "3+2+2" : "2+2+3";
 
+    if (denominator == 8 && numerator == 9)
+        return variant == 1 ? "3+2+2+2" : "2+2+2+3";
+
+    if (denominator == 8 && numerator == 11)
+        return variant == 1 ? "3+2+2+2+2" : "2+2+3+2+2";
+
+    if (denominator == 8 && numerator == 13)
+        return "3+3+3+2+2";
+
     if (denominator == 4 && numerator == 5)
         return variant == 1 ? "2+3" : "3+2";
+
+    if (denominator == 4 && numerator == 7)
+        return variant == 1 ? "3+4" : "4+3";
 
     if (denominator == 4 && numerator == 4)
         return "2+2+2+2";
@@ -349,8 +400,8 @@ std::vector<double> BandContext::groupStartsRelative (int bar) const
     if (pocket.groupStarts.empty())
     {
         // A hand built context (a test, an old receipt, a region built before the builder
-        // filled the grouping) still has a meter, so the named variant answers by the same
-        // absolute bar parity rule the builder uses.
+        // filled the grouping) still has a meter, so it answers with the meter's default
+        // grouping, the same one the builder stores for every bar.
         if (! isOddMeter())
             return {};
 
@@ -359,8 +410,7 @@ std::vector<double> BandContext::groupStartsRelative (int bar) const
         if (variants.empty())
             return {};
 
-        const int absBar = regionStartBar + bar;
-        return variants[static_cast<std::size_t> (std::abs (absBar)) % variants.size()];
+        return variants.front();
     }
 
     const auto index = static_cast<std::size_t> (bar) % pocket.groupStarts.size();

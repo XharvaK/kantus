@@ -1552,8 +1552,8 @@ void appendSkeleton (std::vector<RawHit>& hits,
 // ---------------------------------------------------------------------------
 
 /** The group starts of one bar. A context built by BandContextBuilder carries them; a
-    hand built context without them falls back to the named variant of its signature, picked
-    by the absolute bar parity, so the odd path is still deterministic. */
+    hand built context without them falls back to the default grouping of its signature (spec 45
+    Part C), the same one the builder stores for every bar, so the odd path is deterministic. */
 std::vector<double> groupStartsFor (const BandContext& context, int bar)
 {
     auto starts = context.groupStartsRelative (bar);
@@ -1567,8 +1567,7 @@ std::vector<double> groupStartsFor (const BandContext& context, int bar)
     if (variants.empty())
         return { 0.0 };
 
-    const int absBar = context.regionStartBar + bar;
-    return variants[static_cast<std::size_t> (std::abs (absBar)) % variants.size()];
+    return variants.front();
 }
 
 /** The group that carries the backbeat: the last group start of the bar. 9/8 2+2+2+3 puts

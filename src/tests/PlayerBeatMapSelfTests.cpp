@@ -438,7 +438,10 @@ void testFourFourGoldens (const CheckFn& check)
         // N2 (spec 38 section 5.2): this region is the only region in its edit, so it holds the song end and
         // its final bar takes the ending (a beat 1 kick and crash, a fill into it). The golden moved from
         // bbf473dd69f1f79f for that reason only.
-        const bool drummerMatches = hash == "b67c76d457d96dac";
+        // N3b: anchor bars now replay their section's bar template and varied bars change 1 to 3 steps (spec 48
+        // 0.2 and 0.3), so this note list moved from b67c76d457d96dac to 948b038115a88cd3 on purpose. The
+        // byte identical pin above no longer holds for the 4/4 corpus drums.
+        const bool drummerMatches = hash == "948b038115a88cd3";
         check ("W1-X8 4/4 Drummer note list keeps its golden (actual " + hash + ")"
                    + (drummerMatches || clip == nullptr ? juce::String() : " notes " + noteListDump (*clip)),
                drummerMatches);
@@ -487,7 +490,8 @@ void testFourFourGoldens (const CheckFn& check)
         // the unsorted hash differed (Windows bbf473dd69f1f79f, Linux 5ba9786ab45ecc1f). No
         // behaviour change: only the text being hashed changed.
         // N2: the same song-end ending as the W1-X8 drummer golden above, so the same new value.
-        const bool calibratedMatches = hash == "b67c76d457d96dac";
+        // N3b: the same bar template move as the W1-X8 golden above, so the same new value.
+        const bool calibratedMatches = hash == "948b038115a88cd3";
         check ("W1-PC1 4/4 Drummer note list keeps its golden with a calibrated gm kit (actual " + hash + ")"
                    + (calibratedMatches || clip == nullptr ? juce::String() : " notes " + noteListDump (*clip)),
                calibratedMatches);

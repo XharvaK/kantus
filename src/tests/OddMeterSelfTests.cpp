@@ -391,7 +391,8 @@ void runOddMeterSelfTests (const CheckFn& check)
                velocityAt (notes, 36, 0.0) > velocityAt (notes, 36, 1.0));
     }
 
-    // K-01: the second 9/8 grouping, 3+2+2+2, is the odd bar of the region.
+    // N3b: spec 45 Part C gives 9/8 the default 2+2+2+3 in every bar. The alternate 3+2+2+2 is only a user
+    // override, so the odd bar of the region must not switch to it by bar parity.
     {
         const auto context = oddContext (9, 8, 2);
         auto request = oddRequest (2, 5);
@@ -399,14 +400,15 @@ void runOddMeterSelfTests (const CheckFn& check)
 
         const double bar1 = 4.5;
         const bool groupKicks = hasNoteAt (notes, 36, bar1 + 0.0)
-                                && hasNoteAt (notes, 36, bar1 + 1.5)
-                                && hasNoteAt (notes, 36, bar1 + 2.5);
-        const bool backbeat = hasNoteAt (notes, 38, bar1 + 3.5);
+                                && hasNoteAt (notes, 36, bar1 + 1.0)
+                                && hasNoteAt (notes, 36, bar1 + 2.0);
+        const bool backbeat = hasNoteAt (notes, 38, bar1 + 3.0)
+                              && ! hasNoteAt (notes, 38, bar1 + 3.5);
 
-        check ("OddMeter_9_8SecondVariantFollows3Plus2Plus2Plus2", groupKicks && backbeat);
+        check ("OddMeter_9_8EveryBarKeepsDefault2Plus2Plus2Plus3", groupKicks && backbeat);
     }
 
-    // K-01: 7/8 (legacy rounded to 4) must still follow 2+2+3 and 3+2+2, never 4/4.
+    // K-01 and N3b: 7/8 (legacy rounded to 4) must follow 2+2+3 in every bar, never 4/4 and never 3+2+2 by parity.
     {
         const auto context = oddContext (7, 8, 2);
         auto request = oddRequest (2, 4);
@@ -420,13 +422,14 @@ void runOddMeterSelfTests (const CheckFn& check)
 
         const double bar1 = 3.5;
         const bool secondVariant = hasNoteAt (notes, 36, bar1 + 0.0)
-                                   && hasNoteAt (notes, 36, bar1 + 1.5)
-                                   && hasNoteAt (notes, 38, bar1 + 2.5);
+                                   && hasNoteAt (notes, 36, bar1 + 1.0)
+                                   && hasNoteAt (notes, 38, bar1 + 2.0)
+                                   && ! hasNoteAt (notes, 38, bar1 + 2.5);
 
         check ("OddMeter_7_8FollowsGroupStartsNotFourFour", firstVariant && secondVariant);
     }
 
-    // K-01: 5/4 3+2 and 2+3.
+    // N3b: 5/4 keeps its default 3+2 in every bar (spec 45 Part C); 2+3 is only a user override.
     {
         const auto context = oddContext (5, 4, 2);
         auto request = oddRequest (2, 5);
@@ -439,9 +442,10 @@ void runOddMeterSelfTests (const CheckFn& check)
 
         const double bar1 = 5.0;
         const bool secondVariant = hasNoteAt (notes, 36, bar1 + 0.0)
-                                   && hasNoteAt (notes, 38, bar1 + 2.0);
+                                   && hasNoteAt (notes, 38, bar1 + 3.0)
+                                   && ! hasNoteAt (notes, 38, bar1 + 2.0);
 
-        check ("OddMeter_5_4Follows3Plus2And2Plus3", firstVariant && secondVariant);
+        check ("OddMeter_5_4KeepsDefault3Plus2InEveryBar", firstVariant && secondVariant);
     }
 
     // K-01: a fill ends exactly on the bar line and its crash lands on the next
