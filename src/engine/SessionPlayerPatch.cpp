@@ -594,7 +594,12 @@ juce::StringArray SessionPlayerPatch::drummerKitMissingPieces (const juce::Strin
     if (spec == nullptr)
         return {};
 
-    // The style's own notes, with every layer on, checked against the kit's map after the
+    return drummerMissingPiecesOnMap (style, spec->drumMap);
+}
+
+juce::StringArray SessionPlayerPatch::drummerMissingPiecesOnMap (const juce::String& style, const juce::String& drumMapId)
+{
+    // The style's own notes, with every layer on, checked against the map after the
     // documented DrumMap fallbacks. A piece that still cannot play is reported here, so the
     // writer's droppedForKit count has a name.
     DrummerRequest request;
@@ -609,7 +614,7 @@ juce::StringArray SessionPlayerPatch::drummerKitMissingPieces (const juce::Strin
 
     const auto notes = DrummerGenerator::generate (request);
     const auto gm = DrumMap::generalMidi();
-    const auto kit = DrumMap::byId (spec->drumMap);
+    const auto kit = DrumMap::byId (drumMapId);
     juce::StringArray missing;
 
     for (const auto& note : notes)

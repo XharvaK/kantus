@@ -113,6 +113,11 @@ public:
     */
     static juce::StringArray drummerKitMissingPieces (const juce::String& style);
 
+    /** W0-6: the pieces a Drummer style writes that the given DrumMap cannot play, with every layer
+        on, after the documented fallbacks. Empty when the map plays the whole style. A style change
+        that keeps the kit uses this to decide whether the kept map still fits the new style. */
+    static juce::StringArray drummerMissingPiecesOnMap (const juce::String& style, const juce::String& drumMapId);
+
     /** Checks a params object before anything changes: keys, style, drumMap, chordSource and engine.
         Returns an empty string when the params are fine. */
     static juce::String validateParams (const juce::String& type, const juce::var& params);

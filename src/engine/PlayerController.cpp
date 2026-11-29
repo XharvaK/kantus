@@ -338,7 +338,9 @@ juce::var commonDefaults(const juce::String& type, const juce::String& style, do
     setKey(v, "followTrackId", type == "drummer" ? juce::String() : juce::String("auto"));
     setKey(v, "followChords", true);
     setKey(v, "chordSource", "global");
-    setKey(v, "changePatch", true);
+    // W0-6: a control key, never stored. Only an explicit changePatch true in a style change call
+    // loads the style's patch; the default leaves the loaded chain and the drum map alone.
+    setKey(v, "changePatch", false);
     setKey(v, "presetId", juce::String());
     setKey(v, "lengthBeats", 0.0);              // 0 lets bars * beatsPerBar decide the region length
 
@@ -3156,12 +3158,25 @@ bool PlayerController::setParams(te::MidiClip& clip, const juce::var& params, ju
     setKey(next, "bars", regionTimingOf(next, beatsPerBarAtQuarter(clip.edit, start)).bars);
 
     const bool styleChanged = getKey(next, "style").toString() != getKey(current, "style").toString();
-    const bool changePatch = static_cast<bool>(getKey(next, "changePatch", true));
+
+    // W0-6: a patch loads on insert, or on a style change only when the caller passes changePatch
+    // in this same call. A stored or defaulted value never reloads the chain, so a user's tweak to
+    // the loaded instrument or its managed FX survives. A Drummer style change that keeps the kit
+    // also keeps its drum map, unless the new style plays a piece that map cannot: then the patch
+    // swap runs as it always did.
+    const bool explicitChangePatch = hasKey(params, "changePatch");
+    bool loadPatch = styleChanged && explicitChangePatch && static_cast<bool>(getKey(params, "changePatch"));
+
+    if (styleChanged && ! explicitChangePatch && type == "drummer" && ! hasKey(params, "drumMap")) {
+        const auto keptMap = getKey(next, "drumMap", "gm").toString();
+        const auto missing = SessionPlayerPatch::drummerMissingPiecesOnMap(getKey(next, "style").toString(), keptMap);
+        loadPatch = ! missing.isEmpty();
+    }
 
     if (beginTransaction)
         undo::beginTransaction(clip.edit, label.isNotEmpty() ? label : "Adjust " + displayName(type));
 
-    if (styleChanged && changePatch) {
+    if (loadPatch) {
         if (auto* track = dynamic_cast<te::AudioTrack*>(clip.getTrack())) {
             if (track->pluginList.findFirstPluginOfType<StarterInstrumentPlugin>() != nullptr) {
                 const auto patch = SessionPlayerPatch::apply(*track, type, getKey(next, "style").toString(), true);

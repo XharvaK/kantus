@@ -209,7 +209,10 @@ public:
 
     /** Merges keys into the recipe and regenerates the region and the regions that follow it.
         A style change resets the style dependent keys to the new style's defaults unless the
-        params carry keepSettingsOnStyleChange true. Unknown keys fail before anything changes. */
+        params carry keepSettingsOnStyleChange true. A style change keeps the loaded instrument
+        chain (and a Drummer's drum map) unless the same params carry changePatch true; a Drummer
+        whose new style needs a piece the kept map cannot play still gets the new kit. Unknown keys
+        fail before anything changes. */
     static bool setParams(te::MidiClip& clip, const juce::var& params, juce::String* error = nullptr,
                           const juce::String& label = {}, bool beginTransaction = true);
 
