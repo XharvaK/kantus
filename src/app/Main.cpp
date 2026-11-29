@@ -76,6 +76,7 @@
 #include "tests/UiSelfTests.h"
 #include "tests/UxSelfTests.h"
 #include "tests/W0SelfTests.h"
+#include "tests/PluginDetachSelfTests.h"
 #include "tests/CraftCheckSelfTests.h"
 #include "tests/UxAuditArrangeSelfTests.h"
 #include "tests/UxAuditMainSelfTests.h"
@@ -1157,6 +1158,9 @@ int runHeadlessSelfTest(const juce::StringArray& args)
 
     // 6b. W0 hotfix wave suite
     if (shouldRun("w0")) kantus::tests::runW0SelfTests(session, tempDir.getChildFile("W0"), check);
+
+    // 6c. W1-FIX3 plugin create and destroy cycles (parameter detach before CachedValue teardown)
+    if (shouldRun("plugin-detach")) kantus::tests::runPluginDetachSelfTests(session, check);
 
     // 6c. Native SoundFont 2 loader
     if (shouldRun("sound-font")) kantus::tests::runSoundFontSelfTests(session, tempDir.getChildFile("SoundFont"), check);

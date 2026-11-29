@@ -448,6 +448,8 @@ target_sources(Kantus
         src/tests/CycleTakeSelfTests.cpp
         src/tests/W0SelfTests.h
         src/tests/W0SelfTests.cpp
+        src/tests/PluginDetachSelfTests.h
+        src/tests/PluginDetachSelfTests.cpp
         src/tests/SoundFontSelfTests.h
         src/tests/SoundFontSelfTests.cpp
         src/tests/InstrumentSoundSelfTests.h
