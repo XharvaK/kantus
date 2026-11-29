@@ -260,6 +260,21 @@ void runPlayerMetricsReportChecks (const CheckFn& check)
     }
 
     {
+        // The card rounds 0.85 and 1.15 of the declared 170 BPM half up: 144.5 is 145 and 195.5 is 196.
+        PlayerMetricsOptions tempoOptions;
+        tempoOptions.styleFilter = "drumandbass";
+        tempoOptions.typeFilter = "drummer";
+        tempoOptions.bandsFile = defaultPlayerBandsFile();
+        const auto tempoReport = runPlayerMetricsReport (engineHolder.get(), tempoOptions);
+        const auto tempos = vget (runEntry (vget (tempoReport.json, "runs"), "drummer", "drumandbass"), "tempos");
+        const bool ok = tempos.isArray() && tempos.size() == 3 && static_cast<int> (tempos[0]) == 145
+                        && static_cast<int> (tempos[1]) == 170 && static_cast<int> (tempos[2]) == 196;
+        check (ok ? "PlayerMetrics report tempos: drum and bass runs at 145, 170 and 196 BPM (0.85x, x, 1.15x of 170)"
+                  : "PlayerMetrics report tempos: drum and bass runs at 145, 170 and 196 BPM (0.85x, x, 1.15x of 170) failed",
+               ok);
+    }
+
+    {
         const auto summary = vget (report.json, "summary");
         const auto runs = vget (report.json, "runs");
         int metricRows = 0;
