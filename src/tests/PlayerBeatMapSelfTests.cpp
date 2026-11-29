@@ -2,6 +2,7 @@
 
 #include "engine/AudioSession.h"
 #include "engine/BandContextBuilder.h"
+#include "engine/CommandService.h"
 #include "engine/PlayerBeatMap.h"
 #include "engine/PlayerController.h"
 #include "engine/ProjectController.h"
@@ -396,6 +397,66 @@ void testFourFourGoldens (const CheckFn& check)
 
 } // namespace
 
+/** Caller-facing timeline positions (startBeat in receipts, region JSON and band.inspect) are edit
+    beats, the unit the commands take, the ruler and the clip and marker commands use. Musical
+    lengths (lengthBeats, beatsPerBar) are quarter beats. An agent's round trip must agree. */
+void testCallerPositionsStayInEditBeats (const CheckFn& check)
+{
+    AudioSession session (false);
+    resetProject (session);
+    session.setBpm (72.0);
+    session.setTimeSignature (6, 8);
+    auto& edit = session.getEdit();
+
+    PlayerController::InsertOptions options;
+    options.type = "drummer";
+    options.startBeat = 12.0; // bar 3 of 6/8: two bars of six engine beats
+    options.bars = 2;
+    options.params = seededParams (4242);
+    options.label = "W1-X8 edit beat readouts";
+
+    juce::String error;
+    auto* clip = PlayerController::insertRegion (*addTrack (session, "W1-X8 Readouts"), options, &error);
+    check ("W1-X8 6/8 readout region is created (" + error + ")", clip != nullptr);
+
+    if (clip == nullptr)
+        return;
+
+    check ("W1-X8 6/8 region placed at edit beat 12 starts at engine beat 12",
+           near (clipStartEngine (edit, *clip), 12.0));
+
+    const auto inspected = PlayerController::toJson (*clip);
+    const double inspectStart = static_cast<double> (inspected.getProperty ("startBeat", -1.0));
+    check ("W1-X8 6/8 region JSON startBeat is the edit beat 12 the caller passed, not quarter 6, got "
+               + juce::String (inspectStart, 3),
+           near (inspectStart, 12.0));
+    const double inspectLength = static_cast<double> (inspected.getProperty ("lengthBeats", -1.0));
+    check ("W1-X8 6/8 region JSON lengthBeats is 6 quarter beats for 2 bars, got " + juce::String (inspectLength, 3),
+           near (inspectLength, 6.0));
+
+    const auto band = PlayerController::inspectBand (edit, 12.0, 2);
+    const double bandStart = static_cast<double> (band.getProperty ("startBeat", -1.0));
+    check ("W1-X8 6/8 band.inspect startBeat echoes the edit beat 12 it was given, got "
+               + juce::String (bandStart, 3),
+           near (bandStart, 12.0));
+    check ("W1-X8 6/8 band.inspect beatsPerBar is 3 quarter beats",
+           near (static_cast<double> (band.getProperty ("beatsPerBar", -1.0)), 3.0));
+
+    CommandService service (session);
+    const auto trackId = addTrack (session, "W1-X8 Receipt")->itemID.toString();
+    auto* args = new juce::DynamicObject();
+    args->setProperty ("type", "drummer");
+    args->setProperty ("trackId", trackId);
+    args->setProperty ("bar", 3);
+    args->setProperty ("bars", 2);
+    args->setProperty ("params", seededParams (4243));
+    const auto result = service.execute ("player.insert", juce::var (args));
+    const double receiptStart = static_cast<double> (result.readback.getProperty ("startBeat", -1.0));
+    check ("W1-X8 6/8 player.insert at bar 3 reports startBeat as edit beat 12, got "
+               + juce::String (receiptStart, 3),
+           near (receiptStart, 12.0));
+}
+
 void runPlayerBeatMapSelfTests (const CheckFn& check)
 {
     testHelperIdentityIn44 (check);
@@ -407,6 +468,7 @@ void runPlayerBeatMapSelfTests (const CheckFn& check)
     testKeysStraddlesMeterChange (check);
     testFollowedSixEightKick (check);
     testFourFourGoldens (check);
+    testCallerPositionsStayInEditBeats (check);
 }
 
 } // namespace kantus::tests
