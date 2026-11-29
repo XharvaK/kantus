@@ -744,6 +744,20 @@ StarterInstrumentPlugin::StarterInstrumentPlugin(te::PluginCreationInfo info)
 
 StarterInstrumentPlugin::~StarterInstrumentPlugin()
 {
+    // W1-FIX2: each automatable parameter keeps a pointer to the CachedValue it is attached to, and
+    // its own destructor detaches through that pointer. The CachedValue members are declared after the
+    // parameters, so they are destroyed first; detach here, while they are still alive.
+    const std::array<te::AutomatableParameter::Ptr*, 20> attachedParams {
+        &cutoffParam, &resonanceParam, &filterTypeParam, &filterEnvParam, &brightnessParam,
+        &driveParam, &widthParam, &lfoRateParam, &lfoDepthParam, &lfoTargetParam,
+        &envAttackParam, &envDecayParam, &envSustainParam, &envReleaseParam, &layerBModeParam,
+        &layerBMixParam, &layerBOctaveParam, &spaceMixParam, &morphXParam, &morphYParam
+    };
+
+    for (auto* param : attachedParams)
+        if (*param != nullptr)
+            (*param)->detachFromCurrentValue();
+
     activeSfzBank.store(nullptr, std::memory_order_seq_cst);
     sfzActive.store(false, std::memory_order_seq_cst);
     sfzAliveToken->store(false, std::memory_order_release);
