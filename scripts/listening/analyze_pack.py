@@ -537,7 +537,10 @@ def headline(r):
     valid = [x for x in rms if x is not None]
     med = statistics.median(valid) if valid else 0
     rows = [
-        ('Pitched parts repeat on chord return', statistics.mean(st['chordReturnRepeat'] or 0 for st in pitched) if pitched else None, 0.5, 'min', 'pct'),
+        # Only parts with chord-return pairs count. Walking bass and jazz comping repeat nothing by spec 48, so a song
+        # whose parts have no pairs shows no value and an empty gate.
+        ('Pitched parts repeat on chord return', statistics.mean(v for v in (st['chordReturnRepeat'] for st in pitched) if v is not None)
+         if any(st['chordReturnRepeat'] is not None for st in pitched) else None, 0.5, 'min', 'pct'),
         ('Drums repeat their groove', drums[0]['grooveRepeat'] if drums else None, 0.6, 'min', 'pct'),
         ('Chorus louder than verse (dB)', lift, 2.0, 'min', 'db'),
         ('Bar 1 level against the song median (dB)', (rms[0] - med) if rms and rms[0] is not None else None, -6.0, 'min', 'db'),
@@ -554,7 +557,7 @@ def headline(r):
 def fmt_value(row, value=None):
     v = row['value'] if value is None else value
     if v is None:
-        return 'n/a'
+        return '-'
     return {'pct': '%d%%' % round(100 * v), 'db': '%+.1f' % v, 'int': '%d' % v}[row['fmt']]
 
 
@@ -568,7 +571,7 @@ def write_report(results, path, old=None):
         before = {h['name']: h for h in headline(old_by[p['number']])} if p['number'] in old_by else {}
         for h in r['headline']:
             target = ('at least ' if h['kind'] == 'min' else 'at most ') + fmt_value(h, h['target'])
-            res = 'n/a' if h['ok'] is None else ('pass' if h['ok'] else 'FAIL')
+            res = '-' if h['ok'] is None else ('pass' if h['ok'] else 'FAIL')
             row = '| %s | %s | %s | %s |' % (h['name'], fmt_value(h), target, res)
             if old:
                 row += ' %s |' % (fmt_value(before[h['name']]) if h['name'] in before else '-')
