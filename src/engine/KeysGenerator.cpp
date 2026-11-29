@@ -623,6 +623,34 @@ bool isJazzOrSoul (const juce::String& styleId)
         || styleId == "neoSoulExtended";
 }
 
+/** N5: the pad styles keep every note inside their register (see foldIntoPadRegister). */
+bool isPadStyle (const juce::String& styleId)
+{
+    return styleId == "synthPad" || styleId == "simplePad" || styleId == "modulatedPad";
+}
+
+/** N5: moves a pitch by octaves into [low, high]. The pitch class never changes. */
+int foldPitchIntoRange (int pitch, int low, int high) noexcept
+{
+    while (pitch > high)
+        pitch -= 12;
+
+    while (pitch < low)
+        pitch += 12;
+
+    return pitch;
+}
+
+/** N5: folds every pitch of a pad voicing into the register, then sorts and drops repeats. */
+void foldIntoPadRegister (std::vector<int>& notes, int low, int high)
+{
+    for (auto& note : notes)
+        note = foldPitchIntoRange (note, low, high);
+
+    std::sort (notes.begin(), notes.end());
+    notes.erase (std::unique (notes.begin(), notes.end()), notes.end());
+}
+
 //==============================================================================
 /** UNVERIFIED low interval limits (R20 K2).
 
@@ -1558,6 +1586,20 @@ struct Engine
     std::map<int, std::vector<double>> anticipations;  // chord index -> hits before its change voice it
     std::vector<PlayerEvent> events;
 
+    // N5: the phrase plan (one entry per region bar) and the figure memory. The first anchor bar of each
+    // figure key stores its comping cells, and later anchors of that figure replay them. A chord keeps the
+    // voicing of its first anchor or varied bar in its section.
+    struct FigureCells
+    {
+        std::string rh;
+        std::string lh;
+    };
+
+    std::vector<PhraseBar> phrase;
+    std::map<std::pair<int, int>, std::uint32_t> sectionFigures;             // (section, bar parity) -> anchor figure
+    std::map<std::uint32_t, FigureCells> figureMemory;                       // figure key -> stored cells
+    std::map<std::pair<int, juce::String>, std::vector<int>> sectionVoicings; // (section, chord) -> voicing
+
     Engine (const KeysRequest& r, const BandContext& c)
         : request (r),
           context (c),
@@ -1572,6 +1614,53 @@ struct Engine
           pedalSeed (players::stream (r.seed, players::tag ("pedal"))),
           variantAPick (players::unit (players::stream (r.seed, players::tag ("pattern")), players::tag ("variantA")) < 0.5 ? 0 : 1)
     {
+        phrase = context.phrasePlan();
+
+        for (const auto& entry : phrase)
+            if (entry.role == PhraseRole::anchor && entry.sectionIndex >= 0)
+                sectionFigures.emplace (std::make_pair (entry.sectionIndex, ((entry.barInSection % 2) + 2) % 2),
+                                        entry.figureKey);
+    }
+
+    /** N5: true when the chord sounding at a beat is a power chord ("5"), which voices its root and fifth only. */
+    bool powerChordAt (double beat) const
+    {
+        if (context.chords.empty())
+            return false;
+
+        return context.chords[static_cast<std::size_t> (chordIndexAt (beat))].intervals == std::vector<int> { 0, 7 };
+    }
+
+    /** N5: the figure key a bar replays. Anchor bars use their own figure, varied bars the section's anchor
+        figure of the same bar parity. Returns false for a bar with no section figure (fills and loose bars). */
+    bool figureKeyFor (int bar, std::uint32_t& key) const
+    {
+        if (bar < 0 || static_cast<std::size_t> (bar) >= phrase.size())
+            return false;
+
+        const auto& entry = phrase[static_cast<std::size_t> (bar)];
+
+        if (entry.sectionIndex < 0)
+            return false;
+
+        if (entry.role == PhraseRole::anchor)
+        {
+            key = entry.figureKey;
+            return true;
+        }
+
+        if (entry.role == PhraseRole::varied)
+        {
+            const auto found = sectionFigures.find (std::make_pair (entry.sectionIndex, ((entry.barInSection % 2) + 2) % 2));
+
+            if (found != sectionFigures.end())
+            {
+                key = found->second;
+                return true;
+            }
+        }
+
+        return false;
     }
 
     Controls controlsForBar (int bar) const
@@ -1806,6 +1895,25 @@ void Engine::computeVoicings()
         auto candidates = buildCandidates (chord, policy, request.style, request.extensions, rootless,
                                            context.bandHasBass, voices, target, rightAddsRoot);
 
+        // N5: a power chord ("5") voices its root and its fifth only, octaves allowed, never a third.
+        if (chord.intervals == std::vector<int> { 0, 7 })
+        {
+            VoicingCandidate power;
+            power.notes = placeShape ({ 0, 7 }, chord.rootPc, target);
+            std::sort (power.notes.begin(), power.notes.end());
+            power.shape = shapeSignatureOf (power.notes);
+            power.lil = countLowIntervalViolations (power.notes);
+            power.avoid = 0;
+
+            double sum = 0.0;
+
+            for (int note : power.notes)
+                sum += note;
+
+            power.centre = power.notes.empty() ? 0.0 : sum / static_cast<double> (power.notes.size());
+            candidates = { power };
+        }
+
         if (candidates.empty())
         {
             auto notes = chooseVoicing (chooseIntervals (chord, policy, request.style, request.extensions,
@@ -1975,6 +2083,22 @@ void Engine::computeVoicings()
         auto notes = chosen[i];
         enforceVoicingRules (notes, policies[i]);
 
+        // N5: a pad voices inside its register, and the voicing rules run again on the folded notes. A pair the
+        // register cannot fix (the upper note has no octave left in it) drops the upper note.
+        if (isPadStyle (request.style))
+        {
+            foldIntoPadRegister (notes, request.leftPosition - 7, request.rightPosition + 7);
+            enforceVoicingRules (notes, policies[i]);
+
+            for (std::size_t k = 1; k < notes.size();)
+            {
+                if (notes[k - 1] < lowestAllowedLowerNote (notes[k] - notes[k - 1]))
+                    notes.erase (notes.begin() + static_cast<std::ptrdiff_t> (k));
+                else
+                    ++k;
+            }
+        }
+
         // C2-05 R20 K11: a muted left hand with no bass keeps the root under the voicing even
         // after the repair pass.
         if (request.rightHand && ! request.leftHand && ! context.bandHasBass && ! notes.empty())
@@ -2001,6 +2125,26 @@ void Engine::computeVoicings()
                         && std::adjacent_find (withRoot.begin(), withRoot.end()) == withRoot.end())
                         notes = std::move (withRoot);
                 }
+            }
+        }
+
+        // N5: a chord in an anchor or varied bar keeps the voicing it had first in its section, so the same chord
+        // comes back with the same notes. The first one stores its voicing.
+        const int chordBar = context.barOf (context.chords[i].startBeat);
+
+        if (chordBar >= 0 && static_cast<std::size_t> (chordBar) < phrase.size())
+        {
+            const auto& entry = phrase[static_cast<std::size_t> (chordBar)];
+
+            if (entry.sectionIndex >= 0 && (entry.role == PhraseRole::anchor || entry.role == PhraseRole::varied))
+            {
+                const auto key = std::make_pair (entry.sectionIndex, context.chords[i].symbol);
+                const auto stored = sectionVoicings.find (key);
+
+                if (stored != sectionVoicings.end())
+                    notes = stored->second;
+                else
+                    sectionVoicings[key] = notes;
             }
         }
 
@@ -2046,6 +2190,36 @@ void Engine::emitNotes (std::vector<Hit> hits, double beat, double length, const
                         std::uint32_t absBar, double ix, int extraVel, bool left, bool tieSustain,
                         int voicedChordIndex)
 {
+    // N5: a pad's right hand keeps inside its register. The voicing already does, so a shifted hit that
+    // leaves the register (the octave below, or an approach shifted up) is dropped rather than folded, since a
+    // folded note would land next to a voice it does not belong with.
+    if (! left && isPadStyle (request.style))
+    {
+        hits.erase (std::remove_if (hits.begin(), hits.end(), [this] (const Hit& h)
+        {
+            return h.pitch < request.leftPosition - 7 || h.pitch > request.rightPosition + 7;
+        }), hits.end());
+
+        if (hits.empty())
+            return;
+    }
+
+    // N5: a power chord bar sounds its own root and fifth, whichever cell, push or approach made the hit.
+    if (powerChordAt (beat))
+    {
+        const auto& chord = context.chords[static_cast<std::size_t> (chordIndexAt (beat))];
+        const int rootPc = pcOf (chord.rootPc);
+        const int fifthPc = pcOf (chord.rootPc + 7);
+        hits.erase (std::remove_if (hits.begin(), hits.end(), [rootPc, fifthPc] (const Hit& h)
+        {
+            const int pc = pcOf (h.pitch);
+            return pc != rootPc && pc != fifthPc;
+        }), hits.end());
+
+        if (hits.empty())
+            return;
+    }
+
     std::sort (hits.begin(), hits.end(), [] (const Hit& a, const Hit& b) { return a.pitch < b.pitch; });
 
     const int n = static_cast<int> (hits.size());
@@ -2176,8 +2350,10 @@ void Engine::rightHit (char ch, double beat, double writtenLen, int step, std::u
     const bool digit = ch >= '1' && ch <= '5';
     const bool pushable = ch == 'C' || stab || digit || ch == 'T' || ch == 'O';
     const double writtenEnd = beat + (stab ? writtenLen : writtenLen * style.lengthScale);
-    const bool pushed = pushable && changeSoon && writtenEnd > nextChange + 1.0e-6;
-    const bool approach = ch == 'A' && changeSoon;
+    // N5: a power chord sounds only its own root and fifth, so it neither pushes nor approaches the next chord.
+    const bool powerNow = context.chords[static_cast<std::size_t> (idx)].intervals == std::vector<int> { 0, 7 };
+    const bool pushed = pushable && changeSoon && writtenEnd > nextChange + 1.0e-6 && ! powerNow;
+    const bool approach = ch == 'A' && changeSoon && ! powerNow;
 
     const auto& source = (pushed || approach) ? voicingAt (nextIdx) : voicingAt (idx);
     const int n = static_cast<int> (source.size());
@@ -2537,6 +2713,7 @@ void Engine::leftHit (char ch, double beat, double writtenLen, int step, std::ui
     const int anchor = placeLeft (nearestPitchOfClass (chord.anchorPc(), request.leftPosition), low);
     const int third = chord.third();
     const int seventh = chord.seventh();
+    const bool powerChord = chord.intervals == std::vector<int> { 0, 7 };
     std::vector<int> pitches;
 
     if (rootlessShell)
@@ -2584,7 +2761,8 @@ void Engine::leftHit (char ch, double beat, double writtenLen, int step, std::ui
                         pitches = { anchor, upper };
                     break;
                 case 'F': pitches = { anchor, anchor + 7 }; break;
-                case 'S': pitches = { anchor, anchor + (seventh >= 0 ? seventh : (third == 3 ? 15 : 16)) }; break;
+                // N5: a power chord has no third, so its shell is the fifth.
+                case 'S': pitches = { anchor, anchor + (seventh >= 0 ? seventh : (powerChord ? 7 : (third == 3 ? 15 : 16))) }; break;
                 case 'V': pitches = { anchor, anchor + 7, upper }; break;
                 case '5': pitches = { anchor + 7 }; break;
                 case '8':
@@ -2597,6 +2775,11 @@ void Engine::leftHit (char ch, double beat, double writtenLen, int step, std::ui
             }
         }
     }
+
+    // N5: a pad's left hand folds into its register before the interval rules run again.
+    if (isPadStyle (request.style))
+        for (auto& pitch : pitches)
+            pitch = foldPitchIntoRange (pitch, request.leftPosition - 7, request.rightPosition + 7);
 
     // Only R, O, F, S and V start from the root; 5 and 8 are a single upper note and get the same limits.
     finishLeft (pitches, low, ! rootlessShell && ch != '5' && ch != '8');
@@ -3159,6 +3342,36 @@ void Engine::generateBar (int bar)
     // C2-06 R20 K10: every cell takes this bar's own length.
     std::string rhBar = fitCellToBar (rhCell.c_str(), stepsPerBar);
     std::string lhBar = fitCellToBar (lhCell.c_str(), stepsPerBar);
+
+    // N5: the comping figure of a section. The first anchor bar of a figure stores its fitted cells, and every
+    // later anchor of that figure replays them before the bar rules below, so ownership and drum follow still
+    // apply. A varied bar replays its section's figure with the 4& step toggled, so it changes one step. The
+    // voicing of each chord follows in computeVoicings.
+    std::uint32_t figureKey = 0;
+
+    if (figureKeyFor (bar, figureKey))
+    {
+        const bool varied = phrase[static_cast<std::size_t> (bar)].role == PhraseRole::varied;
+        const auto stored = figureMemory.find (figureKey);
+
+        if (stored != figureMemory.end())
+        {
+            rhBar = stored->second.rh;
+            lhBar = stored->second.lh;
+
+            // The 4& step: a short chord hit that ends before the change (no push, no pedal anticipation),
+            // or the step is cleared when the figure already has a hit there.
+            if (varied && request.rightHand && rhBar.size() > 15 && rhBar[15] != '-')
+            {
+                char& fourAnd = rhBar[14];
+                fourAnd = fourAnd == '.' ? 'C' : (isRightHitChar (fourAnd) ? '.' : fourAnd);
+            }
+        }
+        else if (phrase[static_cast<std::size_t> (bar)].role == PhraseRole::anchor)
+        {
+            figureMemory[figureKey] = { rhBar, lhBar };
+        }
+    }
 
     const std::string rhBeforeRules = rhBar;
 

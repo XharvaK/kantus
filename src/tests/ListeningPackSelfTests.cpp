@@ -263,6 +263,132 @@ double chordReturnRepeat(const std::vector<PackNote>& notes, const std::vector<d
     return compared > 0 ? static_cast<double>(matching) / static_cast<double>(compared) : 0.0;
 }
 
+/** N5: the phrase plan of a pack song, one entry per song bar (the N4 helper plans region by region). */
+std::vector<PhraseBar> songPhrasePlan(te::Edit& edit, const ListeningPack::Song& song)
+{
+    return songPhrasePlan(edit, ListeningPack::barStartBeats(song), ListeningPack::totalBars(song));
+}
+
+/** N5: one chord symbol per song bar, and a key that also names the bar's section, so "same chord" means
+    the same chord in the same section. */
+struct BarChords
+{
+    std::vector<juce::String> chords;
+    std::vector<juce::String> keys;
+};
+
+BarChords barChordsOf(const ListeningPack::Song& song)
+{
+    BarChords out;
+    int ordinal = 0;
+    for (const auto& section : song.sections) {
+        for (int offset = 0; offset < section.bars; ++offset) {
+            const juce::String chord = section.chords.isEmpty()
+                                           ? juce::String()
+                                           : section.chords[offset % section.chords.size()];
+            out.chords.push_back(chord);
+            out.keys.push_back(juce::String(ordinal) + ":" + chord);
+        }
+        ++ordinal;
+    }
+    return out;
+}
+
+/** N5: the pitch class of a chord symbol's root (C# is 1, Bb is 10), or -1 when the symbol has no root. */
+int rootPitchClass(const juce::String& chord)
+{
+    if (chord.isEmpty())
+        return -1;
+
+    int pc = -1;
+    switch (chord[0]) {
+        case 'C': pc = 0; break;
+        case 'D': pc = 2; break;
+        case 'E': pc = 4; break;
+        case 'F': pc = 5; break;
+        case 'G': pc = 7; break;
+        case 'A': pc = 9; break;
+        case 'B': pc = 11; break;
+        default: return -1;
+    }
+
+    for (int i = 1; i < chord.length(); ++i) {
+        if (chord[i] == '#')
+            ++pc;
+        else if (chord[i] == 'b')
+            --pc;
+        else
+            break;
+    }
+
+    return ((pc % 12) + 12) % 12;
+}
+
+/** N5 chord return: the share of counted bars whose (16th step, pitch) set repeats one of the last two earlier
+    counted bars with the same chord key (see barChordsOf). Two sets match when they agree in at least 75% of
+    their union, and a pair counts when the better of its two reference bars matches. */
+struct ReturnShare
+{
+    int pairs = 0;
+    int matching = 0;
+
+    double share() const
+    {
+        return pairs == 0 ? 0.0 : static_cast<double>(matching) / static_cast<double>(pairs);
+    }
+};
+
+ReturnShare chordReturnRepeat(const std::vector<PackNote>& notes, const std::vector<double>& starts,
+                              const std::vector<juce::String>& chordKeys, const std::vector<bool>& counted)
+{
+    const std::size_t bars = chordKeys.size();
+    std::vector<std::set<std::pair<int, int>>> cells(bars);
+
+    // Each onset snaps to the nearest 16th first, so a note a few milliseconds early (humanized timing) sits in
+    // its own bar and not the bar before, the same rule the N3 checks use.
+    for (const auto& note : notes) {
+        const long long grid = std::llround(note.quarter * 4.0);
+        for (std::size_t b = 0; b < bars; ++b)
+            if (grid >= std::llround(starts[b] * 4.0) && grid < std::llround(starts[b + 1] * 4.0)) {
+                cells[b].insert({ static_cast<int>(grid - std::llround(starts[b] * 4.0)), note.pitch });
+                break;
+            }
+    }
+
+    ReturnShare result;
+    for (std::size_t b = 0; b < bars; ++b) {
+        if (! counted[b])
+            continue;
+
+        // The two most recent earlier counted bars with the same chord key. A 2-bar figure is idiomatic (spec 48
+        // section 0.3), so the pair counts when the better of the two matches.
+        std::vector<std::size_t> refs;
+        for (std::size_t r = b; r-- > 0 && refs.size() < 2;)
+            if (counted[r] && chordKeys[r] == chordKeys[b])
+                refs.push_back(r);
+
+        if (refs.empty())
+            continue;
+
+        const auto& a = cells[b];
+        bool matched = false;
+        for (const std::size_t ref : refs) {
+            const auto& c = cells[ref];
+            int common = 0;
+            for (const auto& cell : a)
+                common += c.count(cell) > 0 ? 1 : 0;
+            const int unionSize = static_cast<int>(a.size() + c.size()) - common;
+            matched = matched || unionSize == 0 || 4 * common >= 3 * unionSize;
+        }
+
+        ++result.pairs;
+        if (matched)
+            ++result.matching;
+    }
+
+    return result;
+}
+
 } // namespace
 
 void runListeningPackSelfTests (const CheckFn& check)
@@ -1151,6 +1277,147 @@ void runListeningPackSelfTests (const CheckFn& check)
                       strong > 0 && tones * 100 >= strong * 85);
             } else {
                 check("N4 Midnight Turnaround builds headless for the walking check (" + error + ")", false);
+            }
+        }
+    }
+
+    // N5: the keys keep a comping figure and a voicing for a section and repeat them on the same chord,
+    // the synth pad stays in its register, and power chords voice only their root and fifth. Lane 2 is
+    // the keys lane of songs 2, 4, 6 and 8, and lane 3 is Sora's keys lane of song 1 (lanes count in song order).
+    {
+        auto build = [&engine](const ListeningPack::Song& song) {
+            juce::String error;
+            auto edit = ListeningPack::buildSong(engine, song, &error, false);
+            return edit;
+        };
+
+        struct ReturnCase {
+            int number;
+            int lane;
+            const char* style;
+        };
+
+        const std::vector<ReturnCase> returnCases { { 1, 2, "blockChords" }, { 2, 2, "rhodesGroove" }, { 4, 2, "balladArpeggios" } };
+        for (const auto& rc : returnCases) {
+            const auto* song = songNumbered(songs, rc.number);
+            const juce::String songName = "song " + juce::String(rc.number);
+            if (song == nullptr) {
+                check("N5 " + songName + " is listed", false);
+                continue;
+            }
+
+            auto edit = build(*song);
+            if (edit == nullptr) {
+                check("N5 " + songName + " builds headless", false);
+                continue;
+            }
+
+            const auto starts = ListeningPack::barStartBeats(*song);
+            const auto chords = barChordsOf(*song);
+            const auto plan = songPhrasePlan(*edit, *song);
+            std::vector<bool> counted(plan.size(), false);
+            for (std::size_t b = 0; b < plan.size(); ++b)
+                counted[b] = plan[b].role != PhraseRole::smallFill && plan[b].role != PhraseRole::bigFill;
+
+            const auto result = chordReturnRepeat(laneNotes(*edit, static_cast<std::size_t>(rc.lane)),
+                                                  starts, chords.keys, counted);
+            check("N5 " + songName + " keys (" + juce::String(rc.style) + ") on chord return: "
+                      + juce::String(result.matching) + " of " + juce::String(result.pairs)
+                      + " same-chord bars repeat their comping (share " + juce::String(result.share(), 2)
+                      + ", need at least 0.50 outside fill bars)",
+                  result.pairs > 0 && result.share() >= 0.5);
+        }
+
+        // Synth pad register: Glass Skyline's pad (Sora, lane 3), Phase Drift's pad (Sora, lane 2) and the Iron
+        // Cathedral choir (Sora, lane 2). The floor is
+        // leftPosition - 7 as the card states it. The pack clamps leftPosition to 57, so both pads floor at 50 (the
+        // card's 56 and 54 assumed an unclamped leftPosition of 63 and 61), and the ceiling is rightPosition + 7 = 81.
+        struct RangeCase {
+            int number;
+            int lane;
+            int low;
+            int high;
+        };
+
+        // Iron Cathedral's choir (Sora, lane 2) floors at 39 and tops at 62 from its own lowNote 38 and highNote 58.
+        const std::vector<RangeCase> rangeCases { { 1, 3, 50, 81 }, { 6, 2, 50, 81 }, { 8, 2, 39, 62 } };
+        for (const auto& rc : rangeCases) {
+            const auto* song = songNumbered(songs, rc.number);
+            const juce::String songName = "song " + juce::String(rc.number);
+            if (song == nullptr) {
+                check("N5 " + songName + " is listed", false);
+                continue;
+            }
+
+            auto edit = build(*song);
+            if (edit == nullptr) {
+                check("N5 " + songName + " builds headless", false);
+                continue;
+            }
+
+            int count = 0;
+            int outside = 0;
+            int lowest = 999;
+            int highest = -1;
+            for (const auto& note : laneNotes(*edit, static_cast<std::size_t>(rc.lane))) {
+                ++count;
+                lowest = juce::jmin(lowest, note.pitch);
+                highest = juce::jmax(highest, note.pitch);
+                outside += (note.pitch < rc.low || note.pitch > rc.high) ? 1 : 0;
+            }
+
+            check("N5 " + songName + " synthPad (Sora) keeps every note in MIDI " + juce::String(rc.low) + " to "
+                      + juce::String(rc.high) + " (" + juce::String(outside) + " of " + juce::String(count)
+                      + " outside, lowest " + juce::String(lowest) + ", highest " + juce::String(highest) + ")",
+                  count > 0 && outside == 0);
+        }
+
+        // Iron Cathedral's choir (Sora, lane 2) in its written bars: power chords get the root and the fifth only.
+        if (const auto* iron = songNumbered(songs, 8)) {
+            auto edit = build(*iron);
+            if (edit == nullptr) {
+                check("N5 song 8 builds headless", false);
+            } else {
+                const auto starts = ListeningPack::barStartBeats(*iron);
+                const int bars = ListeningPack::totalBars(*iron);
+                const auto chords = barChordsOf(*iron);
+                int checked = 0;
+                int offenders = 0;
+                juce::String first;
+
+                for (const auto& note : laneNotes(*edit, 2)) {
+                    // The onset snaps to its 16th first (as in chordReturnRepeat), so an early onset stays in its bar.
+                    const long long grid = std::llround(note.quarter * 4.0);
+                    int bar = -1;
+                    for (int b = 0; b < bars && bar < 0; ++b)
+                        if (grid >= std::llround(starts[static_cast<std::size_t>(b)] * 4.0)
+                            && grid < std::llround(starts[static_cast<std::size_t>(b + 1)] * 4.0))
+                            bar = b;
+
+                    const int oneBased = bar + 1;
+                    const bool written = (oneBased >= 1 && oneBased <= 12) || (oneBased >= 29 && oneBased <= 32);
+                    if (bar < 0 || ! written)
+                        continue;
+
+                    ++checked;
+                    const auto& chord = chords.chords[static_cast<std::size_t>(bar)];
+                    const int root = rootPitchClass(chord);
+                    const int pc = note.pitch % 12;
+                    const bool powerChord = chord.endsWith("5") && root >= 0;
+                    const bool allowed = powerChord && (pc == root || pc == (root + 7) % 12);
+
+                    if (! allowed) {
+                        ++offenders;
+                        if (first.isEmpty())
+                            first = "bar " + juce::String(oneBased) + " pitch " + juce::String(note.pitch)
+                                    + " on " + chord;
+                    }
+                }
+
+                check("N5 song 8 Iron Cathedral keys lane in bars 1 to 12 and 29 to 32 plays only the root and fifth of each power chord ("
+                          + juce::String(offenders) + " of " + juce::String(checked) + " notes off, first: "
+                          + (first.isEmpty() ? juce::String("none") : first) + ")",
+                      checked > 0 && offenders == 0);
             }
         }
     }

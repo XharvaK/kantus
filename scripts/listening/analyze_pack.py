@@ -301,10 +301,14 @@ def analyze(slug_base):
                     prev = [jac(rs[i], rs[j]) for j in (i - 1, i - 2) if j >= 0 and sec_of_bar[j] == sec_of_bar[i] and rs[j]]
                     if prev: rrep.append(max(prev))
             st['rhythmRepeat'] = round(sum(1 for x in rrep if x >= 0.75) / len(rrep), 2) if rrep else None
+            # A bar returns to the last two earlier bars with its chord in its section (a 2-bar figure is idiomatic,
+            # spec 48 section 0.3), and counts when the better of the two matches.
             crep = []
             for i in range(nbars):
-                same = [j for j in range(i) if paper['chords'][j] == paper['chords'][i] and gs[j]]
-                if same and gs[i]: crep.append(jac(gs[i], gs[same[-1]]))
+                if not gs[i]: continue
+                same = [j for j in range(i) if paper['chords'][j] == paper['chords'][i]
+                        and sec_of_bar[j] == sec_of_bar[i] and gs[j]][-2:]
+                if same: crep.append(max(jac(gs[i], gs[j]) for j in same))
             st['chordReturnRepeat'] = round(sum(1 for x in crep if x >= 0.75) / len(crep), 2) if crep else None
             st['chordReturnSimilarity'] = round(statistics.mean(crep), 2) if crep else None
         st['grooveRepeat'] = round(sum(1 for x in rep if x >= 0.75) / len(rep), 2) if rep else None
