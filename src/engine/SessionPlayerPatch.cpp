@@ -1650,7 +1650,7 @@ const std::array<VelocityCurveProfile, 20>& SessionPlayerPatch::pieceCurvesFor (
     return found != kitCalibrations().end() ? found->second : none;
 }
 
-SessionPlayerPatch::KitCalibrationGuard::KitCalibrationGuard (const juce::String& drumMapId)
+SessionPlayerPatch::KitCalibrationGuard::KitCalibrationGuard (const juce::String& drumMapId, bool clearFirst)
     : id (drumMapId)
 {
     const auto found = kitCalibrations().find (id);
@@ -1660,6 +1660,9 @@ SessionPlayerPatch::KitCalibrationGuard::KitCalibrationGuard (const juce::String
         saved = found->second;
         existed = true;
     }
+
+    if (clearFirst)
+        kitCalibrations().erase (id);
 }
 
 SessionPlayerPatch::KitCalibrationGuard::~KitCalibrationGuard()

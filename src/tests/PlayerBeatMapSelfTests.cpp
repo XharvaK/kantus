@@ -358,6 +358,11 @@ void testFollowedSixEightKick (const CheckFn& check)
 
 void testFourFourGoldens (const CheckFn& check)
 {
+    // W1-PC1: the gm kit calibration is process wide, and installed SFZ kits fill it in on the
+    // PC during earlier suites. Empty it for this block so the goldens read the bare map, as on
+    // a machine with no content, and put the saved calibration back afterwards.
+    SessionPlayerPatch::KitCalibrationGuard calibrationGuard ("gm", true);
+
     // Pinned from the 4/4 behaviour before W1-X8. Meters in x/4 must keep these note lists byte
     // identical, because an engine beat is a quarter there and nothing may move.
     {
@@ -379,8 +384,10 @@ void testFourFourGoldens (const CheckFn& check)
 
     // W1-PC1: the golden must not depend on installed content. A real SFZ kit that calibrates the
     // "gm" map (the Virtuosity soul kit does on the PC) registers per piece velocity curves for
-    // the whole process, and those curves reach the Drummer's notes through drumMapFor. Register
-    // such a kit here, insert the same region, and expect the same note list as on a bare machine.
+    // the whole process, and those curves reach the Drummer's notes through drumMapFor. This block
+    // registers such a kit, as an earlier suite does on the PC, then measures the golden with the
+    // calibration cleared, so the note list must match the bare machine. The saved calibration is
+    // put back when the block ends.
     {
         SessionPlayerPatch::KitCalibrationGuard calibrationGuard ("gm");
 
@@ -397,6 +404,8 @@ void testFourFourGoldens (const CheckFn& check)
             "<region> key=42 lovel=1 hivel=64 sample=hat_soft.wav\n"
             "<region> key=42 lovel=65 hivel=127 sample=hat_hard.wav\n");
         SessionPlayerPatch::calibrateKitFromSfz ("gm", sfz);
+
+        SessionPlayerPatch::KitCalibrationGuard isolated ("gm", true);
 
         AudioSession session (false);
         resetProject (session);

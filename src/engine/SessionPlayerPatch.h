@@ -80,11 +80,13 @@ public:
 
     /** A narrow test hook for the calibration singleton: snapshots one kit's curves on
         construction and puts them back on destruction, so a test never leaks a calibrated
-        map into the rest of the session. Message thread only. */
+        map into the rest of the session. With clearFirst the map starts empty for the scope,
+        so a test reads the bare map whatever earlier suites registered (W1-PC1). Message thread
+        only. */
     class KitCalibrationGuard final
     {
     public:
-        explicit KitCalibrationGuard (const juce::String& drumMapId);
+        explicit KitCalibrationGuard (const juce::String& drumMapId, bool clearFirst = false);
         ~KitCalibrationGuard();
 
         KitCalibrationGuard (const KitCalibrationGuard&) = delete;
