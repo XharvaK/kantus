@@ -278,6 +278,50 @@ void testAsyncLoadDestroyedMidLoad (const CheckFn& check)
            lateCallbacks->load() == 0 && loadsStarted == kRounds && pluginsGone == kRounds);
 }
 
+/** W1-FIX2: destroying a plugin must not wait behind another instance's decode of the same bank. The
+    first instance holds the decode claim for three seconds (test hook), the second waits on that claim,
+    and destroying the second must return at once rather than stalling until the claim is released. */
+void testDestroyDoesNotWaitForForeignDecode (const CheckFn& check)
+{
+    const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                            .getChildFile ("kantus-w1fix2-wait-" + juce::Uuid().toString());
+    const auto sfz = writeAsyncLoadTestSfz (folder);
+
+    if (sfz == juce::File()) {
+        check ("W1-FIX2 wait test bank could not be written", false);
+        return;
+    }
+
+    AudioSession owner (false);
+    auto ownerPlugin = owner.getEdit().getPluginCache().createNewPlugin (StarterInstrumentPlugin::xmlTypeName, {});
+    auto* owned = dynamic_cast<StarterInstrumentPlugin*> (ownerPlugin.get());
+
+    StarterInstrumentPlugin::setLoadDelayForTest (3000);
+    const bool ownerStarted = owned != nullptr && owned->loadSfzFileAsync (sfz);
+
+    auto waiter = std::make_unique<AudioSession> (false);
+    auto waiterPlugin = waiter->getEdit().getPluginCache().createNewPlugin (StarterInstrumentPlugin::xmlTypeName, {});
+    auto* waiting = dynamic_cast<StarterInstrumentPlugin*> (waiterPlugin.get());
+    const bool waiterStarted = waiting != nullptr && waiting->loadSfzFileAsync (sfz);
+
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
+
+    waiterPlugin = nullptr;
+    const auto start = juce::Time::getMillisecondCounterHiRes();
+    waiter.reset();
+    const double destroyMs = juce::Time::getMillisecondCounterHiRes() - start;
+
+    StarterInstrumentPlugin::setLoadDelayForTest (0);
+    ownerPlugin = nullptr;
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (100);
+    folder.deleteRecursively();
+
+    check ("W1-FIX2 destroying a plugin does not wait for another instance's decode (destroy took "
+               + juce::String (static_cast<int> (destroyMs)) + " ms, started " + juce::String (ownerStarted ? 1 : 0)
+               + "/" + juce::String (waiterStarted ? 1 : 0) + ")",
+           ownerStarted && waiterStarted && destroyMs < 1500.0);
+}
+
 /** W1-FIX2: a player jam whose instrument loads run asynchronously, with its session destroyed straight
     after the jam returns, again and again. The test passes by surviving every round. */
 void testAsyncJamSessionsDestroyedMidLoad (const CheckFn& check)
@@ -805,6 +849,7 @@ void runOddMeterSelfTests (const CheckFn& check)
 
     testAsyncLoadDestroyedMidLoad (check);
     testAsyncJamSessionsDestroyedMidLoad (check);
+    testDestroyDoesNotWaitForForeignDecode (check);
 }
 
 } // namespace kantus::tests
