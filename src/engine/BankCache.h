@@ -108,12 +108,23 @@ public:
         loadFinished.notify_all();
     }
 
-    /** Waits until no other thread is decoding `key`. */
-    void waitForLoad(const BankCacheKey& key, int timeoutMs)
+    /** Waits until no other thread is decoding `key`, the timeout passes, or `cancelled` returns true.
+        The wait is sliced so a cancelled loader never sits here for the whole timeout (W1-FIX2). */
+    template <typename Cancelled>
+    void waitForLoad(const BankCacheKey& key, int timeoutMs, Cancelled&& cancelled)
     {
         std::unique_lock<std::mutex> lock(mutex);
-        loadFinished.wait_for(lock, std::chrono::milliseconds(juce::jmax(0, timeoutMs)),
-                              [this, &key] { return loadingKeys.count(key) == 0; });
+        const auto deadline = std::chrono::steady_clock::now()
+                              + std::chrono::milliseconds(juce::jmax(0, timeoutMs));
+
+        while (loadingKeys.count(key) != 0 && !cancelled() && std::chrono::steady_clock::now() < deadline)
+            loadFinished.wait_for(lock, std::chrono::milliseconds(10));
+    }
+
+    /** Waits until no other thread is decoding `key`, or the timeout passes. */
+    void waitForLoad(const BankCacheKey& key, int timeoutMs)
+    {
+        waitForLoad(key, timeoutMs, [] { return false; });
     }
 
     void erase(const BankCacheKey& key)

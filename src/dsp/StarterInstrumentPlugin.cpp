@@ -1750,7 +1750,9 @@ bool StarterInstrumentPlugin::startAsyncBankLoad(const juce::File& file, bool is
 
             if (! haveClaim) {
                 auto& bankCache = DecodedBankCache<SfzBank>::getInstance();
-                bankCache.waitForLoad(cacheKey, 30000);
+                // W1-FIX2: the wait gives up as soon as this plugin is destroyed or superseded, so the
+                // destructor never stalls behind another instance's decode.
+                bankCache.waitForLoad(cacheKey, 30000, shouldCancel);
 
                 if (auto cached = bankCache.find(cacheKey)) {
                     auto publishCached = [this, file, isSf2, callback = std::move(callback),
