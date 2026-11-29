@@ -17,9 +17,9 @@ namespace te = tracktion;
     chords, tempo and meter maps and one player lane per player, then rendered to WAV and MIDI
     for Doc's ten minute ear check (file 47).
 
-    Bars are 1-based and inclusive. Beats are quarter notes, the engine's beat, so a 7/8 bar is
-    3.5 beats and a 6/8 bar is 3 beats. The engine rounds every meter change to a whole beat,
-    so the song data only places meter changes on whole beats.
+    Bars are 1-based and inclusive. barStartBeats returns quarter beats, so a 7/8 bar is 3.5 and a 6/8 bar
+    is 3. Tempo, meter, markers, chords and region starts are edit beats (engine beats), converted through
+    PlayerBeatMap. A bar is numerator engine beats long, so every bar starts on a whole engine beat.
 */
 class ListeningPack final {
 public:
@@ -80,7 +80,7 @@ public:
     static const std::vector<Song>& songs();
     static int totalBars(const Song& song);
 
-    /** The absolute beat where each bar starts, totalBars + 1 entries (the last one is the song end). */
+    /** The quarter beat where each bar starts, totalBars + 1 entries (the last one is the song end). */
     static std::vector<double> barStartBeats(const Song& song);
 
     /** The "fallback: <new id> played by <existing id>" labels a song uses, one per NEW style span. */

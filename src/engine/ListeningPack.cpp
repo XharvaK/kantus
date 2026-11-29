@@ -4,6 +4,7 @@
 #include "engine/ChordController.h"
 #include "engine/ExportController.h"
 #include "engine/MarkerController.h"
+#include "engine/PlayerBeatMap.h"
 #include "engine/PlayerController.h"
 #include "engine/RenderThreading.h"
 #include "engine/SessionPlayerPatch.h"
@@ -312,8 +313,10 @@ std::vector<Pack::Song> buildSongs()
             meter(1, 11, 4, 4),
             meter(12, 12, 6, 4),
             meter(13, 21, 4, 4),
-            meter(22, 23, 7, 8, "2+2+3"),
-            meter(24, 32, 4, 4),
+            meter(22, 22, 7, 8, "2+2+3"),
+            meter(23, 23, 4, 4),
+            meter(24, 24, 7, 8, "2+2+3"),
+            meter(25, 32, 4, 4),
         };
         song.sections = {
             section("Doom Intro", 4, { "C#5", "D5", "C#5", "G5" }),
@@ -366,8 +369,6 @@ std::vector<Pack::Song> buildSongs()
         "The CC74 filter sweep in the polymeter build is not written; the padPulses style has its own LFO."
     };
     songs[7].limits = {
-        "NOT EXPRESSED AS WRITTEN: the engine only takes meter changes on whole beats. The table's 4/4, 7/8, 4/4, 7/8 in bars 21 to 24 "
-        "would place a 4/4 bar at beat 89.5, so the order is 4/4, 7/8, 7/8, 4/4. Bar count and bar 25 start are unchanged.",
         "Bar 12 is 6/4 as written; the tempo steps to 168 at bar 13 and back to 84 at bar 29.",
         "Doom and death drums are the rock style with heavier humanize and fill settings."
     };
@@ -438,7 +439,17 @@ bool onWholeBeat(double beat)
     return std::abs(beat - std::round(beat)) < kBeatEpsilon;
 }
 
-/** True when a note sounds at any point in [fromBeat, toBeat): it starts before the end and ends after the start. */
+/** Bar starts in engine beats. Call it once the meter is set, so each bar converts on the meter it sits in. */
+std::vector<double> engineBarStarts(const te::Edit& edit, const std::vector<double>& quarterStarts)
+{
+    std::vector<double> engineStarts;
+    engineStarts.reserve(quarterStarts.size());
+    for (const double quarter : quarterStarts)
+        engineStarts.push_back(playerbeats::quarterToEngine(edit.tempoSequence, quarter));
+    return engineStarts;
+}
+
+/** True when a note sounds at any point in [fromBeat, toBeat), in engine beats: it starts before the end and ends after the start. */
 bool trackHasNoteIn(te::Edit& edit, te::AudioTrack& track, double fromBeat, double toBeat)
 {
     for (auto* clip : track.getClips()) {
@@ -619,18 +630,10 @@ std::unique_ptr<te::Edit> ListeningPack::buildSong(te::Engine& engine, const Son
     // the first time a region is made, so every song gets its own fixed seed before any region.
     BandContextBuilder::setBandSeed(*edit, static_cast<juce::uint32>(0x4c50u + song.number * 7919u), nullptr);
 
-    // Tempo: the first point is the song tempo at beat 0, later points sit on their bar.
     TempoMapController tempoMap(*edit);
-    for (std::size_t i = 0; i < song.tempo.size(); ++i) {
-        const auto& point = song.tempo[i];
-        const double beat = starts[static_cast<std::size_t>(point.fromBar - 1)];
-        const auto result = (i == 0) ? tempoMap.setTempoAtIndex(0, point.bpm)
-                                     : tempoMap.setTempoAtBeat(beat, point.bpm);
-        if (! result.ok)
-            return fail("tempo at bar " + juce::String(point.fromBar) + ": " + result.message);
-    }
 
-    // Meter: a point wherever the meter differs from the bar before. The engine takes whole beats only.
+    // Meter first. A point wherever the meter differs from the bar before. Each bar start is read in engine
+    // beats from the sequence as it stands, so every change lands on the engine beat its bar starts at.
     int previousNumerator = 4;
     int previousDenominator = 4;
     for (int bar = 1; bar <= totalBars(song); ++bar) {
@@ -645,23 +648,37 @@ std::unique_ptr<te::Edit> ListeningPack::buildSong(te::Engine& engine, const Son
         if (bar > 1 && numerator == previousNumerator && denominator == previousDenominator)
             continue;
 
-        const double beat = starts[static_cast<std::size_t>(bar - 1)];
         if (bar == 1 && numerator == 4 && denominator == 4) {
             previousNumerator = numerator;
             previousDenominator = denominator;
             continue;
         }
 
-        if (! onWholeBeat(beat))
+        const double engineBeat = playerbeats::quarterToEngine(edit->tempoSequence,
+                                                               starts[static_cast<std::size_t>(bar - 1)]);
+        if (! onWholeBeat(engineBeat))
             return fail("meter change at bar " + juce::String(bar) + " is not on a whole beat");
 
         const auto result = (bar == 1) ? tempoMap.setSignatureAtIndex(0, numerator, denominator)
-                                       : tempoMap.setSignatureAtBeat(beat, numerator, denominator);
+                                       : tempoMap.setSignatureAtBeat(engineBeat, numerator, denominator);
         if (! result.ok)
             return fail("meter at bar " + juce::String(bar) + ": " + result.message);
 
         previousNumerator = numerator;
         previousDenominator = denominator;
+    }
+
+    // Every meter change is set, so the bar starts convert to engine beats for everything placed below.
+    const auto engineStarts = engineBarStarts(*edit, starts);
+
+    // Tempo: the first point is the song tempo at beat 0, later points sit on their bar.
+    for (std::size_t i = 0; i < song.tempo.size(); ++i) {
+        const auto& point = song.tempo[i];
+        const double beat = engineStarts[static_cast<std::size_t>(point.fromBar - 1)];
+        const auto result = (i == 0) ? tempoMap.setTempoAtIndex(0, point.bpm)
+                                     : tempoMap.setTempoAtBeat(beat, point.bpm);
+        if (! result.ok)
+            return fail("tempo at bar " + juce::String(point.fromBar) + ": " + result.message);
     }
 
     // Markers: one per form section, sized to its bars.
@@ -676,8 +693,8 @@ std::unique_ptr<te::Edit> ListeningPack::buildSong(te::Engine& engine, const Son
             return bars;
         }();
 
-        const double startBeat = starts[static_cast<std::size_t>(firstBar - 1)];
-        const double endBeat = starts[static_cast<std::size_t>(firstBar - 1 + section.bars)];
+        const double startBeat = engineStarts[static_cast<std::size_t>(firstBar - 1)];
+        const double endBeat = engineStarts[static_cast<std::size_t>(firstBar - 1 + section.bars)];
         const auto result = MarkerController::add(*edit, section.name, startBeat, endBeat - startBeat);
         if (! result.ok)
             return fail("marker " + section.name + ": " + result.message);
@@ -689,8 +706,8 @@ std::unique_ptr<te::Edit> ListeningPack::buildSong(te::Engine& engine, const Son
     for (const auto& section : song.sections) {
         for (int offset = 0; offset < section.bars; ++offset) {
             const int bar = sectionFirstBar + offset;
-            const double startBeat = starts[static_cast<std::size_t>(bar - 1)];
-            const double lengthBeats = starts[static_cast<std::size_t>(bar)] - startBeat;
+            const double startBeat = engineStarts[static_cast<std::size_t>(bar - 1)];
+            const double lengthBeats = engineStarts[static_cast<std::size_t>(bar)] - startBeat;
             const auto chord = section.chords[offset % juce::jmax(1, section.chords.size())];
 
             if (ChordController::addChord(*edit, chord, startBeat, lengthBeats, true) == nullptr)
@@ -715,7 +732,7 @@ std::unique_ptr<te::Edit> ListeningPack::buildSong(te::Engine& engine, const Son
             for (const auto& run : meterRuns(song, part)) {
                 PlayerController::InsertOptions options;
                 options.type = lane.type;
-                options.startBeat = starts[static_cast<std::size_t>(run.fromBar - 1)];
+                options.startBeat = engineStarts[static_cast<std::size_t>(run.fromBar - 1)];
                 options.bars = run.toBar - run.fromBar + 1;
                 const int seed = song.number * 1009 + static_cast<int>(laneIndex) * 101 + ++runIndex * 7;
                 options.params = regionParams(lane, part, seed);
@@ -737,6 +754,7 @@ std::vector<ListeningPack::LaneCoverage> ListeningPack::coverage(te::Edit* edit,
     const auto starts = barStartBeats(song);
     const auto tracks = (edit != nullptr) ? te::getAudioTracks(*edit) : juce::Array<te::AudioTrack*>();
     const auto laidOut = (edit != nullptr) ? layOutBarsOf(*edit, totalBars(song)) : std::vector<int>();
+    const auto engineStarts = (edit != nullptr) ? engineBarStarts(*edit, starts) : std::vector<double>();
 
     for (std::size_t laneIndex = 0; laneIndex < song.players.size(); ++laneIndex) {
         const auto& lane = song.players[laneIndex];
@@ -751,8 +769,8 @@ std::vector<ListeningPack::LaneCoverage> ListeningPack::coverage(te::Edit* edit,
 
                 bool hasNote = false;
                 if (hasTrack) {
-                    const double from = starts[static_cast<std::size_t>(bar - 1)];
-                    const double to = starts[static_cast<std::size_t>(bar)];
+                    const double from = engineStarts[static_cast<std::size_t>(bar - 1)];
+                    const double to = engineStarts[static_cast<std::size_t>(bar)];
                     hasNote = trackHasNoteIn(*edit, *tracks.getUnchecked(static_cast<int>(laneIndex)), from, to);
                 }
 
@@ -877,9 +895,6 @@ int ListeningPack::renderPack(te::Engine& engine, const juce::File& outDir, cons
         section << "Limits:\n";
         for (const auto& limit : song.limits)
             section << "- " << limit << "\n";
-        if (std::any_of(song.meter.begin(), song.meter.end(), [](const MeterSpan& m) { return m.denominator == 8; }))
-            section << "- KNOWN ENGINE ISSUE: x/8 bars play at about half the intended length, so the tempo and "
-                       "groove judgement of this song is not valid until the beat unit is fixed (open issue, see the W1-5 report).\n";
         section << "\n";
 
         sections.push_back(section);
