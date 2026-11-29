@@ -444,6 +444,39 @@ void testFourFourGoldens (const CheckFn& check)
     }
 }
 
+/** W1-FIX2: the note list hash must not depend on float noise below a tick. A note a tenth of a
+    billionth of a beat either side of the 6 decimal rounding point 0.0000005 must hash the same,
+    because that kind of noise is what differs between GCC and MSVC. */
+void testNoteListHashIgnoresFloatNoise (const CheckFn& check)
+{
+    AudioSession session (false);
+    resetProject (session);
+
+    const auto hashOfNoteAt = [&session] (const juce::String& name, double startBeat) {
+        auto& edit = session.getEdit();
+        auto* track = addTrack (session, name);
+        const auto start = edit.tempoSequence.toTime (te::BeatPosition::fromBeats (0.0));
+        const auto end = edit.tempoSequence.toTime (te::BeatPosition::fromBeats (4.0));
+        auto* clip = track->insertMIDIClip ("W1-FIX2 noise", te::TimeRange (start, end), nullptr).get();
+
+        if (clip == nullptr)
+            return juce::String();
+
+        clip->getSequence().addNote (60, te::BeatPosition::fromBeats (startBeat),
+                                     te::BeatDuration::fromBeats (0.5), 100, 0, nullptr);
+        return noteListHash (*clip);
+    };
+
+    const auto below = hashOfNoteAt ("W1-FIX2 below", 0.0000005 - 1.0e-10);
+    const auto above = hashOfNoteAt ("W1-FIX2 above", 0.0000005 + 1.0e-10);
+    check ("W1-FIX2 note list hash ignores float noise below a tick (below " + below + ", above " + above + ")",
+           below.isNotEmpty() && below == above);
+
+    const auto onTick = hashOfNoteAt ("W1-FIX2 tick", 0.5);
+    const auto oneTickLater = hashOfNoteAt ("W1-FIX2 next tick", 0.5 + 1.0 / 960.0);
+    check ("W1-FIX2 note list hash still sees a one tick move", onTick != oneTickLater);
+}
+
 } // namespace
 
 /** Caller-facing timeline positions (startBeat in receipts, region JSON and band.inspect) are edit
@@ -517,6 +550,7 @@ void runPlayerBeatMapSelfTests (const CheckFn& check)
     testKeysStraddlesMeterChange (check);
     testFollowedSixEightKick (check);
     testFourFourGoldens (check);
+    testNoteListHashIgnoresFloatNoise (check);
     testCallerPositionsStayInEditBeats (check);
 }
 
