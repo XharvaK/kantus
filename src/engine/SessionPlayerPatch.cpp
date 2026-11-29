@@ -271,7 +271,7 @@ std::vector<Candidate> candidatesFor(const juce::String& type, const juce::Strin
                                         "avl"));
         } else {
             const bool redZeppelin = styleKey == "rock" || styleKey == "punk" || styleKey == "metal"
-                                     || styleKey == "blues" || styleKey == "shuffle" || styleKey == "country";
+                                     || styleKey == "blues" || styleKey == "shuffle";
             list.push_back(sfzCandidate(firstExistingFile({
                                             drums.getChildFile(redZeppelin ? "RedZeppelin" : "BlackPearl")
                                                  .getChildFile(redZeppelin ? "RedZeppelin.sfz" : "BlackPearl.sfz"),
@@ -716,7 +716,7 @@ const CuratedPatchRow kCuratedPatchRows[] = {
     { "drummer", "reggae", "drum.indie_punched_kit" },
     { "drummer", "afrobeat", "drum.indie_punched_kit" },
     { "drummer", "disco", "drum.indie_punched_kit" },
-    { "drummer", "country", "drum.heavy_rock_kit_red_zeppelin" },
+    { "drummer", "country", "drum.studio_tight_kit_black_pearl" },
     { "drummer", "gospel", "drum.dry_vintage_soul_kit" },
     { "drummer", "blues", "drum.heavy_rock_kit_red_zeppelin" },
     { "drummer", "shuffle", "drum.heavy_rock_kit_red_zeppelin" },
@@ -808,7 +808,7 @@ const CuratedPatchRow kCuratedPatchRows[] = {
 //     reggae: drum.indie_punched_kit
 //     afrobeat: drum.indie_punched_kit
 //     disco: drum.indie_punched_kit
-//     country: drum.heavy_rock_kit_red_zeppelin
+//     country: drum.studio_tight_kit_black_pearl (a dry, tight kit; the rock kit is too heavy)
 //     gospel: drum.dry_vintage_soul_kit
 //     blues: drum.heavy_rock_kit_red_zeppelin
 //     shuffle: drum.heavy_rock_kit_red_zeppelin
