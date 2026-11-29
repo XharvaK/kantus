@@ -91,16 +91,20 @@ public:
     /** Builds one song as a fresh Edit on the engine, with no audio rendering. Null with error on failure.
         loadInstruments true (the render path) loads each lane's sound through SessionPlayerPatch, so the
         lanes play installed SFZ kits and pianos. False skips that step: the regions and notes are the same,
-        but no real instrument is loaded, which is all the note checks need and keeps them quick. */
+        but no real instrument is loaded, which is all the note checks need and keeps them quick.
+        lanePatches, when given, receives what each lane loaded, in lane order (kind "skipped" when
+        loadInstruments is false). */
     static std::unique_ptr<te::Edit> buildSong(te::Engine& engine, const Song& song,
-                                               juce::String* error = nullptr, bool loadInstruments = true);
+                                               juce::String* error = nullptr, bool loadInstruments = true,
+                                               std::vector<PlayerPatchResult>* lanePatches = nullptr);
 
     /** For every lane's bars, whether a note sounds in the bar (a note that starts earlier and is still
         sounding counts). Bars the band lays out on purpose are counted apart, not as empty. A null edit
         reports every bar empty. */
     static std::vector<LaneCoverage> coverage(te::Edit* edit, const Song& song);
 
-    /** The player table of ratings.md for one song: a header, then one row per lane. */
+    /** The player table of ratings.md for one song: a header, then one row per lane, each naming the
+        sound that lane loaded ("sound: SFZ ...", "sound: built-in preset ..."). */
     static juce::String playerRatingsRows(const Song& song, const std::vector<PlayerPatchResult>& lanes);
 
     /** Builds, renders and writes the eight songs, then ratings.md, into outDir. Returns 0 on success. */

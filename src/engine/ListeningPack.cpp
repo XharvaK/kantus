@@ -537,8 +537,29 @@ juce::String plainHeader(const juce::String& wave, const juce::String& commit)
            + juce::Time::getCurrentTime().formatted("%Y-%m-%d") + "`  |  **Listener:** `Doc`";
 }
 
+/** The sound label of one player row: the patch kind and name the lane actually loaded. */
+juce::String soundLabel(const PlayerPatchResult* patch)
+{
+    if (patch == nullptr || patch->kind.isEmpty() || patch->kind == "skipped")
+        return "sound: not loaded for this check";
+
+    if (patch->kind == "sfz")
+        return "sound: SFZ " + patch->name;
+
+    if (patch->kind == "sf2")
+        return "sound: SF2 " + patch->name;
+
+    if (patch->kind == "builtIn")
+        return "sound: built-in preset " + patch->name + " (content missing)";
+
+    if (patch->kind == "kept")
+        return "sound: kept " + patch->name + " (the track's own plugin)";
+
+    return "sound: none (no instrument could be added)";
+}
+
 juce::String ratingsDocument(const juce::String& wave, const juce::String& commit,
-                             const std::vector<juce::String>& songSections)
+                             const std::vector<juce::String>& songSections, int loadedLanes, int fallbackLanes)
 {
     juce::String text;
     text << "# Kantus Listening Check (ratings.md)\n\n";
@@ -547,8 +568,9 @@ juce::String ratingsDocument(const juce::String& wave, const juce::String& commi
             "`3` = playable but mechanical or slightly off-pocket; `2` = clashes/wrong feel; `1` = broken/silent.\n";
     text << "- **Listen for:** the 'Listen For', 'Sounds Like' and 'Most Likely Failure' items of "
             "47_LISTENING_RUBRIC_VERIFIED.md, under the same song numbers.\n";
-    text << "- **Sound:** the content packs may be missing on the machine that rendered this; check the sound "
-            "was loaded before scoring.\n\n";
+    text << "- **Sound:** " << juce::String(loadedLanes) << " of " << juce::String(loadedLanes + fallbackLanes)
+         << " lanes loaded installed content; " << juce::String(fallbackLanes)
+         << " fell back to built-in presets (check the sound label on each player row before scoring).\n\n";
 
     for (const auto& part : songSections)
         text << part << "\n";
@@ -609,13 +631,16 @@ juce::StringArray ListeningPack::fallbackLabels(const Song& song)
 }
 
 std::unique_ptr<te::Edit> ListeningPack::buildSong(te::Engine& engine, const Song& song, juce::String* error,
-                                                   bool loadInstruments)
+                                                   bool loadInstruments, std::vector<PlayerPatchResult>* lanePatches)
 {
     auto fail = [error](const juce::String& message) -> std::unique_ptr<te::Edit> {
         if (error != nullptr)
             *error = message;
         return nullptr;
     };
+
+    if (lanePatches != nullptr)
+        lanePatches->clear();
 
     if (totalBars(song) <= 0)
         return fail("song has no bars");
@@ -726,8 +751,14 @@ std::unique_ptr<te::Edit> ListeningPack::buildSong(te::Engine& engine, const Son
         const auto& lane = song.players[laneIndex];
         auto* track = tracks.getUnchecked(static_cast<int>(laneIndex));
         track->setName(laneLabel(lane));
+        PlayerPatchResult patch;
         if (loadInstruments)
-            SessionPlayerPatch::apply(*track, lane.type, lane.spans.front().style, false);
+            patch = SessionPlayerPatch::apply(*track, lane.type, lane.spans.front().style, false);
+        else
+            patch.kind = "skipped";
+
+        if (lanePatches != nullptr)
+            lanePatches->push_back(patch);
 
         int runIndex = 0;
         for (const auto& part : lane.spans) {
@@ -792,12 +823,15 @@ std::vector<ListeningPack::LaneCoverage> ListeningPack::coverage(te::Edit* edit,
     return lanes;
 }
 
-juce::String ListeningPack::playerRatingsRows(const Song& song, const std::vector<PlayerPatchResult>& /*lanes*/)
+juce::String ListeningPack::playerRatingsRows(const Song& song, const std::vector<PlayerPatchResult>& lanes)
 {
     juce::String text;
-    text << "| Player (persona) | Score (1 to 5) | Action |\n| --- | --- | --- |\n";
-    for (const auto& lane : song.players)
-        text << "| " << laneLabel(lane) << " | Score: `[ ] / 5` | `[ ] Keep  [ ] Re-roll  [ ] Tune` |\n";
+    text << "| Player (persona) | Sound | Score (1 to 5) | Action |\n| --- | --- | --- | --- |\n";
+    for (std::size_t laneIndex = 0; laneIndex < song.players.size(); ++laneIndex) {
+        const auto* patch = laneIndex < lanes.size() ? &lanes[laneIndex] : nullptr;
+        text << "| " << laneLabel(song.players[laneIndex]) << " | " << soundLabel(patch)
+             << " | Score: `[ ] / 5` | `[ ] Keep  [ ] Re-roll  [ ] Tune` |\n";
+    }
     text << "\n";
     return text;
 }
@@ -816,6 +850,8 @@ int ListeningPack::renderPack(te::Engine& engine, const juce::File& outDir, cons
     }
 
     int failures = 0;
+    int loadedLanes = 0;
+    int fallbackLanes = 0;
     std::vector<juce::String> sections;
 
     for (const auto& song : songs()) {
@@ -824,11 +860,19 @@ int ListeningPack::renderPack(te::Engine& engine, const juce::File& outDir, cons
         say("Building " + name);
 
         juce::String error;
-        auto edit = buildSong(engine, song, &error);
+        std::vector<PlayerPatchResult> lanePatches;
+        auto edit = buildSong(engine, song, &error, true, &lanePatches);
         if (edit == nullptr) {
             say("  build failed: " + error);
             ++failures;
             continue;
+        }
+
+        for (const auto& patch : lanePatches) {
+            if (patch.kind == "sfz" || patch.kind == "sf2")
+                ++loadedLanes;
+            else
+                ++fallbackLanes;
         }
 
         juce::String section = "## Song " + juce::String(song.number) + ": " + song.title + " (" + song.genre + ")\n\n";
@@ -887,7 +931,7 @@ int ListeningPack::renderPack(te::Engine& engine, const juce::File& outDir, cons
         if (midiOk)
             say("  wrote " + mid.getFileName() + " (" + juce::String(mid.getSize()) + " bytes)");
 
-        section << playerRatingsRows(song, {});
+        section << playerRatingsRows(song, lanePatches);
 
         const auto fallbacks = fallbackLabels(song);
         if (fallbacks.isEmpty())
@@ -910,7 +954,7 @@ int ListeningPack::renderPack(te::Engine& engine, const juce::File& outDir, cons
         edit.reset();
     }
 
-    outDir.getChildFile("ratings.md").replaceWithText(ratingsDocument(wave, commit, sections));
+    outDir.getChildFile("ratings.md").replaceWithText(ratingsDocument(wave, commit, sections, loadedLanes, fallbackLanes));
     say("Wrote " + outDir.getChildFile("ratings.md").getFullPathName());
 
     return failures == 0 ? 0 : 1;
