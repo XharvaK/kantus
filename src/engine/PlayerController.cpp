@@ -3921,7 +3921,9 @@ juce::var PlayerController::toJson(const te::MidiClip& clip)
     setKey(object, "settings", getRecipe(clip));
     setKey(object, "regionChords", getRegionChords(clip));
     setKey(object, "noteCount", clip.getSequence().getNumNotes());
-    setKey(object, "startBeat", clipStartBeat(clip));
+    // W1-X8: startBeat is a timeline position in edit beats (what the commands take); lengthBeats is
+    // the musical length in quarter beats, the unit of the recipe's lengthBeats.
+    setKey(object, "startBeat", clipStartEngineBeat(clip));
     setKey(object, "lengthBeats", clipEndBeat(clip) - clipStartBeat(clip));
     return object;
 }
@@ -4549,8 +4551,10 @@ juce::var PlayerController::inspectBand(te::Edit& edit, double startBeat, int ba
     const auto context = BandContextBuilder::build(edit, startQuarter,
                                                    static_cast<double>(bars) * beatsPerBar, options);
 
+    // W1-X8: startBeat and section start and end are edit beats, like the startBeat argument;
+    // beatsPerBar is quarter beats.
     auto result = makeObject();
-    setKey(result, "startBeat", startQuarter);
+    setKey(result, "startBeat", startBeat);
     setKey(result, "bars", bars);
     setKey(result, "beatsPerBar", beatsPerBar);
     setKey(result, "bpm", context.pocket.bpm);
@@ -4560,8 +4564,8 @@ juce::var PlayerController::inspectBand(te::Edit& edit, double startBeat, int ba
         auto entry = makeObject();
         setKey(entry, "name", section.name);
         setKey(entry, "role", BandContext::roleId(section.role));
-        setKey(entry, "start", startBeat + section.startBeat);
-        setKey(entry, "end", startBeat + section.endBeat);
+        setKey(entry, "start", toEngine(edit, startQuarter + section.startBeat));
+        setKey(entry, "end", toEngine(edit, startQuarter + section.endBeat));
         setKey(entry, "energy", section.energy);
         sections.add(entry);
     }

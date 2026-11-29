@@ -1,5 +1,4 @@
 #include "engine/SessionPlayerPatch.h"
-#include "engine/PlayerBeatMap.h"
 
 #include "dsp/StarterInstrumentPlugin.h"
 #include "engine/AudioSession.h"
@@ -1213,8 +1212,8 @@ juce::var SessionPlayerJam::run(AudioSession& session, const juce::var& request,
 
     auto result = makeObject();
     setProp(result, "genre", genre->name);
-    // Player readouts are quarter beats from the edit start. The request startBeat is an edit beat.
-    setProp(result, "startBeat", playerbeats::engineToQuarter(edit.tempoSequence, startBeat));
+    // W1-X8: timeline positions stay in edit beats, the unit the request uses.
+    setProp(result, "startBeat", startBeat);
     setProp(result, "bars", bars);
     setProp(result, "players", juce::var(placed));
     return result;
