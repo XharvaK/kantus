@@ -339,6 +339,90 @@ void checkW06PatchTweakKept(CommandService& service, te::Edit& edit, const Check
           freshPlugins > 0);
 }
 
+/** W1-2: player.inspectRegion carries the metric readouts of the W1-1 library. An metric that does
+    not apply is JSON null (never 0), and the old readouts keep their names and meanings. */
+void checkW12InspectReadouts(CommandService& service, te::Edit& edit, const CheckFn& check)
+{
+    auto isNumeric = [](const juce::var& value) { return value.isDouble() || value.isInt() || value.isInt64(); };
+    auto show = [&isNumeric](const juce::var& value) {
+        if (value.isVoid())
+            return juce::String("null");
+        return isNumeric(value) ? juce::String(static_cast<double>(value), 3) : juce::String("other");
+    };
+    auto hasField = [](const juce::var& object, const char* name) {
+        return object.getDynamicObject() != nullptr && object.getDynamicObject()->hasProperty(juce::Identifier(name));
+    };
+    const char* readouts[] = { "ghostVelocityGap", "physicalSpeedViolations", "groupAccentRatio", "swingRatio8",
+                               "swingRatio16", "microtimingSdMs", "arcMetrics" };
+
+    // A rock Drummer in 4/4 with a fixed seed. Every readout applies here except the bass-only and 7/8 ones.
+    const auto drumTrackId = createMidiTrack(service, "W12 Drummer Readouts");
+    const auto drummer = service.execute("player.insertDrummer",
+                                         objectOf({ { "trackId", drumTrackId }, { "bar", 631 }, { "bars", 4 },
+                                                    { "style", "rock" }, { "seed", 81 },
+                                                    { "params", objectOf({ { "engine", "rules" } }) } }));
+    const auto drumId = vget(drummer.readback, "clipId").toString();
+    const auto drumInspect = vget(inspectOf(service, drumId), "inspect");
+
+    const auto swing8 = vget(drumInspect, "swingRatio8");
+    const auto arc = vget(drumInspect, "arcMetrics");
+    const bool arcEmpty = arc.getDynamicObject() != nullptr && arc.getDynamicObject()->getProperties().size() == 0;
+    bool allFields = true;
+
+    for (const char* name : readouts)
+        allFields = allFields && hasField(drumInspect, name);
+
+    check("Players_W12InspectHasEveryNewReadout (" + juce::String(allFields ? "all present" : "missing") + ")",
+          allFields);
+    check("Players_W12DrummerGhostVelocityGapIsNumeric (gap " + show(vget(drumInspect, "ghostVelocityGap")) + ")",
+          isNumeric(vget(drumInspect, "ghostVelocityGap")));
+    check("Players_W12DrummerPhysicalSpeedViolationsAreZero (count " + show(vget(drumInspect, "physicalSpeedViolations")) + ")",
+          isNumeric(vget(drumInspect, "physicalSpeedViolations"))
+              && static_cast<double>(vget(drumInspect, "physicalSpeedViolations")) == 0.0);
+    check("Players_W12DrummerMicrotimingSdIsNumeric (ms " + show(vget(drumInspect, "microtimingSdMs")) + ")",
+          isNumeric(vget(drumInspect, "microtimingSdMs")));
+    check("Players_W12DrummerSwingRatio8InStraightToTripletRange (ratio " + show(swing8) + ")",
+          isNumeric(swing8) && static_cast<double>(swing8) >= 0.45 && static_cast<double>(swing8) <= 0.72);
+    check("Players_W12ArcMetricsIsAnEmptyObject (object " + juce::String(arc.isObject() ? "yes" : "no") + ")",
+          arcEmpty);
+    check("Players_W12FourFourGroupAccentRatioIsNull (value " + show(vget(drumInspect, "groupAccentRatio")) + ")",
+          vget(drumInspect, "groupAccentRatio").isVoid());
+
+    // A bass region that follows the rock Drummer: drum-only ghost gap is null, and the old followAlignment stays a number.
+    const auto bassTrackId = createMidiTrack(service, "W12 Bass Readouts");
+    const auto bass = insertPlayerRegion(service, "bass", bassTrackId, 631, 2,
+                                         objectOf({ { "seed", 82 }, { "followTrackId", drumTrackId } }));
+    const auto bassId = vget(bass, "clipId").toString();
+    const auto bassInspect = vget(inspectOf(service, bassId), "inspect");
+
+    check("Players_W12BassGhostVelocityGapIsNull (value " + show(vget(bassInspect, "ghostVelocityGap")) + ")",
+          vget(bassInspect, "ghostVelocityGap").isVoid());
+    check("Players_W12FollowAlignmentStaysANumber (value " + show(vget(bassInspect, "followAlignment")) + ")",
+          isNumeric(vget(bassInspect, "followAlignment")));
+
+    // A 7/8 Drummer region: the odd meter comes from the Edit, and its groups are 2+2+3. The Edit meter
+    // is put back to 4/4 afterwards, so the suites that follow see the same session.
+    auto* sig = edit.tempoSequence.getTimeSig(0);
+    const int savedNumerator = sig->numerator;
+    const int savedDenominator = sig->denominator;
+    sig->numerator = 7;
+    sig->denominator = 8;
+
+    const auto oddTrackId = createMidiTrack(service, "W12 Odd Meter Readouts");
+    const auto odd = service.execute("player.insertDrummer",
+                                     objectOf({ { "trackId", oddTrackId }, { "bar", 701 }, { "bars", 2 },
+                                                { "style", "rock" }, { "seed", 83 },
+                                                { "params", objectOf({ { "engine", "rules" } }) } }));
+    const auto oddId = vget(odd.readback, "clipId").toString();
+    const auto oddInspect = vget(inspectOf(service, oddId), "inspect");
+
+    sig->numerator = savedNumerator;
+    sig->denominator = savedDenominator;
+
+    check("Players_W12SevenEightGroupAccentRatioIsNumeric (ratio " + show(vget(oddInspect, "groupAccentRatio")) + ")",
+          isNumeric(vget(oddInspect, "groupAccentRatio")));
+}
+
 } // namespace
 
 void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
@@ -2622,6 +2706,7 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
     }
 
     checkW06PatchTweakKept(service, edit, check);
+    checkW12InspectReadouts(service, edit, check);
 
     // Leave the shared session as this suite found it: later suites walk every track's controls
     // (keyboard focus within a step budget, for one), so the tracks made here must go.
