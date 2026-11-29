@@ -7,6 +7,7 @@
 #include "engine/DrumMap.h"
 #include "engine/FlexController.h"
 #include "engine/MarkerController.h"
+#include "engine/PlayerBeatMap.h"
 
 #include <algorithm>
 #include <cmath>
@@ -22,14 +23,18 @@ const juce::Identifier kSectionEnergy ("SECTION_ENERGY");
 const juce::Identifier kPlayerNode ("PLAYER");
 const juce::Identifier kBandSeed ("bandSeed");
 
+// Every beat in this file is a quarter beat from the edit start (the BandContext unit). The edit's
+// clip positions are engine beats, so they convert here. See PlayerBeatMap.h.
 double clipStartBeat (const te::Clip& clip)
 {
-    return clip.edit.tempoSequence.toBeats (clip.getPosition().getStart()).inBeats();
+    return playerbeats::engineToQuarter (clip.edit.tempoSequence,
+                                         clip.edit.tempoSequence.toBeats (clip.getPosition().getStart()).inBeats());
 }
 
 double clipEndBeat (const te::Clip& clip)
 {
-    return clip.edit.tempoSequence.toBeats (clip.getPosition().getEnd()).inBeats();
+    return playerbeats::engineToQuarter (clip.edit.tempoSequence,
+                                         clip.edit.tempoSequence.toBeats (clip.getPosition().getEnd()).inBeats());
 }
 
 juce::ValueTree playerNodeOf (const te::Clip& clip)
@@ -196,7 +201,9 @@ bool clipLooksLikeDrums (const te::MidiClip& midi, bool drummerClip)
 
         ++total;
         const int p = note->getNoteNumber();
-        lenSum += note->getLengthBeats().inBeats();
+        const double absoluteEngine = midi.getContentStartBeat().inBeats() + note->getStartBeat().inBeats();
+        lenSum += playerbeats::engineSpanToQuarters (midi.edit.tempoSequence, absoluteEngine,
+                                                     note->getLengthBeats().inBeats());
 
         if (p >= 35 && p <= 59)
             ++drumKeys;
@@ -222,16 +229,27 @@ std::vector<UnrolledMidiNote> unrollMidiClipNotes (const te::MidiClip& midi,
                                                    double startBeat,
                                                    double endBeat)
 {
+    // The window arrives in quarter beats. Notes and loop lengths are engine beats from the content
+    // start, so the walk runs in engine beats and converts each onset and length on the way out.
     std::vector<UnrolledMidiNote> notes;
-    const double cStart = clipStartBeat (midi);
-    const double cEnd = clipEndBeat (midi);
-    const double winStart = juce::jmax (startBeat, cStart);
-    const double winEnd = juce::jmin (endBeat, cEnd);
+    const auto& sequence = midi.edit.tempoSequence;
+    const double cStart = sequence.toBeats (midi.getPosition().getStart()).inBeats();
+    const double cEnd = sequence.toBeats (midi.getPosition().getEnd()).inBeats();
+    const double winStart = juce::jmax (playerbeats::quarterToEngine (sequence, startBeat), cStart);
+    const double winEnd = juce::jmin (playerbeats::quarterToEngine (sequence, endBeat), cEnd);
 
     if (winEnd <= winStart + 1.0e-6)
         return notes;
 
     const auto& rawNotes = midi.getSequence().getNotes();
+
+    auto addNote = [&notes, &sequence] (int pitch, double absEngine, double lenEngine, int velocity)
+    {
+        notes.push_back ({ pitch,
+                           playerbeats::engineToQuarter (sequence, absEngine),
+                           playerbeats::engineSpanToQuarters (sequence, absEngine, lenEngine),
+                           velocity });
+    };
 
     if (midi.isLooping())
     {
@@ -265,7 +283,7 @@ std::vector<UnrolledMidiNote> unrollMidiClipNotes (const te::MidiClip& midi,
 
                 const double availLen = juce::jmax (0.05, juce::jmin (loopLenB - relStart, winEnd - absBeat));
                 const double lenB = juce::jmin (availLen, juce::jmax (0.05, note->getLengthBeats().inBeats()));
-                notes.push_back ({ note->getNoteNumber(), absBeat, lenB, juce::jlimit (1, 127, note->getVelocity()) });
+                addNote (note->getNoteNumber(), absBeat, lenB, juce::jlimit (1, 127, note->getVelocity()));
             }
         }
 
@@ -286,7 +304,7 @@ std::vector<UnrolledMidiNote> unrollMidiClipNotes (const te::MidiClip& midi,
 
         const double lenB = juce::jmin (juce::jmax (0.05, winEnd - absBeat),
                                         juce::jmax (0.05, note->getLengthBeats().inBeats()));
-        notes.push_back ({ note->getNoteNumber(), absBeat, lenB, juce::jlimit (1, 127, note->getVelocity()) });
+        addNote (note->getNoteNumber(), absBeat, lenB, juce::jlimit (1, 127, note->getVelocity()));
     }
 
     return notes;
@@ -561,7 +579,8 @@ std::vector<RhythmOnset> BandContextBuilder::rhythmFromTrack (const te::Edit& ed
                     if (absSec < cStartSec - 1.0e-6 || absSec >= cEndSec - 1.0e-6)
                         continue;
 
-                    const double absBeat = edit.tempoSequence.toBeats (te::TimePosition::fromSeconds (absSec)).inBeats();
+                    const double absBeat = playerbeats::engineToQuarter (edit.tempoSequence,
+                                                                         edit.tempoSequence.toBeats (te::TimePosition::fromSeconds (absSec)).inBeats());
                     if (absBeat < winStartBeat - 1.0e-6 || absBeat >= winEndBeat - 1.0e-6)
                         continue;
 
@@ -604,7 +623,7 @@ BandContext BandContextBuilder::build (const te::Edit& edit, double regionStartB
     BandContext context;
     const double start = juce::jmax (0.0, regionStartBeat);
     const double end = start + juce::jmax (0.25, regionLengthBeats);
-    const auto startPos = te::BeatPosition::fromBeats (start);
+    const auto startPos = te::BeatPosition::fromBeats (playerbeats::quarterToEngine (edit.tempoSequence, start));
 
     context.regionLengthBeats = end - start;
 
@@ -672,8 +691,9 @@ BandContext BandContextBuilder::build (const te::Edit& edit, double regionStartB
         {
             for (const auto& info : ChordController::getChords (edit))
             {
-                const double cs = info.startBeat;
-                const double ce = info.startBeat + juce::jmax (0.01, info.lengthBeats);
+                const double cs = playerbeats::engineToQuarter (edit.tempoSequence, info.startBeat);
+                const double ce = cs + playerbeats::engineSpanToQuarters (edit.tempoSequence, info.startBeat,
+                                                                          juce::jmax (0.01, info.lengthBeats));
 
                 if (ce <= start || cs >= end)
                     continue;
@@ -684,9 +704,11 @@ BandContext BandContextBuilder::build (const te::Edit& edit, double regionStartB
             // The chord at the region end, so the last bar can lead into it.
             for (const auto& info : ChordController::getChords (edit))
             {
-                const double ce = info.startBeat + juce::jmax (0.01, info.lengthBeats);
+                const double cs = playerbeats::engineToQuarter (edit.tempoSequence, info.startBeat);
+                const double ce = cs + playerbeats::engineSpanToQuarters (edit.tempoSequence, info.startBeat,
+                                                                          juce::jmax (0.01, info.lengthBeats));
 
-                if (info.startBeat <= end + 1.0e-6 && ce > end + 1.0e-6)
+                if (cs <= end + 1.0e-6 && ce > end + 1.0e-6)
                 {
                     context.nextChord = spanFromSymbol (info.name, end - start, ce - start);
                     context.hasNextChord = true;
@@ -765,15 +787,23 @@ BandContext BandContextBuilder::build (const te::Edit& edit, double regionStartB
         const auto markers = MarkerController::getMarkers (edit);
         const auto brain = edit.state.getChildWithName (kBandBrain);
 
+        // Marker positions are engine beats. The section spans below are quarter beats from the edit start.
+        std::vector<double> markerStarts;
+        markerStarts.reserve (markers.size());
+        for (const auto& marker : markers)
+            markerStarts.push_back (playerbeats::engineToQuarter (edit.tempoSequence, marker.startBeat));
+
         for (std::size_t i = 0; i < markers.size(); ++i)
         {
             const auto& m = markers[i];
-            double mEnd = m.lengthBeats > 0.0 ? m.startBeat + m.lengthBeats
-                                              : (i + 1 < markers.size() ? markers[i + 1].startBeat
+            const double mStart = markerStarts[i];
+            double mEnd = m.lengthBeats > 0.0 ? mStart + playerbeats::engineSpanToQuarters (edit.tempoSequence,
+                                                                                            m.startBeat, m.lengthBeats)
+                                              : (i + 1 < markers.size() ? markerStarts[i + 1]
                                                                         : std::numeric_limits<double>::max() / 4.0);
-            if (mEnd <= start || m.startBeat >= end)
+            if (mEnd <= start || mStart >= end)
             {
-                if (std::abs (m.startBeat - end) < 0.5)
+                if (std::abs (mStart - end) < 0.5)
                     context.regionEndsAtSectionChange = true;
                 continue;
             }
@@ -781,7 +811,7 @@ BandContext BandContextBuilder::build (const te::Edit& edit, double regionStartB
             SectionSpan section;
             section.name = m.name;
             section.role = BandContext::roleForName (m.name);
-            section.startBeat = m.startBeat - start;
+            section.startBeat = mStart - start;
             section.endBeat = juce::jmin (mEnd, end + 1024.0) - start;
             section.energy = BandContext::defaultEnergy (section.role);
 
@@ -793,7 +823,7 @@ BandContext BandContextBuilder::build (const te::Edit& edit, double regionStartB
 
             context.sections.push_back (section);
 
-            if (std::abs (m.startBeat - end) < 0.5)
+            if (std::abs (mStart - end) < 0.5)
                 context.regionEndsAtSectionChange = true;
         }
     }

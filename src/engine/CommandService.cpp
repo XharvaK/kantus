@@ -24,6 +24,7 @@
 #include "engine/MixSnapshotController.h"
 #include "engine/DrumMachineKitController.h"
 #include "engine/PlayerController.h"
+#include "engine/PlayerBeatMap.h"
 #include "engine/PatchLibrary.h"
 #include "engine/PluginHostManager.h"
 #include "engine/PositionResolver.h"
@@ -4840,7 +4841,8 @@ juce::var playerReceipt(te::Edit& edit, te::MidiClip& clip, const juce::var& ins
     setProp(receipt, "trackId", clip.getTrack() != nullptr ? clip.getTrack()->itemID.toString() : juce::String());
     setProp(receipt, "type", argValue(recipe, "type"));
     setProp(receipt, "style", argValue(recipe, "style"));
-    setProp(receipt, "startBeat", clipStartBeatAt(edit, clip));
+    // Player readouts report quarter beats from the edit start (PlayerBeatMap.h).
+    setProp(receipt, "startBeat", playerbeats::engineToQuarter(edit.tempoSequence, clipStartBeatAt(edit, clip)));
     setProp(receipt, "bars", argValue(recipe, "bars"));
     setProp(receipt, "noteCount", clip.getSequence().getNumNotes());
     setProp(receipt, "source", argValue(digest, "source"));

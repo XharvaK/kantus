@@ -189,6 +189,28 @@ void testDrummerSixEightRegion (const CheckFn& check)
            lastEnd <= 12.0 + kTolerance);
 }
 
+void testThirtyTwoBarSixEightLength (const CheckFn& check)
+{
+    // The headline symptom: a 32-bar 6/8 song at 72 BPM used to render 40 s instead of 80 s.
+    AudioSession session (false);
+    resetProject (session);
+    session.setBpm (72.0);
+    session.setTimeSignature (6, 8);
+
+    PlayerController::InsertOptions options;
+    options.type = "drummer";
+    options.startBeat = 0.0;
+    options.bars = 32;
+    options.params = seededParams (4242);
+    options.label = "W1-X8 32 bar 6/8";
+
+    juce::String error;
+    auto* clip = PlayerController::insertRegion (*addTrack (session, "W1-X8 32 bar"), options, &error);
+    check ("W1-X8 32-bar 6/8 Drummer region at 72 BPM lasts 80.0 s (was 40.0 s), got "
+               + juce::String (clip != nullptr ? clip->getPosition().getEnd().inSeconds() : -1.0, 3) + " s",
+           clip != nullptr && near (clip->getPosition().getEnd().inSeconds(), 80.0));
+}
+
 void testBassSevenEightRegion (const CheckFn& check)
 {
     AudioSession session (false);
@@ -380,6 +402,7 @@ void runPlayerBeatMapSelfTests (const CheckFn& check)
     testHelperSixEight (check);
     testHelperMixedMeters (check);
     testDrummerSixEightRegion (check);
+    testThirtyTwoBarSixEightLength (check);
     testBassSevenEightRegion (check);
     testKeysStraddlesMeterChange (check);
     testFollowedSixEightKick (check);

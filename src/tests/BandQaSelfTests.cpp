@@ -234,7 +234,10 @@ void runBandGenerationQa(const CheckFn& check, bool report, juce::StringArray& s
         // differ before any generator runs.
         BandContextBuilder::setBandSeed(edit, 4242u + static_cast<juce::uint32>(meterIndex));
 
-        const double expectedBeats = 8.0 * meter.beatsPerBar;
+        // Edit beats (engine beats): a bar is numerator engine beats, an eighth in x/8. The region
+        // ends, chords and markers below all sit on the edit timeline. W1-X8 made x/8 regions play at
+        // the written speed; this expectation used to be quarter beats (8 * beatsPerBar).
+        const double expectedBeats = 8.0 * static_cast<double>(meter.numerator);
         ChordController::addChord(edit, "C", 0.0, expectedBeats * 0.5);
         ChordController::addChord(edit, "Am", expectedBeats * 0.5, expectedBeats * 0.5);
         MarkerController::add(edit, "Verse", 0.0, expectedBeats * 0.5);

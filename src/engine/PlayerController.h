@@ -35,6 +35,14 @@ namespace te = tracktion;
         chordSource      global (Chord track) or region (REGION_CHORDS child of PLAYER)
         presetId         the preset the settings came from, informational
 
+    Beat units (see PlayerBeatMap.h). A position the caller passes in, such as startBeat,
+    endBeat, a clip position or a marker, is an EDIT beat (an engine beat, the unit of the
+    ruler and of clip positions). Inside the region code, starts, lengths (lengthBeats, the
+    chord spans of a region) and generator beats are QUARTER beats from the edit start, and so
+    are the JSON readouts (startBeat, lengthBeats, inspect and the receipts). In 4/4 the two units
+    are the same. In an x/8 meter an engine beat is an eighth, so a 6/8 bar is 6 engine beats and
+    3 quarter beats.
+
     Every write runs inside one undo transaction through undo::beginTransaction,
     so batch.apply can fold it into the batch's single step.
 */
@@ -144,6 +152,7 @@ public:
 
     /** U-01 (R20 12.1): section map, per bar energy curve and the shared band decisions
         for a range, read only. */
+    /** startBeat is an edit beat. The readout's startBeat and the band context are quarter beats. */
     static juce::var inspectBand(te::Edit& edit, double startBeat, int bars);
 
     //==============================================================================
@@ -167,7 +176,7 @@ public:
 
     struct InsertOptions {
         juce::String type = "drummer";
-        double startBeat = 0.0;
+        double startBeat = 0.0;      // an edit beat (engine beats), not a quarter beat
         int bars = 4;
         juce::var params;            // any recipe keys; missing keys come from the style defaults
         juce::String name;           // clip name, defaults to the player's display name
@@ -209,19 +218,20 @@ public:
                            bool beginTransaction = true);
 
     /** Updates start/bars/lengthBeats after a clip resize, trim, or split and regenerates
+        (newStartBeat is an edit beat, newLengthBeats a length in quarter beats)
         both this region and any followers cleanly inside the caller's undo step. */
     static bool resizeRegion(te::MidiClip& clip, double newStartBeat, double newLengthBeats,
                              bool beginTransaction = false);
     static bool syncAfterClipGeometryChange(te::MidiClip& clip, bool beginTransaction = false);
 
-    /** Regenerates the player regions that follow `changedTrack` and overlap [startBeat, endBeat),
+    /** Edit beats. Regenerates the player regions that follow `changedTrack` and overlap [startBeat, endBeat),
         then the regions that follow those, in band order (drummer, bass, keys). No transaction of
         its own: call it inside the caller's. Returns how many regions changed. */
     static int regenerateFollowers(te::Edit& edit, const te::Track& changedTrack,
                                    double startBeat, double endBeat);
 
     /** After a Chord track or marker edit: regenerates every chord following region (and its
-        followers) overlapping [startBeat, endBeat). Opens its own transaction when asked. */
+        followers) overlapping [startBeat, endBeat), in edit beats. Opens its own transaction when asked. */
     static int regenerateChordFollowers(te::Edit& edit, double startBeat, double endBeat,
                                         const juce::String& label = {}, bool beginTransaction = false);
 
@@ -229,7 +239,7 @@ public:
         project upgrade use it; tempo, meter and marker edits use regenerateRange (W0-4). */
     static int regenerateAll(te::Edit& edit, bool beginTransaction = false);
 
-    /** W0-4: marks the Session Player regions whose span touches [startBeat, endBeat] for
+    /** W0-4 (edit beats): marks the Session Player regions whose span touches [startBeat, endBeat] for
         regeneration, and schedules one coalesced regeneration about 250 ms after the last request
         on the message thread. When it runs, a region is regenerated only if its generation inputs
         (its recipe and the band context it reads) changed since its last generate. Off the message
@@ -253,7 +263,7 @@ public:
     static int totalRegenerationCountForTests();
     static void resetRegenerationCountsForTests();
 
-    /** Region chords: an array of { symbol, startBeat, lengthBeats } with starts relative to the
+    /** Region chords: an array of { symbol, startBeat, lengthBeats } in quarter beats, with starts relative to the
         region. A non empty array also sets chordSource to region; an empty one clears them and
         sets chordSource to global. Regenerates. */
     static bool setRegionChords(te::MidiClip& clip, const juce::var& chords, juce::String* error = nullptr);

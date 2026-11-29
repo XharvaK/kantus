@@ -39,7 +39,8 @@ public:
     static BandContext build (const te::Edit& edit, double regionStartBeat, double regionLengthBeats,
                               const Options& options);
 
-    /** Hits of every MIDI clip on a track inside [startBeat, endBeat), region relative,
+    /** Every beat here is a quarter beat from the edit start, the BandContext unit (see PlayerBeatMap.h).
+        Hits of every MIDI clip on a track inside [startBeat, endBeat), region relative,
         classified by drum piece when the clip is a Drummer region or the notes look
         like drums, else by register. Offsets are measured from the swung grid. */
     static std::vector<RhythmOnset> rhythmFromTrack (const te::Edit& edit, te::EditItemID trackId,
