@@ -197,25 +197,31 @@ std::vector<juce::String> chordReturnKeys(const ListeningPack::Song& song, const
     return keys;
 }
 
-/** N4: a lane's bar returns to the chord it had before. For every bar with a key, it is compared with the
-    last earlier bar that has the same key (same section, same chord symbol), and the two match when their
-    sets of (16th step, pitch) share at least 75 percent of their union. Bars of another length are not
-    compared. Returns the share of matching pairs; compared counts the pairs, and the result is 0 when no
-    pair is compared. */
+/** N4: a lane's bar returns to the chord it had before. Each bar with a key is compared with the last two
+    earlier bars that have the same key (same section, same chord symbol, same length). A note is binned by
+    its start plus 0.0625 quarter beats, so humanised timing stays on its 16th, and its cell is (16th step,
+    pitch). The bar matches a reference when the Jaccard index of the two cell sets is at least 0.75; the
+    best of the two references counts. Returns the share of matching bars; compared counts the bars that had
+    a candidate, and the result is 0 when none did. */
 double chordReturnRepeat(const std::vector<PackNote>& notes, const std::vector<double>& barStarts,
                          const std::vector<juce::String>& chords, int& compared)
 {
     const int bars = static_cast<int>(barStarts.size()) - 1;
+    std::vector<long> start16(barStarts.size());
+    for (std::size_t i = 0; i < barStarts.size(); ++i)
+        start16[i] = std::lround(barStarts[i] * 4.0);
+
     std::vector<std::set<std::pair<int, int>>> cells(static_cast<std::size_t>(juce::jmax(0, bars)));
 
-    for (const auto& note : notes)
+    for (const auto& note : notes) {
+        const long bin = static_cast<long>(std::floor((note.quarter + 0.0625) * 4.0 + 1.0e-9));
         for (int b = 0; b < bars; ++b)
-            if (note.quarter >= barStarts[static_cast<std::size_t>(b)] - 1.0e-6
-                && note.quarter < barStarts[static_cast<std::size_t>(b + 1)] - 1.0e-6) {
-                const int step = static_cast<int>(std::llround((note.quarter - barStarts[static_cast<std::size_t>(b)]) * 4.0));
-                cells[static_cast<std::size_t>(b)].insert({ step, note.pitch });
+            if (bin >= start16[static_cast<std::size_t>(b)] && bin < start16[static_cast<std::size_t>(b + 1)]) {
+                cells[static_cast<std::size_t>(b)].insert({ static_cast<int>(bin - start16[static_cast<std::size_t>(b)]),
+                                                            note.pitch });
                 break;
             }
+    }
 
     compared = 0;
     int matching = 0;
@@ -223,26 +229,34 @@ double chordReturnRepeat(const std::vector<PackNote>& notes, const std::vector<d
         if (chords[static_cast<std::size_t>(b)].isEmpty())
             continue;
 
-        int ref = -1;
-        for (int r = b - 1; r >= 0 && ref < 0; --r)
+        // The last two earlier bars with the same key: a bar may repeat either of them.
+        std::vector<int> refs;
+        for (int r = b - 1; r >= 0 && refs.size() < 2; --r)
             if (chords[static_cast<std::size_t>(r)] == chords[static_cast<std::size_t>(b)])
-                ref = r;
-
-        if (ref < 0)
-            continue;
+                refs.push_back(r);
 
         const auto rb = static_cast<std::size_t>(b);
-        const auto rr = static_cast<std::size_t>(ref);
-        if (std::abs((barStarts[rb + 1] - barStarts[rb]) - (barStarts[rr + 1] - barStarts[rr])) > 1.0e-6)
+        bool anyCandidate = false;
+        bool matched = false;
+        for (const int ref : refs) {
+            const auto rr = static_cast<std::size_t>(ref);
+            if (std::abs((barStarts[rb + 1] - barStarts[rb]) - (barStarts[rr + 1] - barStarts[rr])) > 1.0e-6)
+                continue;
+
+            anyCandidate = true;
+            int shared = 0;
+            for (const auto& cell : cells[rb])
+                shared += cells[rr].count(cell);
+            const int unionSize = static_cast<int>(cells[rb].size() + cells[rr].size()) - shared;
+            if (unionSize == 0 || shared * 4 >= unionSize * 3)
+                matched = true;
+        }
+
+        if (! anyCandidate)
             continue;
 
-        int shared = 0;
-        for (const auto& cell : cells[rb])
-            shared += cells[rr].count(cell);
-        const int unionSize = static_cast<int>(cells[rb].size() + cells[rr].size()) - shared;
-
         ++compared;
-        if (unionSize == 0 || shared * 4 >= unionSize * 3)
+        if (matched)
             ++matching;
     }
 
@@ -1030,40 +1044,39 @@ void runListeningPackSelfTests (const CheckFn& check)
     // notes again (figure memory), a pop or rock pre-chorus holds the dominant as a pedal, and a walking bass
     // lands chord tones on beats 1 and 3. The checks read the bass lanes (lane 1) of the pack songs.
     {
-        struct BassSong {
-            int number;
-            const char* label;
-        };
+        // Every non-walking bass lane of the eight pack songs must return to a chord's notes at least half the
+        // time. The walking styles (uprightJazz, jazzTwoFeel) do not use the figure memory and are skipped.
+        const std::set<juce::String> walkingStyles { "uprightJazz", "jazzTwoFeel" };
+        for (const auto& song : songs) {
+            juce::String bassStyle;
+            for (const auto& player : song.players)
+                if (player.type == "bass" && ! player.spans.empty())
+                    bassStyle = player.spans.front().style;
 
-        const std::vector<BassSong> returnSongs { { 1, "Glass Skyline" }, { 2, "Velvet Pocket" }, { 6, "Skewed Horizon" } };
-        for (const auto& entry : returnSongs) {
-            const auto* song = songNumbered(songs, entry.number);
-            if (song == nullptr) {
-                check(juce::String("N4 pack song ") + entry.label + " is listed", false);
+            const juce::String label = juce::String("song ") + juce::String(song.number) + " " + song.title;
+            if (bassStyle.isEmpty() || walkingStyles.count(bassStyle) > 0)
                 continue;
-            }
 
             juce::String error;
-            auto edit = ListeningPack::buildSong(engine, *song, &error, false);
+            auto edit = ListeningPack::buildSong(engine, song, &error, false);
             if (edit == nullptr) {
-                check(juce::String("N4 ") + entry.label + " builds headless (" + error + ")", false);
+                check(juce::String("N4 ") + label + " builds headless (" + error + ")", false);
                 continue;
             }
 
-            const auto starts = ListeningPack::barStartBeats(*song);
-            const int bars = ListeningPack::totalBars(*song);
+            const auto starts = ListeningPack::barStartBeats(song);
+            const int bars = ListeningPack::totalBars(song);
             const auto plan = songPhrasePlan(*edit, starts, bars);
-            const auto keys = chordReturnKeys(*song, plan);
+            const auto keys = chordReturnKeys(song, plan);
             const auto bass = laneNotes(*edit, 1);
 
             int compared = 0;
             const double share = chordReturnRepeat(bass, starts, keys, compared);
             const juce::String shareText = juce::String(static_cast<int>(std::lround(share * 100.0))) + " percent of "
-                                           + juce::String(compared) + " pairs";
+                                           + juce::String(compared) + " bars";
 
-            // Skewed Horizon changes meter, so only the bars of one length are compared (chordReturnRepeat).
-            check(juce::String("N4 ") + entry.label + " bass plays a chord's notes again when the chord returns in its section, "
-                      + "outside fill bars (" + shareText + ", want at least 50 percent)",
+            check(juce::String("N4 ") + label + " " + bassStyle + " bass returns to a chord's notes when the chord comes back "
+                      + "in its section (" + shareText + ", want at least 50 percent)",
                   compared > 0 && share >= 0.5);
         }
 

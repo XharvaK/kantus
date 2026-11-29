@@ -431,23 +431,23 @@ void testStyleGoldenHashes (const CheckFn& check)
     };
 
     const Golden cases[] = {
-        { "rockFinger", 601, "e5d1920f3e4f1b77" },
-        { "indiePick", 601, "b569624fc442fb73" },
-        { "popModern", 601, "d94575b340e52d1e" },
-        { "funkSlap", 601, "765a960da5126e63" },
+        { "rockFinger", 601, "9aadff23b0f443aa" }, // N4: figure memory, on purpose (the bass repeats its figure)
+        { "indiePick", 601, "7dc22d8a6f2054f6" }, // N4: figure memory, on purpose (the bass repeats its figure)
+        { "popModern", 601, "c8e40c19f74ca1ea" }, // N4: figure memory, on purpose (the bass repeats its figure)
+        { "funkSlap", 601, "75febd1bdcb8f679" }, // N4: figure memory, on purpose (the bass repeats its figure)
         { "motownSoul", 601, "33be571bb7f30f4e" },
         { "uprightJazz", 601, "8926fb0bf0ba7ce6" },
-        { "discoOctave", 601, "67f3700c55a5d222" },
-        { "synth808", 601, "b12ef843ce36b8ad" },
-        { "balladSustain", 601, "e2430e60c0c5bc5a" },
-        { "reggaeOneDrop", 601, "4903cfcbcd06e10c" },
-        { "countryTwoBeat", 601, "0db61cc7cfbde8ed" },
-        { "latinTumbao", 601, "7ce6a45486997a0e" },
-        { "pump", 601, "9d66bb67091118e5" },
-        { "sequenced", 601, "8a6f7d3a22757a19" },
-        { "neoSoul", 601, "aec0eb115b297ac7" },
-        { "gospel", 601, "28f7cf7b78cbe15d" },
-        { "afrobeat", 601, "9f6a3ff4f5fdeedb" },
+        { "discoOctave", 601, "9c07a5bb70926e8a" }, // N4: figure memory, on purpose (the bass repeats its figure)
+        { "synth808", 601, "1e05254c345e3e33" }, // N4: figure memory, on purpose (the bass repeats its figure)
+        { "balladSustain", 601, "2289f98f80c10b02" }, // N4: figure memory, on purpose (the bass repeats its figure)
+        { "reggaeOneDrop", 601, "dce3bf9ace103834" }, // N4: figure memory, on purpose (the bass repeats its figure)
+        { "countryTwoBeat", 601, "53da708128f09b0f" }, // N4: figure memory, on purpose (the bass repeats its figure)
+        { "latinTumbao", 601, "69ddfdf4bca9d7cf" }, // N4: figure memory, on purpose (the bass repeats its figure)
+        { "pump", 601, "065c70019abf920d" }, // N4: figure memory, on purpose (the bass repeats its figure)
+        { "sequenced", 601, "3938984af5451e48" }, // N4: figure memory, on purpose (the bass repeats its figure)
+        { "neoSoul", 601, "bf95d0f01668b535" }, // N4: figure memory, on purpose (the bass repeats its figure)
+        { "gospel", 601, "33c2e860eefbf9d1" }, // N4: figure memory, on purpose (the bass repeats its figure)
+        { "afrobeat", 601, "db53be9e11b270c8" }, // N4: figure memory, on purpose (the bass repeats its figure)
         { "jazzTwoFeel", 601, "1fbb45b4c0b2aeeb" },
     };
 

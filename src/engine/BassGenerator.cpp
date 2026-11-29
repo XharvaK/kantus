@@ -7,6 +7,7 @@
 #include <cstring>
 #include <initializer_list>
 #include <limits>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -437,6 +438,11 @@ struct BassPlanTuning
     /** BA4 mutation chance per bar per kind, multiplied by Variation. */
     double mutationChance = 0.15;
 
+    /** N4: a varied bar draws each of the four BA4 kinds at this chance, whatever Variation says, and
+        changes at most variedMaxSteps notes (at least one, through the displace fallback). */
+    double variedMutationChance = 0.5;
+    int variedMaxSteps = 3;
+
     /** BA7 phrase arc depth in velocity units. */
     double phraseArcDepth = 4.0;
 
@@ -494,6 +500,37 @@ double deadVelocitySpreadFor (const StyleSpec& style) noexcept
             return row.spread;
 
     return 12.0;
+}
+
+/** N4: the pop and rock family of spec 48 section 1 (Bass: popModern, rockFinger, indiePick, countryTwoBeat).
+    They hold the dominant as a pedal through a pre-chorus. */
+bool isPopRockBass (const StyleSpec& style) noexcept
+{
+    return anyStyleIs (style, { "popModern", "rockFinger", "indiePick", "countryTwoBeat" });
+}
+
+/** N4: velocity tiers a figure remembers. A repeated step keeps its stored tier, the note's own
+    velocity moves only to the nearest edge of that tier. */
+constexpr int kVelocityTiers = 4;
+
+int velocityTierOf (int velocity) noexcept
+{
+    if (velocity < 40) return 0;
+    if (velocity < 70) return 1;
+    if (velocity < 100) return 2;
+    return 3;
+}
+
+int velocityTierLow (int tier) noexcept
+{
+    static const int lows[kVelocityTiers] = { 1, 40, 70, 100 };
+    return lows[juce::jlimit (0, kVelocityTiers - 1, tier)];
+}
+
+int velocityTierHigh (int tier) noexcept
+{
+    static const int highs[kVelocityTiers] = { 39, 69, 99, 127 };
+    return highs[juce::jlimit (0, kVelocityTiers - 1, tier)];
 }
 
 /** Scale used by passing notes: dorian for minor chords, mixolydian for a dominant
@@ -643,6 +680,10 @@ int passingPitch (int prev, int target, const ChordSpan& chord, int low, int hig
 //==============================================================================
 // Region plan: controls per bar, tiers, variants and fills
 
+/** N4: how a bar uses the figure memory. stated bars store their grid row as their section's figure,
+    repeated bars play the stored figure again, and varied bars play it with 1 to 3 changed steps. */
+enum class FigureUse { none, stated, repeated, varied };
+
 struct BarPlan
 {
     double cx = 0.5;
@@ -655,6 +696,19 @@ struct BarPlan
     int fillStep = 2;                 // subdivision in 16ths
     FillShape fillShape = walkUp;
     GrooveCell cell;
+
+    // N4: the phrase role of the bar (from BandContext::phrasePlan) and its figure use.
+    PhraseRole phraseRole = PhraseRole::anchor;
+    std::uint32_t figureKey = 0;      // anchor bars: the section and parity key they share
+    std::uint32_t anchorKey = 0;      // varied bars: the key of the figure they change
+    FigureUse figure = FigureUse::none;
+    int figureBar = -1;               // the region bar that states this bar's figure (stated bars: itself)
+    /** N4: the absolute bar whose draws this figure bar uses: the section's first bar plus this bar's parity.
+        Every meter span of a section is its own region, so a region that starts mid section draws the same
+        figure as the spans before it. -1 when the bar is in no section. */
+    int statedAbs = -1;
+    bool pedal = false;               // pop or rock pre-chorus: the bass holds the dominant
+    int pedalPitch = 0;
 };
 
 struct GridCell
@@ -663,6 +717,25 @@ struct GridCell
     int fillIndex = 0;
     bool fill = false;
     bool pickup = false;
+};
+
+/** N4: one figure note's pitch, kept as its chord degree (a role character) and its semitone offset
+    from the anchor of its chord span. A repeated bar re-fits it to its own chord. */
+struct FigurePitch
+{
+    char role = 'R';
+    int semitones = 0;
+};
+
+/** N4: the figure a section's anchor bars of one key state. The grid row is the stated bar's row,
+    so the steps, the lengths (sustains) and the degrees (role characters, resolved against each
+    later chord) repeat. The velocity tiers are recorded after the velocity pass. */
+struct FigureMemory
+{
+    bool stated = false;
+    std::vector<GridCell> row;        // one cell per 16th step of the stated bar
+    std::map<int, int> tierByStep;    // velocity tier of each played step of the stated bar
+    std::map<int, FigurePitch> pitchByStep;  // degree and semitone offset from the anchor, per step
 };
 
 struct Note
@@ -683,6 +756,7 @@ struct Note
     bool approach = false;
     bool passing = false;
     bool push = false;                // R20 I3: a section push, pitched on the next root
+    bool figure = false;              // N4: a stated or repeated anchor figure step, kept against the kick lock
     bool legato = false;
     bool slid = false;
     int slideSemitones = 1;           // signed: previous pitch minus target pitch
@@ -714,6 +788,8 @@ struct Plan
     std::vector<GridCell> grid;
     std::vector<int> anchors;         // one per chord span, parallel to ctx.chords
     std::vector<BassApproachPlan> approaches;  // R20 BA2 and BA3, one entry per target
+    std::vector<PhraseBar> phrase;    // N4: the phrase plan, one entry per context bar
+    std::map<std::uint32_t, FigureMemory> figures;  // N4: the figures this region has stated
 };
 
 int absBarOf (const Plan& p, int bar) noexcept
@@ -776,6 +852,8 @@ int contextBarOf (const Plan& p, int bar) noexcept
     return p.ctx.barOf (barStartOf (p, bar) + 1.0e-3);
 }
 
+int spanIndexAt (const std::vector<ChordSpan>& spans, double beat) noexcept;
+
 void planBars (Plan& p)
 {
     const auto& r = p.request;
@@ -813,6 +891,26 @@ void planBars (Plan& p)
 
         bp.tier = tier;
         bp.turn = (b % 4 == 3) || p.ctx.isTransitionBar (contextBar);
+
+        // N4: the phrase role and the figure keys of this bar, from the shared phrase plan.
+        if (contextBar >= 0 && static_cast<std::size_t> (contextBar) < p.phrase.size())
+        {
+            const auto& entry = p.phrase[static_cast<std::size_t> (contextBar)];
+            bp.phraseRole = entry.role;
+            bp.figureKey = entry.figureKey;
+            bp.anchorKey = entry.anchorKey;
+        }
+
+        // N4: a pop or rock pre-chorus holds the dominant (the root of the section's last chord) as a pedal.
+        if (section != nullptr && section->role == SectionRole::preChorus && isPopRockBass (style)
+            && ! p.ctx.chords.empty())
+        {
+            const int lastSpan = spanIndexAt (p.ctx.chords, section->endBeat - 0.01);
+            const int firstSpan = spanIndexAt (p.ctx.chords, section->startBeat + 0.01);
+            bp.pedal = true;
+            bp.pedalPitch = closestPitch (p.ctx.chords[static_cast<std::size_t> (lastSpan)].rootPc,
+                                          p.anchors[static_cast<std::size_t> (firstSpan)], r.lowestNote, r.highestNote);
+        }
 
         // R20 I5: when another player owns the bar, the bass simplifies one tier and leaves its
         // own fill out. A bass-owned bar keeps the full tier. Empty decisions change nothing.
@@ -985,12 +1083,14 @@ char melodyRole (const Plan& p, char role, int absBar, int step, int tier) noexc
     return role;
 }
 
+int figureDrawBar (const Plan& p, int bar) noexcept;
+
 void writeCells (Plan& p)
 {
     for (int b = 0; b < p.numBars; ++b)
     {
         const auto& bp = p.bars[static_cast<std::size_t> (b)];
-        const int absBar = absBarOf (p, b);
+        const int absBar = figureDrawBar (p, b);
 
         for (int s = 0; s < p.barSteps; ++s)
         {
@@ -1106,7 +1206,7 @@ void addGhostExtras (Plan& p)
         if (! leadsIn)
             continue;
 
-        const int absBar = absBarOf (p, g / p.stepsPerBar);
+        const int absBar = figureDrawBar (p, g / p.stepsPerBar);
 
         if (drawUnit (p.seed, "ghostExtra", absBar, s, "ghostExtra") < p.request.ghostsAndMutes * 0.6)
         {
@@ -1125,7 +1225,7 @@ void addPickupHits (Plan& p)
 
     for (int b = 0; b < p.numBars; ++b)
     {
-        const int absBar = absBarOf (p, b);
+        const int absBar = figureDrawBar (p, b);
         const int base = b * p.stepsPerBar;
 
         for (int beat = 1; beat < static_cast<int> (std::lround (p.barLength)); beat += 2)
@@ -1224,7 +1324,7 @@ void addRepeats (Plan& p)
             continue;
 
         const int base = b * p.stepsPerBar;
-        const int absBar = absBarOf (p, b);
+        const int absBar = figureDrawBar (p, b);
 
         for (int s = 0; s + 2 < p.stepsPerBar; s += 2)
         {
@@ -1249,6 +1349,207 @@ void addRepeats (Plan& p)
     }
 }
 
+/** True when the drums rest this bar's bass (BandContext::decisions.layOutBass). */
+bool bassLaidOutAt (const Plan& p, int bar) noexcept
+{
+    const int contextBar = contextBarOf (p, bar);
+    return contextBar >= 0 && static_cast<std::size_t> (contextBar) < p.ctx.decisions.layOutBass.size()
+           && p.ctx.decisions.layOutBass[static_cast<std::size_t> (contextBar)];
+}
+
+/** N4: a pop or rock pre-chorus bar keeps its figure's rhythm. A sparse figure (fewer than four played
+    steps) becomes 8th note pulses on the pedal. Fill bars keep their own fill. */
+void applyPedalRhythm (Plan& p)
+{
+    for (int b = 0; b < p.numBars; ++b)
+    {
+        const auto& bp = p.bars[static_cast<std::size_t> (b)];
+
+        if (! bp.pedal || bp.fillBar)
+            continue;
+
+        const int base = b * p.stepsPerBar;
+        int played = 0;
+
+        for (int s = 0; s < p.stepsPerBar && base + s < p.totalSteps; ++s)
+        {
+            const char role = p.grid[static_cast<std::size_t> (base + s)].role;
+            played += (role != '.' && role != '-') ? 1 : 0;
+        }
+
+        if (played >= 4)
+            continue;
+
+        for (int s = 0; s < p.stepsPerBar; ++s)
+        {
+            GridCell cell;
+
+            if (base + s < p.totalSteps && s % 2 == 0)
+                cell.role = 'R';
+
+            p.grid[static_cast<std::size_t> (base + s)] = cell;
+        }
+    }
+}
+
+void copyFigureRow (Plan& p, int bar, const std::vector<GridCell>& row)
+{
+    const int base = bar * p.stepsPerBar;
+
+    for (int s = 0; s < p.stepsPerBar && base + s < p.totalSteps; ++s)
+        p.grid[static_cast<std::size_t> (base + s)] = row[static_cast<std::size_t> (s)];
+}
+
+/** N4: figure memory on the grid. The first anchor bar of each figure key in a section states its row
+    (generated as before). Every later anchor bar with that key plays the stated row again, so its steps,
+    sustains and degrees repeat, and each degree resolves against that bar's own chord. A varied bar plays
+    its section's parity figure, and applyMutations changes 1 to 3 of its steps. Fill bars and bars the
+    drums rest are left alone. */
+void applyFigureMemory (Plan& p)
+{
+    for (int b = 0; b < p.numBars; ++b)
+    {
+        auto& bp = p.bars[static_cast<std::size_t> (b)];
+
+        if (bp.figure == FigureUse::stated)
+        {
+            const int base = b * p.stepsPerBar;
+            auto& memory = p.figures[bp.figureKey];
+            memory.stated = true;
+            memory.row.assign (static_cast<std::size_t> (p.stepsPerBar), GridCell());
+
+            for (int s = 0; s < p.stepsPerBar && base + s < p.totalSteps; ++s)
+                memory.row[static_cast<std::size_t> (s)] = p.grid[static_cast<std::size_t> (base + s)];
+        }
+        else if (bp.figure == FigureUse::repeated)
+        {
+            copyFigureRow (p, b, p.figures[bp.figureKey].row);
+        }
+        else if (bp.figure == FigureUse::varied)
+        {
+            copyFigureRow (p, b, p.figures[bp.anchorKey].row);
+        }
+    }
+}
+
+/** N4: the bar whose draws a figure bar uses. Stated, repeated and varied bars draw as their stated bar,
+    so the same figure makes the same choices (approach, target, band lock). Other bars draw as themselves. */
+int figureDrawBar (const Plan& p, int bar) noexcept
+{
+    if (bar < 0 || bar >= p.numBars)
+        return absBarOf (p, juce::jmax (0, bar));
+
+    const auto& bp = p.bars[static_cast<std::size_t> (bar)];
+    const bool inFigure = bp.figure != FigureUse::none;
+
+    if (inFigure && bp.statedAbs >= 0)
+        return bp.statedAbs;
+
+    if (inFigure && bp.figureBar >= 0)
+        return absBarOf (p, bp.figureBar);
+
+    return absBarOf (p, bar);
+}
+
+/** N4: decides every bar's figure use before any draw is made. The first anchor bar of each figure key
+    in a section (not a fill, not laid out by the drums) states the figure, later anchors of that key
+    repeat it, and a varied bar copies the figure of its section's parity once that figure is stated.
+    Pop and rock pedal bars and walking styles are left to their own rules. */
+void planFigureUses (Plan& p)
+{
+    if (p.style->walking)
+        return;
+
+    std::map<std::uint32_t, int> statedBar;
+
+    for (int b = 0; b < p.numBars; ++b)
+    {
+        auto& bp = p.bars[static_cast<std::size_t> (b)];
+        bp.figure = FigureUse::none;
+        bp.figureBar = -1;
+        bp.statedAbs = -1;
+
+        if (static_cast<std::size_t> (b) < p.phrase.size() && p.phrase[static_cast<std::size_t> (b)].sectionIndex >= 0)
+        {
+            const auto& phraseBar = p.phrase[static_cast<std::size_t> (b)];
+            const int parity = ((phraseBar.barInSection % 2) + 2) % 2;
+            bp.statedAbs = absBarOf (p, b) - phraseBar.barInSection + parity;
+        }
+
+        if (bp.fillBar || bp.anchorKey == 0 || bassLaidOutAt (p, b))
+            continue;
+
+        if (bp.phraseRole == PhraseRole::anchor)
+        {
+            const auto found = statedBar.find (bp.figureKey);
+
+            if (found == statedBar.end())
+            {
+                statedBar[bp.figureKey] = b;
+                bp.figure = FigureUse::stated;
+                bp.figureBar = b;
+            }
+            else
+            {
+                bp.figure = FigureUse::repeated;
+                bp.figureBar = found->second;
+            }
+        }
+        else if (bp.phraseRole == PhraseRole::varied)
+        {
+            const auto found = statedBar.find (bp.anchorKey);
+
+            if (found != statedBar.end())
+            {
+                bp.figure = FigureUse::varied;
+                bp.figureBar = found->second;
+            }
+        }
+    }
+}
+
+/** N4: the kicks the band lock reads. A repeated figure bar takes the kicks of its stated bar, shifted
+    by whole bars, so the lock repeats with the figure even where the drummer's anchor bars differ. */
+std::vector<RhythmOnset> figureKicks (const Plan& p, const std::vector<RhythmOnset>& kicks)
+{
+    std::vector<RhythmOnset> result;
+
+    for (const auto& kick : kicks)
+    {
+        const int bar = barOfBeat (p, kick.gridBeat);
+        const bool replaced = bar >= 0 && bar < p.numBars
+                              && p.bars[static_cast<std::size_t> (bar)].figure == FigureUse::repeated;
+
+        if (! replaced)
+            result.push_back (kick);
+    }
+
+    for (int b = 0; b < p.numBars; ++b)
+    {
+        const auto& bp = p.bars[static_cast<std::size_t> (b)];
+
+        if (bp.figure != FigureUse::repeated || bp.figureBar < 0)
+            continue;
+
+        const double shift = static_cast<double> (b - bp.figureBar) * p.barLength;
+
+        for (const auto& kick : kicks)
+        {
+            if (barOfBeat (p, kick.gridBeat) != bp.figureBar)
+                continue;
+
+            RhythmOnset copy = kick;
+            copy.gridBeat += shift;
+            copy.beat += shift;
+            result.push_back (copy);
+        }
+    }
+
+    std::stable_sort (result.begin(), result.end(),
+                      [] (const RhythmOnset& a, const RhythmOnset& c) { return a.beat < c.beat; });
+    return result;
+}
+
 void buildGrid (Plan& p)
 {
     p.grid.assign (static_cast<std::size_t> (p.totalSteps + p.stepsPerBar + 16), GridCell());
@@ -1265,6 +1566,8 @@ void buildGrid (Plan& p)
 
     addGhostExtras (p);
     addPickupHits (p);
+    applyPedalRhythm (p);
+    applyFigureMemory (p);
     applyDrumFillSpans (p);
 
     for (int b = 0; b < p.numBars; ++b)
@@ -1302,6 +1605,11 @@ std::vector<Note> notesFromGrid (const Plan& p)
         n.pickup = cell.pickup;
         n.dead = cell.role == 'x';
         n.absBar = absBarOf (p, g / p.stepsPerBar);
+
+        // N4: a stated or repeated anchor figure step is kept against the kick lock.
+        const int gridBar = juce::jlimit (0, p.numBars - 1, g / p.stepsPerBar);
+        const auto figureUse = p.bars[static_cast<std::size_t> (gridBar)].figure;
+        n.figure = figureUse == FigureUse::stated || figureUse == FigureUse::repeated;
         notes.push_back (n);
     }
 
@@ -1559,25 +1867,29 @@ void planTargets (Plan& p)
             continue;
 
         const ChordSpan& chord = spans[static_cast<std::size_t> (i)];
-        const int absBar = absBarOf (p, barOfBeat (p, changeBeat));
+        // N4: a change inside a figure bar draws as the figure's stated bar, keyed by its place in the bar,
+        // so a repeated figure gets the same target and approach.
+        const int changeBar = barOfBeat (p, changeBeat);
+        const int absBar = absBarOf (p, changeBar);
+        const int drawIndex = i;
 
         BassApproachPlan plan;
         plan.changeBeat = changeBeat;
         plan.targetPitch = drawTargetPitch (p, chord, p.anchors[static_cast<std::size_t> (i)],
-                                            reference, absBar, i);
+                                            reference, absBar, drawIndex);
 
         ApproachType type = ApproachType::none;
 
         if (p.request.melody >= 0.4)
-            type = drawApproachType (p, absBar, i);
+            type = drawApproachType (p, absBar, drawIndex);
 
         plan.kind = approachTypeId (type);
         plan.approachPitch = approachPitchFor (type, plan.targetPitch, reference, chord, low, high,
-                                               drawUnit (p.seed, "approachSide", absBar, i, "side"));
+                                               drawUnit (p.seed, "approachSide", absBar, drawIndex, "side"));
 
         if (type == ApproachType::enclosure)
             plan.firstPitch = enclosureFirstPitch (plan.targetPitch, reference, chord, low, high,
-                                                   drawUnit (p.seed, "enclosure", absBar, i, "enclosure"));
+                                                   drawUnit (p.seed, "enclosure", absBar, drawIndex, "enclosure"));
 
         p.approaches.push_back (plan);
         reference = plan.targetPitch;
@@ -1784,7 +2096,7 @@ void applyBandLock (const Plan& p, std::vector<Note>& notes)
     if (p.ctx.followRhythm.empty() || r.followStrength <= 0.0)
         return;
 
-    const auto kicks = p.ctx.kicksIn (0.0, p.regionLength);
+    const auto kicks = figureKicks (p, p.ctx.kicksIn (0.0, p.regionLength));
 
     for (std::size_t k = 0; k < kicks.size(); ++k)
     {
@@ -1813,8 +2125,9 @@ void applyBandLock (const Plan& p, std::vector<Note>& notes)
 
         if (rebound)
         {
-            // The second hit of a kick double never creates or keeps a full note.
-            if (nearest != nullptr)
+            // The second hit of a kick double never creates or keeps a full note. N4: a figure step is kept,
+            // because the kick before it may lie in a bar outside the figure and so differ between repeats.
+            if (nearest != nullptr && ! nearest->figure)
             {
                 if (r.ghostsAndMutes > 0.4)
                 {
@@ -1841,6 +2154,10 @@ void applyBandLock (const Plan& p, std::vector<Note>& notes)
             continue;
         }
 
+        // N4: a figure step keeps its stored 16th when a kick is within a 16th of it, so the figure repeats.
+        if (nearest != nullptr && nearest->figure && std::abs (nearest->straight - grid) > kEps)
+            continue;
+
         if (nearest != nullptr)
         {
             nearest->straight = grid;
@@ -1850,7 +2167,8 @@ void applyBandLock (const Plan& p, std::vector<Note>& notes)
             continue;
         }
 
-        if (drawUnit (p.seed, "kickAdd", absBar, step, "kickAdd") < r.followStrength * static_cast<double> (kick.kick))
+        if (drawUnit (p.seed, "kickAdd", figureDrawBar (p, barOfBeat (p, grid)), step, "kickAdd")
+            < r.followStrength * static_cast<double> (kick.kick))
         {
             Note n;
             n.straight = grid;
@@ -1877,7 +2195,8 @@ void applyBandLock (const Plan& p, std::vector<Note>& notes)
             if (step % 2 == 0 || p.ctx.chordChangesAt (n.straight, 0.01))
                 continue;
 
-            if (drawUnit (p.seed, "thin", n.absBar, step, "thin") < (r.followStrength - 0.6) * 1.5)
+            if (drawUnit (p.seed, "thin", figureDrawBar (p, barOfBeat (p, n.straight)), step, "thin")
+                < (r.followStrength - 0.6) * 1.5)
                 n.deleted = true;
         }
     }
@@ -2283,7 +2602,11 @@ std::vector<WalkingBarPlan> planWalking (const Plan& p)
 
         if (changeHere)
         {
-            w.beatOne = p.anchors[static_cast<std::size_t> (index)];
+            // N4: beat 1 is a chord tone. A slash bass that is not a chord tone gives way to the root.
+            const bool bassIsTone = chord.bassPc < 0
+                                    || chord.hasInterval (pcOf (chord.bassPc - chord.rootPc));
+            w.beatOne = bassIsTone ? p.anchors[static_cast<std::size_t> (index)]
+                                   : closestPitch (chord.rootPc, p.anchors[static_cast<std::size_t> (index)], low, high);
         }
         else
         {
@@ -2619,13 +2942,325 @@ std::vector<Note> walkingNotes (const Plan& p)
 }
 
 
+/** N4: the pitch a figure note takes in a bar whose chord span is at beat. The degree picks the pitch
+    class in that chord (root, fifth, third or seventh; a missing third falls back to the fifth, a missing
+    seventh to the root an octave up) and the stored offset from the anchor picks its octave. Other notes
+    keep the offset and step to the nearest scale tone. */
+int figurePitchAt (const Plan& p, const FigurePitch& figure, double beat)
+{
+    const int index = spanIndexAt (p.ctx.chords, beat);
+    const ChordSpan& chord = p.ctx.chords[static_cast<std::size_t> (index)];
+    const int low = p.request.lowestNote;
+    const int high = p.request.highestNote;
+    const int target = p.anchors[static_cast<std::size_t> (index)] + figure.semitones;
+
+    int pc = -1;
+
+    switch (figure.role)
+    {
+        case 'R':
+            pc = chord.anchorPc();
+            break;
+
+        case '5':
+            pc = pcOf (chord.rootPc + chord.fifth());
+            break;
+
+        case '3':
+            pc = pcOf (chord.rootPc + (chord.third() >= 0 ? chord.third() : chord.fifth()));
+            break;
+
+        case '7':
+            if (chord.seventh() >= 0)
+                pc = pcOf (chord.rootPc + chord.seventh());
+            break;
+
+        default:
+            break;
+    }
+
+    if (pc >= 0)
+        return closestPitch (pc, target, low, high);
+
+    int pitch = intoRange (target, low, high);
+
+    if (! inScale (chord, pcOf (pitch)))
+    {
+        for (const int nudge : { -1, 1 })
+            if (inScale (chord, pcOf (pitch + nudge)) && pitch + nudge >= low && pitch + nudge <= high)
+            {
+                pitch += nudge;
+                break;
+            }
+    }
+
+    return pitch;
+}
+
+/** N4: the figure's pitches. The stated bar records each figure note's degree and its offset from its
+    anchor after resolvePitches. Repeated and varied bars re-fit the recorded notes to their own chords
+    (figurePitchAt), so a later bar with the same chord plays the same notes in the same octaves. */
+void applyFigurePitches (Plan& p, std::vector<Note>& notes)
+{
+    for (int b = 0; b < p.numBars; ++b)
+    {
+        if (p.bars[static_cast<std::size_t> (b)].figure != FigureUse::stated)
+            continue;
+
+        auto& memory = p.figures[p.bars[static_cast<std::size_t> (b)].figureKey];
+        const int absBar = absBarOf (p, b);
+
+        for (const auto& n : notes)
+            if (! n.deleted && n.figure && n.absBar == absBar)
+            {
+                const int index = spanIndexAt (p.ctx.chords, n.straight);
+                FigurePitch figure;
+                figure.role = n.role;
+                figure.semitones = n.pitch - p.anchors[static_cast<std::size_t> (index)];
+                memory.pitchByStep[barStepOf (p, n.straight)] = figure;
+            }
+    }
+
+    for (int b = 0; b < p.numBars; ++b)
+    {
+        const auto& bp = p.bars[static_cast<std::size_t> (b)];
+
+        if (bp.figure != FigureUse::repeated && bp.figure != FigureUse::varied)
+            continue;
+
+        const auto found = p.figures.find (bp.figure == FigureUse::varied ? bp.anchorKey : bp.figureKey);
+
+        if (found == p.figures.end())
+            continue;
+
+        const int absBar = absBarOf (p, b);
+
+        for (auto& n : notes)
+        {
+            if (n.deleted || n.kickAdded || n.fill || n.push || n.presetPitch || n.absBar != absBar)
+                continue;
+
+            const auto figure = found->second.pitchByStep.find (barStepOf (p, n.straight));
+
+            if (figure != found->second.pitchByStep.end())
+                n.pitch = figurePitchAt (p, figure->second, n.straight);
+        }
+    }
+}
+
+/** N4: a pop or rock pre-chorus plays its pedal pitch (the dominant, see planBars) on every note of the
+    section that is not a fill or a section push, so the bass holds the dominant through the pre-chorus. */
+void applyPreChorusPedal (const Plan& p, std::vector<Note>& notes)
+{
+    for (auto& n : notes)
+    {
+        if (n.deleted || n.fill || n.push)
+            continue;
+
+        const int bar = barOfBeat (p, n.straight);
+
+        if (bar < 0 || bar >= p.numBars || ! p.bars[static_cast<std::size_t> (bar)].pedal)
+            continue;
+
+        n.pitch = p.bars[static_cast<std::size_t> (bar)].pedalPitch;
+    }
+}
+
+/** N4: the velocity tiers of a figure. The stated bar records the tier of each played step after the
+    velocity pass. Repeated and varied bars keep each recorded step inside its tier: the note's own
+    velocity moves only to the nearest edge of that tier. */
+void applyFigureTiers (Plan& p, std::vector<Note>& notes)
+{
+    for (int b = 0; b < p.numBars; ++b)
+    {
+        if (p.bars[static_cast<std::size_t> (b)].figure != FigureUse::stated)
+            continue;
+
+        auto& memory = p.figures[p.bars[static_cast<std::size_t> (b)].figureKey];
+        const int absBar = absBarOf (p, b);
+
+        for (const auto& n : notes)
+            if (! n.deleted && ! n.dead && ! n.fill && n.absBar == absBar)
+                memory.tierByStep[barStepOf (p, n.straight)] = velocityTierOf (n.velocity);
+    }
+
+    for (int b = 0; b < p.numBars; ++b)
+    {
+        const auto& bp = p.bars[static_cast<std::size_t> (b)];
+
+        if (bp.figure != FigureUse::repeated && bp.figure != FigureUse::varied)
+            continue;
+
+        const auto found = p.figures.find (bp.figure == FigureUse::varied ? bp.anchorKey : bp.figureKey);
+
+        if (found == p.figures.end())
+            continue;
+
+        const int absBar = absBarOf (p, b);
+
+        for (auto& n : notes)
+        {
+            if (n.deleted || n.dead || n.fill || n.absBar != absBar)
+                continue;
+
+            const auto tier = found->second.tierByStep.find (barStepOf (p, n.straight));
+
+            if (tier != found->second.tierByStep.end())
+                n.velocity = juce::jlimit (velocityTierLow (tier->second), velocityTierHigh (tier->second), n.velocity);
+        }
+    }
+}
+
+/** N4: an anchor bar whose chord symbol already sounded in an earlier anchor bar of its section replays that
+    bar's notes: the same steps, pitches, lengths, timing and velocity. When the chord after the bar differs
+    from the chord after the reference, only the last approach note is re-fit to the new target. Fill bars,
+    and the notes they hold, keep their own code. A bar with no earlier same-chord anchor keeps its figure. */
+void applyFigureReplay (const Plan& p, std::vector<Note>& notes)
+{
+    if (p.style->walking || p.phrase.size() < static_cast<std::size_t> (p.numBars))
+        return;
+
+    const int low = p.request.lowestNote;
+    const int high = p.request.highestNote;
+
+    // The same chord: the same root, bass and intervals (the symbol is only a label).
+    auto sameChord = [] (const ChordSpan& a, const ChordSpan& b)
+    {
+        return a.rootPc == b.rootPc && a.anchorPc() == b.anchorPc() && a.intervals == b.intervals;
+    };
+
+    auto replayable = [&p] (int bar)
+    {
+        const auto& bp = p.bars[static_cast<std::size_t> (bar)];
+        return bp.phraseRole == PhraseRole::anchor && ! bp.fillBar && bp.figure != FigureUse::none
+               && p.phrase[static_cast<std::size_t> (bar)].sectionIndex >= 0;
+    };
+
+    for (int b = 0; b < p.numBars; ++b)
+    {
+        if (! replayable (b))
+            continue;
+
+        const auto& target = p.ctx.chordAt (barStartOf (p, b));
+        const int section = p.phrase[static_cast<std::size_t> (b)].sectionIndex;
+        int ref = -1;
+
+        for (int r = b - 1; r >= 0 && ref < 0; --r)
+            if (replayable (r) && p.phrase[static_cast<std::size_t> (r)].sectionIndex == section
+                && sameChord (p.ctx.chordAt (barStartOf (p, r)), target))
+                ref = r;
+
+        if (ref < 0)
+            continue;
+
+        const double refStart = barStartOf (p, ref);
+        const double refEnd = refStart + p.barLength;
+        const double tgtStart = barStartOf (p, b);
+        const double tgtEnd = tgtStart + p.barLength;
+        const double shift = tgtStart - refStart;
+
+        std::vector<Note> copies;
+
+        for (const auto& n : notes)
+            if (! n.deleted && ! n.fill && n.straight >= refStart - kEps && n.straight < refEnd - kEps)
+                copies.push_back (n);
+
+        if (copies.empty())
+            continue;
+
+        // A reference that holds a note over its bar line is not replayed: the tie belongs to the bar that
+        // plays it, and its hold would run into the next bar's own notes.
+        bool crossesLine = false;
+
+        for (const auto& n : copies)
+            if (n.straight + n.rawLength > refEnd + 0.05)
+                crossesLine = true;
+
+        if (crossesLine)
+            continue;
+
+        // The target bar's own velocity by step, read before its notes are replaced.
+        std::map<int, int> ownVelocityByStep;
+        std::map<int, double> ownPerformedByStep;
+
+        for (const auto& n : notes)
+            if (! n.deleted && ! n.fill && n.straight >= tgtStart - kEps && n.straight < tgtEnd - kEps)
+            {
+                ownVelocityByStep[barStepOf (p, n.straight)] = n.velocity;
+                ownPerformedByStep[barStepOf (p, n.straight)] = n.performed;
+            }
+
+        for (auto& n : notes)
+            if (! n.fill && n.straight >= tgtStart - kEps && n.straight < tgtEnd - kEps)
+                n.deleted = true;
+
+        // Velocity: the copy keeps the reference note's tier, and the value inside it comes from the target
+        // bar's own note on the same step, so the phrase arc of the target bar still shapes the velocity.
+        for (auto& n : copies)
+        {
+            const int tier = velocityTierOf (n.velocity);
+            const auto own = ownVelocityByStep.find (barStepOf (p, n.straight));
+
+            if (own != ownVelocityByStep.end())
+                n.velocity = juce::jlimit (velocityTierLow (tier), velocityTierHigh (tier), own->second);
+
+            // Timing is the target bar's own feel on each step (humanise, laid back); the steps, pitches,
+            // lengths and velocity tiers are the reference's.
+            const auto ownTime = ownPerformedByStep.find (barStepOf (p, n.straight));
+            n.straight += shift;
+            n.performed = ownTime != ownPerformedByStep.end() ? ownTime->second : n.performed + shift;
+            if (n.locked || n.kickAdded)
+                n.kickBeat += shift;
+            n.absBar = absBarOf (p, b);
+        }
+
+        // The chord after the bar decides the approach. When it differs from the chord after the reference, the
+        // last approach note takes the approach planned for the change after this bar, and no other note moves.
+        const double nextTgt = tgtEnd;
+
+        if (! sameChord (p.ctx.chordAt (nextTgt), p.ctx.chordAt (refEnd)))
+        {
+            Note* approach = nullptr;
+
+            for (auto& n : copies)
+                if (n.approach && (approach == nullptr || n.straight > approach->straight))
+                    approach = &n;
+
+            const BassApproachPlan* planned = nullptr;
+
+            for (const auto& plan : p.approaches)
+                if (std::abs (plan.changeBeat - nextTgt) < kEps)
+                    planned = &plan;
+
+            if (approach != nullptr && planned != nullptr && planned->kind != "none")
+                approach->pitch = planned->approachPitch;
+        }
+
+        notes.insert (notes.end(), copies.begin(), copies.end());
+    }
+
+    notes.erase (std::remove_if (notes.begin(), notes.end(), [] (const Note& n) { return n.deleted; }),
+                 notes.end());
+    std::stable_sort (notes.begin(), notes.end(),
+                      [] (const Note& a, const Note& b) { return a.straight < b.straight; });
+}
+
+/** N4: true when a time position falls on an odd 16th step (the e or a of a beat). */
+bool isOddSixteenth (double beats)
+{
+    const long step = std::lround (beats * 4.0);
+    return std::abs (beats * 4.0 - static_cast<double> (step)) < 0.01 && (step % 2) != 0;
+}
+
 /** R20 BA4: deterministic per-bar mutations of the curated cells. Each of the four kinds is
-    drawn at 0.15 x Variation per bar. Anchors (beat 1 and kick-locked notes) never mutate. */
+    drawn at 0.15 x Variation per bar. Anchors (beat 1 and kick-locked notes) never mutate.
+    N4: a varied bar draws the kinds at variedMutationChance whatever Variation says, and changes
+    between one and variedMaxSteps notes. */
 void applyMutations (const Plan& p, std::vector<Note>& notes)
 {
-    const double chance = kBassPlanTuning.mutationChance * clampUnit (p.request.variation);
+    const double baseChance = kBassPlanTuning.mutationChance * clampUnit (p.request.variation);
 
-    if (chance <= 0.0 || p.style->walking)
+    if (p.style->walking)
         return;
 
     const int low = p.request.lowestNote;
@@ -2650,6 +3285,20 @@ void applyMutations (const Plan& p, std::vector<Note>& notes)
         const int absBar = absBarOf (p, b);
         const double barStart = barStartOf (p, b);
         const double barEnd = barStart + p.barLength;
+        const bool varied = p.bars[static_cast<std::size_t> (b)].figure == FigureUse::varied;
+        const double chance = varied ? kBassPlanTuning.variedMutationChance : baseChance;
+        // N4: a repeated bar draws its mutations as its stated bar does, so it copies the stated bar's
+        // notes. A varied bar draws its own changes.
+        const int drawBar = varied ? absBar : figureDrawBar (p, b);
+
+        if (chance <= 0.0)
+            continue;
+
+        int changed = 0;
+        auto roomLeft = [&changed, varied]
+        {
+            return ! varied || changed < kBassPlanTuning.variedMaxSteps;
+        };
 
         std::vector<Note*> candidates;
 
@@ -2658,17 +3307,29 @@ void applyMutations (const Plan& p, std::vector<Note>& notes)
                 && n.straight >= barStart - kEps && n.straight < barEnd - kEps)
                 candidates.push_back (&n);
 
+        // N4: a varied bar only moves notes that sit on odd 16th steps (the e and a of a beat), so
+        // the structural 8th and beat notes (the fifth on a dotted-quarter pulse, the downbeats)
+        // keep their place while the figure changes.
+        std::vector<Note*> movable;
+
+        for (auto* n : candidates)
+            if (! varied || isOddSixteenth (n->straight))
+                movable.push_back (n);
+
         // 1. Displace a non-anchor note by a 16th.
-        if (! candidates.empty()
-            && drawUnit (p.seed, "mutate", absBar, 0, "displace") < chance)
+        if (roomLeft() && ! movable.empty()
+            && drawUnit (p.seed, "mutate", drawBar, 0, "displace") < chance)
         {
-            Note* note = candidates[static_cast<std::size_t> (
-                drawUnit (p.seed, "mutatePick", absBar, 0, "displacePick") * static_cast<double> (candidates.size()))];
-            const double side = drawUnit (p.seed, "mutateSide", absBar, 0, "displaceSide") < 0.5 ? -0.25 : 0.25;
+            Note* note = movable[static_cast<std::size_t> (
+                drawUnit (p.seed, "mutatePick", drawBar, 0, "displacePick") * static_cast<double> (movable.size()))];
+            const double side = drawUnit (p.seed, "mutateSide", drawBar, 0, "displaceSide") < 0.5 ? -0.25 : 0.25;
             const double moved = note->straight + side;
 
             if (moved > barStart + 0.26 && moved < barEnd - 0.26 && ! occupied (moved))
+            {
                 note->straight = moved;
+                ++changed;
+            }
         }
 
         // 2. Octave-swap a non-root note.
@@ -2678,24 +3339,28 @@ void applyMutations (const Plan& p, std::vector<Note>& notes)
             if (pcOf (n->pitch) != p.ctx.chordAt (n->straight).anchorPc())
                 swappable.push_back (n);
 
-        if (! swappable.empty()
-            && drawUnit (p.seed, "mutate", absBar, 1, "octave") < chance)
+        if (roomLeft() && ! swappable.empty()
+            && drawUnit (p.seed, "mutate", drawBar, 1, "octave") < chance)
         {
             Note* note = swappable[static_cast<std::size_t> (
-                drawUnit (p.seed, "mutatePick", absBar, 1, "octavePick") * static_cast<double> (swappable.size()))];
+                drawUnit (p.seed, "mutatePick", drawBar, 1, "octavePick") * static_cast<double> (swappable.size()))];
             const int up = note->pitch + 12;
             const int down = note->pitch - 12;
             const bool upFits = up <= high;
             const bool downFits = down >= low;
 
             if (upFits || downFits)
+            {
                 note->pitch = upFits ? up : down;
+                ++changed;
+            }
         }
 
         // 3. Tie over a bar line: the last note of the bar is held across the line when the
         // next bar starts on the same pitch class. The anchor is merged into the tie so the
         // monophony pass does not clip the held note at the line.
-        if (drawUnit (p.seed, "mutate", absBar, 3, "tie") < chance)
+        // N4: a varied bar keeps its notes inside the bar, so it never ties over the bar line.
+        if (! varied && roomLeft() && drawUnit (p.seed, "mutate", drawBar, 3, "tie") < chance)
         {
             Note* nextAnchor = nullptr;
 
@@ -2725,11 +3390,13 @@ void applyMutations (const Plan& p, std::vector<Note>& notes)
                         && n.straight >= nextAnchor->straight - 0.01
                         && n.straight < nextAnchor->straight + holdBeats - 0.01)
                         n.deleted = true;
+
+                ++changed;
             }
         }
 
         // 4. Insert a dead note into a gap of more than two 16ths.
-        if (drawUnit (p.seed, "mutate", absBar, 2, "dead") < chance)
+        if (roomLeft() && drawUnit (p.seed, "mutate", drawBar, 2, "dead") < chance)
         {
             std::vector<double> onsets;
 
@@ -2769,7 +3436,41 @@ void applyMutations (const Plan& p, std::vector<Note>& notes)
                 dead.absBar = absBar;
                 dead.pitch = pitch;
                 notes.push_back (dead);
+                ++changed;
                 break;
+            }
+        }
+
+        // N4: a varied bar changes at least one step. When none of the kinds fired, the first
+        // candidate is displaced by a 16th (a separate draw, so the other kinds keep their own).
+        if (varied && changed == 0 && ! movable.empty())
+        {
+            Note* note = movable[static_cast<std::size_t> (
+                drawUnit (p.seed, "varyFallback", absBar, 0, "varyFallback") * static_cast<double> (movable.size()))];
+            const double side = drawUnit (p.seed, "varyFallback", absBar, 1, "varyFallbackSide") < 0.5 ? -0.25 : 0.25;
+            const double moved = note->straight + side;
+
+            if (moved > barStart + 0.26 && moved < barEnd - 0.26 && ! occupied (moved))
+            {
+                note->straight = moved;
+                ++changed;
+            }
+        }
+
+        // A varied bar with no odd 16th note to move still changes one non-root note's octave.
+        if (varied && changed == 0)
+        {
+            for (auto* n : swappable)
+            {
+                const int up = n->pitch + 12;
+                const int down = n->pitch - 12;
+
+                if (up <= high || down >= low)
+                {
+                    n->pitch = up <= high ? up : down;
+                    ++changed;
+                    break;
+                }
             }
         }
     }
@@ -3993,7 +4694,9 @@ std::vector<PlayerEvent> BassGenerator::generate (const BassRequest& requestIn, 
     p.style = &styleFor (p.request.style);
 
     p.anchors = computeAnchors (p.ctx.chords, p.request.lowestNote, p.request.highestNote);
+    p.phrase = p.ctx.phrasePlan();
     planBars (p);
+    planFigureUses (p);
     planTargets (p);
     buildGrid (p);
 
@@ -4007,16 +4710,20 @@ std::vector<PlayerEvent> BassGenerator::generate (const BassRequest& requestIn, 
     std::stable_sort (notes.begin(), notes.end(), [] (const Note& a, const Note& b) { return a.straight < b.straight; });
 
     resolvePitches (p, notes);
+    applyFigurePitches (p, notes);
     applyGospelWalkUps (p, notes);
     applySectionPushes (p, notes);
 
     if (! p.style->walking)
         applyTargets (p, notes);
 
+    applyPreChorusPedal (p, notes);
     applyMutations (p, notes);
     assignTiming (p, notes);
     assignVelocity (p, notes);
     applyDrumBarVelocity (p, notes);
+    applyFigureTiers (p, notes);
+    applyFigureReplay (p, notes);
     assignArticulations (notes);
     assignLengths (p, notes);
     assignLegato (p, notes);
@@ -4068,7 +4775,9 @@ std::vector<BassApproachPlan> BassGenerator::planApproaches (const BassRequest& 
     p.style = &styleFor (p.request.style);
 
     p.anchors = computeAnchors (p.ctx.chords, p.request.lowestNote, p.request.highestNote);
+    p.phrase = p.ctx.phrasePlan();
     planBars (p);
+    planFigureUses (p);
     planTargets (p);
 
     return p.approaches;

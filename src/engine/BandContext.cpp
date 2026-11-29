@@ -683,22 +683,24 @@ std::vector<PhraseBar> BandContext::phrasePlan() const
             entry.role = PhraseRole::anchor;
         }
 
-        if (entry.role == PhraseRole::anchor && entry.sectionIndex >= 0)
+        if (entry.sectionIndex >= 0)
         {
             // Keyed by the section's absolute first bar, not its index here, so a section that a meter
-            // change splits into two regions keeps one figure in both.
+            // change splits into two regions keeps one figure in both. N4: every bar of the section
+            // carries its parity key, so varied bars can find the figure they change.
             const auto* figureSection = sections.empty() ? nullptr : &sections[static_cast<std::size_t> (entry.sectionIndex)];
             const int sectionStartBar = figureSection == nullptr ? regionStartBar
                                         : (figureSection->firstBar >= 0 ? figureSection->firstBar
                                                                         : regionStartBar + static_cast<int> (std::lround (figureSection->startBeat / barLength)));
             const auto keyBar = static_cast<std::uint32_t> (sectionStartBar);
             const auto parity = static_cast<std::uint32_t> (((entry.barInSection % 2) + 2) % 2);
-            entry.figureKey = players::hash (seed, players::tag ("phrase.figure"), keyBar, parity);
+            entry.anchorKey = players::hash (seed, players::tag ("phrase.figure"), keyBar, parity);
         }
+
+        if (entry.role == PhraseRole::anchor && entry.sectionIndex >= 0)
+            entry.figureKey = entry.anchorKey;
         else
-        {
             entry.figureKey = players::hash (seed, players::tag ("phrase.bar"), static_cast<std::uint32_t> (absBar));
-        }
     }
 
     return plan;

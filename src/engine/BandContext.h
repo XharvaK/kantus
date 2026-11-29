@@ -262,6 +262,9 @@ struct PhraseBar
     int sectionIndex = 0;            // index into BandContext::sections, 0 with no markers, -1 for a bar no marker covers
     PhraseRole role = PhraseRole::anchor;
     std::uint32_t figureKey = 0;     // anchor bars of one section share two keys (by bar parity); other bars key by bar
+    /** N4: the section's figure key for this bar's parity (the key its anchor bars share), 0 when no marker
+        covers the bar. Varied and fill bars read it to find the figure they change or fill around. */
+    std::uint32_t anchorKey = 0;
 };
 
 /** Shared band decisions, filled once per band build (R20 S4).

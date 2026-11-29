@@ -515,8 +515,10 @@ void testFourFourGoldens (const CheckFn& check)
         // N2 (spec 38 section 5.2): the only region in its edit, so its final bar takes the bass ending
         // (the beat 1 note held to the bar end and an approach into it). The golden moved from
         // 165114c71a6e3a8e for that reason only.
+        // N4 (figure memory, on purpose): the bar that returns to the chord it had in this 4-bar region replays
+        // the notes of its earlier same-chord bar, so the golden moved from ef665bd24c16462e for that reason only.
         check ("W1-X8 4/4 Bass note list keeps its golden (actual " + hash + ")",
-               hash == "ef665bd24c16462e");
+               hash == "465c8e7689fe33fc");
     }
 }
 
