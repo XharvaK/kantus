@@ -99,6 +99,17 @@ std::vector<double> offBeatSixteenths()
     return { 0.25, 0.5, 0.75, 1.25, 1.5, 1.75, 2.25, 2.5, 2.75, 3.25, 3.5, 3.75 };
 }
 
+/** N3: the key a bar's groove skeleton draws use. An anchor bar keys by its section figure, so the anchor
+    bars of one section repeat their figure; every other bar keys by its absolute bar, as before. */
+std::uint32_t skeletonDrawKey (const std::vector<PhraseBar>& plan, const BandContext& context, int bar) noexcept
+{
+    if (bar >= 0 && static_cast<std::size_t> (bar) < plan.size()
+        && plan[static_cast<std::size_t> (bar)].role == PhraseRole::anchor)
+        return plan[static_cast<std::size_t> (bar)].figureKey;
+
+    return static_cast<std::uint32_t> (context.regionStartBar + bar);
+}
+
 struct StyleProfile
 {
     juce::String id;
@@ -1149,6 +1160,8 @@ void appendSkeleton (std::vector<RawHit>& hits,
         hits.push_back (hit);
     };
 
+    const auto plan = context.phrasePlan();
+
     for (int bar = 0; bar < grooveBars; ++bar)
     {
         if (barLaysOut (context, bar))
@@ -1157,6 +1170,7 @@ void appendSkeleton (std::vector<RawHit>& hits,
         const double barStart = static_cast<double> (bar) * barLength;
         const bool variationBar = (bar % 2) == 1;
         const auto absBar = static_cast<std::uint32_t> (context.regionStartBar + bar);
+        const auto drawBar = skeletonDrawKey (plan, context, bar);
         const double barComplexity = complexityForBar (context, bar, request.complexity);
         const double kickComplexity = pieceComplexity (request.kickComplexity, barComplexity);
         const double snareComplexity = pieceComplexity (request.snareComplexity, barComplexity);
@@ -1252,7 +1266,7 @@ void appendSkeleton (std::vector<RawHit>& hits,
                             if (std::abs (k - f.first) <= 0.25 + kEpsilon)
                             {
                                 const auto slot = static_cast<std::uint32_t> (slotTickOf (k));
-                                if (players::unit (followStream, absBar, slot, players::tag ("snap")) < followStr)
+                                if (players::unit (followStream, drawBar, slot, players::tag ("snap")) < followStr)
                                     k = f.first;
                                 break;
                             }
@@ -1266,7 +1280,7 @@ void appendSkeleton (std::vector<RawHit>& hits,
                         if (containsPosition (kicks, f.first) || f.second < 0.5f)
                             continue;
                         const auto slot = static_cast<std::uint32_t> (slotTickOf (f.first));
-                        if (players::unit (followStream, absBar, slot, players::tag ("add")) < followStr * static_cast<double> (f.second))
+                        if (players::unit (followStream, drawBar, slot, players::tag ("add")) < followStr * static_cast<double> (f.second))
                             kicks.push_back (f.first);
                     }
                 }
@@ -1306,7 +1320,7 @@ void appendSkeleton (std::vector<RawHit>& hits,
                     if (! nearCrash)
                     {
                         const auto slot = static_cast<std::uint32_t> (slotTickOf (q));
-                        if (players::unit (followStream, absBar, slot, players::tag ("stab")) < followStr)
+                        if (players::unit (followStream, drawBar, slot, players::tag ("stab")) < followStr)
                         {
                             add (DrumPiece::crash, request.crashNote, barStart + q, 0.85,
                                  juce::jlimit (75, 124, style.snareVelocity + intensityShift (request.intensity, 0.8)),
@@ -1332,7 +1346,7 @@ void appendSkeleton (std::vector<RawHit>& hits,
         // Four-bar variation: a seeded late pickup on the last bar of the phrase.
         if ((bar % 4) == 3 && barComplexity > 0.35)
         {
-            const double lift = players::unit (liftStream, absBar);
+            const double lift = players::unit (liftStream, drawBar);
             const double pickupComplexity = request.kickComplexity >= 0.0 ? kickComplexity
                                                                           : request.complexity;
 
@@ -1385,7 +1399,7 @@ void appendSkeleton (std::vector<RawHit>& hits,
             const double chance = style.compChance * (0.35 + 0.9 * snareComplexity)
                                   * (0.4 + 0.6 * request.intensity);
 
-            if (players::unit (compStream, absBar, static_cast<std::uint32_t> (slotTickOf (position))) < chance)
+            if (players::unit (compStream, drawBar, static_cast<std::uint32_t> (slotTickOf (position))) < chance)
                 add (DrumPiece::snare, kSnarePitch, barStart + position, 0.22, snareAccent - 4,
                      brushTaps ? "brush.tap" : "accent", true);
         }
@@ -1446,7 +1460,7 @@ void appendSkeleton (std::vector<RawHit>& hits,
                 // A3-07: an electronic profile can open every offbeat eighth.
                 const bool open = (style.openOffbeatHats && isOffbeatEighth (position) && request.hatOpenness >= 0.05)
                                   || (openCandidate
-                                      && players::unit (openStream, absBar, static_cast<std::uint32_t> (slot)) < openChance);
+                                      && players::unit (openStream, drawBar, static_cast<std::uint32_t> (slot)) < openChance);
 
                 const int base = (accent ? style.hatAccentVelocity : style.hatNormalVelocity)
                                  + intensityShift (request.intensity, accent ? 0.8 : 0.6);
@@ -1459,7 +1473,7 @@ void appendSkeleton (std::vector<RawHit>& hits,
                 else
                 {
                     const int variation = juce::roundToInt (
-                        players::normal (hatStream, absBar, static_cast<std::uint32_t> (slot)) * 5.0);
+                        players::normal (hatStream, drawBar, static_cast<std::uint32_t> (slot)) * 5.0);
 
                     add (DrumPiece::hatClosed, request.closedHatNote, barStart + position, 0.12,
                          base + hatContour (subdivision, position) + variation,
@@ -1605,6 +1619,8 @@ void appendGroupedSkeleton (std::vector<RawHit>& hits,
         hits.push_back (hit);
     };
 
+    const auto plan = context.phrasePlan();
+
     for (int bar = 0; bar < grooveBars; ++bar)
     {
         if (barLaysOut (context, bar))
@@ -1612,6 +1628,7 @@ void appendGroupedSkeleton (std::vector<RawHit>& hits,
 
         const double barStart = static_cast<double> (bar) * barLength;
         const auto absBar = static_cast<std::uint32_t> (context.regionStartBar + bar);
+        const auto drawBar = skeletonDrawKey (plan, context, bar);
         const auto starts = groupStartsFor (context, bar);
         const double backbeat = backbeatGroupOf (starts, barLength);
         const bool brushTaps = brushUsesTaps (request, style);
@@ -1638,7 +1655,7 @@ void appendGroupedSkeleton (std::vector<RawHit>& hits,
                 if (! containsPosition (starts, q) && ! containsPosition (extraFollowKicks, q))
                 {
                     const auto slot = static_cast<std::uint32_t> (slotTickOf (q));
-                    if (players::unit (followStream, absBar, slot, players::tag ("oddKick")) < request.followStrength)
+                    if (players::unit (followStream, drawBar, slot, players::tag ("oddKick")) < request.followStrength)
                         extraFollowKicks.push_back (q);
                 }
             }
@@ -1665,7 +1682,8 @@ void appendGroupedSkeleton (std::vector<RawHit>& hits,
                      sameGrid (group, 0.0) ? "accent" : "normal", true);
             }
 
-            if (sameGrid (group, 0.0))
+            // N3: the downbeat crash sounds only where the phrase allows one; elsewhere the downbeat plays a hat.
+            if (sameGrid (group, 0.0) && context.crashAllowedInBar (plan, bar))
             {
                 add (DrumPiece::crash, request.crashNote, barStart + group, 1.0,
                      112 + juce::roundToInt (6.0 * clamp01 (request.intensity)), "crash", false);
@@ -1680,7 +1698,7 @@ void appendGroupedSkeleton (std::vector<RawHit>& hits,
             {
                 const int slot = slotTickOf (group);
                 const bool open = openChance > 0.0
-                                  && players::unit (openStream, absBar,
+                                  && players::unit (openStream, drawBar,
                                                     static_cast<std::uint32_t> (slot)) < openChance;
 
                 if (open)
@@ -1716,7 +1734,7 @@ void appendGroupedSkeleton (std::vector<RawHit>& hits,
             else
             {
                 const int variation = juce::roundToInt (
-                    players::normal (hatStream, absBar, static_cast<std::uint32_t> (slot)) * 5.0);
+                    players::normal (hatStream, drawBar, static_cast<std::uint32_t> (slot)) * 5.0);
 
                 add (DrumPiece::hatClosed, request.closedHatNote, barStart + position, 0.12,
                      hatNormal + variation, "closed", true);
@@ -1738,7 +1756,7 @@ void appendGroupedSkeleton (std::vector<RawHit>& hits,
             const double chance = style.ghostBase * (0.25 + 0.75 * clamp01 (request.ghostAmount))
                                   * (0.5 + 0.5 * clamp01 (request.intensity));
 
-            if (players::unit (ghostStream, absBar, static_cast<std::uint32_t> (slotTickOf (position))) >= chance)
+            if (players::unit (ghostStream, drawBar, static_cast<std::uint32_t> (slotTickOf (position))) >= chance)
                 continue;
 
             const int velocity = juce::jlimit (18, 44,
@@ -1761,7 +1779,7 @@ void appendGroupedSkeleton (std::vector<RawHit>& hits,
         // A seeded pickup on the last group of the phrase keeps the aksak lilt alive.
         if ((bar % 4) == 3)
         {
-            const double pickup = players::unit (liftStream, absBar);
+            const double pickup = players::unit (liftStream, drawBar);
 
             if (pickup < 0.35 + 0.5 * clamp01 (request.complexity))
                 add (DrumPiece::kick, kKickPitch, barStart + barLength - 0.25, 0.2,
@@ -1873,6 +1891,8 @@ void applyGhostTarget (std::vector<RawHit>& hits,
                              + intensityShift (request.intensity, 1.0);
     std::vector<Candidate> candidates;
 
+    const auto phraseBars = context.phrasePlan();
+
     for (int bar = 0; bar < grooveBars; ++bar)
     {
         if (barLaysOut (context, bar))
@@ -1899,13 +1919,14 @@ void applyGhostTarget (std::vector<RawHit>& hits,
             if (weight <= 1.0e-6)
                 continue;
 
-            const auto absBar = static_cast<std::uint32_t> (context.regionStartBar + bar);
+            // N3: an anchor bar keys its ghost draws by its figure, so anchor bars of one figure match.
+            const auto drawBar = skeletonDrawKey (phraseBars, context, bar);
             const auto slot = static_cast<std::uint32_t> (slotTickOf (position));
             Candidate candidate;
             candidate.bar = bar;
             candidate.position = position;
             candidate.weight = weight;
-            candidate.rank = std::pow (juce::jmax (1.0e-9, players::unit (request.seed, absBar, slot,
+            candidate.rank = std::pow (juce::jmax (1.0e-9, players::unit (request.seed, drawBar, slot,
                                                                           players::tag ("ghostAdd"))),
                                        1.0 / weight);
             candidates.push_back (candidate);
@@ -2068,11 +2089,27 @@ std::vector<FillSpan> fillSpansFor (const DrummerRequest& request, const StylePr
     const bool heavy = request.fills > 0.66;
     const int phraseBars = 4;
 
-    auto addSpan = [&spans, barLength, step, heavy, scale] (int bar, double length, bool phraseEnd)
+    // N3: fills sit on smallFill and bigFill bars only. A smallFill lasts at most 2 beats, a bigFill 2 to 4.
+    const auto plan = context.phrasePlan();
+
+    auto addSpan = [&spans, &plan, barLength, step, heavy, scale] (int bar, double length, bool phraseEnd)
     {
         for (const auto& existing : spans)
             if (existing.bar == bar)
                 return;
+
+        if (bar < 0 || static_cast<std::size_t> (bar) >= plan.size())
+            return;
+
+        const auto role = plan[static_cast<std::size_t> (bar)].role;
+
+        if (role != PhraseRole::smallFill && role != PhraseRole::bigFill)
+            return;
+
+        if (role == PhraseRole::smallFill)
+            length = std::min (length, 2.0);
+        else
+            length = juce::jlimit (2.0, 4.0, length);
 
         const double snapped = std::max (step, std::floor (length / step + 1e-6) * step);
         const double safeLength = std::min (snapped, barLength - step * 0.5);
@@ -2525,6 +2562,13 @@ void appendBrushSweeps (std::vector<RawHit>& hits, const DrummerRequest& request
 /** A push plays a kick and a crash on the eighth before the section. The anticipation is
     measured in written beats, so half time keeps the same eighth, and the crash is the
     lead hand while the kick is the foot. */
+// N3: the beat a decided push anticipates section i on. A push may crash here even though the
+// bar is not a planned crash bar, because the crash is the push and lands on the section's first bar.
+static double pushAnticipationBeat (const BandContext& context, std::size_t section)
+{
+    return context.sections[section].startBeat - (context.isOddMeter() ? context.pulseBeats() : 0.5);
+}
+
 void appendPushes (std::vector<RawHit>& hits,
                    const DrummerRequest& request,
                    const StyleProfile& style,
@@ -2540,8 +2584,7 @@ void appendPushes (std::vector<RawHit>& hits,
 
         // K-01: an odd meter anticipates by its own pulse (an eighth in 9/8, a quarter in
         // 5/4), not by a fixed eighth.
-        const double anticipation = context.sections[i].startBeat
-                                    - (context.isOddMeter() ? context.pulseBeats() : 0.5);
+        const double anticipation = pushAnticipationBeat (context, i);
 
         if (anticipation < 0.0 || anticipation >= context.regionLengthBeats - kEpsilon
             || barLaysOut (context, context.barOf (anticipation)))
@@ -3614,6 +3657,29 @@ std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawReque
     for (std::size_t i = 0; i < hits.size(); ++i)
         if (hits[i].beat >= limitBeats - 1e-9)
             removed[i] = true;
+
+    // N3: a crash sounds only at a section's first bar, the bar after a bigFill, or the song's last bar,
+    // or on the anticipation of a decided push. This catches the fill landings and the region start
+    // crash alike.
+    {
+        const auto crashPlan = context.phrasePlan();
+        const double barLen = context.beatsPerBar();
+        const auto& pushes = context.decisions.pushIntoSection;
+
+        for (std::size_t i = 0; i < hits.size(); ++i)
+        {
+            if (removed[i] || hits[i].piece != DrumPiece::crash)
+                continue;
+
+            bool pushCrash = false;
+
+            for (std::size_t section = 0; section < context.sections.size() && section < pushes.size(); ++section)
+                pushCrash = pushCrash || (pushes[section] && std::abs (hits[i].beat - pushAnticipationBeat (context, section)) <= 0.02);
+
+            if (! pushCrash && ! context.crashAllowedInBar (crashPlan, static_cast<int> (std::floor (hits[i].beat / barLen + 1.0e-6))))
+                removed[i] = true;
+        }
+    }
 
     applyPieceMask (hits, removed, request);
     applyCrashAndTomRule (hits, removed, bpm);

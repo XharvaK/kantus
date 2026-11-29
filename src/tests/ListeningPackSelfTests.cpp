@@ -708,12 +708,71 @@ void runListeningPackSelfTests (const CheckFn& check)
 
             const auto starts = ListeningPack::barStartBeats(*song);
             const int bars = ListeningPack::totalBars(*song);
+
+            // The song's section of each bar, from the form (a section may span two meter regions).
+            std::vector<int> songSection(static_cast<std::size_t>(bars), -1);
+            {
+                int ordinal = 0;
+                int first = 0;
+                for (const auto& section : song->sections) {
+                    for (int k = 0; k < section.bars && first + k < bars; ++k)
+                        songSection[static_cast<std::size_t>(first + k)] = ordinal;
+                    first += section.bars;
+                    ++ordinal;
+                }
+            }
+
+            // The drum lane is one region per meter run (buildSong), so each region plans its own bars with
+            // BandContextBuilder, and the song plan is those plans placed on the song bars.
+            std::vector<int> regionFirstBars;
+            {
+                const auto drumTracks = te::getAudioTracks(*edit);
+                for (auto* clip : drumTracks.getUnchecked(0)->getClips()) {
+                    auto* midi = dynamic_cast<te::MidiClip*>(clip);
+                    if (midi == nullptr)
+                        continue;
+
+                    const double engineStart = edit->tempoSequence.toBeats(midi->getPosition().getStart()).inBeats();
+                    const double quarter = playerbeats::engineToQuarter(edit->tempoSequence, engineStart);
+                    for (int b = 0; b < bars; ++b)
+                        if (std::abs(starts[static_cast<std::size_t>(b)] - quarter) < 1.0e-3) {
+                            regionFirstBars.push_back(b);
+                            break;
+                        }
+                }
+                std::sort(regionFirstBars.begin(), regionFirstBars.end());
+            }
+
+            std::vector<PhraseBar> plan(static_cast<std::size_t>(bars));
+            std::vector<double> pushAnticipations;
+            int planned = 0;
             BandContextBuilder::Options options;
-            const auto context = BandContextBuilder::build(*edit, 0.0, starts[static_cast<std::size_t>(bars)], options);
-            const auto plan = context.phrasePlan();
-            const bool planOk = static_cast<int>(plan.size()) == bars;
-            check("N3 " + songName + " phrase plan has one entry per bar (" + juce::String(static_cast<int>(plan.size()))
-                      + " of " + juce::String(bars) + ")",
+            for (std::size_t r = 0; r < regionFirstBars.size(); ++r) {
+                const int first = regionFirstBars[r];
+                const int last = r + 1 < regionFirstBars.size() ? regionFirstBars[r + 1] : bars;
+                const auto region = BandContextBuilder::build(*edit, starts[static_cast<std::size_t>(first)],
+                                                              starts[static_cast<std::size_t>(last)]
+                                                                  - starts[static_cast<std::size_t>(first)],
+                                                              options);
+                const auto regionPlan = region.phrasePlan();
+                for (int b = first; b < last && b - first < static_cast<int>(regionPlan.size()); ++b) {
+                    plan[static_cast<std::size_t>(b)] = regionPlan[static_cast<std::size_t>(b - first)];
+                    ++planned;
+                }
+
+                // N3: a decided push anticipates its section on the same beat the rules engine and the
+                // renderer place its kick and crash, so those crashes are not outside the plan.
+                const auto& pushes = region.decisions.pushIntoSection;
+                for (std::size_t i = 0; i < region.sections.size() && i < pushes.size(); ++i)
+                    if (pushes[i])
+                        pushAnticipations.push_back(starts[static_cast<std::size_t>(first)]
+                                                    + region.sections[i].startBeat
+                                                    - (region.isOddMeter() ? region.pulseBeats() : 0.5));
+            }
+
+            const bool planOk = ! regionFirstBars.empty() && planned == bars;
+            check("N3 " + songName + " phrase plan has one entry per bar, over " + juce::String(static_cast<int>(regionFirstBars.size()))
+                      + " meter regions (" + juce::String(planned) + " of " + juce::String(bars) + ")",
                   planOk);
 
             std::vector<std::set<std::pair<int, int>>> cells(static_cast<std::size_t>(bars));
@@ -722,20 +781,28 @@ void runListeningPackSelfTests (const CheckFn& check)
             int hatAll = 0;
             int hatCore = 0;
 
+            // Each onset quantizes to the nearest 16th of the song first, so a note a few milliseconds early
+            // (humanized timing) still sits on its own bar's downbeat and not on the bar before it.
             for (const auto& note : laneNotes(*edit, 0)) {
+                const long long grid = std::llround(note.quarter * 4.0);
                 int bar = -1;
                 for (int b = 0; b < bars && bar < 0; ++b)
-                    if (note.quarter >= starts[static_cast<std::size_t>(b)] - 1.0e-6
-                        && note.quarter < starts[static_cast<std::size_t>(b + 1)] - 1.0e-6)
+                    if (grid >= std::llround(starts[static_cast<std::size_t>(b)] * 4.0)
+                        && grid < std::llround(starts[static_cast<std::size_t>(b + 1)] * 4.0))
                         bar = b;
                 if (bar < 0)
                     continue;
 
                 const auto b = static_cast<std::size_t>(bar);
                 const int cls = drumClass(note.pitch);
-                cells[b].insert({ static_cast<int>(std::lround((note.quarter - starts[b]) * 4.0)), cls });
+                cells[b].insert({ static_cast<int>(grid - std::llround(starts[b] * 4.0)), cls });
                 toms[b] += cls == 3 ? 1 : 0;
-                crashes[b] += cls == 4 ? 1 : 0;
+
+                bool pushCrash = false;
+                for (const double anticipation : pushAnticipations)
+                    pushCrash = pushCrash || std::abs(note.quarter - anticipation) <= 0.05;
+
+                crashes[b] += (cls == 4 && ! pushCrash) ? 1 : 0;
                 hatAll += cls == 2 ? 1 : 0;
                 hatCore += (cls == 2 && note.pitch != 44) ? 1 : 0;
             }
@@ -744,6 +811,7 @@ void runListeningPackSelfTests (const CheckFn& check)
                 int compared = 0;
                 int offenders = 0;
                 int worst = 0;
+                juce::String firstOffender;
 
                 for (int b = 0; planOk && b < bars; ++b) {
                     const auto& bar = plan[static_cast<std::size_t>(b)];
@@ -753,7 +821,7 @@ void runListeningPackSelfTests (const CheckFn& check)
                     int ref = -1;
                     for (int r = 0; r < b && ref < 0; ++r) {
                         const auto& earlier = plan[static_cast<std::size_t>(r)];
-                        if (earlier.role == PhraseRole::anchor && earlier.sectionIndex == bar.sectionIndex
+                        if (earlier.role == PhraseRole::anchor && songSection[static_cast<std::size_t>(r)] == songSection[static_cast<std::size_t>(b)]
                             && (earlier.barInSection % 2) == (bar.barInSection % 2))
                             ref = r;
                     }
@@ -774,11 +842,23 @@ void runListeningPackSelfTests (const CheckFn& check)
 
                     ++compared;
                     worst = juce::jmax(worst, differing);
-                    offenders += differing > 2 ? 1 : 0;
+                    if (differing > 2) {
+                        ++offenders;
+                        if (firstOffender.isEmpty()) {
+                            firstOffender = "bar " + juce::String(b + 1) + " vs bar " + juce::String(ref + 1) + ":";
+                            for (const auto& cell : cells[rb])
+                                if (cells[rr].count(cell) == 0)
+                                    firstOffender << " +" << juce::String(cell.first) << "/" << juce::String(cell.second);
+                            for (const auto& cell : cells[rr])
+                                if (cells[rb].count(cell) == 0)
+                                    firstOffender << " -" << juce::String(cell.first) << "/" << juce::String(cell.second);
+                        }
+                    }
                 }
 
                 check("N3 " + songName + " anchor bars repeat their section's first figure, at most 2 cells differ (" + juce::String(compared)
-                          + " bars compared, " + juce::String(offenders) + " over, worst " + juce::String(worst) + ")",
+                          + " bars compared, " + juce::String(offenders) + " over, worst " + juce::String(worst) + ", first: "
+                          + firstOffender + ")",
                       compared > 0 && offenders == 0);
             }
 
@@ -804,6 +884,7 @@ void runListeningPackSelfTests (const CheckFn& check)
 
             if (number == 5 || number == 6) {
                 int outside = 0;
+                juce::String firstOutside;
                 for (int b = 0; planOk && b < bars; ++b) {
                     const auto b_ = static_cast<std::size_t>(b);
                     if (crashes[b_] == 0)
@@ -812,11 +893,16 @@ void runListeningPackSelfTests (const CheckFn& check)
                     const bool firstOfSection = plan[b_].barInSection == 0;
                     const bool afterBigFill = b > 0 && plan[b_ - 1].role == PhraseRole::bigFill;
                     const bool lastBar = b == bars - 1;
-                    outside += (firstOfSection || afterBigFill || lastBar) ? 0 : 1;
+                    if (! (firstOfSection || afterBigFill || lastBar)) {
+                        ++outside;
+                        if (firstOutside.isEmpty())
+                            firstOutside = "bar " + juce::String(b + 1) + " (" + BandContext::phraseRoleId(plan[b_].role)
+                                           + ", bar " + juce::String(plan[b_].barInSection + 1) + " of its section)";
+                    }
                 }
 
-                check("N3 " + songName + " crash notes sit only in a section's first bar, the bar after a bigFill, or the song's last bar ("
-                          + juce::String(outside) + " elsewhere)",
+                check("N3 " + songName + " crash notes sit only in a section's first bar, the bar after a bigFill, the song's last bar, or a push's anticipation ("
+                          + juce::String(outside) + " elsewhere" + (firstOutside.isEmpty() ? juce::String() : ", first at " + firstOutside) + ")",
                       planOk && outside == 0);
             }
 

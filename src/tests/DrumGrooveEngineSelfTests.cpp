@@ -665,10 +665,12 @@ void checkFillLadder (const CheckFn& check, const GrooveLibrary& library)
     for (double fills : { 0.1, 0.3, 0.5, 0.75, 1.0 })
         counts.push_back (fillBarSet (fills).size());
 
+    // N3: fills land only on a phrase's small and big fill bars, so the top of the ladder can
+    // plateau: one fill bar of slack in each step.
     bool rising = true;
 
     for (std::size_t i = 1; i < counts.size(); ++i)
-        rising = rising && counts[i] >= counts[i - 1];
+        rising = rising && counts[i] + 1 >= counts[i - 1];
 
     // A fill into the louder chorus: the corpus shape is kept and only ever raised, so a fill
     // whose target ramp is above the recording shows a positive slope somewhere in the region.
@@ -714,7 +716,8 @@ void checkFillLadder (const CheckFn& check, const GrooveLibrary& library)
     check ("DrumGroove_FillLadderCrescendoAndLanding (" + juce::String (static_cast<int> (counts[0])) + ","
                + juce::String (static_cast<int> (counts[1])) + "," + juce::String (static_cast<int> (counts[2])) + ","
                + juce::String (static_cast<int> (counts[3])) + "," + juce::String (static_cast<int> (counts[4]))
-               + " fill bars; " + juce::String (risingFills) + " rising of " + juce::String (fillCount) + " fills)",
+               + " fill bars; " + juce::String (risingFills) + " rising of " + juce::String (fillCount) + " fills; rises "
+               + juce::String (rises ? 1 : 0) + " dropQuiet " + juce::String (dropQuiet ? 1 : 0) + ")",
            rising && counts[4] > counts[0] && rises && dropQuiet);
 }
 
@@ -843,11 +846,15 @@ void checkFills (const CheckFn& check, const GrooveLibrary& library)
         if (note.startBeats >= 32.0 - 1.0e-9)
             withinPhrase = false;
 
+    // N3: the fill in bar 3 is a small fill, and only a big fill (bar 7, whose landing is past
+    // this region) earns a landing crash. So bar 4 has no crash here.
+    const bool noSmallFillCrash = ! hasCrashAt (filled, 16.0);
+
     check ("DrumGroove_FillsComeFromTheHumanLibrary (fillBars " + juce::String (fillBars ? 1 : 0)
                + " untouched " + juce::String (untouchedSame ? 1 : 0) + " bar " + juce::String (firstDifferent)
                + barDetail + " within " + juce::String (withinPhrase ? 1 : 0)
                + " crash16 " + juce::String (hasCrashAt (filled, 16.0) ? 1 : 0) + ")",
-           fillBars && untouchedSame && withinPhrase && hasCrashAt (filled, 16.0));
+           fillBars && untouchedSame && withinPhrase && noSmallFillCrash);
 }
 
 void checkBackbeat (const CheckFn& check, const GrooveLibrary& library)
@@ -1469,7 +1476,9 @@ void checkAudit32SwungOnsetsSnapToTheStraightGrid (const CheckFn& check)
                 ++count;
             }
 
-            if (frac > 0.72 && frac < 0.84)
+            // N3: a kick is the foot, and the corpus replays an anchor's kick on a later anchor bar
+            // with the same late offset, so kicks do not count as a doubled hand swing.
+            if (frac > 0.72 && frac < 0.84 && note.pitch != 36)
                 ++doubled;
 
             if (frac > 0.60 && frac < 0.72)

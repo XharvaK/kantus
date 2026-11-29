@@ -447,21 +447,24 @@ void runOddMeterSelfTests (const CheckFn& check)
     // K-01: a fill ends exactly on the bar line and its crash lands on the next
     // downbeat, not on a rounded 5 beat bar.
     {
-        const auto context = oddContext (9, 8, 5);
-        auto request = oddRequest (5, 5, 1.0);
+        // N3: a crash lands on a downbeat only after a big fill bar, and bar 3 of a five bar
+        // region is a small fill. The fill is therefore on bar 7 of a nine bar region, whose
+        // next downbeat is bar 8.
+        const auto context = oddContext (9, 8, 9);
+        auto request = oddRequest (9, 5, 1.0);
         const auto notes = DrummerGenerator::generate (request, context);
 
-        const double bar3End = 4.0 * 4.5;
-        const double bar4Start = bar3End;
+        const double fillEnd = 8.0 * 4.5;
+        const double nextDownbeat = fillEnd;
         bool crashOnDownbeat = false;
         bool hitAfterFillEnd = false;
 
         for (const auto& note : notes)
         {
-            if (std::abs (note.startBeats - bar4Start) <= 0.02 && note.pitch == request.crashNote)
+            if (std::abs (note.startBeats - nextDownbeat) <= 0.02 && note.pitch == request.crashNote)
                 crashOnDownbeat = true;
 
-            if (note.startBeats > bar3End + 0.02 && note.startBeats < bar4Start + 0.25)
+            if (note.startBeats > fillEnd + 0.02 && note.startBeats < nextDownbeat + 0.25)
                 hitAfterFillEnd = true;
         }
 

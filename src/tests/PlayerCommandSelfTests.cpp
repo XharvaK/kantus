@@ -1210,14 +1210,18 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
             // BA4 vocabulary and BA8 meter cells.
             // A2-07 (R20 W2): the drummer hashes moved after A2-01 ghost target and A2-02
             // measured rules velocities, the S3 lean and the S2 residual.
-            { "drummer", "rock", 101, "02656cdd19a1e19f" },
-            { "drummer", "funk", 102, "c78edd70fcfc7b0a" },
+            // N3 (phrase plan, on purpose): the rock, funk, boombap and drumandbass drummer hashes moved
+            // because the shared phrase plan sets fill bars, anchor figures and crash bars, and the
+            // random keys change with it.
+            { "drummer", "rock", 101, "634886651749549b" },
+            { "drummer", "funk", 102, "f16a1c2eed908d10" },
             // A3-11: the six electronic rules profiles are pinned once A3-07 adds them.
             { "drummer", "house", 201, "914a83dcc94ff93d" },
             { "drummer", "techno", 202, "d884ec210c69718e" },
             { "drummer", "trap", 203, "4051211ec75de6c1" },
             // M4: hatWithSnare multiplies snare timing residual by style.humanizeScale.
-            { "drummer", "boombap", 204, "c9413c8eb384eb92" },
+            // N3 (phrase plan, on purpose): see the rock and funk rows above.
+            { "drummer", "boombap", 204, "aff7259c353c4c6b" },
             // W0-1 re-baseline: SP-1 (e68d0d3) claim 10, the region-end overhang clamp. DrummerGenerator drops hits
             // at the region end and caps note lengths at the region end (writeEvents also applies the 8 ms flam
             // separation, which the diff does not separate from the clamp).
@@ -1225,7 +1229,8 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
             // so it holds the song end and its final bar takes the ending rules. The hashes moved for
             // that reason only; the expected values below are the new endings.
             { "drummer", "ukgarage", 205, "cd72282150cce818" },
-            { "drummer", "drumandbass", 206, "9d0846b4869da8f3" },
+            // N3 (phrase plan, on purpose): see the rock and funk rows above.
+            { "drummer", "drumandbass", 206, "6ca92bac1528b4b9" },
             { "bass", "rockFinger", 103, "72cab77650e2cb83" },
             { "bass", "motownSoul", 104, "0fc2ad22ed967c81" },
             { "keys", "blockChords", 105, "476b281e2bc952d4" },

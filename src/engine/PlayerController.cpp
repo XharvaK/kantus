@@ -3582,6 +3582,14 @@ juce::var PlayerController::inspect(const te::MidiClip& clip)
         setKey(result, "followAlignment", static_cast<double>(aligned) / static_cast<double>(starts.size()));
     setKey(result, "eventsHash", getKey(recipe, "lastEventsHash"));
 
+    // N3: the phrase plan of the region, one role name per bar. Every player reads the same plan.
+    {
+        juce::Array<juce::var> phraseRoles;
+        for (const auto& bar : context.phrasePlan())
+            phraseRoles.add(BandContext::phraseRoleId(bar.role));
+        setKey(result, "phraseRoles", juce::var(phraseRoles));
+    }
+
     if (type == "drummer") {
         setKey(result, "droppedForKit", getKey(recipe, "lastDroppedForKit", 0));
 
@@ -4758,6 +4766,14 @@ juce::var PlayerController::inspectBand(te::Edit& edit, double startBeat, int ba
     for (int bar = 0; bar < bars; ++bar)
         energy.add(context.energyAt(static_cast<double>(bar) * beatsPerBar));
     setKey(result, "energyCurve", juce::var(energy));
+
+    // N3: the phrase plan of the band, one role name per bar (see BandContext::phrasePlan).
+    {
+        juce::Array<juce::var> phraseRoles;
+        for (const auto& bar : context.phrasePlan())
+            phraseRoles.add(BandContext::phraseRoleId(bar.role));
+        setKey(result, "phraseRoles", juce::var(phraseRoles));
+    }
 
     auto decisions = makeObject();
 

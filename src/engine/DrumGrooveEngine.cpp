@@ -497,6 +497,7 @@ struct Candidate
     double busyRank = 0.5;
     double velRank = 0.5;
     double score = 0.0;
+    bool pedalLed = false;           // the most used hat or ride piece is the pedal hat
 };
 
 struct Pick
@@ -533,6 +534,10 @@ Pick choosePerformance (const DrummerRequest& request, const BandContext& contex
             double sync = 0.0;
             double velocity = 0.0;
             bool hasCore = false;
+            int closedCount = 0;
+            int openCount = 0;
+            int rideCount = 0;
+            int pedalCount = 0;
 
             for (int index : playable)
             {
@@ -543,8 +548,20 @@ Pick choosePerformance (const DrummerRequest& request, const BandContext& contex
 
                 if (const GrooveEvent* events = library.phraseEvents (phrase))
                     for (int e = 0; e < phrase.eventCount; ++e)
+                    {
                         if (hasCoreGroovePiece (events[e].piece))
                             hasCore = true;
+
+                        switch (events[e].piece)
+                        {
+                            case GroovePiece::hatClosed: ++closedCount; break;
+                            case GroovePiece::hatOpen:   ++openCount; break;
+                            case GroovePiece::ride:
+                            case GroovePiece::rideBell:  ++rideCount; break;
+                            case GroovePiece::hatPedal:  ++pedalCount; break;
+                            default: break;
+                        }
+                    }
             }
 
             // A groove without kick, hi-hat or ride cannot carry a song, whatever its style.
@@ -558,6 +575,9 @@ Pick choosePerformance (const DrummerRequest& request, const BandContext& contex
             candidate.drummer = perf.drummer;
             candidate.busy = 0.5 * density / n + 0.5 * sync / n;
             candidate.velocity = velocity / n;
+
+            // N3: the timekeeper is the piece used most. A pedal hat led groove is a soft foot chick, not a timekeeper.
+            candidate.pedalLed = pedalCount > juce::jmax (closedCount, openCount, rideCount);
             all.push_back (candidate);
         }
     }
@@ -588,6 +608,25 @@ Pick choosePerformance (const DrummerRequest& request, const BandContext& contex
                        {
                            return backbeatShare (library, c.performance) < kMinBackbeatShare;
                        }),
+                       all.end());
+    }
+
+    // N3: a style with a pop, rock or funk family prefers a take whose timekeeper is the closed hat or
+    // ride. A pedal hat led take (a soft foot chick) is dropped while such a take is available.
+    {
+        const bool timekeeperStyle = std::any_of (familyStyles.begin(), familyStyles.end(), [&library] (int styleIndex)
+        {
+            if (styleIndex < 0)
+                return false;
+
+            const auto& name = library.styles()[styleIndex];
+            return name == "pop" || name == "rock" || name == "funk";
+        });
+
+        const bool anyKeeper = std::any_of (all.begin(), all.end(), [] (const Candidate& c) { return ! c.pedalLed; });
+
+        if (timekeeperStyle && anyKeeper)
+            all.erase (std::remove_if (all.begin(), all.end(), [] (const Candidate& c) { return c.pedalLed; }),
                        all.end());
     }
 
@@ -670,6 +709,14 @@ struct Hit
     bool dead = false;
 };
 
+/** N3: the hits of a section's first anchor chunk, which its later anchor chunks replay bar for bar. */
+struct AnchorTemplate
+{
+    int chunk = 0;
+    int phrase = -1;
+    std::vector<Hit> hits;
+};
+
 struct FillPool
 {
     std::vector<int> indices;     // global fill indices
@@ -715,6 +762,8 @@ public:
     const GrooveStats* stats = nullptr;   // measured tables, for conform velocities
     int restOpenness = 0;                 // A-06: the take's resting closed hat openness
     std::vector<int> familyStyles;
+    std::vector<PhraseBar> plan;          // N3: the phrase plan of the region, shared with the other players
+    std::map<int, AnchorTemplate> anchorTemplates;   // N3: each anchor section's first anchor chunk, by section index
 
     // Outputs of the rendering.
     std::vector<int> usedPhrases;
@@ -724,6 +773,54 @@ public:
     {
         return bar >= 0 && static_cast<size_t> (bar) < context.decisions.layOut.size()
             && context.decisions.layOut[static_cast<size_t> (bar)];
+    }
+
+    /** N3: the phrase role of a region bar. A bar the plan does not reach plays as a varied bar. */
+    PhraseRole roleOf (int bar) const noexcept
+    {
+        return bar >= 0 && static_cast<size_t> (bar) < plan.size() ? plan[static_cast<size_t> (bar)].role
+                                                                    : PhraseRole::varied;
+    }
+
+    bool anchorBar (int bar) const noexcept
+    {
+        return bar >= 0 && static_cast<size_t> (bar) < plan.size()
+            && plan[static_cast<size_t> (bar)].role == PhraseRole::anchor;
+    }
+
+    /** N3: the key a bar's random draws use. An anchor bar keys by its section figure, so anchor bars that
+        share a figure draw the same events; every other bar keys by its absolute bar, as before. */
+    std::uint32_t drawKey (int bar) const noexcept
+    {
+        if (anchorBar (bar))
+            return plan[static_cast<size_t> (bar)].figureKey;
+
+        return u32 (context.regionStartBar + bar);
+    }
+
+    /** N3: a two bar chunk repeats the section's anchor phrase when each of its bars is an anchor at the
+        same figure parity as its place in the chunk, so bar 1 matches bar 5 and bar 2 matches bar 6. */
+    bool anchorChunk (int chunk) const noexcept
+    {
+        bool any = false;
+
+        for (int k = 0; k < spanBars; ++k)
+        {
+            const int bar = chunk * spanBars + k;
+
+            if (bar >= bars)
+                break;
+
+            if (! anchorBar (bar))
+                return false;
+
+            if ((((plan[static_cast<size_t> (bar)].barInSection % 2) + 2) % 2) != k % 2)
+                return false;
+
+            any = true;
+        }
+
+        return any;
     }
 
     bool fillOwnedByOther (int bar) const noexcept
@@ -737,6 +834,8 @@ public:
 
     void prepareBars()
     {
+        plan = context.phrasePlan();
+
         const auto n = static_cast<size_t> (bars);
         ixBar.assign (n, 0.5);
         cxBar.assign (n, 0.5);
@@ -870,6 +969,44 @@ public:
 
         for (int chunk = 0; chunk < chunks; ++chunk)
         {
+            // N3: an anchor chunk takes the section's first anchor phrase again, so every anchor bar of the
+            // section plays the same figure. Other chunks take the next phrase of the run.
+            const bool anchored = anchorChunk (chunk);
+            const int firstBar = chunk * spanBars;
+            const int sectionKey = static_cast<size_t> (firstBar) < plan.size()
+                                       ? plan[static_cast<size_t> (firstBar)].sectionIndex
+                                       : -1;
+
+            if (anchored)
+            {
+                const auto found = anchorTemplates.find (sectionKey);
+
+                if (found != anchorTemplates.end())
+                {
+                    // A later anchor chunk replays the section's first anchor chunk, shifted by whole bars, so
+                    // every anchor bar of the section sounds the same events, ghosts included.
+                    const auto& source = found->second;
+                    const int shiftBars = (chunk - source.chunk) * spanBars;
+                    priorPhrase = previousPhrase;
+                    previousPhrase = source.phrase;
+                    usedPhrases.push_back (source.phrase);
+
+                    for (Hit hit : source.hits)
+                    {
+                        hit.bar += shiftBars;
+
+                        if (hit.dead || hit.bar < 0 || hit.bar >= bars || barLaysOut (hit.bar))
+                            continue;
+
+                        hit.grid += shiftBars * kBarBeats;
+                        hit.beat += shiftBars * kBarBeats;
+                        hits.push_back (hit);
+                    }
+
+                    continue;
+                }
+            }
+
             const int phraseIndex = chunkPhrase (chunk, run, previousPhrase, priorPhrase);
             usedPhrases.push_back (phraseIndex);
 
@@ -918,7 +1055,7 @@ public:
                 const bool simpKicks = simplifyBar[b] || (kickComplexity >= 0.0 && barKickCx < 0.35);
 
                 if (simpKicks && event.piece == GroovePiece::kick && eOrA
-                    && players::unit (seed, u32 (absBar), u32 (event.tick), players::tag ("simpKick")) < 0.6)
+                    && players::unit (seed, drawKey (bar), u32 (event.tick), players::tag ("simpKick")) < 0.6)
                     continue;
 
                 if (kickComplexity >= 0.0 && barKickCx < 0.2 && event.piece == GroovePiece::kick && ! keepsSparseKick (inBar))
@@ -965,13 +1102,13 @@ public:
                     const double openBias = juce::jlimit (-0.5, 0.5, request.hatOpenness - 0.5);
                     const double semiChance = juce::jlimit (0.0, 0.5, 0.10 + 0.4 * openBias);
 
-                    if (players::unit (seed, u32 (absBar), u32 (event.tick), players::tag ("hatSemi")) < semiChance)
+                    if (players::unit (seed, drawKey (bar), u32 (event.tick), players::tag ("hatSemi")) < semiChance)
                         openness = kSemiOpenness;
 
                     if (request.hatOpenness > 0.65 && std::abs (frac - 0.5) < 1.0e-3)
                     {
                         const double fullOpenChance = juce::jlimit (0.0, 0.4, (request.hatOpenness - 0.65) * 0.75);
-                        if (players::unit (seed, u32 (absBar), u32 (event.tick), players::tag ("hatFullOpen")) < fullOpenChance)
+                        if (players::unit (seed, drawKey (bar), u32 (event.tick), players::tag ("hatFullOpen")) < fullOpenChance)
                         {
                             piece = GroovePiece::hatOpen;
                             openness = 95;
@@ -1009,6 +1146,15 @@ public:
             }
 
             shapeGhosts (chunk, firstHit);
+
+            if (anchored)
+            {
+                AnchorTemplate source;
+                source.chunk = chunk;
+                source.phrase = phraseIndex;
+                source.hits.assign (hits.begin() + static_cast<std::ptrdiff_t> (firstHit), hits.end());
+                anchorTemplates[sectionKey] = source;
+            }
         }
     }
 
@@ -1213,8 +1359,8 @@ public:
                 if (hitA.velocity != hitB.velocity)
                     return hitA.velocity < hitB.velocity;
 
-                return players::unit (seed, u32 (hitA.bar), u32 (hitA.tick), players::tag ("ghostDrop"))
-                     < players::unit (seed, u32 (hitB.bar), u32 (hitB.tick), players::tag ("ghostDrop"));
+                return players::unit (seed, drawKey (hitA.bar), u32 (hitA.tick), players::tag ("ghostDrop"))
+                     < players::unit (seed, drawKey (hitB.bar), u32 (hitB.tick), players::tag ("ghostDrop"));
             });
 
             for (int i = 0; i < have - target; ++i)
@@ -1277,8 +1423,7 @@ public:
                 if (weight <= 1.0e-6)
                     continue;
 
-                const int absBar = context.regionStartBar + bar;
-                const double draw = players::unit (seed, u32 (absBar), u32 (slot * 120), players::tag ("ghostAdd"));
+                const double draw = players::unit (seed, drawKey (bar), u32 (slot * 120), players::tag ("ghostAdd"));
 
                 Candidate candidate;
                 candidate.bar = bar;
@@ -1297,8 +1442,7 @@ public:
         for (int i = 0; i < pickCount; ++i)
         {
             const auto& candidate = candidates[static_cast<std::size_t> (i)];
-            const int absBar = context.regionStartBar + candidate.bar;
-            const double u = players::unit (seed, u32 (absBar), u32 (candidate.slot * 120),
+            const double u = players::unit (seed, drawKey (candidate.bar), u32 (candidate.slot * 120),
                                             players::tag ("ghostVel"));
             const double quantile = juce::jlimit (0.0, 1.0, 0.5 + (u - 0.5) * u2Stretch);
 
@@ -1511,7 +1655,8 @@ public:
                 const int absBar = context.regionStartBar + bar;
                 const int phrase = absBar / 4;
                 const bool downbeat = std::abs (onset.gridBeat - bar * kBarBeats) < 0.02;
-                const bool anchor = absBar % 4 == 0 || context.isSectionStartBar (bar);
+                const bool anchor = bar < static_cast<int> (plan.size())
+                                    && plan[static_cast<size_t> (bar)].barInSection == 0;
                 if (! downbeat || ! anchor || std::find (stabbedPhrases.begin(), stabbedPhrases.end(), phrase) != stabbedPhrases.end())
                     continue;
 
@@ -1541,6 +1686,12 @@ public:
         for (int bar = 0; bar < bars; ++bar)
         {
             if (barLaysOut (bar) || fillOwnedByOther (bar))
+                continue;
+
+            // N3: fills sit on smallFill and bigFill bars only.
+            const auto role = roleOf (bar);
+
+            if (role != PhraseRole::smallFill && role != PhraseRole::bigFill)
                 continue;
 
             const double barStart = static_cast<double> (bar) * kBarBeats;
@@ -1603,6 +1754,9 @@ public:
                 length = 1;
 
             length = juce::jlimit (1, 4, length);
+
+            // N3: a smallFill lasts at most 2 beats, a bigFill 2 to 4 beats.
+            length = role == PhraseRole::smallFill ? juce::jmin (length, 2) : juce::jlimit (2, 4, length);
 
             const int fillIndex = pickFill (absBar, length);
 
@@ -1676,6 +1830,33 @@ public:
                 addFixed (GroovePiece::crash, bar, start, 100 + static_cast<int> (std::lround (15.0 * ix)), 0, false);
             }
         }
+    }
+
+    /** N3: the beat a decided push anticipates a section on, as applyPushes places it. */
+    bool isPushAnticipation (double beat) const
+    {
+        const auto& pushes = context.decisions.pushIntoSection;
+
+        for (size_t i = 0; i < context.sections.size() && i < pushes.size(); ++i)
+        {
+            const double anticipation = context.sections[i].startBeat
+                                        - (context.isOddMeter() ? context.pulseBeats() : 0.5);
+
+            if (pushes[i] && std::abs (beat - anticipation) <= 0.02)
+                return true;
+        }
+
+        return false;
+    }
+
+    /** N3: a crash sounds only at a section's first bar, the bar after a bigFill, or the song's last bar,
+        or on the anticipation of a decided push. Fill landings and chord stabs pass through here. */
+    void limitCrashes()
+    {
+        for (auto& hit : hits)
+            if (! hit.dead && isCrashPiece (hit.piece) && ! isPushAnticipation (hit.beat)
+                && ! context.crashAllowedInBar (plan, hit.bar))
+                hit.dead = true;
     }
 
     void cutAtRegionEnd()
@@ -2501,6 +2682,7 @@ std::vector<DrumNote> DrumGrooveEngine::generate (const DrummerRequest& request,
     renderer.applyFills();
     renderer.applyPushes();
     renderer.applyCrashes();
+    renderer.limitCrashes();
     renderer.cutAtRegionEnd();
     renderer.limitHands();
 

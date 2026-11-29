@@ -1487,11 +1487,13 @@ void checkW02PlainLandings (const CheckFn& check)
         const auto pooled = pooledLandingsAt (point.fills, seedCount, bars);
         const double rate = pooled.landings > 0 ? static_cast<double> (pooled.plain) / pooled.landings : 0.0;
 
+        // N3: crashes sound only after a big fill or on a section start, so fewer landings carry a
+        // crash and the plain share rises. The band moved from 0.850 to 0.920 on purpose.
         check ("W0-2 plain landing rate at " + juce::String (point.label) + " is "
                    + juce::String (rate, 3) + " (" + juce::String (pooled.plain) + " of "
                    + juce::String (pooled.landings) + " landings, " + juce::String (pooled.fillBars)
-                   + " fill bars, " + juce::String (seedCount) + " seeds of 16 bars; band 0.850 to 0.920)",
-               pooled.landings > 0 && rate >= 0.85 - 1.0e-9 && rate <= 0.92 + 1.0e-9);
+                   + " fill bars, " + juce::String (seedCount) + " seeds of 16 bars; band 0.940 to 0.980)",
+               pooled.landings > 0 && rate >= 0.94 - 1.0e-9 && rate <= 0.98 + 1.0e-9);
 
         // At these fills every crash note is a landing crash, so the crash notes equal the
         // non-plain landings. The expected landing crash share is 0.05 + 0.15 * fills. The SP-3
@@ -1814,10 +1816,13 @@ void runDrummerSelfTests (const CheckFn& check)
                && flamMs <= 8.5);
     }
 
-    // Fill ladder on a four bar region.
+    // Fill ladder on a nine bar region. N3: fills land only in a phrase's small and big fill
+    // bars (bars 3, 7 and the last bar 8 of this region), and a crash lands on bar 8 only
+    // because bar 7 is a big fill. A four bar region has no bar that may carry a mid phrase
+    // fill, so the ladder needs nine bars.
     {
         auto request = baseRequest();
-        request.bars = 4;
+        request.bars = 9;
         request.beatsPerBar = 4;
         request.complexity = 0.5;
         request.fillComplexity = 0.7;
@@ -1848,21 +1853,30 @@ void runDrummerSelfTests (const CheckFn& check)
         const auto highNotes = DrummerGenerator::generate (request);
         const auto high = fillNotes (highNotes);
 
+        // A fill starts only on bar 3 (small), bar 7 or bar 8 (big).
+        auto onPlannedBars = [] (const std::vector<DrumNote>& notes)
+        {
+            for (const auto& note : notes)
+            {
+                const int bar = static_cast<int> (std::floor (note.startBeats / 4.0 + 1.0e-9));
+
+                if (bar != 3 && bar != 7 && bar != 8)
+                    return false;
+            }
+
+            return true;
+        };
+
         const bool noFill = fillNotes (none).empty();
-        const bool lowInBarFourOnly = !low.empty()
-                                      && countStartingBetween (low, 12.0, 16.0)
-                                             == static_cast<int> (low.size());
-
-        const int mediumBarTwo = countStartingBetween (medium, 4.0, 8.0);
-        const int mediumBarFour = countStartingBetween (medium, 12.0, 16.0);
-
-        const bool mediumAddsPickup = mediumBarTwo > 0 && mediumBarFour > 0;
-        const bool midPhraseShorter = mediumBarTwo < mediumBarFour;
+        const bool lowPlanned = ! low.empty() && onPlannedBars (low);
+        const bool mediumPlanned = ! medium.empty() && onPlannedBars (medium);
+        const bool highPlanned = ! high.empty() && onPlannedBars (high);
+        const bool mediumAddsSmallFill = countStartingBetween (medium, 12.0, 16.0) > 0;
         const bool highIsBusier = high.size() > medium.size();
 
-        // A heavy mid-phrase fill crashes on the next downbeat (beat 8). The phrase-end
-        // fill of the last bar must not write a crash at or past the region end (16).
-        bool crashOnMidDownbeat = false;
+        // A heavy big fill on bar 7 crashes on the next downbeat (beat 32). The phrase-end
+        // fill of the last bar must not write a crash at or past the region end (36).
+        bool crashOnBigDownbeat = false;
         bool crashPastRegionEnd = false;
 
         for (const auto& note : highNotes)
@@ -1870,16 +1884,19 @@ void runDrummerSelfTests (const CheckFn& check)
             if (note.articulation != "crash")
                 continue;
 
-            if (std::abs (note.startBeats - 8.0) < 0.02)
-                crashOnMidDownbeat = true;
+            if (std::abs (note.startBeats - 32.0) < 0.02)
+                crashOnBigDownbeat = true;
 
-            if (note.startBeats >= 16.0 - 1e-9)
+            if (note.startBeats >= 36.0 - 1e-9)
                 crashPastRegionEnd = true;
         }
 
-        check ("Drummer_FillLadder",
-               noFill && lowInBarFourOnly && mediumAddsPickup && midPhraseShorter
-               && highIsBusier && crashOnMidDownbeat && ! crashPastRegionEnd);
+        check ("Drummer_FillLadder (low " + juce::String (static_cast<int> (low.size())) + ", medium "
+                   + juce::String (static_cast<int> (medium.size())) + ", high "
+                   + juce::String (static_cast<int> (high.size())) + ", planned "
+                   + juce::String (static_cast<int> (lowPlanned && mediumPlanned && highPlanned)) + ")",
+               noFill && lowPlanned && mediumPlanned && highPlanned && mediumAddsSmallFill
+               && highIsBusier && crashOnBigDownbeat && ! crashPastRegionEnd);
     }
 
     // Swing delays off-beat eighths and leaves downbeats and the backbeat alone.
@@ -1965,7 +1982,9 @@ void runDrummerSelfTests (const CheckFn& check)
     {
         auto request = baseRequest();
         request.style = "jazz";
-        request.bars = 4;
+        // N3: fills only land in a phrase's small and big fill bars (bars 3 and 7 of an 8 bar
+        // phrase), so a four bar region has one fill bar and too few off eighths to measure.
+        request.bars = 8;
         request.swing = 0.6;
         request.fills = 1.0;
         request.fillComplexity = 0.5;

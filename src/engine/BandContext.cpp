@@ -615,10 +615,109 @@ bool BandContext::chordChangesAt (double beat, double toleranceBeats) const noex
 }
 
 //==============================================================================
-// N3: stub for the Red commit, the phrase plan is written in the Green commit.
+namespace {
+
+/** The role of one bar of a section, by its place in the section (spec 48 section 0.3). */
+PhraseRole phraseRoleInSection (int barInSection, int length) noexcept
+{
+    if (length <= 3)
+        return barInSection == length - 1 ? PhraseRole::smallFill : PhraseRole::anchor;
+
+    if (barInSection == length - 1)
+        return length >= 8 ? PhraseRole::bigFill : PhraseRole::smallFill;
+
+    if (((barInSection + 1) % 8 + 8) % 8 == 0)
+        return PhraseRole::bigFill;
+
+    switch (((barInSection % 4) + 4) % 4)
+    {
+        case 2:  return PhraseRole::varied;
+        case 3:  return PhraseRole::smallFill;
+        default: return PhraseRole::anchor;
+    }
+}
+
+} // namespace
+
 std::vector<PhraseBar> BandContext::phrasePlan() const
 {
-    return {};
+    const int bars = numBars();
+    const double barLength = beatsPerBar();
+    const auto seed = pocket.bandSeed;
+    std::vector<PhraseBar> plan (static_cast<std::size_t> (bars));
+
+    for (int bar = 0; bar < bars; ++bar)
+    {
+        auto& entry = plan[static_cast<std::size_t> (bar)];
+        const double start = barStart (bar);
+        const int absBar = regionStartBar + bar;
+
+        if (sections.empty())
+        {
+            // No markers: the whole region is one section.
+            entry.sectionIndex = 0;
+            entry.barInSection = bar;
+            entry.role = phraseRoleInSection (bar, bars);
+        }
+        else if (const SectionSpan* section = sectionAt (start))
+        {
+            entry.sectionIndex = static_cast<int> (section - sections.data());
+
+            if (section->firstBar >= 0 && section->bars > 0)
+            {
+                entry.barInSection = absBar - section->firstBar;
+                entry.role = phraseRoleInSection (entry.barInSection, section->bars);
+            }
+            else
+            {
+                entry.barInSection = static_cast<int> (std::lround ((start - section->startBeat) / barLength));
+                const int length = juce::jmax (1, static_cast<int> (std::lround ((section->endBeat - section->startBeat) / barLength)));
+                entry.role = phraseRoleInSection (entry.barInSection, length);
+            }
+        }
+        else
+        {
+            // A bar no marker covers plays as an anchor of its own.
+            entry.sectionIndex = -1;
+            entry.barInSection = 0;
+            entry.role = PhraseRole::anchor;
+        }
+
+        if (entry.role == PhraseRole::anchor && entry.sectionIndex >= 0)
+        {
+            // Keyed by the section's absolute first bar, not its index here, so a section that a meter
+            // change splits into two regions keeps one figure in both.
+            const auto* figureSection = sections.empty() ? nullptr : &sections[static_cast<std::size_t> (entry.sectionIndex)];
+            const int sectionStartBar = figureSection == nullptr ? regionStartBar
+                                        : (figureSection->firstBar >= 0 ? figureSection->firstBar
+                                                                        : regionStartBar + static_cast<int> (std::lround (figureSection->startBeat / barLength)));
+            const auto keyBar = static_cast<std::uint32_t> (sectionStartBar);
+            const auto parity = static_cast<std::uint32_t> (((entry.barInSection % 2) + 2) % 2);
+            entry.figureKey = players::hash (seed, players::tag ("phrase.figure"), keyBar, parity);
+        }
+        else
+        {
+            entry.figureKey = players::hash (seed, players::tag ("phrase.bar"), static_cast<std::uint32_t> (absBar));
+        }
+    }
+
+    return plan;
+}
+
+bool BandContext::crashAllowedInBar (const std::vector<PhraseBar>& plan, int bar) const noexcept
+{
+    if (bar < 0 || static_cast<std::size_t> (bar) >= plan.size())
+        return false;
+
+    const auto& entry = plan[static_cast<std::size_t> (bar)];
+
+    if (entry.barInSection == 0)
+        return true;
+
+    if (bar > 0 && plan[static_cast<std::size_t> (bar - 1)].role == PhraseRole::bigFill)
+        return true;
+
+    return holdsSongEnd && bar == numBars() - 1;
 }
 
 juce::String BandContext::phraseRoleId (PhraseRole role)

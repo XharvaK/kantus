@@ -815,6 +815,19 @@ BandContext BandContextBuilder::build (const te::Edit& edit, double regionStartB
             section.endBeat = juce::jmin (mEnd, end + 1024.0) - start;
             section.energy = BandContext::defaultEnergy (section.role);
 
+            // N3: the section's first bar and bar count from the tempo map, so mixed meters count bars.
+            {
+                const auto barAtQuarter = [&edit] (double quarter)
+                {
+                    const auto pos = te::BeatPosition::fromBeats (playerbeats::quarterToEngine (edit.tempoSequence, quarter));
+                    return edit.tempoSequence.toBarsAndBeats (edit.tempoSequence.toTime (pos)).bars;
+                };
+                const int first = barAtQuarter (mStart);
+                const int last = barAtQuarter (juce::jmin (mEnd, end + 1024.0));
+                section.firstBar = first;
+                section.bars = juce::jmax (1, last - first);
+            }
+
             if (brain.isValid())
                 for (const auto& override : brain)
                     if (override.hasType (kSectionEnergy)

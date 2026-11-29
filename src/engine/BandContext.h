@@ -174,6 +174,12 @@ struct SectionSpan
     double startBeat = 0.0;
     double endBeat = 16.0;
     double energy = 0.5;    // 0..1 baseline energy for the section
+
+    // N3: the absolute bar the section starts on and its length in bars, both from the tempo map, so a
+    // section of mixed meters counts bars and not beats. firstBar -1 and bars 0 when the context was not
+    // built from an edit, and the phrase plan then counts beats.
+    int firstBar = -1;
+    int bars = 0;
 };
 
 /** One hit of the followed track (usually the Drummer), as played. */
@@ -450,6 +456,10 @@ struct BandContext
     std::vector<PhraseBar> phrasePlan() const;
 
     static juce::String phraseRoleId (PhraseRole role);
+
+    /** N3: a crash may sound in a bar only at a section's first bar, the bar after a bigFill, or the
+        song's last bar. The plan is passed in so a caller that loops over bars builds it once. */
+    bool crashAllowedInBar (const std::vector<PhraseBar>& plan, int bar) const noexcept;
 
     /** Section energy at a beat (0.5 without markers), lifted over the last bar
         before a section change so the band builds into it. */
