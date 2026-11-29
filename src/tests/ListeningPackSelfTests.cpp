@@ -4,6 +4,7 @@
 #include "engine/BandContextBuilder.h"
 #include "engine/ListeningPack.h"
 #include "engine/PlayerBeatMap.h"
+#include "engine/PlayerController.h"
 #include "engine/SessionPlayerPatch.h"
 
 #include <juce_core/juce_core.h>
@@ -473,6 +474,108 @@ std::vector<std::set<std::pair<int, int>>> cellsOf(const std::vector<BinnedDrum>
     for (const auto& drum : drums)
         cells[static_cast<std::size_t>(drum.bar)].insert({ drum.step, drum.cls });
     return cells;
+}
+
+/** N4b: the Jaccard index of two sets of cells (16th step, pitch or drum class). Two empty sets match. */
+double jaccardOf(const std::set<std::pair<int, int>>& a, const std::set<std::pair<int, int>>& b)
+{
+    int common = 0;
+    for (const auto& cell : a)
+        common += b.count(cell) > 0 ? 1 : 0;
+
+    const auto unionSize = a.size() + b.size() - static_cast<std::size_t>(common);
+    return unionSize == 0 ? 1.0 : static_cast<double>(common) / static_cast<double>(unionSize);
+}
+
+/** N4b: the cells of a pitched lane per bar, (16th step, pitch). A note is binned as chordReturnRepeat bins it, so a
+    humanised note a 64th early stays in the bar it leads into. */
+std::vector<std::set<std::pair<int, int>>> pitchedCellsOf(const std::vector<PackNote>& notes, const std::vector<double>& starts)
+{
+    const int bars = static_cast<int>(starts.size()) - 1;
+    std::vector<std::set<std::pair<int, int>>> cells(static_cast<std::size_t>(juce::jmax(0, bars)));
+
+    for (const auto& note : notes) {
+        const long long bin = static_cast<long long>(std::floor((note.quarter + 0.0625) * 4.0 + 1.0e-9));
+        for (int b = 0; b < bars; ++b) {
+            const auto rb = static_cast<std::size_t>(b);
+            const long long first = std::llround(starts[rb] * 4.0);
+            if (bin >= first && bin < std::llround(starts[rb + 1] * 4.0)) {
+                cells[rb].insert({ static_cast<int>(bin - first), note.pitch });
+                break;
+            }
+        }
+    }
+
+    return cells;
+}
+
+/** N4b: where a bar sits in the song's form and meters: its section, its bar within the section, its chord symbol
+    and its meter (4/4 when no meter span covers it). Read from the song data, not from fixed bar numbers. */
+struct FormBar
+{
+    int section = -1;
+    int offset = 0;
+    juce::String chord;
+    int numerator = 4;
+    int denominator = 4;
+};
+
+FormBar formBarOf(const ListeningPack::Song& song, int bar)
+{
+    FormBar result;
+    int first = 0;
+    for (std::size_t s = 0; s < song.sections.size(); ++s) {
+        const auto& section = song.sections[s];
+        if (bar >= first && bar < first + section.bars) {
+            result.section = static_cast<int>(s);
+            result.offset = bar - first;
+            if (! section.chords.isEmpty())
+                result.chord = section.chords[result.offset % section.chords.size()];
+        }
+        first += section.bars;
+    }
+
+    for (const auto& span : song.meter)
+        if (bar + 1 >= span.fromBar && bar + 1 <= span.toBar) {
+            result.numerator = span.numerator;
+            result.denominator = span.denominator;
+        }
+
+    return result;
+}
+
+/** N4b: the lowest Jaccard index over a list of bar pairs (0 based), and the pair that gives it. */
+struct PairCheck
+{
+    int pairs = 0;
+    double worst = 1.0;
+    int worstFirst = -1;
+    int worstSecond = -1;
+};
+
+PairCheck lowestPair(const std::vector<std::set<std::pair<int, int>>>& cells, const std::vector<std::pair<int, int>>& bars)
+{
+    PairCheck result;
+    for (const auto& [first, second] : bars) {
+        const double j = jaccardOf(cells[static_cast<std::size_t>(first)], cells[static_cast<std::size_t>(second)]);
+        if (result.pairs == 0 || j < result.worst) {
+            result.worst = j;
+            result.worstFirst = first;
+            result.worstSecond = second;
+        }
+        ++result.pairs;
+    }
+    return result;
+}
+
+juce::String describePairs(const PairCheck& result)
+{
+    if (result.pairs == 0)
+        return "no pairs compared";
+
+    return juce::String(result.pairs) + " pairs, lowest bars " + juce::String(result.worstFirst + 1) + " and "
+           + juce::String(result.worstSecond + 1) + " at " + juce::String(static_cast<int>(std::lround(result.worst * 100.0)))
+           + " percent, need 75";
 }
 
 /** N3b: the share of bars that repeat their groove, mirroring analyze_pack.py grooveRepeat. A bar counts when it
@@ -1216,6 +1319,133 @@ void runListeningPackSelfTests (const CheckFn& check)
                           + "% of bars (" + juce::String(repeat.matching) + " of " + juce::String(repeat.bars)
                           + " bars, need at least " + juce::String(static_cast<int>(std::lround(need * 100.0))) + "%)",
                       repeat.bars > 0 && repeat.share() >= need - 1.0e-9);
+            }
+
+            // N4b: a meter split does not change the music. The Riff of Skewed Horizon and the two 11/8 meter spans of
+            // Kopanitsa Dawn are found from the song's form and meters, and their anchor bars are compared by cell.
+            const auto bassCells = pitchedCellsOf(laneNotes(*edit, 1), starts);
+            if (planOk && number == 6) {
+                int riff = -1;
+                for (std::size_t s = 0; s < song->sections.size(); ++s)
+                    if (song->sections[s].name == "Riff")
+                        riff = static_cast<int>(s);
+
+                std::vector<int> anchors;
+                for (int b = 0; riff >= 0 && b < bars; ++b) {
+                    const auto form = formBarOf(*song, b);
+                    if (form.section == riff && form.chord == "Em" && form.numerator == 7 && form.denominator == 8
+                        && plan[static_cast<std::size_t>(b)].role == PhraseRole::anchor)
+                        anchors.push_back(b);
+                }
+
+                juce::String listed;
+                for (const int b : anchors)
+                    listed += (listed.isEmpty() ? juce::String() : juce::String(", ")) + juce::String(b + 1);
+
+                check("N4b Skewed Horizon: the Riff's 7/8 anchor bars on Em are bars 9, 10 and 13 (found bars " + listed + ")",
+                      anchors == std::vector<int> { 8, 9, 12 });
+
+                std::vector<std::pair<int, int>> riffPairs;
+                for (std::size_t i = 0; i < anchors.size(); ++i)
+                    for (std::size_t j = i + 1; j < anchors.size(); ++j)
+                        riffPairs.push_back({ anchors[i], anchors[j] });
+
+                const auto bassRiff = lowestPair(bassCells, riffPairs);
+                check("N4b Skewed Horizon bass: the Riff's 7/8 anchor bars on Em match each other on (16th step, pitch) ("
+                          + describePairs(bassRiff) + ")",
+                      bassRiff.pairs > 0 && bassRiff.worst >= 0.75 - 1.0e-9);
+
+                const auto drumRiff = lowestPair(cells, riffPairs);
+                check("N4b Skewed Horizon drums: the Riff's 7/8 anchor bars on Em match each other on (16th step, drum class) ("
+                          + describePairs(drumRiff) + ")",
+                      drumRiff.pairs > 0 && drumRiff.worst >= 0.75 - 1.0e-9);
+            }
+
+            if (planOk && number == 5) {
+                // The first and the last 11/8 meter span of the song.
+                int firstFrom = -1;
+                int firstTo = -1;
+                int lastFrom = -1;
+                int lastTo = -1;
+                for (const auto& span : song->meter)
+                    if (span.numerator == 11 && span.denominator == 8) {
+                        if (firstFrom < 0) {
+                            firstFrom = span.fromBar;
+                            firstTo = span.toBar;
+                        }
+                        lastFrom = span.fromBar;
+                        lastTo = span.toBar;
+                    }
+
+                // Each anchor bar of the last 11/8 span returns to the nearest earlier anchor bar of the first 11/8 span
+                // with the same parity (its bar within its section) and the same chord symbol. A bar with no such bar is
+                // not compared.
+                std::vector<std::pair<int, int>> returns;
+                if (firstFrom > 0 && lastFrom > firstTo)
+                    for (int b = lastFrom - 1; b < lastTo; ++b) {
+                        if (plan[static_cast<std::size_t>(b)].role != PhraseRole::anchor)
+                            continue;
+
+                        const auto form = formBarOf(*song, b);
+                        for (int r = firstTo - 1; r >= firstFrom - 1; --r) {
+                            const auto earlier = formBarOf(*song, r);
+                            if (plan[static_cast<std::size_t>(r)].role == PhraseRole::anchor
+                                && earlier.offset % 2 == form.offset % 2 && earlier.chord == form.chord) {
+                                returns.push_back({ r, b });
+                                break;
+                            }
+                        }
+                    }
+
+                const auto drumsReturn = lowestPair(cells, returns);
+                check("N4b Kopanitsa Dawn drums: each anchor bar of the second 11/8 span (bars "
+                          + juce::String(lastFrom) + " to " + juce::String(lastTo) + ") matches the anchor bar of the same parity and chord in the first 11/8 span (bars "
+                          + juce::String(firstFrom) + " to " + juce::String(firstTo) + ") on (16th step, drum class) ("
+                          + describePairs(drumsReturn) + ")",
+                      drumsReturn.pairs > 0 && drumsReturn.worst >= 0.75 - 1.0e-9);
+
+                const auto bassReturn = lowestPair(bassCells, returns);
+                check("N4b Kopanitsa Dawn bass: each anchor bar of the second 11/8 span matches the anchor bar of the same parity and chord in the first 11/8 span on (16th step, pitch) ("
+                          + describePairs(bassReturn) + ")",
+                      bassReturn.pairs > 0 && bassReturn.worst >= 0.75 - 1.0e-9);
+            }
+
+            // N4b: every region of one lane span reads the same seed, so a meter split does not reseed the lane.
+            {
+                const auto tracks = te::getAudioTracks(*edit);
+                for (std::size_t laneIndex = 0; laneIndex < song->players.size()
+                                                && static_cast<int>(laneIndex) < tracks.size(); ++laneIndex) {
+                    const auto& lane = song->players[laneIndex];
+                    std::vector<std::set<juce::String>> seedsOfSpan(lane.spans.size());
+                    std::vector<int> regionsOfSpan(lane.spans.size(), 0);
+
+                    for (auto* clip : tracks.getUnchecked(static_cast<int>(laneIndex))->getClips()) {
+                        auto* midi = dynamic_cast<te::MidiClip*>(clip);
+                        if (midi == nullptr)
+                            continue;
+
+                        const double engineStart = edit->tempoSequence.toBeats(midi->getPosition().getStart()).inBeats();
+                        const double quarter = playerbeats::engineToQuarter(edit->tempoSequence, engineStart);
+                        int bar = -1;
+                        for (int b = 0; b < bars && bar < 0; ++b)
+                            if (std::abs(starts[static_cast<std::size_t>(b)] - quarter) < 1.0e-3)
+                                bar = b;
+
+                        for (std::size_t s = 0; s < lane.spans.size(); ++s)
+                            if (bar >= lane.spans[s].fromBar - 1 && bar <= lane.spans[s].toBar - 1) {
+                                ++regionsOfSpan[s];
+                                seedsOfSpan[s].insert(PlayerController::getRecipe(*midi)["seed"].toString());
+                            }
+                    }
+
+                    for (std::size_t s = 0; s < lane.spans.size(); ++s) {
+                        const bool oneSeed = seedsOfSpan[s].size() == 1 && ! seedsOfSpan[s].begin()->isEmpty();
+                        check("N4b " + songName + " " + lane.type + " span " + juce::String(s + 1) + " reads one seed in all of its "
+                                  + juce::String(regionsOfSpan[s]) + " regions (" + juce::String(static_cast<int>(seedsOfSpan[s].size()))
+                                  + " distinct seeds)",
+                              regionsOfSpan[s] > 0 && oneSeed);
+                    }
+                }
             }
 
             if (number == 1 || number == 4) {
