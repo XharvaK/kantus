@@ -691,76 +691,207 @@ juce::String SessionPlayerPatch::validateParams(const juce::String& rawType, con
     return {};
 }
 
+namespace {
+
+/** W1-SND: one row of the curated patch table. The style is a real style id that
+    PlayerController::knownStyleIds lists, hidden ids included. */
+struct CuratedPatchRow
+{
+    const char* type;
+    const char* style;
+    const char* patchId;
+};
+
+const CuratedPatchRow kCuratedPatchRows[] = {
+    { "drummer", "rock", "drum.heavy_rock_kit_red_zeppelin" },
+    { "drummer", "pop", "drum.studio_tight_kit_black_pearl" },
+    { "drummer", "funk", "drum.dry_vintage_soul_kit" },
+    { "drummer", "jazz", "drum.swirly_brush_kit" },
+    { "drummer", "ballad", "drum.brush_ballad_kit" },
+    { "drummer", "punk", "drum.heavy_rock_kit_red_zeppelin" },
+    { "drummer", "electronic", "edrum.electro_crunch_kit" },
+    { "drummer", "soul", "drum.dry_vintage_soul_kit" },
+    { "drummer", "hiphop", "edrum.punchy_boom_bap_kit" },
+    { "drummer", "latin", "drum.indie_punched_kit" },
+    { "drummer", "reggae", "drum.indie_punched_kit" },
+    { "drummer", "afrobeat", "drum.indie_punched_kit" },
+    { "drummer", "disco", "drum.indie_punched_kit" },
+    { "drummer", "country", "drum.heavy_rock_kit_red_zeppelin" },
+    { "drummer", "gospel", "drum.dry_vintage_soul_kit" },
+    { "drummer", "blues", "drum.heavy_rock_kit_red_zeppelin" },
+    { "drummer", "shuffle", "drum.heavy_rock_kit_red_zeppelin" },
+    { "drummer", "halftimerock", "drum.heavy_rock_kit_red_zeppelin" },
+    { "drummer", "motown", "drum.dry_vintage_soul_kit" },
+    { "drummer", "neosoul", "drum.dry_vintage_soul_kit" },
+    { "drummer", "bossa", "drum.swirly_brush_kit" },
+    { "drummer", "samba", "drum.indie_punched_kit" },
+    { "drummer", "turkishpop", "drum.studio_tight_kit_black_pearl" },
+    { "drummer", "house", "edrum.crisp_house_kit" },
+    { "drummer", "techno", "edrum.electro_crunch_kit" },
+    { "drummer", "trap", "edrum.classic_analog_808" },
+    { "drummer", "boombap", "edrum.punchy_boom_bap_kit" },
+    { "drummer", "ukgarage", "edrum.crisp_house_kit" },
+    { "drummer", "drumandbass", "edrum.electro_crunch_kit" },
+    { "drummer", "electro", "edrum.electro_crunch_kit" },
+    { "drummer", "lofi", "edrum.lo_fi_dust_beat_kit" },
+    { "drummer", "minimal", "edrum.minimal_deep_kit" },
+    { "bass", "rockFinger", "bass.fingered_studio_p_bass" },
+    { "bass", "indiePick", "bass.picked_indie_rock_bass" },
+    { "bass", "popModern", "bass.fingered_studio_p_bass" },
+    { "bass", "funkSlap", "bass.muted_soul_p_bass" },
+    { "bass", "motownSoul", "bass.muted_soul_p_bass" },
+    { "bass", "uprightJazz", "bass.warm_upright_acoustic" },
+    { "bass", "jazzTwoFeel", "bass.warm_upright_acoustic" },
+    { "bass", "discoOctave", "bass.funky_synth_boogie_bass" },
+    { "bass", "synth808", "bass.808_sub_glide" },
+    { "bass", "pump", "bass.808_sub_glide" },
+    { "bass", "sequenced", "bass.funky_synth_boogie_bass" },
+    { "bass", "neoSoul", "bass.muted_soul_p_bass" },
+    { "bass", "gospel", "bass.muted_soul_p_bass" },
+    { "bass", "afrobeat", "bass.muted_soul_p_bass" },
+    { "bass", "balladSustain", "bass.warm_upright_acoustic" },
+    { "bass", "reggaeOneDrop", "bass.muted_soul_p_bass" },
+    { "bass", "countryTwoBeat", "bass.warm_upright_acoustic" },
+    { "bass", "latinTumbao", "bass.warm_upright_acoustic" },
+    { "bass", "turkishPop", "bass.fingered_studio_p_bass" },
+    { "keys", "blockChords", "ap.bright_pop_piano" },
+    { "keys", "brokenChords", "ap.warm_ballad_grand" },
+    { "keys", "balladPiano", "ap.warm_ballad_grand" },
+    { "keys", "popStabs", "ep.chorus_dyno_rhodes" },
+    { "keys", "rhodesGroove", "ep.classic_suitcase_rhodes" },
+    { "keys", "gospelSoul", "org.gospel_b3_tonewheel" },
+    { "keys", "jazzComp", "ap.studio_grand" },
+    { "keys", "synthPad", "syn.juno_chorus_pad" },
+    { "keys", "reggaeSkank", "org.phased_soul_organ" },
+    { "keys", "funkClav", "org.funky_clavinet" },
+    { "keys", "latinMontuno", "ap.bright_pop_piano" },
+    { "keys", "simplePad", "syn.juno_chorus_pad" },
+    { "keys", "modulatedPad", "syn.analog_warm_pad" },
+    { "keys", "rhythmicChords", "ep.classic_suitcase_rhodes" },
+    { "keys", "neoSoulExtended", "ep.neo_soul_9th_chord_keys" },
+    { "keys", "houseStabs", "ep.fm_crystal_ep" },
+    { "keys", "balladArpeggios", "ap.warm_ballad_grand" },
+    { "keys", "turkishPop", "ap.studio_grand" },
+    { "synth", "arpUp", "syn.arp_glass_pluck" },
+    { "synth", "arpDown", "syn.arp_glass_pluck" },
+    { "synth", "arpUpDown", "syn.arp_glass_pluck" },
+    { "synth", "arpRandom", "syn.arp_glass_pluck" },
+    { "synth", "sequencedBass", "syn.boogie_synth_bass" },
+    { "synth", "pump", "syn.arp_octave_pulse" },
+    { "synth", "padPulses", "syn.analog_warm_pad" },
+};
+
+} // namespace
+
+// W1-SND: the curated patch each style plays on, by type and style id. Every id that
+// PlayerController::knownStyleIds accepts (hidden Turkish ids too) has a row in the table.
+// A style with no row keeps its type's old default: drummer drum.studio_tight_kit_black_pearl,
+// bass bass.fingered_studio_p_bass, keys ap.studio_grand, synth syn.arp_glass_pluck.
+//
+// Acoustic piano (ap.*) is kept for the piano styles: blockChords, brokenChords, balladPiano
+// and balladArpeggios. Two others are justified: jazzComp (acoustic comping) and latinMontuno
+// (the bright piano is the Latin piano voice). turkishPop takes the generic keys default.
+// Turkish styles stay on the generic default for their type (W0-9). No guitar patches.
+//
+// Final table:
+//   Drummer:
+//     rock: drum.heavy_rock_kit_red_zeppelin
+//     pop: drum.studio_tight_kit_black_pearl
+//     funk: drum.dry_vintage_soul_kit
+//     jazz: drum.swirly_brush_kit
+//     ballad: drum.brush_ballad_kit
+//     punk: drum.heavy_rock_kit_red_zeppelin
+//     electronic: edrum.electro_crunch_kit
+//     soul: drum.dry_vintage_soul_kit
+//     hiphop: edrum.punchy_boom_bap_kit
+//     latin: drum.indie_punched_kit
+//     reggae: drum.indie_punched_kit
+//     afrobeat: drum.indie_punched_kit
+//     disco: drum.indie_punched_kit
+//     country: drum.heavy_rock_kit_red_zeppelin
+//     gospel: drum.dry_vintage_soul_kit
+//     blues: drum.heavy_rock_kit_red_zeppelin
+//     shuffle: drum.heavy_rock_kit_red_zeppelin
+//     halftimerock: drum.heavy_rock_kit_red_zeppelin
+//     motown: drum.dry_vintage_soul_kit
+//     neosoul: drum.dry_vintage_soul_kit
+//     bossa: drum.swirly_brush_kit
+//     samba: drum.indie_punched_kit
+//     turkishpop: drum.studio_tight_kit_black_pearl
+//     house: edrum.crisp_house_kit
+//     techno: edrum.electro_crunch_kit
+//     trap: edrum.classic_analog_808
+//     boombap: edrum.punchy_boom_bap_kit
+//     ukgarage: edrum.crisp_house_kit
+//     drumandbass: edrum.electro_crunch_kit
+//     electro: edrum.electro_crunch_kit
+//     lofi: edrum.lo_fi_dust_beat_kit
+//     minimal: edrum.minimal_deep_kit
+//   Bass:
+//     rockFinger: bass.fingered_studio_p_bass
+//     indiePick: bass.picked_indie_rock_bass
+//     popModern: bass.fingered_studio_p_bass
+//     funkSlap: bass.muted_soul_p_bass
+//     motownSoul: bass.muted_soul_p_bass
+//     uprightJazz: bass.warm_upright_acoustic
+//     jazzTwoFeel: bass.warm_upright_acoustic
+//     discoOctave: bass.funky_synth_boogie_bass
+//     synth808: bass.808_sub_glide
+//     pump: bass.808_sub_glide
+//     sequenced: bass.funky_synth_boogie_bass
+//     neoSoul: bass.muted_soul_p_bass
+//     gospel: bass.muted_soul_p_bass
+//     afrobeat: bass.muted_soul_p_bass
+//     balladSustain: bass.warm_upright_acoustic
+//     reggaeOneDrop: bass.muted_soul_p_bass
+//     countryTwoBeat: bass.warm_upright_acoustic
+//     latinTumbao: bass.warm_upright_acoustic
+//     turkishPop: bass.fingered_studio_p_bass
+//   Keys:
+//     blockChords: ap.bright_pop_piano
+//     brokenChords: ap.warm_ballad_grand
+//     balladPiano: ap.warm_ballad_grand
+//     popStabs: ep.chorus_dyno_rhodes
+//     rhodesGroove: ep.classic_suitcase_rhodes
+//     gospelSoul: org.gospel_b3_tonewheel
+//     jazzComp: ap.studio_grand
+//     synthPad: syn.juno_chorus_pad
+//     reggaeSkank: org.phased_soul_organ
+//     funkClav: org.funky_clavinet
+//     latinMontuno: ap.bright_pop_piano
+//     simplePad: syn.juno_chorus_pad
+//     modulatedPad: syn.analog_warm_pad
+//     rhythmicChords: ep.classic_suitcase_rhodes
+//     neoSoulExtended: ep.neo_soul_9th_chord_keys
+//     houseStabs: ep.fm_crystal_ep
+//     balladArpeggios: ap.warm_ballad_grand
+//     turkishPop: ap.studio_grand
+//   Synth:
+//     arpUp: syn.arp_glass_pluck
+//     arpDown: syn.arp_glass_pluck
+//     arpUpDown: syn.arp_glass_pluck
+//     arpRandom: syn.arp_glass_pluck
+//     sequencedBass: syn.boogie_synth_bass
+//     pump: syn.arp_octave_pulse
+//     padPulses: syn.analog_warm_pad
 juce::String SessionPlayerPatch::curatedPatchIdFor(const juce::String& rawType, const juce::String& rawStyle)
 {
     const auto type = normaliseType(rawType);
     const auto style = rawStyle.isNotEmpty() ? rawStyle : defaultStyle(type);
     const auto key = styleKeyNormalised(style);
 
-    if (type == "drummer") {
-        if (key == "trap")
-            return "edrum.classic_analog_808";
-        if (key == "house" || key == "ukgarage" || key == "garage")
-            return "edrum.crisp_house_kit";
-        if (key == "techno" || key == "electro" || key == "electronic" || key == "drumandbass" || key == "dnb")
-            return "edrum.electro_crunch_kit";
-        if (key == "lofi")
-            return "edrum.lo_fi_dust_beat_kit";
-        if (key == "minimal")
-            return "edrum.minimal_deep_kit";
-        if (key == "boombap" || key == "hiphop")
-            return "edrum.punchy_boom_bap_kit";
-        if (key == "jazz")
-            return "drum.swirly_brush_kit";
-        if (key == "soul" || key == "funk" || key == "neosoul" || key == "rnb" || key == "motown")
-            return "drum.dry_vintage_soul_kit";
-        if (key == "rock" || key == "punk" || key == "metal" || key == "blues" || key == "shuffle" || key == "country")
-            return "drum.heavy_rock_kit_red_zeppelin";
-        if (key == "indie" || key == "latin" || key == "afrobeat" || key == "disco" || key == "reggae")
-            return "drum.indie_punched_kit";
+    for (const auto& row : kCuratedPatchRows)
+        if (type == row.type && key == styleKeyNormalised(row.style))
+            return row.patchId;
+
+    if (type == "drummer")
         return "drum.studio_tight_kit_black_pearl";
-    }
-
-    if (type == "bass") {
-        if (key == "uprightjazz" || key == "countrytwo" || key == "acoustic")
-            return "bass.warm_upright_acoustic";
-        if (key == "trapsub" || key == "sub808" || key == "house" || key == "edm")
-            return "bass.808_sub_glide";
-        if (key == "synthboogie" || key == "synthbass" || key == "disco" || key == "funksynth")
-            return "bass.funky_synth_boogie_bass";
-        if (key == "motown" || key == "soul" || key == "neosoul" || key == "reggae" || key == "dub")
-            return "bass.muted_soul_p_bass";
-        if (key == "rockpick" || key == "punk" || key == "metal" || key == "indie")
-            return "bass.picked_indie_rock_bass";
+    if (type == "bass")
         return "bass.fingered_studio_p_bass";
-    }
-
-    if (type == "synth") {
-        const int gmProgram = SynthPlayerGenerator::gmProgramForStyle(style);
-        if (gmProgram == 38)
-            return "syn.boogie_synth_bass";
-        if (gmProgram == 89)
-            return "syn.analog_warm_pad";
-        return "syn.arp_glass_pluck";
-    }
-
-    if (type == "keys") {
-        if (key == "epchords" || key == "epcomp" || key == "neosoul" || key == "rhodes" || key == "lofi")
-            return "ep.classic_suitcase_rhodes";
-        if (key == "wurli" || key == "blues" || key == "funk" || key == "soul")
-            return "ep.driven_blues_wurli";
-        if (key == "organ" || key == "gospel")
-            return "org.gospel_b3_tonewheel";
-        if (key == "clav" || key == "clavinet")
-            return "org.funky_clavinet";
-        if (key == "simplepad" || key == "modulatedpad" || key == "pad")
-            return "syn.juno_chorus_pad";
-        if (key == "ballad" || key == "brokenchords" || key == "arpeggio")
-            return "ap.warm_ballad_grand";
-        if (key == "pop" || key == "blockchords" || key == "disco")
-            return "ap.bright_pop_piano";
+    if (type == "keys")
         return "ap.studio_grand";
-    }
+    if (type == "synth")
+        return "syn.arp_glass_pluck";
 
     return {};
 }
