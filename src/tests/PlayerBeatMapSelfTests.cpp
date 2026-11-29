@@ -6,6 +6,7 @@
 #include "engine/PlayerBeatMap.h"
 #include "engine/PlayerController.h"
 #include "engine/ProjectController.h"
+#include "engine/SessionPlayerPatch.h"
 #include "engine/TempoGrid.h"
 #include "engine/TempoMapController.h"
 
@@ -374,6 +375,45 @@ void testFourFourGoldens (const CheckFn& check)
         const auto hash = clip != nullptr ? noteListHash (*clip) : juce::String();
         check ("W1-X8 4/4 Drummer note list keeps its golden (actual " + hash + ")",
                hash == "f55bc3818c74b743");
+    }
+
+    // W1-PC1: the golden must not depend on installed content. A real SFZ kit that calibrates the
+    // "gm" map (the Virtuosity soul kit does on the PC) registers per piece velocity curves for
+    // the whole process, and those curves reach the Drummer's notes through drumMapFor. Register
+    // such a kit here, insert the same region, and expect the same note list as on a bare machine.
+    {
+        SessionPlayerPatch::KitCalibrationGuard calibrationGuard ("gm");
+
+        const auto folder = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                                .getChildFile ("kantus-golden-calibration-" + juce::Uuid().toString());
+        folder.createDirectory();
+        const auto sfz = folder.getChildFile ("CalibratedKit.sfz");
+        sfz.replaceWithText (
+            "<region> key=38 lovel=1 hivel=40 sample=snare_soft.wav\n"
+            "<region> key=38 lovel=41 hivel=90 sample=snare_mid.wav\n"
+            "<region> key=38 lovel=91 hivel=127 sample=snare_hard.wav\n"
+            "<region> key=36 lovel=1 hivel=60 sample=kick_soft.wav\n"
+            "<region> key=36 lovel=61 hivel=127 sample=kick_hard.wav\n"
+            "<region> key=42 lovel=1 hivel=64 sample=hat_soft.wav\n"
+            "<region> key=42 lovel=65 hivel=127 sample=hat_hard.wav\n");
+        SessionPlayerPatch::calibrateKitFromSfz ("gm", sfz);
+
+        AudioSession session (false);
+        resetProject (session);
+        session.setBpm (120.0);
+        PlayerController::InsertOptions options;
+        options.type = "drummer";
+        options.startBeat = 0.0;
+        options.bars = 4;
+        options.params = seededParams (4242);
+        options.label = "W1-PC1 4/4 Drummer golden with a calibrated gm kit";
+
+        auto* clip = PlayerController::insertRegion (*addTrack (session, "W1-PC1 4/4 Drums"), options, nullptr);
+        const auto hash = clip != nullptr ? noteListHash (*clip) : juce::String();
+        check ("W1-PC1 4/4 Drummer note list keeps its golden with a calibrated gm kit (actual " + hash + ")",
+               hash == "f55bc3818c74b743");
+
+        folder.deleteRecursively();
     }
 
     {
