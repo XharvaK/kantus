@@ -111,11 +111,12 @@ def read_notes(path, track=None):
     return merged
 
 
-def wav_rms_per_bar(path, bar_secs):
+def read_wav(path):
+    """(sample rate, channels, samples, full scale) for a 16, 24 or 32-bit float WAV, or None."""
     try:
         w = wave.open(path)
     except Exception:
-        return []
+        return None
     sr, nch, sw, n = w.getframerate(), w.getnchannels(), w.getsampwidth(), w.getnframes()
     raw = w.readframes(n)
     if sw == 2:
@@ -127,9 +128,30 @@ def wav_rms_per_bar(path, bar_secs):
             import array
             a = array.array('f'); a.frombytes(raw); data = a; scale = 1.0
         except Exception:
-            return []
+            return None
     else:
+        return None
+    return sr, nch, data, scale
+
+
+CLIP_LEVEL = 0.999  # a sample at 0.999 of full scale or more counts as clipped
+
+
+def wav_clipped_samples(path):
+    """How many samples in the file (every channel) sit at 0.999 of full scale or more, None when unreadable."""
+    wav = read_wav(path)
+    if wav is None:
+        return None
+    _, _, data, scale = wav
+    limit = CLIP_LEVEL * scale
+    return sum(1 for x in data if abs(x) >= limit)
+
+
+def wav_rms_per_bar(path, bar_secs):
+    wav = read_wav(path)
+    if wav is None:
         return []
+    sr, nch, data, scale = wav
     out = []
     for i in range(len(bar_secs) - 1):
         a, b = int(bar_secs[i] * sr) * nch, int(bar_secs[i + 1] * sr) * nch
@@ -515,11 +537,13 @@ def analyze(slug_base):
 
     rms = wav_rms_per_bar(slug_base + '.wav', secs)
 
+    clipped = wav_clipped_samples(slug_base + '.wav')
+
     return {'paper': paper, 'sections': sections, 'meters': meters, 'bpm': bpm_bar, 'secs': secs,
             'lanes': [{'label': L['label'], 'type': L['type'],
                        'notes': [[round(n['s'], 3), round(n['l'], 3), n['p'], n['v']] for n in L['notes']]} for L in lanes],
             'laneStats': lane_stats, 'clashBars': dict(sorted(clash_bars.items())), 'mud': dict(mud), 'kickBass': kb,
-            'sectionMoves': agree, 'endings': endings, 'finalBarLateOnsets': final_bar_onsets, 'rmsDb': rms,
+            'sectionMoves': agree, 'endings': endings, 'finalBarLateOnsets': final_bar_onsets, 'rmsDb': rms, 'clippedSamples': clipped,
             'problems': problems}
 
 
@@ -546,6 +570,7 @@ def headline(r):
         ('Bar 1 level against the song median (dB)', (rms[0] - med) if rms and rms[0] is not None else None, -6.0, 'min', 'db'),
         ('Parts still starting a note in the last half beat', sum(1 for e in r['endings'] if e > -0.5), 0, 'max', 'int'),
         ('Section names the band reads', sum(1 for s in secs if s['engineRole'] != 'generic') / len(secs), 1.0, 'min', 'pct'),
+        ('Clipped samples', r.get('clippedSamples'), 0, 'max', 'int'),
     ]
     out = []
     for name, value, target, kind, fmt in rows:

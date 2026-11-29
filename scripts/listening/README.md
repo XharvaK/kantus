@@ -17,6 +17,7 @@ The gate it prints per song:
 
 Both repeat checks score only anchor and varied bars (fill bars are left out), and compare a bar only with earlier anchor or varied bars of the same section that have the same length in 16th steps. The role of a bar mirrors `phraseRoleInSection` in `BandContext.cpp` (`phrase_role` in the analyser).
 - the chorus is at least 2 dB louder than the verse
+- no sample reaches 0.999 of full scale (clipped samples, target 0)
 - bar 1 is not silent (within 6 dB of the song median)
 - no part starts a note in the last half beat (the song ends instead of being cut off)
 - the band reads every section name
