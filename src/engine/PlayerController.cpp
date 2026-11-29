@@ -13,6 +13,7 @@
 #include "engine/KeysGenerator.h"
 #include "engine/MarkerController.h"
 #include "engine/PlayerBeatMap.h"
+#include "engine/PlayerMetrics.h"
 #include "engine/SessionPlayerPatch.h"
 #include "engine/SynthPlayerGenerator.h"
 #include "engine/UndoScope.h"
@@ -21,6 +22,7 @@
 #include <array>
 #include <cmath>
 #include <map>
+#include <optional>
 #include <set>
 #include <tuple>
 
@@ -232,6 +234,12 @@ juce::var nodeToVar(const juce::ValueTree& node)
         result.getDynamicObject()->setProperty(name, node.getProperty(name));
     }
     return result;
+}
+
+/** A metric that does not apply reads as JSON null, never as 0. */
+juce::var metricOrNull(const std::optional<double>& value)
+{
+    return value.has_value() ? juce::var(*value) : juce::var();
 }
 
 double number(const juce::var& value, double fallback)
@@ -3792,6 +3800,69 @@ juce::var PlayerController::inspect(const te::MidiClip& clip)
             setKey(lock, "kicks", static_cast<int>(kicks.size()));
             setKey(result, "lockAlignment", lock);
         }
+    }
+
+    // W1-2: the metric readouts of the W1-1 library (PlayerMetrics.h), read from this region's notes
+    // in quarter beats from the region start, its band context and its last fill spans. Nothing is
+    // regenerated. A metric that does not apply is JSON null, never 0.
+    {
+        const bool drums = type == "drummer";
+        const DrumMap gmMap = DrumMap::generalMidi();
+        const DrumMap regionMap = drums ? drumMapFor(clip) : gmMap;
+
+        PlayerMetricsInput metricInput;
+        metricInput.type = metricPlayerTypeFor(type);
+
+        for (auto* note : sequence.getNotes()) {
+            MetricNote metric;
+            metric.startBeats = noteStartQuarter(clip, *note);
+            metric.lengthBeats = noteLengthQuarter(clip, *note);
+            metric.pitch = note->getNoteNumber();
+            metric.velocity = note->getVelocity();
+
+            // A drum note takes the GM pitch of its piece on the region's map, so the piece classes
+            // and the hi-hat pedal (GM 44) read the same on any kit.
+            if (drums) {
+                const auto piece = regionMap.pieceFor(metric.pitch);
+                const int gmPitch = piece == DrumPiece::other ? -1 : gmMap.noteFor(piece, -1);
+                if (gmPitch >= 0) {
+                    metric.pitch = gmPitch;
+                    metric.piece = metricPieceForPitch(gmPitch);
+                } else {
+                    metric.piece = MetricPiece::perc;
+                }
+            }
+
+            metricInput.notes.push_back(metric);
+        }
+
+        applyBandContextToMetrics(metricInput, context);
+
+        // The recipe stores each fill span in region beats; the metric wants the offset inside its bar.
+        if (hasKey(recipe, "lastFillSpans")) {
+            metricInput.fillSpansProvided = true;
+            const double barLength = juce::jmax(1.0, context.beatsPerBar());
+            const auto parsed = juce::JSON::parse(getKey(recipe, "lastFillSpans").toString());
+
+            if (const auto* list = parsed.getArray()) {
+                for (const auto& entry : *list) {
+                    MetricFillSpan span;
+                    span.bar = static_cast<int>(number(getKey(entry, "bar"), 0.0));
+                    span.startBeats = number(getKey(entry, "startBeats"), 0.0) - span.bar * barLength;
+                    span.lengthBeats = number(getKey(entry, "lengthBeats"), 0.0);
+                    metricInput.fillSpans.push_back(span);
+                }
+            }
+        }
+
+        setKey(result, "ghostVelocityGap", metricOrNull(playerMetrics::ghostVelocityGap(metricInput)));
+        setKey(result, "physicalSpeedViolations", metricOrNull(playerMetrics::physicalSpeedViolations(metricInput)));
+        setKey(result, "groupAccentRatio", metricOrNull(playerMetrics::groupAccentRatio(metricInput)));
+        setKey(result, "swingRatio8", metricOrNull(playerMetrics::swingRatio8(metricInput)));
+        setKey(result, "swingRatio16", metricOrNull(playerMetrics::swingRatio16(metricInput)));
+        setKey(result, "microtimingSdMs", metricOrNull(playerMetrics::microtimingSdMs(metricInput)));
+        // Reserved for the song-arc metrics (card W2-10). Empty until then.
+        setKey(result, "arcMetrics", makeObject());
     }
 
     setKey(result, "band", context.toVar());

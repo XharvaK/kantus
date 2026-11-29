@@ -304,7 +304,11 @@ public:
     static te::EditItemID resolvedFollowTrack(const te::MidiClip& clip);
 
     /** A compact musical digest of the baked region for agents: counts, ranges, follow
-        alignment, chord tone share, ghosts, slides, pedal and the band context summary. */
+        alignment, chord tone share, ghosts, slides, pedal and the band context summary.
+        W1-2 adds the metric readouts from PlayerMetrics: ghostVelocityGap, physicalSpeedViolations,
+        groupAccentRatio, swingRatio8, swingRatio16 and microtimingSdMs (JSON null when the metric does
+        not apply to the region) and arcMetrics (an empty object until the song-arc metrics land).
+        followAlignment, chordToneShare and lowIntervalViolations keep their earlier computation. */
     static juce::var inspect(const te::MidiClip& clip);
 
     /** 2H-A09 test hook: the fill span receipt JSON for one event list at a bar length. */
