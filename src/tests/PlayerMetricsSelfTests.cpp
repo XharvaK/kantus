@@ -509,6 +509,15 @@ void runPlayerMetricsSelfTests (const CheckFn& check)
                     playerMetrics::downbeatRootShare (input), 1.0, 1.0e-9);
     }
     {
+        // A bass note 0.05 beats before bar 2 belongs to the downbeat it anticipates (G), not to the C
+        // chord that is still sounding at the note start.
+        auto input = inputOf (MetricPlayerType::bass, 8.0);
+        input.chords = { chord (0.0, 4.0, 0, { 0, 4, 7 }), chord (4.0, 8.0, 7, { 0, 4, 7 }) };
+        input.notes = { pitched (0.0, 36), pitched (3.95, 43) };
+        expectNear (check, "PlayerMetrics downbeatRootShare takes the chord of the bar an anticipating note lands on (1.0)",
+                    playerMetrics::downbeatRootShare (input), 1.0, 1.0e-9);
+    }
+    {
         auto input = inputOf (MetricPlayerType::bass, 16.0);
         input.chords = { noChordSpan (0.0, 16.0) };
         input.notes = { pitched (0.0, 36), pitched (4.0, 40) };
