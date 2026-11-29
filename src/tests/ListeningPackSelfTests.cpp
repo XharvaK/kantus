@@ -10,7 +10,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <memory>
+#include <set>
 
 namespace kantus::tests {
 
@@ -596,6 +598,233 @@ void runListeningPackSelfTests (const CheckFn& check)
                   static_cast<bool>(whole["holdsSongEnd"]));
             check("N2 BandContext holdsSongEnd is false for a region that ends before the song end",
                   ! static_cast<bool>(half["holdsSongEnd"]));
+        }
+    }
+
+    // N3: one phrase plan for every player, and drums that repeat their groove. The roles are checked on
+    // hand built contexts first. Then the drum lanes of four pack songs are checked against the plan that
+    // BandContextBuilder reads from the same song: anchor bars repeat their section's figure, fills sit on
+    // smallFill and bigFill bars only, and crashes sit on section starts and after big fills.
+    {
+        auto sectioned = [](const std::vector<int>& barsPerSection) {
+            static const char* const names[] = { "Alpha", "Beta", "Gamma", "Delta", "Epsilon" };
+            BandContext context;
+            double cursor = 0.0;
+            int index = 0;
+            for (const int count : barsPerSection) {
+                SectionSpan span;
+                span.name = names[index % 5];
+                span.startBeat = cursor;
+                span.endBeat = cursor + 4.0 * count;
+                context.sections.push_back(span);
+                cursor = span.endBeat;
+                ++index;
+            }
+            context.regionLengthBeats = cursor;
+            return context;
+        };
+
+        auto roles = [](const BandContext& context) {
+            juce::StringArray names;
+            for (const auto& bar : context.phrasePlan())
+                names.add(BandContext::phraseRoleId(bar.role));
+            return names.joinIntoString(" ");
+        };
+
+        const auto verse = sectioned({ 8 });
+        check("N3 phrase plan: an 8-bar verse reads anchor anchor varied smallFill anchor anchor varied bigFill (got "
+                  + roles(verse) + ")",
+              roles(verse) == "anchor anchor varied smallFill anchor anchor varied bigFill");
+
+        const auto intro = sectioned({ 4 });
+        check("N3 phrase plan: a 4-bar intro reads anchor anchor varied smallFill (got " + roles(intro) + ")",
+              roles(intro) == "anchor anchor varied smallFill");
+
+        const auto twelve = sectioned({ 12 });
+        check("N3 phrase plan: a 12-bar section ends anchor anchor varied bigFill (got " + roles(twelve) + ")",
+              roles(twelve).endsWith("anchor anchor varied bigFill"));
+
+        check("N3 phrase plan: a section of 1 to 3 bars is anchors and a smallFill last bar (got "
+                  + roles(sectioned({ 1 })) + " / " + roles(sectioned({ 2 })) + " / " + roles(sectioned({ 3 })) + ")",
+              roles(sectioned({ 1 })) == "smallFill" && roles(sectioned({ 2 })) == "anchor smallFill"
+              && roles(sectioned({ 3 })) == "anchor anchor smallFill");
+
+        const auto twoSections = sectioned({ 8, 8 }).phrasePlan();
+        const bool sameFigure = twoSections.size() == 16
+                                && twoSections[0].figureKey == twoSections[4].figureKey
+                                && twoSections[1].figureKey == twoSections[5].figureKey
+                                && twoSections[0].figureKey != twoSections[1].figureKey;
+        const bool planSized = twoSections.size() == 16;
+        check("N3 phrase plan: anchor bars 1 and 5 share a figure key, and bars 2 and 6 share another (plan has "
+                  + juce::String(static_cast<int>(twoSections.size())) + " bars of 16)",
+              sameFigure);
+        check("N3 phrase plan: the first anchor figure of a section differs from the next section's (plan has "
+                  + juce::String(static_cast<int>(twoSections.size())) + " bars of 16)",
+              planSized && twoSections[0].figureKey != twoSections[8].figureKey
+              && twoSections[1].figureKey != twoSections[9].figureKey);
+
+        // Drum cells of a lane: the bar's (16th step, piece) set. The closed, open, pedal and ride hats
+        // merge into one class, as the spec compares hats as one piece.
+        auto drumClass = [](int pitch) {
+            switch (pitch) {
+                case 35:
+                case 36: return 0;                                                    // kick
+                case 37:
+                case 38:
+                case 40: return 1;                                                    // snare
+                case 42:
+                case 44:
+                case 46:
+                case 51:
+                case 53:
+                case 59: return 2;                                                    // hat and ride
+                case 41:
+                case 43:
+                case 45:
+                case 47:
+                case 48:
+                case 50: return 3;                                                    // toms
+                case 49:
+                case 55:
+                case 57: return 4;                                                    // crashes
+                default: return 100 + pitch;
+            }
+        };
+
+        for (const int number : { 1, 4, 5, 6 }) {
+            const auto* song = songNumbered(songs, number);
+            if (song == nullptr) {
+                check("N3 pack song " + juce::String(number) + " is listed", false);
+                continue;
+            }
+
+            const juce::String songName = "song " + juce::String(song->number) + " " + song->title;
+            juce::String error;
+            auto edit = ListeningPack::buildSong(engine, *song, &error, false);
+            if (edit == nullptr) {
+                check("N3 " + songName + " builds headless (" + error + ")", false);
+                continue;
+            }
+
+            const auto starts = ListeningPack::barStartBeats(*song);
+            const int bars = ListeningPack::totalBars(*song);
+            BandContextBuilder::Options options;
+            const auto context = BandContextBuilder::build(*edit, 0.0, starts[static_cast<std::size_t>(bars)], options);
+            const auto plan = context.phrasePlan();
+            const bool planOk = static_cast<int>(plan.size()) == bars;
+            check("N3 " + songName + " phrase plan has one entry per bar (" + juce::String(static_cast<int>(plan.size()))
+                      + " of " + juce::String(bars) + ")",
+                  planOk);
+
+            std::vector<std::set<std::pair<int, int>>> cells(static_cast<std::size_t>(bars));
+            std::vector<int> toms(static_cast<std::size_t>(bars), 0);
+            std::vector<int> crashes(static_cast<std::size_t>(bars), 0);
+            int hatAll = 0;
+            int hatCore = 0;
+
+            for (const auto& note : laneNotes(*edit, 0)) {
+                int bar = -1;
+                for (int b = 0; b < bars && bar < 0; ++b)
+                    if (note.quarter >= starts[static_cast<std::size_t>(b)] - 1.0e-6
+                        && note.quarter < starts[static_cast<std::size_t>(b + 1)] - 1.0e-6)
+                        bar = b;
+                if (bar < 0)
+                    continue;
+
+                const auto b = static_cast<std::size_t>(bar);
+                const int cls = drumClass(note.pitch);
+                cells[b].insert({ static_cast<int>(std::lround((note.quarter - starts[b]) * 4.0)), cls });
+                toms[b] += cls == 3 ? 1 : 0;
+                crashes[b] += cls == 4 ? 1 : 0;
+                hatAll += cls == 2 ? 1 : 0;
+                hatCore += (cls == 2 && note.pitch != 44) ? 1 : 0;
+            }
+
+            if (number == 1 || number == 4) {
+                int compared = 0;
+                int offenders = 0;
+                int worst = 0;
+
+                for (int b = 0; planOk && b < bars; ++b) {
+                    const auto& bar = plan[static_cast<std::size_t>(b)];
+                    if (bar.role != PhraseRole::anchor)
+                        continue;
+
+                    int ref = -1;
+                    for (int r = 0; r < b && ref < 0; ++r) {
+                        const auto& earlier = plan[static_cast<std::size_t>(r)];
+                        if (earlier.role == PhraseRole::anchor && earlier.sectionIndex == bar.sectionIndex
+                            && (earlier.barInSection % 2) == (bar.barInSection % 2))
+                            ref = r;
+                    }
+
+                    const auto rb = static_cast<std::size_t>(b);
+                    if (ref < 0)
+                        continue;
+
+                    const auto rr = static_cast<std::size_t>(ref);
+                    if (std::abs((starts[rb + 1] - starts[rb]) - (starts[rr + 1] - starts[rr])) > 1.0e-6)
+                        continue;
+
+                    int differing = 0;
+                    for (const auto& cell : cells[rb])
+                        differing += cells[rr].count(cell) == 0 ? 1 : 0;
+                    for (const auto& cell : cells[rr])
+                        differing += cells[rb].count(cell) == 0 ? 1 : 0;
+
+                    ++compared;
+                    worst = juce::jmax(worst, differing);
+                    offenders += differing > 2 ? 1 : 0;
+                }
+
+                check("N3 " + songName + " anchor bars repeat their section's first figure, at most 2 cells differ (" + juce::String(compared)
+                          + " bars compared, " + juce::String(offenders) + " over, worst " + juce::String(worst) + ")",
+                      compared > 0 && offenders == 0);
+            }
+
+            if (number == 4) {
+                int tomOutside = 0;
+                int tomBarCount = 0;
+                for (int b = 0; planOk && b < bars; ++b) {
+                    const auto b_ = static_cast<std::size_t>(b);
+                    if (toms[b_] == 0)
+                        continue;
+
+                    ++tomBarCount;
+                    const auto role = plan[b_].role;
+                    tomOutside += (role != PhraseRole::smallFill && role != PhraseRole::bigFill) ? 1 : 0;
+                }
+
+                check("N3 Winter Window tom notes sit only in smallFill or bigFill bars (" + juce::String(tomOutside)
+                          + " in other bars)",
+                      planOk && tomOutside == 0);
+                check("N3 Winter Window tom notes sit in at most 8 bars (" + juce::String(tomBarCount) + " bars)",
+                      tomBarCount <= 8);
+            }
+
+            if (number == 5 || number == 6) {
+                int outside = 0;
+                for (int b = 0; planOk && b < bars; ++b) {
+                    const auto b_ = static_cast<std::size_t>(b);
+                    if (crashes[b_] == 0)
+                        continue;
+
+                    const bool firstOfSection = plan[b_].barInSection == 0;
+                    const bool afterBigFill = b > 0 && plan[b_ - 1].role == PhraseRole::bigFill;
+                    const bool lastBar = b == bars - 1;
+                    outside += (firstOfSection || afterBigFill || lastBar) ? 0 : 1;
+                }
+
+                check("N3 " + songName + " crash notes sit only in a section's first bar, the bar after a bigFill, or the song's last bar ("
+                          + juce::String(outside) + " elsewhere)",
+                      planOk && outside == 0);
+            }
+
+            if (number == 1) {
+                check("N3 Glass Skyline closed, open and ride hits are at least half of all hat and ride hits ("
+                          + juce::String(hatCore) + " of " + juce::String(hatAll) + ")",
+                      hatAll > 0 && hatCore * 2 >= hatAll);
+            }
         }
     }
 }

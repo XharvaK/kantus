@@ -245,6 +245,19 @@ struct FillSpan
     double endBeat = 0.0;
 };
 
+/** The role a bar plays in its phrase (spec 48 section 0.3). Anchor bars state the section's figure,
+    varied bars change a step or two, and fills sit on smallFill and bigFill bars only. */
+enum class PhraseRole { anchor, varied, smallFill, bigFill };
+
+/** One bar of the phrase plan, shared by every player (N3). */
+struct PhraseBar
+{
+    int barInSection = 0;            // 0-based, counted from the section's own first bar (may be negative mid section)
+    int sectionIndex = 0;            // index into BandContext::sections, 0 with no markers, -1 for a bar no marker covers
+    PhraseRole role = PhraseRole::anchor;
+    std::uint32_t figureKey = 0;     // anchor bars of one section share two keys (by bar parity); other bars key by bar
+};
+
 /** Shared band decisions, filled once per band build (R20 S4).
 
     Every vector defaults to empty, which is the neutral case: no pushes, no owner, no
@@ -428,6 +441,15 @@ struct BandContext
     // Arrangement
 
     const SectionSpan* sectionAt (double beat) const noexcept;
+
+    /** N3: the phrase plan, one entry per region bar, built from the section markers (the whole region
+        is one section when there are none). Roles follow spec 48 section 0.3: bars 1 and 2 of each
+        4-bar unit anchor, bar 3 varies, bar 4 is a smallFill, bar 8 of an 8-bar period is a bigFill,
+        and the last bar of a section is a bigFill when the section has 8 or more bars, else a smallFill.
+        A section of 1 to 3 bars is anchors and a smallFill last bar. Odd meters use the same roles. */
+    std::vector<PhraseBar> phrasePlan() const;
+
+    static juce::String phraseRoleId (PhraseRole role);
 
     /** Section energy at a beat (0.5 without markers), lifted over the last bar
         before a section change so the band builds into it. */

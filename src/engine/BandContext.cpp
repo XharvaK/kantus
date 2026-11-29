@@ -615,6 +615,25 @@ bool BandContext::chordChangesAt (double beat, double toleranceBeats) const noex
 }
 
 //==============================================================================
+// N3: stub for the Red commit, the phrase plan is written in the Green commit.
+std::vector<PhraseBar> BandContext::phrasePlan() const
+{
+    return {};
+}
+
+juce::String BandContext::phraseRoleId (PhraseRole role)
+{
+    switch (role)
+    {
+        case PhraseRole::anchor:    return "anchor";
+        case PhraseRole::varied:    return "varied";
+        case PhraseRole::smallFill: return "smallFill";
+        case PhraseRole::bigFill:   return "bigFill";
+    }
+
+    return "anchor";
+}
+
 const SectionSpan* BandContext::sectionAt (double beat) const noexcept
 {
     for (const auto& s : sections)
