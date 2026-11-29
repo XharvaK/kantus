@@ -213,6 +213,116 @@ int insertPluginCount(const te::AudioTrack& track)
     return count;
 }
 
+/** True for the plugins a patch chain owns: everything but the default volume and meter. */
+bool isChainPlugin(const te::Plugin& plugin)
+{
+    return dynamic_cast<const te::VolumeAndPanPlugin*>(&plugin) == nullptr
+           && dynamic_cast<const te::LevelMeterPlugin*>(&plugin) == nullptr;
+}
+
+/** The chain as one string of plugin type and item id, in order. Equal strings mean the same plugins. */
+juce::String chainSignature(te::AudioTrack& track)
+{
+    juce::String signature;
+
+    for (auto* plugin : track.pluginList)
+        if (plugin != nullptr && isChainPlugin(*plugin))
+            signature << plugin->getPluginType() << '/' << plugin->itemID.toString() << ';';
+
+    return signature;
+}
+
+/** The first chain plugin that has a parameter to move, or nullptr. */
+te::Plugin* firstTweakablePlugin(te::AudioTrack& track)
+{
+    for (auto* plugin : track.pluginList)
+        if (plugin != nullptr && isChainPlugin(*plugin) && ! plugin->getAutomatableParameters().isEmpty())
+            return plugin;
+
+    return nullptr;
+}
+
+te::Plugin* pluginById(te::AudioTrack& track, const juce::String& id)
+{
+    for (auto* plugin : track.pluginList)
+        if (plugin != nullptr && plugin->itemID.toString() == id)
+            return plugin;
+
+    return nullptr;
+}
+
+/** W0-6: a style change keeps the user's tweak to the loaded instrument or its managed FX.
+    A patch loads on insert, or on a style change only when the caller passes changePatch true
+    in that same call. The default must not reload the chain and overwrite the tweak. */
+void checkW06PatchTweakKept(CommandService& service, te::Edit& edit, const CheckFn& check)
+{
+    const auto trackId = createMidiTrack(service, "W06 Patch Tweak");
+    auto* track = trackById(edit, trackId);
+    const auto inserted = service.execute("player.insert",
+                                          objectOf({ { "type", "drummer" }, { "trackId", trackId },
+                                                     { "bar", 601 }, { "bars", 2 }, { "instrument", "auto" },
+                                                     { "params", objectOf({ { "style", "rock" }, { "seed", 61 },
+                                                                            { "engine", "rules" } }) } }));
+    const auto clipId = vget(inserted.readback, "clipId").toString();
+    check("Players_W06PatchTweakRegionInserts (status " + inserted.status + ", error "
+              + inserted.errorMessage + ")",
+          clipId.isNotEmpty());
+    const bool loaded = track != nullptr && insertPluginCount(*track) > 0;
+
+    // Move one parameter of the loaded instrument or managed FX plugin.
+    auto* owner = track != nullptr ? firstTweakablePlugin(*track) : nullptr;
+    const auto ownerId = owner != nullptr ? owner->itemID.toString() : juce::String();
+    float tweaked = -1.0f;
+
+    if (owner != nullptr) {
+        auto* parameter = owner->getAutomatableParameters().getFirst();
+        parameter->setNormalisedParameter(0.83f, juce::sendNotificationSync);
+        tweaked = parameter->getCurrentNormalisedValue();
+    }
+
+    // A style change with no changePatch in the call must keep the chain and the tweak.
+    const auto chainBefore = track != nullptr ? chainSignature(*track) : juce::String();
+    const auto kept = service.execute("player.setParams",
+                                      objectOf({ { "clipId", clipId },
+                                                 { "params", objectOf({ { "style", "jazz" } }) } }));
+
+    auto* survivor = track != nullptr && ownerId.isNotEmpty() ? pluginById(*track, ownerId) : nullptr;
+    float afterValue = -1.0f;
+
+    if (survivor != nullptr && ! survivor->getAutomatableParameters().isEmpty())
+        afterValue = survivor->getAutomatableParameters().getFirst()->getCurrentNormalisedValue();
+
+    const bool tweakKept = survivor != nullptr && std::abs(afterValue - tweaked) < 1e-3f;
+    const bool chainKept = track != nullptr && chainSignature(*track) == chainBefore;
+    check("Players_W06StyleChangeKeepsPatchTweak (loaded " + juce::String(loaded ? "yes" : "no")
+              + ", tweak " + juce::String(static_cast<double>(tweaked), 3) + " after "
+              + juce::String(static_cast<double>(afterValue), 3) + ", chain kept "
+              + juce::String(chainKept ? "yes" : "no") + ", status " + kept.status + ")",
+          loaded && owner != nullptr && kept.status != "rejected" && tweakKept && chainKept);
+
+    // The same style change with changePatch true in the same call loads the new style's patch.
+    const auto chainJazz = track != nullptr ? chainSignature(*track) : juce::String();
+    service.execute("player.setParams",
+                    objectOf({ { "clipId", clipId },
+                               { "params", objectOf({ { "style", "rock" }, { "changePatch", true } }) } }));
+    const bool reloaded = track != nullptr && chainSignature(*track) != chainJazz;
+    check("Players_W06ExplicitChangePatchLoadsNewStylePatch (chain reloaded: "
+              + juce::String(reloaded ? "yes" : "no") + ")",
+          reloaded);
+
+    // A new region on an empty track still loads its curated patch, as it did before W0-6.
+    const auto freshTrackId = createMidiTrack(service, "W06 Fresh Insert");
+    service.execute("player.insert",
+                    objectOf({ { "type", "drummer" }, { "trackId", freshTrackId }, { "bar", 611 },
+                               { "bars", 2 }, { "instrument", "auto" },
+                               { "params", objectOf({ { "style", "jazz" }, { "seed", 62 },
+                                                      { "engine", "rules" } }) } }));
+    const auto* freshTrack = trackById(edit, freshTrackId);
+    const int freshPlugins = freshTrack != nullptr ? insertPluginCount(*freshTrack) : 0;
+    check("Players_W06InsertStillLoadsCuratedPatch (chain plugins " + juce::String(freshPlugins) + ")",
+          freshPlugins > 0);
+}
+
 } // namespace
 
 void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
@@ -2494,6 +2604,8 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
         for (const auto& chordId : chordIds)
             service.execute("chord.remove", objectOf({ { "chordId", chordId } }));
     }
+
+    checkW06PatchTweakKept(service, edit, check);
 
     // Leave the shared session as this suite found it: later suites walk every track's controls
     // (keyboard focus within a step budget, for one), so the tracks made here must go.
