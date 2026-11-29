@@ -231,8 +231,9 @@ int rootPitchClass(const juce::String& chord)
     return ((pc % 12) + 12) % 12;
 }
 
-/** N5 chord return: the share of counted bars whose (16th step, pitch) set repeats the last earlier counted bar
-    with the same chord key (see barChordsOf). Two sets match when they agree in at least 75% of their union. */
+/** N5 chord return: the share of counted bars whose (16th step, pitch) set repeats one of the last two earlier
+    counted bars with the same chord key (see barChordsOf). Two sets match when they agree in at least 75% of
+    their union, and a pair counts when the better of its two reference bars matches. */
 struct ReturnShare
 {
     int pairs = 0;
@@ -250,37 +251,45 @@ ReturnShare chordReturnRepeat(const std::vector<PackNote>& notes, const std::vec
     const std::size_t bars = chordKeys.size();
     std::vector<std::set<std::pair<int, int>>> cells(bars);
 
-    for (const auto& note : notes)
+    // Each onset snaps to the nearest 16th first, so a note a few milliseconds early (humanized timing) sits in
+    // its own bar and not the bar before, the same rule the N3 checks use.
+    for (const auto& note : notes) {
+        const long long grid = std::llround(note.quarter * 4.0);
         for (std::size_t b = 0; b < bars; ++b)
-            if (note.quarter >= starts[b] - 1.0e-6 && note.quarter < starts[b + 1] - 1.0e-6) {
-                cells[b].insert({ static_cast<int>(std::llround((note.quarter - starts[b]) * 4.0)), note.pitch });
+            if (grid >= std::llround(starts[b] * 4.0) && grid < std::llround(starts[b + 1] * 4.0)) {
+                cells[b].insert({ static_cast<int>(grid - std::llround(starts[b] * 4.0)), note.pitch });
                 break;
             }
+    }
 
     ReturnShare result;
     for (std::size_t b = 0; b < bars; ++b) {
         if (! counted[b])
             continue;
 
-        int ref = -1;
-        for (std::size_t r = b; r-- > 0;)
-            if (counted[r] && chordKeys[r] == chordKeys[b]) {
-                ref = static_cast<int>(r);
-                break;
-            }
+        // The two most recent earlier counted bars with the same chord key. A 2-bar figure is idiomatic (spec 48
+        // section 0.3), so the pair counts when the better of the two matches.
+        std::vector<std::size_t> refs;
+        for (std::size_t r = b; r-- > 0 && refs.size() < 2;)
+            if (counted[r] && chordKeys[r] == chordKeys[b])
+                refs.push_back(r);
 
-        if (ref < 0)
+        if (refs.empty())
             continue;
 
         const auto& a = cells[b];
-        const auto& c = cells[static_cast<std::size_t>(ref)];
-        int common = 0;
-        for (const auto& cell : a)
-            common += c.count(cell) > 0 ? 1 : 0;
-        const int unionSize = static_cast<int>(a.size() + c.size()) - common;
+        bool matched = false;
+        for (const std::size_t ref : refs) {
+            const auto& c = cells[ref];
+            int common = 0;
+            for (const auto& cell : a)
+                common += c.count(cell) > 0 ? 1 : 0;
+            const int unionSize = static_cast<int>(a.size() + c.size()) - common;
+            matched = matched || unionSize == 0 || 4 * common >= 3 * unionSize;
+        }
 
         ++result.pairs;
-        if (unionSize == 0 || 4 * common >= 3 * unionSize)
+        if (matched)
             ++result.matching;
     }
 
@@ -1111,7 +1120,10 @@ void runListeningPackSelfTests (const CheckFn& check)
                   result.pairs > 0 && result.share() >= 0.5);
         }
 
-        // Synth pad register: Glass Skyline's pad (Sora, lane 3) and Phase Drift's pad (Sora, lane 2).
+        // Synth pad register: Glass Skyline's pad (Sora, lane 3), Phase Drift's pad (Sora, lane 2) and the Iron
+        // Cathedral choir (Sora, lane 2). The floor is
+        // leftPosition - 7 as the card states it. The pack clamps leftPosition to 57, so both pads floor at 50 (the
+        // card's 56 and 54 assumed an unclamped leftPosition of 63 and 61), and the ceiling is rightPosition + 7 = 81.
         struct RangeCase {
             int number;
             int lane;
@@ -1119,7 +1131,8 @@ void runListeningPackSelfTests (const CheckFn& check)
             int high;
         };
 
-        const std::vector<RangeCase> rangeCases { { 1, 3, 56, 81 }, { 6, 2, 54, 81 } };
+        // Iron Cathedral's choir (Sora, lane 2) floors at 39 and tops at 62 from its own lowNote 38 and highNote 58.
+        const std::vector<RangeCase> rangeCases { { 1, 3, 50, 81 }, { 6, 2, 50, 81 }, { 8, 2, 39, 62 } };
         for (const auto& rc : rangeCases) {
             const auto* song = songNumbered(songs, rc.number);
             const juce::String songName = "song " + juce::String(rc.number);
@@ -1165,10 +1178,12 @@ void runListeningPackSelfTests (const CheckFn& check)
                 juce::String first;
 
                 for (const auto& note : laneNotes(*edit, 2)) {
+                    // The onset snaps to its 16th first (as in chordReturnRepeat), so an early onset stays in its bar.
+                    const long long grid = std::llround(note.quarter * 4.0);
                     int bar = -1;
                     for (int b = 0; b < bars && bar < 0; ++b)
-                        if (note.quarter >= starts[static_cast<std::size_t>(b)] - 1.0e-6
-                            && note.quarter < starts[static_cast<std::size_t>(b + 1)] - 1.0e-6)
+                        if (grid >= std::llround(starts[static_cast<std::size_t>(b)] * 4.0)
+                            && grid < std::llround(starts[static_cast<std::size_t>(b + 1)] * 4.0))
                             bar = b;
 
                     const int oneBased = bar + 1;

@@ -2970,12 +2970,15 @@ void runKeysGeneratorSelfTests (const CheckFn& check)
             // notes that start at or past the region end and caps note lengths at the region end, which changes the
             // synthPad notes. The same commit also changed writeEvents (8 ms flam separation), so the diff alone
             // does not isolate which one moves this hash.
-            { "synthPad", "0c49a76eeefcd381" },
+            // N5 re-baseline: the pad register keeps every note inside [leftPosition - 7, rightPosition + 7],
+            // a power chord voices no third, and a pad's out-of-register octave is dropped. The three pad goldens
+            // moved for those reasons (synthPad, simplePad, modulatedPad).
+            { "synthPad", "36b080587fa04736" },
             { "reggaeSkank", "9ee28b74cfa09ae5" },
             { "funkClav", "62ca88342205b8f6" },
             { "latinMontuno", "794d5288947be8dc" },
-            { "simplePad", "d1bebece4afacd7e" },
-            { "modulatedPad", "8c35bd94a90e7abd" },
+            { "simplePad", "4c2562b816fa22a7" },
+            { "modulatedPad", "764029b7d110d772" },
             { "rhythmicChords", "2b7d0c66160aea57" },
             { "neoSoulExtended", "d44b9c66b0b7fa16" },
             { "houseStabs", "768e6190a512529f" },
