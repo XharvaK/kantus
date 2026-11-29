@@ -3,10 +3,12 @@
 #include "engine/BandContext.h"
 #include "engine/DrummerGenerator.h"
 #include "engine/PlayerMetrics.h"
+#include "engine/PlayerMetricsReport.h"
 
 #include <juce_core/juce_core.h>
 
 #include <cmath>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -109,6 +111,173 @@ juce::var vget (const juce::var& object, const char* name)
     if (auto* dynamicObject = object.getDynamicObject())
         return dynamicObject->getProperty (juce::Identifier (name));
     return {};
+}
+
+/** The self-test suite runs without opening an audio device. */
+class ReportHeadlessBehaviour final : public te::EngineBehaviour
+{
+public:
+    bool autoInitialiseDeviceManager() override { return false; }
+};
+
+/** Borrows the running application engine, or builds a headless one for the report. */
+class ReportEngine
+{
+public:
+    ReportEngine()
+    {
+        auto engines = te::Engine::getEngines();
+
+        if (! engines.isEmpty()) {
+            borrowed = engines.getFirst();
+        } else {
+            engine = std::make_unique<te::Engine>(juce::String("KantusPlayerMetricsSelfTest"), nullptr,
+                                                  std::make_unique<ReportHeadlessBehaviour>());
+        }
+    }
+
+    te::Engine& get()
+    {
+        return borrowed != nullptr ? *borrowed : *engine;
+    }
+
+private:
+    te::Engine* borrowed = nullptr;
+    std::unique_ptr<te::Engine> engine;
+};
+
+juce::var runEntry (const juce::var& runs, const juce::String& type, const juce::String& styleId)
+{
+    if (! runs.isArray())
+        return {};
+
+    for (const auto& run : *runs.getArray())
+        if (vget (run, "type").toString() == type && vget (run, "styleId").toString() == styleId)
+            return run;
+
+    return {};
+}
+
+void expectStatus (const CheckFn& check, const juce::String& what, const std::optional<PlayerMetricScore>& score,
+                   const juce::String& want)
+{
+    const bool ok = score.has_value() && score->status == want;
+    check (ok ? what : what + " failed: got " + (score ? score->status : juce::String ("skipped"))
+                           + ", want " + want,
+           ok);
+}
+
+void runPlayerMetricsReportChecks (const CheckFn& check)
+{
+    PlayerMetricBand band;
+    band.p10 = 1.0;
+    band.p15 = 2.0;
+    band.p85 = 8.0;
+    band.p90 = 9.0;
+    band.source = "test";
+
+    expectStatus (check, "PlayerMetrics report scorer: median 5 inside [p15 2, p85 8] is in",
+                  scorePlayerMetric ({ 5.0 }, band), "in");
+    expectStatus (check, "PlayerMetrics report scorer: median 1.5 between p10 1 and p15 2 is edge",
+                  scorePlayerMetric ({ 1.5 }, band), "edge");
+    expectStatus (check, "PlayerMetrics report scorer: median 0.5 below p10 1 is out",
+                  scorePlayerMetric ({ 0.5 }, band), "out");
+
+    auto informative = band;
+    informative.informative = true;
+    expectStatus (check, "PlayerMetrics report scorer: informative band with median 5 is info-in, never a failure",
+                  scorePlayerMetric ({ 5.0 }, informative), "info-in");
+
+    {
+        const auto skipped = scorePlayerMetric ({}, band);
+        check (! skipped.has_value()
+                   ? "PlayerMetrics report scorer: a metric with no window values is skipped, not scored as 0"
+                   : "PlayerMetrics report scorer: a metric with no window values is skipped, not scored as 0 failed",
+               ! skipped.has_value());
+    }
+
+    {
+        juce::String error;
+        const auto gate = PlayerBands::fromVar (juce::JSON::parse (
+            R"({"version":1,"styleFamilies":{"drummer":{"demo":"demo"}},)"
+            R"("families":{"demo":{)"
+            R"("pedalLiftClarity":{"p10":0.8929,"p15":0.9,"p85":1,"p90":1,"n":0,"source":"fallback"},)"
+            R"("pedalLiftClarity.corpus":{"informative":true,"p10":0,"p15":0,"p85":0.3333,"p90":0.4,"n":16029,"source":"POP909"}}}})"),
+            error);
+        const auto chosen = gate.bandFor ("demo", "pedalLiftClarity");
+        const bool ok = error.isEmpty() && chosen.has_value() && ! chosen->informative && chosen->source == "fallback";
+        check (ok ? "PlayerMetrics report gate: the fallback band wins over an informative corpus band"
+                  : "PlayerMetrics report gate: the fallback band wins over an informative corpus band failed",
+               ok);
+        expectStatus (check, "PlayerMetrics report gate: median 0.95 is judged by the fallback band (in)",
+                      chosen ? scorePlayerMetric ({ 0.95 }, *chosen) : std::nullopt, "in");
+    }
+
+    juce::String loadError;
+    const auto bands = PlayerBands::load (defaultPlayerBandsFile(), loadError);
+    check (bands.isLoaded() && bands.familyFor ("drummer", "pop") == "pop"
+               ? "PlayerMetrics report family: drummer pop resolves through styleFamilies to family pop"
+               : "PlayerMetrics report family: drummer pop resolves through styleFamilies to family pop failed (" + loadError + ")",
+           bands.isLoaded() && bands.familyFor ("drummer", "pop") == "pop");
+    check (bands.isLoaded() && bands.familyFor ("drummer", "nosuchstyle").isEmpty()
+               ? "PlayerMetrics report family: an unknown drummer style id is unbanded (no family)"
+               : "PlayerMetrics report family: an unknown drummer style id is unbanded (no family) failed",
+           bands.isLoaded() && bands.familyFor ("drummer", "nosuchstyle").isEmpty());
+
+    ReportEngine engineHolder;
+    PlayerMetricsOptions options;
+    options.styleFilter = "pop";
+    options.typeFilter = "drummer";
+    options.bandsFile = defaultPlayerBandsFile();
+    const auto report = runPlayerMetricsReport (engineHolder.get(), options);
+
+    const auto pop = runEntry (vget (report.json, "runs"), "drummer", "pop");
+    const auto popMetrics = vget (pop, "metrics");
+    for (const char* name : { "microtimingSdMs", "ghostDensityPer2Bars", "fillRate" }) {
+        const bool ok = ! vget (popMetrics, name).isVoid() && ! vget (vget (popMetrics, name), "median").isVoid();
+        check (ok ? juce::String ("PlayerMetrics report end to end: pop drummer has a non-null ") + name
+                  : juce::String ("PlayerMetrics report end to end: pop drummer has a non-null ") + name + " failed",
+               ok);
+    }
+    {
+        const auto speed = vget (vget (popMetrics, "physicalSpeedViolations"), "median");
+        const bool ok = ! speed.isVoid() && static_cast<double> (speed) == 0.0;
+        check (ok ? "PlayerMetrics report end to end: pop drummer has physicalSpeedViolations of 0"
+                  : "PlayerMetrics report end to end: pop drummer has physicalSpeedViolations of 0 failed",
+               ok);
+    }
+
+    {
+        const auto again = runPlayerMetricsReport (engineHolder.get(), options);
+        juce::var first = report.json;
+        juce::var second = again.json;
+        if (auto* object = first.getDynamicObject()) object->setProperty ("generatedAt", juce::String());
+        if (auto* object = second.getDynamicObject()) object->setProperty ("generatedAt", juce::String());
+        const bool ok = first.isObject() && juce::JSON::toString (first) == juce::JSON::toString (second);
+        check (ok ? "PlayerMetrics report determinism: two runs give byte-identical JSON apart from generatedAt"
+                  : "PlayerMetrics report determinism: two runs give byte-identical JSON apart from generatedAt failed",
+               ok);
+    }
+
+    {
+        const auto summary = vget (report.json, "summary");
+        const auto runs = vget (report.json, "runs");
+        int metricRows = 0;
+        if (runs.isArray())
+            for (const auto& run : *runs.getArray())
+                if (auto* metrics = vget (run, "metrics").getDynamicObject())
+                    metricRows += metrics->getProperties().size();
+
+        const int styleCount = runs.isArray() ? runs.size() : -1;
+        const int counted = static_cast<int> (vget (summary, "in")) + static_cast<int> (vget (summary, "edge"))
+                            + static_cast<int> (vget (summary, "out")) + static_cast<int> (vget (summary, "info"))
+                            + static_cast<int> (vget (summary, "noband"));
+        const bool ok = styleCount > 0 && static_cast<int> (vget (summary, "styles")) == styleCount
+                        && counted == metricRows && metricRows > 0;
+        check (ok ? "PlayerMetrics report summary: style and metric rows add up to the summary counts"
+                  : "PlayerMetrics report summary: style and metric rows add up to the summary counts failed",
+               ok);
+    }
 }
 
 } // namespace
@@ -567,6 +736,7 @@ void runPlayerMetricsSelfTests (const CheckFn& check)
                   : "PlayerMetrics BandContext adapter reads tempo and the 7/8 groups 2+2+3 failed",
                ok);
     }
+    runPlayerMetricsReportChecks (check);
 }
 
 } // namespace kantus::tests

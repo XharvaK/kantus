@@ -327,6 +327,8 @@ target_sources(Kantus
         src/engine/PlayerController.cpp
         src/engine/PlayerMetrics.h
         src/engine/PlayerMetrics.cpp
+        src/engine/PlayerMetricsReport.h
+        src/engine/PlayerMetricsReport.cpp
         src/engine/ListeningPack.h
         src/engine/ListeningPack.cpp
         src/engine/PlayerBeatMap.h
