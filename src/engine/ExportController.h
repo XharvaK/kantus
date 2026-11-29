@@ -89,7 +89,9 @@ public:
                               const std::function<void(float)>& progress = {},
                               const std::function<bool()>& shouldCancel = {});
 
-    /** Writes a standard MIDI file for the range, or for one track when onlyTrack is set. */
+    /** Writes a type 1 standard MIDI file for the range, or for one track when onlyTrack is set. Track 0 is the
+        conductor (quarter BPM tempo and the meters); each audio track with notes in the range follows, with
+        drums on channel 10 and pitched tracks on 1 to 16 without 10. Ticks are 960 per quarter, from the range start. */
     bool exportMidi(const juce::File& destination,
                     std::optional<te::TimeRange> range = std::nullopt,
                     te::EditItemID onlyTrack = {},

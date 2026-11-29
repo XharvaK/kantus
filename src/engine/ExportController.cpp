@@ -4,6 +4,8 @@
 #include "engine/AutomationController.h"
 #include "engine/DrumMachineKitController.h"
 #include "engine/Mp3Encoder.h"
+#include "engine/PlayerBeatMap.h"
+#include "engine/PlayerController.h"
 #include "engine/RenderThreading.h"
 #include "engine/UndoScope.h"
 
@@ -17,8 +19,12 @@
  #include <wrl/client.h>
 #endif
 
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <memory>
+#include <utility>
+#include <vector>
 
 namespace kantus {
 namespace {
@@ -897,12 +903,272 @@ ExportOutcome ExportController::exportStems(const juce::File& folder,
     return outcome;
 }
 
+namespace {
+
+constexpr int kMidiTicksPerQuarter = 960;
+constexpr int kMidiDrumChannel = 10;
+constexpr double kMidiQuarterEpsilon = 1.0e-9;
+constexpr double kMidiMinimumNoteBeats = 0.00001;
+
+const juce::Identifier kMidiTransposeProp { "kantusMidiTranspose" };
+const juce::Identifier kMidiVelocityProp { "kantusMidiVelocity" };
+const juce::Identifier kMidiDelayProp { "kantusMidiDelayTicks" };
+
+/** The channel of a pitched track by its place among the exported pitched tracks: 1 to 16, never the drum channel. */
+int pitchedChannelFor(int pitchedIndex)
+{
+    static constexpr std::array<int, 15> channels { 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16 };
+    return channels[static_cast<std::size_t>(pitchedIndex) % channels.size()];
+}
+
+/** Ties at one tick keep this order: meta events first, then note-offs (so a repeated pitch retriggers),
+    then controllers and pitch bends, then note-ons. The end of track comes last. */
+enum MidiOrder {
+    metaOrder = 0,
+    noteOffOrder = 1,
+    controllerOrder = 2,
+    noteOnOrder = 3,
+    endOrder = 4
+};
+
+struct TimedMessage {
+    int tick = 0;
+    int order = metaOrder;
+    juce::MidiMessage message;
+};
+
+/** Maps quarter beats from the edit start to ticks of the file, which starts at the export range start. */
+struct MidiTickMap {
+    double startQuarter = 0.0;
+    double endQuarter = 0.0;
+
+    int tickOf(double quarter) const
+    {
+        return juce::jmax(0, static_cast<int>(std::lround((quarter - startQuarter) * kMidiTicksPerQuarter)));
+    }
+
+    int endTick() const
+    {
+        return tickOf(endQuarter);
+    }
+
+    bool contains(double quarter) const
+    {
+        return quarter >= startQuarter - kMidiQuarterEpsilon && quarter < endQuarter - kMidiQuarterEpsilon;
+    }
+};
+
+/** Engine beat on the edit timeline to quarter beats from the edit start. */
+double quarterOfEngine(const te::Edit& edit, double engineBeat)
+{
+    return playerbeats::engineToQuarter(edit.tempoSequence, engineBeat);
+}
+
+/** Quarter beat of an engine beat as the region plays it. A region delay moves the event by the same
+    seconds the engine's playback uses, and never before the file start. */
+double playedQuarter(const te::Edit& edit, double engineBeat, double delaySeconds)
+{
+    if (delaySeconds == 0.0)
+        return quarterOfEngine(edit, engineBeat);
+
+    const double seconds = edit.tempoSequence.toTime(te::BeatPosition::fromBeats(engineBeat)).inSeconds()
+                           + delaySeconds;
+    const double shifted = juce::jmax(0.0, seconds);
+    return quarterOfEngine(edit, edit.tempoSequence.toBeats(te::TimePosition::fromSeconds(shifted)).inBeats());
+}
+
+/** Tempo and meter events of the conductor (track 0). Events before the range start are kept only as the
+    state in force at tick 0. */
+void placeConductorEvents(std::vector<TimedMessage>& out,
+                          std::vector<std::pair<double, juce::MidiMessage>> events,
+                          const MidiTickMap& ticks)
+{
+    std::stable_sort(events.begin(), events.end(),
+                     [](const auto& a, const auto& b) { return a.first < b.first; });
+
+    const juce::MidiMessage* carried = nullptr;
+    bool hasEventAtStart = false;
+
+    for (const auto& [quarter, message] : events) {
+        if (quarter < ticks.startQuarter - kMidiQuarterEpsilon) {
+            carried = &message;
+        } else if (ticks.contains(quarter)) {
+            const int tick = ticks.tickOf(quarter);
+            hasEventAtStart = hasEventAtStart || tick == 0;
+            out.push_back({ tick, metaOrder, message });
+        }
+    }
+
+    if (carried != nullptr && ! hasEventAtStart)
+        out.push_back({ 0, metaOrder, *carried });
+}
+
+/** The conductor: a tempo at every tempo change, in quarter BPM, and a time signature at every meter change. */
+std::vector<TimedMessage> conductorEvents(const te::Edit& edit, const MidiTickMap& ticks)
+{
+    std::vector<std::pair<double, juce::MidiMessage>> tempos;
+    for (int i = 0; i < edit.tempoSequence.getNumTempos(); ++i) {
+        const auto* tempo = edit.tempoSequence.getTempo(i);
+        if (tempo == nullptr || tempo->getBpm() <= 0.0)
+            continue;
+
+        // The tempo is quarter BPM whatever the meter (an engine beat in x/8 is an eighth), so the
+        // meta event is one quarter in microseconds.
+        const int microseconds = juce::roundToInt(60000000.0 / tempo->getBpm());
+        tempos.emplace_back(quarterOfEngine(edit, tempo->getStartBeat().inBeats()),
+                            juce::MidiMessage::tempoMetaEvent(microseconds));
+    }
+
+    std::vector<std::pair<double, juce::MidiMessage>> meters;
+    for (int i = 0; i < edit.tempoSequence.getNumTimeSigs(); ++i) {
+        const auto* signature = edit.tempoSequence.getTimeSig(i);
+        if (signature == nullptr)
+            continue;
+
+        // A signature at the same beat as the next one is replaced by it, as the engine does.
+        if (i + 1 < edit.tempoSequence.getNumTimeSigs()) {
+            const auto* next = edit.tempoSequence.getTimeSig(i + 1);
+            if (next != nullptr
+                && std::abs(next->getStartBeat().inBeats() - signature->getStartBeat().inBeats()) < kMidiQuarterEpsilon)
+                continue;
+        }
+
+        meters.emplace_back(quarterOfEngine(edit, signature->getStartBeat().inBeats()),
+                            juce::MidiMessage::timeSignatureMetaEvent(signature->numerator.get(),
+                                                                      signature->denominator.get()));
+    }
+
+    std::vector<TimedMessage> out;
+    placeConductorEvents(out, std::move(tempos), ticks);
+    placeConductorEvents(out, std::move(meters), ticks);
+    return out;
+}
+
+/** The notes and controllers of one MIDI clip, on the channel given, at their file ticks. The playback
+    offsets a region sets (transpose, velocity, delay) are applied as the playback applies them. */
+void addClipEvents(std::vector<TimedMessage>& out, const te::Edit& edit, te::MidiClip& clip, int channel,
+                   const MidiTickMap& ticks, int& noteCount)
+{
+    const int transpose = static_cast<int>(clip.state.getProperty(kMidiTransposeProp, 0));
+    const int velocityOffset = static_cast<int>(clip.state.getProperty(kMidiVelocityProp, 0));
+    const int delayTicks = static_cast<int>(clip.state.getProperty(kMidiDelayProp, 0));
+
+    double delaySeconds = 0.0;
+    if (delayTicks != 0) {
+        const auto clipStart = clip.getStartBeat();
+        delaySeconds = (edit.tempoSequence.toTime(clipStart + te::BeatDuration::fromBeats(delayTicks / 960.0))
+                        - edit.tempoSequence.toTime(clipStart)).inSeconds();
+    }
+
+    // The looped sequence holds every repetition of a looped region; a region that does not loop is its own.
+    auto& sequence = clip.getSequenceLooped();
+
+    struct Note {
+        int pitch = 0;
+        int velocity = 0;
+        int offVelocity = 0;
+        double startQuarter = 0.0;
+        double endQuarter = 0.0;
+    };
+
+    std::vector<Note> notes;
+    for (auto* note : sequence.getNotes()) {
+        if (note->isMute() || note->getLengthBeats().inBeats() <= kMidiMinimumNoteBeats)
+            continue;
+
+        const auto span = note->getEditTimeRange(clip);
+        const double startBeat = edit.tempoSequence.toBeats(span.getStart()).inBeats();
+        const double endBeat = edit.tempoSequence.toBeats(span.getEnd()).inBeats();
+
+        Note entry;
+        entry.pitch = transpose != 0 ? juce::jlimit(0, 127, note->getNoteNumber() + transpose) : note->getNoteNumber();
+        entry.velocity = velocityOffset != 0 ? juce::jlimit(1, 127, note->getVelocity() + velocityOffset)
+                                             : note->getVelocity();
+        entry.offVelocity = note->getNoteOffVelocity();
+        entry.startQuarter = playedQuarter(edit, startBeat, delaySeconds);
+        entry.endQuarter = playedQuarter(edit, endBeat, delaySeconds);
+        notes.push_back(entry);
+    }
+
+    // As the engine does: a note ends where the next note of the same pitch starts, so a repeat retriggers.
+    std::sort(notes.begin(), notes.end(), [](const Note& a, const Note& b) {
+        return a.pitch != b.pitch ? a.pitch < b.pitch : a.startQuarter < b.startQuarter;
+    });
+    for (std::size_t i = 0; i + 1 < notes.size(); ++i)
+        if (notes[i + 1].pitch == notes[i].pitch && notes[i + 1].startQuarter < notes[i].endQuarter)
+            notes[i].endQuarter = notes[i + 1].startQuarter;
+
+    for (const auto& note : notes) {
+        if (! ticks.contains(note.startQuarter))
+            continue;
+
+        const int onTick = ticks.tickOf(note.startQuarter);
+        const int offTick = ticks.tickOf(juce::jmin(note.endQuarter, ticks.endQuarter));
+        if (offTick <= onTick)
+            continue;
+
+        out.push_back({ onTick, noteOnOrder,
+                        juce::MidiMessage::noteOn(channel, note.pitch, static_cast<juce::uint8>(note.velocity)) });
+        out.push_back({ offTick, noteOffOrder,
+                        juce::MidiMessage::noteOff(channel, note.pitch, static_cast<juce::uint8>(note.offVelocity)) });
+        ++noteCount;
+    }
+
+    for (auto* controller : sequence.getControllerEvents()) {
+        const int type = controller->getType();
+        const int value = controller->getControllerValue();
+        const double quarter = playedQuarter(edit, controller->getEditBeats(clip).inBeats(), delaySeconds);
+        if (! ticks.contains(quarter))
+            continue;
+
+        juce::MidiMessage message;
+        if (juce::isPositiveAndBelow(type, 128)) {
+            message = juce::MidiMessage::controllerEvent(channel, type, value >> 7);
+        } else {
+            switch (type) {
+                case te::MidiControllerEvent::programChangeType:
+                    message = juce::MidiMessage::programChange(channel, value >> 7);
+                    break;
+                case te::MidiControllerEvent::aftertouchType:
+                    message = juce::MidiMessage::aftertouchChange(channel, controller->getMetadata(), value >> 7);
+                    break;
+                case te::MidiControllerEvent::pitchWheelType:
+                    message = juce::MidiMessage::pitchWheel(channel, value);
+                    break;
+                case te::MidiControllerEvent::channelPressureType:
+                    message = juce::MidiMessage::channelPressureChange(channel, value >> 7);
+                    break;
+                default:
+                    continue;
+            }
+        }
+
+        out.push_back({ ticks.tickOf(quarter), controllerOrder, message });
+    }
+}
+
+/** The events of a track in file order. Equal ticks keep the order of MidiOrder. */
+juce::MidiMessageSequence toMidiSequence(std::vector<TimedMessage> events)
+{
+    std::stable_sort(events.begin(), events.end(), [](const TimedMessage& a, const TimedMessage& b) {
+        return a.tick != b.tick ? a.tick < b.tick : a.order < b.order;
+    });
+
+    juce::MidiMessageSequence sequence;
+    for (const auto& event : events)
+        sequence.addEvent(event.message, static_cast<double>(event.tick));
+    return sequence;
+}
+
+} // namespace
+
 bool ExportController::exportMidi(const juce::File& destination,
                                   std::optional<te::TimeRange> range,
                                   te::EditItemID onlyTrack,
                                   juce::String* error)
 {
     const auto renderRange = resolveRange(range);
+    // Holding the render status on the message thread keeps the edit alive while this worker reads it.
     const MessageThreadRenderStatus scopedRender(edit);
     if (!scopedRender.isHeld()) {
         if (error != nullptr)
@@ -910,40 +1176,85 @@ bool ExportController::exportMidi(const juce::File& destination,
         return false;
     }
 
-    te::Renderer::Parameters params(edit);
-    params.destFile = destination;
-    params.audioFormat = nullptr;
-    params.createMidiFile = true;
-    params.time = renderRange;
-    if (onlyTrack.isValid()) {
-        juce::Array<te::Track*> one;
-        if (auto* track = te::findTrackForID(edit, onlyTrack))
-            one.add(track);
-        params.tracksToDo = te::toBitSet(one);
-    } else {
-        params.tracksToDo = te::toBitSet(te::getAllTracks(edit));
+    const MidiTickMap ticks {
+        quarterOfEngine(edit, edit.tempoSequence.toBeats(renderRange.getStart()).inBeats()),
+        quarterOfEngine(edit, edit.tempoSequence.toBeats(renderRange.getEnd()).inBeats())
+    };
+
+    // One part per audio track with notes inside the range, in track order.
+    struct TrackPart {
+        juce::String name;
+        bool drum = false;
+        int noteCount = 0;
+        std::vector<TimedMessage> events;
+    };
+
+    std::vector<TrackPart> parts;
+    for (auto* track : te::getAudioTracks(edit)) {
+        if (onlyTrack.isValid() && track->itemID != onlyTrack)
+            continue;
+
+        std::vector<te::MidiClip*> clips;
+        TrackPart part;
+        for (auto* clip : track->getClips()) {
+            if (auto* midi = dynamic_cast<te::MidiClip*>(clip)) {
+                clips.push_back(midi);
+                if (PlayerController::isDrummerRegion(*midi) || PlayerController::drumKitFor(*midi) != nullptr)
+                    part.drum = true;
+            }
+        }
+
+        // Channel 1 for now: the channel depends on the drum rule and on the exported tracks before this one.
+        for (auto* midi : clips)
+            addClipEvents(part.events, edit, *midi, 1, ticks, part.noteCount);
+
+        if (part.noteCount == 0)
+            continue;
+
+        part.name = track->getName();
+        parts.push_back(std::move(part));
     }
-    params.usePlugins = false;
-    params.useMasterPlugins = false;
-    params.checkNodesForAudio = false;
+
+    if (parts.empty()) {
+        if (error != nullptr)
+            *error = "No MIDI notes in the range to export";
+        return false;
+    }
+
+    int pitchedIndex = 0;
+    for (auto& part : parts) {
+        const int channel = part.drum ? kMidiDrumChannel : pitchedChannelFor(pitchedIndex++);
+        for (auto& event : part.events)
+            if (! event.message.isMetaEvent())
+                event.message.setChannel(channel);
+    }
+
+    juce::MidiFile midi;
+    midi.setTicksPerQuarterNote(kMidiTicksPerQuarter);
+
+    auto conductor = conductorEvents(edit, ticks);
+    conductor.push_back({ 0, metaOrder, juce::MidiMessage::textMetaEvent(3, "Conductor") });
+    conductor.push_back({ ticks.endTick(), endOrder, juce::MidiMessage::endOfTrack() });
+    midi.addTrack(toMidiSequence(std::move(conductor)));
+
+    for (auto& part : parts) {
+        part.events.push_back({ 0, metaOrder, juce::MidiMessage::textMetaEvent(3, part.name) });
+        part.events.push_back({ ticks.endTick(), endOrder, juce::MidiMessage::endOfTrack() });
+        midi.addTrack(toMidiSequence(std::move(part.events)));
+    }
 
     destination.deleteFile();
-    const AudioSession::ScopedOfflineRenderGuard singleThreadRender;
-    try {
-        te::Renderer::RenderTask task("Kantus MIDI export", params, nullptr, nullptr);
-        while (task.runJob() == juce::ThreadPoolJob::jobNeedsRunningAgain) {
-        }
+    bool written = false;
+    {
+        juce::FileOutputStream output(destination);
+        written = output.openedOk() && midi.writeTo(output, 1);
+        output.flush();
+    }
 
-        if (!destination.existsAsFile() || destination.getSize() == 0) {
-            if (error != nullptr)
-                *error = task.errorMessage.isNotEmpty() ? task.errorMessage : "MIDI export failed";
-            return false;
-        }
-    } catch (const std::exception&) {
-        // The message thread could not be reached because this worker is being asked to exit.
+    if (! written) {
         destination.deleteFile();
         if (error != nullptr)
-            *error = "Export cancelled";
+            *error = "Could not write the MIDI file";
         return false;
     }
 

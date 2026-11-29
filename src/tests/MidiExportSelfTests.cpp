@@ -248,6 +248,15 @@ void testMeterChangeInTheFile (AudioSession& session, const CheckFn& check)
     check ("MIDI export meter change: the drummer region in 4/4 is created (" + error + ")",
            track != nullptr && PlayerController::insertRegion (*track, drums, &error) != nullptr);
 
+    // A region after the change keeps the edit running past bar 3, so the second meter sits inside the file.
+    PlayerController::InsertOptions bass;
+    bass.type = "bass";
+    bass.startBeat = 8.0;
+    bass.bars = 2;
+    bass.params = seededParams (4245);
+    check ("MIDI export meter change: the bass region in 7/8 after bar 3 is created (" + error + ")",
+           track != nullptr && PlayerController::insertRegion (*track, bass, &error) != nullptr);
+
     juce::MidiFile midi;
     juce::String exportError;
     const bool exported = exportAndRead (edit, std::nullopt, {}, midi, exportError);

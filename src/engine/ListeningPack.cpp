@@ -866,9 +866,87 @@ juce::String ListeningPack::playerRatingsRows(const Song& song, const std::vecto
 
 juce::var ListeningPack::planJson(const Song& song)
 {
-    // Red stub: the plan writer lands with the green change.
-    juce::ignoreUnused(song);
-    return juce::var();
+    auto* root = new juce::DynamicObject();
+    root->setProperty("number", song.number);
+    root->setProperty("title", song.title);
+    root->setProperty("slug", song.slug);
+    root->setProperty("genre", song.genre);
+
+    juce::Array<juce::var> barStarts;
+    for (const double beat : barStartBeats(song))
+        barStarts.add(juce::var(beat));
+    root->setProperty("barStarts", juce::var(barStarts));
+
+    juce::Array<juce::var> sections;
+    juce::Array<juce::var> chords;
+    int firstBar = 1;
+    for (const auto& section : song.sections) {
+        auto* object = new juce::DynamicObject();
+        object->setProperty("name", section.name);
+        object->setProperty("firstBar", firstBar);
+        object->setProperty("bars", section.bars);
+        sections.add(juce::var(object));
+
+        // One chord per bar, the section pattern cycled through the section, as buildSong places them.
+        for (int offset = 0; offset < section.bars; ++offset)
+            chords.add(juce::var(section.chords.isEmpty()
+                                     ? juce::String()
+                                     : section.chords[offset % section.chords.size()]));
+
+        firstBar += section.bars;
+    }
+    root->setProperty("sections", juce::var(sections));
+    root->setProperty("chords", juce::var(chords));
+
+    juce::Array<juce::var> meters;
+    for (const auto& meter : song.meter) {
+        auto* object = new juce::DynamicObject();
+        object->setProperty("from", meter.fromBar);
+        object->setProperty("to", meter.toBar);
+        object->setProperty("num", meter.numerator);
+        object->setProperty("den", meter.denominator);
+        object->setProperty("groups", meter.groups);
+        meters.add(juce::var(object));
+    }
+    root->setProperty("meters", juce::var(meters));
+
+    juce::Array<juce::var> tempos;
+    for (const auto& point : song.tempo) {
+        auto* object = new juce::DynamicObject();
+        object->setProperty("from", point.fromBar);
+        object->setProperty("bpm", point.bpm);
+        tempos.add(juce::var(object));
+    }
+    root->setProperty("tempos", juce::var(tempos));
+
+    juce::Array<juce::var> lanes;
+    for (std::size_t laneIndex = 0; laneIndex < song.players.size(); ++laneIndex) {
+        const auto& lane = song.players[laneIndex];
+
+        juce::Array<juce::var> spans;
+        for (const auto& part : lane.spans) {
+            auto* object = new juce::DynamicObject();
+            object->setProperty("from", part.fromBar);
+            object->setProperty("to", part.toBar);
+            object->setProperty("style", part.style);
+            object->setProperty("nominal", part.nominal);
+            object->setProperty("low", part.lowNote);
+            object->setProperty("high", part.highNote);
+            spans.add(juce::var(object));
+        }
+
+        auto* object = new juce::DynamicObject();
+        object->setProperty("type", lane.type);
+        object->setProperty("persona", lane.persona);
+        object->setProperty("label", laneLabel(lane));
+        // The conductor is track 0 of the song's MIDI file, so lane i is track i + 1.
+        object->setProperty("midiTrack", static_cast<int>(laneIndex) + 1);
+        object->setProperty("spans", juce::var(spans));
+        lanes.add(juce::var(object));
+    }
+    root->setProperty("lanes", juce::var(lanes));
+
+    return juce::var(root);
 }
 
 int ListeningPack::renderPack(te::Engine& engine, const juce::File& outDir, const juce::String& wave,
@@ -965,6 +1043,14 @@ int ListeningPack::renderPack(te::Engine& engine, const juce::File& outDir, cons
 
         if (midiOk)
             say("  wrote " + mid.getFileName() + " (" + juce::String(mid.getSize()) + " bytes)");
+
+        const auto planFile = outDir.getChildFile(base + "_plan.json");
+        if (planFile.replaceWithText(juce::JSON::toString(planJson(song)))) {
+            say("  wrote " + planFile.getFileName());
+        } else {
+            say("  plan write failed: " + planFile.getFullPathName());
+            ++failures;
+        }
 
         section << playerRatingsRows(song, lanePatches);
 
