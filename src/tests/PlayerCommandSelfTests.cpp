@@ -377,6 +377,9 @@ void checkW12InspectReadouts(CommandService& service, te::Edit& edit, const Chec
         folder.deleteRecursively();
     }
 
+    // The readouts are measured with the gm calibration cleared, so they match a machine with no content.
+    SessionPlayerPatch::KitCalibrationGuard isolated ("gm", true);
+
     // A rock Drummer in 4/4 with a fixed seed. Every readout applies here except the bass-only and 7/8 ones.
     const auto drumTrackId = createMidiTrack(service, "W12 Drummer Readouts");
     const auto drummer = service.execute("player.insertDrummer",
