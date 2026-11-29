@@ -310,6 +310,15 @@ struct BandContext
     bool previousRegionEndedWithFill = false;
     bool regionEndsAtSectionChange = false;
 
+    /** N2: the song ends where this region ends, so the region's last bar is the song's final bar. The
+        song end is the end of the last marker when the edit has markers, else the end of the latest
+        Session Player region. The ending rules (SongEnding) read it. */
+    bool holdsSongEnd = false;
+
+    /** N2: another clip on this region's track starts where the region ends. A region with no follower
+        never starts a note in its last half beat, because nothing is there to lead into. */
+    bool regionHasFollower = false;
+
     // Band membership, so players leave room for each other.
     bool bandHasBass = false;
     bool bandHasKeys = false;

@@ -435,7 +435,10 @@ void testFourFourGoldens (const CheckFn& check)
         // that start together in a different order than the Linux build, with identical notes, so
         // the unsorted hash differed (Windows bbf473dd69f1f79f, Linux 5ba9786ab45ecc1f). No
         // behaviour change: only the text being hashed changed.
-        const bool drummerMatches = hash == "bbf473dd69f1f79f";
+        // N2 (spec 38 section 5.2): this region is the only region in its edit, so it holds the song end and
+        // its final bar takes the ending (a beat 1 kick and crash, a fill into it). The golden moved from
+        // bbf473dd69f1f79f for that reason only.
+        const bool drummerMatches = hash == "b67c76d457d96dac";
         check ("W1-X8 4/4 Drummer note list keeps its golden (actual " + hash + ")"
                    + (drummerMatches || clip == nullptr ? juce::String() : " notes " + noteListDump (*clip)),
                drummerMatches);
@@ -483,7 +486,8 @@ void testFourFourGoldens (const CheckFn& check)
         // that start together in a different order than the Linux build, with identical notes, so
         // the unsorted hash differed (Windows bbf473dd69f1f79f, Linux 5ba9786ab45ecc1f). No
         // behaviour change: only the text being hashed changed.
-        const bool calibratedMatches = hash == "bbf473dd69f1f79f";
+        // N2: the same song-end ending as the W1-X8 drummer golden above, so the same new value.
+        const bool calibratedMatches = hash == "b67c76d457d96dac";
         check ("W1-PC1 4/4 Drummer note list keeps its golden with a calibrated gm kit (actual " + hash + ")"
                    + (calibratedMatches || clip == nullptr ? juce::String() : " notes " + noteListDump (*clip)),
                calibratedMatches);
@@ -508,8 +512,11 @@ void testFourFourGoldens (const CheckFn& check)
         // W1-FIX2: the hash now rounds start and length to whole ticks (960 per beat), so it is
         // stable across GCC and MSVC. Cross-platform stability only, no behaviour change: the notes
         // are the same, only the text being hashed changed. The old value was c6793a4dbe56c40b.
+        // N2 (spec 38 section 5.2): the only region in its edit, so its final bar takes the bass ending
+        // (the beat 1 note held to the bar end and an approach into it). The golden moved from
+        // 165114c71a6e3a8e for that reason only.
         check ("W1-X8 4/4 Bass note list keeps its golden (actual " + hash + ")",
-               hash == "165114c71a6e3a8e");
+               hash == "ef665bd24c16462e");
     }
 }
 

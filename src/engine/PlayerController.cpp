@@ -15,6 +15,7 @@
 #include "engine/PlayerBeatMap.h"
 #include "engine/PlayerMetrics.h"
 #include "engine/SessionPlayerPatch.h"
+#include "engine/SongEnding.h"
 #include "engine/SynthPlayerGenerator.h"
 #include "engine/UndoScope.h"
 
@@ -2811,6 +2812,7 @@ bool PlayerController::regenerate(te::MidiClip& clip, const juce::String& label,
     const auto inputsHash = fnv1aHexOf(generationInputsSignature(type, recipe, start, timing, context));
     auto generated = generateEvents(type, recipe, context, bars);
     generated.events = drummerPostPasses(type, recipe, context, bars, bpb, std::move(generated.events));
+    generated.events = songending::apply(type, getKey(recipe, "style").toString(), context, std::move(generated.events));
 
     // Baked notes are relative to the content start, so a trimmed start must not shift them.
     if (clip.getPosition().getOffset() > te::TimeDuration())
@@ -2864,7 +2866,8 @@ std::vector<PlayerEvent> PlayerController::generatedEventsFor(const te::MidiClip
     const auto timing = regionTimingOf(recipe, bpb);
     const auto context = contextFor(clip);
     auto generated = generateEvents(type, recipe, context, timing.bars);
-    return drummerPostPasses(type, recipe, context, timing.bars, bpb, std::move(generated.events));
+    auto events = drummerPostPasses(type, recipe, context, timing.bars, bpb, std::move(generated.events));
+    return songending::apply(type, getKey(recipe, "style").toString(), context, std::move(events));
 }
 
 bool PlayerController::resizeRegion(te::MidiClip& clip, double newStartBeat, double newLengthBeats,
@@ -3104,6 +3107,12 @@ te::MidiClip* PlayerController::insertRegion(te::AudioTrack& selected, const Ins
     auto* um = &edit.getUndoManager();
     BandContextBuilder::bandBrain(edit, true, um);
 
+    // N2: the song end and the region before the new one depend on this region, so the regions that
+    // ended at the song end before it, and the one on this track that ends where it starts, regenerate.
+    double previousSongEnd = -1.0;
+    for (auto* other : playerRegions(edit))
+        previousSongEnd = juce::jmax(previousSongEnd, clipEndBeat(*other));
+
     const auto timing = regionTimingOf(recipe, beatsPerBarAt(edit, start));
     setKey(recipe, "bars", timing.bars);
     const double lengthBeats = timing.lengthBeats;
@@ -3124,6 +3133,15 @@ te::MidiClip* PlayerController::insertRegion(te::AudioTrack& selected, const Ins
     clip->state.appendChild(node, um);
 
     regenerate(*clip, {}, false);
+    for (auto* other : playerRegions(edit)) {
+        if (other == clip.get())
+            continue;
+        const double otherEnd = clipEndBeat(*other);
+        const bool predecessor = other->getTrack() == &track && std::abs(otherEnd - startQuarter) < 0.02;
+        const bool endedSong = previousSongEnd > 0.0 && std::abs(otherEnd - previousSongEnd) < 0.02;
+        if (predecessor || endedSong)
+            regenerate(*other, {}, false);
+    }
     regenerateFollowersInQuarters(edit, track, startQuarter, startQuarter + lengthBeats);
     return clip.get();
 }
@@ -4332,6 +4350,8 @@ juce::var PlayerController::previewParams(const te::MidiClip& clip, const juce::
         }
     }
 
+    generated.events = songending::apply(type, getKey(recipe, "style").toString(), context,
+                                         std::move(generated.events));
     const auto stats = previewStatsFor(clip, type, generated.events, bars, beatsPerBar);
 
     auto preview = makeObject();
@@ -4446,6 +4466,8 @@ juce::var takeDigest(const te::MidiClip& clip, const juce::String& type, const j
         generated.events = std::move(moded);
     }
 
+    generated.events = songending::apply(type, getKey(candidate, "style").toString(), context,
+                                         std::move(generated.events));
     const auto stats = previewStatsFor(clip, type, generated.events, bars, beatsPerBar);
     auto entry = makeObject();
     setKey(entry, "seed", seed);

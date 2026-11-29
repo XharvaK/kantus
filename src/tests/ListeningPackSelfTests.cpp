@@ -445,8 +445,12 @@ void runListeningPackSelfTests (const CheckFn& check)
                 for (const auto& note : notes)
                     lastOnset = juce::jmax(lastOnset, note.quarter);
 
-                const bool balladHold = song.number == 4 && (lane.type == "bass" || lane.type == "keys");
-                const double tolerance = balladHold ? 0.3 : 0.05;
+                // The ballad keys roll and the ballad bass hold are read by style, in any song: a roll of
+                // 15 ms a note cannot fit a twentieth of a beat, so those lanes get 0.3 beats.
+                const auto& finalStyle = lane.spans.back().style;
+                const bool balladRoll = (lane.type == "keys" && (finalStyle == "balladArpeggios" || finalStyle == "balladPiano"))
+                                        || (lane.type == "bass" && finalStyle == "balladSustain");
+                const double tolerance = balladRoll ? 0.3 : 0.05;
                 check("N2 " + songName + " " + label + " has its last note on the final bar's beat 1 (last onset "
                           + juce::String(lastOnset - finalStart, 3) + " beats after it, tolerance "
                           + juce::String(tolerance, 2) + ")",

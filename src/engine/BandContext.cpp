@@ -1020,6 +1020,8 @@ juce::var BandContext::toVar() const
     o->setProperty ("bandHasBass", bandHasBass);
     o->setProperty ("bandHasKeys", bandHasKeys);
     o->setProperty ("bandHasDrums", bandHasDrums);
+    o->setProperty ("holdsSongEnd", holdsSongEnd);
+    o->setProperty ("regionHasFollower", regionHasFollower);
     return juce::var (o);
 }
 
@@ -1075,7 +1077,8 @@ juce::String BandContext::inputsSignature() const
 
     text << flag (hasFollowTrack) << flag (audioFollowUnavailable) << flag (chordsFromFollowTrack)
          << flag (previousRegionEndedWithFill) << flag (regionEndsAtSectionChange) << flag (bandHasBass)
-         << flag (bandHasKeys) << flag (bandHasDrums) << flag (bandHasSynth) << flag (bandDrumsRestIntro);
+         << flag (bandHasKeys) << flag (bandHasDrums) << flag (bandHasSynth) << flag (bandDrumsRestIntro)
+         << flag (holdsSongEnd) << flag (regionHasFollower);
 
     for (const bool push : decisions.pushIntoSection)
         text << (push ? "1" : "0");

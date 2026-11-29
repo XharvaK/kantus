@@ -886,8 +886,15 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
             { "keys", "turkishPop", 995, 32, 1864 },
         };
 
+        // N2: the keys region is the last one in this edit, so it would end the song and take the ending
+        // rules. A bass region after it, on the same track, keeps the keys mid-song, so this golden still
+        // pins the style's own notes.
+        insertPlayerRegion(service, "bass", trackId, 997, 2, objectOf({ { "style", "turkishPop" }, { "seed", 7 } }));
+
+        // Written from the last region back, so each region has its follower when it is generated.
         bool allStillGenerate = true;
-        for (const auto& turkish : cases) {
+        for (auto it = cases.rbegin(); it != cases.rend(); ++it) {
+            const auto& turkish = *it;
             const auto params = objectOf({ { "style", turkish.style }, { "seed", 7 } });
             const bool valid = SessionPlayerPatch::validateParams(turkish.type, params).isEmpty();
 
@@ -1203,23 +1210,26 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
             // BA4 vocabulary and BA8 meter cells.
             // A2-07 (R20 W2): the drummer hashes moved after A2-01 ghost target and A2-02
             // measured rules velocities, the S3 lean and the S2 residual.
-            { "drummer", "rock", 101, "3b08a64c653f73d6" },
-            { "drummer", "funk", 102, "c22687ff377139e4" },
+            { "drummer", "rock", 101, "02656cdd19a1e19f" },
+            { "drummer", "funk", 102, "c78edd70fcfc7b0a" },
             // A3-11: the six electronic rules profiles are pinned once A3-07 adds them.
-            { "drummer", "house", 201, "01171fbadd3dd55d" },
-            { "drummer", "techno", 202, "ecd49b21ff154129" },
-            { "drummer", "trap", 203, "5c0ac7736938a795" },
+            { "drummer", "house", 201, "914a83dcc94ff93d" },
+            { "drummer", "techno", 202, "d884ec210c69718e" },
+            { "drummer", "trap", 203, "4051211ec75de6c1" },
             // M4: hatWithSnare multiplies snare timing residual by style.humanizeScale.
-            { "drummer", "boombap", 204, "d08b10ac71616acb" },
+            { "drummer", "boombap", 204, "c9413c8eb384eb92" },
             // W0-1 re-baseline: SP-1 (e68d0d3) claim 10, the region-end overhang clamp. DrummerGenerator drops hits
             // at the region end and caps note lengths at the region end (writeEvents also applies the 8 ms flam
             // separation, which the diff does not separate from the clamp).
-            { "drummer", "ukgarage", 205, "12cb2a4d888ba6bf" },
-            { "drummer", "drumandbass", 206, "6694338593a0aee0" },
-            { "bass", "rockFinger", 103, "7cfc2a518ff1b6c1" },
-            { "bass", "motownSoul", 104, "28099aeeff95a002" },
-            { "keys", "blockChords", 105, "1b10be508d27be2a" },
-            { "keys", "rhodesGroove", 106, "687441186116c285" },
+            // N2 (spec 38 section 5.2): every case is a 2-bar region that is the only region in its edit,
+            // so it holds the song end and its final bar takes the ending rules. The hashes moved for
+            // that reason only; the expected values below are the new endings.
+            { "drummer", "ukgarage", 205, "cd72282150cce818" },
+            { "drummer", "drumandbass", 206, "9d0846b4869da8f3" },
+            { "bass", "rockFinger", 103, "72cab77650e2cb83" },
+            { "bass", "motownSoul", 104, "0fc2ad22ed967c81" },
+            { "keys", "blockChords", 105, "476b281e2bc952d4" },
+            { "keys", "rhodesGroove", 106, "358f19a64fabf824" },
         };
 
         for (const auto& golden : cases) {
@@ -1616,6 +1626,16 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
         const auto snareCurve = SessionPlayerPatch::pieceCurvesFor("gm")[static_cast<std::size_t>(DrumPiece::snare)];
 
         const auto trackId = createMidiTrack(service, "Players A01 Calibrated Kit");
+        // N2: a region that is the only one in its edit ends the song, and its last bar takes the ending
+        // rules, which the raw generator output below does not have. A funk region right after it on the
+        // same track keeps this region mid-song, so the calibrated curve is still checked on the notes the
+        // style writes.
+        service.execute("player.insertDrummer",
+                        objectOf({ { "trackId", trackId }, { "bar", 605 }, { "bars", 4 }, { "style", "funk" },
+                                   { "seed", 78 }, { "params", objectOf({ { "drumMap", "gm" }, { "engine", "rules" },
+                                                                          { "ghostAmount", 0.9 }, { "fills", 0.0 },
+                                                                          { "followTrackId", juce::String() } }) } }));
+
         const auto inserted = service.execute("player.insertDrummer",
                                               objectOf({ { "trackId", trackId }, { "bar", 601 }, { "bars", 4 },
                                                          { "style", "funk" }, { "seed", 77 },

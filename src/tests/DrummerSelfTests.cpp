@@ -2622,9 +2622,13 @@ void runDrummerSelfTests (const CheckFn& check)
             return PlayerController::insertRegion (*track, options);
         };
 
-        auto* shakerClip = insertMode (0.0, "shaker");
-        auto* tambourineClip = insertMode (16.0, "tambourine");
+        // N2: a region that is the only one in its edit ends the song and takes the ending rules. The
+        // modes are written first from the last bar back, so each region has its follower when it is
+        // generated, and the whole of each four bar region is counted.
+        insertMode (48.0, "shaker");
         auto* clapClip = insertMode (32.0, "claps");
+        auto* tambourineClip = insertMode (16.0, "tambourine");
+        auto* shakerClip = insertMode (0.0, "shaker");
 
         int shakerNotes = 0;
         bool sixteenths = true;
@@ -2755,6 +2759,13 @@ void runDrummerSelfTests (const CheckFn& check)
             options.params = testObject ({ { "style", "rock" }, { "seed", 23 }, { "engine", "rules" },
                                            { "fills", 0.0 }, { "humanize", 0.08 }, { "swing", 0.0 },
                                            { "followTrackId", "" }, { "percussion", "shaker" } });
+            // N2: a region that is the only one in its edit ends the song, and its last bar takes the
+            // ending rules. A follower region right after it keeps all four bars mid-song, so the modes
+            // are still counted over the whole region.
+            auto follower = options;
+            follower.startBeat = 16.0;
+            PlayerController::insertRegion (*conductor, follower);
+
             auto* clip = PlayerController::insertRegion (*conductor, options);
 
             if (clip != nullptr)

@@ -478,6 +478,8 @@ target_sources(Kantus
         src/engine/PlayerLfo.cpp
         src/engine/BandContextBuilder.h
         src/engine/BandContextBuilder.cpp
+        src/engine/SongEnding.h
+        src/engine/SongEnding.cpp
         src/engine/BassGenerator.h
         src/engine/BassGenerator.cpp
         src/engine/KeysGenerator.h
