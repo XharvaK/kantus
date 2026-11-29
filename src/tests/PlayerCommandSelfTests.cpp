@@ -2592,6 +2592,11 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
         constexpr double kBeatsPerBar = 4.0;
         constexpr int kBudgetMs = 3000;
 
+        // W1-PC4: the band seed decides where the band lays out bars. Unseeded, BandContextBuilder
+        // draws juce::Random, so a layout bar could land in 65 to 96 and fail the 96 bar checks on
+        // some runs (seen once in a full run). A fixed seed keeps the layout the same on every run.
+        BandContextBuilder::setBandSeed(edit, 4242u);
+
         // A chord every four bars over the 96 bar region, so the Bass and Keys regions have chords to follow.
         const char* const symbols[] = { "C", "Am", "F", "G" };
         std::vector<juce::String> chordIds;
