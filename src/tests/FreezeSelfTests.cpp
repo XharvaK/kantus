@@ -358,6 +358,8 @@ void runFreezeSelfTests(AudioSession& session, const CheckFn& check)
         }
 
         auto* parityTrack = controller.addAudioTrack("S1 Freeze Parity");
+        if (parityTrack != nullptr)
+            renderOnly = { parityTrack->itemID };
         const auto srcWav = tempDir.getChildFile("S1ParitySource.wav");
         const bool wroteSrc = writeSineWav(srcWav, 330.0, 1.0);
         const bool importedSrc = parityTrack != nullptr && wroteSrc

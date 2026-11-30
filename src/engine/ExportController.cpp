@@ -708,7 +708,12 @@ ExportOutcome ExportController::exportTo(const juce::File& destination,
     const auto tempWav = tempRoot.getChildFile("render.wav");
 
     juce::String error;
-    const auto tracks = te::getAllTracks(edit);
+    auto tracks = te::getAllTracks(edit);
+    // A limited export renders only the named tracks, so the rest of the edit costs nothing.
+    if (! settings.onlyTracks.isEmpty())
+        tracks.removeIf([&settings](te::Track* track) {
+            return track == nullptr || ! settings.onlyTracks.contains(track->itemID);
+        });
     const auto renderProgress = [&progress](float p) {
         if (progress)
             progress(p * 0.6f);
