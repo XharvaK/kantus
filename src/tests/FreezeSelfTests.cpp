@@ -260,8 +260,8 @@ void runFreezeSelfTests(AudioSession& session, const CheckFn& check)
     // S1: preFader and sourceOnly freeze preserve audio parity and leave undo history clean.
     {
         struct RenderWorker final : public juce::Thread {
-            RenderWorker(te::Edit& e, const juce::File& dst)
-                : juce::Thread("FreezeParityExport"), edit(e), dest(dst) {}
+            RenderWorker(te::Edit& e, const juce::File& dst, juce::Array<te::EditItemID> onlyTracks)
+                : juce::Thread("FreezeParityExport"), edit(e), dest(dst), only(std::move(onlyTracks)) {}
             void run() override
             {
                 ExportSettings s;
@@ -272,18 +272,24 @@ void runFreezeSelfTests(AudioSession& session, const CheckFn& check)
                 s.rangeStartBeat = 0.0;
                 s.rangeEndBeat = 1.0;
                 s.includeMaster = false;
+                s.onlyTracks = only;
                 ExportController exporter(edit);
                 outcome = exporter.exportTo(dest, s);
                 done.store(true, std::memory_order_release);
             }
             te::Edit& edit;
             juce::File dest;
+            juce::Array<te::EditItemID> only;
             ExportOutcome outcome;
             std::atomic<bool> done { false };
         };
 
+        // Each render takes only the tracks named here, so tracks that earlier suites leave in the shared edit
+        // cannot slow the one beat render past its deadline (on Windows, hosting, content-layout and perf-ui
+        // left enough that the base render timed out and both diffs stayed at 999).
+        juce::Array<te::EditItemID> renderOnly;
         auto renderOneBeatWav = [&](const juce::File& dst, juce::AudioBuffer<float>& out) -> bool {
-            RenderWorker worker(edit, dst);
+            RenderWorker worker(edit, dst, renderOnly);
             worker.startThread();
             const double deadline = juce::Time::getMillisecondCounterHiRes() + 15000.0;
             while (! worker.done.load(std::memory_order_acquire)
@@ -314,6 +320,42 @@ void runFreezeSelfTests(AudioSession& session, const CheckFn& check)
             }
             return maxDiff;
         };
+
+        // S1b: an export limited to one track renders only that track. A second track playing a loud sine
+        // stays out of a render limited to a silent track.
+        {
+            auto* loudTrack = controller.addAudioTrack("S1b Loud");
+            auto* quietTrack = controller.addAudioTrack("S1b Quiet");
+            const auto loudWav = tempDir.getChildFile("S1bLoud.wav");
+            const bool loudReady = loudTrack != nullptr && quietTrack != nullptr && writeSineWav(loudWav, 330.0, 1.0)
+                                   && controller.importAudioFile(*loudTrack, loudWav, 0.0) != nullptr;
+            juce::AudioBuffer<float> quietBuf, loudBuf;
+            const auto quietOut = tempDir.getChildFile("S1bQuiet.out.wav");
+            const auto loudOut = tempDir.getChildFile("S1bLoud.out.wav");
+            bool quietRendered = false, loudRendered = false;
+
+            if (loudReady) {
+                renderOnly = { quietTrack->itemID };
+                quietRendered = renderOneBeatWav(quietOut, quietBuf);
+                renderOnly = { loudTrack->itemID };
+                loudRendered = renderOneBeatWav(loudOut, loudBuf);
+                renderOnly.clear();
+            }
+
+            const float quietPeak = quietRendered ? quietBuf.getMagnitude(0, quietBuf.getNumSamples()) : 999.0f;
+            const float loudPeak = loudRendered ? loudBuf.getMagnitude(0, loudBuf.getNumSamples()) : 0.0f;
+
+            for (auto* t : { loudTrack, quietTrack })
+                if (t != nullptr && te::getAllTracks(edit).contains(t))
+                    controller.deleteTrack(*t);
+            loudWav.deleteFile();
+            quietOut.deleteFile();
+            loudOut.deleteFile();
+
+            check("S1b an export limited to one track leaves the other tracks out (quiet peak "
+                      + juce::String(quietPeak, 4) + ", loud peak " + juce::String(loudPeak, 4) + ")",
+                  quietRendered && loudRendered && quietPeak < 1.0e-4f && loudPeak > 0.05f);
+        }
 
         auto* parityTrack = controller.addAudioTrack("S1 Freeze Parity");
         const auto srcWav = tempDir.getChildFile("S1ParitySource.wav");

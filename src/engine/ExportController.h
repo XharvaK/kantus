@@ -59,6 +59,9 @@ struct ExportSettings {
 
     bool stems = false;
     bool includeMaster = true;
+    /** When not empty, only these tracks are rendered into the file; every other track of the edit stays
+        out. Empty renders every track, as before. */
+    juce::Array<te::EditItemID> onlyTracks;
 };
 
 struct ExportOutcome {
