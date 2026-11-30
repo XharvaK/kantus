@@ -1233,7 +1233,9 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
             { "drummer", "drumandbass", 206, "6ca92bac1528b4b9" },
             { "bass", "rockFinger", 103, "72cab77650e2cb83" },
             { "bass", "motownSoul", 104, "0fc2ad22ed967c81" },
-            { "keys", "blockChords", 105, "476b281e2bc952d4" },
+            // N6d: this 2-bar region holds the song end, and its final-bar cut no longer leaves a pitched
+            // pickup stub under 30 ms (it played as a 10 ms click). The hash moved for that reason only.
+            { "keys", "blockChords", 105, "7f78c61587fda637" },
             { "keys", "rhodesGroove", 106, "358f19a64fabf824" },
         };
 

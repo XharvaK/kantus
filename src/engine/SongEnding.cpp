@@ -80,9 +80,17 @@ void removeWhere (std::vector<PlayerEvent>& events, Predicate predicate)
     events.erase (std::remove_if (events.begin(), events.end(), predicate), events.end());
 }
 
-/** Cuts every note that sounds across beat so it ends there. Controllers are left alone. */
-void cutAt (std::vector<PlayerEvent>& events, double beat)
+/** Cuts every note that sounds across beat so it ends there. Controllers are left alone. With a
+    positive minBeats, a note that the cut would leave shorter than that is removed instead (N6d): a
+    stub that short cannot sound, and the writer stretches it to its 0.01 beat floor, so it played as
+    a click just before the final bar (a pickup a few milliseconds early). */
+void cutAt (std::vector<PlayerEvent>& events, double beat, double minBeats)
 {
+    removeWhere (events, [beat, minBeats] (const PlayerEvent& e) {
+        return e.isNote() && e.startBeats < beat - kEps && e.endBeats() > beat + kEps
+            && beat - e.startBeats < minBeats;
+    });
+
     for (auto& e : events)
         if (e.isNote() && e.startBeats < beat - kEps && e.endBeats() > beat + kEps)
             e.lengthBeats = beat - e.startBeats;
@@ -112,11 +120,13 @@ struct Bars
     double lastBeat = 1.0;      // one beat in quarter beats (the last beat of a bar, at most a bar)
     double length = 4.0;        // the region length
     bool hasPrevious = false;   // the region holds a bar before its final bar
+    double minCutBeats = 0.0;   // the shortest note a cut may leave: 30 ms, the generators' own floor (N6d)
 
     explicit Bars (const BandContext& context)
     {
         bar = context.beatsPerBar();
         length = context.regionLengthBeats;
+        minCutBeats = players::msToBeats (30.0, context.pocket.bpm);
         finalStart = length - bar;
         previousStart = finalStart - bar;
         hasPrevious = previousStart > -kEps;
@@ -136,7 +146,7 @@ void endDrums (Family family, const juce::String& style, const Bars& bars, std::
     }
 
     if (bars.hasPrevious && family != Family::ballad) {
-        cutAt (events, bars.pickupStart);
+        cutAt (events, bars.pickupStart, 0.0);
         removeWhere (events, [&bars] (const PlayerEvent& e) {
             return e.startBeats >= bars.pickupStart - kEps && e.startBeats < bars.finalStart - kEps;
         });
@@ -192,7 +202,7 @@ void endBass (Family family, const ChordSpan& chord, const Bars& bars, std::vect
             const int target = nearestPitch (bassPc, reference);
 
             if (bars.hasPrevious) {
-                cutAt (events, bars.pickupStart);
+                cutAt (events, bars.pickupStart, 0.0);
                 removeWhere (events, [&bars] (const PlayerEvent& e) {
                     return e.startBeats >= bars.pickupStart - kEps && e.startBeats < bars.finalStart - kEps;
                 });
@@ -219,7 +229,7 @@ void endBass (Family family, const ChordSpan& chord, const Bars& bars, std::vect
         case Family::ballad: {
             if (bars.hasPrevious) {
                 // The walk 5 4 3 1 of the final chord fills the bar before, stepping down.
-                cutAt (events, bars.previousStart);
+                cutAt (events, bars.previousStart, 0.0);
                 removeWhere (events, [&bars] (const PlayerEvent& e) { return e.startBeats >= bars.previousStart - kEps; });
 
                 const int thirdPc = rootPc + (chord.third() == 3 ? 3 : 4);
@@ -330,8 +340,9 @@ void endSong (const juce::String& type, const juce::String& style, const BandCon
     const auto family = familyOf (type, style);
     const auto& chord = context.chordAt (bars.finalStart);
 
-    // Whatever sounds into the final bar stops at its first beat, and the final bar is cleared.
-    cutAt (events, bars.finalStart);
+    // Whatever sounds into the final bar stops at its first beat, and the final bar is cleared. A drum
+    // hit is an onset, so only a pitched note that the cut would leave too short to sound is dropped (N6d).
+    cutAt (events, bars.finalStart, type == "drummer" ? 0.0 : bars.minCutBeats);
     removeWhere (events, [&bars] (const PlayerEvent& e) { return e.startBeats >= bars.finalStart - kEps; });
 
     if (type == "drummer")

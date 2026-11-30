@@ -1,5 +1,6 @@
 #include "engine/SessionPlayerPatch.h"
 
+#include "dsp/MidiFxPlugins.h"
 #include "dsp/StarterInstrumentPlugin.h"
 #include "engine/AudioSession.h"
 #include "engine/BassGenerator.h"
@@ -186,6 +187,22 @@ bool trackHasCustomUserFx(const te::AudioTrack& track)
         return true;
     }
     return false;
+}
+
+/** A session player writes every note itself, so a patch's note-making MIDI FX (the arpeggiator and
+    the chord trigger) would re-arpeggiate or re-voice what the player wrote. They are left out by FX
+    type, whatever the patch id (N6d). Other MIDI FX stay. */
+PatchInfo withoutNoteMakingMidiFx(const PatchInfo& patch)
+{
+    PatchInfo copy = patch;
+    auto& fx = copy.midiFx;
+
+    fx.erase(std::remove_if(fx.begin(), fx.end(), [](const PatchFx& entry) {
+                 return entry.xmlType.equalsIgnoreCase(KantusArpeggiatorPlugin::xmlTypeName)
+                        || entry.xmlType.equalsIgnoreCase(KantusChordTriggerPlugin::xmlTypeName);
+             }),
+             fx.end());
+    return copy;
 }
 
 void markSessionPatchPlugins(te::AudioTrack& track)
@@ -951,7 +968,9 @@ PlayerPatchResult SessionPlayerPatch::apply(te::AudioTrack& track,
             const bool curatedIsStub = curatedFile.existsAsFile()
                                        && ! StarterInstrumentPlugin::sfzFileHasSampleRegions(curatedFile);
 
-            if (! curatedIsStub && lib.loadPatchInto(track.edit, track, *patch, nullptr, async, false)) {
+            const auto sessionPatch = withoutNoteMakingMidiFx(*patch);
+
+            if (! curatedIsStub && lib.loadPatchInto(track.edit, track, sessionPatch, nullptr, async, false)) {
                 markSessionPatchPlugins(track);
                 starter = track.pluginList.findFirstPluginOfType<StarterInstrumentPlugin>();
 

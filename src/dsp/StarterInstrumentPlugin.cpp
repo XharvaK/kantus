@@ -18,6 +18,7 @@ namespace {
 
 const juce::Identifier kPresetIndexProp { "presetIndex" };
 const juce::Identifier kSfzFilePathProp { "sfzFilePath" };
+const juce::Identifier kSfzNoteOffsetProp { "sfzNoteOffset" };
 const juce::Identifier kSfzMissingProp { "sfzMissing" };
 const juce::Identifier kSampleBankKindProp { "sampleBankKind" };
 const juce::Identifier kSf2PresetIndexProp { "sf2PresetIndex" };
@@ -320,6 +321,9 @@ struct SfzControlState {
     juce::String defaultPath;
     std::array<std::uint8_t, 128> ccInit {};
     int swDefault = -1;
+    /** `note_offset` (semitones, -127 to 127) and `octave_offset` (octaves, -10 to 10) of the bank (N6d). */
+    int noteOffset = 0;
+    int octaveOffset = 0;
 };
 
 /** Matches `prefix` followed by a controller or index number, such as "locc" + "64". */
@@ -355,6 +359,10 @@ void applyOpcodeToScope(SfzOpcodeScope& scope,
             control.defaultPath = valueTrimmed;
         } else if (keyLower == "sw_default") {
             control.swDefault = parseSfzNoteToken(valueTrimmed, -1);
+        } else if (keyLower == "note_offset") {
+            control.noteOffset = std::clamp(valueTrimmed.getIntValue(), -127, 127);
+        } else if (keyLower == "octave_offset") {
+            control.octaveOffset = std::clamp(valueTrimmed.getIntValue(), -10, 10);
         } else if (parseNumberedOpcode(keyLower, "set_cc", number)) {
             control.ccInit[static_cast<std::size_t>(number)]
                 = static_cast<std::uint8_t>(std::clamp(valueTrimmed.getIntValue(), 0, 127));
@@ -648,6 +656,8 @@ StarterInstrumentPlugin::StarterInstrumentPlugin(te::PluginCreationInfo info)
     auto* um = getUndoManager();
     presetIndexValue.referTo(state, kPresetIndexProp, um, 0);
     sfzPathValue.referTo(state, kSfzFilePathProp, um, juce::String {});
+    sfzNoteOffsetValue.referTo(state, kSfzNoteOffsetProp, um, 0);
+    sfzNoteOffsetSemitones.store(std::clamp(sfzNoteOffsetValue.get(), -127, 127), std::memory_order_release);
 
     juce::NormalisableRange<float> cutoffRange { 20.0f, 20000.0f, 0.1f };
     cutoffRange.setSkewForCentre(1500.0f);
@@ -1445,17 +1455,78 @@ bool StarterInstrumentPlugin::sfzFileHasSampleRegions(const juce::File& sfzFile)
     return hasSample;
 }
 
-// N6d Red: placeholders until the Green commit fills in the key layout and the offset.
-StarterInstrumentPlugin::SfzKeyLayout StarterInstrumentPlugin::sfzFileKeyLayout(const juce::File&)
+StarterInstrumentPlugin::SfzKeyLayout StarterInstrumentPlugin::sfzFileKeyLayout(const juce::File& sfzFile)
 {
-    return {};
+    if (!sfzFile.existsAsFile())
+        return {};
+
+    // Cached per file version, like sfzFileHasSampleRegions, so a player that asks on every
+    // regenerate never parses a large kit twice.
+    static juce::CriticalSection layoutCacheLock;
+    static std::map<juce::String, SfzKeyLayout> layoutCache;
+    const juce::String key = sfzFile.getFullPathName() + "|" + juce::String(sfzFile.getSize()) + "|"
+                             + juce::String(sfzFile.getLastModificationTime().toMilliseconds());
+    {
+        const juce::ScopedLock lock(layoutCacheLock);
+        const auto found = layoutCache.find(key);
+        if (found != layoutCache.end())
+            return found->second;
+    }
+
+    SfzKeyLayout layout;
+    SfzControlState control;
+    std::vector<SfzOpcodeScope> parsedRegions;
+    juce::String error;
+    if (readSfzRegionScopes(sfzFile, control, parsedRegions, error, {})) {
+        layout.noteOffset = control.noteOffset + 12 * control.octaveOffset;
+
+        // The keyswitch range is the first region's, as decodeSfzBank reads it.
+        for (const auto& rs : parsedRegions) {
+            if (rs.swLow >= 0) {
+                layout.swLow = std::min(rs.swLow, rs.swHigh >= 0 ? rs.swHigh : rs.swLow);
+                layout.swHigh = std::max(rs.swLow, rs.swHigh >= 0 ? rs.swHigh : rs.swLow);
+                break;
+            }
+        }
+
+        const auto normDefault = sfzNormalisedDefaultPath(control);
+        const auto baseDir = sfzFile.getParentDirectory();
+        for (const auto& rs : parsedRegions) {
+            // A release trigger region never sounds on a note on, so it does not count as a sample key.
+            if (rs.releaseTrigger || !sfzRegionSampleFile(rs, normDefault, baseDir).existsAsFile())
+                continue;
+
+            const int lo = std::clamp(std::min(rs.loKey, rs.hiKey), 0, 127);
+            const int hi = std::clamp(std::max(rs.loKey, rs.hiKey), 0, 127);
+            for (int k = lo; k <= hi; ++k)
+                layout.sampleKeys[static_cast<std::size_t>(k)] = true;
+
+            if (!layout.valid) {
+                layout.valid = true;
+                layout.lowKey = lo;
+                layout.highKey = hi;
+            } else {
+                layout.lowKey = std::min(layout.lowKey, lo);
+                layout.highKey = std::max(layout.highKey, hi);
+            }
+        }
+    }
+
+    const juce::ScopedLock lock(layoutCacheLock);
+    layoutCache[key] = layout;
+    return layout;
 }
 
-void StarterInstrumentPlugin::setSfzNoteOffset(int) {}
+void StarterInstrumentPlugin::setSfzNoteOffset(int semitones)
+{
+    const int clamped = std::clamp(semitones, -127, 127);
+    sfzNoteOffsetValue = clamped;
+    sfzNoteOffsetSemitones.store(clamped, std::memory_order_release);
+}
 
 int StarterInstrumentPlugin::getSfzNoteOffset() const noexcept
 {
-    return 0;
+    return sfzNoteOffsetSemitones.load(std::memory_order_acquire);
 }
 
 bool StarterInstrumentPlugin::decodeSfzBank(const juce::File& sfzFile,
@@ -1623,6 +1694,7 @@ bool StarterInstrumentPlugin::decodeSfzBank(const juce::File& sfzFile,
     newBank->regions.reserve(parsedRegions.size());
     newBank->ccDefaults = control.ccInit;
     newBank->swDefault = control.swDefault;
+    newBank->controlNoteOffset = control.noteOffset + 12 * control.octaveOffset;
     for (const auto& rs : parsedRegions) {
         if (newBank->swLow < 0 && rs.swLow >= 0) {
             newBank->swLow = std::min(rs.swLow, rs.swHigh >= 0 ? rs.swHigh : rs.swLow);
@@ -2365,7 +2437,8 @@ void StarterInstrumentPlugin::restorePluginStateFromValueTree(const juce::ValueT
                                      lfoRateValue, lfoDepthValue, lfoTargetValue,
                                      envAttackValue, envDecayValue, envSustainValue, envReleaseValue,
                                      layerBModeValue, layerBMixValue, layerBOctaveValue,
-                                     spaceMixValue, morphXValue, morphYValue);
+                                     spaceMixValue, morphXValue, morphYValue, sfzNoteOffsetValue);
+    sfzNoteOffsetSemitones.store(std::clamp(sfzNoteOffsetValue.get(), -127, 127), std::memory_order_release);
     for (auto* param : getAutomatableParameters())
         if (param != nullptr)
             param->updateFromAttachedValue();
@@ -2462,6 +2535,9 @@ void StarterInstrumentPlugin::valueTreePropertyChanged(juce::ValueTree& tree, co
                                        kNumBuiltInPresets - 1);
         activePreset.store(clamped, std::memory_order_release);
     }
+    if (tree == state && property == kSfzNoteOffsetProp)
+        sfzNoteOffsetSemitones.store(std::clamp(static_cast<int>(state.getProperty(kSfzNoteOffsetProp, 0)), -127, 127),
+                                     std::memory_order_release);
     te::Plugin::valueTreePropertyChanged(tree, property);
 }
 
@@ -2541,9 +2617,12 @@ void StarterInstrumentPlugin::startVoiceAudioThread(int midiNote,
 {
     const int clampedNote = std::clamp(midiNote, 0, 127);
     const float clampedVel = std::clamp(velocity, 0.01f, 1.0f);
-    // Check SFZ bank first when active
+    // Check SFZ bank first when active. The bank's and the plugin's offsets move the note first (N6d),
+    // and a note that leaves 0 to 127 is dropped.
     if (bank != nullptr && !bank->regions.empty()) {
-        startSfzNoteAudioThread(clampedNote, clampedVel, bank);
+        const int sounding = sfzSoundingNoteAudioThread(clampedNote, *bank);
+        if (sounding >= 0)
+            startSfzNoteAudioThread(sounding, clampedVel, bank);
         return;
     }
 
@@ -2823,6 +2902,13 @@ float StarterInstrumentPlugin::nextRandomUnitAudioThread() noexcept
     return static_cast<float>(randomState >> 8) * (1.0f / 16777216.0f);
 }
 
+int StarterInstrumentPlugin::sfzSoundingNoteAudioThread(int incomingNote, const SfzBank& bank) const noexcept
+{
+    const int sounding = incomingNote + bank.controlNoteOffset
+                         + sfzNoteOffsetSemitones.load(std::memory_order_acquire);
+    return (sounding >= 0 && sounding <= 127) ? sounding : -1;
+}
+
 void StarterInstrumentPlugin::startSfzNoteAudioThread(int midiNote, float velocity, const SfzBank* bank) noexcept
 {
     // Keyswitch notes select an articulation and never sound.
@@ -3079,6 +3165,13 @@ void StarterInstrumentPlugin::deactivateVoice(Voice& voice) noexcept
 
 void StarterInstrumentPlugin::stopNoteAudioThread(int midiNote, const SfzBank* bank) noexcept
 {
+    if (bank != nullptr && !bank->regions.empty()) {
+        // The note off takes the same offset as its note on, so it finds the same voices (N6d).
+        midiNote = sfzSoundingNoteAudioThread(midiNote, *bank);
+        if (midiNote < 0)
+            return;
+    }
+
     for (auto& v : voices) {
         if (!v.active || v.midiNote != midiNote || v.oneShot)
             continue;

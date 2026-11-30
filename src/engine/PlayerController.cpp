@@ -939,8 +939,59 @@ struct WriteStats {
     int controllers = 0;
     int pitchBends = 0;
     int droppedForKit = 0;
+    int octaveFolds = 0;       // N6d: notes moved by whole octaves onto a key the SFZ bank sounds
     bool batched = false;      // A3-10: the sequence was rebuilt offline and swapped in one step
 };
+
+/** The sounding keys of the SFZ bank a pitched player's track plays, and the offset that maps
+    a written note to its key (N6d). Inactive when the track has no starter with a known SFZ. */
+struct SfzKeyFit {
+    bool active = false;
+    int offset = 0;
+    StarterInstrumentPlugin::SfzKeyLayout layout;
+};
+
+SfzKeyFit sfzKeyFitFor(te::MidiClip& clip)
+{
+    SfzKeyFit fit;
+    auto* track = dynamic_cast<te::AudioTrack*>(clip.getTrack());
+    auto* starter = track != nullptr ? track->pluginList.findFirstPluginOfType<StarterInstrumentPlugin>() : nullptr;
+
+    if (starter == nullptr)
+        return fit;
+
+    const juce::File file(starter->getSfzPath());
+
+    if (! file.existsAsFile() || ! file.hasFileExtension(".sfz"))
+        return fit;
+
+    fit.layout = StarterInstrumentPlugin::sfzFileKeyLayout(file);
+
+    if (! fit.layout.valid)
+        return fit;
+
+    fit.offset = fit.layout.noteOffset + starter->getSfzNoteOffset();
+    fit.active = true;
+    return fit;
+}
+
+/** The written pitch closest in octaves to `pitch` whose sounding key the bank plays. Notes the bank
+    already sounds, and notes with no playable octave, come back unchanged. */
+int foldIntoSoundingKeys(int pitch, const SfzKeyFit& fit)
+{
+    if (fit.layout.soundsAt(pitch + fit.offset))
+        return pitch;
+
+    for (int octave = 1; octave <= 10; ++octave)
+        for (const int direction : { 1, -1 }) {
+            const int candidate = pitch + direction * 12 * octave;
+
+            if (candidate >= 0 && candidate <= 127 && fit.layout.soundsAt(candidate + fit.offset))
+                return candidate;
+        }
+
+    return pitch;
+}
 
 WriteStats writeEvents(te::MidiClip& clip, const juce::String& type,
                        const std::vector<PlayerEvent>& events, double regionLengthBeats,
@@ -963,6 +1014,10 @@ WriteStats writeEvents(te::MidiClip& clip, const juce::String& type,
     std::vector<double> noteLengths(events.size(), 0.01);
     std::vector<bool> droppedSamePitch(events.size(), false);
     std::vector<bool> eventDropped(events.size(), false);
+    // N6d: a pitched player writes only keys its SFZ bank sounds. Folded pitches are fixed here, before
+    // the same pitch rule, so that rule sees the notes that are written.
+    const auto keyFit = drums ? SfzKeyFit {} : sfzKeyFitFor(clip);
+    std::vector<int> foldedPitch(events.size(), -1);
     {
         struct SamePitchNote {
             std::size_t index;
@@ -991,6 +1046,11 @@ WriteStats writeEvents(te::MidiClip& clip, const juce::String& type,
                 pitch = kitNoteFor(kit, gm.pieceFor(e.pitch), e.pitch);
                 if (pitch < 0)
                     continue;
+            }
+
+            if (keyFit.active && e.kind == PlayerEvent::Kind::note) {
+                pitch = foldIntoSoundingKeys(pitch, keyFit);
+                foldedPitch[i] = pitch;
             }
 
             const double maxAvail = juce::jmax(0.01, limitBeats - start);
@@ -1069,6 +1129,12 @@ WriteStats writeEvents(te::MidiClip& clip, const juce::String& type,
                     continue;
                 }
                 velocity = kit.mapVelocity(gm.pieceFor(e.pitch), velocity);
+            }
+
+            if (foldedPitch[eventIndex] >= 0) {
+                if (foldedPitch[eventIndex] != pitch)
+                    ++stats.octaveFolds;
+                pitch = foldedPitch[eventIndex];
             }
 
             PendingEvent write;

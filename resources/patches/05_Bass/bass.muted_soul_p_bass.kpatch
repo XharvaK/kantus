@@ -17,7 +17,8 @@
     "instrument":  {
                        "preferred":  {
                                          "kind":  "sfz",
-                                         "relPath":  "SFZ/Bass/BlackAndBlueBasses/Programs/01-darkblack_keysw.sfz"
+                                         "relPath":  "SFZ/Bass/BlackAndBlueBasses/Programs/01-darkblack_keysw.sfz",
+                                         "noteOffset":  12
                                      },
                        "fallback":  {
                                         "kind":  "builtInPatch",
