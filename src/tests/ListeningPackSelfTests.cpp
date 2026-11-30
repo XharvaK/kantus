@@ -2,9 +2,11 @@
 
 #include "engine/BandContext.h"
 #include "engine/BandContextBuilder.h"
+#include "engine/BassGenerator.h"
 #include "engine/DrumGrooveEngine.h"
 #include "engine/DrummerGenerator.h"
 #include "engine/GrooveLibrary.h"
+#include "engine/KeysGenerator.h"
 #include "engine/ListeningPack.h"
 #include "engine/PlayerBeatMap.h"
 #include "engine/PlayerController.h"
@@ -751,6 +753,82 @@ double meanHitVelocity(const std::vector<DrumNote>& notes)
         ++count;
     }
     return count > 0 ? sum / count : 0.0;
+}
+
+/** N6c: a 16 bar region of 4 beat bars. Bars 1 to 8 are a verse at energy 0.45 and bars 9 to 16 a chorus at 0.85,
+    with the same four bar chord cycle (C F G C) in each section, so only the energy can change the density. */
+BandContext densityContext()
+{
+    BandContext context;
+    context.regionLengthBeats = 16 * 4.0;
+    context.regionStartBar = 0;
+    context.pocket.bpm = 100.0;
+    context.pocket.beatsPerBar = 4;
+    context.pocket.beatUnit = 1.0;
+    context.pocket.swing = 0.0;
+    context.pocket.humanize = 0.5;
+    context.pocket.bandSeed = 7;
+
+    SectionSpan verse;
+    verse.name = "Verse";
+    verse.role = SectionRole::verse;
+    verse.startBeat = 0.0;
+    verse.endBeat = 32.0;
+    verse.energy = 0.45;
+
+    SectionSpan chorus;
+    chorus.name = "Chorus";
+    chorus.role = SectionRole::chorus;
+    chorus.startBeat = 32.0;
+    chorus.endBeat = 64.0;
+    chorus.energy = 0.85;
+    context.sections = { verse, chorus };
+
+    const int roots[4] = { 0, 5, 7, 0 };
+    const char* symbols[4] = { "C", "F", "G", "C" };
+    for (int bar = 0; bar < 16; ++bar) {
+        ChordSpan chord;
+        chord.startBeat = bar * 4.0;
+        chord.endBeat = bar * 4.0 + 4.0;
+        chord.rootPc = roots[bar % 4];
+        chord.symbol = symbols[bar % 4];
+        chord.intervals = { 0, 4, 7 };
+        context.chords.push_back(chord);
+    }
+
+    return context;
+}
+
+/** N6c: the quarter beats of the note events of a generator's output. */
+std::vector<double> noteBeatsOf(const std::vector<PlayerEvent>& events)
+{
+    std::vector<double> beats;
+    for (const auto& event : events)
+        if (event.kind == PlayerEvent::Kind::note)
+            beats.push_back(event.startBeats);
+    return beats;
+}
+
+/** N6c: the number of notes that start in the bars [fromBar, toBar) (0 based) of a bar grid starting at starts. A note
+    up to a 64th early (humanized timing) is binned into the bar it leads into, as N3b does. */
+int notesStartingIn(const std::vector<double>& beats, const std::vector<double>& starts, int fromBar, int toBar)
+{
+    int count = 0;
+    for (const double beat : beats) {
+        const double key = beat + 0.0625 + 1.0e-6;
+        if (key >= starts[static_cast<std::size_t>(fromBar)] && key < starts[static_cast<std::size_t>(toBar)])
+            ++count;
+    }
+    return count;
+}
+
+/** N6c: the quarter beats of the notes of a pack lane. */
+std::vector<double> quartersOf(const std::vector<PackNote>& notes)
+{
+    std::vector<double> beats;
+    for (const auto& note : notes)
+        beats.push_back(note.quarter);
+    return beats;
 }
 
 } // namespace
@@ -2279,6 +2357,81 @@ void runListeningPackSelfTests (const CheckFn& check)
             check("N6 rules drums at energy 0.85 play higher than at 0.30 on the same phrase (" + juce::String(rulesLoud, 1)
                       + " against " + juce::String(rulesQuiet, 1) + ")",
                   rulesLoud > rulesQuiet + 4.0);
+        }
+    }
+
+    // N6c: the chorus plays busier than the verse. The bass and the keys pick their figure tier from the section energy,
+    // so a chorus at energy 0.85 plays more notes per bar than a verse at 0.45 on the same chords (complexity 0.5).
+    {
+        const auto context = densityContext();
+        std::vector<double> starts;
+        for (int bar = 0; bar <= 16; ++bar)
+            starts.push_back(bar * 4.0);
+
+        BassRequest bass = BassGenerator::defaultsForStyle("popModern");
+        bass.bars = 16;
+        bass.complexity = 0.5;
+        bass.seed = 4242;
+        const auto bassBeats = noteBeatsOf(BassGenerator::generate(bass, context));
+        const int bassVerse = notesStartingIn(bassBeats, starts, 0, 8);
+        const int bassChorus = notesStartingIn(bassBeats, starts, 8, 16);
+        check("N6c bass popModern plays at least 1.2 times as many notes per bar in the chorus (energy 0.85) as in the verse "
+                  "(energy 0.45), complexity 0.5 (" + juce::String(bassChorus) + " notes in bars 9 to 16 against "
+                  + juce::String(bassVerse) + " in bars 1 to 8)",
+              bassVerse > 0 && bassChorus >= 1.2 * bassVerse);
+
+        KeysRequest keys = KeysGenerator::defaultsForStyle("blockChords");
+        keys.bars = 16;
+        keys.complexity = 0.5;
+        keys.seed = 4242;
+        const auto keysBeats = noteBeatsOf(KeysGenerator::generate(keys, context));
+        const int keysVerse = notesStartingIn(keysBeats, starts, 0, 8);
+        const int keysChorus = notesStartingIn(keysBeats, starts, 8, 16);
+        check("N6c keys blockChords plays at least 1.2 times as many notes per bar in the chorus (energy 0.85) as in the "
+                  "verse (energy 0.45), complexity 0.5 (" + juce::String(keysChorus) + " notes in bars 9 to 16 against "
+                  + juce::String(keysVerse) + " in bars 1 to 8)",
+              keysVerse > 0 && keysChorus >= 1.2 * keysVerse);
+    }
+
+    // N6c: every pack song with a verse and a chorus role plays at least as many notes per bar in its first chorus as in
+    // its first verse, for each bass and keys lane. A lane that rests in either section is exempt.
+    for (const auto& song : songs) {
+        const auto verse = firstRoleBars(song, SectionRole::verse);
+        const auto chorus = firstRoleBars(song, SectionRole::chorus);
+        if (verse.bars == 0 || chorus.bars == 0)
+            continue;
+
+        const juce::String songName = "song " + juce::String(song.number) + " " + song.title;
+        juce::String error;
+        auto edit = ListeningPack::buildSong(engine, song, &error, false);
+        if (edit == nullptr) {
+            check("N6c " + songName + " builds headless (" + error + ")", false);
+            continue;
+        }
+
+        const auto starts = ListeningPack::barStartBeats(song);
+        for (std::size_t laneIndex = 0; laneIndex < song.players.size(); ++laneIndex) {
+            const auto& lane = song.players[laneIndex];
+            if (lane.type != "bass" && lane.type != "keys")
+                continue;
+
+            const auto beats = quartersOf(laneNotes(*edit, laneIndex));
+            const int verseNotes = notesStartingIn(beats, starts, verse.first - 1, verse.first - 1 + verse.bars);
+            const int chorusNotes = notesStartingIn(beats, starts, chorus.first - 1, chorus.first - 1 + chorus.bars);
+            const juce::String label = songName + " " + lane.type + " lane " + juce::String(static_cast<int>(laneIndex));
+
+            if (verseNotes == 0 || chorusNotes == 0) {
+                check("N6c " + label + " rests in the verse or the chorus, so the density check is exempt", true);
+                continue;
+            }
+
+            const double verseDensity = static_cast<double>(verseNotes) / verse.bars;
+            const double chorusDensity = static_cast<double>(chorusNotes) / chorus.bars;
+            check("N6c " + label + " plays at least as many notes per bar in the first chorus as in the first verse (chorus "
+                      + juce::String(chorusDensity, 2) + " notes per bar in bars " + juce::String(chorus.first) + " to "
+                      + juce::String(chorus.first + chorus.bars - 1) + ", verse " + juce::String(verseDensity, 2)
+                      + " in bars " + juce::String(verse.first) + " to " + juce::String(verse.first + verse.bars - 1) + ")",
+                  chorusDensity + 1.0e-9 >= verseDensity);
         }
     }
 
