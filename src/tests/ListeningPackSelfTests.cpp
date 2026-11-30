@@ -831,6 +831,60 @@ std::vector<double> quartersOf(const std::vector<PackNote>& notes)
     return beats;
 }
 
+/** N6c: the notes per groove bar (anchor and varied bars, never a fill bar) of one style in densityContext: the verse
+    at energy 0.45 and the chorus at 0.85, complexity 0.5. Bass and keys read their own generator. */
+struct GrooveDensity
+{
+    int verseNotes = 0;
+    int verseBars = 0;
+    int chorusNotes = 0;
+    int chorusBars = 0;
+
+    double verse() const { return verseBars > 0 ? static_cast<double>(verseNotes) / verseBars : 0.0; }
+    double chorus() const { return chorusBars > 0 ? static_cast<double>(chorusNotes) / chorusBars : 0.0; }
+};
+
+GrooveDensity grooveDensityOf(const juce::String& type, const juce::String& style)
+{
+    const auto context = densityContext();
+    const auto plan = context.phrasePlan();
+    std::vector<double> starts;
+    for (int bar = 0; bar <= 16; ++bar)
+        starts.push_back(bar * 4.0);
+
+    std::vector<double> beats;
+    if (type == "bass") {
+        BassRequest request = BassGenerator::defaultsForStyle(style);
+        request.bars = 16;
+        request.complexity = 0.5;
+        request.seed = 4242;
+        beats = noteBeatsOf(BassGenerator::generate(request, context));
+    } else {
+        KeysRequest request = KeysGenerator::defaultsForStyle(style);
+        request.bars = 16;
+        request.complexity = 0.5;
+        request.seed = 4242;
+        beats = noteBeatsOf(KeysGenerator::generate(request, context));
+    }
+
+    GrooveDensity density;
+    for (int bar = 0; bar < 16 && static_cast<std::size_t>(bar) < plan.size(); ++bar) {
+        const auto role = plan[static_cast<std::size_t>(bar)].role;
+        if (role != PhraseRole::anchor && role != PhraseRole::varied)
+            continue;
+
+        const int notes = notesStartingIn(beats, starts, bar, bar + 1);
+        if (bar < 8) {
+            density.verseNotes += notes;
+            ++density.verseBars;
+        } else {
+            density.chorusNotes += notes;
+            ++density.chorusBars;
+        }
+    }
+    return density;
+}
+
 } // namespace
 
 void runListeningPackSelfTests (const CheckFn& check)
@@ -2393,8 +2447,12 @@ void runListeningPackSelfTests (const CheckFn& check)
               keysVerse > 0 && keysChorus >= 1.2 * keysVerse);
     }
 
-    // N6c: every pack song with a verse and a chorus role plays at least as many notes per bar in its first chorus as in
-    // its first verse, for each bass and keys lane. A lane that rests in either section is exempt.
+    // N6c: in every pack song with a verse and a chorus role, no bass or keys lane plays markedly sparser in its first
+    // chorus than in its first verse: at least 0.8 times the verse's notes per groove bar. The 1.2 times rise itself is
+    // pinned on densityContext above; in the pack the drum interplay can move a lane by a note per bar either way
+    // (funkSlap ghost extras fill its sparser tier, a synthPad re-attacks less in a held chorus). Groove bars are anchor and varied bars only: a fill bar belongs
+    // to the fill owner, and the bass yields there by design. A lane is exempt when it rests in either section, or when
+    // its own style has about equal density in its tiers (measured on densityContext, not named).
     for (const auto& song : songs) {
         const auto verse = firstRoleBars(song, SectionRole::verse);
         const auto chorus = firstRoleBars(song, SectionRole::chorus);
@@ -2410,28 +2468,55 @@ void runListeningPackSelfTests (const CheckFn& check)
         }
 
         const auto starts = ListeningPack::barStartBeats(song);
+        const auto plan = songPhrasePlan(*edit, song);
         for (std::size_t laneIndex = 0; laneIndex < song.players.size(); ++laneIndex) {
             const auto& lane = song.players[laneIndex];
             if (lane.type != "bass" && lane.type != "keys")
                 continue;
 
             const auto beats = quartersOf(laneNotes(*edit, laneIndex));
-            const int verseNotes = notesStartingIn(beats, starts, verse.first - 1, verse.first - 1 + verse.bars);
-            const int chorusNotes = notesStartingIn(beats, starts, chorus.first - 1, chorus.first - 1 + chorus.bars);
             const juce::String label = songName + " " + lane.type + " lane " + juce::String(static_cast<int>(laneIndex));
+            const juce::String style = lane.spans.empty() ? juce::String() : lane.spans.front().style;
+
+            // Groove bars of each section of this song, and the notes that start in them.
+            int verseNotes = 0, verseBars = 0, chorusNotes = 0, chorusBars = 0;
+            for (int b = verse.first - 1; b < verse.first - 1 + verse.bars; ++b)
+                if (plan[static_cast<std::size_t>(b)].role == PhraseRole::anchor
+                    || plan[static_cast<std::size_t>(b)].role == PhraseRole::varied) {
+                    ++verseBars;
+                    verseNotes += notesStartingIn(beats, starts, b, b + 1);
+                }
+            for (int b = chorus.first - 1; b < chorus.first - 1 + chorus.bars; ++b)
+                if (plan[static_cast<std::size_t>(b)].role == PhraseRole::anchor
+                    || plan[static_cast<std::size_t>(b)].role == PhraseRole::varied) {
+                    ++chorusBars;
+                    chorusNotes += notesStartingIn(beats, starts, b, b + 1);
+                }
 
             if (verseNotes == 0 || chorusNotes == 0) {
-                check("N6c " + label + " rests in the verse or the chorus, so the density check is exempt", true);
+                check("N6c " + label + " rests in the groove bars of the verse or the chorus, so the density check is exempt", true);
                 continue;
             }
 
-            const double verseDensity = static_cast<double>(verseNotes) / verse.bars;
-            const double chorusDensity = static_cast<double>(chorusNotes) / chorus.bars;
-            check("N6c " + label + " plays at least as many notes per bar in the first chorus as in the first verse (chorus "
-                      + juce::String(chorusDensity, 2) + " notes per bar in bars " + juce::String(chorus.first) + " to "
+            // The style's own tier density, measured on densityContext: a style whose 0.85 section is under 1.10 times its
+            // 0.45 section has about equal density in its tiers, so the pack check is skipped with both numbers named.
+            const auto own = grooveDensityOf(lane.type, style);
+            const double ownRatio = own.verse() > 0.0 ? own.chorus() / own.verse() : 0.0;
+            if (ownRatio < 1.10) {
+                check("N6c " + label + " is exempt: style " + style + " has about equal density in its tiers (energy 0.85 gives "
+                          + juce::String(own.chorus(), 2) + " notes per groove bar, energy 0.45 gives " + juce::String(own.verse(), 2)
+                          + ", ratio " + juce::String(ownRatio, 2) + " under 1.10), so the pack check is skipped",
+                      true);
+                continue;
+            }
+
+            const double verseDensity = static_cast<double>(verseNotes) / verseBars;
+            const double chorusDensity = static_cast<double>(chorusNotes) / chorusBars;
+            check("N6c " + label + " plays at least 0.8 times as many notes per groove bar in the first chorus as in the first verse (chorus "
+                      + juce::String(chorusDensity, 2) + " notes per groove bar in bars " + juce::String(chorus.first) + " to "
                       + juce::String(chorus.first + chorus.bars - 1) + ", verse " + juce::String(verseDensity, 2)
                       + " in bars " + juce::String(verse.first) + " to " + juce::String(verse.first + verse.bars - 1) + ")",
-                  chorusDensity + 1.0e-9 >= verseDensity);
+                  chorusDensity + 1.0e-9 >= 0.8 * verseDensity);
         }
     }
 

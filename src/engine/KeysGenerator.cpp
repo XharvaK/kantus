@@ -1669,7 +1669,8 @@ struct Engine
     {
         const double start = bar * beatsPerBar;
         const double energy = context.energyAt (start + 0.01);
-        double cx = clamp01 (request.complexity + (energy - 0.5) * 0.35);
+        // N6c: energy moves the figure tier as far as the spec's sparse verse and driving chorus need.
+        double cx = clamp01 (request.complexity + (energy - 0.5) * 0.9);
         const double ix = clamp01 (request.intensity + (energy - 0.5) * 0.5);
         const auto* section = context.sectionAt (start + 0.01);
 
@@ -1806,7 +1807,7 @@ struct Engine
 
     void computeVoicings();
     int voiceCount (double ix) const;
-    int tierFor (double cx, int group) const;
+    int tierFor (double cx, int key) const;
     CellPair tierCell (int tier, bool slotA) const;
     void noteAnticipation (int chordIndex, double beat);
     void emitNotes (std::vector<Hit> hits, double beat, double length, const char* articulation, int step,
@@ -2191,9 +2192,9 @@ void Engine::computeVoicings()
 }
 
 
-int Engine::tierFor (double cx, int group) const
+int Engine::tierFor (double cx, int key) const
 {
-    const double u = players::unit (tierSeed, static_cast<std::uint32_t> (group));
+    const double u = players::unit (tierSeed, static_cast<std::uint32_t> (key));
 
     for (int k = 0; k < 2; ++k)
     {
@@ -3354,7 +3355,11 @@ void Engine::generateBar (int bar)
     }
     else
     {
-        const auto pair = tierCell (tierFor (ctl.cx, group), group % 2 == 0);
+        // N6c: the near-boundary tier draw is per section, so a section keeps one tier and its figure repeats.
+        const int tierKey = (static_cast<std::size_t> (bar) < phrase.size())
+                                ? juce::jmax (0, phrase[static_cast<std::size_t> (bar)].sectionIndex)
+                                : group;
+        const auto pair = tierCell (tierFor (ctl.cx, tierKey), group % 2 == 0);
         rhCell = pair.rh;
         lhCell = pair.lh;
     }

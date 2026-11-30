@@ -870,7 +870,8 @@ void planBars (Plan& p)
         const auto* section = p.ctx.sectionAt (barBeat + 0.01);
         const int contextBar = contextBarOf (p, b);
 
-        bp.cx = clampUnit (r.complexity + (energy - 0.5) * 0.35);
+        // N6c: energy moves the figure tier as far as the spec's sparse verse and driving chorus need.
+        bp.cx = clampUnit (r.complexity + (energy - 0.5) * 0.9);
         bp.ix = clampUnit (r.intensity + (energy - 0.5) * 0.50);
 
         if (section != nullptr && section->role == SectionRole::breakdown)
@@ -885,7 +886,12 @@ void planBars (Plan& p)
             const bool nearLow = distanceLow <= distanceHigh;
             const int neighbour = nearLow ? (bp.cx < 0.34 ? 1 : 0) : (bp.cx < 0.67 ? 2 : 1);
 
-            if (drawUnit (p.seed, "tier", absBar / 4, 0, "tier") < 0.5)
+            // N6c: the near-boundary draw is per section, so a section keeps one tier and its figure repeats.
+            const int tierKey = (contextBar >= 0 && static_cast<std::size_t> (contextBar) < p.phrase.size())
+                                    ? juce::jmax (0, p.phrase[static_cast<std::size_t> (contextBar)].sectionIndex)
+                                    : absBar / 4;
+
+            if (drawUnit (p.seed, "tier", tierKey, 0, "tier") < 0.5)
                 tier = neighbour;
         }
 
