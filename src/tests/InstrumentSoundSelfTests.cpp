@@ -9,6 +9,7 @@
 #include <juce_core/juce_core.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <iostream>
@@ -252,6 +253,91 @@ std::uint64_t hashRenderedBlocks(StarterInstrumentPlugin& instrument)
     }
 
     return hash;
+}
+
+/** Writes a 440 Hz tone at half scale and an SFZ whose one region carries `opcodes`. */
+juce::File writeToneSfz(const juce::File& folder, const juce::String& name, const juce::String& opcodes,
+                        const juce::String& control = {})
+{
+    folder.createDirectory();
+
+    const auto wav = folder.getChildFile("tone.wav");
+    if (! wav.existsAsFile()) {
+        auto output = wav.createOutputStream();
+        if (output == nullptr || !output->openedOk())
+            return {};
+        std::unique_ptr<juce::OutputStream> stream(std::move(output));
+
+        juce::WavAudioFormat wavFormat;
+        const auto options = juce::AudioFormatWriterOptions()
+                                 .withSampleRate(44100.0)
+                                 .withNumChannels(1)
+                                 .withBitsPerSample(16);
+        auto writer = wavFormat.createWriterFor(stream, options);
+        if (writer == nullptr)
+            return {};
+
+        juce::AudioBuffer<float> tone(1, 44100);
+        for (int i = 0; i < tone.getNumSamples(); ++i)
+            tone.setSample(0, i, static_cast<float>(0.5 * std::sin(
+                juce::MathConstants<double>::twoPi * 440.0 * static_cast<double>(i) / 44100.0)));
+
+        if (!writer->writeFromAudioSampleBuffer(tone, 0, tone.getNumSamples()))
+            return {};
+        writer.reset();
+    }
+
+    const auto sfz = folder.getChildFile(name);
+    sfz.replaceWithText((control.isNotEmpty() ? "<control> " + control + "\n" : juce::String())
+                        + "<region> sample=tone.wav pitch_keycenter=60 lokey=0 hikey=127 " + opcodes + "\n");
+    return sfz;
+}
+
+/** Writes `text` as an SFZ file in `folder`, for tests that need an exact region layout. */
+juce::File writeSfzText(const juce::File& folder, const juce::String& name, const juce::String& text)
+{
+    folder.createDirectory();
+    const auto sfz = folder.getChildFile(name);
+    sfz.replaceWithText(text);
+    return sfz;
+}
+
+/** Peak of one note on a fresh instance of `sfz`, or -1 when the file does not load. */
+float sfzNotePeak(te::Edit& edit, const juce::File& sfz, int note, int velocity)
+{
+    TestInstrument inst(edit);
+    juce::AudioBuffer<float> buffer(2, kBlock);
+    if (!inst.valid() || !inst->loadSfzFile(sfz))
+        return -1.0f;
+
+    renderBlock(inst.get(), buffer, { noteOn(note, velocity) });
+    const float first = blockPeak(buffer);
+    return std::max(first, renderUntilSilent(inst.get(), buffer, 400));
+}
+
+/** Peak of one note on a fresh built-in preset, or -1 when the preset will not restore. */
+float presetNotePeak(te::Edit& edit, int preset, int note, int velocity)
+{
+    juce::ValueTree saved(te::IDs::PLUGIN);
+    saved.setProperty("presetIndex", preset, nullptr);
+
+    TestInstrument inst(edit);
+    juce::AudioBuffer<float> buffer(2, kBlock);
+    if (!inst.valid())
+        return -1.0f;
+
+    inst->restorePluginStateFromValueTree(saved);
+    renderBlock(inst.get(), buffer, { noteOn(note, velocity) });
+    const float first = blockPeak(buffer);
+    return std::max(first, renderUntilSilent(inst.get(), buffer, 400));
+}
+
+/** Level in dB of `peak` against `reference`, or -200 when either is not positive. */
+double decibelsAgainst(float peak, float reference)
+{
+    if (peak <= 0.0f || reference <= 0.0f)
+        return -200.0;
+    return 20.0 * std::log10(static_cast<double>(peak) / static_cast<double>(reference));
 }
 
 } // namespace
@@ -606,6 +692,174 @@ void runInstrumentSoundSelfTests(AudioSession& session,
               loaded && asyncHash == syncHash && syncHash != 0);
 
         folder.deleteRecursively();
+    }
+
+    // N6b: SFZ velocity gain follows the SFZ spec (squared curve), amp_velcurve, amplitude.
+    // Every level is measured against the same region at velocity 127, where the gain is 1.
+    {
+        const auto folder = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                .getChildFile("KantusN6b_" + juce::Uuid().toString());
+        const auto plain = writeToneSfz(folder, "plain.sfz", "");
+        const auto veltrack50 = writeToneSfz(folder, "veltrack50.sfz", "amp_veltrack=50");
+        const auto velcurve = writeToneSfz(folder, "velcurve.sfz", "amp_velcurve_64=0.8");
+        const auto amplitude50 = writeToneSfz(folder, "amplitude50.sfz", "amplitude=50");
+        const bool wrote = plain.existsAsFile() && veltrack50.existsAsFile()
+                           && velcurve.existsAsFile() && amplitude50.existsAsFile();
+
+        const float reference = wrote ? sfzNotePeak(edit, plain, 60, 127) : -1.0f;
+
+        {
+            const double want = 20.0 * std::log10(std::pow(64.0 / 127.0, 2.0));
+            const double got = decibelsAgainst(wrote ? sfzNotePeak(edit, plain, 60, 64) : -1.0f, reference);
+            check("Sfz_VelocityGainIsSquaredCurveByDefault (vel 64 renders "
+                      + juce::String(got, 2) + " dB, spec " + juce::String(want, 2) + " dB)",
+                  wrote && std::abs(got - want) <= 0.5);
+        }
+
+        {
+            const double want = 20.0 * std::log10(1.0 - 0.5 * (1.0 - std::pow(64.0 / 127.0, 2.0)));
+            const double got = decibelsAgainst(wrote ? sfzNotePeak(edit, veltrack50, 60, 64) : -1.0f, reference);
+            check("Sfz_AmpVeltrack50GivesSpecGainAtVel64 (vel 64 renders "
+                      + juce::String(got, 2) + " dB, spec " + juce::String(want, 2) + " dB)",
+                  wrote && std::abs(got - want) <= 0.5);
+        }
+
+        {
+            const double want = 20.0 * std::log10(0.8);
+            const double got = decibelsAgainst(wrote ? sfzNotePeak(edit, velcurve, 60, 64) : -1.0f, reference);
+            check("Sfz_AmpVelcurvePointSetsGainAtVel64 (vel 64 renders "
+                      + juce::String(got, 2) + " dB, want " + juce::String(want, 2) + " dB)",
+                  wrote && std::abs(got - want) <= 0.5);
+        }
+
+        {
+            const double want = 20.0 * std::log10(0.5);
+            const double got = decibelsAgainst(wrote ? sfzNotePeak(edit, amplitude50, 60, 127) : -1.0f, reference);
+            check("Sfz_AmplitudeOpcodeHalvesRegionGain (renders "
+                      + juce::String(got, 2) + " dB, want " + juce::String(want, 2) + " dB)",
+                  wrote && std::abs(got - want) <= 0.5);
+        }
+
+        folder.deleteRecursively();
+    }
+
+    // N6b: amp_veltrack_oncc with its curve, velocity crossfades, and banks made only of generators.
+    {
+        const auto folder = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                .getChildFile("KantusN6bCc_" + juce::Uuid().toString());
+        const auto plain = writeToneSfz(folder, "plain.sfz", "");
+        const auto cc99 = writeToneSfz(folder, "cc99.sfz", "amp_veltrack_oncc99=-100 amp_veltrack_curvecc99=2",
+                                       "set_hdcc99=0.73");
+        const bool wrote = plain.existsAsFile() && cc99.existsAsFile();
+
+        // set_hdcc99=0.73 starts CC 99 near 93. The inverted curve takes 1 - 0.73 = 27% of the -100
+        // mod, so the veltrack is 100 - 27 = 73%, not the 27% the linear reading gives.
+        const float reference = wrote ? sfzNotePeak(edit, plain, 60, 127) : -1.0f;
+        const double want = 20.0 * std::log10(1.0 - 0.73 * (1.0 - std::pow(64.0 / 127.0, 2.0)));
+        const double got = decibelsAgainst(wrote ? sfzNotePeak(edit, cc99, 60, 64) : -1.0f, reference);
+        check("Sfz_AmpVeltrackOnCcWithInvertedCurveGivesSpecGainAtVel64 (vel 64 renders "
+                  + juce::String(got, 2) + " dB, spec " + juce::String(want, 2) + " dB)",
+              wrote && std::abs(got - want) <= 0.5);
+        folder.deleteRecursively();
+    }
+
+    {
+        const auto folder = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                .getChildFile("KantusN6bXfade_" + juce::Uuid().toString());
+        const auto plain = writeToneSfz(folder, "plain.sfz", "");
+        // Both regions cover velocity 1 to 127. The first fades out from 40 to 90, the second fades in
+        // over the same span. Only one sounds at 30 and 110; at 65 the two half gains sum back to one.
+        const auto pair = writeSfzText(folder, "pair.sfz",
+            "<region> sample=tone.wav pitch_keycenter=60 lokey=0 hikey=127 lovel=1 hivel=127"
+            " xfout_lovel=40 xfout_hivel=90 xf_velcurve=gain\n"
+            "<region> sample=tone.wav pitch_keycenter=60 lokey=0 hikey=127 lovel=1 hivel=127"
+            " xfin_lovel=40 xfin_hivel=90 xf_velcurve=gain\n");
+        const bool wrote = plain.existsAsFile() && pair.existsAsFile();
+
+        for (const int velocity : { 30, 65, 110 }) {
+            const float single = wrote ? sfzNotePeak(edit, plain, 60, velocity) : -1.0f;
+            const float both = wrote ? sfzNotePeak(edit, pair, 60, velocity) : -1.0f;
+            const double diff = decibelsAgainst(both, single);
+            check("Sfz_VelocityCrossfadeAtVel" + juce::String(velocity)
+                      + "MatchesOneRegionLevel (pair minus single region " + juce::String(diff, 2) + " dB)",
+                  wrote && std::abs(diff) <= 0.5);
+        }
+
+        folder.deleteRecursively();
+    }
+
+    {
+        // A bank whose only region is a generator (`*sine`) has no sample to play. The loader refuses it
+        // so the patch resolver moves on to the next candidate. A generator beside a sample still plays.
+        const auto folder = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                .getChildFile("KantusN6bStub_" + juce::Uuid().toString());
+        const auto tone = writeToneSfz(folder, "tone.sfz", "");
+        const auto stub = writeSfzText(folder, "stub.sfz", "<region> sample=*sine\n");
+        const auto mixed = writeSfzText(folder, "mixed.sfz",
+            "<region> sample=*sine\n<region> sample=tone.wav pitch_keycenter=60 lokey=0 hikey=127\n");
+        const bool wrote = tone.existsAsFile() && stub.existsAsFile() && mixed.existsAsFile();
+
+        bool syncLoaded = true;
+        bool asyncStarted = true;
+
+        if (wrote) {
+            TestInstrument inst(edit);
+            if (inst.valid()) {
+                syncLoaded = inst->loadSfzFile(stub);
+                asyncStarted = inst->loadSfzFileAsync(stub, {});
+
+                auto* mm = juce::MessageManager::getInstance();
+                const auto deadline = juce::Time::getMillisecondCounter() + 5000;
+                while (inst->isSfzLoadInProgress() && juce::Time::getMillisecondCounter() < deadline)
+                    mm->runDispatchLoopUntil(20);
+            }
+        }
+
+        check("Sfz_GeneratorOnlyBankIsRefusedByLoader (sync loaded " + juce::String(syncLoaded ? "yes" : "no")
+                  + ", async started " + juce::String(asyncStarted ? "yes" : "no") + ")",
+              wrote && !syncLoaded && !asyncStarted);
+
+        const float mixedPeak = wrote ? sfzNotePeak(edit, mixed, 60, 100) : -1.0f;
+        check("Sfz_BankWithGeneratorAndSampleStillPlaysTheSample (peak " + juce::String(mixedPeak, 4) + ")",
+              wrote && mixedPeak > 0.0f);
+
+        folder.deleteRecursively();
+    }
+
+    // N6b: the built-in presets that pack players fall back to get louder with velocity, and
+    // velocity 127 keeps its level. The 127 reference is the peak in dBFS measured on the build
+    // before card N6b, where velocity 127 is unchanged (the amp law a + b * v is 1 there). The
+    // render is deterministic, so the reference is the measured level, to 0.01 dB.
+    {
+        struct PresetCase {
+            int preset;
+            int note;
+            const char* name;
+            double referencePeakDb;
+        };
+        const std::array<PresetCase, 4> cases { {
+            { 4, 40, "Bass", -5.51 },
+            { 1, 60, "Keys", -13.48 },
+            { 2, 60, "Pad", -11.24 },
+            { 3, 36, "Drums", -8.02 },
+        } };
+
+        for (const auto& c : cases) {
+            const float peak70 = presetNotePeak(edit, c.preset, c.note, 70);
+            const float peak100 = presetNotePeak(edit, c.preset, c.note, 100);
+            const float peak127 = presetNotePeak(edit, c.preset, c.note, 127);
+
+            const double louder = decibelsAgainst(peak100, peak70);
+            check(juce::String("BuiltInVelocity_") + c.name
+                      + "_Vel100AtLeast2p5DbLouderThanVel70 (measured " + juce::String(louder, 2) + " dB)",
+                  louder >= 2.5);
+
+            const double level127 = decibelsAgainst(peak127, 1.0f);
+            check(juce::String("BuiltInVelocity_") + c.name
+                      + "_Vel127LevelUnchangedWithin0p1Db (measured " + juce::String(level127, 2)
+                      + " dB, reference " + juce::String(c.referencePeakDb, 2) + " dB)",
+                  std::abs(level127 - c.referencePeakDb) <= 0.1);
+        }
     }
 }
 

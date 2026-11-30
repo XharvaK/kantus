@@ -648,6 +648,77 @@ void runDrummerV2aSelfTests (const CheckFn& check)
               layerShape && funk >= 0 && snareCurve.points.size() >= 3 && ghostLow && backbeatHigh && empty);
     }
 
+    // N6b: the kit calibration keeps the ends of the velocity range apart. On a three layer
+    // snare kit, velocity 127 must play above the snare's loud quantile, velocity 1 below its
+    // soft quantile, and the curve never goes down.
+    {
+        SessionPlayerPatch::KitCalibrationGuard calibrationGuard("gm");
+
+        const auto folder = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                .getChildFile("kantus-kit-ends-" + juce::Uuid().toString());
+        folder.createDirectory();
+        const auto sfz = folder.getChildFile("TestKit.sfz");
+        sfz.replaceWithText(
+            "<region> key=38 lovel=1 hivel=40 sample=snare_soft.wav\n"
+            "<region> key=38 lovel=41 hivel=90 sample=snare_mid.wav\n"
+            "<region> key=38 lovel=91 hivel=127 sample=snare_hard.wav\n"
+            "<region> key=36 lovel=1 hivel=60 sample=kick_soft.wav\n"
+            "<region> key=36 lovel=61 hivel=127 sample=kick_hard.wav\n"
+            "<region> key=42 lovel=1 hivel=64 sample=hat_soft.wav\n"
+            "<region> key=42 lovel=65 hivel=127 sample=hat_hard.wav\n");
+
+        SessionPlayerPatch::calibrateKitFromSfz("gm", sfz);
+        const auto snareCurve = SessionPlayerPatch::pieceCurvesFor("gm")[static_cast<std::size_t>(DrumPiece::snare)];
+
+        // The corpus quantiles the calibration reads for the snare: the first family with snare
+        // hits gives the soft end (ghost pool q10) and the loud end (mean of backbeat slots 4 and 12 q90).
+        const auto& stats = GrooveStats::shared();
+        int family = -1;
+
+        for (int f = 0; f < stats.numFamilies() && family < 0; ++f)
+            if (stats.pieceHitCount(f, GroovePiece::snare, 0) + stats.pieceHitCount(f, GroovePiece::snare, 4)
+                + stats.pieceHitCount(f, GroovePiece::snare, 8) + stats.pieceHitCount(f, GroovePiece::snare, 12) > 0)
+                family = f;
+
+        int softQ10 = 0;
+        int loudQ90 = 0;
+
+        if (family >= 0)
+        {
+            softQ10 = static_cast<int>(std::lround(stats.ghostVelocityQuantile(family, 0.10)));
+            const int backA = static_cast<int>(std::lround(stats.quantile(family, GroovePiece::snare, 4, 0.90)));
+            const int backB = static_cast<int>(std::lround(stats.quantile(family, GroovePiece::snare, 12, 0.90)));
+            loudQ90 = (backA > 0 && backB > 0) ? (backA + backB) / 2 : juce::jmax(backA, backB);
+        }
+
+        bool monotone = true;
+        int previous = 0;
+
+        for (int velocity = 1; velocity <= 127; ++velocity)
+        {
+            const int played = snareCurve.map(velocity);
+            monotone = monotone && played >= previous;
+            previous = played;
+        }
+
+        const int loudPlayed = snareCurve.map(127);
+        const int loudQ90Played = snareCurve.map(loudQ90);
+        const int softPlayed = snareCurve.map(1);
+        const int softQ10Played = snareCurve.map(softQ10);
+
+        // The loud end: above the loud quantile when the corpus has one below 127. The corpus family
+        // the calibration reads can saturate at 127, so then the top layer's edge must play at 127.
+        const bool loudEndOk = loudQ90 > 1 && loudQ90 < 127 ? loudPlayed > loudQ90Played : loudPlayed == 127;
+
+        folder.deleteRecursively();
+        check("DrummerV2a_SfzKitCalibrationKeepsVelocityEndsApart (velocity 1 plays " + juce::String(softPlayed)
+                  + ", q10 " + juce::String(softQ10) + " plays " + juce::String(softQ10Played)
+                  + "; velocity 127 plays " + juce::String(loudPlayed) + ", q90 " + juce::String(loudQ90)
+                  + " plays " + juce::String(loudQ90Played) + "; monotone " + (monotone ? "yes" : "no") + ")",
+              family >= 0 && softQ10 > 1 && snareCurve.points.size() >= 3 && softPlayed < softQ10Played
+                  && loudEndOk && monotone);
+    }
+
     // 7. Moeller hat contour, mean beat versus e/a hats, and the rebound taper.
     {
         auto r = requestFor ("rock", 4);
