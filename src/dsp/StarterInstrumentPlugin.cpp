@@ -1411,19 +1411,38 @@ bool StarterInstrumentPlugin::sfzFileHasSampleRegions(const juce::File& sfzFile)
     if (!sfzFile.existsAsFile())
         return false;
 
+    // The answer is cached per file version: the check runs on the message thread before every
+    // uncached load, and a large kit takes seconds to parse, so repeated loads (a jam, a pack, a
+    // session reload) must not parse it again. The key holds the path, size and modification time.
+    static juce::CriticalSection cacheLock;
+    static std::map<juce::String, bool> cache;
+    const juce::String key = sfzFile.getFullPathName() + "|" + juce::String(sfzFile.getSize()) + "|"
+                             + juce::String(sfzFile.getLastModificationTime().toMilliseconds());
+    {
+        const juce::ScopedLock lock(cacheLock);
+        const auto found = cache.find(key);
+        if (found != cache.end())
+            return found->second;
+    }
+
+    bool hasSample = false;
     SfzControlState control;
     std::vector<SfzOpcodeScope> parsedRegions;
     juce::String error;
-    if (!readSfzRegionScopes(sfzFile, control, parsedRegions, error, {}))
-        return false;
-
-    const auto normDefault = sfzNormalisedDefaultPath(control);
-    const auto baseDir = sfzFile.getParentDirectory();
-    for (const auto& rs : parsedRegions) {
-        if (sfzRegionSampleFile(rs, normDefault, baseDir).existsAsFile())
-            return true;
+    if (readSfzRegionScopes(sfzFile, control, parsedRegions, error, {})) {
+        const auto normDefault = sfzNormalisedDefaultPath(control);
+        const auto baseDir = sfzFile.getParentDirectory();
+        for (const auto& rs : parsedRegions) {
+            if (sfzRegionSampleFile(rs, normDefault, baseDir).existsAsFile()) {
+                hasSample = true;
+                break;
+            }
+        }
     }
-    return false;
+
+    const juce::ScopedLock lock(cacheLock);
+    cache[key] = hasSample;
+    return hasSample;
 }
 
 bool StarterInstrumentPlugin::decodeSfzBank(const juce::File& sfzFile,
