@@ -5,16 +5,19 @@ Usage:
     python sfz_velocity_probe.py <file.sfz> [--keys 36,38,42] [--vels 30,50,70,90,110,127]
                                  [--window-ms 250] [--json out.json]
 
-For each key and velocity it finds the regions that would sound (attack trigger, CC at 0,
-the default keyswitch), reads each region's sample, and measures the RMS and peak of the
-first --window-ms after the sample offset. It then applies the region's volume and the
-velocity gain two ways:
+For each key and velocity it finds the regions that would sound (attack trigger, CC gates
+at their starting value, the default keyswitch), reads each region's sample, and measures the
+RMS and peak of the first --window-ms after the sample offset. It then applies the region's
+volume, amplitude, velocity crossfade and velocity gain two ways:
 
-    kantus: gain = 1 - veltrack * (1 - v)          (StarterInstrumentPlugin today, v = vel/127)
-    spec:   gain = 1 - veltrack * (1 - curve(v))   curve = amp_velcurve_N points, else v * v
+    kantus: the StarterInstrumentPlugin engine. curve = amp_velcurve_N points, else v * v, and
+            veltrack = amp_veltrack plus its amp_veltrack_oncc modulation (with its curve).
+            gain = 1 - veltrack * (1 - curve) when veltrack >= 0, else |veltrack| * (1 - curve).
+    spec:   the SFZ spec as written: gain = 1 - veltrack * (1 - curve) with the same curve.
 
-Round robins of one key and velocity are averaged in power. The summary line per key gives
-the level change from velocity 70 to 100, the usual verse to chorus move.
+The starting value of a CC is set_cc, or set_hdcc scaled to 0 to 127, else 0. Round robins of
+one key and velocity are averaged in power. The summary line per key gives the level change
+from velocity 70 to 100, the usual verse to chorus move.
 
 Reads WAV with the standard library. FLAC and OGG need the soundfile package
 (pip install soundfile); samples it cannot read are listed and skipped.
@@ -49,6 +52,9 @@ def strip_comments(text):
     return re.sub(r"//[^\n]*", " ", text)
 
 
+INCLUDE = re.compile(r'#include\s+"([^"]+)"')
+
+
 def expand(path, root_dir, defines, depth=0):
     """Inline #include and apply #define, as sfizz does (includes are relative to the root file)."""
     if depth > 16:
@@ -62,12 +68,18 @@ def expand(path, root_dir, defines, depth=0):
         if m:
             defines[m.group(1)] = m.group(2).strip()
             continue
-        m = re.match(r'#include\s+"([^"]+)"', stripped)
-        if m:
+        # #include counts anywhere on a line, as the engine reads it: the text before it, the
+        # included file, then the text after it.
+        pieces, pos = [], 0
+        for m in INCLUDE.finditer(line):
+            pieces.append(line[pos:m.start()])
             inc = os.path.join(root_dir, m.group(1).replace("\\", "/"))
             if os.path.isfile(inc):
-                out.append(expand(inc, root_dir, defines, depth + 1))
-            continue
+                pieces.append(expand(inc, root_dir, defines, depth + 1))
+            pos = m.end()
+        if pieces:
+            pieces.append(line[pos:])
+            line = "".join(pieces)
         for name in sorted(defines, key=len, reverse=True):
             line = line.replace(name, defines[name])
         out.append(line)
@@ -123,6 +135,32 @@ def num(ops, key, default):
         return float(default)
 
 
+def cc_start(control, cc):
+    """Starting value of a controller: set_cc, else set_hdcc scaled to 0 to 127, else 0 (the engine)."""
+    if "set_cc%d" % cc in control:
+        return max(0, min(127, int(num(control, "set_cc%d" % cc, 0))))
+    if "set_hdcc%d" % cc in control:
+        return max(0, min(127, int(round(num(control, "set_hdcc%d" % cc, 0) * 127.0))))
+    return 0
+
+
+def sfz_cc_curve(curve, x):
+    """The *_curvecc shapes of the SFZ spec for a controller value x in 0..1 (the engine's table)."""
+    if curve == 1:
+        return 2.0 * x - 1.0
+    if curve == 2:
+        return 1.0 - x
+    if curve == 3:
+        return 1.0 - 2.0 * x
+    if curve == 4:
+        return x * x
+    if curve == 5:
+        return math.sqrt(x)
+    if curve == 6:
+        return 1.0 - math.sqrt(1.0 - x)
+    return x
+
+
 def region_info(ops, control):
     lo, hi = None, None
     if "key" in ops:
@@ -144,6 +182,29 @@ def region_info(ops, control):
                 curve[int(m.group(1))] = float(v)
             except ValueError:
                 pass
+    # amp_veltrack plus its CC modulation: each amp_veltrack_oncc goes through its amp_veltrack_curvecc shape
+    # at the controller's starting value. The result is clamped to -100..100 percent.
+    veltrack_pct = num(ops, "amp_veltrack", 100)
+    for k in ops:
+        m = re.fullmatch(r"amp_veltrack_oncc(\d+)", k)
+        if m:
+            cc = int(m.group(1))
+            shape = sfz_cc_curve(int(num(ops, "amp_veltrack_curvecc%d" % cc, 0)), cc_start(control, cc) / 127.0)
+            veltrack_pct += num(ops, k, 0) * shape
+    veltrack_pct = max(-100.0, min(100.0, veltrack_pct))
+    # CC gates (locc/hicc) test the controller's starting value.
+    gates = {}
+    for k in ops:
+        m = re.fullmatch(r"(locc|hicc)(\d+)", k)
+        if m:
+            cc = int(m.group(2))
+            lo_g, hi_g = gates.get(cc, (0, 127))
+            if m.group(1) == "locc":
+                lo_g = int(num(ops, k, 0))
+            else:
+                hi_g = int(num(ops, k, 127))
+            gates[cc] = (lo_g, hi_g)
+    cc_ok = all(lo_g <= cc_start(control, cc) <= hi_g for cc, (lo_g, hi_g) in gates.items())
     volume = num(ops, "volume", 0) + num(ops, "gain", 0)
     for extra in ("global_volume", "master_volume", "group_volume"):
         volume += num(ops, extra, 0)
@@ -154,12 +215,42 @@ def region_info(ops, control):
         "lokey": lo + shift, "hikey": hi + shift,
         "lovel": int(num(ops, "lovel", 1)), "hivel": int(num(ops, "hivel", 127)),
         "volume": volume, "amplitude": amplitude,
-        "veltrack": max(0.0, min(100.0, num(ops, "amp_veltrack", 100))) / 100.0,
+        "veltrack": veltrack_pct / 100.0,
+        "fade": {"in_lo": int(num(ops, "xfin_lovel", 0)), "in_hi": int(num(ops, "xfin_hivel", 0)),
+                 "out_lo": int(num(ops, "xfout_lovel", 127)), "out_hi": int(num(ops, "xfout_hivel", 127)),
+                 "power": ops.get("xf_velcurve", "gain").lower() == "power"},
         "curve": curve, "trigger": ops.get("trigger", "attack").lower(),
         "offset": int(num(ops, "offset", 0)), "sample": ops.get("sample", ""),
         "sw_last": ops.get("sw_last"), "sw_default": ops.get("sw_default"),
-        "cc_ok": all(not (re.fullmatch(r"locc\d+", k) and num(ops, k, 0) > 0) for k in ops),
+        "cc_ok": cc_ok,
     }
+
+
+def velocity_fade(fade, vel):
+    """Crossfade factor at MIDI velocity vel: the fade-in ramps 0 to 1 over xfin, the fade-out 1 to 0
+    over xfout. Gain is linear; xf_velcurve=power takes the square root."""
+    if vel >= fade["in_hi"]:
+        fin = 1.0
+    elif vel <= fade["in_lo"]:
+        fin = 0.0
+    else:
+        fin = (vel - fade["in_lo"]) / float(fade["in_hi"] - fade["in_lo"])
+    if vel <= fade["out_lo"]:
+        fout = 1.0
+    elif vel >= fade["out_hi"]:
+        fout = 0.0
+    else:
+        fout = (fade["out_hi"] - vel) / float(fade["out_hi"] - fade["out_lo"])
+    if fade["power"]:
+        fin, fout = math.sqrt(fin), math.sqrt(fout)
+    return fin * fout
+
+
+def velocity_gain(veltrack, curve_v):
+    """The engine's velocity gain: the response is weighted by veltrack, inverted below zero."""
+    if veltrack >= 0.0:
+        return 1.0 - veltrack * (1.0 - curve_v)
+    return -veltrack * (1.0 - curve_v)
 
 
 def curve_value(curve, v7):
@@ -280,9 +371,10 @@ def main():
             p_sample = p_k = p_s = 0.0
             pk_k = pk_s = 0.0
             for r, (rms, peak) in measured:
-                base = 10 ** (r["volume"] / 20.0) * r["amplitude"]
-                g_k = 1.0 - r["veltrack"] * (1.0 - v)
-                g_s = 1.0 - r["veltrack"] * (1.0 - (curve_value(r["curve"], vel) if r["curve"] else v * v))
+                base = 10 ** (r["volume"] / 20.0) * r["amplitude"] * velocity_fade(r["fade"], vel)
+                curve_v = curve_value(r["curve"], vel) if r["curve"] else v * v
+                g_k = velocity_gain(r["veltrack"], curve_v)
+                g_s = 1.0 - r["veltrack"] * (1.0 - curve_v)
                 p_sample += rms * rms
                 p_k += (rms * base * g_k) ** 2
                 p_s += (rms * base * g_s) ** 2
