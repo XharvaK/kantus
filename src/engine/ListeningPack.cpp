@@ -523,12 +523,14 @@ public:
         settings.sampleRate = kRenderSampleRate;
         settings.includeMaster = true;
 
-        outcome = exporter.exportTo(file, settings, {}, [this] { return threadShouldExit(); });
+        const auto cancel = [this] { return threadShouldExit(); };
+        outcome = stems ? exporter.exportStems(file, settings, {}, cancel) : exporter.exportTo(file, settings, {}, cancel);
         finished.store(true, std::memory_order_release);
     }
 
     te::Edit& edit;
     juce::File file;
+    bool stems = false; // true: one WAV per track inside the folder `file`
     ExportOutcome outcome;
     std::atomic<bool> finished { false };
 };
@@ -1047,6 +1049,28 @@ int ListeningPack::renderPack(te::Engine& engine, const juce::File& outDir, cons
 
         if (midiOk)
             say("  wrote " + mid.getFileName() + " (" + juce::String(mid.getSize()) + " bytes)");
+
+        // N6c tool: KANTUS_PACK_STEMS=1 also writes one WAV per lane (before master plugins) into
+        // <base>_stems, so the analyser can show which part makes a section loud or soft.
+        if (wavOk && juce::SystemStats::getEnvironmentVariable("KANTUS_PACK_STEMS", {}).isNotEmpty()) {
+            const auto stemDir = outDir.getChildFile(base + "_stems");
+            stemDir.deleteRecursively();
+            stemDir.createDirectory();
+            ListeningRenderThread stemWorker(*edit, stemDir);
+            stemWorker.stems = true;
+            stemWorker.startThread(juce::Thread::Priority::normal);
+            const double stemDeadline = juce::Time::getMillisecondCounterHiRes() + kRenderLimitMs * 4;
+            while (! stemWorker.finished.load(std::memory_order_acquire) && juce::Time::getMillisecondCounterHiRes() < stemDeadline)
+                messageManager->runDispatchLoopUntil(20);
+            if (! stemWorker.finished.load(std::memory_order_acquire))
+                stemWorker.signalThreadShouldExit();
+            stemWorker.waitForThreadToExit(-1);
+            MessageThreadRenderStatus::releaseOrphans();
+            if (stemWorker.outcome.success)
+                say("  wrote " + juce::String(static_cast<int>(stemWorker.outcome.files.size())) + " stems to " + stemDir.getFileName());
+            else
+                say("  stem render failed: " + (stemWorker.outcome.error.isNotEmpty() ? stemWorker.outcome.error : juce::String("timed out")));
+        }
 
         const auto planFile = outDir.getChildFile(base + "_plan.json");
         if (planFile.replaceWithText(juce::JSON::toString(planJson(song)))) {

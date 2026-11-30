@@ -536,6 +536,10 @@ def analyze(slug_base):
     final_bar_onsets = [sum(1 for n in L['notes'] if n['bar'] == nbars - 1 and n['pos'] >= 1.0) for L in lanes]
 
     rms = wav_rms_per_bar(slug_base + '.wav', secs)
+    # Optional per-lane stems (KANTUS_PACK_STEMS=1 on the pack render): one RMS curve per lane.
+    stems = {}
+    for stem in sorted(glob.glob(os.path.join(slug_base + '_stems', '*.wav'))):
+        stems[os.path.splitext(os.path.basename(stem))[0]] = wav_rms_per_bar(stem, secs)
 
     clipped = wav_clipped_samples(slug_base + '.wav')
 
@@ -543,7 +547,7 @@ def analyze(slug_base):
             'lanes': [{'label': L['label'], 'type': L['type'],
                        'notes': [[round(n['s'], 3), round(n['l'], 3), n['p'], n['v']] for n in L['notes']]} for L in lanes],
             'laneStats': lane_stats, 'clashBars': dict(sorted(clash_bars.items())), 'mud': dict(mud), 'kickBass': kb,
-            'sectionMoves': agree, 'endings': endings, 'finalBarLateOnsets': final_bar_onsets, 'rmsDb': rms, 'clippedSamples': clipped,
+            'sectionMoves': agree, 'endings': endings, 'finalBarLateOnsets': final_bar_onsets, 'rmsDb': rms, 'stemRmsDb': stems, 'clippedSamples': clipped,
             'problems': problems}
 
 
@@ -623,6 +627,16 @@ def write_report(results, path, old=None):
                 cells.append('-' if not sm or not sm['density'] else 'v%d, %.1f/bar' % (round(sm['vel']), sm['density']))
             lines.append('| %s (%s) | %d-%d | %s | %s |' % (s['name'], s['intendedRole'], s['first'], s['first'] + s['bars'] - 1,
                                                           '%.1f' % statistics.mean(vals) if vals else '-', ' | '.join(cells)))
+        stems = r.get('stemRmsDb') or {}
+        if stems:
+            names = list(stems)
+            lines += ['', '| Section (role) | ' + ' | '.join('%s dB' % n for n in names) + ' |', '| --- |' + ' --- |' * len(names)]
+            for s in r['sections']:
+                cells = []
+                for n in names:
+                    vals = [v for v in stems[n][s['first'] - 1:s['first'] - 1 + s['bars']] if v is not None and v > -100]
+                    cells.append('%.1f' % statistics.mean(vals) if vals else '-')
+                lines.append('| %s (%s) | %s |' % (s['name'], s['intendedRole'], ' | '.join(cells)))
         listen = sorted(r['clashBars'], key=lambda b: -r['clashBars'][b])[:4]
         if listen:
             lines += ['', 'Listen first: bars %s (two parts a semitone apart outside the chord).' % ', '.join(map(str, sorted(map(int, listen))))]
