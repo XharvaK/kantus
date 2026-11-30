@@ -2,7 +2,9 @@
 
 #include "tests/M2SelfTests.h"
 
+#include "dsp/StarterInstrumentPlugin.h"
 #include "engine/LibraryManifest.h"
+#include "engine/PatchLibrary.h"
 
 #include <algorithm>
 #include <vector>
@@ -106,6 +108,78 @@ juce::String idForRelativePath(const LibraryManifest& manifest, const juce::Stri
 }
 
 } // namespace
+
+/** The library suite runs without opening an audio device. */
+class LibraryHeadlessBehaviour final : public te::EngineBehaviour
+{
+public:
+    bool autoInitialiseDeviceManager() override { return false; }
+};
+
+/** N6d: a kpatch noteOffset reaches the starter instrument, survives a save and reloads from the saved file. */
+void testN6dNoteOffsetSurvivesSaveAndReload(const CheckFn& check)
+{
+    const auto root = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                          .getChildFile("KantusN6dLibrary_" + juce::Uuid().toString());
+    root.createDirectory();
+    PatchLibrary::setUserPatchesRootForTests(root.getChildFile("UserPatches"));
+
+    te::Engine engine(juce::String("KantusLibraryN6dSelfTest"), nullptr,
+                      std::make_unique<LibraryHeadlessBehaviour>());
+    engine.getPluginManager().createBuiltInType<StarterInstrumentPlugin>();
+    auto edit = te::Edit::createSingleTrackEdit(engine);
+    auto* track = te::getAudioTracks(*edit).getFirst();
+
+    const juce::String json = R"({
+  "id": "test.n6d_offset_bass",
+  "name": "N6d Offset Bass",
+  "category": "Bass",
+  "trackType": "instrument",
+  "instrument": {
+    "preferred": { "kind": "none", "reason": "test", "noteOffset": 12 },
+    "fallback": { "kind": "builtInPatch", "synthPreset": "studio_bass" }
+  }
+})";
+
+    PatchLibrary library;
+    PatchInfo info;
+    juce::String error;
+    const bool parsed = PatchLibrary::parsePatch(json, root.getChildFile("n6d_offset_bass.kpatch"), info, &error);
+    const bool readOffset = parsed && info.preferredNoteOffset == 12;
+
+    const bool loaded = track != nullptr && parsed && library.loadPatchInto(*edit, *track, info, &error);
+    auto* starter = loaded ? track->pluginList.findFirstPluginOfType<StarterInstrumentPlugin>() : nullptr;
+    const bool appliedOnLoad = starter != nullptr && starter->getSfzNoteOffset() == 12;
+
+    SavePatchOptions options;
+    options.name = "N6d Offset Saved";
+    options.category = "Bass";
+    options.includeInstrument = true;
+    const auto saved = loaded ? library.savePatchFromTrack(*edit, *track, options, &error) : SavedPatch {};
+    const bool wrote = saved.file.existsAsFile();
+
+    PatchInfo reloaded;
+    const bool reparsed = wrote && PatchLibrary::parsePatch(saved.file.loadFileAsString(), saved.file,
+                                                           reloaded, &error);
+    const bool survivedSave = reparsed && reloaded.preferredNoteOffset == 12;
+
+    const bool reloadedOk = survivedSave && library.loadPatchInto(*edit, *track, reloaded, &error);
+    auto* reloadedStarter = reloadedOk ? track->pluginList.findFirstPluginOfType<StarterInstrumentPlugin>() : nullptr;
+    const bool reloadedApplied = reloadedStarter != nullptr && reloadedStarter->getSfzNoteOffset() == 12;
+
+    check("Library_N6dKpatchNoteOffset12ParsesAndAppliesToTheStarter (parsed " + juce::String(readOffset ? "yes" : "no")
+              + (parsed ? juce::String() : ": " + error)
+              + ", applied on load " + juce::String(appliedOnLoad ? "yes" : "no") + ")",
+          readOffset && appliedOnLoad);
+    check("Library_N6dNoteOffset12SurvivesSaveAndReload (loaded " + juce::String(loaded ? "yes" : "no")
+              + ", saved " + juce::String(wrote ? "yes" : "no")
+              + ", reloaded " + juce::String(survivedSave ? "yes" : "no") + ", applied "
+              + juce::String(reloadedApplied ? "yes" : "no") + (error.isEmpty() ? juce::String() : ": " + error) + ")",
+          wrote && survivedSave && reloadedApplied);
+
+    PatchLibrary::setUserPatchesRootForTests({});
+    root.deleteRecursively();
+}
 
 void runLibrarySelfTests(const CheckFn& check)
 {
@@ -397,6 +471,8 @@ void runLibrarySelfTests(const CheckFn& check)
               added && byName && byTag && bySharedTag && byCategory && bySubstring && noHits
                   && emptyQuery);
     }
+
+    testN6dNoteOffsetSurvivesSaveAndReload(check);
 }
 
 } // namespace kantus::tests

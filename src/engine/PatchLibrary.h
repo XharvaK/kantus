@@ -64,6 +64,9 @@ struct PatchInfo {
     juce::File sourceFile;
     juce::String preferredKind, preferredRelPath;
     juce::String preferredNoneReason;
+    /** Semitones added to every note of the preferred SFZ (N6d, instrument.preferred.noteOffset). Zero
+        when the patch sets none. A saved user patch keeps it on its instrument as noteOffset. */
+    int preferredNoteOffset = 0;
     juce::String fallbackKind, fallbackSynthPreset;
     /** Optional drum/pad kit map metadata parsed from electronic/brush drum kits. */
     juce::String drumMap;

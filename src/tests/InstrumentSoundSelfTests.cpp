@@ -826,6 +826,77 @@ void runInstrumentSoundSelfTests(AudioSession& session,
         folder.deleteRecursively();
     }
 
+    // N6d: a bank's `<control>` note_offset and octave_offset move every incoming note, and the
+    // plugin's kpatch offset adds to them. The key layout helper reports sample and keyswitch keys.
+    {
+        const auto folder = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                .getChildFile("KantusN6d_" + juce::Uuid().toString());
+        const auto noteOffsetSfz = writeToneSfz(folder, "note_offset.sfz",
+                                                "lokey=52 hikey=52 pitch_keycenter=52", "note_offset=12");
+        const auto octaveOffsetSfz = writeToneSfz(folder, "octave_offset.sfz",
+                                                  "lokey=52 hikey=52 pitch_keycenter=52", "octave_offset=1");
+        const auto plainSfz = writeToneSfz(folder, "plain.sfz", "lokey=52 hikey=52 pitch_keycenter=52");
+
+        const float noteOffset40 = noteOffsetSfz.existsAsFile() ? sfzNotePeak(edit, noteOffsetSfz, 40, 100) : -1.0f;
+        const float noteOffset52 = noteOffsetSfz.existsAsFile() ? sfzNotePeak(edit, noteOffsetSfz, 52, 100) : -1.0f;
+        check("Sfz_NoteOffset12MakesNote40SoundTheKey52Region (peak " + juce::String(noteOffset40, 4) + ")",
+              noteOffset40 > 0.0f);
+        check("Sfz_NoteOffset12SilencesNote52OnTheKey52Region (peak " + juce::String(noteOffset52, 4) + ")",
+              noteOffset52 == 0.0f);
+
+        const float octave40 = octaveOffsetSfz.existsAsFile() ? sfzNotePeak(edit, octaveOffsetSfz, 40, 100) : -1.0f;
+        const float octave52 = octaveOffsetSfz.existsAsFile() ? sfzNotePeak(edit, octaveOffsetSfz, 52, 100) : -1.0f;
+        check("Sfz_OctaveOffset1MakesNote40SoundTheKey52Region (peak " + juce::String(octave40, 4) + ")",
+              octave40 > 0.0f);
+        check("Sfz_OctaveOffset1SilencesNote52OnTheKey52Region (peak " + juce::String(octave52, 4) + ")",
+              octave52 == 0.0f);
+
+        // The plugin's kpatch offset, with no offset in the bank's own control section.
+        float pluginOffset40 = -1.0f;
+        float pluginOffset52 = -1.0f;
+        if (plainSfz.existsAsFile()) {
+            {
+                TestInstrument inst(edit);
+                juce::AudioBuffer<float> buffer(2, kBlock);
+                if (inst.valid() && inst->loadSfzFile(plainSfz)) {
+                    inst->setSfzNoteOffset(12);
+                    renderBlock(inst.get(), buffer, { noteOn(40, 100) });
+                    pluginOffset40 = std::max(blockPeak(buffer), renderUntilSilent(inst.get(), buffer, 400));
+                }
+            }
+            {
+                TestInstrument inst(edit);
+                juce::AudioBuffer<float> buffer(2, kBlock);
+                if (inst.valid() && inst->loadSfzFile(plainSfz)) {
+                    inst->setSfzNoteOffset(12);
+                    renderBlock(inst.get(), buffer, { noteOn(52, 100) });
+                    pluginOffset52 = std::max(blockPeak(buffer), renderUntilSilent(inst.get(), buffer, 400));
+                }
+            }
+        }
+        check("Sfz_PluginKpatchOffset12MakesNote40SoundTheKey52Region (peak "
+                  + juce::String(pluginOffset40, 4) + ")",
+              pluginOffset40 > 0.0f);
+        check("Sfz_PluginKpatchOffset12SilencesNote52OnTheKey52Region (peak "
+                  + juce::String(pluginOffset52, 4) + ")",
+              pluginOffset52 == 0.0f);
+
+        // A Black And Blue shaped bank: sample keys 35 to 84, keyswitches 27 to 31 in a global section.
+        const auto blackAndBlue = writeSfzText(folder, "black_and_blue_shape.sfz",
+            "<global> sw_lokey=27 sw_hikey=31 sw_default=31\n<group>\n"
+            "<region> sample=tone.wav lokey=35 hikey=84 pitch_keycenter=35\n");
+        const auto layout = blackAndBlue.existsAsFile() ? StarterInstrumentPlugin::sfzFileKeyLayout(blackAndBlue)
+                                                        : StarterInstrumentPlugin::SfzKeyLayout {};
+        check("Sfz_KeyLayoutReportsSampleKeys35To84AndKeyswitches27To31 (valid "
+                  + juce::String(layout.valid ? "yes" : "no") + ", keys " + juce::String(layout.lowKey)
+                  + " to " + juce::String(layout.highKey) + ", keyswitches " + juce::String(layout.swLow)
+                  + " to " + juce::String(layout.swHigh) + ")",
+              layout.valid && layout.lowKey == 35 && layout.highKey == 84
+                  && layout.swLow == 27 && layout.swHigh == 31);
+
+        folder.deleteRecursively();
+    }
+
     // N6b: the built-in presets that pack players fall back to get louder with velocity, and
     // velocity 127 keeps its level. The 127 reference is the peak in dBFS measured on the build
     // before card N6b, where velocity 127 is unchanged (the amp law a + b * v is 1 there). The

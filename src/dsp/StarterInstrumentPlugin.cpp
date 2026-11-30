@@ -1445,6 +1445,19 @@ bool StarterInstrumentPlugin::sfzFileHasSampleRegions(const juce::File& sfzFile)
     return hasSample;
 }
 
+// N6d Red: placeholders until the Green commit fills in the key layout and the offset.
+StarterInstrumentPlugin::SfzKeyLayout StarterInstrumentPlugin::sfzFileKeyLayout(const juce::File&)
+{
+    return {};
+}
+
+void StarterInstrumentPlugin::setSfzNoteOffset(int) {}
+
+int StarterInstrumentPlugin::getSfzNoteOffset() const noexcept
+{
+    return 0;
+}
+
 bool StarterInstrumentPlugin::decodeSfzBank(const juce::File& sfzFile,
                                             std::shared_ptr<SfzBank>& outBank,
                                             juce::String& error,

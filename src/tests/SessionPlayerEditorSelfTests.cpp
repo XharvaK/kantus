@@ -8,6 +8,7 @@
 #include "engine/ProjectController.h"
 #include "engine/SessionPlayerPatch.h"
 #include "engine/UndoScope.h"
+#include "dsp/StarterInstrumentPlugin.h"
 #include "ui/MainComponent.h"
 #include "ui/NormaLookAndFeel.h"
 #include "ui/TextFit.h"
@@ -262,6 +263,218 @@ void checkCuratedPatchMap(const CheckFn& check)
            patchFor ("keys", "turkishPop") == "ap.studio_grand");
 }
 
+/** Writes a 440 Hz tone WAV and returns the file, for generated SFZ banks. */
+juce::File writeN6dTone(const juce::File& folder)
+{
+    folder.createDirectory();
+    const auto wav = folder.getChildFile("tone.wav");
+
+    if (wav.existsAsFile())
+        return wav;
+
+    auto output = wav.createOutputStream();
+
+    if (output == nullptr || !output->openedOk())
+        return {};
+
+    std::unique_ptr<juce::OutputStream> stream(std::move(output));
+    juce::WavAudioFormat wavFormat;
+    const auto options = juce::AudioFormatWriterOptions()
+                             .withSampleRate(44100.0)
+                             .withNumChannels(1)
+                             .withBitsPerSample(16);
+    auto writer = wavFormat.createWriterFor(stream, options);
+
+    if (writer == nullptr)
+        return {};
+
+    juce::AudioBuffer<float> tone(1, 44100);
+    for (int i = 0; i < tone.getNumSamples(); ++i)
+        tone.setSample(0, i, static_cast<float>(0.5 * std::sin(
+            juce::MathConstants<double>::twoPi * 440.0 * static_cast<double>(i) / 44100.0)));
+
+    if (! writer->writeFromAudioSampleBuffer(tone, 0, tone.getNumSamples()))
+        return {};
+
+    writer.reset();
+    return wav;
+}
+
+/** Writes an SFZ file with `text`, for generated banks. */
+juce::File writeN6dTextSfz(const juce::File& folder, const juce::String& name, const juce::String& text)
+{
+    folder.createDirectory();
+    const auto sfz = folder.getChildFile(name);
+    sfz.replaceWithText(text);
+    return sfz;
+}
+
+/** The written pitches of one bass region on a track whose starter loads `bank`. */
+std::vector<int> bassPitchesOnBank(te::Engine& engine, const juce::File& bank)
+{
+    std::vector<int> pitches;
+    auto edit = te::Edit::createSingleTrackEdit(engine);
+    auto* track = te::getAudioTracks(*edit).getFirst();
+
+    if (track == nullptr)
+        return pitches;
+
+    auto plugin = edit->getPluginCache().createNewPlugin(StarterInstrumentPlugin::create());
+    plugin->initialiseFully();
+    auto inserted = track->pluginList.insertPlugin(plugin->state, 0);
+    auto* starter = dynamic_cast<StarterInstrumentPlugin*>(inserted.get());
+
+    if (starter == nullptr || ! starter->loadSfzFile(bank))
+        return pitches;
+
+    auto* params = new juce::DynamicObject();
+    params->setProperty("lowestNote", 23.0);
+    params->setProperty("seed", 17);
+
+    PlayerController::InsertOptions options;
+    options.type = "bass";
+    options.startBeat = 0.0;
+    options.bars = 2;
+    options.params = juce::var(params);
+
+    if (auto* clip = PlayerController::insertRegion(*track, options))
+        for (auto* note : clip->getSequence().getNotes())
+            pitches.push_back(note->getNoteNumber());
+
+    return pitches;
+}
+
+/** Counts the MIDI FX entries of one type in a parsed patch. */
+int pluginsOfTypeInList(const std::vector<PatchFx>& fx, const char* xmlType)
+{
+    int count = 0;
+
+    for (const auto& entry : fx)
+        if (entry.xmlType == juce::String(xmlType))
+            ++count;
+
+    return count;
+}
+
+/** Counts the plugins of one type on a track. */
+int pluginsOfType(const te::AudioTrack& track, const char* xmlType)
+{
+    int count = 0;
+
+    for (auto* plugin : track.pluginList)
+        if (plugin != nullptr && plugin->getPluginType() == juce::String(xmlType))
+            ++count;
+
+    return count;
+}
+
+/** N6d: a bass bank with keyswitches and sample keys 35 to 84 gets only sounding notes, and a session
+    player track drops the note-making MIDI FX of its patch. */
+void checkN6dSfzKeysAndSessionFx(AudioSession& session, const CheckFn& check)
+{
+    const auto folder = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                            .getChildFile("KantusN6dPlayers_" + juce::Uuid().toString());
+    const auto tone = writeN6dTone(folder);
+    const auto withOffset = tone.existsAsFile()
+        ? writeN6dTextSfz(folder, "shape_offset.sfz",
+              "<control> note_offset=12\n<global> sw_lokey=27 sw_hikey=31 sw_default=31\n<group>\n"
+              "<region> sample=tone.wav lokey=35 hikey=84 pitch_keycenter=35\n")
+        : juce::File();
+    const auto withoutOffset = tone.existsAsFile()
+        ? writeN6dTextSfz(folder, "shape_plain.sfz",
+              "<global> sw_lokey=27 sw_hikey=31 sw_default=31\n<group>\n"
+              "<region> sample=tone.wav lokey=35 hikey=84 pitch_keycenter=35\n")
+        : juce::File();
+
+    // Black And Blue shape with note_offset 12: the written bass sounds on 35 to 84 after the offset,
+    // never on keyswitches 27 to 31, and never below sample key 35.
+    {
+        const auto pitches = withOffset.existsAsFile() ? bassPitchesOnBank(session.getEngine(), withOffset) : std::vector<int>();
+        const auto layout = StarterInstrumentPlugin::sfzFileKeyLayout(withOffset);
+        int bad = 0;
+
+        for (const int pitch : pitches)
+            if (! layout.soundsAt(pitch + layout.noteOffset))
+                ++bad;
+
+        check("SfzKeys_BlackAndBlueBassWritesOnlySoundingKeysAfterOffset (notes "
+                  + juce::String(static_cast<int>(pitches.size())) + ", not sounding "
+                  + juce::String(bad) + ")",
+              ! pitches.empty() && bad == 0);
+    }
+
+    // The same bank without the offset: 23 to 34 cannot sound, so the written notes fold up to
+    // sample keys, and none lands on a keyswitch.
+    {
+        const auto pitches = withoutOffset.existsAsFile() ? bassPitchesOnBank(session.getEngine(), withoutOffset) : std::vector<int>();
+        int bad = 0;
+
+        for (const int pitch : pitches)
+            if (pitch < 35 || pitch > 84 || (pitch >= 27 && pitch <= 31))
+                ++bad;
+
+        check("SfzKeys_WithoutOffsetEveryWrittenBassNoteLandsOnASampleKey (notes "
+                  + juce::String(static_cast<int>(pitches.size())) + ", not sounding "
+                  + juce::String(bad) + ")",
+              ! pitches.empty() && bad == 0);
+    }
+
+    // A session player track loses the arpeggiator and chord trigger its patch carries, and the same
+    // patches loaded through the library onto a plain track keep them.
+    PatchLibrary lib;
+    lib.refresh();
+    const auto* arpPatch = lib.findPatch("syn.arp_glass_pluck");
+    const auto* chordPatch = lib.findPatch("ep.neo_soul_9th_chord_keys");
+    const bool arpInPatch = arpPatch != nullptr && pluginsOfTypeInList(arpPatch->midiFx, "kantusArpeggiator") > 0;
+    const bool chordInPatch = chordPatch != nullptr && pluginsOfTypeInList(chordPatch->midiFx, "kantusChordTrigger") > 0;
+
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        auto* track = te::getAudioTracks(*edit).getFirst();
+        if (track != nullptr)
+            SessionPlayerPatch::apply(*track, "synth", "arpUp", false);
+        const int arps = track != nullptr ? pluginsOfType(*track, "kantusArpeggiator") : -1;
+        check("SessionFx_ArpGlassPluckDropsArpeggiatorOnSessionTrack (patch has arp "
+                  + juce::String(arpInPatch ? "yes" : "no") + ", track arps " + juce::String(arps) + ")",
+              arpInPatch && arps == 0);
+    }
+
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        auto* track = te::getAudioTracks(*edit).getFirst();
+        if (track != nullptr)
+            SessionPlayerPatch::apply(*track, "keys", "neoSoulExtended", false);
+        const int chords = track != nullptr ? pluginsOfType(*track, "kantusChordTrigger") : -1;
+        check("SessionFx_NeoSoulChordKeysDropsChordTriggerOnSessionTrack (patch has chord trigger "
+                  + juce::String(chordInPatch ? "yes" : "no") + ", track chord triggers "
+                  + juce::String(chords) + ")",
+              chordInPatch && chords == 0);
+    }
+
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        auto* track = te::getAudioTracks(*edit).getFirst();
+        const bool loaded = track != nullptr && arpPatch != nullptr
+                            && lib.loadPatchInto(*edit, *track, *arpPatch, nullptr, false, true);
+        const int arps = loaded ? pluginsOfType(*track, "kantusArpeggiator") : -1;
+        check("SessionFx_ArpGlassPluckKeepsArpeggiatorThroughPatchLibrary (arps " + juce::String(arps) + ")",
+              loaded && arps == 1);
+    }
+
+    {
+        auto edit = te::Edit::createSingleTrackEdit(session.getEngine());
+        auto* track = te::getAudioTracks(*edit).getFirst();
+        const bool loaded = track != nullptr && chordPatch != nullptr
+                            && lib.loadPatchInto(*edit, *track, *chordPatch, nullptr, false, true);
+        const int chords = loaded ? pluginsOfType(*track, "kantusChordTrigger") : -1;
+        check("SessionFx_NeoSoulChordKeysKeepsChordTriggerThroughPatchLibrary (chord triggers "
+                  + juce::String(chords) + ")",
+              loaded && chords == 1);
+    }
+
+    folder.deleteRecursively();
+}
+
 } // namespace
 
 void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check)
@@ -270,6 +483,7 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
     auto& projects = session.getProjectController();
 
     checkCuratedPatchMap (check);
+    checkN6dSfzKeysAndSessionFx (session, check);
 
     // Each editor test adds undo transactions. Start from an empty stack and clear it again at
     // the end, as the other Session Player suites do.

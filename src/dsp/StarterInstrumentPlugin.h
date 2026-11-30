@@ -66,6 +66,36 @@ public:
     /** True when the SFZ has at least one region whose sample file exists. A bank of only generator
         regions (`sample=*sine`) or of missing samples has nothing to play, so the loaders refuse it. */
     static bool sfzFileHasSampleRegions(const juce::File& sfzFile);
+
+    /** The key layout of an SFZ bank, read from its file and cached per file version (N6d). A player
+        uses it off the audio thread to write only notes the bank can sound. `sampleKeys` holds every key
+        covered by a sounding sample region, `swLow`/`swHigh` the keyswitch range (-1 when absent), and
+        `noteOffset` the bank's own `<control>` note_offset + 12 * octave_offset. */
+    struct SfzKeyLayout {
+        bool valid = false;
+        int lowKey = -1;
+        int highKey = -1;
+        std::array<bool, 128> sampleKeys {};
+        int swLow = -1;
+        int swHigh = -1;
+        int noteOffset = 0;
+
+        /** True when the bank sounds a note on this key, the key it sees after both offsets: a sample key
+            that is not a keyswitch. */
+        bool soundsAt(int key) const noexcept
+        {
+            if (key < 0 || key > 127 || !sampleKeys[static_cast<std::size_t>(key)])
+                return false;
+            return !(swLow >= 0 && key >= swLow && key <= swHigh);
+        }
+    };
+    static SfzKeyLayout sfzFileKeyLayout(const juce::File& sfzFile);
+
+    /** Semitones added to every incoming note of a loaded SFZ bank, on top of the bank's own
+        `<control>` offset (N6d, kpatch `instrument.preferred.noteOffset`). Saved with the plugin state. */
+    void setSfzNoteOffset(int semitones);
+    int getSfzNoteOffset() const noexcept;
+
     bool loadSf2File(const juce::File& sf2File, int presetIndex = 0);
     /** Decodes one SF2 preset on a background thread and publishes it on the
         message thread; the callback runs there with the load result. */
@@ -303,6 +333,8 @@ private:
         int swHigh = -1;
         /** `sw_default`: the keyswitch active when the bank is loaded, or -1. */
         int swDefault = -1;
+        /** The `<control>` note_offset + 12 * octave_offset, added to every incoming note (N6d). */
+        int controlNoteOffset = 0;
     };
 
     struct Voice {
@@ -384,6 +416,9 @@ private:
                                const SfzBank* bank) noexcept;
     void stopNoteAudioThread(int midiNote, const SfzBank* bank = nullptr) noexcept;
     void startSfzNoteAudioThread(int midiNote, float velocity, const SfzBank* bank) noexcept;
+    /** The key an incoming note plays on this bank after the bank's and the plugin's offsets, or -1
+        when it falls outside 0 to 127 (N6d). Reads only the bank and an atomic. */
+    int sfzSoundingNoteAudioThread(int incomingNote, const SfzBank& bank) const noexcept;
     void startSfzRegionVoiceAudioThread(int midiNote,
                                         float velocity,
                                         int regionIndex,
@@ -431,6 +466,7 @@ private:
     // Persistent ValueTree state
     juce::CachedValue<int> presetIndexValue;
     juce::CachedValue<juce::String> sfzPathValue;
+    juce::CachedValue<int> sfzNoteOffsetValue;
 
     // Lock-free cross-thread atomics
     std::atomic<int> activePreset { 0 };
@@ -448,6 +484,8 @@ private:
     std::atomic<float> sfzLoadProgress { 0.0f };
     std::atomic<bool> sfzDecodeOffMessageThread { false };
     std::atomic<std::uint32_t> sfzLoadRequestId { 0 };
+    /** Plugin-level SFZ note offset (N6d), mirrored from sfzNoteOffsetValue for the audio thread. */
+    std::atomic<int> sfzNoteOffsetSemitones { 0 };
     std::array<std::uint8_t, 128> lastNoteVelocity {};
 
     // Message-thread-only SFZ ownership (never locked on audio thread)
