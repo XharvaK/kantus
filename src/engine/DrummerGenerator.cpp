@@ -2212,9 +2212,11 @@ void appendFillNotes (std::vector<RawHit>& hits,
         const double progress = count > 1 ? static_cast<double> (i) / static_cast<double> (count - 1) : 1.0;
         const double beat = span.startOut + static_cast<double> (i) * grid;
 
-        // The whole fill rises by 40 units. A kickSnare fill drops its first kick, and
-        // the rise over the notes that remain is still at least 25 for a four note fill.
-        const int velocity = base - 18 + juce::roundToInt (40.0 * progress) - (span.phraseEnd ? 0 : 6);
+        // The fill rises toward its last note. A kickSnare fill drops its first kick.
+        // N7A2: a fill note stays at or below 120 and at most 8 above the style's snare base, so the rise
+        // is at most 26 units (it was 40 before N7A2).
+        const int velocity = juce::jmin (base - 18 + juce::roundToInt (40.0 * progress) - (span.phraseEnd ? 0 : 6),
+                                         juce::jmin (120, base + 8));
 
         DrumPiece piece = DrumPiece::snare;
         int pitch = kSnarePitch;
@@ -3469,14 +3471,16 @@ void DrummerGenerator::applySectionEnergy (std::vector<DrumNote>& notes, const B
         }
     }
 
+    // N7A1: a bounded additive shift per section, not a multiplier. A multiplier pushed a chorus's accents
+    // to 127 and left no headroom; the shift is at most 8 velocity points either way.
     const double intensityShift = (clamp01 (request.intensity) - 0.5) * 20.0;
-    std::vector<double> factors (context.sections.size(), 1.0);
+    std::vector<double> shifts (context.sections.size(), 0.0);
 
     for (std::size_t i = 0; i < context.sections.size(); ++i)
         if (counts[i] > 0 && sums[i] > 0.0)
         {
             const double target = BandContext::levelForEnergy (context.sections[i].energy) + intensityShift;
-            factors[i] = target / (sums[i] / counts[i]);
+            shifts[i] = juce::jlimit (-8.0, 8.0, target - sums[i] / counts[i]);
         }
 
     const bool openHatAllowed = ((request.pieceMask >> static_cast<unsigned int> (DrumPiece::hatOpen)) & 1u) != 0u;
@@ -3488,7 +3492,16 @@ void DrummerGenerator::applySectionEnergy (std::vector<DrumNote>& notes, const B
         if (index >= context.sections.size() || ! isKitHit (note))
             continue;
 
-        note.velocity = juce::jlimit (1, 127, juce::roundToInt (note.velocity * factors[index]));
+        // N7A1: a raise never takes a hit above 118, so an accent keeps its headroom. Crashes and chinas
+        // keep the full raise. A hit already above 118 stays where it was.
+        const int original = note.velocity;
+        int raised = original + juce::roundToInt (shifts[index]);
+        const bool crashLike = note.pitch == 49 || note.pitch == 52 || note.pitch == 55 || note.pitch == 57;
+
+        if (shifts[index] > 0.0 && ! crashLike)
+            raised = juce::jmin (raised, juce::jmax (original, 118));
+
+        note.velocity = juce::jlimit (1, 127, raised);
 
         // N6: the arc. A chorus-level section opens the hat on the offbeats of beats 2 and 4.
         const auto& section = context.sections[index];
@@ -3825,7 +3838,8 @@ bool DrummerGenerator::isElectronicStyle (const juce::String& style)
     auto id = style.trim().toLowerCase();
     id.retainCharacters ("abcdefghijklmnopqrstuvwxyz0123456789");
 
-    return id == "house" || id == "techno" || id == "trap" || id == "boombap"
+    // N7A4: electronic is a rules style, so the corpus refuses it and the rules profile plays it.
+    return id == "electronic" || id == "house" || id == "techno" || id == "trap" || id == "boombap"
            || id == "ukgarage" || id == "drumandbass" || id == "dnb" || id == "electro"
            || id == "lofi" || id == "minimal";
 }

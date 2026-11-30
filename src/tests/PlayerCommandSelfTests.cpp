@@ -1216,21 +1216,23 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
             { "drummer", "rock", 101, "634886651749549b" },
             { "drummer", "funk", 102, "f16a1c2eed908d10" },
             // A3-11: the six electronic rules profiles are pinned once A3-07 adds them.
-            { "drummer", "house", 201, "914a83dcc94ff93d" },
-            { "drummer", "techno", 202, "d884ec210c69718e" },
-            { "drummer", "trap", 203, "4051211ec75de6c1" },
+            // N7A3 (on purpose): electronic styles play no ending pickup, and N7A1 bounds the section level,
+            // so the six electronic drummer hashes below moved. Rock and funk did not move.
+            { "drummer", "house", 201, "af46adbe46a00559" },
+            { "drummer", "techno", 202, "fd29cbcc48374454" },
+            { "drummer", "trap", 203, "a40d467f304a0d45" },
             // M4: hatWithSnare multiplies snare timing residual by style.humanizeScale.
             // N3 (phrase plan, on purpose): see the rock and funk rows above.
-            { "drummer", "boombap", 204, "aff7259c353c4c6b" },
+            { "drummer", "boombap", 204, "8025c776bd186bff" },
             // W0-1 re-baseline: SP-1 (e68d0d3) claim 10, the region-end overhang clamp. DrummerGenerator drops hits
             // at the region end and caps note lengths at the region end (writeEvents also applies the 8 ms flam
             // separation, which the diff does not separate from the clamp).
             // N2 (spec 38 section 5.2): every case is a 2-bar region that is the only region in its edit,
             // so it holds the song end and its final bar takes the ending rules. The hashes moved for
             // that reason only; the expected values below are the new endings.
-            { "drummer", "ukgarage", 205, "cd72282150cce818" },
+            { "drummer", "ukgarage", 205, "089c487a0656ca06" },
             // N3 (phrase plan, on purpose): see the rock and funk rows above.
-            { "drummer", "drumandbass", 206, "6ca92bac1528b4b9" },
+            { "drummer", "drumandbass", 206, "ee23e3be1a7f256d" },
             { "bass", "rockFinger", 103, "72cab77650e2cb83" },
             { "bass", "motownSoul", 104, "0fc2ad22ed967c81" },
             // N6d: this 2-bar region holds the song end, and its final-bar cut no longer leaves a pitched

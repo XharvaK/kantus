@@ -3057,7 +3057,9 @@ private:
         // shape is kept: a hit is only ever raised, never flattened.
         const double spanStart = cut;
         const double spanLength = static_cast<double> (juce::jmax (1, length));
-        const double amplitude = 6.0 + 14.0 * fillAmount + 12.0 * juce::jmax (0.0, energyNext - energyNow);
+        // N7A2: a gentler crescendo (4 + 8F + 8 * rise), and a non-landing fill hit never exceeds 122.
+        const double amplitude = 4.0 + 8.0 * fillAmount + 8.0 * juce::jmax (0.0, energyNext - energyNow);
+        const int fillCeiling = juce::jmin (122, backbeatMaximum() - 6);
 
         auto crescendo = [this, spanStart, spanLength, amplitude] (Hit& hit)
         {
@@ -3094,10 +3096,11 @@ private:
             hit.tick = event.tick;
             hit.grid = barStart + static_cast<double> (point.tick) / kTicksPerBeat;
             hit.beat = placeBeat (hit.grid, point.offsetMs, fillSwingRatio, isSnarePiece (event.piece));
-            hit.velocity = performedVelocity (event.velocity, fill.meanVelocity, ixAt (bar));
+            hit.velocity = juce::jmin (performedVelocity (event.velocity, fill.meanVelocity, ixAt (bar)), fillCeiling);
             hit.openness = normalisedOpenness (event.piece, event.openness, restOpenness);
             hit.fill = true;
             crescendo (hit);
+            hit.velocity = juce::jmin (hit.velocity, 122);
             fillHits.push_back (hit);
         }
 

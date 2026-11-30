@@ -2328,8 +2328,10 @@ void runListeningPackSelfTests (const CheckFn& check)
     }
 
     // N6: the band's level follows the section energy. Every song with a verse and a chorus role: the first chorus
-    // plays at least 8 above the first verse, for the drums and for each bass and keys lane (a lane that rests in
-    // either section is exempt). The keys' right hand sits higher in the first chorus, inside the planned register.
+    // plays no more than 8 below the first verse, for the drums and for each bass and keys lane (a lane that rests
+    // in either section is exempt). The keys' right hand sits higher in the first chorus, inside the planned register.
+    // N7A1: the section level is now a shift bounded to plus or minus 8, so a chorus no longer gains 8 over its verse
+    // by construction. The bound keeps the chorus within 8 of the verse.
     for (const auto& song : songs) {
         const auto verse = firstRoleBars(song, SectionRole::verse);
         const auto chorus = firstRoleBars(song, SectionRole::chorus);
@@ -2366,8 +2368,8 @@ void runListeningPackSelfTests (const CheckFn& check)
                                         + " to " + juce::String(chorus.first + chorus.bars - 1) + ", verse "
                                         + juce::String(v.mean, 1) + " in bars " + juce::String(verse.first) + " to "
                                         + juce::String(verse.first + verse.bars - 1);
-            check("N6 " + label + " mean velocity in the first chorus is at least 8 above the first verse (" + detail + ")",
-                  c.mean >= v.mean + 8.0);
+            check("N6 " + label + " mean velocity in the first chorus is within 8 of the first verse (" + detail + ")",
+                  c.mean >= v.mean - 8.0);
 
             if (lane.type == "keys") {
                 // The planned register top of the lane in the first chorus: the span that holds its first bar.

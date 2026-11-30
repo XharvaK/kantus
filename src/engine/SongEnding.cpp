@@ -1,5 +1,7 @@
 #include "engine/SongEnding.h"
 
+#include "engine/DrummerGenerator.h"
+
 #include <algorithm>
 #include <iterator>
 #include <vector>
@@ -121,19 +123,41 @@ struct Bars
     double length = 4.0;        // the region length
     bool hasPrevious = false;   // the region holds a bar before its final bar
     double minCutBeats = 0.0;   // the shortest note a cut may leave: 30 ms, the generators' own floor (N6d)
+    double pulse = 1.0;         // one meter pulse in quarter beats (the denominator unit)
+    std::vector<double> previousGroups; // N7A3: region relative group starts of the bar before the final bar
+    bool oddMeter = false;              // N7A3: only an asymmetric meter takes the group pickup
 
     explicit Bars (const BandContext& context)
     {
         bar = context.beatsPerBar();
         length = context.regionLengthBeats;
         minCutBeats = players::msToBeats (30.0, context.pocket.bpm);
+        pulse = context.pulseBeats();
         finalStart = length - bar;
         previousStart = finalStart - bar;
         hasPrevious = previousStart > -kEps;
         lastBeat = juce::jmin (1.0, bar);
         pickupStart = finalStart - lastBeat;
+
+        oddMeter = context.isOddMeter();
+
+        if (hasPrevious && oddMeter && context.numBars() >= 2)
+            previousGroups = context.groupStartsInBar (context.numBars() - 2);
     }
 };
+
+/** N7A3: the style words that take a swung pickup, and the electronic words that take none. */
+bool isSwungPickupStyle (const juce::String& style)
+{
+    const auto id = style.trim().toLowerCase();
+    return id == "jazz" || id == "shuffle" || id == "blues" || id == "neworleans";
+}
+
+bool isElectronicPickupStyle (const juce::String& style)
+{
+    const auto id = style.trim().toLowerCase();
+    return id == "electronic" || id == "idm" || id == "triphop" || DrummerGenerator::isElectronicStyle (style);
+}
 
 void endDrums (Family family, const juce::String& style, const Bars& bars, std::vector<PlayerEvent>& events)
 {
@@ -146,20 +170,45 @@ void endDrums (Family family, const juce::String& style, const Bars& bars, std::
     }
 
     if (bars.hasPrevious && family != Family::ballad) {
-        cutAt (events, bars.pickupStart, 0.0);
-        removeWhere (events, [&bars] (const PlayerEvent& e) {
-            return e.startBeats >= bars.pickupStart - kEps && e.startBeats < bars.finalStart - kEps;
+        // N7A3: an odd meter clears and fills its last group of the bar before, from that group's start.
+        const bool oddPickup = bars.oddMeter && bars.previousGroups.size() >= 2;
+        const double clearFrom = oddPickup ? bars.previousGroups.back() : bars.pickupStart;
+        const bool electronic = isElectronicPickupStyle (style);
+        const bool pop = family == Family::pop;
+        const int quietest = pop ? 90 : 80;
+        const int loudest = pop ? 112 : 104;
+
+        cutAt (events, clearFrom, 0.0);
+        removeWhere (events, [&bars, clearFrom] (const PlayerEvent& e) {
+            return e.startBeats >= clearFrom - kEps && e.startBeats < bars.finalStart - kEps;
         });
 
-        if (family == Family::funk) {
+        if (electronic) {
+            // An electronic ending leaves the beat before the final hit empty.
+        } else if (oddPickup) {
+            // One snare on each pulse from the last group start to the bar line, rising evenly.
+            std::vector<double> pulses;
+            for (double t = clearFrom; t < bars.finalStart - kEps; t += bars.pulse)
+                pulses.push_back (t);
+
+            for (std::size_t k = 0; k < pulses.size(); ++k) {
+                const int velocity = pulses.size() > 1
+                    ? quietest + static_cast<int> (k) * (loudest - quietest) / static_cast<int> (pulses.size() - 1)
+                    : quietest;
+                events.push_back (note (kSnare, pulses[k], bars.pulse, velocity, "fill.pickup", kDrumChannel));
+            }
+        } else if (isSwungPickupStyle (style)) {
+            // Swung styles fill the beat with its triplet eighths, which is where the swing lands.
+            const bool jazzPickup = style.trim().equalsIgnoreCase ("jazz");
+            const int base = jazzPickup ? 72 : 80;
+            for (int k = 0; k < 3; ++k)
+                events.push_back (note (kSnare, bars.pickupStart + k * bars.lastBeat / 3.0, bars.lastBeat / 3.0,
+                                        base + 12 * k, "fill.pickup", kDrumChannel));
+        } else if (family == Family::funk) {
             // A 16th pickup on "a" of beat 4, leading into the stinger.
             events.push_back (note (kSnare, bars.finalStart - 0.25, 0.25, 100, "fill.pickup", kDrumChannel));
         } else {
             // A short fill in the last beat of the bar before, rising into the final hit.
-            const bool pop = family == Family::pop;
-            const int quietest = pop ? 90 : 80;
-            const int loudest = pop ? 112 : 104;
-
             for (int k = 0; k < 4; ++k)
                 events.push_back (note (kSnare, bars.pickupStart + k * bars.lastBeat / 4.0, bars.lastBeat / 4.0,
                                         quietest + k * (loudest - quietest) / 3, "fill.pickup", kDrumChannel));

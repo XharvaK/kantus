@@ -930,7 +930,8 @@ void runDrummerV2aSelfTests (const CheckFn& check)
                shared > 0 && autocorrOk && rmsOk && flamMeanOk && flamMaxOk);
     }
 
-    // 10. Fills stay local, vary in shape across seeds, and rise by at least 25 units.
+    // 10. Fills stay local, vary in shape across seeds, and rise by at least 20 units. N7A2 caps a fill note at
+    // base + 8, so a rules fill rises at most 26 units (it was 40); the floor is 20 to leave room for the later passes.
     {
         auto plain = requestFor ("rock", 8);
         plain.fills = 0.0;
@@ -1008,7 +1009,7 @@ void runDrummerV2aSelfTests (const CheckFn& check)
                 if (shape == "descend")
                     ++descend;
 
-                if (highest - lowest < 25)
+                if (highest - lowest < 20)
                     spanOk = false;
             }
         }

@@ -371,8 +371,8 @@ void checkServes (const CheckFn& check, const GrooveLibrary& library)
     for (const char* style : { "rock", "funk", "jazz", "hiphop", "latin", "ballad" })
         ok = ok && DrumGrooveEngine::canServe (makeRequest (style, 8), context, library);
 
-    // A-04: electronic has a corpus row now (dance 1.0, hiphop 0.5), so the corpus serves it.
-    ok = ok && DrumGrooveEngine::canServe (makeRequest ("electronic", 8), context, library);
+    // N7A4: electronic is a rules style now, so the corpus refuses it and the rules profile plays it.
+    ok = ok && ! DrumGrooveEngine::canServe (makeRequest ("electronic", 8), context, library);
 
     auto threeFour = context;
     threeFour.pocket.beatsPerBar = 3;
