@@ -943,7 +943,15 @@ PlayerPatchResult SessionPlayerPatch::apply(te::AudioTrack& track,
         lib.refresh();
         const auto patchId = curatedPatchIdFor(type, style);
         if (const auto* patch = patchId.isNotEmpty() ? lib.findPatch(patchId) : nullptr) {
-            if (lib.loadPatchInto(track.edit, track, *patch, nullptr, async, false)) {
+            // N6b: a curated SFZ with no sample file (a generator-only stub) is treated like a missing
+            // file, so the candidates below are tried instead.
+            const auto curatedFile = patch->preferredKind == "sfz" && patch->preferredRelPath.isNotEmpty()
+                                         ? PatchLibrary::resolveContentFile(patch->preferredRelPath)
+                                         : juce::File();
+            const bool curatedIsStub = curatedFile.existsAsFile()
+                                       && ! StarterInstrumentPlugin::sfzFileHasSampleRegions(curatedFile);
+
+            if (! curatedIsStub && lib.loadPatchInto(track.edit, track, *patch, nullptr, async, false)) {
                 markSessionPatchPlugins(track);
                 starter = track.pluginList.findFirstPluginOfType<StarterInstrumentPlugin>();
 
@@ -1775,8 +1783,40 @@ void SessionPlayerPatch::calibrateKitFromSfz (const juce::String& drumMapId, con
         if (q10 <= 0 || q90 <= q10)
             continue;
 
+        // Velocity 1 plays the softest layer's low edge and velocity 127 the loudest layer's high edge,
+        // so the ends of the range stay apart. A point that would make the curve go down is dropped;
+        // a point at the same velocity as the last one replaces its value when it is not lower.
+        const std::array<std::pair<int, int>, 5> candidates {{
+            { 1, keyLayers.front().lovel },
+            { q10, low },
+            { q50, mid },
+            { q90, top },
+            { 127, keyLayers.back().hivel },
+        }};
+
         VelocityCurveProfile curve;
-        curve.points = { { 1, low }, { q10, low }, { q50, mid }, { q90, top }, { 127, top } };
+
+        for (const auto& [velocity, value] : candidates)
+        {
+            const auto point = std::make_pair (velocity, juce::jlimit (1, 127, value));
+
+            if (! curve.points.empty())
+            {
+                auto& last = curve.points.back();
+
+                if (point.second < last.second || point.first < last.first)
+                    continue;
+
+                if (point.first == last.first)
+                {
+                    last.second = point.second;
+                    continue;
+                }
+            }
+
+            curve.points.push_back (point);
+        }
+
         curves[static_cast<size_t> (entry.piece)] = std::move (curve);
     }
 

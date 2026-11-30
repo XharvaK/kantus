@@ -19,6 +19,17 @@ namespace kantus {
 
 namespace te = tracktion;
 
+/** Velocity tables of one SFZ region, built when the bank is decoded and read on the audio thread.
+    `curve` is the amp_velcurve shape (SFZ default: velocity squared) and `fade` the velocity crossfade
+    factor (1 when the region is not faded). Both are indexed by MIDI velocity 0 to 127. */
+struct SfzVelocityTables {
+    std::array<float, 128> curve {};
+    std::array<float, 128> fade {};
+};
+
+/** The shared default table: velocity squared, no crossfade. */
+std::shared_ptr<const SfzVelocityTables> sfzDefaultVelocityTables();
+
 /**
  * Built-in 64-voice polyphonic starter instrument and lightweight SFZ player.
  * Real-time audio safe: zero allocations, zero locks, finite samples, exact silence when idle.
@@ -52,6 +63,9 @@ public:
                                                juce::String* error = nullptr);
     /** Preset index (for loadSf2File) of the first preset with this bank and program, or -1. */
     static int findSf2Preset(const juce::File& sf2File, int bank, int program);
+    /** True when the SFZ has at least one region whose sample file exists. A bank of only generator
+        regions (`sample=*sine`) or of missing samples has nothing to play, so the loaders refuse it. */
+    static bool sfzFileHasSampleRegions(const juce::File& sfzFile);
     bool loadSf2File(const juce::File& sf2File, int presetIndex = 0);
     /** Decodes one SF2 preset on a background thread and publishes it on the
         message thread; the callback runs there with the load result. */
@@ -182,7 +196,7 @@ private:
     struct CcMod {
         int cc = 0;
         float amount = 0.0f;
-        int curve = 0; // 0 = unipolar 0..1, 1 = bipolar -1..+1
+        int curve = 0; // SFZ *_curvecc number: 0 linear, 1 bipolar, 2 inverted, 3 inverted bipolar, 4 x*x, 5 sqrt, 6 1 - sqrt(1 - x)
     };
 
     enum class EnvStage : int {
@@ -263,6 +277,9 @@ private:
         std::vector<CcMod> ccAmplitude;
         std::vector<CcMod> ccVeltrack;
         std::vector<CcMod> ccRelease;
+        /** Velocity curve and crossfade tables. SF2 zones and SFZ regions without velocity opcodes share
+            the default table, so their velocity response is the SFZ default (squared). */
+        std::shared_ptr<const SfzVelocityTables> velTables = sfzDefaultVelocityTables();
         /** SF2 zones share one decoded buffer per sample; SFZ zones own theirs. */
         std::shared_ptr<const juce::AudioBuffer<float>> sharedAudioData;
         juce::AudioBuffer<float> audioData;

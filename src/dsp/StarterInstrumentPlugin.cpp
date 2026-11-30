@@ -241,6 +241,28 @@ bool isValidOpcodeChar(juce::juce_wchar ch) noexcept
            || (ch >= '0' && ch <= '9') || ch == '_';
 }
 
+/** Built-in velocity law for `v` in 0..1: `veltrack` is the share of the velocity response. At veltrack
+    1 the gain is v squared, at 0 it is flat. At v = 1 the gain is 1 for any veltrack, so the top of the
+    range keeps its level and the presets quieten below it. */
+inline float velocityGain(float v, float veltrack) noexcept
+{
+    return 1.0f - veltrack * (1.0f - v * v);
+}
+
+/** SFZ *_curvecc shape of a controller value x in 0..1 (the default curves of the SFZ spec). */
+float sfzCcCurveValue(int curve, float x) noexcept
+{
+    switch (curve) {
+        case 1: return 2.0f * x - 1.0f;            // bipolar -1 to 1
+        case 2: return 1.0f - x;                   // inverted 1 to 0
+        case 3: return 1.0f - 2.0f * x;            // inverted bipolar 1 to -1
+        case 4: return x * x;                      // concave
+        case 5: return std::sqrt(x);               // square root
+        case 6: return 1.0f - std::sqrt(1.0f - x); // 1 minus the square root of (1 - x)
+        default: return x;                         // linear 0 to 1
+    }
+}
+
 struct SfzOpcodeScope {
     int loKey = 0;
     int hiKey = 127;
@@ -269,6 +291,19 @@ struct SfzOpcodeScope {
     int swDefault = -1;
     bool oneShot = false;
     float ampVeltrack = 100.0f;
+    std::map<int, int> ampVeltrackCurveCc;
+    /** `amplitude` (percent) and the ARIA `global_`, `master_`, `group_` volume (dB, summed) and
+        amplitude (percent, multiplied) opcodes. */
+    float amplitudePct = 100.0f;
+    float ariaVolumeDb = 0.0f;
+    float ariaAmplitudeScale = 1.0f;
+    /** `amp_velcurve_N` points (velocity N to gain 0 to 1) and the velocity crossfades. */
+    std::map<int, float> velCurvePoints;
+    int xfInLo = 0;
+    int xfInHi = 0;
+    int xfOutLo = 127;
+    int xfOutHi = 127;
+    bool xfPower = false;
     std::map<int, std::pair<int, int>> ccRanges;
     std::map<int, float> volumeOnCc;
     std::map<int, int> volumeCurveCc;
@@ -389,7 +424,28 @@ void applyOpcodeToScope(SfzOpcodeScope& scope,
     } else if (keyLower == "sw_default") {
         scope.swDefault = parseSfzNoteToken(valueTrimmed, -1);
     } else if (keyLower == "amp_veltrack") {
-        scope.ampVeltrack = std::clamp(valueTrimmed.getFloatValue(), 0.0f, 100.0f);
+        scope.ampVeltrack = std::clamp(valueTrimmed.getFloatValue(), -100.0f, 100.0f);
+    } else if (parseNumberedOpcode(keyLower, "amp_veltrack_curvecc", number)) {
+        scope.ampVeltrackCurveCc[number] = std::max(0, valueTrimmed.getIntValue());
+    } else if (keyLower == "amplitude") {
+        scope.amplitudePct = std::clamp(valueTrimmed.getFloatValue(), 0.0f, 400.0f);
+    } else if (keyLower == "global_volume" || keyLower == "master_volume" || keyLower == "group_volume") {
+        scope.ariaVolumeDb += std::clamp(valueTrimmed.getFloatValue(), -144.0f, 24.0f);
+    } else if (keyLower == "global_amplitude" || keyLower == "master_amplitude"
+               || keyLower == "group_amplitude") {
+        scope.ariaAmplitudeScale *= std::clamp(valueTrimmed.getFloatValue(), 0.0f, 400.0f) * 0.01f;
+    } else if (parseNumberedOpcode(keyLower, "amp_velcurve_", number)) {
+        scope.velCurvePoints[number] = std::clamp(valueTrimmed.getFloatValue(), 0.0f, 1.0f);
+    } else if (keyLower == "xfin_lovel") {
+        scope.xfInLo = std::clamp(valueTrimmed.getIntValue(), 0, 127);
+    } else if (keyLower == "xfin_hivel") {
+        scope.xfInHi = std::clamp(valueTrimmed.getIntValue(), 0, 127);
+    } else if (keyLower == "xfout_lovel") {
+        scope.xfOutLo = std::clamp(valueTrimmed.getIntValue(), 0, 127);
+    } else if (keyLower == "xfout_hivel") {
+        scope.xfOutHi = std::clamp(valueTrimmed.getIntValue(), 0, 127);
+    } else if (keyLower == "xf_velcurve") {
+        scope.xfPower = valueTrimmed.toLowerCase() == "power";
     } else if (parseNumberedOpcode(keyLower, "locc", number)) {
         scope.ccRanges.try_emplace(number, std::pair<int, int>(0, 127)).first->second.first
             = std::clamp(valueTrimmed.getIntValue(), 0, 127);
@@ -465,6 +521,21 @@ struct ScopedAudioFlight {
 };
 
 } // namespace
+
+//==============================================================================
+std::shared_ptr<const SfzVelocityTables> sfzDefaultVelocityTables()
+{
+    static const std::shared_ptr<const SfzVelocityTables> defaults = [] {
+        auto tables = std::make_shared<SfzVelocityTables>();
+        for (int i = 0; i < 128; ++i) {
+            const float v = static_cast<float>(i) * (1.0f / 127.0f);
+            tables->curve[static_cast<std::size_t>(i)] = v * v;
+            tables->fade[static_cast<std::size_t>(i)] = 1.0f;
+        }
+        return std::shared_ptr<const SfzVelocityTables>(std::move(tables));
+    }();
+    return defaults;
+}
 
 //==============================================================================
 const char* StarterInstrumentPlugin::xmlTypeName = "kantusStarterInstrument";
@@ -1151,25 +1222,84 @@ bool preprocessSfzFile (const juce::File& file,
     return true;
 }
 
-bool StarterInstrumentPlugin::decodeSfzBank(const juce::File& sfzFile,
-                                            std::shared_ptr<SfzBank>& outBank,
-                                            juce::String& error,
-                                            std::atomic<float>* progress,
-                                            const std::function<bool()>& shouldCancel)
+/** Velocity tables of one region. A region with no amp_velcurve_N and no crossfade keeps the shared
+    default (velocity squared, unfaded). Otherwise the curve is linear between the given points, with
+    (0, 0) and (127, 1) unless the file gives them, and the fade follows the xfin and xfout opcodes. */
+std::shared_ptr<const SfzVelocityTables> buildSfzVelocityTables(const SfzOpcodeScope& rs)
 {
-    bankDecodeCount.fetch_add(1u, std::memory_order_relaxed);
-    outBank.reset();
+    const bool crossfaded = rs.xfInLo != 0 || rs.xfInHi != 0 || rs.xfOutLo != 127 || rs.xfOutHi != 127;
+    if (rs.velCurvePoints.empty() && !crossfaded)
+        return sfzDefaultVelocityTables();
 
-    if (shouldCancel && shouldCancel()) {
-        error = "Cancelled";
-        return false;
+    auto tables = std::make_shared<SfzVelocityTables>();
+
+    // Knots run from velocity 0 to 127 with strictly rising velocities.
+    std::vector<std::pair<float, float>> knots;
+    if (rs.velCurvePoints.count(0) == 0)
+        knots.emplace_back(0.0f, 0.0f);
+    for (const auto& [velocity, gain] : rs.velCurvePoints)
+        knots.emplace_back(static_cast<float>(velocity), gain);
+    if (rs.velCurvePoints.count(127) == 0)
+        knots.emplace_back(127.0f, 1.0f);
+
+    if (rs.velCurvePoints.empty()) {
+        for (int i = 0; i < 128; ++i) {
+            const float v = static_cast<float>(i) * (1.0f / 127.0f);
+            tables->curve[static_cast<std::size_t>(i)] = v * v;
+        }
+    } else {
+        for (int i = 0; i < 128; ++i) {
+            float value = knots.back().second;
+            for (std::size_t k = 0; k + 1 < knots.size(); ++k) {
+                const auto [x0, y0] = knots[k];
+                const auto [x1, y1] = knots[k + 1];
+                if (static_cast<float>(i) <= x1) {
+                    const float t = (static_cast<float>(i) - x0) / (x1 - x0);
+                    value = y0 + t * (y1 - y0);
+                    break;
+                }
+            }
+            tables->curve[static_cast<std::size_t>(i)] = std::clamp(value, 0.0f, 1.0f);
+        }
     }
 
-    if (!sfzFile.existsAsFile()) {
-        error = "Missing SFZ file: " + sfzFile.getFullPathName();
-        return false;
+    // Crossfades: the fade-in ramps 0 to 1 between xfin_lovel and xfin_hivel, the fade-out ramps
+    // 1 to 0 between xfout_lovel and xfout_hivel. Gain is linear, power is the square root of that.
+    for (int i = 0; i < 128; ++i) {
+        float fadeIn = 1.0f;
+        if (i >= rs.xfInHi) {
+            fadeIn = 1.0f;
+        } else if (i <= rs.xfInLo) {
+            fadeIn = 0.0f;
+        } else {
+            const float t = static_cast<float>(i - rs.xfInLo) / static_cast<float>(rs.xfInHi - rs.xfInLo);
+            fadeIn = rs.xfPower ? std::sqrt(t) : t;
+        }
+
+        float fadeOut = 1.0f;
+        if (i <= rs.xfOutLo) {
+            fadeOut = 1.0f;
+        } else if (i >= rs.xfOutHi) {
+            fadeOut = 0.0f;
+        } else {
+            const float t = static_cast<float>(rs.xfOutHi - i) / static_cast<float>(rs.xfOutHi - rs.xfOutLo);
+            fadeOut = rs.xfPower ? std::sqrt(t) : t;
+        }
+
+        tables->fade[static_cast<std::size_t>(i)] = fadeIn * fadeOut;
     }
 
+    return tables;
+}
+
+/** Preprocesses an SFZ file (includes, macros), then reads its control values and one opcode scope per
+    region that names a sample. Returns false with `error` set when the file cannot be read. */
+static bool readSfzRegionScopes(const juce::File& sfzFile,
+                                SfzControlState& control,
+                                std::vector<SfzOpcodeScope>& parsedRegions,
+                                juce::String& error,
+                                const std::function<bool()>& shouldCancel)
+{
     SfzMacroTable macros;
     juce::StringArray includeStack;
     juce::String preprocessed;
@@ -1188,9 +1318,6 @@ bool StarterInstrumentPlugin::decodeSfzBank(const juce::File& sfzFile,
         error = "SFZ file is empty: " + sfzFile.getFullPathName();
         return false;
     }
-
-    if (progress != nullptr)
-        progress->store(0.1f, std::memory_order_release);
 
     juce::StringArray lines;
     lines.addLines(rawContent);
@@ -1225,11 +1352,9 @@ bool StarterInstrumentPlugin::decodeSfzBank(const juce::File& sfzFile,
         pos = bodyEnd;
     }
 
-    SfzControlState control;
     SfzOpcodeScope globalScope;
     SfzOpcodeScope masterScope;
     SfzOpcodeScope groupScope;
-    std::vector<SfzOpcodeScope> parsedRegions;
 
     // Scope chain: global, then master, then group, then region. Each level inherits the one above.
     for (const auto& sec : sections) {
@@ -1255,6 +1380,78 @@ bool StarterInstrumentPlugin::decodeSfzBank(const juce::File& sfzFile,
                 parsedRegions.push_back(std::move(regionScope));
         }
     }
+
+    return true;
+}
+
+/** Path of a region's sample on disk, with the control section's default_path applied. */
+static juce::String sfzNormalisedDefaultPath(const SfzControlState& control)
+{
+    if (control.defaultPath.isEmpty())
+        return {};
+
+    auto normDefault = control.defaultPath.replaceCharacter('\\', '/');
+    if (!normDefault.endsWithChar('/'))
+        normDefault += "/";
+    return normDefault;
+}
+
+static juce::File sfzRegionSampleFile(const SfzOpcodeScope& rs,
+                                      const juce::String& normDefault,
+                                      const juce::File& baseDir)
+{
+    juce::String relPath = rs.sampleRelPath.replaceCharacter('\\', '/');
+    if (normDefault.isNotEmpty())
+        relPath = normDefault + relPath;
+    return baseDir.getChildFile(relPath);
+}
+
+bool StarterInstrumentPlugin::sfzFileHasSampleRegions(const juce::File& sfzFile)
+{
+    if (!sfzFile.existsAsFile())
+        return false;
+
+    SfzControlState control;
+    std::vector<SfzOpcodeScope> parsedRegions;
+    juce::String error;
+    if (!readSfzRegionScopes(sfzFile, control, parsedRegions, error, {}))
+        return false;
+
+    const auto normDefault = sfzNormalisedDefaultPath(control);
+    const auto baseDir = sfzFile.getParentDirectory();
+    for (const auto& rs : parsedRegions) {
+        if (sfzRegionSampleFile(rs, normDefault, baseDir).existsAsFile())
+            return true;
+    }
+    return false;
+}
+
+bool StarterInstrumentPlugin::decodeSfzBank(const juce::File& sfzFile,
+                                            std::shared_ptr<SfzBank>& outBank,
+                                            juce::String& error,
+                                            std::atomic<float>* progress,
+                                            const std::function<bool()>& shouldCancel)
+{
+    bankDecodeCount.fetch_add(1u, std::memory_order_relaxed);
+    outBank.reset();
+
+    if (shouldCancel && shouldCancel()) {
+        error = "Cancelled";
+        return false;
+    }
+
+    if (!sfzFile.existsAsFile()) {
+        error = "Missing SFZ file: " + sfzFile.getFullPathName();
+        return false;
+    }
+
+    SfzControlState control;
+    std::vector<SfzOpcodeScope> parsedRegions;
+    if (! readSfzRegionScopes(sfzFile, control, parsedRegions, error, shouldCancel))
+        return false;
+
+    if (progress != nullptr)
+        progress->store(0.1f, std::memory_order_release);
 
     if (parsedRegions.empty()) {
         error = "SFZ file has no regions: " + sfzFile.getFullPathName();
@@ -1284,20 +1481,11 @@ bool StarterInstrumentPlugin::decodeSfzBank(const juce::File& sfzFile,
     std::map<juce::String, std::size_t> jobIndexByKey;
     std::vector<juce::String> regionSampleKeys(parsedRegions.size());
 
-    juce::String normDefault;
-    if (control.defaultPath.isNotEmpty()) {
-        normDefault = control.defaultPath.replaceCharacter('\\', '/');
-        if (!normDefault.endsWithChar('/'))
-            normDefault += "/";
-    }
+    const juce::String normDefault = sfzNormalisedDefaultPath(control);
 
     for (std::size_t i = 0; i < parsedRegions.size(); ++i) {
         const auto& rs = parsedRegions[i];
-        juce::String relPath = rs.sampleRelPath.replaceCharacter('\\', '/');
-        if (normDefault.isNotEmpty())
-            relPath = normDefault + relPath;
-
-        const juce::File sampleFile = baseDir.getChildFile(relPath);
+        const juce::File sampleFile = sfzRegionSampleFile(rs, normDefault, baseDir);
         if (!sampleFile.existsAsFile())
             continue;
 
@@ -1439,7 +1627,8 @@ bool StarterInstrumentPlugin::decodeSfzBank(const juce::File& sfzFile,
                                     : ((region.loKey == region.hiKey) ? region.loKey : 60);
         region.loVel = std::min(rs.loVel, rs.hiVel);
         region.hiVel = std::max(rs.loVel, rs.hiVel);
-        region.gainLinear = juce::Decibels::decibelsToGain(rs.volumeDb);
+        region.gainLinear = juce::Decibels::decibelsToGain(rs.volumeDb + rs.ariaVolumeDb)
+                            * (rs.amplitudePct * 0.01f) * rs.ariaAmplitudeScale;
         region.pan = rs.pan;
         region.attackSec = rs.attackSec;
         region.releaseSec = rs.releaseSec;
@@ -1457,6 +1646,7 @@ bool StarterInstrumentPlugin::decodeSfzBank(const juce::File& sfzFile,
         region.swLast = rs.swLast;
         region.oneShot = rs.oneShot;
         region.ampVeltrack = rs.ampVeltrack;
+        region.velTables = buildSfzVelocityTables(rs);
         for (const auto& [cc, range] : rs.ccRanges) {
             if (range.first > 0 || range.second < 127)
                 region.ccGates.push_back({ cc, range.first, range.second });
@@ -1473,8 +1663,10 @@ bool StarterInstrumentPlugin::decodeSfzBank(const juce::File& sfzFile,
             const auto cit = rs.amplitudeCurveCc.find(cc);
             region.ccAmplitude.push_back({ cc, amp, cit != rs.amplitudeCurveCc.end() ? cit->second : 0 });
         }
-        for (const auto& [cc, vt] : rs.ampVeltrackOnCc)
-            region.ccVeltrack.push_back({ cc, vt, 0 });
+        for (const auto& [cc, vt] : rs.ampVeltrackOnCc) {
+            const auto cit = rs.ampVeltrackCurveCc.find(cc);
+            region.ccVeltrack.push_back({ cc, vt, cit != rs.ampVeltrackCurveCc.end() ? cit->second : 0 });
+        }
         for (const auto& [cc, rel] : rs.releaseOnCc)
             region.ccRelease.push_back({ cc, rel, 0 });
         region.sampleRate = decoded.sampleRate;
@@ -1723,6 +1915,12 @@ bool StarterInstrumentPlugin::startAsyncBankLoad(const juce::File& file, bool is
             callback(true);
         return true;
     }
+
+    // A bank with no sample file (only generators, or missing files) has nothing to play. Refuse it
+    // here, as a missing file, so the caller tries its next candidate.
+    if (!isSf2 && !sfzFileHasSampleRegions(file))
+        return recordBankFailure(file, isSf2, presetIndex,
+                                 "SFZ has no sample regions: " + file.getFullPathName());
 
     sfzLoadInProgress.store(true, std::memory_order_release);
     sfzLoadProgress.store(0.0f, std::memory_order_release);
@@ -2698,8 +2896,7 @@ void StarterInstrumentPlugin::startSfzRegionVoiceAudioThread(int midiNote,
 
     auto evalCc = [&](const CcMod& mod) noexcept {
         const float ccNorm = static_cast<float>(ccState[static_cast<std::size_t>(mod.cc)]) * (1.0f / 127.0f);
-        const float shaped = (mod.curve == 1) ? (2.0f * ccNorm - 1.0f) : ccNorm;
-        return mod.amount * shaped;
+        return mod.amount * sfzCcCurveValue(mod.curve, ccNorm);
     };
 
     float volumeOffsetDb = 0.0f;
@@ -2719,15 +2916,22 @@ void StarterInstrumentPlugin::startSfzRegionVoiceAudioThread(int midiNote,
     float veltrackPct = reg.ampVeltrack;
     for (const auto& mod : reg.ccVeltrack)
         veltrackPct += evalCc(mod);
-    const float velTrack = std::clamp(veltrackPct, 0.0f, 100.0f) * 0.01f;
+    const float veltrack = std::clamp(veltrackPct, -100.0f, 100.0f) * 0.01f;
 
     float releaseSec = reg.releaseSec;
     for (const auto& mod : reg.ccRelease)
         releaseSec += evalCc(mod);
     releaseSec = std::clamp(releaseSec, 0.005f, 20.0f);
 
+    // SFZ spec velocity response: the curve (velocity squared unless amp_velcurve says otherwise) is
+    // weighted by amp_veltrack. A negative veltrack inverts the response.
     const float clampedVel = std::clamp(velocity, 0.01f, 1.0f);
-    const float velGain = 1.0f - velTrack * (1.0f - clampedVel);
+    const int velIndex = std::clamp(static_cast<int>(std::lround(clampedVel * 127.0f)), 1, 127);
+    const auto& velTables = *reg.velTables;
+    const float velCurve = velTables.curve[static_cast<std::size_t>(velIndex)];
+    const float velGain = veltrack >= 0.0f ? 1.0f - veltrack * (1.0f - velCurve)
+                                           : -veltrack * (1.0f - velCurve);
+    const float velFade = velTables.fade[static_cast<std::size_t>(velIndex)];
     const int idx = allocateVoiceIndex();
     auto& v = voices[static_cast<std::size_t>(idx)];
     const bool wasActive = v.active;
@@ -2752,7 +2956,7 @@ void StarterInstrumentPlugin::startSfzRegionVoiceAudioThread(int midiNote,
     v.sfzGain = ((volumeOffsetDb != 0.0f)
                      ? reg.gainLinear * juce::Decibels::decibelsToGain(volumeOffsetDb)
                      : reg.gainLinear)
-                * ampScale;
+                * ampScale * velFade;
     v.envStage = EnvStage::attack;
     v.envLevel = 0.0f;
     v.attackRate = static_cast<float>(1.0 / std::max(1.0, static_cast<double>(reg.attackSec) * currentSampleRate));
@@ -3009,7 +3213,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
             const float carrier = static_cast<float>(std::sin(v.phase1 * kTwoPi + static_cast<double>(tineMod + bodyMod)));
             const float tineClick = static_cast<float>(std::sin(v.phase2 * kTwoPi)) * 0.14f * velBright * tineEnv;
             const float tremolo = 1.0f - (0.35f * modWheelAmount * (0.5f - 0.5f * tremoloLfo));
-            const float amp = v.envLevel * (0.20f + 0.80f * v.velocity) * 0.42f * tremolo;
+            const float amp = v.envLevel * velocityGain(v.velocity, 0.80f) * 0.42f * tremolo;
 
             const float mono = (carrier + tineClick) * amp;
             sampleL = mono * v.panLeft;
@@ -3056,7 +3260,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
             float lp = 0.0f, bp = 0.0f, hp = 0.0f;
             v.filterL.process(raw, cutoffHz, 0.72f, srF, lp, bp, hp);
 
-            const float amp = v.envLevel * (0.22f + 0.78f * v.velocity) * 0.44f;
+            const float amp = v.envLevel * velocityGain(v.velocity, 0.78f) * 0.44f;
             sampleL = lp * amp * v.panLeft;
             sampleR = lp * amp * v.panRight;
             break;
@@ -3099,7 +3303,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
             v.filterL.process(oscL, filterOpen, 1.15f, srF, lpL, bpL, hpL);
             v.filterR.process(oscR, filterOpen, 1.15f, srF, lpR, bpR, hpR);
 
-            const float amp = v.envLevel * (0.28f + 0.72f * v.velocity) * 0.34f;
+            const float amp = v.envLevel * velocityGain(v.velocity, 0.72f) * 0.34f;
             sampleL = lpL * amp;
             sampleR = lpR * amp;
             break;
@@ -3107,7 +3311,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
 
         case VoiceMode::drumKit: {
             const float t = static_cast<float>(v.elapsedSeconds);
-            const float velGain = 0.25f + 0.75f * v.velocity;
+            const float velGain = velocityGain(v.velocity, 0.75f);
             float drumMono = 0.0f;
 
             switch (v.drumType) {
@@ -3320,7 +3524,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
             float lp = 0.0f, bp = 0.0f, hp = 0.0f;
             v.filterL.process(raw, cutoffHz, 0.75f, srF, lp, bp, hp);
 
-            const float amp = v.envLevel * (0.45f + 0.55f * v.velocity) * 0.60f;
+            const float amp = v.envLevel * velocityGain(v.velocity, 0.55f) * 0.60f;
             sampleL = lp * amp * v.panLeft * 1.41421356f;
             sampleR = lp * amp * v.panRight * 1.41421356f;
             break;
@@ -3345,7 +3549,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
             const float reedRaw = static_cast<float>(std::sin(v.phase1 * kTwoPi + static_cast<double>(modSignal)));
             const float driven = std::tanh(reedRaw * (1.15f + 0.95f * velDrive));
             const float tremolo = 1.0f - (0.30f * (0.25f + 0.75f * modWheelAmount) * (0.5f - 0.5f * tremoloLfo));
-            const float amp = v.envLevel * (0.22f + 0.78f * v.velocity) * 0.40f * tremolo;
+            const float amp = v.envLevel * velocityGain(v.velocity, 0.78f) * 0.40f * tremolo;
 
             sampleL = driven * amp * v.panLeft;
             sampleR = driven * amp * v.panRight;
@@ -3379,7 +3583,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
             const float rotaryAmt = 0.10f + 0.18f * modWheelAmount;
             const float panModL = 1.0f + rotaryAmt * tremoloLfo;
             const float panModR = 1.0f - rotaryAmt * tremoloLfo;
-            const float amp = v.envLevel * (0.35f + 0.65f * v.velocity) * 0.34f;
+            const float amp = v.envLevel * velocityGain(v.velocity, 0.65f) * 0.34f;
 
             sampleL = (tone + keyClick) * amp * panModL;
             sampleR = (tone + keyClick) * amp * panModR;
@@ -3407,7 +3611,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
             v.filterL.process(raw, cutoffHz, 1.8f, srF, lp, bp, hp);
 
             const float tone = lp * 0.65f + bp * 0.45f;
-            const float amp = v.envLevel * (0.28f + 0.72f * v.velocity) * 0.42f;
+            const float amp = v.envLevel * velocityGain(v.velocity, 0.72f) * 0.42f;
             sampleL = tone * amp * v.panLeft;
             sampleR = tone * amp * v.panRight;
             break;
@@ -3435,7 +3639,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
             v.filterL.process(leftIn, cutoffHz, 1.05f, srF, lpL, bpL, hpL);
             v.filterR.process(rightIn, cutoffHz, 1.05f, srF, lpR, bpR, hpR);
 
-            const float amp = v.envLevel * (0.28f + 0.72f * v.velocity) * 0.32f;
+            const float amp = v.envLevel * velocityGain(v.velocity, 0.72f) * 0.32f;
             sampleL = lpL * amp;
             sampleR = lpR * amp;
             break;
@@ -3464,7 +3668,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
             v.filterL.process(rawL, cutoffHz, 1.45f, srF, lpL, bpL, hpL);
             v.filterR.process(rawR, cutoffHz, 1.45f, srF, lpR, bpR, hpR);
 
-            const float amp = v.envLevel * (0.28f + 0.72f * v.velocity) * 0.36f;
+            const float amp = v.envLevel * velocityGain(v.velocity, 0.72f) * 0.36f;
             sampleL = lpL * amp;
             sampleR = lpR * amp;
             break;
@@ -3487,7 +3691,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
             float lp = 0.0f, bp = 0.0f, hp = 0.0f;
             v.filterL.process(raw, cutoffHz, 1.35f, srF, lp, bp, hp);
 
-            const float amp = v.envLevel * (0.45f + 0.55f * v.velocity) * 0.56f;
+            const float amp = v.envLevel * velocityGain(v.velocity, 0.55f) * 0.56f;
             sampleL = lp * amp * v.panLeft * 1.41421356f;
             sampleR = lp * amp * v.panRight * 1.41421356f;
             break;
@@ -3512,7 +3716,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
             float lp = 0.0f, bp = 0.0f, hp = 0.0f;
             v.filterL.process(raw, cutoffHz, 0.80f, srF, lp, bp, hp);
 
-            const float amp = v.envLevel * (0.24f + 0.76f * v.velocity) * 0.44f;
+            const float amp = v.envLevel * velocityGain(v.velocity, 0.76f) * 0.44f;
             sampleL = lp * amp * v.panLeft;
             sampleR = lp * amp * v.panRight;
             break;
@@ -3540,7 +3744,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
             v.filterL.process(bowL, cutoffHz, 0.85f, srF, lpL, bpL, hpL);
             v.filterR.process(bowR, cutoffHz, 0.85f, srF, lpR, bpR, hpR);
 
-            const float amp = v.envLevel * (0.28f + 0.72f * v.velocity) * 0.30f;
+            const float amp = v.envLevel * velocityGain(v.velocity, 0.72f) * 0.30f;
             sampleL = lpL * amp;
             sampleR = lpR * amp;
             break;
@@ -3567,7 +3771,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
             v.filterL.process(brassL, cutoffHz, 1.30f, srF, lpL, bpL, hpL);
             v.filterR.process(brassR, cutoffHz, 1.30f, srF, lpR, bpR, hpR);
 
-            const float amp = v.envLevel * (0.28f + 0.72f * v.velocity) * 0.34f;
+            const float amp = v.envLevel * velocityGain(v.velocity, 0.72f) * 0.34f;
             sampleL = lpL * amp * v.panLeft * 1.41421356f;
             sampleR = lpR * amp * v.panRight * 1.41421356f;
             break;
@@ -3645,7 +3849,7 @@ void StarterInstrumentPlugin::renderVoiceSample(Voice& v,
         if (v.phaseB >= 1.0)
             v.phaseB -= std::floor(v.phaseB);
         const float bOsc = renderLayerBOsc(v.phaseB, incB, params.layerBMode, v.nextNoise());
-        const float bGain = v.envLevel * (0.24f + 0.76f * v.velocity) * 0.28f * params.layerBMix;
+        const float bGain = v.envLevel * velocityGain(v.velocity, 0.76f) * 0.28f * params.layerBMix;
         sampleL += bOsc * bGain * v.panLeft;
         sampleR += bOsc * bGain * v.panRight;
     }
