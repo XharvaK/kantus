@@ -610,6 +610,19 @@ def write_report(results, path, old=None):
                 rng += ' (%d to %d)' % tuple(st['plannedRange'])
             lines.append('| %s | %s | %s | %s | %s |' % (st['label'], pct(st.get('chordToneShare')), rep, rng,
                                                        ', '.join(map(str, st['empty'])) or 'none'))
+        # Section levels: the mix level per section next to each part's mean velocity and notes per bar,
+        # so a section that sounds too loud or too soft can be traced to the part that makes it so.
+        rms = r['rmsDb']
+        lines += ['', '| Section (role) | Bars | Mix RMS dB | ' + ' | '.join(st['label'] for st in r['laneStats']) + ' |',
+                  '| --- | --- | --- |' + ' --- |' * len(r['laneStats'])]
+        for si, s in enumerate(r['sections']):
+            vals = [rms[i] for i in range(s['first'] - 1, s['first'] - 1 + s['bars']) if i < len(rms) and rms[i] is not None]
+            cells = []
+            for st in r['laneStats']:
+                sm = st['sections'][si] if si < len(st.get('sections', [])) else None
+                cells.append('-' if not sm or not sm['density'] else 'v%d, %.1f/bar' % (round(sm['vel']), sm['density']))
+            lines.append('| %s (%s) | %d-%d | %s | %s |' % (s['name'], s['intendedRole'], s['first'], s['first'] + s['bars'] - 1,
+                                                          '%.1f' % statistics.mean(vals) if vals else '-', ' | '.join(cells)))
         listen = sorted(r['clashBars'], key=lambda b: -r['clashBars'][b])[:4]
         if listen:
             lines += ['', 'Listen first: bars %s (two parts a semitone apart outside the chord).' % ', '.join(map(str, sorted(map(int, listen))))]
