@@ -654,6 +654,48 @@ void checkNoCrashAfterDrop (const CheckFn& check, const GrooveLibrary& library)
     }
 }
 
+/** N7C: a region with no section markers is one section, so its internal bars 4 and 8 and its last bar still
+    follow the fill plan; an unmarked region is not silent. */
+void checkUnmarkedRegionFills (const CheckFn& check, const GrooveLibrary& library)
+{
+    const char* name = "N7C_UnmarkedRegionStillFills";
+
+    if (isMissingLibrary (library, name, check))
+        return;
+
+    {
+        auto context = n7Context (4, 1.0, 16);
+        auto request = n7Request ("rock", 16, 4);
+        request.fills = 0.5;
+
+        const auto notes = DrumGrooveEngine::generate (request, context, library, DrumGrooveOptions {}, nullptr);
+        std::set<int> bars;
+
+        for (const auto& note : notes)
+            if (isFillNote (note))
+                bars.insert (barOfNote (note, 4.0));
+
+        check (juce::String (name) + " corpus rock 4/4 with no markers fills " + juce::String (static_cast<int> (bars.size()))
+                   + " bars", ! bars.empty());
+    }
+
+    {
+        auto context = n7Context (7, 0.5, 16);
+        auto request = n7Request ("rock", 16, requestBarsOf (context));
+        request.fills = 0.5;
+
+        const auto notes = DrummerGenerator::generate (request, context);
+        std::set<int> bars;
+
+        for (const auto& note : notes)
+            if (isFillNote (note))
+                bars.insert (barOfNote (note, context.beatsPerBar()));
+
+        check (juce::String (name) + " rules rock 7/8 with no markers fills " + juce::String (static_cast<int> (bars.size()))
+                   + " bars", ! bars.empty());
+    }
+}
+
 } // namespace
 
 
@@ -673,6 +715,7 @@ void runN7FillSelfTests (const CheckFn& check)
     checkOddMeterFillsOnGroups (check);
     checkFillBudget (check, library);
     checkNoCrashAfterDrop (check, library);
+    checkUnmarkedRegionFills (check, library);
 }
 
 } // namespace kantus::tests
