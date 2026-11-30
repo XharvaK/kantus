@@ -267,6 +267,8 @@ target_sources(Kantus
         src/tests/SmartControlsSelfTests.cpp
         src/tests/OddMeterSelfTests.h
         src/tests/OddMeterSelfTests.cpp
+        src/tests/N7FillSelfTests.h
+        src/tests/N7FillSelfTests.cpp
         src/engine/UndoScope.h
         src/engine/UndoScope.cpp
         src/engine/PositionResolver.h
