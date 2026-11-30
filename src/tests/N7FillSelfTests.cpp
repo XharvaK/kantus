@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <set>
 #include <vector>
 
 namespace kantus::tests {
@@ -317,6 +318,342 @@ void checkElectronicRules (const CheckFn& check, const GrooveLibrary& library)
            DrummerGenerator::lastGenerationInfo().rulesProfile == "electronic");
 }
 
+//==============================================================================
+// Part B
+
+struct SectionPlan
+{
+    SectionRole role;
+    const char* name;
+    int bars;
+    double energy;
+};
+
+/** Lays the sections end to end, each a whole number of bars of the context's meter. */
+void setSectionsByBars (BandContext& context, const std::vector<SectionPlan>& plan)
+{
+    const double barLength = context.beatsPerBar();
+    double cursor = 0.0;
+    context.sections.clear();
+
+    for (const auto& p : plan)
+    {
+        SectionSpan section;
+        section.name = p.name;
+        section.role = p.role;
+        section.startBeat = cursor;
+        section.endBeat = cursor + p.bars * barLength;
+        section.energy = p.energy;
+        context.sections.push_back (section);
+        cursor = section.endBeat;
+    }
+
+    context.regionLengthBeats = cursor;
+}
+
+/** The bar a note starts in, for a meter of barLength quarter beats. */
+int barOfNote (const DrumNote& note, double barLength)
+{
+    return static_cast<int> (std::floor ((note.startBeats + 1.0e-9) / barLength));
+}
+
+bool isFillNote (const DrumNote& note)
+{
+    return note.articulation.startsWith ("fill");
+}
+
+bool isTomNote (const DrumNote& note)
+{
+    return note.pitch == 41 || note.pitch == 43 || note.pitch == 45 || note.pitch == 47 || note.pitch == 48
+           || note.pitch == 50;
+}
+
+bool isCrashNote (const DrumNote& note)
+{
+    return note.pitch == 49 || note.pitch == 52 || note.pitch == 57;
+}
+
+/** The request bar length in quarter beats, as the drummer region passes it (PlayerController). */
+int requestBarsOf (const BandContext& context)
+{
+    return static_cast<int> (std::lround (context.beatsPerBar()));
+}
+
+double meanVelocityIn (const std::vector<DrumNote>& notes, double from, double to)
+{
+    double sum = 0.0;
+    int count = 0;
+
+    for (const auto& note : notes)
+        if (isKitNote (note) && note.startBeats >= from - 1.0e-9 && note.startBeats < to - 1.0e-9)
+        {
+            sum += note.velocity;
+            ++count;
+        }
+
+    return count > 0 ? sum / count : 0.0;
+}
+
+/** B5: an intro plays no fill in its first bars, in either engine. */
+void checkIntroFreeze (const CheckFn& check, const GrooveLibrary& library)
+{
+    const char* name = "N7B_IntroFreezeBothEngines";
+
+    if (isMissingLibrary (library, name, check))
+        return;
+
+    const std::vector<SectionPlan> plan { { SectionRole::intro, "Intro", 4, 0.30 },
+                                          { SectionRole::verse, "Verse", 8, 0.45 } };
+
+    {
+        auto context = n7Context (4, 1.0, 12);
+        setSectionsByBars (context, plan);
+
+        auto request = n7Request ("pop", 12, 4);
+        request.fills = 0.7;
+
+        const auto notes = DrumGrooveEngine::generate (request, context, library, DrumGrooveOptions {}, nullptr);
+        int fills = 0;
+
+        for (const auto& note : notes)
+            fills += isFillNote (note) && barOfNote (note, 4.0) <= 2 ? 1 : 0;
+
+        check (juce::String (name) + " corpus pop has no fill in bars 0 to 2 (" + juce::String (fills) + " notes)",
+               fills == 0);
+    }
+
+    {
+        auto context = n7Context (7, 0.5, 12);
+        setSectionsByBars (context, plan);
+
+        auto request = n7Request ("rock", 12, requestBarsOf (context));
+        request.fills = 0.7;
+
+        const auto notes = DrummerGenerator::generate (request, context);
+        int fills = 0;
+
+        for (const auto& note : notes)
+            fills += isFillNote (note) && barOfNote (note, context.beatsPerBar()) <= 2 ? 1 : 0;
+
+        check (juce::String (name) + " rules rock 7/8 has no fill in bars 0 to 2 (" + juce::String (fills) + " notes)",
+               fills == 0);
+    }
+}
+
+/** B6: a drop thins bar 7, and the verse lands on bar 8 with no crash near its downbeat. */
+void checkDropThins (const CheckFn& check, const GrooveLibrary& library)
+{
+    const char* name = "N7B_DropThinsAndLandsWithoutCrash";
+
+    if (isMissingLibrary (library, name, check))
+        return;
+
+    const std::vector<SectionPlan> plan { { SectionRole::chorus, "Chorus", 8, 0.85 },
+                                          { SectionRole::verse, "Verse", 8, 0.45 } };
+
+    auto verify = [&] (const juce::String& label, const std::vector<DrumNote>& notes, double barLength, double bpm)
+    {
+        const double start7 = 7.0 * barLength;
+        const double start8 = 8.0 * barLength;
+        const double start1Half = barLength + 0.5 * barLength;
+
+        int toms = 0;
+        for (const auto& note : notes)
+            toms += isTomNote (note) && barOfNote (note, barLength) == 7 ? 1 : 0;
+
+        const double bar7Half = meanVelocityIn (notes, start7 + 0.5 * barLength, start8);
+        const double bar1Half = meanVelocityIn (notes, start1Half, 2.0 * barLength);
+        const double window = players::msToBeats (30.0, bpm);
+
+        int crashes = 0;
+        for (const auto& note : notes)
+            crashes += isCrashNote (note) && std::abs (note.startBeats - start8) <= window + 1.0e-9 ? 1 : 0;
+
+        check (name + juce::String (" ") + label + " bar 7 has no tom notes (" + juce::String (toms) + ")", toms == 0);
+        check (name + juce::String (" ") + label + " bar 7 second half under 0.8 of bar 1 (" + juce::String (bar7Half, 1)
+                   + " vs " + juce::String (bar1Half, 1) + ")",
+               bar1Half > 0.0 && bar7Half < 0.8 * bar1Half);
+        check (name + juce::String (" ") + label + " no crash within 30 ms of bar 8 (" + juce::String (crashes) + ")",
+               crashes == 0);
+    };
+
+    {
+        auto context = n7Context (4, 1.0, 16);
+        setSectionsByBars (context, plan);
+        auto request = n7Request ("rock", 16, 4);
+        request.fills = 0.5;
+        verify ("corpus rock 4/4", DrumGrooveEngine::generate (request, context, library, DrumGrooveOptions {}, nullptr),
+                4.0, request.bpm);
+    }
+
+    {
+        auto context = n7Context (7, 0.5, 16);
+        setSectionsByBars (context, plan);
+        auto request = n7Request ("rock", 16, requestBarsOf (context));
+        request.fills = 0.5;
+        verify ("rules rock 7/8", DrummerGenerator::generate (request, context), context.beatsPerBar(), request.bpm);
+    }
+}
+
+/** B7: a ballad plays a tom metronome in at most two bars. */
+void checkBalladNoTomMetronome (const CheckFn& check)
+{
+    const char* name = "N7B_BalladNoTomMetronome";
+
+    const std::vector<SectionPlan> plan { { SectionRole::intro, "Intro", 4, 0.30 },
+                                          { SectionRole::verse, "Verse", 8, 0.45 },
+                                          { SectionRole::chorus, "Chorus", 8, 0.85 },
+                                          { SectionRole::verse, "Verse 2", 8, 0.45 },
+                                          { SectionRole::outro, "Outro", 4, 0.30 } };
+
+    auto context = n7Context (6, 0.5, 32);
+    setSectionsByBars (context, plan);
+
+    auto request = n7Request ("ballad", 32, requestBarsOf (context));
+    request.fills = 0.5;
+
+    const auto notes = DrummerGenerator::generate (request, context);
+    std::set<int> tomBars;
+
+    for (const auto& note : notes)
+        if (isTomNote (note))
+            tomBars.insert (barOfNote (note, context.beatsPerBar()));
+
+    check (juce::String (name) + " at most 2 bars hold tom notes (" + juce::String (static_cast<int> (tomBars.size()))
+               + " bars)",
+           tomBars.size() <= 2);
+}
+
+/** B8: an odd meter's fill starts on one of its group starts. */
+void checkOddMeterFillsOnGroups (const CheckFn& check)
+{
+    const char* name = "N7B_OddMeterFillsStartOnGroups";
+
+    struct MeterCase
+    {
+        const char* label;
+        int numerator;
+        double beatUnit;
+        std::vector<double> groups;
+    };
+
+    const std::vector<MeterCase> cases { { "11/8 2+2+3+2+2", 11, 0.5, { 0.0, 1.0, 2.0, 3.5, 4.5 } },
+                                         { "7/8 2+2+3", 7, 0.5, { 0.0, 1.0, 2.0 } },
+                                         { "6/8 3+3", 6, 0.5, { 0.0, 1.5 } } };
+
+    for (const auto& c : cases)
+    {
+        auto context = n7Context (c.numerator, c.beatUnit, 16);
+        context.pocket.groupStarts = { c.groups };
+        setSectionsByBars (context, { { SectionRole::verse, "Verse", 8, 0.45 },
+                                      { SectionRole::chorus, "Chorus", 8, 0.85 } });
+
+        auto request = n7Request ("rock", 16, requestBarsOf (context));
+        request.fills = 0.6;
+
+        DrummerGenerator::generate (request, context);
+        const auto spans = DrummerGenerator::lastGenerationInfo().fillSpans;
+        int offGroup = 0;
+
+        for (const auto& span : spans)
+        {
+            const int bar = static_cast<int> (std::floor ((span.first + 1.0e-9) / context.beatsPerBar()));
+            bool onGroup = false;
+
+            for (const double start : context.groupStartsInBar (bar))
+                onGroup = onGroup || std::abs (span.first - start) <= 1.0e-4;
+
+            offGroup += onGroup ? 0 : 1;
+        }
+
+        check (juce::String (name) + " " + c.label + " every fill starts on a group start (" + juce::String (static_cast<int> (spans.size()))
+                   + " spans, " + juce::String (offGroup) + " off a group)",
+               ! spans.empty() && offGroup == 0);
+    }
+}
+
+/** B9: a corpus fill is not every fourth bar, but a verse to chorus lift holds one and a drop holds none. */
+void checkFillBudget (const CheckFn& check, const GrooveLibrary& library)
+{
+    const char* name = "N7B_FillBudgetNotEveryFourBars";
+
+    if (isMissingLibrary (library, name, check))
+        return;
+
+    auto context = n7Context (4, 1.0, 32);
+    setSectionsByBars (context, { { SectionRole::verse, "Verse", 8, 0.45 },
+                                  { SectionRole::chorus, "Chorus", 8, 0.85 },
+                                  { SectionRole::verse, "Verse 2", 8, 0.45 },
+                                  { SectionRole::chorus, "Chorus 2", 8, 0.85 } });
+
+    auto request = n7Request ("pop", 32, 4);
+    request.fills = 0.5;
+
+    const auto notes = DrumGrooveEngine::generate (request, context, library, DrumGrooveOptions {}, nullptr);
+    std::set<int> fillBars;
+
+    for (const auto& note : notes)
+        if (isFillNote (note))
+            fillBars.insert (barOfNote (note, 4.0));
+
+    int internalFour = 0;
+
+    for (const int bar : { 3, 11, 19, 27 })
+        internalFour += fillBars.count (bar) > 0 ? 1 : 0;
+
+    check (juce::String (name) + " at most 35 percent of internal bar 4 positions hold fills (" + juce::String (internalFour)
+               + " of 4)",
+           internalFour * 100 <= 35 * 4);
+    check (juce::String (name) + " the verse to chorus lift at bar 7 holds fills", fillBars.count (7) > 0);
+    check (juce::String (name) + " the verse to chorus lift at bar 23 holds fills", fillBars.count (23) > 0);
+    check (juce::String (name) + " the chorus to verse drop at bar 15 holds no fill", fillBars.count (15) == 0);
+}
+
+/** B10: a region that starts on a section after a drop opens with no crash, in either engine. */
+void checkNoCrashAfterDrop (const CheckFn& check, const GrooveLibrary& library)
+{
+    const char* name = "N7B_NoCrashAfterDropAcrossRegions";
+
+    if (isMissingLibrary (library, name, check))
+        return;
+
+    {
+        auto context = n7Context (4, 1.0, 8);
+        setSectionsByBars (context, { { SectionRole::verse, "Verse", 8, 0.45 } });
+        context.previousSectionEnergy = 0.85;
+        context.previousRegionEndedWithFill = true;
+
+        auto request = n7Request ("rock", 8, 4);
+        request.fills = 0.5;
+
+        const auto notes = DrumGrooveEngine::generate (request, context, library, DrumGrooveOptions {}, nullptr);
+        int crashes = 0;
+
+        for (const auto& note : notes)
+            crashes += isCrashNote (note) && barOfNote (note, 4.0) == 0 ? 1 : 0;
+
+        check (juce::String (name) + " corpus rock 4/4 has no crash in bar 0 (" + juce::String (crashes) + ")", crashes == 0);
+    }
+
+    {
+        auto context = n7Context (7, 0.5, 8);
+        setSectionsByBars (context, { { SectionRole::verse, "Verse", 8, 0.45 } });
+        context.previousSectionEnergy = 0.85;
+        context.previousRegionEndedWithFill = true;
+
+        auto request = n7Request ("rock", 8, requestBarsOf (context));
+        request.fills = 0.5;
+
+        const auto notes = DrummerGenerator::generate (request, context);
+        int crashes = 0;
+
+        for (const auto& note : notes)
+            crashes += isCrashNote (note) && barOfNote (note, context.beatsPerBar()) == 0 ? 1 : 0;
+
+        check (juce::String (name) + " rules rock 7/8 has no crash in bar 0 (" + juce::String (crashes) + ")", crashes == 0);
+    }
+}
+
 } // namespace
 
 void runN7FillSelfTests (const CheckFn& check)
@@ -327,6 +664,13 @@ void runN7FillSelfTests (const CheckFn& check)
     checkRulesHeadroom (check);
     checkEndingPickup (check);
     checkElectronicRules (check, library);
+
+    checkIntroFreeze (check, library);
+    checkDropThins (check, library);
+    checkBalladNoTomMetronome (check);
+    checkOddMeterFillsOnGroups (check);
+    checkFillBudget (check, library);
+    checkNoCrashAfterDrop (check, library);
 }
 
 } // namespace kantus::tests

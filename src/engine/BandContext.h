@@ -336,6 +336,11 @@ struct BandContext
     bool previousRegionEndedWithFill = false;
     bool regionEndsAtSectionChange = false;
 
+    /** N7B1: energy of the section that starts within half a beat of the region end, and of the section that ends
+        within half a beat of the region start. -1 when there is none. Read by the drum fill plan and the crash rule. */
+    double nextSectionEnergy = -1.0;
+    double previousSectionEnergy = -1.0;
+
     /** N2: the song ends where this region ends, so the region's last bar is the song's final bar. The
         song end is the end of the last marker when the edit has markers, else the end of the latest
         Session Player region. The ending rules (SongEnding) read it. */
