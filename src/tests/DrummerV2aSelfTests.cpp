@@ -995,6 +995,10 @@ void runDrummerV2aSelfTests (const CheckFn& check)
                         || static_cast<int> (std::floor ((note.startBeats + 1e-9) / 4.0)) != bar)
                         continue;
 
+                    // N7B: a micro setup (one hat or kick note before a section change) is not a fill shape.
+                    if (articulationPart (note.articulation, 1) == "micro")
+                        continue;
+
                     shape = articulationPart (note.articulation, 1);
                     lowest = std::min (lowest, note.velocity);
                     highest = std::max (highest, note.velocity);
@@ -1014,11 +1018,15 @@ void runDrummerV2aSelfTests (const CheckFn& check)
             }
         }
 
-        const bool varied = shapes.size() >= 3
+        // N7B4: a phrase fill picks from two shapes (snare build, and kick and snare for rock and punk), so a
+        // phrase-only region shows two; the full set of shapes is kept for transitions.
+        const bool varied = shapes.size() >= 2
                             && fillCount > 0
                             && static_cast<double> (descend) < 0.40 * static_cast<double> (fillCount);
 
-        check ("DrummerV2a_FillsAreLocalAndVaried",
+        check ("DrummerV2a_FillsAreLocalAndVaried (local " + juce::String (localOk ? 1 : 0) + " shapes "
+                   + juce::String (static_cast<int> (shapes.size())) + " fills " + juce::String (fillCount)
+                   + " descend " + juce::String (descend) + " span " + juce::String (spanOk ? 1 : 0) + ")",
                localOk && varied && spanOk && ! fillBars.empty());
     }
 

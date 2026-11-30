@@ -259,6 +259,13 @@ struct FillSpan
     varied bars change a step or two, and fills sit on smallFill and bigFill bars only. */
 enum class PhraseRole { anchor, varied, smallFill, bigFill };
 
+/** N7B: how the energy changes across a section end. Only a section end bar carries one. */
+enum class TransitionDirection { hold, lift, drop, end };
+
+/** N7B: how much fill a bar plays. A micro is a single snare or a kick, a phrase is a short fill, a transition
+    is the fill into a new section, and none is the groove alone. */
+enum class FillTier { none, micro, phrase, transition };
+
 /** One bar of the phrase plan, shared by every player (N3). */
 struct PhraseBar
 {
@@ -269,6 +276,14 @@ struct PhraseBar
     /** N4: the section's figure key for this bar's parity (the key its anchor bars share), 0 when no marker
         covers the bar. Varied and fill bars read it to find the figure they change or fill around. */
     std::uint32_t anchorKey = 0;
+
+    /** N7B: the last bar of its section (the region's last bar too when the region ends at a section change). */
+    bool isSectionEnd = false;
+    /** N7B: the role of the section that covers the bar, generic when no marker covers it. */
+    SectionRole sectionRole = SectionRole::generic;
+    /** N7B: on a section end bar, the energy change into the next section: end at the song end, lift or drop by
+        at least 0.15, else hold. Hold on every other bar. */
+    TransitionDirection direction = TransitionDirection::hold;
 };
 
 /** Shared band decisions, filled once per band build (R20 S4).

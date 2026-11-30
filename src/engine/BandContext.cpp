@@ -701,6 +701,7 @@ std::vector<PhraseBar> BandContext::phrasePlan() const
         auto& entry = plan[static_cast<std::size_t> (bar)];
         const double start = barStart (bar);
         const int absBar = regionStartBar + bar;
+        int sectionLength = bars;
 
         if (sections.empty())
         {
@@ -716,13 +717,14 @@ std::vector<PhraseBar> BandContext::phrasePlan() const
             if (section->firstBar >= 0 && section->bars > 0)
             {
                 entry.barInSection = absBar - section->firstBar;
-                entry.role = phraseRoleInSection (entry.barInSection, section->bars);
+                sectionLength = section->bars;
+                entry.role = phraseRoleInSection (entry.barInSection, sectionLength);
             }
             else
             {
                 entry.barInSection = static_cast<int> (std::lround ((start - section->startBeat) / barLength));
-                const int length = juce::jmax (1, static_cast<int> (std::lround ((section->endBeat - section->startBeat) / barLength)));
-                entry.role = phraseRoleInSection (entry.barInSection, length);
+                sectionLength = juce::jmax (1, static_cast<int> (std::lround ((section->endBeat - section->startBeat) / barLength)));
+                entry.role = phraseRoleInSection (entry.barInSection, sectionLength);
             }
         }
         else
@@ -732,6 +734,13 @@ std::vector<PhraseBar> BandContext::phrasePlan() const
             entry.barInSection = 0;
             entry.role = PhraseRole::anchor;
         }
+
+        // N7B: the covering section's role, and whether this bar ends its section.
+        if (entry.sectionIndex >= 0 && ! sections.empty())
+            entry.sectionRole = sections[static_cast<std::size_t> (entry.sectionIndex)].role;
+
+        entry.isSectionEnd = entry.sectionIndex >= 0
+                             && (entry.barInSection == sectionLength - 1 || (bar == bars - 1 && regionEndsAtSectionChange));
 
         if (entry.sectionIndex >= 0)
         {
@@ -753,12 +762,58 @@ std::vector<PhraseBar> BandContext::phrasePlan() const
             entry.figureKey = players::hash (seed, players::tag ("phrase.bar"), static_cast<std::uint32_t> (absBar));
     }
 
+    // N7B: the direction of each section end, from the energy of the section after it.
+    for (int bar = 0; bar < bars; ++bar)
+    {
+        auto& entry = plan[static_cast<std::size_t> (bar)];
+
+        if (! entry.isSectionEnd)
+            continue;
+
+        if (holdsSongEnd && bar == bars - 1)
+        {
+            entry.direction = TransitionDirection::end;
+            continue;
+        }
+
+        double nextEnergy = -1.0;
+
+        if (bar + 1 < bars)
+        {
+            if (const SectionSpan* next = sectionAt (barStart (bar + 1)))
+                nextEnergy = next->energy;
+        }
+        else
+        {
+            nextEnergy = nextSectionEnergy;
+        }
+
+        if (nextEnergy < 0.0 || entry.sectionIndex < 0 || sections.empty())
+            continue;
+
+        const double change = nextEnergy - sections[static_cast<std::size_t> (entry.sectionIndex)].energy;
+
+        if (change >= 0.15 - 1.0e-9)
+            entry.direction = TransitionDirection::lift;
+        else if (change <= -0.15 + 1.0e-9)
+            entry.direction = TransitionDirection::drop;
+    }
+
     return plan;
 }
 
 bool BandContext::crashAllowedInBar (const std::vector<PhraseBar>& plan, int bar) const noexcept
 {
     if (bar < 0 || static_cast<std::size_t> (bar) >= plan.size())
+        return false;
+
+    // N7B: no crash on the bar after a drop, and none on a region's first bar when the section it enters is a
+    // drop from the section before (the previous region's energy).
+    if (bar > 0 && plan[static_cast<std::size_t> (bar - 1)].direction == TransitionDirection::drop)
+        return false;
+
+    if (bar == 0 && previousSectionEnergy >= 0.0 && ! sections.empty()
+        && sections.front().energy - previousSectionEnergy <= -0.15 + 1.0e-9)
         return false;
 
     const auto& entry = plan[static_cast<std::size_t> (bar)];

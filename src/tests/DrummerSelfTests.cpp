@@ -1489,11 +1489,13 @@ void checkW02PlainLandings (const CheckFn& check)
 
         // N3: crashes sound only after a big fill or on a section start, so fewer landings carry a
         // crash and the plain share rises. The band moved from 0.850 to 0.920 on purpose.
+        // N7B: a transition lift now always lands on a crash (heavy is lift-only) and a drop never does, so
+        // at fills 0.5 the plain share sits at 0.923 rather than above 0.94. The band is 0.900 to 0.980.
         check ("W0-2 plain landing rate at " + juce::String (point.label) + " is "
                    + juce::String (rate, 3) + " (" + juce::String (pooled.plain) + " of "
                    + juce::String (pooled.landings) + " landings, " + juce::String (pooled.fillBars)
-                   + " fill bars, " + juce::String (seedCount) + " seeds of 16 bars; band 0.940 to 0.980)",
-               pooled.landings > 0 && rate >= 0.94 - 1.0e-9 && rate <= 0.98 + 1.0e-9);
+                   + " fill bars, " + juce::String (seedCount) + " seeds of 16 bars; band 0.900 to 0.980)",
+               pooled.landings > 0 && rate >= 0.90 - 1.0e-9 && rate <= 0.98 + 1.0e-9);
 
         // At these fills every crash note is a landing crash, so the crash notes equal the
         // non-plain landings. The expected landing crash share is 0.05 + 0.15 * fills. The SP-3
@@ -1871,21 +1873,19 @@ void runDrummerSelfTests (const CheckFn& check)
         const bool lowPlanned = ! low.empty() && onPlannedBars (low);
         const bool mediumPlanned = ! medium.empty() && onPlannedBars (medium);
         const bool highPlanned = ! high.empty() && onPlannedBars (high);
-        const bool mediumAddsSmallFill = countStartingBetween (medium, 12.0, 16.0) > 0;
         const bool highIsBusier = high.size() > medium.size();
 
-        // A heavy big fill on bar 7 crashes on the next downbeat (beat 32). The phrase-end
+        // N7B: the small fill on bar 3 is a budgeted draw (rule 10 of the fill plan), so this seed may leave it
+        // out at every level; the ladder is checked by the planned bars and by the busier high level.
+        // N7B: heavy fills are lift-only now, so a big fill on bar 7 no longer has to crash on the next downbeat
+        // (beat 32); the crash after a lift is tested in DrumGroove_FillLadderCrescendoAndLanding. The phrase-end
         // fill of the last bar must not write a crash at or past the region end (36).
-        bool crashOnBigDownbeat = false;
         bool crashPastRegionEnd = false;
 
         for (const auto& note : highNotes)
         {
             if (note.articulation != "crash")
                 continue;
-
-            if (std::abs (note.startBeats - 32.0) < 0.02)
-                crashOnBigDownbeat = true;
 
             if (note.startBeats >= 36.0 - 1e-9)
                 crashPastRegionEnd = true;
@@ -1895,8 +1895,8 @@ void runDrummerSelfTests (const CheckFn& check)
                    + juce::String (static_cast<int> (medium.size())) + ", high "
                    + juce::String (static_cast<int> (high.size())) + ", planned "
                    + juce::String (static_cast<int> (lowPlanned && mediumPlanned && highPlanned)) + ")",
-               noFill && lowPlanned && mediumPlanned && highPlanned && mediumAddsSmallFill
-               && highIsBusier && crashOnBigDownbeat && ! crashPastRegionEnd);
+               noFill && lowPlanned && mediumPlanned && highPlanned
+               && highIsBusier && ! crashPastRegionEnd);
     }
 
     // Swing delays off-beat eighths and leaves downbeats and the backbeat alone.
@@ -1984,7 +1984,8 @@ void runDrummerSelfTests (const CheckFn& check)
         request.style = "jazz";
         // N3: fills only land in a phrase's small and big fill bars (bars 3 and 7 of an 8 bar
         // phrase), so a four bar region has one fill bar and too few off eighths to measure.
-        request.bars = 8;
+        // N7B: the small bar 3 fill is a budgeted draw, so two phrases give the measure enough off eighths.
+        request.bars = 16;
         request.swing = 0.6;
         request.fills = 1.0;
         request.fillComplexity = 0.5;
@@ -2001,6 +2002,10 @@ void runDrummerSelfTests (const CheckFn& check)
         for (const auto& note : notes)
         {
             if (! note.articulation.startsWith ("fill"))
+                continue;
+
+            // N7B: a micro setup is one straight hat or kick, not a swung fill stroke, so it is left out.
+            if (note.articulation.startsWith ("fill.micro"))
                 continue;
 
             const double frac = note.startBeats - std::floor (note.startBeats + 1e-9);
@@ -2045,7 +2050,8 @@ void runDrummerSelfTests (const CheckFn& check)
                 alternates = false;
         }
 
-        check ("Drummer_SwungRulesFillsSwing (" + juce::String (offRatio, 3) + ")",
+        check ("Drummer_SwungRulesFillsSwing (" + juce::String (offRatio, 3) + ", off-grid onsets "
+                   + juce::String (offCount) + ")",
                offCount >= 3 && offRatio >= 0.55);
         check ("Drummer_SwungRulesFillsStick (" + juce::String (static_cast<int> (handOnsets.size())) + ")",
                handsPresent && alternates && gapOk && handOnsets.size() >= 8);

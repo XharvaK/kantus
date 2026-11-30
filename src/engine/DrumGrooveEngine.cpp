@@ -1,5 +1,6 @@
 #include "engine/DrumGrooveEngine.h"
 
+#include "engine/DrumFillPlan.h"
 #include "engine/DrumMap.h"
 #include "engine/GrooveStats.h"
 
@@ -847,6 +848,7 @@ public:
     double hatComplexity = -1.0;
     double followStrength = 0.0;
     int familyIndex = -1;                 // the corpus family of the chosen performance
+    juce::String style;                   // N7B: the requested style, for the fill plan budget
     const GrooveStats* stats = nullptr;   // measured tables, for conform velocities
     int restOpenness = 0;                 // A-06: the take's resting closed hat openness
     std::vector<int> familyStyles;
@@ -2398,6 +2400,8 @@ public:
         }
     }
 
+    /** N7B3: the fill plan of each bar, shared with the rules engine. The plan decides the tier and the length; this
+        only places the notes: a micro setup, a drop gesture, or a spliced fill. */
     void applyFills()
     {
         if (fillAmount <= 0.0)
@@ -2408,81 +2412,114 @@ public:
             if (barLaysOut (bar) || fillOwnedByOther (bar))
                 continue;
 
-            // N3: fills sit on smallFill and bigFill bars only.
-            const auto role = roleOf (bar);
+            const auto decision = planFillForBar (context, plan, bar, style, fillAmount, seed);
 
-            if (role != PhraseRole::smallFill && role != PhraseRole::bigFill)
+            if (decision.tier == FillTier::none)
                 continue;
 
-            const double barStart = static_cast<double> (bar) * kBarBeats;
-            int sectionStart = 0;
-
-            if (const SectionSpan* section = context.sectionAt (barStart))
-                sectionStart = static_cast<int> (std::floor (section->startBeat / kBarBeats + 1.0e-9));
-
-            const int inSection = juce::jmax (0, bar - sectionStart);
-            const int absBar = context.regionStartBar + bar;
-            const bool transition = context.isTransitionBar (bar);
-            const double energyNow = context.energyAt (barStart);
-            const double energyNext = context.energyAt (barStart + kBarBeats);
-            const bool drop = energyNext < energyNow - 0.05;
-
-            auto draw = [this, absBar] (const char* name)
+            if (decision.tier == FillTier::micro)
             {
-                return players::unit (seed, u32 (absBar), players::tag (name));
-            };
-
-            int length = 0;
-
-            // A2-04 (R20 DR5): the fill ladder, measured from the section start. The bands are
-            // cumulative: each one adds placements to the ones below it, and every draw stays
-            // keyed by the absolute bar so a bar's fill never moves another bar's notes.
-            if (transition)
-            {
-                // Into a new section. Under 0.15 it is only this one, at 1 beat, no pickups.
-                if (fillAmount >= 0.15 || draw ("fillIntoNewSection") < 0.3 + 0.7 * fillAmount)
-                    length = fillAmount < 0.4 ? 1
-                           : (fillAmount < 0.65 ? (draw ("fillSectionLen") < 0.5 ? 3 : 4) : 4);
-            }
-            else if (fillAmount >= 0.15 && inSection % 8 == 7
-                     && draw ("fill8") < 0.55 + 0.45 * fillAmount)
-            {
-                length = fillAmount < 0.4 ? (draw ("fill8Len") < 0.5 ? 1 : 2)
-                       : (fillAmount < 0.85 ? 2 : 4);
-            }
-            else if (fillAmount >= 0.30 && inSection % 4 == 3
-                     && (fillAmount >= 0.65 || draw ("fill4") < 0.2 + 0.8 * (fillAmount - 0.30)))
-            {
-                length = 2;
-            }
-            else if (fillAmount >= 0.65 && inSection % 4 == 1
-                     && draw ("fillPickup") < 0.3 + 0.5 * (fillAmount - 0.65))
-            {
-                // A short pickup: one beat is the top of the eighth to a beat range.
-                length = 1;
-            }
-            else if (fillAmount > 0.85 && inSection % 4 == 2 && draw ("fillMid") < 0.15)
-            {
-                length = 1;
-            }
-
-            if (length <= 0)
+                applyMicroSetup (bar);
                 continue;
+            }
 
-            // A drop into a quieter section gets a short fill and no crash.
-            if (drop)
-                length = 1;
+            if (decision.tier == FillTier::transition && decision.direction == TransitionDirection::drop)
+            {
+                applyDropGesture (bar, decision.beats);
+                continue;
+            }
 
-            length = juce::jlimit (1, 4, length);
-
-            // N3: a smallFill lasts at most 2 beats, a bigFill 2 to 4 beats.
-            length = role == PhraseRole::smallFill ? juce::jmin (length, 2) : juce::jlimit (2, 4, length);
-
-            const int fillIndex = pickFill (absBar, length);
+            const double barStartBeat = static_cast<double> (bar) * kBarBeats;
+            const double energyNow = context.energyAt (barStartBeat);
+            const double energyNext = context.energyAt (barStartBeat + kBarBeats);
+            const bool noCrash = decision.tier == FillTier::phrase && ! plan[static_cast<size_t> (bar)].isSectionEnd;
+            const int fillIndex = pickFill (context.regionStartBar + bar, decision.beats);
 
             if (fillIndex >= 0)
-                spliceFill (bar, length, fillIndex, drop, energyNow, energyNext);
+                spliceFill (bar, decision.beats, fillIndex, noCrash, energyNow, energyNext);
         }
+    }
+
+    /** N7B3: a micro fill writes no tom and no crash, and leaves the landing alone. It opens the closed hat on the
+        and of 4 (the hat that follows closes it, or a pedal does), or it adds a kick on the last 16th. */
+    void applyMicroSetup (int bar)
+    {
+        const double barStartBeat = static_cast<double> (bar) * kBarBeats;
+        const double hatGrid = barStartBeat + 3.5;
+        const double nextGrid = barStartBeat + 4.0;
+
+        Hit* closedHat = nullptr;
+
+        for (auto& hit : hits)
+            if (! hit.dead && hit.bar == bar && hit.piece == GroovePiece::hatClosed && std::abs (hit.grid - hatGrid) < 1.0e-6)
+            {
+                closedHat = &hit;
+                break;
+            }
+
+        if (closedHat != nullptr)
+        {
+            const int hatVelocity = closedHat->velocity;
+            closedHat->piece = GroovePiece::hatOpen;
+            closedHat->openness = 200;
+            closedHat->fill = true;
+
+            bool closed = false;
+            bool nextCrash = false;
+
+            for (const auto& hit : hits)
+            {
+                if (hit.dead)
+                    continue;
+
+                closed = closed || (isHatPiece (hit.piece) && std::abs (hit.grid - nextGrid) < 1.0e-6);
+                nextCrash = nextCrash || (isCrashPiece (hit.piece) && std::abs (hit.grid - nextGrid) < 1.0e-6);
+            }
+
+            if (! closed && ! nextCrash && bar + 1 < bars)
+                addFixed (GroovePiece::hatPedal, bar + 1, nextGrid, hatVelocity, 0, true);
+
+            return;
+        }
+
+        int loudest = 0;
+
+        for (const auto& hit : hits)
+            if (! hit.dead && hit.bar == bar && hit.piece == GroovePiece::kick)
+                loudest = juce::jmax (loudest, hit.velocity);
+
+        const int velocity = loudest > 0 ? juce::roundToInt (0.8 * loudest) : 90;
+        addFixed (GroovePiece::kick, bar, barStartBeat + 3.75, velocity, 0, true);
+    }
+
+    /** N7B3: the gesture into a quieter section. The last beats of the bar thin and fade, the toms go, the last half beat
+        keeps only its kick, and the next bar lands without a crash. */
+    void applyDropGesture (int bar, int beats)
+    {
+        const double barStartBeat = static_cast<double> (bar) * kBarBeats;
+        const double barEnd = barStartBeat + kBarBeats;
+        const double windowStart = barEnd - static_cast<double> (beats);
+        const double breathStart = barStartBeat + 3.5;
+
+        for (auto& hit : hits)
+        {
+            const bool inWindow = hit.grid >= windowStart - 1.0e-6 && hit.grid < barEnd - 1.0e-6;
+
+            if (inWindow && ! hit.dead && ! hit.fixed)
+            {
+                const double position = juce::jlimit (0.0, 1.0, (hit.grid - windowStart) / static_cast<double> (beats));
+                hit.velocity = juce::roundToInt (hit.velocity * (0.78 + (0.45 - 0.78) * position));
+            }
+
+            if (inWindow && isTomPiece (hit.piece))
+                hit.dead = true;
+
+            if (hit.grid >= breathStart - 1.0e-6 && hit.grid < barEnd - 1.0e-6 && hit.piece != GroovePiece::kick)
+                hit.dead = true;
+        }
+
+        if (bar + 1 < bars)
+            landingBar[static_cast<size_t> (bar + 1)] = true;
     }
 
     void applyPushes()
@@ -3393,6 +3430,7 @@ std::vector<DrumNote> DrumGrooveEngine::generate (const DrummerRequest& request,
     renderer.stats = &GrooveStats::shared();
     renderer.restOpenness = closedHatRestOpenness (library, pick.performance);
     renderer.followStrength = juce::jlimit (0.0, 1.0, request.followStrength);
+    renderer.style = request.style;
     renderer.familyIndex = pick.familyIndex >= 0 && pick.familyIndex < static_cast<int> (familyStyles.size())
                                ? familyStyles[static_cast<std::size_t> (pick.familyIndex)]
                                : -1;

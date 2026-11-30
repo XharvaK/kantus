@@ -490,6 +490,8 @@ target_sources(Kantus
         src/engine/GrooveLibrary.cpp
         src/engine/DrumGrooveEngine.h
         src/engine/DrumGrooveEngine.cpp
+        src/engine/DrumFillPlan.h
+        src/engine/DrumFillPlan.cpp
         src/tests/DrummerSelfTests.h
         src/tests/DrummerSelfTests.cpp
         src/tests/DrummerV2aSelfTests.h

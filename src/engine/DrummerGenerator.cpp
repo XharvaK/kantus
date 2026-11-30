@@ -1,5 +1,6 @@
 #include "engine/DrummerGenerator.h"
 
+#include "engine/DrumFillPlan.h"
 #include "engine/DrumGrooveEngine.h"
 #include "engine/DrumMap.h"
 #include "engine/GrooveStats.h"
@@ -956,6 +957,9 @@ struct FillSpan
     double stepOut = 0.5;       // output beats between fill hits
     bool heavy = false;
     bool phraseEnd = true;
+    FillTier tier = FillTier::phrase;                          // N7B4: from the shared fill plan
+    TransitionDirection direction = TransitionDirection::hold;
+    int beats = 0;              // N7B4: the planned length in quarter beats
 };
 
 enum class FillShape
@@ -2068,6 +2072,30 @@ double fillStepFor (const StyleProfile& style, double fills, double fillComplexi
     return fillComplexity >= 0.6 ? eighth * 0.25 : eighth * 0.5;
 }
 
+/** N7B4: the group starts of an output bar that a fill snaps to. Only an odd meter, or a grouping that is not plain
+    beats (6/8 as 3+3), snaps; a plain beat grouping keeps the beat rule. Group starts on the bar line are dropped. */
+std::vector<double> fillSnapGroupsFor (const BandContext& context, int bar, double barLength)
+{
+    const auto groups = context.groupStartsInBar (bar);
+    const double barStartBeat = static_cast<double> (bar) * barLength;
+    const double barEndBeat = barStartBeat + barLength;
+    std::vector<double> kept;
+
+    for (const double group : groups)
+        if (group >= barStartBeat - kEpsilon && group < barEndBeat - kEpsilon)
+            kept.push_back (group);
+
+    if (kept.size() < 2)
+        return {};
+
+    bool plain = kept.size() == static_cast<std::size_t> (std::lround (barLength));
+
+    for (std::size_t i = 0; plain && i < kept.size(); ++i)
+        plain = std::abs (kept[i] - (barStartBeat + static_cast<double> (i))) < kEpsilon;
+
+    return plain ? std::vector<double> {} : kept;
+}
+
 std::vector<FillSpan> fillSpansFor (const DrummerRequest& request, const StyleProfile& style,
                                     const BandContext& context,
                                     int grooveBars, double scale, double barLengthOverride = 0.0)
@@ -2082,88 +2110,149 @@ std::vector<FillSpan> fillSpansFor (const DrummerRequest& request, const StylePr
     const double barLength = barLengthOverride > 0.0 ? barLengthOverride
                                                      : static_cast<double> (request.beatsPerBar);
     const double step = fillStepFor (style, request.fills, request.fillComplexity);
-    const double endFillBeats = 1.0 + 1.5 * request.fills;
-    const double midFactor = request.fills > 0.66 ? 0.5 : 0.4;
-    // W0-2 (A6): heavy fills, which end in a crash on the landing, start above 0.66 (report 32).
-    const bool heavy = request.fills > 0.66;
-    const int phraseBars = 4;
-
-    // N3: fills sit on smallFill and bigFill bars only. A smallFill lasts at most 2 beats, a bigFill 2 to 4.
     const auto plan = context.phrasePlan();
 
-    auto addSpan = [&spans, &plan, barLength, step, heavy, scale] (int bar, double length, bool phraseEnd)
-    {
-        for (const auto& existing : spans)
-            if (existing.bar == bar)
-                return;
-
-        if (bar < 0 || static_cast<std::size_t> (bar) >= plan.size())
-            return;
-
-        const auto role = plan[static_cast<std::size_t> (bar)].role;
-
-        if (role != PhraseRole::smallFill && role != PhraseRole::bigFill)
-            return;
-
-        if (role == PhraseRole::smallFill)
-            length = std::min (length, 2.0);
-        else
-            length = juce::jlimit (2.0, 4.0, length);
-
-        const double snapped = std::max (step, std::floor (length / step + 1e-6) * step);
-        const double safeLength = std::min (snapped, barLength - step * 0.5);
-
-        if (safeLength <= 0.0 || bar < 0)
-            return;
-
-        FillSpan span;
-        span.bar = bar;
-        span.startOut = (static_cast<double> (bar + 1) * barLength - safeLength) * scale;
-        span.lengthOut = safeLength * scale;
-        span.stepOut = step * scale;
-        span.heavy = heavy;
-        span.phraseEnd = phraseEnd;
-        spans.push_back (span);
-    };
-
-    for (int phraseStart = 0; phraseStart < grooveBars; phraseStart += phraseBars)
-    {
-        const int lastBar = std::min (phraseStart + phraseBars - 1, grooveBars - 1);
-        addSpan (lastBar, endFillBeats, true);
-
-        // Mid-phrase pickup, shorter and lighter than the phrase-end fill.
-        if (request.fills > 0.33 && lastBar - phraseStart >= 3)
-            addSpan (phraseStart + 1, endFillBeats * midFactor, false);
-    }
-
+    // N7B4: one pass over the output bars. The shared plan decides which bars fill and how much; this only places
+    // the span. A grouped bar snaps its fill to a group start and runs to the bar line.
     for (int bar = 0; bar < grooveBars; ++bar)
     {
         const int outBar = static_cast<int> (std::floor (static_cast<double> (bar) * scale + 0.5));
-        if (context.isTransitionBar (outBar))
-            addSpan (bar, endFillBeats, true);
+        const auto decision = planFillForBar (context, plan, outBar, request.style, request.fills, request.seed);
+
+        if (decision.tier == FillTier::none)
+            continue;
+
+        const double barEnd = static_cast<double> (bar + 1) * barLength;
+        const auto groups = scale == 1.0 ? fillSnapGroupsFor (context, outBar, barLength) : std::vector<double> {};
+        double startBeat = barEnd - static_cast<double> (decision.beats);
+
+        if (! groups.empty())
+        {
+            const int k = static_cast<int> (groups.size());
+            int index = k - 1;
+
+            const bool transitionIntoSection = decision.tier == FillTier::transition
+                                               && decision.direction != TransitionDirection::drop;
+
+            if (transitionIntoSection)
+                index = juce::jmax (1, decision.beats >= 3 && k >= 4 ? k - 3 : k - 2);
+
+            startBeat = groups[static_cast<std::size_t> (index)];
+        }
+        else
+        {
+            const double snapped = std::max (step, std::floor (static_cast<double> (decision.beats) / step + 1e-6) * step);
+            startBeat = barEnd - std::min (snapped, barLength - step * 0.5);
+        }
+
+        const double lengthBeats = barEnd - startBeat;
+
+        if (lengthBeats <= 0.0 || startBeat < 0.0)
+            continue;
+
+        FillSpan span;
+        span.bar = bar;
+        span.startOut = startBeat * scale;
+        span.lengthOut = lengthBeats * scale;
+        span.stepOut = step * scale;
+        span.heavy = decision.tier == FillTier::transition && decision.direction == TransitionDirection::lift;
+        span.phraseEnd = true;
+        span.tier = decision.tier;
+        span.direction = decision.direction;
+        span.beats = decision.beats;
+        spans.push_back (span);
     }
 
-    std::sort (spans.begin(), spans.end(), [] (const FillSpan& a, const FillSpan& b) { return a.bar < b.bar; });
     return spans;
 }
 
-FillShape chooseFillShape (const DrummerRequest& request, const StyleProfile& style, std::uint32_t absBar)
+FillShape chooseFillShape (const DrummerRequest& request, const StyleProfile& style, std::uint32_t absBar,
+                           FillTier tier)
 {
-    // Fill complexity unlocks shapes: two at the bottom, a tom groove above 0.35, and
-    // the kick and snare shape for rock and punk.
-    std::vector<FillShape> shapes { FillShape::snareBuild, FillShape::descend };
+    // N7B4: a phrase picks from the snare build, and the kick and snare shape for rock and punk (not a sparse
+    // budget). A transition keeps the full set.
+    std::vector<FillShape> shapes { FillShape::snareBuild };
 
-    if (request.fillComplexity >= 0.35)
-        shapes.push_back (FillShape::tomGroove);
+    if (tier == FillTier::phrase)
+    {
+        if ((style.id == "rock" || style.id == "punk") && fillBudgetFor (request.style) != FillBudget::sparse)
+            shapes.push_back (FillShape::kickSnare);
+    }
+    else
+    {
+        shapes.push_back (FillShape::descend);
 
-    if (request.fillComplexity >= 0.35 && (style.id == "rock" || style.id == "punk"))
-        shapes.push_back (FillShape::kickSnare);
+        // Fill complexity unlocks shapes: a tom groove above 0.35, and the kick and snare shape for rock and punk.
+        if (request.fillComplexity >= 0.35)
+            shapes.push_back (FillShape::tomGroove);
+
+        if (request.fillComplexity >= 0.35 && (style.id == "rock" || style.id == "punk"))
+            shapes.push_back (FillShape::kickSnare);
+    }
 
     const double draw = players::unit (players::stream (request.seed, players::tag ("drum.fillShape")), absBar);
     const auto index = std::min (shapes.size() - 1,
                                  static_cast<std::size_t> (draw * static_cast<double> (shapes.size())));
 
     return shapes[index];
+}
+
+/** N7B4: a micro fill adds one snare on the last pulse before the bar line, two when the budget is active or standard
+    and the fill amount reaches a half. The style's snare velocity less 20, and less 30 for the earlier one. A ballad
+    plays a side stick. The groove stays. */
+void appendMicroNotes (std::vector<RawHit>& hits, const DrummerRequest& request, const StyleProfile& style,
+                       const FillSpan& span, double scale, double pulseBeats)
+{
+    const auto budget = fillBudgetFor (request.style);
+    const bool two = (budget == FillBudget::active || budget == FillBudget::standard) && request.fills >= 0.5;
+    const double pulseOut = pulseBeats * scale;
+    const double barEnd = span.startOut + span.lengthOut;
+    const bool ballad = style.id == "ballad";
+
+    for (int k = 0; k < (two ? 2 : 1); ++k)
+    {
+        RawHit hit;
+        hit.piece = ballad ? DrumPiece::sideStick : DrumPiece::snare;
+        hit.pitch = ballad ? 37 : kSnarePitch;
+        hit.beat = barEnd - static_cast<double> (k + 1) * pulseOut;
+        hit.length = pulseOut * 0.85;
+        hit.velocity = style.snareVelocity - 20 - 10 * k;
+        hit.swingable = true;
+        hit.fill = true;
+        hit.hand = k % 2;
+        hit.articulation = "fill.micro";
+        hits.push_back (hit);
+    }
+}
+
+/** N7B4: the drop gesture on the groove of its span. The hits ramp down from 0.78 to 0.45 across the span, the toms go,
+    and the last pulse keeps only its kicks. A drop adds no notes and no crash. */
+void applyDropToHits (std::vector<RawHit>& hits, const FillSpan& span, double scale, double pulseBeats)
+{
+    const double from = span.startOut;
+    const double to = span.startOut + span.lengthOut;
+    const double lastPulse = to - pulseBeats * scale;
+
+    // The ramp runs over the drop window, the last planned beats of the bar, as the corpus drop does. A grouped
+    // span may start after the window (at its last group), so its first hits keep their velocity.
+    const double width = std::max (kEpsilon, static_cast<double> (span.beats) * scale);
+    const double windowStart = to - width;
+
+    hits.erase (std::remove_if (hits.begin(), hits.end(), [&] (RawHit& hit)
+    {
+        if (hit.fill || hit.beat < from - kEpsilon || hit.beat >= to - kEpsilon)
+            return false;
+
+        const bool tom = hit.piece == DrumPiece::tomHigh || hit.piece == DrumPiece::tomMid
+                         || hit.piece == DrumPiece::tomLow;
+
+        if (tom || (hit.beat >= lastPulse - kEpsilon && hit.piece != DrumPiece::kick))
+            return true;
+
+        const double position = juce::jlimit (0.0, 1.0, (hit.beat - windowStart) / width);
+        hit.velocity = juce::jlimit (1, 127, juce::roundToInt (hit.velocity * (0.78 + (0.45 - 0.78) * position)));
+        return false;
+    }), hits.end());
 }
 
 void eraseHitsInsideFills (std::vector<RawHit>& hits, const std::vector<FillSpan>& spans)
@@ -3584,6 +3673,9 @@ std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawReque
 
     for (const auto& span : spans)
     {
+        if (span.tier == FillTier::micro || (span.tier == FillTier::transition && span.direction == TransitionDirection::drop))
+            continue;
+
         for (const auto& hit : hits)
         {
             if (hit.piece == DrumPiece::hatOpen
@@ -3604,20 +3696,49 @@ std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawReque
         }
     }
 
-    eraseHitsInsideFills (hits, spans);
+    // N7B4: a phrase or a transition replaces the groove it covers. A micro keeps the groove, and a drop thins it.
+    auto replacing = spans;
+    replacing.clear();
+
+    for (const auto& span : spans)
+        if (span.tier == FillTier::phrase || (span.tier == FillTier::transition && span.direction != TransitionDirection::drop))
+            replacing.push_back (span);
+
+    eraseHitsInsideFills (hits, replacing);
     hits.insert (hits.end(), pedals.begin(), pedals.end());
+
+    const auto fillPlan = context.phrasePlan();
 
     for (const auto& span : spans)
     {
+        if (span.tier == FillTier::micro)
+        {
+            appendMicroNotes (hits, request, style, span, scale, context.pulseBeats());
+            continue;
+        }
+
+        if (span.tier == FillTier::transition && span.direction == TransitionDirection::drop)
+        {
+            applyDropToHits (hits, span, scale, context.pulseBeats());
+            continue;
+        }
+
         const auto shape = chooseFillShape (request, style,
-                                            static_cast<std::uint32_t> (context.regionStartBar + span.bar));
+                                            static_cast<std::uint32_t> (context.regionStartBar + span.bar), span.tier);
         appendFillNotes (hits, request, style, span, shape, scale);
+
+        // N7B4: a landing crash respects the crash rule of the bar it lands on (no crash after a drop).
+        const int landingBar = static_cast<int> (std::floor (static_cast<double> (span.bar + 1) * scale + 0.5));
+        const bool landingCrashAllowed = context.crashAllowedInBar (fillPlan, landingBar);
 
         // A heavy fill ends with a crash on the next downbeat. A fill at the region end
         // sets nothing, because that crash would sit past the region. The odd meter group
         // layer already writes a downbeat crash, so the two are never doubled.
         if (span.heavy)
         {
+            if (! landingCrashAllowed)
+                continue;
+
             const double crashBeat = span.startOut + span.lengthOut;
             const bool alreadyCrashes = std::any_of (hits.begin(), hits.end(),
                                                      [crashBeat, &request] (const RawHit& hit)
@@ -3640,7 +3761,7 @@ std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawReque
                 hits.push_back (crash);
             }
         }
-        else
+        else if (span.tier == FillTier::phrase && landingCrashAllowed)
         {
             // W0-2 (spec 38 10.2, GMD report 32): a fill that is not heavy lands on a crash
             // about 0.05 + 0.15 * fills of the time (about 10 percent at fills 0.35, 12 at 0.5).
@@ -3679,15 +3800,19 @@ std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawReque
     // A region that follows a fill opens with a crash and a kick on the downbeat.
     if (context.previousRegionEndedWithFill)
     {
-        RawHit crash;
-        crash.piece = DrumPiece::crash;
-        crash.pitch = request.crashNote;
-        crash.beat = 0.0;
-        crash.length = 1.0 * scale;
-        crash.velocity = 118 + juce::roundToInt (6.0 * request.intensity);
-        crash.swingable = false;
-        crash.articulation = "crash";
-        hits.push_back (crash);
+        // N7B4: the crash on the downbeat follows the crash rule of this region's first bar.
+        if (context.crashAllowedInBar (fillPlan, 0))
+        {
+            RawHit crash;
+            crash.piece = DrumPiece::crash;
+            crash.pitch = request.crashNote;
+            crash.beat = 0.0;
+            crash.length = 1.0 * scale;
+            crash.velocity = 118 + juce::roundToInt (6.0 * request.intensity);
+            crash.swingable = false;
+            crash.articulation = "crash";
+            hits.push_back (crash);
+        }
 
         const bool hasDownbeatKick = std::any_of (hits.begin(), hits.end(), [] (const RawHit& hit)
         {

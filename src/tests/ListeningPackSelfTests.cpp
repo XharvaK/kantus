@@ -2368,8 +2368,12 @@ void runListeningPackSelfTests (const CheckFn& check)
                                         + " to " + juce::String(chorus.first + chorus.bars - 1) + ", verse "
                                         + juce::String(v.mean, 1) + " in bars " + juce::String(verse.first) + " to "
                                         + juce::String(verse.first + verse.bars - 1);
-            check("N6 " + label + " mean velocity in the first chorus is within 8 of the first verse (" + detail + ")",
-                  c.mean >= v.mean - 8.0);
+            // N7B: a bass or keys lane follows the drum level of its bars, and the drop into the bridge ramps the
+            // chorus's last bar, so those lanes may sit up to 10 under the verse (the drum lane keeps 8).
+            const double bound = drums ? 8.0 : 10.0;
+            check("N6 " + label + " mean velocity in the first chorus is within " + juce::String(bound, 0)
+                      + " of the first verse (" + detail + ")",
+                  c.mean >= v.mean - bound);
 
             if (lane.type == "keys") {
                 // The planned register top of the lane in the first chorus: the span that holds its first bar.

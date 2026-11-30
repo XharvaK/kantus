@@ -788,6 +788,32 @@ BandContext BandContextBuilder::build (const te::Edit& edit, double regionStartB
         for (const auto& marker : markers)
             markerStarts.push_back (playerbeats::engineToQuarter (edit.tempoSequence, marker.startBeat));
 
+        // The energy a marker's section plays at: its role default, a repeat lift for a later occurrence (N6), and the
+        // brain override. Shared by the sections in the region and by the neighbours N7B reads at its edges.
+        const auto sectionEnergyOf = [&markers, &brain] (std::size_t i)
+        {
+            const auto& marker = markers[i];
+            const auto role = BandContext::roleForName (marker.name);
+            double energy = BandContext::defaultEnergy (role);
+
+            // N6: a role's second and later occurrence in the song sits a little above its first (a second chorus
+            // is louder than the first). Counted over every marker of the edit before this one.
+            int earlier = 0;
+            for (std::size_t j = 0; j < i; ++j)
+                earlier += BandContext::roleForName (markers[j].name) == role ? 1 : 0;
+
+            if (earlier > 0 && role != SectionRole::generic)
+                energy = juce::jmin (1.0, energy + BandContext::repeatedRoleEnergyLift);
+
+            if (brain.isValid())
+                for (const auto& override : brain)
+                    if (override.hasType (kSectionEnergy)
+                        && static_cast<int> (override.getProperty ("markerId", -1)) == marker.markerId)
+                        energy = juce::jlimit (0.0, 1.0, static_cast<double> (override.getProperty ("energy", energy)));
+
+            return energy;
+        };
+
         for (std::size_t i = 0; i < markers.size(); ++i)
         {
             const auto& m = markers[i];
@@ -799,7 +825,18 @@ BandContext BandContextBuilder::build (const te::Edit& edit, double regionStartB
             if (mEnd <= start || mStart >= end)
             {
                 if (std::abs (mStart - end) < 0.5)
+                {
                     context.regionEndsAtSectionChange = true;
+
+                    // N7B: the section that starts at the region end.
+                    if (context.nextSectionEnergy < 0.0)
+                        context.nextSectionEnergy = sectionEnergyOf (i);
+                }
+
+                // N7B: the section that ends at the region start.
+                if (mEnd <= start && std::abs (mEnd - start) < 0.5 && context.previousSectionEnergy < 0.0)
+                    context.previousSectionEnergy = sectionEnergyOf (i);
+
                 continue;
             }
 
@@ -808,18 +845,7 @@ BandContext BandContextBuilder::build (const te::Edit& edit, double regionStartB
             section.role = BandContext::roleForName (m.name);
             section.startBeat = mStart - start;
             section.endBeat = juce::jmin (mEnd, end + 1024.0) - start;
-            section.energy = BandContext::defaultEnergy (section.role);
-
-            // N6: a role's second and later occurrence in the song sits a little above its first (a second chorus
-            // is louder than the first). Counted over every marker of the edit before this one.
-            {
-                int earlier = 0;
-                for (std::size_t j = 0; j < i; ++j)
-                    earlier += BandContext::roleForName (markers[j].name) == section.role ? 1 : 0;
-
-                if (earlier > 0 && section.role != SectionRole::generic)
-                    section.energy = juce::jmin (1.0, section.energy + BandContext::repeatedRoleEnergyLift);
-            }
+            section.energy = sectionEnergyOf (i);
 
             // N3: the section's first bar and bar count from the tempo map, so mixed meters count bars.
             {
@@ -833,12 +859,6 @@ BandContext BandContextBuilder::build (const te::Edit& edit, double regionStartB
                 section.firstBar = first;
                 section.bars = juce::jmax (1, last - first);
             }
-
-            if (brain.isValid())
-                for (const auto& override : brain)
-                    if (override.hasType (kSectionEnergy)
-                        && static_cast<int> (override.getProperty ("markerId", -1)) == m.markerId)
-                        section.energy = juce::jlimit (0.0, 1.0, static_cast<double> (override.getProperty ("energy", section.energy)));
 
             context.sections.push_back (section);
 

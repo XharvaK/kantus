@@ -5,6 +5,7 @@
 #include "engine/GrooveLibrary.h"
 #include "engine/PatchLibrary.h"
 #include "engine/PlayerController.h"
+#include "engine/MarkerController.h"
 #include "engine/ProjectController.h"
 #include "engine/SessionPlayerPatch.h"
 #include "engine/UndoScope.h"
@@ -771,6 +772,11 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
     // A-09 (R20 E7, fixes B11): the drummer preview classifies through the clip's kit map,
     // not General MIDI pitch numbers, so an 808 region's toms and rim read as their roles,
     // and every bar of the region is reachable.
+    // N7B: the fill plan writes fills only inside a section marker, so the fixture adds a Verse and a Chorus
+    // (two bars each) and removes them after the check.
+    const auto fixtureVerse = MarkerController::add(edit, "Verse", 0.0, 4.0);
+    const auto fixtureChorus = MarkerController::add(edit, "Chorus", 4.0, 4.0);
+
     {
         auto* track = projects.addMidiTrack("Editor 808 Preview");
         te::MidiClip* clip = nullptr;
@@ -779,7 +785,8 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
             auto params = juce::var(new juce::DynamicObject());
             params.getDynamicObject()->setProperty(juce::Identifier("style"), juce::String("electronic"));
             params.getDynamicObject()->setProperty(juce::Identifier("drumMap"), juce::String("808"));
-            params.getDynamicObject()->setProperty(juce::Identifier("seed"), 41);
+            // N7B: seed 41 draws no tom or rim fill with the markers, seed 2 draws one (the seed scan of seeds 1 to 40).
+            params.getDynamicObject()->setProperty(juce::Identifier("seed"), 2);
             params.getDynamicObject()->setProperty(juce::Identifier("fills"), 1.0);
             params.getDynamicObject()->setProperty(juce::Identifier("engine"), juce::String("rules"));
             params.getDynamicObject()->setProperty(juce::Identifier("followTrackId"), juce::String());
@@ -863,6 +870,12 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
 
         check("PlayerEditor_808PreviewClassifiedByKit (" + detail + ")", ok);
     }
+
+    if (fixtureVerse.ok)
+        MarkerController::remove(edit, fixtureVerse.markerId);
+
+    if (fixtureChorus.ok)
+        MarkerController::remove(edit, fixtureChorus.markerId);
 
     // 2H-A11: tempoMode keeps an Auto choice in the editor, and rightVoices keeps Auto (0).
     {

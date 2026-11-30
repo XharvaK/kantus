@@ -708,8 +708,16 @@ void checkFillLadder (const CheckFn& check, const GrooveLibrary& library)
 
     const bool rises = hasCrashAt (rising2, 16.0 * kBar) && risingFills >= 1;
 
-    // The drop into Verse 2 lands without a crash.
-    const bool dropQuiet = ! hasCrashAt (rising2, 32.0 * kBar) && fillBarSet (0.6).count (31) > 0;
+    // N7B: the drop into Verse 2 thins the groove rather than splicing a fill: no toms in its bar, and the
+    // Verse 2 downbeat lands without a crash.
+    bool tomsInDropBar = false;
+
+    for (const auto& note : rising2)
+        if (barOf (note) == 31 && (note.pitch == 41 || note.pitch == 43 || note.pitch == 45 || note.pitch == 47
+                                   || note.pitch == 48 || note.pitch == 50))
+            tomsInDropBar = true;
+
+    const bool dropQuiet = ! hasCrashAt (rising2, 32.0 * kBar) && ! tomsInDropBar;
 
     check ("DrumGroove_FillLadderCrescendoAndLanding (" + juce::String (static_cast<int> (counts[0])) + ","
                + juce::String (static_cast<int> (counts[1])) + "," + juce::String (static_cast<int> (counts[2])) + ","
@@ -787,7 +795,18 @@ void checkFills (const CheckFn& check, const GrooveLibrary& library)
     if (missing (library, "DrumGroove_FillsComeFromTheHumanLibrary", check))
         return;
 
-    const auto context = makeContext (8, 100.0);
+    // N7B: a fill needs a section marker to cover its bar, so the region is one generic section.
+    auto context = makeContext (8, 100.0);
+    SectionSpan body;
+    body.name = "Body";
+    body.role = SectionRole::generic;
+    body.startBeat = 0.0;
+    body.endBeat = 32.0;
+    body.energy = 0.5;
+    body.firstBar = 0;
+    body.bars = 8;
+    context.sections = { body };
+
     auto request = makeRequest ("rock", 8);
     request.fills = 0.9;
     auto plainRequest = request;
@@ -796,7 +815,8 @@ void checkFills (const CheckFn& check, const GrooveLibrary& library)
     const auto filled = renderWith (request, context);
     const auto plain = renderWith (plainRequest, context);
 
-    const bool fillBars = hasArticulationInBar (filled, 3, "fill") && hasArticulationInBar (filled, 7, "fill");
+    // N7B: bar 3 is a small fill only when its draw clears the budget, so the big bar 7 carries the check.
+    const bool fillBars = hasArticulationInBar (filled, 7, "fill");
 
     bool untouchedSame = true;
     int firstDifferent = -1;
@@ -1211,7 +1231,7 @@ void checkAudit32FillChoiceVaries (const CheckFn& check, const GrooveLibrary& li
         return;
 
     // One bar per section makes every bar a transition, so the region holds a fill bar for
-    // nearly every bar; twelve sections yield at least eight of them.
+    // nearly every bar; twelve sections yield at least six spliced fills (see the drop note below).
     auto context = makeContext (12, 100.0);
 
     for (int bar = 0; bar < 12; ++bar)
@@ -1245,7 +1265,9 @@ void checkAudit32FillChoiceVaries (const CheckFn& check, const GrooveLibrary& li
     const bool deterministic = first.fillIndices == repeat.fillIndices && sameNotes (firstNotes, repeatNotes);
     const bool differs = first.fillIndices != other.fillIndices;
 
-    const bool ok = first.served && first.fillIndices.size() >= 8 && distinct.size() >= 3
+    // N7B: a drop writes a gesture, not a spliced fill, so the six chorus-to-intro drops leave their bars
+    // without a fill. The six intro lifts and the final bar carry the fills: at least six.
+    const bool ok = first.served && first.fillIndices.size() >= 6 && distinct.size() >= 3
                     && deterministic && differs;
     const auto detail = " (fills " + juce::String (first.fillIndices.size())
                         + ", distinct " + juce::String (static_cast<int> (distinct.size()))

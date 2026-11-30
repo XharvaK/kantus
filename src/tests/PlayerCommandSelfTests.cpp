@@ -881,7 +881,9 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
 
         struct TurkishCase { const char* type; const char* style; int bar; int notes; int pitchSum; };
         const std::vector<TurkishCase> cases {
-            { "drummer", "turkishpop", 991, 29, 1186 },
+            // N7B: the drum plan changes this region. It had 29 notes and pitch sum 1186 before N7B, and now has
+            // one note fewer with the pitch sum 59 lower.
+            { "drummer", "turkishpop", 991, 28, 1127 },
             { "bass", "turkishPop", 993, 8, 268 },
             { "keys", "turkishPop", 995, 32, 1864 },
         };
