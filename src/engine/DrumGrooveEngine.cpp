@@ -3296,6 +3296,7 @@ juce::var DrumGrooveChoice::toVar() const
 
     object->setProperty ("phraseIndices", juce::var (phrases));
     object->setProperty ("fillIndices", juce::var (fillList));
+    object->setProperty ("inContextFillsUsed", inContextFillsUsed);
     return juce::var (object);
 }
 

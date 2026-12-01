@@ -696,6 +696,195 @@ void checkUnmarkedRegionFills (const CheckFn& check, const GrooveLibrary& librar
     }
 }
 
+/** N8: corpus takes that contain their own in-context fill bars harvest and play them instead of
+    always splicing a foreign separate fill take. */
+void checkInContextFillsHarvested (const CheckFn& check, const GrooveLibrary& library)
+{
+    const char* name = "N8_InContextFillsHarvestedFromTake";
+
+    if (isMissingLibrary (library, name, check))
+        return;
+
+    int stylesWithInContext = 0;
+
+    for (const char* style : { "pop", "funk", "rock", "jazz" })
+    {
+        auto context = n7Context (4, 1.0, 24);
+        context.sections = {
+            SectionSpan { "Verse", SectionRole::verse, 0.0, 32.0, 0.45, 0, 8 },
+            SectionSpan { "Chorus", SectionRole::chorus, 32.0, 64.0, 0.85, 8, 8 },
+            SectionSpan { "Verse 2", SectionRole::verse, 64.0, 96.0, 0.45, 16, 8 }
+        };
+
+        auto request = n7Request (style, 24, 4);
+        request.fills = 0.7;
+
+        DrumGrooveChoice choice;
+        const auto notes = DrumGrooveEngine::generate (request, context, library, DrumGrooveOptions {}, &choice);
+
+        bool hasFillNotes = false;
+
+        for (const auto& note : notes)
+            if (isFillNote (note))
+                hasFillNotes = true;
+
+        if (choice.inContextFillsUsed > 0 && hasFillNotes)
+            ++stylesWithInContext;
+    }
+
+    check (juce::String (name) + " at least 3 of 4 corpus styles use in-context take fills ("
+               + juce::String (stylesWithInContext) + " of 4)",
+           stylesWithInContext >= 3);
+}
+
+/** N8: SongFillMotif gives a performance one seeded short/long/climax fill palette and drops the recency penalty,
+    so a multi-chorus song reuses its motif instead of picking a random fill on every fill bar. */
+void checkSongFillMotifReusesPalette (const CheckFn& check, const GrooveLibrary& library)
+{
+    const char* name = "N8_SongFillMotifReusesPalette";
+
+    if (isMissingLibrary (library, name, check))
+        return;
+
+    auto context = n7Context (4, 1.0, 48);
+    context.sections = {
+        SectionSpan { "Verse 1", SectionRole::verse, 0.0, 32.0, 0.45, 0, 8 },
+        SectionSpan { "Chorus 1", SectionRole::chorus, 32.0, 64.0, 0.85, 8, 8 },
+        SectionSpan { "Verse 2", SectionRole::verse, 64.0, 96.0, 0.45, 16, 8 },
+        SectionSpan { "Chorus 2", SectionRole::chorus, 96.0, 128.0, 0.85, 24, 8 },
+        SectionSpan { "Bridge", SectionRole::bridge, 128.0, 160.0, 0.55, 32, 8 },
+        SectionSpan { "Final Chorus", SectionRole::chorus, 160.0, 192.0, 0.90, 40, 8 }
+    };
+
+    auto request = n7Request ("rock", 48, 4);
+    request.fills = 0.8;
+
+    DrumGrooveChoice first;
+    const auto notesA = DrumGrooveEngine::generate (request, context, library, DrumGrooveOptions {}, &first);
+    DrumGrooveChoice repeat;
+    const auto notesB = DrumGrooveEngine::generate (request, context, library, DrumGrooveOptions {}, &repeat);
+
+    const std::set<int> distinct (first.fillIndices.begin(), first.fillIndices.end());
+    const bool deterministic = first.fillIndices == repeat.fillIndices && notesA.size() == notesB.size();
+
+    check (juce::String (name) + " rock 48-bar song reuses a palette of at most 3 fills across "
+               + juce::String (static_cast<int> (first.fillIndices.size())) + " fill bars (distinct "
+               + juce::String (static_cast<int> (distinct.size())) + ")",
+           first.served && first.fillIndices.size() >= 4 && distinct.size() <= 3 && deterministic);
+}
+
+/** N8: removing mutable recency state makes each bar's fill choice invariant to whether an earlier
+    non-lift bar spliced a fill or played a drop gesture. */
+void checkNoRecencyMutation (const CheckFn& check, const GrooveLibrary& library)
+{
+    const char* name = "N8_NoRecencyMutationAcrossBars";
+
+    if (isMissingLibrary (library, name, check))
+        return;
+
+    auto makeSong = [] (SectionRole firstRole, double firstEnergy)
+    {
+        auto context = n7Context (4, 1.0, 24);
+        context.sections = {
+            SectionSpan { firstRole == SectionRole::bridge ? "Bridge" : "Verse A", firstRole, 0.0, 32.0, firstEnergy, 0, 8 },
+            SectionSpan { "Verse B", SectionRole::verse, 32.0, 64.0, 0.45, 8, 8 },
+            SectionSpan { "Chorus", SectionRole::chorus, 64.0, 96.0, 0.85, 16, 8 }
+        };
+        return context;
+    };
+
+    // In holdCtx, bar 7 is a Hold section end (splices a phrase fill).
+    // In dropCtx, bar 7 is a Drop section end (writes a drop gesture, no splice).
+    // Neither has a Lift before bar 15, so bar 15 (Verse B to Chorus Lift 0) must produce the exact same fill
+    // across every seed (no mutable recency state carried from bar 7).
+    const auto holdCtx = makeSong (SectionRole::verse, 0.45);
+    const auto dropCtx = makeSong (SectionRole::bridge, 0.65);
+
+    auto fillSignature = [] (const std::vector<DrumNote>& notes, int bar)
+    {
+        juce::String sig;
+
+        for (const auto& note : notes)
+            if (isFillNote (note) && barOfNote (note, 4.0) == bar)
+                sig += juce::String (note.pitch) + "@" + juce::String (note.startBeats, 3) + ",";
+
+        return sig;
+    };
+
+    int matchingSeeds = 0;
+    const std::uint32_t seeds[] = { 101, 202, 303, 404, 505, 606, 707, 4242 };
+
+    for (const auto testSeed : seeds)
+    {
+        auto request = n7Request ("rock", 24, 4);
+        request.fills = 0.7;
+        request.seed = testSeed;
+
+        const auto holdNotes = DrumGrooveEngine::generate (request, holdCtx, library, DrumGrooveOptions {}, nullptr);
+        const auto dropNotes = DrumGrooveEngine::generate (request, dropCtx, library, DrumGrooveOptions {}, nullptr);
+        const auto holdSig = fillSignature (holdNotes, 15);
+        const auto dropSig = fillSignature (dropNotes, 15);
+
+        if (holdSig.isNotEmpty() && holdSig == dropSig)
+            ++matchingSeeds;
+    }
+
+    check (juce::String (name) + " bar 15 lift fill is identical whether bar 7 held or dropped ("
+               + juce::String (matchingSeeds) + " of 8 seeds)",
+           matchingSeeds == 8);
+}
+
+/** N8: lift fills keep non-landing headroom <= 122 across a 3-chorus song and escalate from lift 0 to lift 2. */
+void checkLiftEscalationHeadroom (const CheckFn& check, const GrooveLibrary& library)
+{
+    const char* name = "N8_LiftEscalationHeadroom";
+
+    if (isMissingLibrary (library, name, check))
+        return;
+
+    auto context = n7Context (4, 1.0, 48);
+    context.sections = {
+        SectionSpan { "Verse 1", SectionRole::verse, 0.0, 32.0, 0.45, 0, 8 },
+        SectionSpan { "Chorus 1", SectionRole::chorus, 32.0, 64.0, 0.85, 8, 8 },
+        SectionSpan { "Verse 2", SectionRole::verse, 64.0, 96.0, 0.45, 16, 8 },
+        SectionSpan { "Chorus 2", SectionRole::chorus, 96.0, 128.0, 0.85, 24, 8 },
+        SectionSpan { "Bridge", SectionRole::bridge, 128.0, 160.0, 0.55, 32, 8 },
+        SectionSpan { "Final Chorus", SectionRole::chorus, 160.0, 192.0, 0.90, 40, 8 }
+    };
+
+    auto request = n7Request ("pop", 48, 4);
+    request.fills = 0.7;
+    request.intensity = 0.6;
+
+    const auto notes = DrumGrooveEngine::generate (request, context, library, DrumGrooveOptions {}, nullptr);
+
+    auto barPeakFillVel = [&notes] (int bar)
+    {
+        int peak = 0;
+
+        for (const auto& note : notes)
+            if (isFillNote (note) && barOfNote (note, 4.0) == bar)
+                peak = juce::jmax (peak, note.velocity);
+
+        return peak;
+    };
+
+    int above122 = 0;
+
+    for (const auto& note : notes)
+        if (isFillNote (note) && note.velocity > 122)
+            ++above122;
+
+    const int lift0Peak = barPeakFillVel (7);
+    const int lift1Peak = barPeakFillVel (23);
+    const int lift2Peak = barPeakFillVel (39);
+
+    check (juce::String (name) + " pop 3-chorus lifts keep ceiling <= 122 and escalate (lift0 "
+               + juce::String (lift0Peak) + ", lift1 " + juce::String (lift1Peak)
+               + ", lift2 " + juce::String (lift2Peak) + ", >122 " + juce::String (above122) + ")",
+           above122 == 0 && lift0Peak > 0 && lift0Peak <= 114 && lift1Peak >= lift0Peak && lift2Peak >= lift0Peak + 4);
+}
+
 } // namespace
 
 
@@ -716,6 +905,11 @@ void runN7FillSelfTests (const CheckFn& check)
     checkFillBudget (check, library);
     checkNoCrashAfterDrop (check, library);
     checkUnmarkedRegionFills (check, library);
+
+    checkInContextFillsHarvested (check, library);
+    checkSongFillMotifReusesPalette (check, library);
+    checkNoRecencyMutation (check, library);
+    checkLiftEscalationHeadroom (check, library);
 }
 
 } // namespace kantus::tests
