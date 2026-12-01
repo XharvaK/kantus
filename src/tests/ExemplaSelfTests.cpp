@@ -804,11 +804,11 @@ void runExemplaSelfTests(AudioSession& session, const CheckFn& check)
                 const double b = static_cast<double>(rep) * 16.0;
                 ctx.chords.push_back(makeChord(b + 0.0, b + 4.0, "Cmaj7", 0, { 0, 4, 7, 11 }));
                 ctx.chords.push_back(makeChord(b + 4.0, b + 8.0, "Am7", 9, { 0, 3, 7, 10 }));
+                ctx.chords.push_back(makeChord(b + 8.0, b + 12.0, "Dm7", 2, { 0, 3, 7, 10 }));
                 if (mutateBar12 && rep == 2)
-                    ctx.chords.push_back(makeChord(b + 8.0, b + 12.0, "Fm7", 5, { 0, 3, 7, 10 }));
+                    ctx.chords.push_back(makeChord(b + 12.0, b + 16.0, "Fm7", 5, { 0, 3, 7, 10 }));
                 else
-                    ctx.chords.push_back(makeChord(b + 8.0, b + 12.0, "Dm7", 2, { 0, 3, 7, 10 }));
-                ctx.chords.push_back(makeChord(b + 12.0, b + 16.0, "G7", 7, { 0, 4, 7, 10 }));
+                    ctx.chords.push_back(makeChord(b + 12.0, b + 16.0, "G7", 7, { 0, 4, 7, 10 }));
             }
             return ctx;
         };

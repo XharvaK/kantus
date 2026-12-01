@@ -44,34 +44,12 @@ double stepBeatsForGrid(const juce::String& grid)
     return 0.25;
 }
 
-bool parsePatternTrackLine(const juce::String& line, ExemplaPatternTrack& outTrack)
+bool parseSegmentIntoTrack(const juce::String& key,
+                           const juce::String& tag,
+                           const juce::String& barText,
+                           ExemplaPatternTrack& outTrack,
+                           int landing = 0)
 {
-    const int colon = line.indexOfChar(':');
-    if (colon <= 0)
-        return false;
-
-    auto key = line.substring(0, colon).trim();
-    const auto value = line.substring(colon + 1).trim();
-
-    if (! value.startsWithChar('|') || key == "progression" || key == "roles")
-        return false;
-
-    juce::String tag;
-    const int openBracket = key.indexOfChar('[');
-    if (openBracket > 0) {
-        const int closeBracket = key.indexOfChar(openBracket + 1, ']');
-        if (closeBracket > openBracket + 1)
-            tag = key.substring(openBracket + 1, closeBracket).trim();
-        key = key.substring(0, openBracket).trim();
-    }
-
-    // Split on '|' and extract bar 1 (and optional trailing landing cell on fill1Bar).
-    juce::StringArray segments;
-    segments.addTokens(value, "|", "");
-    if (segments.size() < 2)
-        return false;
-
-    const auto barText = segments[1];
     bool numericOnly = true;
     for (int i = 0; i < barText.length(); ++i) {
         const auto ch = barText[i];
@@ -101,19 +79,6 @@ bool parsePatternTrackLine(const juce::String& line, ExemplaPatternTrack& outTra
         if (steps.empty())
             return false;
 
-        int landing = 0;
-        if (segments.size() >= 3) {
-            const auto tail = segments[2].trim();
-            if (tail.length() >= 1 && tail.length() <= 3 && ! tail.containsChar('\'')) {
-                for (int i = 0; i < tail.length(); ++i) {
-                    if (tail[i] >= '1' && tail[i] <= '9') {
-                        landing = static_cast<int>(tail[i] - '0');
-                        break;
-                    }
-                }
-            }
-        }
-
         outTrack.piece = key;
         outTrack.tag = tag;
         outTrack.steps = std::move(steps);
@@ -136,6 +101,71 @@ bool parsePatternTrackLine(const juce::String& line, ExemplaPatternTrack& outTra
     return ! outTrack.tokens.empty();
 }
 
+struct ParsedPatternBlock
+{
+    ExemplaPattern primary;
+    std::vector<ExemplaPattern> phraseBars;
+    juce::StringArray roles;
+};
+
+void splitTrackSegments(const juce::String& rawLine,
+                        juce::String& outKey,
+                        juce::String& outTag,
+                        juce::StringArray& outSegments)
+{
+    outKey.clear();
+    outTag.clear();
+    outSegments.clear();
+
+    const int colon = rawLine.indexOfChar(':');
+    if (colon <= 0)
+        return;
+
+    auto key = rawLine.substring(0, colon).trim();
+    auto value = rawLine.substring(colon + 1).trim();
+    if (key == "progression" || key == "roles" || ! value.containsChar('|'))
+        return;
+    if (! value.startsWithChar('|'))
+        value = "|" + value;
+
+    const int openBracket = key.indexOfChar('[');
+    if (openBracket > 0) {
+        const int closeBracket = key.indexOfChar(openBracket + 1, ']');
+        if (closeBracket > openBracket + 1)
+            outTag = key.substring(openBracket + 1, closeBracket).trim();
+        key = key.substring(0, openBracket).trim();
+    }
+
+    outKey = key;
+    outSegments.addTokens(value, "|", "");
+    while (! outSegments.isEmpty() && outSegments[outSegments.size() - 1].trim().isEmpty())
+        outSegments.remove(outSegments.size() - 1);
+}
+
+bool parsePatternTrackLine(const juce::String& line, ExemplaPatternTrack& outTrack)
+{
+    juce::String key, tag;
+    juce::StringArray segments;
+    splitTrackSegments(line, key, tag, segments);
+    if (key.isEmpty() || segments.size() < 2)
+        return false;
+
+    int landing = 0;
+    if (segments.size() >= 3) {
+        const auto tail = segments[2].trim();
+        if (tail.length() >= 1 && tail.length() <= 3 && ! tail.containsChar('\'')) {
+            for (int i = 0; i < tail.length(); ++i) {
+                if (tail[i] >= '1' && tail[i] <= '9') {
+                    landing = static_cast<int>(tail[i] - '0');
+                    break;
+                }
+            }
+        }
+    }
+
+    return parseSegmentIntoTrack(key, tag, segments[1], outTrack, landing);
+}
+
 void parseRegisterRange(const juce::String& text, int& outLow, int& outHigh)
 {
     const int dots = text.indexOf("..");
@@ -155,76 +185,217 @@ void parseRegisterRange(const juce::String& text, int& outLow, int& outHigh)
     }
 }
 
-std::vector<ExemplaPattern> parsePatternsFromMarkdown(const juce::String& markdown)
+std::vector<ParsedPatternBlock> parsePatternsFromMarkdown(const juce::String& markdown)
 {
-    std::vector<ExemplaPattern> patterns;
+    std::vector<ParsedPatternBlock> patterns;
     juce::StringArray lines;
     lines.addLines(markdown);
 
     bool inBlock = false;
     ExemplaPattern current;
+    juce::StringArray currentRoles;
+    std::vector<juce::String> blockTrackLines;
+
+    auto finishBlock = [&]() {
+        inBlock = false;
+        const bool isPhrasePart = (current.part == "verse8" || current.part == "chorus8");
+
+        if (isPhrasePart && ! blockTrackLines.empty()) {
+            struct RawRow { juce::String key; juce::String tag; juce::StringArray bars; };
+            std::vector<RawRow> rows;
+            int maxBars = 0;
+            for (const auto& tl : blockTrackLines) {
+                RawRow row;
+                juce::StringArray segs;
+                splitTrackSegments(tl, row.key, row.tag, segs);
+                if (row.key.isEmpty() || segs.size() < 2)
+                    continue;
+                for (int bi = 1; bi < segs.size(); ++bi)
+                    row.bars.add(segs[bi]);
+                maxBars = juce::jmax(maxBars, row.bars.size());
+                rows.push_back(std::move(row));
+            }
+
+            if (maxBars >= 2) {
+                ParsedPatternBlock blk;
+                blk.primary = current;
+                blk.roles = currentRoles;
+                blk.phraseBars.reserve(static_cast<std::size_t>(maxBars));
+
+                for (int bi = 0; bi < maxBars; ++bi) {
+                    ExemplaPattern barPat = current;
+                    barPat.tracks.clear();
+                    for (const auto& row : rows) {
+                        if (bi >= row.bars.size())
+                            continue;
+                        ExemplaPatternTrack trk;
+                        if (parseSegmentIntoTrack(row.key, row.tag, row.bars[bi], trk, 0))
+                            barPat.tracks.push_back(std::move(trk));
+                    }
+                    if (! barPat.tracks.empty()) {
+                        const auto& front = barPat.tracks.front();
+                        barPat.totalSteps = static_cast<int>(front.isSymbolic() ? front.tokens.size()
+                                                                                : front.steps.size());
+                        blk.phraseBars.push_back(std::move(barPat));
+                    }
+                }
+                if (! blk.phraseBars.empty()) {
+                    blk.primary = blk.phraseBars.front();
+                    patterns.push_back(std::move(blk));
+                }
+                return;
+            }
+        }
+
+        if (! current.tracks.empty()) {
+            const auto& front = current.tracks.front();
+            current.totalSteps = static_cast<int>(front.isSymbolic() ? front.tokens.size()
+                                                                     : front.steps.size());
+            ParsedPatternBlock blk;
+            blk.primary = std::move(current);
+            blk.roles = std::move(currentRoles);
+            patterns.push_back(std::move(blk));
+        }
+    };
 
     for (const auto& rawLine : lines) {
-        const auto trimmed = rawLine.trim();
+        auto trimmed = rawLine.trim();
 
         if (! inBlock) {
             if (trimmed.startsWith("```pattern")) {
                 inBlock = true;
                 current = ExemplaPattern {};
+                currentRoles.clear();
+                blockTrackLines.clear();
             }
             continue;
         }
 
+        bool closesAfterLine = false;
         if (trimmed.startsWith("```")) {
-            inBlock = false;
-            if (! current.tracks.empty()) {
-                const auto& front = current.tracks.front();
-                current.totalSteps = static_cast<int>(front.isSymbolic() ? front.tokens.size()
-                                                                         : front.steps.size());
-                patterns.push_back(std::move(current));
+            finishBlock();
+            continue;
+        }
+        if (trimmed.endsWith("```")) {
+            trimmed = trimmed.dropLastCharacters(3).trim();
+            closesAfterLine = true;
+        }
+
+        if (! trimmed.isEmpty()) {
+            ExemplaPatternTrack track;
+            if (parsePatternTrackLine(trimmed, track)) {
+                current.tracks.push_back(std::move(track));
+                blockTrackLines.push_back(trimmed);
+            } else {
+                const int colon = trimmed.indexOfChar(':');
+                if (colon > 0) {
+                    const auto key = trimmed.substring(0, colon).trim();
+                    const auto val = trimmed.substring(colon + 1).trim();
+
+                    if (key == "style") current.style = val;
+                    else if (key == "card") current.card = val;
+                    else if (key == "genre") current.genre = val;
+                    else if (key == "part") current.part = val;
+                    else if (key == "meter") {
+                        current.meter = val;
+                        const auto pair = parseMeterPair(val);
+                        current.meterNumerator = pair.first;
+                        current.meterDenominator = pair.second;
+                    } else if (key == "grouping") current.grouping = val;
+                    else if (key == "grid") {
+                        current.grid = val;
+                        current.stepBeats = stepBeatsForGrid(val);
+                    } else if (key == "register") {
+                        parseRegisterRange(val, current.registerLow, current.registerHigh);
+                    } else if (key == "roles") {
+                        juce::StringArray segs;
+                        segs.addTokens(val, "|", "");
+                        for (const auto& seg : segs) {
+                            const auto r = seg.trim();
+                            if (r.isNotEmpty())
+                                currentRoles.add(r);
+                        }
+                    }
+                }
             }
-            continue;
         }
 
-        if (trimmed.isEmpty())
-            continue;
-
-        ExemplaPatternTrack track;
-        if (parsePatternTrackLine(trimmed, track)) {
-            current.tracks.push_back(std::move(track));
-            continue;
-        }
-
-        const int colon = trimmed.indexOfChar(':');
-        if (colon <= 0)
-            continue;
-
-        const auto key = trimmed.substring(0, colon).trim();
-        const auto val = trimmed.substring(colon + 1).trim();
-
-        if (key == "style") current.style = val;
-        else if (key == "card") current.card = val;
-        else if (key == "genre") current.genre = val;
-        else if (key == "part") current.part = val;
-        else if (key == "meter") {
-            current.meter = val;
-            const auto pair = parseMeterPair(val);
-            current.meterNumerator = pair.first;
-            current.meterDenominator = pair.second;
-        } else if (key == "grouping") current.grouping = val;
-        else if (key == "grid") {
-            current.grid = val;
-            current.stepBeats = stepBeatsForGrid(val);
-        } else if (key == "register") {
-            parseRegisterRange(val, current.registerLow, current.registerHigh);
-        }
+        if (closesAfterLine)
+            finishBlock();
     }
 
     return patterns;
 }
 
-void attachPatternToCard(ExemplaCard& card, const ExemplaPattern& pat)
+void populateV2DefaultsFromGenre(ExemplaCard& card)
 {
+    const auto g = normaliseKey(card.genre);
+    if (g == "jazz" || g == "blues") {
+        card.v2.kickLockWeight = 0.25;
+        card.v2.snareDuckWeight = 0.20;
+        card.v2.voiceLeadingMode = "rootless_viterbi";
+    } else if (g == "funk" || g == "metal" || g == "hiphop" || g == "electronic"
+               || g == "discodance" || g == "afrobeat" || g == "african") {
+        card.v2.kickLockWeight = 0.85;
+        card.v2.snareDuckWeight = 0.45;
+        if (g == "metal")
+            card.v2.parallelPenalty = 0.0;
+    } else if (g == "balladsongwriter" || g == "cinematic" || g == "gospel") {
+        card.v2.kickLockWeight = 0.50;
+        card.v2.snareDuckWeight = 0.30;
+        card.v2.parallelPenalty = 0.25;
+    } else {
+        card.v2.kickLockWeight = 0.65;
+        card.v2.snareDuckWeight = 0.35;
+    }
+}
+
+void parseV2MetaFromCardVar(ExemplaCard& card, const juce::var& cardVar)
+{
+    populateV2DefaultsFromGenre(card);
+
+    const auto v2Var = cardVar.getProperty("v2", juce::var());
+    if (! v2Var.isObject())
+        return;
+
+    card.v2.present = true;
+    card.v2.trackRole = v2Var.getProperty("track_role", card.v2.trackRole).toString();
+
+    if (auto* tags = v2Var.getProperty("semantic_tags", juce::var()).getArray())
+        for (const auto& t : *tags)
+            card.v2.semanticTags.add(t.toString());
+
+    auto readFloatArray = [](const juce::var& v, std::vector<double>& dst) {
+        if (auto* arr = v.getArray()) {
+            dst.clear();
+            for (const auto& el : *arr)
+                dst.push_back(static_cast<double>(el));
+        }
+    };
+
+    readFloatArray(v2Var.getProperty("phase_warp_low_bpm", juce::var()), card.v2.phaseWarpLowBpm);
+    readFloatArray(v2Var.getProperty("phase_warp_high_bpm", juce::var()), card.v2.phaseWarpHighBpm);
+    if (v2Var.hasProperty("phase_warp_low_tempo"))
+        card.v2.phaseWarpLowTempo = static_cast<double>(v2Var.getProperty("phase_warp_low_tempo", 100.0));
+    if (v2Var.hasProperty("phase_warp_high_tempo"))
+        card.v2.phaseWarpHighTempo = static_cast<double>(v2Var.getProperty("phase_warp_high_tempo", 200.0));
+    if (v2Var.hasProperty("swing_straighten_slope"))
+        card.v2.swingStraightenSlope = static_cast<double>(v2Var.getProperty("swing_straighten_slope", 0.0));
+    if (v2Var.hasProperty("kick_lock_weight"))
+        card.v2.kickLockWeight = static_cast<double>(v2Var.getProperty("kick_lock_weight", card.v2.kickLockWeight));
+    if (v2Var.hasProperty("snare_duck_weight"))
+        card.v2.snareDuckWeight = static_cast<double>(v2Var.getProperty("snare_duck_weight", card.v2.snareDuckWeight));
+    if (v2Var.hasProperty("bass_clearance_semitones"))
+        card.v2.bassClearanceSemitones = static_cast<int>(v2Var.getProperty("bass_clearance_semitones", 4));
+    if (v2Var.hasProperty("parallel_penalty"))
+        card.v2.parallelPenalty = static_cast<double>(v2Var.getProperty("parallel_penalty", card.v2.parallelPenalty));
+    if (v2Var.hasProperty("voice_leading_mode"))
+        card.v2.voiceLeadingMode = v2Var.getProperty("voice_leading_mode", card.v2.voiceLeadingMode).toString();
+}
+
+void attachPatternBlockToCard(ExemplaCard& card, const ParsedPatternBlock& blk)
+{
+    const auto& pat = blk.primary;
     if (pat.part == "grooveA") {
         card.grooveA = pat;
         card.hasGrooveA = true;
@@ -247,6 +418,12 @@ void attachPatternToCard(ExemplaCard& card, const ExemplaPattern& pat)
     } else if (pat.part == "turnaround") {
         card.turnaround = pat;
         card.hasTurnaround = true;
+    } else if (pat.part == "verse8" && ! blk.phraseBars.empty()) {
+        card.verse8Bars = blk.phraseBars;
+        card.verse8Roles = blk.roles;
+    } else if (pat.part == "chorus8" && ! blk.phraseBars.empty()) {
+        card.chorus8Bars = blk.phraseBars;
+        card.chorus8Roles = blk.roles;
     }
 }
 
@@ -345,23 +522,25 @@ bool ExemplaLibrary::loadFromDirectory(const juce::File& rootDir)
                 }
             }
 
+            parseV2MetaFromCardVar(card, cardVar);
             cards.push_back(std::move(card));
         }
 
         const auto figuresFile = folder.getChildFile("figures.md");
         if (figuresFile.existsAsFile()) {
-            const auto patterns = parsePatternsFromMarkdown(figuresFile.loadFileAsString());
-            for (const auto& pat : patterns) {
+            const auto blocks = parsePatternsFromMarkdown(figuresFile.loadFileAsString());
+            for (const auto& blk : blocks) {
+                const auto& pat = blk.primary;
                 const bool knownPart = pat.part == "grooveA" || pat.part == "grooveB" || pat.part == "fill1Bar"
                                        || pat.part == "verseCell1" || pat.part == "verseCell2"
-                                       || pat.part == "turnaround";
+                                       || pat.part == "turnaround" || pat.part == "verse8" || pat.part == "chorus8";
                 if (! knownPart)
                     continue;
 
                 bool matched = false;
                 for (std::size_t i = folderStart; i < cards.size(); ++i) {
                     if (pat.card.isNotEmpty() && cards[i].id == pat.card) {
-                        attachPatternToCard(cards[i], pat);
+                        attachPatternBlockToCard(cards[i], blk);
                         matched = true;
                         break;
                     }
@@ -369,7 +548,7 @@ bool ExemplaLibrary::loadFromDirectory(const juce::File& rootDir)
                 if (! matched) {
                     for (std::size_t i = folderStart; i < cards.size(); ++i) {
                         if (cards[i].style == pat.style) {
-                            attachPatternToCard(cards[i], pat);
+                            attachPatternBlockToCard(cards[i], blk);
                             break;
                         }
                     }

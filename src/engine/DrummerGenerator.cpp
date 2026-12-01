@@ -2515,8 +2515,21 @@ void appendExemplaSkeleton (std::vector<RawHit>& hits,
         const PhraseRole role = (static_cast<std::size_t> (bar) < plan.size())
                                     ? plan[static_cast<std::size_t> (bar)].role
                                     : PhraseRole::anchor;
-        const bool useB = card.hasGrooveB && (BandContext::isChorusLevel (energy) || role == PhraseRole::varied);
-        const auto& pat = useB ? card.grooveB : card.grooveA;
+        const bool isChorus = BandContext::isChorusLevel (energy);
+        const int absBar = context.regionStartBar + bar;
+        const ExemplaPattern* chosen = nullptr;
+        bool usingPhrase8 = false;
+
+        if (isChorus && ! card.chorus8Bars.empty()) {
+            chosen = &card.chorus8Bars[static_cast<std::size_t> (absBar % static_cast<int> (card.chorus8Bars.size()))];
+            usingPhrase8 = true;
+        } else if (! isChorus && ! card.verse8Bars.empty()) {
+            chosen = &card.verse8Bars[static_cast<std::size_t> (absBar % static_cast<int> (card.verse8Bars.size()))];
+            usingPhrase8 = true;
+        }
+
+        const bool useB = card.hasGrooveB && (isChorus || role == PhraseRole::varied);
+        const auto& pat = chosen != nullptr ? *chosen : (useB ? card.grooveB : card.grooveA);
         const auto drawBar = skeletonDrawKey (plan, context, bar);
 
         auto emitPattern = [&] (const ExemplaPattern& source, bool extraOnly,
@@ -2597,7 +2610,7 @@ void appendExemplaSkeleton (std::vector<RawHit>& hits,
 
         emitPattern (pat, false, nullptr);
 
-        if (! useB && card.hasGrooveB && clamp01 (request.complexity) > 0.5)
+        if (! usingPhrase8 && ! useB && card.hasGrooveB && clamp01 (request.complexity) > 0.5)
             emitPattern (card.grooveB, true, &card.grooveA);
 
         if (bar == 0 && context.crashAllowedInBar (plan, bar))
