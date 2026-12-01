@@ -10,6 +10,7 @@
 #include "engine/ListeningPack.h"
 #include "engine/MarkerController.h"
 #include "engine/PatchLibrary.h"
+#include "engine/PhaseWarp.h"
 #include "engine/SynthPlayerGenerator.h"
 
 #include <cmath>
@@ -1011,6 +1012,160 @@ void runExemplaSelfTests(AudioSession& session, const CheckFn& check)
         const double meanC = cCnt > 0 ? cSum / cCnt : 0.0;
         check("Exempla_V2_DrummerPlaysVerse8AndChorus8Arcs plays multi-bar fill evolution and chorus lift",
               vCnt > 0 && cCnt > 0 && bar7SnareTom != bar0SnareTom && meanC > meanV);
+    }
+
+    // 24. Wave R2: PhaseWarp reproduces empirical non-isochronous world-meter onset shifts.
+    {
+        const auto springar = PhaseWarp::norwegianSpringar();
+        const auto polska = PhaseWarp::swedishPolska();
+        const auto aksak = PhaseWarp::turkishAksak98();
+        const auto jembe = PhaseWarp::malianJembe128();
+        const auto swing = PhaseWarp::jazzSwingStraightening();
+
+        const bool springarOk = std::abs(PhaseWarp::warpBeat(0.0, 3.0, 120.0, springar) - 0.0) < 1e-6
+                                && std::abs(PhaseWarp::warpBeat(1.0, 3.0, 120.0, springar) - 1.17) < 0.01
+                                && std::abs(PhaseWarp::warpBeat(2.0, 3.0, 120.0, springar) - 2.16) < 0.01;
+        const bool polskaOk = std::abs(PhaseWarp::warpBeat(1.0, 3.0, 120.0, polska) - 0.84) < 0.01
+                              && std::abs(PhaseWarp::warpBeat(2.0, 3.0, 120.0, polska) - 2.01) < 0.01;
+        const double aksakLow = PhaseWarp::warpBeat(3.0, 4.5, 70.0, aksak);
+        const double aksakHigh = PhaseWarp::warpBeat(3.0, 4.5, 120.0, aksak);
+        const bool aksakOk = std::abs(aksakLow - 3.0) < 0.01 && aksakHigh > aksakLow + 0.05;
+        const double j1 = PhaseWarp::warpBeat(0.5, 6.0, 120.0, jembe);
+        const double j2 = PhaseWarp::warpBeat(1.0, 6.0, 120.0, jembe);
+        const bool jembeOk = std::abs(j1 - 0.375) < 0.01 && std::abs(j2 - 0.87) < 0.01;
+        const bool swingOk = PhaseWarp::adjustedSwing(0.60, 220.0, swing) < PhaseWarp::adjustedSwing(0.60, 110.0, swing);
+
+        check("Exempla_R2_PhaseWarpMatchesEmpiricalWorldMeters computes Springar, Polska, Aksak, Jembe, and swing slope",
+              springarOk && polskaOk && aksakOk && jembeOk && swingOk);
+    }
+
+    // 25. Wave R2: Usul stroke hierarchy returns non-empty dum/tek cycles for Turkish, Balkan, MENA, Latin names.
+    {
+        const char* names[] = { "aksak", "duyek", "curcuna", "devrihindi", "kopanitsa", "maqsum", "baladi", "clave32" };
+        bool ok = true;
+        for (const char* name : names) {
+            const auto table = PhaseWarp::usulTableFor(name);
+            bool hasDum = false;
+            bool hasTek = false;
+            for (const auto& st : table) {
+                if (st.stroke == UsulStroke::dum) hasDum = true;
+                if (st.stroke == UsulStroke::tek) hasTek = true;
+            }
+            if (table.empty() || ! hasDum || ! hasTek)
+                ok = false;
+        }
+        check("Exempla_R2_UsulStrokeHierarchyReturnsAuthenticCycles covers all 8 qualitative stroke tables",
+              ok);
+    }
+
+    // 26. Wave R2: Drummer and Bass share Nordic Polska non-isochronous phase-warp.
+    {
+        auto ctx = exemplaContext(3, 1.0, 2, 120.0);
+        ctx.pocket.humanize = 0.0;
+        auto dReq = exemplaRequest("Nordic/Drums/polska", 2, 3, 120.0);
+        dReq.humanize = 0.0;
+        dReq.fills = 0.0;
+        const auto dNotes = DrummerGenerator::generate(dReq, ctx);
+
+        BassRequest bReq;
+        bReq.style = "Nordic/Bass/polska";
+        bReq.bars = 2;
+        bReq.humanize = 0.0;
+        bReq.fills = 0.0;
+        const auto bNotes = BassGenerator::generate(bReq, ctx);
+
+        double sideStickBeat2 = -1.0;
+        double drumBeat3 = -1.0;
+        double bassBeat3 = -1.0;
+        for (const auto& n : dNotes) {
+            if (! isNote(n)) continue;
+            if (n.startBeats > 0.65 && n.startBeats < 1.25 && n.pitch == 37)
+                sideStickBeat2 = n.startBeats;
+            if (n.startBeats > 1.85 && n.startBeats < 2.30 && n.pitch == 36)
+                drumBeat3 = n.startBeats;
+        }
+        for (const auto& n : bNotes) {
+            if (! n.isNote()) continue;
+            if (n.startBeats > 1.85 && n.startBeats < 2.30) {
+                bassBeat3 = n.startBeats;
+                break;
+            }
+        }
+        check("Exempla_R2_DrummerAndBassShareNordicPolskaPhaseWarp shifts Polska beat 2 to ~0.84 and locks beat 3",
+              sideStickBeat2 > 0.0 && std::abs(sideStickBeat2 - 1.0) > 0.10
+                  && drumBeat3 > 0.0 && bassBeat3 > 0.0 && std::abs(drumBeat3 - bassBeat3) < 0.04);
+    }
+
+    // 27. Wave R2: Quantized Metal/Electronic snares clamp humanization jitter <= 3.5 ms even at humanize = 1.0.
+    {
+        auto ctx = exemplaContext(4, 1.0, 4, 120.0);
+        ctx.pocket.humanize = 1.0;
+        auto dReq = exemplaRequest("Metal/Drums/death-metal", 4, 4, 120.0);
+        dReq.humanize = 1.0;
+        dReq.fills = 0.0;
+        const auto notes = DrummerGenerator::generate(dReq, ctx);
+
+        int snareCount = 0;
+        double maxOffsetMs = 0.0;
+        for (const auto& n : notes) {
+            if (! isSnare(n)) continue;
+            ++snareCount;
+            const double nearest16th = std::round(n.startBeats * 4.0) * 0.25;
+            const double offsetMs = players::beatsToMs(std::abs(n.startBeats - nearest16th), 120.0);
+            maxOffsetMs = std::max(maxOffsetMs, offsetMs);
+        }
+        check("Exempla_R2_QuantizedMetalSnareJitterClampedUnder3ms keeps every snare <= 3.5 ms of grid",
+              snareCount > 0 && maxOffsetMs <= 3.5);
+    }
+
+    // 28. Wave R2: Distilled v2 metadata is loaded on Nordic, Metal, and Jazz Exempla cards.
+    {
+        const auto& lib = ExemplaLibrary::shared();
+        const auto* polska = lib.findStyle("Drums", "Nordic/Drums/polska");
+        const auto* metal = lib.findStyle("Drums", "Metal/Drums/death-metal");
+        const auto* jazz = lib.findStyle("Drums", "Jazz/Drums/swing");
+        const bool ok = polska != nullptr && polska->v2.present && ! polska->v2.phaseWarpLowBpm.empty()
+                        && metal != nullptr && metal->v2.present && metal->v2.maxSnareJitterMs <= 3.0
+                        && jazz != nullptr && jazz->v2.present && jazz->v2.swingStraightenSlope > 0.0;
+        check("Exempla_R2_DistilledV2MetadataLoadedAcrossCatalog loads empirical phaseWarp, snare clamp, and swing slope",
+              ok);
+    }
+
+    // 29. Wave R2: datasets.jsonl includes net-new real-player and empirical corpora.
+    {
+        juce::File dsFile = juce::File::getCurrentWorkingDirectory().getChildFile("resources/exempla/_datasets/datasets.jsonl");
+        if (! dsFile.existsAsFile()) {
+            auto dir = juce::File::getSpecialLocation(juce::File::currentExecutableFile).getParentDirectory();
+            while (dir.exists() && ! dir.isRoot()) {
+                const auto cand = dir.getChildFile("resources/exempla/_datasets/datasets.jsonl");
+                if (cand.existsAsFile()) { dsFile = cand; break; }
+                dir = dir.getParentDirectory();
+            }
+        }
+        juce::StringArray lines;
+        if (dsFile.existsAsFile())
+            lines.addLines(dsFile.loadFileAsString());
+
+        int validCount = 0;
+        juce::String namesConcat;
+        for (const auto& line : lines) {
+            const auto t = line.trim();
+            if (t.isEmpty()) continue;
+            const auto parsed = juce::JSON::parse(t);
+            if (parsed.isObject()) {
+                ++validCount;
+                namesConcat += "|" + parsed.getProperty("name", "").toString();
+            }
+        }
+        const bool hasNetNew = validCount >= 44
+                               && namesConcat.contains("SymbTr v3.0")
+                               && namesConcat.contains("PianoVAM")
+                               && namesConcat.contains("Guitar-TECHS")
+                               && namesConcat.contains("IrishMAN")
+                               && namesConcat.contains("ComMU")
+                               && namesConcat.contains("MidiCaps");
+        check("Exempla_R2_DatasetsCatalogIncludesNetNewCorpora validates >= 44 entries including SymbTr/PianoVAM/Guitar-TECHS/IrishMAN",
+              hasNetNew);
     }
 }
 

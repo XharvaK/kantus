@@ -60,6 +60,10 @@ struct ExemplaV2Meta
     int bassClearanceSemitones = 4;
     juce::String voiceLeadingMode = "viterbi";
     double parallelPenalty = 0.0;
+    bool isSubdivisionWarp = false;
+    double pulseBeats = 1.0;
+    double maxSnareJitterMs = 10.0;
+    juce::String usul;
 };
 
 /** One style card from an Exempla playbook.json paired with its groove/fill/melodic patterns. */

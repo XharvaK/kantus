@@ -480,6 +480,8 @@ target_sources(Kantus
         src/engine/ExemplaLibrary.cpp
         src/engine/ExemplaMelodicRenderer.h
         src/engine/ExemplaMelodicRenderer.cpp
+        src/engine/PhaseWarp.h
+        src/engine/PhaseWarp.cpp
         src/engine/BandContext.h
         src/engine/BandContext.cpp
         src/engine/PlayerLfo.h
