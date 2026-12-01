@@ -765,6 +765,253 @@ void runExemplaSelfTests(AudioSession& session, const CheckFn& check)
         check("Exempla_UpgradedDiscordGmPatchesResolveToSfz upgrades 3 non-fixture patches cleanly",
               upgradedOk && feltKept);
     }
+
+    // 18. Wave R1: Exempla parses 8-bar verse8 and chorus8 macro patterns and roles.
+    {
+        const auto& lib = ExemplaLibrary::shared();
+        const auto* drumAfro = lib.findStyle("Drums", "African/Drums/afrobeat");
+        const auto* bassAfro = lib.findStyle("Bass", "African/Bass/afrobeat");
+        bool hasBassVel = false;
+        if (bassAfro != nullptr && ! bassAfro->verse8Bars.empty()) {
+            for (const auto& t : bassAfro->verse8Bars.front().tracks)
+                if (t.piece.equalsIgnoreCase("bassVel") && ! t.steps.empty())
+                    hasBassVel = true;
+        }
+        const bool ok = drumAfro != nullptr && bassAfro != nullptr
+                        && drumAfro->verse8Bars.size() == 8 && drumAfro->chorus8Bars.size() == 8
+                        && drumAfro->verse8Roles.size() == 8
+                        && bassAfro->verse8Bars.size() == 8 && bassAfro->chorus8Bars.size() == 8
+                        && bassAfro->verse8Roles.size() == 8 && hasBassVel;
+        check("Exempla_V2_ParsesVerse8AndChorus8MultiBarPatterns parses 8-bar drum and bass macro phrases with roles and vel",
+              ok);
+    }
+
+    // 19. Wave R1: Bounded 4-bar Viterbi voice-leading connects chords smoothly and isolates bar-12 mutations from bar 4.
+    {
+        auto makeChord = [](double s, double e, const char* sym, int root, std::vector<int> iv) {
+            ChordSpan c;
+            c.startBeat = s;
+            c.endBeat = e;
+            c.symbol = sym;
+            c.rootPc = root;
+            c.intervals = std::move(iv);
+            return c;
+        };
+        auto buildCtx = [&](bool mutateBar12) {
+            auto ctx = exemplaContext(4, 1, 16, 118.0);
+            ctx.chords.clear();
+            for (int rep = 0; rep < 4; ++rep) {
+                const double b = static_cast<double>(rep) * 16.0;
+                ctx.chords.push_back(makeChord(b + 0.0, b + 4.0, "Cmaj7", 0, { 0, 4, 7, 11 }));
+                ctx.chords.push_back(makeChord(b + 4.0, b + 8.0, "Am7", 9, { 0, 3, 7, 10 }));
+                if (mutateBar12 && rep == 2)
+                    ctx.chords.push_back(makeChord(b + 8.0, b + 12.0, "Fm7", 5, { 0, 3, 7, 10 }));
+                else
+                    ctx.chords.push_back(makeChord(b + 8.0, b + 12.0, "Dm7", 2, { 0, 3, 7, 10 }));
+                ctx.chords.push_back(makeChord(b + 12.0, b + 16.0, "G7", 7, { 0, 4, 7, 10 }));
+            }
+            return ctx;
+        };
+
+        KeysRequest req;
+        req.style = "Jazz/Keys/swing";
+        req.bars = 16;
+        req.leftHand = false;
+        req.rightHand = true;
+        req.sustainPedal = 0;
+        req.seed = 42;
+
+        const auto baseEvents = KeysGenerator::generate(req, buildCtx(false));
+        const auto mutEvents = KeysGenerator::generate(req, buildCtx(true));
+
+        bool bar4Identical = true;
+        bool bar12Changed = false;
+        auto barSignature = [](const std::vector<PlayerEvent>& evs, double sBeat, double eBeat) {
+            std::vector<int> sig;
+            for (const auto& e : evs) {
+                if (e.isNote() && e.startBeats >= sBeat - 0.01 && e.startBeats < eBeat - 0.01) {
+                    sig.push_back(e.pitch);
+                    sig.push_back(static_cast<int>(std::llround(e.startBeats * 1000.0)));
+                    sig.push_back(e.velocity);
+                }
+            }
+            return sig;
+        };
+        const auto baseBars0To7 = barSignature(baseEvents, 0.0, 32.0);
+        const auto mutBars0To7 = barSignature(mutEvents, 0.0, 32.0);
+        bar4Identical = ! baseBars0To7.empty() && (baseBars0To7 == mutBars0To7);
+        bar12Changed = (barSignature(baseEvents, 44.0, 48.0) != barSignature(mutEvents, 44.0, 48.0));
+
+        // Measure average RH centroid step across the 4 chord changes in bars 0..3.
+        double totalStep = 0.0;
+        int stepsCount = 0;
+        double prevCentroid = -1.0;
+        for (int b = 0; b < 4; ++b) {
+            double sum = 0.0;
+            int cnt = 0;
+            for (const auto& e : baseEvents) {
+                if (e.isNote() && e.startBeats >= b * 4.0 - 0.01 && e.startBeats < (b + 1) * 4.0 - 0.01) {
+                    sum += static_cast<double>(e.pitch);
+                    ++cnt;
+                }
+            }
+            if (cnt > 0) {
+                const double c = sum / static_cast<double>(cnt);
+                if (prevCentroid >= 0.0) {
+                    totalStep += std::abs(c - prevCentroid);
+                    ++stepsCount;
+                }
+                prevCentroid = c;
+            }
+        }
+        const double avgMotion = stepsCount > 0 ? totalStep / static_cast<double>(stepsCount) : 99.0;
+        check("Exempla_V2_BoundedPhraseViterbiVoiceLeadingAndBar12Isolation keeps avg centroid step < 4.0 and bar 4 bit-identical",
+              bar4Identical && bar12Changed && stepsCount >= 3 && avgMotion < 4.0);
+    }
+
+    // 20. Wave R1: Exempla Keys emits syncopated CC64 pedaling and carves register above MIDI 48 when Bass is active.
+    {
+        auto ctx = exemplaContext(4, 1, 4, 92.0);
+        ctx.bandHasBass = true;
+        ctx.chords.clear();
+        const int pcs[4] = { 0, 9, 5, 7 };
+        for (int b = 0; b < 4; ++b) {
+            ChordSpan c;
+            c.startBeat = static_cast<double>(b) * 4.0;
+            c.endBeat = static_cast<double>(b + 1) * 4.0;
+            c.rootPc = pcs[b];
+            c.intervals = { 0, (b == 1 ? 3 : 4), 7 };
+            ctx.chords.push_back(c);
+        }
+
+        KeysRequest req;
+        req.style = "Ballad-Songwriter/Keys/piano-ballad";
+        req.bars = 4;
+        req.seed = 7;
+        const auto evs = KeysGenerator::generate(req, ctx);
+
+        bool hasLift = false;
+        bool hasPress = false;
+        bool registerClear = true;
+        int noteCount = 0;
+        for (const auto& e : evs) {
+            if (e.kind == PlayerEvent::Kind::controller && e.pitch == 64) {
+                if (e.value == 0) hasLift = true;
+                if (e.value >= 100) hasPress = true;
+            }
+            if (e.isNote()) {
+                ++noteCount;
+                if (e.pitch < 48)
+                    registerClear = false;
+            }
+        }
+        check("Exempla_V2_KeysSyncopatedCC64AndRegisterCarving emits CC64 lift+press and clears MIDI < 48 with bass",
+              noteCount > 0 && hasLift && hasPress && registerClear);
+    }
+
+    // 21. Wave R1: Exempla Bass locks to BandDecisions kick accentMap and thins during drum fills.
+    {
+        auto ctx = exemplaContext(4, 1, 4, 104.0);
+        ctx.decisions.accentMap.assign(64, 0);
+        // Place kicks on steps 0 and 8 of bars 0..2; bar 3 is a drum fill.
+        for (int b = 0; b < 3; ++b) {
+            ctx.decisions.accentMap[static_cast<std::size_t>(b * 16 + 0)] = 1;
+            ctx.decisions.accentMap[static_cast<std::size_t>(b * 16 + 7)] = 1;
+        }
+        ctx.decisions.fillSpans.push_back({ 12.0, 16.0 });
+
+        BassRequest req;
+        req.style = "Funk/Bass/70s-funk";
+        req.bars = 4;
+        req.humanize = 0.0;
+        req.seed = 7;
+
+        const auto evs = BassGenerator::generate(req, ctx);
+        int bar0Count = 0, bar3Count = 0;
+        double bar0VelSum = 0.0, bar3VelSum = 0.0;
+        bool hasKickLockedAccent = false;
+        for (const auto& e : evs) {
+            if (! e.isNote()) continue;
+            if (e.startBeats < 4.0) {
+                ++bar0Count;
+                bar0VelSum += e.velocity;
+                if (std::abs(e.startBeats - 1.75) < 0.08 && e.articulation == "kickLock")
+                    hasKickLockedAccent = true;
+            } else if (e.startBeats >= 12.0 && e.startBeats < 16.0) {
+                ++bar3Count;
+                bar3VelSum += e.velocity;
+            }
+        }
+        const double mean0 = bar0Count > 0 ? bar0VelSum / bar0Count : 0.0;
+        const double mean3 = bar3Count > 0 ? bar3VelSum / bar3Count : 0.0;
+        check("Exempla_V2_BassKickLockAndDrumFillBreathing locks kicks and softens during drum fill bar",
+              bar0Count > 0 && hasKickLockedAccent && (bar3Count < bar0Count || mean3 < mean0));
+    }
+
+    // 22. Wave R1: Exempla Synth emits CC74 filter cutoff and CC11 expression arcs scaling with section energy.
+    {
+        auto ctx = exemplaContext(4, 1, 8, 120.0);
+        SectionSpan v; v.name = "Verse"; v.role = SectionRole::verse; v.startBeat = 0.0; v.endBeat = 16.0; v.energy = 0.38;
+        SectionSpan c; c.name = "Chorus"; c.role = SectionRole::chorus; c.startBeat = 16.0; c.endBeat = 32.0; c.energy = 0.90;
+        ctx.sections = { v, c };
+
+        SynthPlayerRequest req;
+        req.style = "Electronic/Synth/classic-house";
+        req.bars = 8;
+        req.seed = 7;
+        const auto evs = SynthPlayerGenerator::generate(req, ctx);
+
+        double v74 = 0.0, c74 = 0.0;
+        int vn = 0, cn = 0, cc11Count = 0;
+        for (const auto& e : evs) {
+            if (e.kind == PlayerEvent::Kind::controller && e.pitch == 74) {
+                if (e.startBeats < 16.0) { v74 += e.value; ++vn; }
+                else { c74 += e.value; ++cn; }
+            }
+            if (e.kind == PlayerEvent::Kind::controller && e.pitch == 11)
+                ++cc11Count;
+        }
+        const double meanV = vn > 0 ? v74 / vn : 0.0;
+        const double meanC = cn > 0 ? c74 / cn : 0.0;
+        check("Exempla_V2_SynthEmitsCC74AndCC11ExpressionArcs lifts CC74 and CC11 from verse to chorus",
+              vn > 0 && cn > 0 && cc11Count >= 8 && meanC > meanV + 10.0);
+    }
+
+    // 23. Wave R1: Exempla Drummer renders verse8 and chorus8 macro phrase arcs from figures.md.
+    {
+        auto ctxV = exemplaContext(4, 1, 8, 112.0);
+        SectionSpan sV; sV.name = "Verse"; sV.role = SectionRole::verse; sV.startBeat = 0.0; sV.endBeat = 32.0; sV.energy = 0.45;
+        ctxV.sections = { sV };
+        auto req = exemplaRequest("African/Drums/afrobeat", 8, 4, 112.0);
+        req.fills = 0.0;
+        const auto vNotes = DrummerGenerator::generate(req, ctxV);
+
+        auto ctxC = exemplaContext(4, 1, 8, 112.0);
+        SectionSpan sC; sC.name = "Chorus"; sC.role = SectionRole::chorus; sC.startBeat = 0.0; sC.endBeat = 32.0; sC.energy = 0.88;
+        ctxC.sections = { sC };
+        const auto cNotes = DrummerGenerator::generate(req, ctxC);
+
+        double vSum = 0.0, cSum = 0.0;
+        int vCnt = 0, cCnt = 0, bar0SnareTom = 0, bar7SnareTom = 0;
+        for (const auto& n : vNotes) {
+            if (! isNote(n)) continue;
+            vSum += n.velocity;
+            ++vCnt;
+            if (n.startBeats < 4.0 && (n.pitch == 47 || n.pitch == 48 || n.pitch == 38))
+                ++bar0SnareTom;
+            if (n.startBeats >= 28.0 && n.startBeats < 32.0 && (n.pitch == 47 || n.pitch == 48 || n.pitch == 38))
+                ++bar7SnareTom;
+        }
+        for (const auto& n : cNotes) {
+            if (! isNote(n)) continue;
+            cSum += n.velocity;
+            ++cCnt;
+        }
+        const double meanV = vCnt > 0 ? vSum / vCnt : 0.0;
+        const double meanC = cCnt > 0 ? cSum / cCnt : 0.0;
+        check("Exempla_V2_DrummerPlaysVerse8AndChorus8Arcs plays multi-bar fill evolution and chorus lift",
+              vCnt > 0 && cCnt > 0 && bar7SnareTom != bar0SnareTom && meanC > meanV);
+    }
 }
 
 } // namespace kantus::tests

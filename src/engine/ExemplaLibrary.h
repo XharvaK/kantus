@@ -38,6 +38,30 @@ struct ExemplaPattern
     std::vector<ExemplaPatternTrack> tracks;
 };
 
+/** Optional v2 metadata parsed from playbook.json for phase-warps, interplay, and voice leading. */
+struct ExemplaV2Meta
+{
+    bool present = false;
+    juce::String trackRole;
+    juce::StringArray semanticTags;
+    std::vector<double> phaseWarpLowBpm;
+    std::vector<double> phaseWarpHighBpm;
+    double phaseWarpLowTempo = 100.0;
+    double phaseWarpHighTempo = 200.0;
+    double swingStraightenSlope = 0.0;
+    double pocketLowMs = 0.0;
+    double pocketMidMs = 0.0;
+    double pocketHighMs = 0.0;
+    double jitterLowMs = 4.0;
+    double jitterMidMs = 3.0;
+    double jitterHighMs = 4.0;
+    double kickLockWeight = 0.65;
+    double snareDuckWeight = 0.35;
+    int bassClearanceSemitones = 4;
+    juce::String voiceLeadingMode = "viterbi";
+    double parallelPenalty = 0.0;
+};
+
 /** One style card from an Exempla playbook.json paired with its groove/fill/melodic patterns. */
 struct ExemplaCard
 {
@@ -71,6 +95,12 @@ struct ExemplaCard
     bool hasVerseCell1 = false;
     bool hasVerseCell2 = false;
     bool hasTurnaround = false;
+
+    ExemplaV2Meta v2;
+    std::vector<ExemplaPattern> verse8Bars;
+    std::vector<ExemplaPattern> chorus8Bars;
+    juce::StringArray verse8Roles;
+    juce::StringArray chorus8Roles;
 };
 
 /**
