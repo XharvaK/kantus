@@ -1788,7 +1788,7 @@ void PianoRollComponent::paintOverChildren(juce::Graphics& g)
                           .removeFromTop(static_cast<int>(std::ceil(font.getHeight())));
     g.setFont(font);
     g.setColour(NormaLookAndFeel::colour(theme.text_tertiary));
-    g.drawFittedText("Session Player notes are read only. Convert to MIDI or copy to a new MIDI track to edit.",
+    g.drawFittedText("Komites notes are read only. Convert to MIDI or copy to a new MIDI track to edit.",
                      hint, juce::Justification::centredLeft, 1);
 }
 

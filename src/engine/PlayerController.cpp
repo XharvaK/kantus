@@ -2052,7 +2052,7 @@ int regenerateTouchedRegions(te::Edit& edit, std::vector<BeatRange> ranges)
                 continue;
 
             if (!undo::hasOpenTransaction(undoManager))
-                undo::beginTransaction(edit, "Update Session Players");
+                undo::beginTransaction(edit, "Update Komites");
 
             const auto before = findPlayerNode(*clip).getProperty("lastEventsHash").toString();
             if (!PlayerController::regenerate(*clip, {}, false))
@@ -3016,7 +3016,7 @@ bool PlayerController::resizeRegion(te::MidiClip& clip, double newStartBeat, dou
 
     auto& edit = clip.edit;
     if (beginTransaction)
-        undo::beginTransaction(edit, "Resize Session Player");
+        undo::beginTransaction(edit, "Resize Komites");
 
     auto* um = &edit.getUndoManager();
     auto node = findPlayerNode(clip);
@@ -3049,7 +3049,7 @@ bool PlayerController::syncAfterClipGeometryChange(te::MidiClip& clip, bool begi
 
     auto& edit = clip.edit;
     if (beginTransaction)
-        undo::beginTransaction(edit, "Update Session Player Region");
+        undo::beginTransaction(edit, "Update Komites Region");
 
     auto* um = &edit.getUndoManager();
     auto node = findPlayerNode(clip);
@@ -3085,7 +3085,7 @@ int PlayerController::regenerateAll(te::Edit& edit, bool beginTransaction)
         return 0;
 
     if (beginTransaction)
-        undo::beginTransaction(edit, "Regenerate Session Players");
+        undo::beginTransaction(edit, "Regenerate Komites");
 
     sortBandOrder(regions);
     int count = 0;
@@ -3164,7 +3164,7 @@ te::AudioTrack* PlayerController::resolveTargetTrack(te::Track& selected, const 
     if (auto* audio = dynamic_cast<te::AudioTrack*>(&selected))
         return audio;
 
-    return fail("a Session Player needs a MIDI track or a drum machine kit");
+    return fail("Komites needs a MIDI track or a drum machine kit");
 }
 
 te::FolderTrack* PlayerController::drumKitFor(const te::MidiClip& clip)
@@ -3355,7 +3355,7 @@ bool PlayerController::setParams(te::MidiClip& clip, const juce::var& params, ju
 
     auto node = findPlayerNode(clip);
     if (!node.isValid() || !isPlayerRegion(clip))
-        return fail("not a Session Player region");
+        return fail("not a Komites region");
 
     const auto type = playerType(clip);
     if (params.getDynamicObject() == nullptr)
@@ -3416,7 +3416,7 @@ bool PlayerController::setRegionChords(te::MidiClip& clip, const juce::var& chor
 
     auto node = findPlayerNode(clip);
     if (!node.isValid() || !isPlayerRegion(clip))
-        return fail("not a Session Player region");
+        return fail("not a Komites region");
 
     const auto* list = chords.getArray();
     if (list == nullptr)
@@ -3485,7 +3485,7 @@ bool PlayerController::isNoteEditable(const te::MidiClip& clip)
 
 juce::String PlayerController::handEditRefusal()
 {
-    return "Session Player notes are generated and cannot be edited by hand. "
+    return "Komites notes are generated and cannot be edited by hand. "
            "Use player.convertToMidi to keep the notes as an editable MIDI region, "
            "or player.copyToNewMidiTrack to copy them to a new MIDI track and keep the region live.";
 }
@@ -3510,7 +3510,7 @@ int PlayerController::convertHandEditedRegions(te::Edit& edit, juce::StringArray
     if (edited.empty())
         return 0;
 
-    undo::beginTransaction(edit, "Convert Edited Session Players to MIDI");
+    undo::beginTransaction(edit, "Convert Edited Komites to MIDI");
     auto* um = &edit.getUndoManager();
 
     for (auto* clip : edited) {
@@ -4109,7 +4109,7 @@ int PlayerController::upgradeAll(te::Edit& edit, bool dryRun, juce::StringArray*
     sortBandOrder(regions);
 
     if (!dryRun) {
-        undo::beginTransaction(edit, "Upgrade Session Players");
+        undo::beginTransaction(edit, "Upgrade Komites");
         auto* um = &edit.getUndoManager();
 
         for (auto* clip : regions) {
@@ -4227,11 +4227,11 @@ juce::var PlayerController::describeCommands()
     add("kantus.player.insertKeys", "Insert a Keyboard Player region at the playhead", "style, bars and any Keys key");
     add("kantus.player.insertSynth", "Insert a Synth Player region at the playhead", "style, bars and any Synth key");
     add("kantus.player.regenerate", "Regenerate with a new seed", "clipId, seed");
-    add("kantus.player.setParameter", "Change one Session Player key", "clipId, name, value");
+    add("kantus.player.setParameter", "Change one Komites key", "clipId, name, value");
     add("kantus.player.convertToMidi", "Remove the PLAYER block and keep the notes", "clipId");
     add("kantus.player.copyToNewMidiTrack", "Copy the notes to a new MIDI track and keep the region live", "clipId");
     add("kantus.player.insertPerMarker", "Create one region per arrangement marker", "type, style");
-    add("kantus.player.upgradeAll", "Upgrade out of date Session Player regions", "dryRun");
+    add("kantus.player.upgradeAll", "Upgrade out of date Komites regions", "dryRun");
 
     return juce::var(commands);
 }
@@ -4407,7 +4407,7 @@ bool PlayerController::applyPreset(te::MidiClip& clip, const juce::String& prese
                 setKey(p, "presetId", presetId);
                 setKey(p, "keepSettingsOnStyleChange", true);
                 return setParams(clip, p, error,
-                                 label.isNotEmpty() ? label : juce::String("Apply Session Player Preset"));
+                                 label.isNotEmpty() ? label : juce::String("Apply Komites Preset"));
             }
         }
 
@@ -4432,7 +4432,7 @@ juce::var PlayerController::previewParams(const te::MidiClip& clip, const juce::
     };
 
     if (! isPlayerRegion(clip))
-        return fail("not a Session Player region");
+        return fail("not a Komites region");
     if (params.getDynamicObject() == nullptr)
         return fail("params must be an object");
 
@@ -4669,7 +4669,7 @@ bool PlayerController::newTake(te::MidiClip& clip, juce::String* error, const ju
     };
 
     if (! isPlayerRegion(clip))
-        return fail("not a Session Player region");
+        return fail("not a Komites region");
 
     const auto recipe = getRecipe(clip);
     auto seeds = seedsFromText(getKey(recipe, "takeSeeds"));
@@ -4717,7 +4717,7 @@ bool PlayerController::pinTake(te::MidiClip& clip, int seed, juce::String* error
     };
 
     if (! isPlayerRegion(clip))
-        return fail("not a Session Player region");
+        return fail("not a Komites region");
 
     const auto recipe = getRecipe(clip);
     auto seeds = seedsFromText(getKey(recipe, "takeSeeds"));
@@ -4750,7 +4750,7 @@ bool PlayerController::setActiveTake(te::MidiClip& clip, int seed, juce::String*
     };
 
     if (! isPlayerRegion(clip))
-        return fail("not a Session Player region");
+        return fail("not a Komites region");
 
     const auto seeds = seedsFromText(getKey(getRecipe(clip), "takeSeeds"));
     const auto found = std::find(seeds.begin(), seeds.end(), seed);
@@ -5098,7 +5098,7 @@ bool PlayerController::saveUserPreset(const te::MidiClip& clip, const juce::Stri
     };
 
     if (! isPlayerRegion(clip))
-        return fail("not a Session Player region");
+        return fail("not a Komites region");
 
     const auto trimmed = name.trim();
     if (trimmed.isEmpty())

@@ -31,7 +31,7 @@ Allowed only for reversible, non-creative transport, loop, marker, and audition 
 - `ui.highlight`, `ui.clearHighlight`
 
 ### 2.2 Act With Auto-Snapshot + Atomic Batch (In `RW`)
-When Doc asks Auris to jam with Session Players, write a 2-take sketch, load a patch/preset, insert MIDI FX or Audio FX, adjust mix/EQ/Trim, or resolve pinned comments:
+When Doc asks Auris to jam with Komites, write a 2-take sketch, load a patch/preset, insert MIDI FX or Audio FX, adjust mix/EQ/Trim, or resolve pinned comments:
 1. Save a recovery point first: `snapshot.save` named `"Before Auris pass"` (so `ComposerComponent` renders the inline `[Toggle A/B] · [Undo Pass]` bar automatically).
 2. Read the relevant `Capabilities/` sheets (`kantus_cap_read`) when loading or tweaking plugins, patches, or mix chains.
 3. Wrap the edit cleanly inside one atomic `batch.apply` (single Undo transaction) rather than dripping partial state across multiple calls.
@@ -50,7 +50,7 @@ Never perform these automatically without direct confirmation from Doc (via chat
 - Deleting, trimming, splitting, quantizing, transposing, muting, or overwriting any **human-recorded audio clip** (vocal/PodMic/DI input) or **human-played MIDI take**.
 - Deleting any non-empty track (`track.delete`) or removing a plugin chain Doc built (`plugin.remove`).
 - Changing global `tempo.set`, `tempo.add`, or `tempo.signatureAdd` across an existing arrangement.
-- Unlocking or overwriting Session Player parameters Doc manually locked (`fillLock`, `swingLock`) or replacing a Session Player region Doc customized without asking.
+- Unlocking or overwriting Komites parameters Doc manually locked (`fillLock`, `swingLock`) or replacing a Komites region Doc customized without asking.
 - Applying an edit for a pinned comment whose anchor status is `lost`.
 - Running `render.export` or overwriting Doc's saved project bundle via `project.save` unless Doc explicitly asked.
 
@@ -78,15 +78,15 @@ After applying a creative mix or tone pass in `RW`:
 
 ---
 
-## 4. Reacting to Human Steering, Undo, and Session Player Edits
+## 4. Reacting to Human Steering, Undo, and Komites Edits
 
 Doc steers Auris through direct music-making as much as through chat. Kantus streams `session.undone` and player.edited notices alongside `session.mutated` when attached; fine-grained note-diff classification (`human_kept`, `human_edited`) is `[DEFERRED: 6.5B]` (verify concrete note diffs via `session.scoreSheet` or `midi.list` rather than guessing).
 
 ### 4.1 When Doc Keeps a Part
 - Do not ask for compliments or celebrate your own part. Record concrete musical facts (patch, register, rhythmic density, turnaround choice) in `projects/<song>.md`. Promote to `memory/musical_taste.md` only after seeing a pattern across multiple sessions or explicit confirmation.
 
-### 4.2 When Doc Reshapes a Part or Edits a Session Player (player.edited notice)
-- Treat manual edits and Session Player adjustments (`complexity`, `intensity`, `fillLock`, `swingLock`, `follow`, `player.setRegionChords`) as high-trust musical dialogue.
+### 4.2 When Doc Reshapes a Part or Edits a Komites Region (player.edited notice)
+- Treat manual edits and Komites adjustments (`complexity`, `intensity`, `fillLock`, `swingLock`, `follow`, `player.setRegionChords`) as high-trust musical dialogue.
 - Inspect the real state via `player.inspectRegion` or `session.scoreSheet` before writing adjacent sections so Verse 2 or Chorus 2 honors Doc's refinement. Never overwrite locked parameters without asking.
 
 ### 4.3 When Doc Undoes an Auris Pass (`session.undone` / `[Undo Pass]`)

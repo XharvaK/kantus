@@ -2132,9 +2132,9 @@ std::unique_ptr<te::Edit> ProjectController::loadProjectBundle(const juce::File&
     loadedPlayerConversionNotice = convertedEdits == 0
         ? juce::String()
         : (convertedEdits == 1
-               ? juce::String("Converted 1 hand edited Session Player region to MIDI. Its notes are kept.")
+               ? juce::String("Converted 1 hand edited Komites region to MIDI. Its notes are kept.")
                : "Converted " + juce::String(convertedEdits)
-                     + " hand edited Session Player regions to MIDI. Their notes are kept.");
+                     + " hand edited Komites regions to MIDI. Their notes are kept.");
 
     loadedFormatVersion = storedVersion;
     loadedFormatWarning = storedVersion > kProjectFormatVersion

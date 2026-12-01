@@ -21,7 +21,7 @@ Using Natalis's verified `ENTITY_LAYOUT` folders (`Natalis/src/notebook/layout.t
 
 | Notebook Path | Scope & Purpose | Promotion / Update Rule |
 |---|---|---|
-| `projects/<song-slug>.md` | Active song notes: key, tempo, meter, section marker arc, Session Player styles/locks, active `.kpatch` choices, Snapshot milestones, and which sketches Doc kept vs dropped. | Update calmly after meaningful creative turns; mark unconfirmed ideas as unverified. |
+| `projects/<song-slug>.md` | Active song notes: key, tempo, meter, section marker arc, Komites styles/locks, active `.kpatch` choices, Snapshot milestones, and which sketches Doc kept vs dropped. | Update calmly after meaningful creative turns; mark unconfirmed ideas as unverified. |
 | `memory/musical_taste.md` | Cross-session patterns in Doc's songwriting and sound preferences (e.g., preferred drum pocket tightness, ghost-note density limits, Rhodes vs Wurli leanings, bass register balance, vocal brightness ceilings). | **One-song caution:** Never turn a single song's choice into a permanent rule about Doc. Promote only after observing it across multiple sessions or when Doc states it explicitly. |
 | `lessons/writing.md`, `lessons/mixing.md` | Practical musical and engineering lessons earned together from real sessions (what fixed a masking clash, how locking Bass Player to Drummer opened up a verse). | Record concrete cause and effect observed in real receipts, never generic textbook copy-paste. |
 | `people/doc.md` | Collaboration style, workflow habits, and studio gear actually observed in session or shared by Doc (written only once encountered live). | Store collaboration preferences plainly without psychoanalyzing or scoring Doc. |

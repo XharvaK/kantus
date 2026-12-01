@@ -2355,7 +2355,7 @@ void MainComponent::setupCommands()
             args->setProperty("clipId", midi->itemID.toString());
             const auto result = service.execute("player.copyToNewMidiTrack", juce::var(args.get()));
             if (result.status == "rejected")
-                showNotice("Could not copy the Session Player to a new MIDI track.");
+                showNotice("Could not copy the Komites region to a new MIDI track.");
         }
         refreshAfterCommand();
     }, selectedTrackHasPlayerRegion);
@@ -5469,7 +5469,7 @@ void MainComponent::applyNewTracksRequest(const NewTracksRequest& request)
                     insert.params = juce::var(pObj);
                 }
 
-                undo::beginBatchTransaction(edit, "Insert Session Player");
+                undo::beginBatchTransaction(edit, "Insert Komites");
                 undo::BatchScope scope;
                 SessionPlayerPatch::InsertResult res;
                 juce::String err;
@@ -6081,7 +6081,7 @@ void MainComponent::openProjectFile(const juce::File& target)
 
         const auto upgradedPlayers = session.getProjectController().getLoadedPlayerUpgrades();
         if (upgradedPlayers > 0)
-            showNotice("Session Players updated (" + juce::String(upgradedPlayers) + " regions)");
+            showNotice("Komites updated (" + juce::String(upgradedPlayers) + " regions)");
 
         const auto conversionNotice = session.getProjectController().getLoadedPlayerConversionNotice();
         if (conversionNotice.isNotEmpty())
@@ -6157,7 +6157,7 @@ void MainComponent::promptForRecovery(const SessionSafety::RecoveryInfo& info, s
 
                 const auto upgradedPlayers = safeThis->session.getProjectController().getLoadedPlayerUpgrades();
                 if (upgradedPlayers > 0)
-                    safeThis->showNotice("Session Players updated (" + juce::String(upgradedPlayers) + " regions)");
+                    safeThis->showNotice("Komites updated (" + juce::String(upgradedPlayers) + " regions)");
 
                 const auto conversionNotice = safeThis->session.getProjectController().getLoadedPlayerConversionNotice();
                 if (conversionNotice.isNotEmpty())
@@ -8973,7 +8973,7 @@ void MainComponent::paintBottomPane(juce::Graphics& g, juce::Rectangle<int> area
     if (activeBottomTab == BottomTab::sessionPlayer && dockedPlayerView == nullptr) {
         g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
         g.setFont(laf.makeFont(norma::core::text::body));
-        g.drawText("Double-click a Session Player region in Arrange to edit its pattern here.",
+        g.drawText("Double-click a Komites region in Arrange to edit its pattern here.",
                    area, juce::Justification::centred);
     } else if (activeBottomTab == BottomTab::audioTrack && dockedAudioView == nullptr) {
         g.setColour(NormaLookAndFeel::colour(t.text_tertiary));

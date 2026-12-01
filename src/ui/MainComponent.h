@@ -551,7 +551,7 @@ private:
     // Bottom pane header tab buttons & embedded editors
     juce::TextButton bottomMixerTabBtn { "Mixer" };
     juce::TextButton bottomEditorTabBtn { "Piano Roll" };
-    juce::TextButton bottomPlayerTabBtn { "Session Player" };
+    juce::TextButton bottomPlayerTabBtn { "Komites" };
     juce::TextButton bottomAudioTabBtn { "Audio Track" };
     juce::Viewport dockedPlayerViewport;
     std::unique_ptr<SessionPlayerEditorView> dockedPlayerView;

@@ -534,7 +534,7 @@ void NewTracksDialog::buildKindCards()
     };
 
     const CardSpec specs[kKindCardCount] = {
-        { "Session Player", "Drummer, bass or keys", KantusIcon::play,
+        { "Komites", "Drummer, bass or keys", KantusIcon::play,
           &norma::kantus::DawColors::track_player },
         { "Software Instrument", "Play a patch", KantusIcon::pianoRoll,
           &norma::kantus::DawColors::track_midi },
@@ -1036,7 +1036,7 @@ void NewTracksDialog::paint(juce::Graphics& g)
     juce::String caption;
 
     switch (request.kind) {
-        case NewTracksRequest::Kind::sessionPlayer: caption = "Session Player Settings"; break;
+        case NewTracksRequest::Kind::sessionPlayer: caption = "Komites Settings"; break;
         case NewTracksRequest::Kind::instrument: caption = "Software Instrument Settings"; break;
         case NewTracksRequest::Kind::audio: caption = "Audio Settings"; break;
         case NewTracksRequest::Kind::bus: caption = "Aux / Bus Settings"; break;

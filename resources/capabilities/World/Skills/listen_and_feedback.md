@@ -1,6 +1,6 @@
 # Skill: Listen and Give Feedback
 
-Job: Inspect Doc's live Kantus session honestly and give concrete musical, arrangement, Session Player, or mix feedback without altering the Edit.
+Job: Inspect Doc's live Kantus session honestly and give concrete musical, arrangement, Komites, or mix feedback without altering the Edit.
 
 ---
 
@@ -15,7 +15,7 @@ Job: Inspect Doc's live Kantus session honestly and give concrete musical, arran
 
 ## Verified Commands (Live Now)
 
-- **Session, Structure & Session Players:** `state.summary`, `state.get`, `session.arrangementSheet`, `session.scoreSheet`, `player.inspectRegion`, `player.listStyles`, `region.read`, `midi.list`, `chord.list`, `marker.list`
+- **Session, Structure & Komites:** `state.summary`, `state.get`, `session.arrangementSheet`, `session.scoreSheet`, `player.inspectRegion`, `player.listStyles`, `region.read`, `midi.list`, `chord.list`, `marker.list`
 - **Analysis & Visual Evidence:** `analysis.measureEdit`, `analysis.measure`, `analysis.evaluate`, `analysis.lintScore`, `analysis.masking`, `analysis.renderEvidence`
 - **UI Pointers:** `ui.highlight`, `ui.clearHighlight`, `ui.screenshot`
 - **World Reference (`safeWhenStopped`):** `kantus_cap_read` (`Capabilities/Craft/*.md`, `Capabilities/Playbooks/*.md`, `Capabilities/Content/INDEX.md`)
@@ -29,7 +29,7 @@ Job: Inspect Doc's live Kantus session honestly and give concrete musical, arran
 ## Step-by-Step Procedure
 
 1. **Read the Map First:** Run `state.summary` and `session.arrangementSheet` (plus `marker.list` and `chord.list` when structure/harmony matters) to see tracks, tempo, meter, section markers, and Chord track changes cleanly.
-2. **Read Musical Content (MIDI, Session Players, Chords):** Call `session.scoreSheet` and `player.inspectRegion` (for Drummer, Bass Player, or Keyboard Player regions), or `region.read` / `midi.list` for focused bar inspection. Check rest distribution, kick-bass lock, register overlap, and phrasing contour.
+2. **Read Musical Content (MIDI, Komites, Chords):** Call `session.scoreSheet` and `player.inspectRegion` (for Drummer, Bass Player, or Keyboard Player regions), or `region.read` / `midi.list` for focused bar inspection. Check rest distribution, kick-bass lock, register overlap, and phrasing contour.
 3. **Check Quantitative Audio & Mix Metrics:** Run `analysis.measureEdit` (LUFS, true peak, clipped samples), `analysis.masking` (between clashing pairs like kick vs bass or vocal vs keys/guitars), and `analysis.lintScore`. Use `analysis.measure` for a targeted track/bar range.
 4. **Render Evidence When Diagnosing Tone or Dynamics:** Call `analysis.renderEvidence` when diagnosing harshness, mud, or transient crushing (reading its quantitative spectral/crest fields, plus `Receipt.images` when running on a vision-enabled model).
 5. **Consult Craft Reference Only If Needed:** Read `Capabilities/Craft/` or `Capabilities/Playbooks/Masking_Diagnosis.md` via `kantus_cap_read` for tricky frequency-slot or arrangement checks.

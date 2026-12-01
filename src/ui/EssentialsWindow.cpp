@@ -134,7 +134,7 @@ const std::vector<SoundContentPack>& soundContentPacks()
         { "GeneralUser GS SoundFont", "Full GM SoundBank (piano, strings, brass, synths, kits)",
           "GM/GeneralUserGS/GeneralUser-GS.sf2",
           "https://schristiancollins.com/generaluser.php" },
-        { "Magenta Groove MIDI Dataset", "Human drum performances for Session Player Drummer",
+        { "Magenta Groove MIDI Dataset", "Human drum performances for Komites Drummer",
           "Groove",
           "https://storage.googleapis.com/magentadata/datasets/groove/groove-v1.0.0-midionly.zip" }
     };

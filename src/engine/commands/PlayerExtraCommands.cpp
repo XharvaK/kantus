@@ -105,7 +105,7 @@ CommandResult handlePlayerUpgradeAll(CommandService& service, const juce::var&)
     commands::setProp(readback, "regions", regions);
     commands::setProp(readback, "summary",
                       dryRun ? juce::String("The upgrade would run; nothing was written.")
-                             : juce::String("Session Players updated (") + juce::String(count) + " regions)");
+                             : juce::String("Komites updated (") + juce::String(count) + " regions)");
 
     auto entry = commands::makeObject();
     commands::setProp(entry, "op", "player.upgradeAll");
@@ -123,7 +123,7 @@ CommandResult handlePlayerSetParams(CommandService& service, const juce::var& ar
     auto* clip = findPlayerClip(edit, commands::argValue(args, "clipId").toString());
 
     if (clip == nullptr || ! PlayerController::isPlayerRegion(*clip))
-        return commands::rejectedResult("rejected.not_found", "No Session Player region with that id.");
+        return commands::rejectedResult("rejected.not_found", "No Komites region with that id.");
 
     const auto params = commands::argValue(args, "params");
     const bool dryRun = service.isDryRunCall() || static_cast<bool>(commands::argValue(args, "dryRun"));
@@ -144,7 +144,7 @@ CommandResult handlePlayerSetParams(CommandService& service, const juce::var& ar
 
     juce::String error;
     if (! PlayerController::setParams(*clip, params, &error,
-                                     labelFor(args, "Adjust Session Player")))
+                                     labelFor(args, "Adjust Komites")))
         return commands::badArgsResult(error, "params");
 
     return writeResult("player.setParams", receiptFor(*clip));
@@ -156,7 +156,7 @@ CommandResult handlePlayerNewTake(CommandService& service, const juce::var& args
     auto* clip = findPlayerClip(edit, commands::argValue(args, "clipId").toString());
 
     if (clip == nullptr || ! PlayerController::isPlayerRegion(*clip))
-        return commands::rejectedResult("rejected.not_found", "No Session Player region with that id.");
+        return commands::rejectedResult("rejected.not_found", "No Komites region with that id.");
 
     juce::String error;
     if (! PlayerController::newTake(*clip, &error, labelFor(args, "New Take")))
@@ -175,7 +175,7 @@ CommandResult handlePlayerTakesList(CommandService& service, const juce::var& ar
     auto* clip = findPlayerClip(edit, commands::argValue(args, "clipId").toString());
 
     if (clip == nullptr || ! PlayerController::isPlayerRegion(*clip))
-        return commands::rejectedResult("rejected.not_found", "No Session Player region with that id.");
+        return commands::rejectedResult("rejected.not_found", "No Komites region with that id.");
 
     auto readback = commands::makeObject();
     commands::setProp(readback, "clipId", clip->itemID.toString());
@@ -193,7 +193,7 @@ CommandResult handlePlayerTakesPin(CommandService& service, const juce::var& arg
     auto* clip = findPlayerClip(edit, commands::argValue(args, "clipId").toString());
 
     if (clip == nullptr || ! PlayerController::isPlayerRegion(*clip))
-        return commands::rejectedResult("rejected.not_found", "No Session Player region with that id.");
+        return commands::rejectedResult("rejected.not_found", "No Komites region with that id.");
 
     std::optional<bool> pinned;
     if (commands::hasArg(args, "pinned"))
@@ -217,7 +217,7 @@ CommandResult handlePlayerSetPattern(CommandService& service, const juce::var& a
     auto* clip = findPlayerClip(edit, commands::argValue(args, "clipId").toString());
 
     if (clip == nullptr || ! PlayerController::isPlayerRegion(*clip))
-        return commands::rejectedResult("rejected.not_found", "No Session Player region with that id.");
+        return commands::rejectedResult("rejected.not_found", "No Komites region with that id.");
 
     juce::String error;
     if (! PlayerController::setPattern(*clip, commands::argValue(args, "patterns"), &error,
@@ -233,7 +233,7 @@ CommandResult handlePlayerPresetSave(CommandService& service, const juce::var& a
     auto* clip = findPlayerClip(edit, commands::argValue(args, "clipId").toString());
 
     if (clip == nullptr || ! PlayerController::isPlayerRegion(*clip))
-        return commands::rejectedResult("rejected.not_found", "No Session Player region with that id.");
+        return commands::rejectedResult("rejected.not_found", "No Komites region with that id.");
 
     juce::String error;
     if (! PlayerController::saveUserPreset(*clip, commands::argValue(args, "name").toString(),
@@ -264,11 +264,11 @@ CommandResult handlePlayerPresetApply(CommandService& service, const juce::var& 
     auto* clip = findPlayerClip(edit, commands::argValue(args, "clipId").toString());
 
     if (clip == nullptr || ! PlayerController::isPlayerRegion(*clip))
-        return commands::rejectedResult("rejected.not_found", "No Session Player region with that id.");
+        return commands::rejectedResult("rejected.not_found", "No Komites region with that id.");
 
     juce::String error;
     if (! PlayerController::applyPreset(*clip, commands::argValue(args, "name").toString(), &error,
-                                        labelFor(args, "Apply Session Player Preset")))
+                                        labelFor(args, "Apply Komites Preset")))
         return commands::badArgsResult(error, "name");
 
     return writeResult("player.preset.apply", receiptFor(*clip));
@@ -280,7 +280,7 @@ CommandResult handlePlayerConvertToMidi(CommandService& service, const juce::var
     auto* clip = findPlayerClip(edit, commands::argValue(args, "clipId").toString());
 
     if (clip == nullptr || ! PlayerController::isPlayerRegion(*clip))
-        return commands::rejectedResult("rejected.not_found", "No Session Player region with that id.");
+        return commands::rejectedResult("rejected.not_found", "No Komites region with that id.");
 
     const bool confirmed = service.wasConfirmedCall()
                            || static_cast<bool>(commands::argValue(args, "confirm"));
@@ -302,7 +302,7 @@ CommandResult handlePlayerConvertToMidi(CommandService& service, const juce::var
                                         + SessionPlayerPatch::displayName(PlayerController::playerType(*clip))
                                         + " to MIDI");
     if (! PlayerController::convertToMidi(*clip, undoLabel))
-        return commands::badArgsResult("the region is not a Session Player region", "clipId");
+        return commands::badArgsResult("the region is not a Komites region", "clipId");
 
     auto readback = commands::makeObject();
     commands::setProp(readback, "clipId", clip->itemID.toString());
@@ -321,7 +321,7 @@ CommandResult handlePlayerCopyToNewMidiTrack(CommandService& service, const juce
     auto* clip = findPlayerClip(edit, commands::argValue(args, "clipId").toString());
 
     if (clip == nullptr || ! PlayerController::isPlayerRegion(*clip))
-        return commands::rejectedResult("rejected.not_found", "No Session Player region with that id.");
+        return commands::rejectedResult("rejected.not_found", "No Komites region with that id.");
 
     auto* sourceTrack = dynamic_cast<te::AudioTrack*>(clip->getTrack());
 
@@ -360,7 +360,7 @@ CommandResult handlePlayerExplain(CommandService& service, const juce::var& args
     auto* clip = findPlayerClip(edit, commands::argValue(args, "clipId").toString());
 
     if (clip == nullptr || ! PlayerController::isPlayerRegion(*clip))
-        return commands::rejectedResult("rejected.not_found", "No Session Player region with that id.");
+        return commands::rejectedResult("rejected.not_found", "No Komites region with that id.");
 
     return readResult(PlayerController::explain(*clip));
 }
@@ -387,7 +387,7 @@ CommandResult handleBandInspect(CommandService& service, const juce::var& args)
 
         if (region == nullptr)
             return commands::rejectedResult("rejected.not_found",
-                                            "No Session Player region on that track.");
+                                            "No Komites region on that track.");
 
         startBeat = clipStartBeatOf(edit, *region);
         const auto recipe = PlayerController::getRecipe(*region);
@@ -418,12 +418,12 @@ void replaceSpec(std::vector<CommandSpec>& list, CommandSpec spec)
 } // namespace
 
 // Player commands beyond the core insert/regenerate set: upgrades, inspection and
-// the player-owned extras added by the Session Player streams.
+// the player-owned extras added by the Komites streams.
 void appendPlayerExtraSpecs(std::vector<CommandSpec>& list)
 {
     using namespace commands;
 
-    list.push_back({ "player.upgradeAll", "Upgrade Session Player Regions", "reversible", "document",
+    list.push_back({ "player.upgradeAll", "Upgrade Komites Regions", "reversible", "document",
                      objectSchema({ { "dryRun", booleanSchema() } }),
                      [](CommandService& service, const juce::var& args)
                      {
@@ -433,7 +433,7 @@ void appendPlayerExtraSpecs(std::vector<CommandSpec>& list)
 
     // U-01 (R20 12.1): player.setParams gains an in memory preview, an args dryRun and an
     // actor label. It stays one spec with the core id.
-    replaceSpec(list, { "player.setParams", "Set Session Player Parameters", "reversible", "document",
+    replaceSpec(list, { "player.setParams", "Set Komites Parameters", "reversible", "document",
                         objectSchema({ { "clipId", stringSchema(1) },
                                        { "params", typeSchema("object") },
                                        { "dryRun", booleanSchema() },
@@ -445,7 +445,7 @@ void appendPlayerExtraSpecs(std::vector<CommandSpec>& list)
                         },
                         true });
 
-    replaceSpec(list, { "player.convertToMidi", "Convert Session Player to MIDI", "reversible", "document",
+    replaceSpec(list, { "player.convertToMidi", "Convert Komites to MIDI", "reversible", "document",
                         objectSchema({ { "clipId", stringSchema(1) },
                                        { "confirm", booleanSchema() },
                                        { "actor", stringSchema() } },
@@ -455,7 +455,7 @@ void appendPlayerExtraSpecs(std::vector<CommandSpec>& list)
                             return handlePlayerConvertToMidi(service, args);
                         } });
 
-    list.push_back({ "player.copyToNewMidiTrack", "Copy Session Player to New MIDI Track", "reversible", "document",
+    list.push_back({ "player.copyToNewMidiTrack", "Copy Komites to New MIDI Track", "reversible", "document",
                      objectSchema({ { "clipId", stringSchema(1) }, { "actor", stringSchema() } },
                                   { "clipId" }),
                      [](CommandService& service, const juce::var& args)
@@ -463,7 +463,7 @@ void appendPlayerExtraSpecs(std::vector<CommandSpec>& list)
                          return handlePlayerCopyToNewMidiTrack(service, args);
                      } });
 
-    list.push_back({ "player.newTake", "New Session Player Take", "reversible", "document",
+    list.push_back({ "player.newTake", "New Komites Take", "reversible", "document",
                      objectSchema({ { "clipId", stringSchema(1) }, { "actor", stringSchema() } },
                                   { "clipId" }),
                      [](CommandService& service, const juce::var& args)
@@ -471,14 +471,14 @@ void appendPlayerExtraSpecs(std::vector<CommandSpec>& list)
                          return handlePlayerNewTake(service, args);
                      } });
 
-    list.push_back({ "player.takes.list", "List Session Player Takes", "read", "document",
+    list.push_back({ "player.takes.list", "List Komites Takes", "read", "document",
                      objectSchema({ { "clipId", stringSchema(1) } }, { "clipId" }),
                      [](CommandService& service, const juce::var& args)
                      {
                          return handlePlayerTakesList(service, args);
                      } });
 
-    list.push_back({ "player.takes.pin", "Pin Session Player Take", "reversible", "document",
+    list.push_back({ "player.takes.pin", "Pin Komites Take", "reversible", "document",
                      objectSchema({ { "clipId", stringSchema(1) },
                                     { "seed", integerSchema(0) },
                                     { "pinned", booleanSchema() },
@@ -503,7 +503,7 @@ void appendPlayerExtraSpecs(std::vector<CommandSpec>& list)
                          return handlePlayerSetPattern(service, args);
                      } });
 
-    list.push_back({ "player.preset.save", "Save Session Player Preset", "reversible", "document",
+    list.push_back({ "player.preset.save", "Save Komites Preset", "reversible", "document",
                      objectSchema({ { "clipId", stringSchema(1) },
                                     { "name", stringSchema(1) },
                                     { "note", stringSchema() } },
@@ -513,7 +513,7 @@ void appendPlayerExtraSpecs(std::vector<CommandSpec>& list)
                          return handlePlayerPresetSave(service, args);
                      } });
 
-    list.push_back({ "player.preset.list", "List Session Player Presets", "read", "document",
+    list.push_back({ "player.preset.list", "List Komites Presets", "read", "document",
                      objectSchema({ { "type", enumSchema("string", { "drummer", "bass", "keys", "synth" }) } },
                                   { "type" }),
                      [](CommandService& service, const juce::var& args)
@@ -521,7 +521,7 @@ void appendPlayerExtraSpecs(std::vector<CommandSpec>& list)
                          return handlePlayerPresetList(service, args);
                      } });
 
-    list.push_back({ "player.preset.apply", "Apply Session Player Preset", "reversible", "document",
+    list.push_back({ "player.preset.apply", "Apply Komites Preset", "reversible", "document",
                      objectSchema({ { "clipId", stringSchema(1) },
                                     { "name", stringSchema(1) },
                                     { "actor", stringSchema() } },
@@ -540,7 +540,7 @@ void appendPlayerExtraSpecs(std::vector<CommandSpec>& list)
                          return handleBandInspect(service, args);
                      } });
 
-    list.push_back({ "player.explain", "Explain Session Player", "read", "document",
+    list.push_back({ "player.explain", "Explain Komites", "read", "document",
                      objectSchema({ { "clipId", stringSchema(1) } }, { "clipId" }),
                      [](CommandService& service, const juce::var& args)
                      {

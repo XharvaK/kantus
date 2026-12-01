@@ -5440,7 +5440,7 @@ CommandResult handlePlayerSetParams(CommandService& service, const juce::var& ar
     auto* clip = findMidiClipById(edit, argValue(args, "clipId").toString());
 
     if (clip == nullptr || ! PlayerController::isPlayerRegion(*clip))
-        return rejectedResult("rejected.not_found", "No Session Player region with that id.");
+        return rejectedResult("rejected.not_found", "No Komites region with that id.");
 
     const auto clipId = clip->itemID.toString();
     const auto before = playerHashes(edit);
@@ -5462,7 +5462,7 @@ CommandResult handlePlayerSetFollow(CommandService& service, const juce::var& ar
     auto* clip = findMidiClipById(edit, argValue(args, "clipId").toString());
 
     if (clip == nullptr || ! PlayerController::isPlayerRegion(*clip))
-        return rejectedResult("rejected.not_found", "No Session Player region with that id.");
+        return rejectedResult("rejected.not_found", "No Komites region with that id.");
 
     auto params = makeObject();
 
@@ -5496,7 +5496,7 @@ CommandResult handlePlayerSetRegionChords(CommandService& service, const juce::v
     auto* clip = findMidiClipById(edit, argValue(args, "clipId").toString());
 
     if (clip == nullptr || ! PlayerController::isPlayerRegion(*clip))
-        return rejectedResult("rejected.not_found", "No Session Player region with that id.");
+        return rejectedResult("rejected.not_found", "No Komites region with that id.");
 
     const auto clipId = clip->itemID.toString();
     const auto before = playerHashes(edit);
@@ -5515,7 +5515,7 @@ CommandResult handlePlayerSetParam(CommandService& service, const juce::var& arg
     auto* clip = findMidiClipById(edit, argValue(args, "clipId").toString());
 
     if (clip == nullptr || ! PlayerController::isPlayerRegion(*clip))
-        return rejectedResult("rejected.not_found", "No Session Player region with that id.");
+        return rejectedResult("rejected.not_found", "No Komites region with that id.");
 
     const auto clipId = clip->itemID.toString();
     auto params = makeObject();
@@ -5544,13 +5544,13 @@ CommandResult handlePlayerRegenerate(CommandService& service, const juce::var& a
     auto* clip = findMidiClipById(edit, argValue(args, "clipId").toString());
 
     if (clip == nullptr || ! PlayerController::isPlayerRegion(*clip))
-        return rejectedResult("rejected.not_found", "No Session Player region with that id.");
+        return rejectedResult("rejected.not_found", "No Komites region with that id.");
 
     const auto clipId = clip->itemID.toString();
     const auto before = playerHashes(edit);
     const auto undoLabel = argValue(args, "actor").toString() == "auris"
-                               ? juce::String("Auris: Regenerate Session Player")
-                               : juce::String("Regenerate Session Player");
+                               ? juce::String("Auris: Regenerate Komites")
+                               : juce::String("Regenerate Komites");
     const bool newSeed = hasArg(args, "newSeed") && static_cast<bool>(argValue(args, "newSeed"));
 
     if (newSeed || hasArg(args, "seed")) {
@@ -5564,7 +5564,7 @@ CommandResult handlePlayerRegenerate(CommandService& service, const juce::var& a
         if (! PlayerController::setParams(*clip, params, &error, undoLabel))
             return badArgsResult(error, "seed");
     } else if (! PlayerController::regenerate(*clip, undoLabel)) {
-        return badArgsResult("the region is not a Session Player region", "clipId");
+        return badArgsResult("the region is not a Komites region", "clipId");
     }
 
     const auto report = regionReport(edit, before, { clipId }, {});
@@ -5577,13 +5577,13 @@ CommandResult handlePlayerConvertToMidi(CommandService& service, const juce::var
     auto* clip = findMidiClipById(edit, argValue(args, "clipId").toString());
 
     if (clip == nullptr || ! PlayerController::isPlayerRegion(*clip))
-        return rejectedResult("rejected.not_found", "No Session Player region with that id.");
+        return rejectedResult("rejected.not_found", "No Komites region with that id.");
 
     const auto undoLabel = argValue(args, "actor").toString() == "auris"
-                               ? juce::String("Auris: Convert Session Player to MIDI")
+                               ? juce::String("Auris: Convert Komites to MIDI")
                                : juce::String();
     if (! PlayerController::convertToMidi(*clip, undoLabel))
-        return badArgsResult("the region is not a Session Player region", "clipId");
+        return badArgsResult("the region is not a Komites region", "clipId");
 
     auto readback = makeObject();
     setProp(readback, "clipId", clip->itemID.toString());
@@ -5603,7 +5603,7 @@ CommandResult handlePlayerInspectRegion(CommandService& service, const juce::var
     auto* clip = findMidiClipById(edit, argValue(args, "clipId").toString());
 
     if (clip == nullptr || ! PlayerController::isPlayerRegion(*clip))
-        return rejectedResult("rejected.not_found", "No Session Player region with that id.");
+        return rejectedResult("rejected.not_found", "No Komites region with that id.");
 
     auto readback = makeObject();
     setProp(readback, "clipId", clip->itemID.toString());
@@ -8086,7 +8086,7 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                          return handlePlayerInsertDrummer(service, args);
                      } });
 
-    list.push_back({ "player.setParam", "Set Session Player Parameter", "reversible", "document",
+    list.push_back({ "player.setParam", "Set Komites Parameter", "reversible", "document",
                      objectSchema({
                                       { "clipId", stringSchema(1) },
                                       { "name", stringSchema(1) },
@@ -8098,21 +8098,21 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                          return handlePlayerSetParam(service, args);
                      } });
 
-    list.push_back({ "player.regenerate", "Regenerate Session Player", "reversible", "document",
+    list.push_back({ "player.regenerate", "Regenerate Komites", "reversible", "document",
                      playerRegenerateSchema(),
                      [](CommandService& service, const juce::var& args)
                      {
                          return handlePlayerRegenerate(service, args);
                      } });
 
-    list.push_back({ "player.convertToMidi", "Convert Session Player to MIDI", "reversible", "document",
+    list.push_back({ "player.convertToMidi", "Convert Komites to MIDI", "reversible", "document",
                      playerClipIdSchema(),
                      [](CommandService& service, const juce::var& args)
                      {
                          return handlePlayerConvertToMidi(service, args);
                      } });
 
-    list.push_back({ "player.insert", "Insert Session Player Region", "reversible", "document",
+    list.push_back({ "player.insert", "Insert Komites Region", "reversible", "document",
                      playerInsertSchema(false),
                      [](CommandService& service, const juce::var& args)
                      {
@@ -8140,49 +8140,49 @@ std::vector<CommandSpec> CommandService::buildSpecs()
                          return handlePlayerInsert(service, args, juce::String("synth"), "player.insertSynth");
                      } });
 
-    list.push_back({ "player.insertPerMarker", "Insert Session Players per Marker", "reversible", "document",
+    list.push_back({ "player.insertPerMarker", "Insert Komites per Marker", "reversible", "document",
                      playerInsertPerMarkerSchema(),
                      [](CommandService& service, const juce::var& args)
                      {
                          return handlePlayerInsertPerMarker(service, args);
                      } });
 
-    list.push_back({ "player.setParams", "Set Session Player Parameters", "reversible", "document",
+    list.push_back({ "player.setParams", "Set Komites Parameters", "reversible", "document",
                      playerSetParamsSchema(),
                      [](CommandService& service, const juce::var& args)
                      {
                          return handlePlayerSetParams(service, args);
                      } });
 
-    list.push_back({ "player.setFollow", "Set Session Player Follow", "reversible", "document",
+    list.push_back({ "player.setFollow", "Set Komites Follow", "reversible", "document",
                      playerSetFollowSchema(),
                      [](CommandService& service, const juce::var& args)
                      {
                          return handlePlayerSetFollow(service, args);
                      } });
 
-    list.push_back({ "player.setRegionChords", "Set Session Player Region Chords", "reversible", "document",
+    list.push_back({ "player.setRegionChords", "Set Komites Region Chords", "reversible", "document",
                      playerSetRegionChordsSchema(),
                      [](CommandService& service, const juce::var& args)
                      {
                          return handlePlayerSetRegionChords(service, args);
                      } });
 
-    list.push_back({ "player.inspectRegion", "Inspect Session Player Region", "read", "document",
+    list.push_back({ "player.inspectRegion", "Inspect Komites Region", "read", "document",
                      playerClipIdSchema(),
                      [](CommandService& service, const juce::var& args)
                      {
                          return handlePlayerInspectRegion(service, args);
                      } });
 
-    list.push_back({ "player.listStyles", "List Session Player Styles", "read", "document",
+    list.push_back({ "player.listStyles", "List Komites Styles", "read", "document",
                      playerListStylesSchema(),
                      [](CommandService& service, const juce::var& args)
                      {
                          return handlePlayerListStyles(service, args);
                      } });
 
-    list.push_back({ "player.jam", "Jam with Session Players", "reversible", "document",
+    list.push_back({ "player.jam", "Jam with Komites", "reversible", "document",
                      playerJamSchema(),
                      [](CommandService& service, const juce::var& args)
                      {

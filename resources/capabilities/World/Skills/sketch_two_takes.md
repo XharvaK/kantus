@@ -1,6 +1,6 @@
 # Skill: Sketch Two Contrasting Takes (2-Take Sketch Jam)
 
-Job: Co-write and set up two contrasting musical options (Take A and Take B) over Doc's existing beat, Session Player groove, or chord progression without altering Doc's own tracks.
+Job: Co-write and set up two contrasting musical options (Take A and Take B) over Doc's existing beat, Komites groove, or chord progression without altering Doc's own tracks.
 
 ---
 
@@ -12,7 +12,7 @@ Job: Co-write and set up two contrasting musical options (Take A and Take B) ove
   - **Same-Sound Takes (Default — Zero Mixer Clutter):** Create **one** sketch track loaded with a rich `.kpatch` (`library.loadPatch`), place both Take A and Take B clips on that track, keep **Take A unmuted** (`region.setMute { muted: false }`) and **Take B muted** (`region.setMute { muted: true }`)—or place Take B cleanly at the next cycle bar span if Doc prefers back-to-back listening—so only Take A plays immediately and flipping takes requires one `region.setMute` toggle!
   - **Contrasting-Patch Takes (e.g. Suitcase Rhodes vs Warm Pad):** Use a clean two-track pair (`Take A` unmuted, `Take B` muted via `mixer.set`) and consolidate once Doc picks a winner.
 - **Show Over Lecture:** Put musical intelligence into velocity contour, rests, voice leading, and pocket lock rather than prose theory lectures.
-- **Raw Audio Constraint:** Lock tightly onto MIDI tracks, Session Player regions (`player.inspectRegion`), tempo/meter, markers, and the Chord track (`chord.list`). If Doc's canvas is pure unannotated audio with an empty Chord track, inspect energy via `analysis.measureEdit` and ask Doc for the key/chords rather than faking audio pitch transcription.
+- **Raw Audio Constraint:** Lock tightly onto MIDI tracks, Komites regions (`player.inspectRegion`), tempo/meter, markers, and the Chord track (`chord.list`). If Doc's canvas is pure unannotated audio with an empty Chord track, inspect energy via `analysis.measureEdit` and ask Doc for the key/chords rather than faking audio pitch transcription.
 
 ---
 
@@ -20,7 +20,7 @@ Job: Co-write and set up two contrasting musical options (Take A and Take B) ove
 
 - **Canvas, Groove & Harmony Inspection:** `state.summary`, `session.arrangementSheet`, `session.scoreSheet`, `player.inspectRegion`, `chord.list`, `marker.list`, `midi.list`, `region.read`
 - **Track, Patch & Clip Construction:** `track.create`, `track.rename`, `library.listPatches`, `library.loadPatch`, `clip.createMidi`, `clip.move`, `clip.split`, `clip.trim`, `clip.createAlias`, `region.setMute`, `region.rename`
-- **Composition, MIDI & Session Players:** `chord.add`, `chord.set`, `compose.progression`, `compose.drumGrid`, `compose.euclid`, `compose.seq`, `midi.addNotes`, `midi.removeNotes`, `midi.transpose`, `midi.quantize`, `player.insertBass`, `player.insertKeys`, `player.insertDrummer`, `player.setParams`, `player.setFollow`, `player.setRegionChords`
+- **Composition, MIDI & Komites:** `chord.add`, `chord.set`, `compose.progression`, `compose.drumGrid`, `compose.euclid`, `compose.seq`, `midi.addNotes`, `midi.removeNotes`, `midi.transpose`, `midi.quantize`, `player.insertBass`, `player.insertKeys`, `player.insertDrummer`, `player.setParams`, `player.setFollow`, `player.setRegionChords`
 - **Plugins, MIDI FX & Presets:** `plugin.listCatalog`, `plugin.insert` (supports `kantusArpeggiator`, `kantusChordTrigger`, `kantusMidiTransposer`), `plugin.listPresets`, `plugin.loadPreset`, `kantus_cap_read`
 - **Safety, Batch, Lint & Focus:** `snapshot.save`, `batch.apply`, `mixer.set`, `analysis.lintScore`, `ui.highlight`
 
@@ -32,7 +32,7 @@ Job: Co-write and set up two contrasting musical options (Take A and Take B) ove
 
 ## Step-by-Step Procedure
 
-1. **Listen to Doc's Canvas:** Read `state.summary`, `session.arrangementSheet`, `session.scoreSheet` (and `player.inspectRegion` if Session Players are active), `chord.list`, and `marker.list`. Identify meter, tempo, bar span, kick/snare pocket, harmonic roots, and open frequency registers.
+1. **Listen to Doc's Canvas:** Read `state.summary`, `session.arrangementSheet`, `session.scoreSheet` (and `player.inspectRegion` if Komites are active), `chord.list`, and `marker.list`. Identify meter, tempo, bar span, kick/snare pocket, harmonic roots, and open frequency registers.
 2. **Pull Craft Reference When Needed:** Read `Capabilities/Craft/Groove_And_Pocket.md`, `Harmony_And_Voice_Leading.md`, or `Instrument_Ranges_And_Idioms.md` via `kantus_cap_read` to verify idiomatic ranges and low-interval limits.
 3. **Design Two Contrasting Musical Angles:**
    - **Take A (Grounded / Spacious):** Pocket-locked root/fifth bassline or open shell-voicing keys with deliberate rests leaving room for vocals/melody.

@@ -2581,7 +2581,7 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
 
         bundle.deleteRecursively();
         check("Players_HandEditedRegionLoadNoticeNamesTheConversion",
-              notice.startsWith("Converted 1 hand edited Session Player region to MIDI") && ! notice.contains("\n"));
+              notice.startsWith("Converted 1 hand edited Komites region to MIDI") && ! notice.contains("\n"));
         check("Players_HandEditedRegionLoadsAsMidiWithNotesKept", converted);
         check("Players_UneditedRegionStaysPlayerOnLoad", untouchedStaysLive);
         check("Players_TempoEditLeavesConvertedRegionNotes", tempoKeepsNotes);

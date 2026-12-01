@@ -164,7 +164,7 @@ private:
     juce::ComboBox styleBox;
     juce::ComboBox playerPatchBox;
     juce::ToggleButton loopToggle { "Loop with Cycle" };
-    juce::ToggleButton openEditorToggle { "Open Session Player Editor" };
+    juce::ToggleButton openEditorToggle { "Open Komites Editor" };
 
     // Software Instrument page
     juce::Label instrumentPatchLabel;
