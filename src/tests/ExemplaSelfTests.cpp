@@ -2,9 +2,12 @@
 
 #include "engine/AudioSession.h"
 #include "engine/BandContext.h"
+#include "engine/BassGenerator.h"
 #include "engine/CommandService.h"
 #include "engine/DrummerGenerator.h"
 #include "engine/ExemplaLibrary.h"
+#include "engine/KeysGenerator.h"
+#include "engine/SynthPlayerGenerator.h"
 
 #include <cmath>
 #include <initializer_list>
@@ -377,6 +380,286 @@ void runExemplaSelfTests(AudioSession& session, const CheckFn& check)
 
         check("Exempla_ListStylesExposesHeadlineAndCatalog exposes headline styles and >= 220 Exempla styles",
               hasHeadlines && hasCatalog && noTurkish);
+    }
+
+    auto melodicContext = [](int numerator, double beatUnit, int bars, double bpm, bool includeNoChordBar) {
+        BandContext ctx;
+        ctx.pocket.bpm = bpm;
+        ctx.pocket.beatsPerBar = numerator;
+        ctx.pocket.beatUnit = beatUnit;
+        ctx.pocket.humanize = 0.35;
+        ctx.pocket.bandSeed = 7;
+        ctx.regionStartBar = 0;
+        const double barLen = ctx.beatsPerBar();
+        ctx.regionLengthBeats = static_cast<double>(bars) * barLen;
+        ctx.keyRootPc = 9; // A minor
+
+        const int roots[] = { 9, 5, 0, 7 };
+        const char* names[] = { "Am", "F", "C", "G" };
+        for (int b = 0; b < bars; ++b) {
+            ChordSpan c;
+            c.startBeat = static_cast<double>(b) * barLen;
+            c.endBeat = static_cast<double>(b + 1) * barLen;
+            c.symbol = names[b % 4];
+            c.rootPc = roots[b % 4];
+            c.intervals = (b % 4 == 0) ? std::vector<int> { 0, 3, 7 } : std::vector<int> { 0, 4, 7 };
+            if (includeNoChordBar && b == 2) {
+                c.symbol = "N.C.";
+                c.noChord = true;
+                c.intervals.clear();
+            }
+            ctx.chords.push_back(std::move(c));
+        }
+        return ctx;
+    };
+
+    auto playerNoteCount = [](const std::vector<PlayerEvent>& events) {
+        int count = 0;
+        for (const auto& e : events)
+            if (e.isNote())
+                ++count;
+        return count;
+    };
+
+    auto playerMeanVel = [](const std::vector<PlayerEvent>& events) {
+        double sum = 0.0;
+        int count = 0;
+        for (const auto& e : events) {
+            if (e.isNote()) {
+                sum += e.velocity;
+                ++count;
+            }
+        }
+        return count > 0 ? sum / count : 0.0;
+    };
+
+    // 7. Wave 3A: Exempla loads Bass, Keys, and Synth cards and blocks Turkish.
+    {
+        const auto& lib = ExemplaLibrary::shared();
+        const int bassCards = lib.cardCount("Bass");
+        const int keysCards = lib.cardCount("Keys");
+        const int synthCards = lib.cardCount("Synth");
+        const bool noTurkish = ! lib.hasStyle("Drums", "turkishpop")
+                               && ! lib.hasStyle("Bass", "turkishPop")
+                               && ! lib.hasStyle("Keys", "turkishPop")
+                               && ! lib.hasStyle("Synth", "turkish");
+
+        check("Exempla_LoadsBassKeysSynthCards loads >=220 Bass, >=220 Keys, >=145 Synth and blocks Turkish (got B="
+                  + juce::String(bassCards) + ", K=" + juce::String(keysCards)
+                  + ", S=" + juce::String(synthCards) + ")",
+              bassCards >= 220 && keysCards >= 220 && synthCards >= 145 && noTurkish);
+    }
+
+    // 8. Wave 3A: Meter-aware melodic lookup resolves Bass, Keys, and Synth cards with symbolic cells.
+    {
+        const auto& lib = ExemplaLibrary::shared();
+        const auto* bassKop = lib.findStyle("Bass", "balkan", 11, 8);
+        const auto* keysRuch = lib.findStyle("Keys", "balkan", 7, 8);
+        const auto* synthWave = lib.findStyle("Synth", "synthwave");
+
+        const bool bassOk = bassKop != nullptr && bassKop->id == "Balkan/Bass/kopanitsa"
+                            && bassKop->hasVerseCell1 && bassKop->hasVerseCell2 && bassKop->hasTurnaround
+                            && ! bassKop->verseCell1.tracks.empty() && bassKop->verseCell1.tracks.front().isSymbolic();
+        const bool keysOk = keysRuch != nullptr && keysRuch->id == "Balkan/Keys/ruchenitsa"
+                            && keysRuch->hasVerseCell1 && keysRuch->hasVerseCell2 && keysRuch->hasTurnaround
+                            && ! keysRuch->verseCell1.tracks.empty() && keysRuch->verseCell1.tracks.front().isSymbolic();
+        const bool synthOk = synthWave != nullptr && synthWave->id == "Electronic/Synth/synthwave"
+                             && synthWave->hasVerseCell1
+                             && ! synthWave->verseCell1.tracks.empty() && synthWave->verseCell1.tracks.front().isSymbolic();
+
+        check("Exempla_MeterAwareMelodicLookup resolves Bass/Keys Balkan meters and Synth synthwave",
+              bassOk && keysOk && synthOk);
+    }
+
+    // 9. Wave 3A: Exempla Bass follows chord roots, register, N.C. rests, complexity, intensity, and determinism.
+    {
+        const auto ctx = melodicContext(4, 1.0, 4, 80.0, false);
+        const auto ctxNc = melodicContext(4, 1.0, 4, 80.0, true);
+        const auto ctx11 = melodicContext(11, 0.5, 4, 138.0, false);
+
+        BassRequest req;
+        req.style = "doomMetal";
+        req.bars = 4;
+        req.seed = 7;
+        const auto notes = BassGenerator::generate(req, ctx);
+        const auto repeat = BassGenerator::generate(req, ctx);
+
+        bool rangeOk = playerNoteCount(notes) > 0;
+        int matchedDownbeats = 0;
+        const int expectedRoots[] = { 9, 5, 0, 7 };
+        for (int b = 0; b < 4; ++b) {
+            bool barMatched = false;
+            for (const auto& n : notes) {
+                if (! n.isNote()) continue;
+                if (n.pitch < req.lowestNote || n.pitch > req.highestNote)
+                    rangeOk = false;
+                if (std::abs(n.startBeats - static_cast<double>(b) * 4.0) < 0.15
+                    && (n.pitch % 12) == expectedRoots[b])
+                    barMatched = true;
+            }
+            if (barMatched) ++matchedDownbeats;
+        }
+
+        const auto ncNotes = BassGenerator::generate(req, ctxNc);
+        int notesInNcBar = 0;
+        for (const auto& n : ncNotes)
+            if (n.isNote() && n.startBeats >= 8.0 && n.startBeats < 12.0)
+                ++notesInNcBar;
+
+        auto balkanReq = req;
+        balkanReq.style = "balkan";
+        const auto balkanNotes = BassGenerator::generate(balkanReq, ctx11);
+
+        auto lowCx = req; lowCx.complexity = 0.15;
+        auto highCx = req; highCx.complexity = 0.85;
+        auto lowInt = req; lowInt.intensity = 0.25;
+        auto highInt = req; highInt.intensity = 0.85;
+
+        const int cLow = playerNoteCount(BassGenerator::generate(lowCx, ctx));
+        const int cHigh = playerNoteCount(BassGenerator::generate(highCx, ctx));
+        const double vLow = playerMeanVel(BassGenerator::generate(lowInt, ctx));
+        const double vHigh = playerMeanVel(BassGenerator::generate(highInt, ctx));
+
+        check("Exempla_BassGeneratesChordFollowingNotes follows roots, N.C., complexity/intensity and stays deterministic",
+              rangeOk && matchedDownbeats == 4 && notesInNcBar == 0 && playerNoteCount(balkanNotes) > 0
+                  && cLow < cHigh && vHigh > vLow
+                  && playerEventsHash(notes) == playerEventsHash(repeat));
+    }
+
+    // 10. Wave 3A: Exempla Keys generates LH+RH voicings, honors leftHand=false, N.C., and determinism.
+    {
+        const auto ctx = melodicContext(4, 1.0, 4, 80.0, false);
+        const auto ctxNc = melodicContext(4, 1.0, 4, 80.0, true);
+        const auto ctx7 = melodicContext(7, 0.5, 4, 138.0, false);
+
+        KeysRequest req;
+        req.style = "doomMetal";
+        req.bars = 4;
+        req.seed = 7;
+        const auto notes = KeysGenerator::generate(req, ctx);
+        const auto repeat = KeysGenerator::generate(req, ctx);
+
+        int lhCount = 0;
+        int rhCount = 0;
+        for (const auto& n : notes) {
+            if (! n.isNote()) continue;
+            if (n.pitch < 54) ++lhCount;
+            else ++rhCount;
+        }
+
+        auto rhOnlyReq = req;
+        rhOnlyReq.leftHand = false;
+        const auto rhOnlyNotes = KeysGenerator::generate(rhOnlyReq, ctx);
+        int rhOnlyLow = 0;
+        for (const auto& n : rhOnlyNotes)
+            if (n.isNote() && n.pitch < 54) ++rhOnlyLow;
+
+        const auto ncNotes = KeysGenerator::generate(req, ctxNc);
+        int notesInNcBar = 0;
+        for (const auto& n : ncNotes)
+            if (n.isNote() && n.startBeats >= 8.0 && n.startBeats < 12.0)
+                ++notesInNcBar;
+
+        auto balkanReq = req;
+        balkanReq.style = "balkan";
+        const auto balkanNotes = KeysGenerator::generate(balkanReq, ctx7);
+
+        check("Exempla_KeysGeneratesTwoHandVoicings renders LH+RH, respects leftHand=false, N.C. and determinism",
+              lhCount > 0 && rhCount > 0 && rhOnlyLow == 0
+                  && playerNoteCount(rhOnlyNotes) < playerNoteCount(notes)
+                  && notesInNcBar == 0 && playerNoteCount(balkanNotes) > 0
+                  && playerEventsHash(notes) == playerEventsHash(repeat));
+    }
+
+    // 11. Wave 3A: Exempla Synth generates pattern-driven notes with intensity and determinism.
+    {
+        const auto ctx = melodicContext(4, 1.0, 4, 118.0, false);
+        SynthPlayerRequest req;
+        req.style = "synthwave";
+        req.bars = 4;
+        req.seed = 7;
+        const auto waveNotes = SynthPlayerGenerator::generate(req, ctx);
+        const auto repeat = SynthPlayerGenerator::generate(req, ctx);
+
+        auto idmReq = req;
+        idmReq.style = "idm";
+        const auto idmNotes = SynthPlayerGenerator::generate(idmReq, ctx);
+
+        auto lowInt = req; lowInt.intensity = 0.25;
+        auto highInt = req; highInt.intensity = 0.85;
+        const double vLow = playerMeanVel(SynthPlayerGenerator::generate(lowInt, ctx));
+        const double vHigh = playerMeanVel(SynthPlayerGenerator::generate(highInt, ctx));
+
+        check("Exempla_SynthGeneratesExemplaPatterns renders synthwave & idm deterministically with intensity",
+              playerNoteCount(waveNotes) > 0 && playerNoteCount(idmNotes) > 0
+                  && vHigh > vLow
+                  && playerEventsHash(waveNotes) == playerEventsHash(repeat));
+    }
+
+    // 12. Wave 3A: Arbitrary melodic slugs/card IDs insert cleanly via CommandService.
+    {
+        CommandService service(session);
+        const auto bassTrack = vget(service.execute("track.create", objectOf({ { "name", "Ex Bass" }, { "kind", "midi" } })).readback, "trackId").toString();
+        const auto keysTrack = vget(service.execute("track.create", objectOf({ { "name", "Ex Keys" }, { "kind", "midi" } })).readback, "trackId").toString();
+        const auto synthTrack = vget(service.execute("track.create", objectOf({ { "name", "Ex Synth" }, { "kind", "midi" } })).readback, "trackId").toString();
+
+        struct Case { const char* type; juce::String track; const char* style; };
+        const std::vector<Case> cases {
+            { "bass", bassTrack, "djent" },
+            { "keys", keysTrack, "Balkan/Keys/kopanitsa" },
+            { "synth", synthTrack, "synthwave" },
+        };
+
+        bool allOk = bassTrack.isNotEmpty() && keysTrack.isNotEmpty() && synthTrack.isNotEmpty();
+        for (const auto& c : cases) {
+            const auto res = service.execute("player.insert",
+                                             objectOf({ { "type", c.type },
+                                                        { "trackId", c.track },
+                                                        { "bar", 1 },
+                                                        { "bars", 2 },
+                                                        { "instrument", "keep" },
+                                                        { "params", objectOf({ { "style", c.style } }) } }));
+            const int noteCount = static_cast<int>(vget(res.readback, "noteCount"));
+            allOk = allOk && res.status == "applied_verified" && noteCount > 0;
+        }
+
+        check("Exempla_MelodicArbitrarySlugsWorkViaCommand inserts djent bass, kopanitsa keys and synthwave",
+              allOk);
+    }
+
+    // 13. Wave 3A: player.listStyles exposes Exempla catalog on all 4 types without Turkish.
+    {
+        CommandService service(session);
+        const auto listed = service.execute("player.listStyles", juce::var());
+        const auto types = vget(listed.readback, "types").getArray();
+        int drummerCount = 0, bassCount = 0, keysCount = 0, synthCount = 0;
+        bool clean = true;
+
+        if (types != nullptr) {
+            for (const auto& entry : *types) {
+                const auto type = vget(entry, "type").toString();
+                const auto catalog = vget(entry, "exempla");
+                const int count = static_cast<int>(vget(catalog, "count"));
+                if (type == "drummer") drummerCount = count;
+                else if (type == "bass") bassCount = count;
+                else if (type == "keys") keysCount = count;
+                else if (type == "synth") synthCount = count;
+
+                if (auto* genres = vget(catalog, "genres").getArray()) {
+                    for (const auto& g : *genres) {
+                        if (vget(g, "genre").toString().containsIgnoreCase("turkish"))
+                            clean = false;
+                        if (auto* st = vget(g, "styles").getArray())
+                            for (const auto& s : *st)
+                                if (s.toString().containsIgnoreCase("turkish"))
+                                    clean = false;
+                    }
+                }
+            }
+        }
+
+        check("Exempla_ListStylesExposesAllFourCatalogs exposes drummer/bass/keys>=220 and synth>=145 without Turkish",
+              clean && drummerCount >= 220 && bassCount >= 220 && keysCount >= 220 && synthCount >= 145);
     }
 }
 

@@ -7,12 +7,16 @@
 
 namespace kantus {
 
-/** One piece row inside an Exempla pattern block, with per-step levels 0..9. */
+/** One piece row inside an Exempla pattern block, with per-step levels 0..9 or melodic tokens. */
 struct ExemplaPatternTrack
 {
     juce::String piece;
+    juce::String tag;
     std::vector<int> steps;
+    std::vector<juce::String> tokens;
     int landingLevel = 0;
+
+    bool isSymbolic() const noexcept { return ! tokens.empty(); }
 };
 
 /** Parsed machine-readable pattern block from an Exempla figures.md file. */
@@ -29,10 +33,12 @@ struct ExemplaPattern
     juce::String grid = "16th";
     double stepBeats = 0.25;
     int totalSteps = 16;
+    int registerLow = 0;
+    int registerHigh = 0;
     std::vector<ExemplaPatternTrack> tracks;
 };
 
-/** One style card from an Exempla playbook.json paired with its groove/fill patterns. */
+/** One style card from an Exempla playbook.json paired with its groove/fill/melodic patterns. */
 struct ExemplaCard
 {
     juce::String id;
@@ -49,6 +55,8 @@ struct ExemplaCard
     juce::String skeleton;
     juce::String dynamics;
     juce::var sections;
+    int registerLow = 0;
+    int registerHigh = 0;
 
     ExemplaPattern grooveA;
     ExemplaPattern grooveB;
@@ -56,6 +64,13 @@ struct ExemplaCard
     bool hasGrooveA = false;
     bool hasGrooveB = false;
     bool hasFill1Bar = false;
+
+    ExemplaPattern verseCell1;
+    ExemplaPattern verseCell2;
+    ExemplaPattern turnaround;
+    bool hasVerseCell1 = false;
+    bool hasVerseCell2 = false;
+    bool hasTurnaround = false;
 };
 
 /**
@@ -75,6 +90,15 @@ public:
     int cardCount(const juce::String& instrument = {}) const noexcept;
 
     /** Resolves a style name, card id, alias, or genre name (meter-aware when given). */
+    const ExemplaCard* findStyle(const juce::String& instrument,
+                                 const juce::String& styleQuery,
+                                 int meterNumerator = 0,
+                                 int meterDenominator = 0) const;
+
+    bool hasStyle(const juce::String& instrument, const juce::String& styleQuery) const;
+    static juce::String instrumentForPlayerType(const juce::String& playerType);
+
+    /** Resolves a drum style name, card id, alias, or genre name (meter-aware when given). */
     const ExemplaCard* findDrumStyle(const juce::String& styleQuery,
                                      int meterNumerator = 0,
                                      int meterDenominator = 0) const;

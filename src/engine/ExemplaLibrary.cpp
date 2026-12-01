@@ -390,6 +390,31 @@ const ExemplaCard* ExemplaLibrary::findDrumStyle(const juce::String& styleQuery,
     return nullptr;
 }
 
+const ExemplaCard* ExemplaLibrary::findStyle(const juce::String& instrument,
+                                             const juce::String& styleQuery,
+                                             int meterNumerator,
+                                             int meterDenominator) const
+{
+    if (instrument.equalsIgnoreCase("Drums"))
+        return findDrumStyle(styleQuery, meterNumerator, meterDenominator);
+    return nullptr;
+}
+
+bool ExemplaLibrary::hasStyle(const juce::String& instrument, const juce::String& styleQuery) const
+{
+    return findStyle(instrument, styleQuery) != nullptr;
+}
+
+juce::String ExemplaLibrary::instrumentForPlayerType(const juce::String& playerType)
+{
+    const auto t = playerType.trim().toLowerCase();
+    if (t == "drummer") return "Drums";
+    if (t == "bass") return "Bass";
+    if (t == "keys" || t == "keyboard") return "Keys";
+    if (t == "synth") return "Synth";
+    return {};
+}
+
 bool ExemplaLibrary::hasDrumStyle(const juce::String& styleQuery) const
 {
     return findDrumStyle(styleQuery) != nullptr;
