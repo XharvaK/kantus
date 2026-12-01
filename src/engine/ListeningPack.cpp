@@ -565,6 +565,9 @@ juce::String soundLabel(const PlayerPatchResult* patch)
     if (patch->kind == "sf2")
         return "sound: SF2 " + patch->name;
 
+    if (patch->kind == "vst3")
+        return "sound: VST3 " + patch->name;
+
     if (patch->kind == "builtIn")
         return "sound: built-in preset " + patch->name + " (content missing)";
 
@@ -603,8 +606,128 @@ const std::vector<ListeningPack::Song>& ListeningPack::songs()
 
 const std::vector<ListeningPack::Song>& ListeningPack::exemplaSongs()
 {
-    static const std::vector<Song> empty;
-    return empty;
+    static const std::vector<Song> list = [] {
+        std::vector<Song> songs;
+
+        // 1. Kopanitsa Dawn Exempla: Balkan 11/8 and 7/8 powered directly by Exempla cards.
+        {
+            Song song;
+            song.number = 1;
+            song.title = "Kopanitsa Dawn Exempla";
+            song.slug = "kopanitsa_exempla";
+            song.genre = "Balkan Exempla, 138 BPM, 11/8 and 7/8";
+            song.tempo = { tempo(1, 138.0) };
+            song.meter = {
+                meter(1, 8, 11, 8, "2+2+3+2+2"),
+                meter(9, 16, 7, 8, "2+2+3"),
+            };
+            song.sections = {
+                section("Intro", 4, { "D", "Eb", "D", "Cm" }),
+                section("Theme A", 4, { "D", "Eb", "D", "Cm" }),
+                section("Dance B", 4, { "Gm", "F", "Eb", "D" }),
+                section("Finale", 4, { "D", "Gm", "A7", "D" }),
+            };
+            song.players = {
+                player("drummer", "Exempla Balkan", { span(1, 16, "balkan") }),
+                player("bass", "Exempla Balkan", { span(1, 16, "balkan", "", 26, 50) }),
+                player("keys", "Exempla Balkan", { span(1, 16, "balkan", "", 38, 86) }),
+            };
+            song.limits = { "None." };
+            songs.push_back(std::move(song));
+        }
+
+        // 2. Iron Cathedral Exempla: Doom into Death Metal.
+        {
+            Song song;
+            song.number = 2;
+            song.title = "Iron Cathedral Exempla";
+            song.slug = "iron_cathedral_exempla";
+            song.genre = "Doom into Death Metal Exempla, 84 and 168 BPM, 4/4";
+            song.tempo = { tempo(1, 84.0), tempo(9, 168.0) };
+            song.meter = { meter(1, 16, 4, 4) };
+            song.sections = {
+                section("Doom Intro", 4, { "C#5", "D5", "C#5", "G5" }),
+                section("Doom Verse", 4, { "C#5", "D5", "C#5", "G5" }),
+                section("Death Chorus", 4, { "C#m", "A", "E", "B" }),
+                section("Death Outro", 4, { "D5", "C#5", "C#5", "C#5" }),
+            };
+            song.players = {
+                player("drummer", "Exempla Metal", {
+                    span(1, 8, "doomMetal", "", 0, 0, { { "humanize", 0.2 }, { "fills", 0.5 } }),
+                    span(9, 16, "deathMetal", "", 0, 0, { { "humanize", 0.2 }, { "fills", 0.6 } }),
+                }),
+                player("bass", "Exempla Metal", {
+                    span(1, 8, "doomMetal", "", 23, 48),
+                    span(9, 16, "deathMetal", "", 23, 48),
+                }),
+                player("keys", "Exempla Metal", { span(1, 16, "doomMetal", "", 38, 72) }),
+            };
+            song.limits = { "None." };
+            songs.push_back(std::move(song));
+        }
+
+        // 3. Phase Drift Exempla: Trip-Hop into IDM.
+        {
+            Song song;
+            song.number = 3;
+            song.title = "Phase Drift Exempla";
+            song.slug = "phase_drift_exempla";
+            song.genre = "Trip-Hop into IDM Exempla, 92 BPM, 4/4";
+            song.tempo = { tempo(1, 92.0) };
+            song.meter = { meter(1, 16, 4, 4) };
+            song.sections = {
+                section("Intro", 4, { "Fm9", "DbMaj7", "Bbm9", "C7b9" }),
+                section("Verse", 4, { "Fm9", "DbMaj7", "Bbm9", "C7b9" }),
+                section("Drop", 4, { "Fm9", "Eb", "DbMaj7", "C7alt" }),
+                section("Outro", 4, { "DbMaj7", "Fm9", "Fm9", "Fm9" }),
+            };
+            song.players = {
+                player("drummer", "Exempla Electronic", {
+                    span(1, 8, "triphop"),
+                    span(9, 12, "idm"),
+                    span(13, 16, "triphop"),
+                }),
+                player("bass", "Exempla Electronic", {
+                    span(1, 8, "triphop", "", 26, 50),
+                    span(9, 12, "idm", "", 26, 50),
+                    span(13, 16, "triphop", "", 26, 50),
+                }),
+                player("keys", "Exempla Electronic", { span(1, 16, "triphop", "", 45, 84) }),
+                player("synth", "Exempla Electronic", { span(9, 16, "idm") }),
+            };
+            song.limits = { "None." };
+            songs.push_back(std::move(song));
+        }
+
+        // 4. Neon Midnight Exempla: Synthwave 4-Komites arrangement.
+        {
+            Song song;
+            song.number = 4;
+            song.title = "Neon Midnight Exempla";
+            song.slug = "neon_midnight_exempla";
+            song.genre = "Synthwave Exempla, 118 BPM, 4/4";
+            song.tempo = { tempo(1, 118.0) };
+            song.meter = { meter(1, 16, 4, 4) };
+            song.sections = {
+                section("Intro", 4, { "Am", "F", "C", "G" }),
+                section("Verse", 4, { "Am", "F", "C", "G" }),
+                section("Chorus", 4, { "F", "G", "Am", "Em" }),
+                section("Outro", 4, { "F", "G", "Am", "Am" }),
+            };
+            song.players = {
+                player("drummer", "Exempla Synthwave", { span(1, 16, "synthwave") }),
+                player("bass", "Exempla Synthwave", { span(1, 16, "synthwave", "", 28, 52) }),
+                player("keys", "Exempla Synthwave", { span(1, 16, "synthwave", "", 45, 84) }),
+                player("synth", "Exempla Synthwave", { span(1, 16, "synthwave") }),
+            };
+            song.limits = { "None." };
+            songs.push_back(std::move(song));
+        }
+
+        return songs;
+    }();
+
+    return list;
 }
 
 int ListeningPack::totalBars(const Song& song)
@@ -979,7 +1102,8 @@ int ListeningPack::renderPack(te::Engine& engine, const juce::File& outDir, cons
     int fallbackLanes = 0;
     std::vector<juce::String> sections;
 
-    for (const auto& song : songs()) {
+    const auto& selectedSongs = wave.containsIgnoreCase("exempla") ? exemplaSongs() : songs();
+    for (const auto& song : selectedSongs) {
         const juce::String base = juce::String(song.number).paddedLeft('0', 2) + "_" + song.slug;
         const juce::String name = "Song " + juce::String(song.number) + " " + song.title;
         say("Building " + name);
@@ -994,7 +1118,7 @@ int ListeningPack::renderPack(te::Engine& engine, const juce::File& outDir, cons
         }
 
         for (const auto& patch : lanePatches) {
-            if (patch.kind == "sfz" || patch.kind == "sf2")
+            if (patch.kind == "sfz" || patch.kind == "sf2" || patch.kind == "vst3")
                 ++loadedLanes;
             else
                 ++fallbackLanes;

@@ -15,8 +15,8 @@
                ],
     "instrument":  {
                        "preferred":  {
-                                         "kind":  "none",
-                                         "reason":  "no verified free SFZ source yet; the built-in voice is the intended engine"
+                                         "kind":  "sfz",
+                                         "relPath":  "SFZ/GM/DiscordGM/Discord GM/Melodic/026-Acoustic Guitar (steel).sfz"
                                      },
                        "fallback":  {
                                         "kind":  "builtInPatch",

@@ -392,8 +392,11 @@ $WaveAExtra = @(
         Marker     = 'Discord GM/Discord GM Bank.sfz'
         Targets    = @(
             'SFZ/GM/DiscordGM/Discord GM/Discord GM Bank.sfz',
+            'SFZ/GM/DiscordGM/Discord GM/Melodic/004-Honky-tonk Piano.sfz',
             'SFZ/GM/DiscordGM/Discord GM/Melodic/017-Drawbar Organ.sfz',
             'SFZ/GM/DiscordGM/Discord GM/Melodic/008-Clavinet.sfz',
+            'SFZ/GM/DiscordGM/Discord GM/Melodic/025-Acoustic Guitar (nylon).sfz',
+            'SFZ/GM/DiscordGM/Discord GM/Melodic/026-Acoustic Guitar (steel).sfz',
             'SFZ/GM/DiscordGM/Discord GM/Drums/041-Brush Kit.sfz'
         )
         SizeBytes  = [int64]179510 * 1024

@@ -245,6 +245,30 @@
       "license": "CC-BY-4.0",
       "licenseStatus": "verified",
       "note": "Attribution: MTG Solo Saxophones, Music Technology Group, Universitat Pompeu Fabra, CC-BY 4.0."
+    },
+    {
+      "canonical": "SFZ/GM/DiscordGM/Discord GM/Melodic/004-Honky-tonk Piano.sfz",
+      "legacy": [],
+      "fetched": true,
+      "license": "NOASSERTION",
+      "licenseStatus": "noassertion",
+      "note": "Discord SFZ GM Bank. GitHub reports no license; keep the repository README attribution."
+    },
+    {
+      "canonical": "SFZ/GM/DiscordGM/Discord GM/Melodic/025-Acoustic Guitar (nylon).sfz",
+      "legacy": [],
+      "fetched": true,
+      "license": "NOASSERTION",
+      "licenseStatus": "noassertion",
+      "note": "Discord SFZ GM Bank. GitHub reports no license; keep the repository README attribution."
+    },
+    {
+      "canonical": "SFZ/GM/DiscordGM/Discord GM/Melodic/026-Acoustic Guitar (steel).sfz",
+      "legacy": [],
+      "fetched": true,
+      "license": "NOASSERTION",
+      "licenseStatus": "noassertion",
+      "note": "Discord SFZ GM Bank. GitHub reports no license; keep the repository README attribution."
     }
   ]
 }
