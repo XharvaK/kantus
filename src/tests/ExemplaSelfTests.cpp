@@ -7,6 +7,7 @@
 #include "engine/DrummerGenerator.h"
 #include "engine/ExemplaLibrary.h"
 #include "engine/KeysGenerator.h"
+#include "engine/MarkerController.h"
 #include "engine/SynthPlayerGenerator.h"
 
 #include <cmath>
@@ -660,6 +661,87 @@ void runExemplaSelfTests(AudioSession& session, const CheckFn& check)
 
         check("Exempla_ListStylesExposesAllFourCatalogs exposes drummer/bass/keys>=220 and synth>=145 without Turkish",
               clean && drummerCount >= 220 && bassCount >= 220 && keysCount >= 220 && synthCount >= 145);
+    }
+
+    // 14. Wave 3B: Auris Komites jam skill documents Exempla catalog, Synth player, and multi-section flow.
+    {
+        juce::File capDir = juce::File::getCurrentWorkingDirectory().getChildFile("resources/capabilities");
+        if (! capDir.isDirectory()) {
+            auto dir = juce::File::getSpecialLocation(juce::File::currentExecutableFile).getParentDirectory();
+            while (dir.exists() && ! dir.isRoot()) {
+                const auto candidate = dir.getChildFile("resources/capabilities");
+                if (candidate.isDirectory()) {
+                    capDir = candidate;
+                    break;
+                }
+                dir = dir.getParentDirectory();
+            }
+        }
+        const auto jamSkill = capDir.getChildFile("World/Skills/session_player_jam.md");
+        const auto text = jamSkill.existsAsFile() ? jamSkill.loadFileAsString() : juce::String();
+        check("Exempla_AurisSkillDocsCoverExemplaAndMultiSection",
+              jamSkill.existsAsFile()
+                  && text.contains("Exempla")
+                  && text.contains("player.insertSynth")
+                  && text.contains("player.insertPerMarker"));
+    }
+
+    // 15. Wave 3B: Full 4-Komites multi-section arrangement via markers + chords + player.insertPerMarker + band.inspect.
+    {
+        CommandService service(session);
+        std::vector<int> addedMarkerIds;
+        std::vector<juce::String> addedTrackIds;
+
+        auto addSecMarker = [&](const char* name, int bar) {
+            const auto res = service.execute("marker.add", objectOf({ { "name", name }, { "bar", bar } }));
+            if (res.status == "applied_verified")
+                addedMarkerIds.push_back(static_cast<int>(vget(res.readback, "markerId")));
+            return res.status == "applied_verified";
+        };
+
+        bool setupOk = addSecMarker("Verse", 701) && addSecMarker("Chorus", 705) && addSecMarker("Outro", 709);
+        service.execute("chord.add", objectOf({ { "name", "Am" }, { "bar", 701 } }));
+        service.execute("chord.add", objectOf({ { "name", "F" }, { "bar", 705 } }));
+        service.execute("chord.add", objectOf({ { "name", "G" }, { "bar", 709 } }));
+
+        const char* types[] = { "drummer", "bass", "keys", "synth" };
+        const char* styles[] = { "doomMetal", "doomMetal", "doomMetal", "synthwave" };
+
+        bool bandOk = setupOk;
+        for (int i = 0; i < 4; ++i) {
+            const auto trRes = service.execute("track.create",
+                                               objectOf({ { "name", juce::String("Arr ") + types[i] }, { "kind", "midi" } }));
+            const auto trackId = vget(trRes.readback, "trackId").toString();
+            if (trackId.isNotEmpty())
+                addedTrackIds.push_back(trackId);
+
+            const auto res = service.execute("player.insertPerMarker",
+                                             objectOf({ { "type", types[i] },
+                                                        { "trackId", trackId },
+                                                        { "instrument", "keep" },
+                                                        { "params", objectOf({ { "style", styles[i] }, { "seed", 7 } }) } }));
+            const int count = static_cast<int>(vget(res.readback, "count"));
+            int nonEmpty = 0;
+            if (auto* regs = vget(res.readback, "regions").getArray())
+                for (const auto& r : *regs)
+                    if (static_cast<int>(vget(r, "noteCount")) > 0)
+                        ++nonEmpty;
+
+            bandOk = bandOk && res.status == "applied_verified" && count >= 3 && nonEmpty >= 3;
+        }
+
+        const auto inspected = service.execute("band.inspect", juce::var());
+        bandOk = bandOk && inspected.status == "applied_verified";
+
+        // Clean up temporary tracks and markers so subsequent suites stay isolated.
+        for (const auto& tid : addedTrackIds)
+            service.execute("track.delete", objectOf({ { "trackId", tid } }));
+        for (int mid : addedMarkerIds)
+            if (auto* m = MarkerController::findMarker(session.getEdit(), mid))
+                m->removeFromParent();
+
+        check("Exempla_MultiSectionArrangementViaCommands inserts all 4 Komites across sections with Exempla styles",
+              bandOk);
     }
 }
 

@@ -1571,6 +1571,58 @@ void runSessionPlayerEditorSelfTests(AudioSession& session, const CheckFn& check
         check("PlayerEditor_SynthMainTakeAAndPortablePreset", synthUiOk);
     }
 
+    // Wave 3B: Style picker exposes full Exempla catalog via genre submenus and selects Exempla cards cleanly.
+    {
+        bool browserOk = true;
+
+        auto* drumTrack = projects.addMidiTrack("Editor Exempla Drums");
+        auto* drumClip = drumTrack != nullptr ? insertPlayer(*drumTrack, "drummer", 25) : nullptr;
+        if (drumClip != nullptr) {
+            SessionPlayerEditorView view(session, *drumClip, laf);
+            const bool countOk = view.getStyleCount() >= 220;
+            const bool picked = view.setStyleForTest("djent");
+            const auto storedStyle = recipeValue(*drumClip, "style").toString();
+            const int noteCount = drumClip->getSequence().getNumNotes();
+            browserOk = browserOk && countOk && picked
+                        && (storedStyle.equalsIgnoreCase("djent") || storedStyle.equalsIgnoreCase("Metal/Drums/djent"))
+                        && noteCount > 0;
+        } else {
+            browserOk = false;
+        }
+
+        auto* bassTrack = projects.addMidiTrack("Editor Exempla Bass");
+        auto* bassClip = bassTrack != nullptr ? insertPlayer(*bassTrack, "bass", 30) : nullptr;
+        if (bassClip != nullptr) {
+            SessionPlayerEditorView view(session, *bassClip, laf);
+            const bool countOk = view.getStyleCount() >= 220;
+            const bool picked = view.setStyleForTest("Balkan/Bass/kopanitsa");
+            const auto storedStyle = recipeValue(*bassClip, "style").toString();
+            const int noteCount = bassClip->getSequence().getNumNotes();
+            browserOk = browserOk && countOk && picked
+                        && storedStyle.equalsIgnoreCase("Balkan/Bass/kopanitsa")
+                        && noteCount > 0;
+        } else {
+            browserOk = false;
+        }
+
+        auto* keysTrack = projects.addMidiTrack("Editor Exempla Keys");
+        auto* keysClip = keysTrack != nullptr ? insertPlayer(*keysTrack, "keys", 35) : nullptr;
+        if (keysClip != nullptr) {
+            SessionPlayerEditorView view(session, *keysClip, laf);
+            const bool countOk = view.getStyleCount() >= 220;
+            const bool picked = view.setStyleForTest("doomMetal");
+            const auto storedStyle = recipeValue(*keysClip, "style").toString();
+            const int noteCount = keysClip->getSequence().getNumNotes();
+            browserOk = browserOk && countOk && picked
+                        && (storedStyle.equalsIgnoreCase("doomMetal") || storedStyle.equalsIgnoreCase("Metal/Keys/doom-metal"))
+                        && noteCount > 0;
+        } else {
+            browserOk = false;
+        }
+
+        check("PlayerEditor_ExemplaStyleBrowserListsAndSelects", browserOk);
+    }
+
     // Leave the shared session as this suite found it.
     {
         std::vector<te::Track*> audioTracks, folders;
