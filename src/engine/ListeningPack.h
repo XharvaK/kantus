@@ -80,6 +80,7 @@ public:
     };
 
     static const std::vector<Song>& songs();
+    static const std::vector<Song>& exemplaSongs();
     static int totalBars(const Song& song);
 
     /** The quarter beat where each bar starts, totalBars + 1 entries (the last one is the song end). */

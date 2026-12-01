@@ -601,6 +601,12 @@ const std::vector<ListeningPack::Song>& ListeningPack::songs()
     return songList();
 }
 
+const std::vector<ListeningPack::Song>& ListeningPack::exemplaSongs()
+{
+    static const std::vector<Song> empty;
+    return empty;
+}
+
 int ListeningPack::totalBars(const Song& song)
 {
     int bars = 0;

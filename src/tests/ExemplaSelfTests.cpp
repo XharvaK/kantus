@@ -7,7 +7,9 @@
 #include "engine/DrummerGenerator.h"
 #include "engine/ExemplaLibrary.h"
 #include "engine/KeysGenerator.h"
+#include "engine/ListeningPack.h"
 #include "engine/MarkerController.h"
+#include "engine/PatchLibrary.h"
 #include "engine/SynthPlayerGenerator.h"
 
 #include <cmath>
@@ -743,6 +745,48 @@ void runExemplaSelfTests(AudioSession& session, const CheckFn& check)
 
         check("Exempla_MultiSectionArrangementViaCommands inserts all 4 Komites across sections with Exempla styles",
               bandOk);
+    }
+
+    // 16. Wave 4: Exempla Showcase Pack builds all 4 multi-genre songs with zero empty bars.
+    {
+        const auto& packSongs = ListeningPack::exemplaSongs();
+        bool ok = packSongs.size() == 4;
+        for (const auto& song : packSongs) {
+            juce::String err;
+            auto built = ListeningPack::buildSong(session.getEngine(), song, &err, false);
+            if (built == nullptr) {
+                ok = false;
+                continue;
+            }
+            for (const auto& cov : ListeningPack::coverage(built.get(), song)) {
+                if (cov.firstEmptyBar != 0)
+                    ok = false;
+            }
+        }
+        check("Exempla_ShowcasePackBuildsWithZeroEmptyBars builds 4 Exempla songs with 0 empty bars (got "
+                  + juce::String(static_cast<int>(packSongs.size())) + ")",
+              ok);
+    }
+
+    // 17. Wave 4: Upgraded DiscordGM SFZ patches resolve to SFZ while intimate felt piano keeps built-in fixture.
+    {
+        PatchLibrary library;
+        const char* upgradedIds[] = {
+            "ap.upright_tack_piano",
+            "gtr.acoustic_steel_fingerpick",
+            "gtr.intimate_nylon_guitar"
+        };
+        bool upgradedOk = true;
+        for (const char* pid : upgradedIds) {
+            const auto* patch = library.findPatch(pid);
+            upgradedOk = upgradedOk && patch != nullptr && patch->preferredKind == "sfz"
+                         && patch->preferredRelPath.startsWith("SFZ/GM/DiscordGM/Discord GM/Melodic/");
+        }
+        const auto* felt = library.findPatch("ap.intimate_felt_piano");
+        const bool feltKept = felt != nullptr && felt->preferredKind == "none";
+
+        check("Exempla_UpgradedDiscordGmPatchesResolveToSfz upgrades 3 non-fixture patches cleanly",
+              upgradedOk && feltKept);
     }
 }
 
