@@ -478,6 +478,8 @@ target_sources(Kantus
         src/engine/DrummerGenerator.cpp
         src/engine/ExemplaLibrary.h
         src/engine/ExemplaLibrary.cpp
+        src/engine/ExemplaMelodicRenderer.h
+        src/engine/ExemplaMelodicRenderer.cpp
         src/engine/BandContext.h
         src/engine/BandContext.cpp
         src/engine/PlayerLfo.h

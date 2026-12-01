@@ -467,7 +467,8 @@ juce::String validateParams(const juce::String& type, const juce::var& params, c
     if (hasKey(params, "style")) {
         const auto style = getKey(params, "style").toString();
         const bool knownBuiltin = styleListFor(type, true).contains(style);
-        const bool knownExempla = (type == "drummer") && ExemplaLibrary::shared().hasDrumStyle(style);
+        const auto exemplaInst = ExemplaLibrary::instrumentForPlayerType(type);
+        const bool knownExempla = exemplaInst.isNotEmpty() && ExemplaLibrary::shared().hasStyle(exemplaInst, style);
         // Validation accepts hidden styles too (W0-9), so saved projects still load.
         if (! knownBuiltin && ! knownExempla)
             return "unknown " + type + " style '" + style + "'; styles: " + stylesFor(type).joinIntoString(", ");
@@ -2724,8 +2725,8 @@ juce::var PlayerController::describeStyles(const juce::String& rawType)
     auto result = makeObject();
     setKey(result, "type", type);
     setKey(result, "styles", styles);
-    if (type == "drummer")
-        setKey(result, "exempla", ExemplaLibrary::shared().describeCatalog("Drums"));
+    if (const auto exemplaInst = ExemplaLibrary::instrumentForPlayerType(type); exemplaInst.isNotEmpty())
+        setKey(result, "exempla", ExemplaLibrary::shared().describeCatalog(exemplaInst));
     if (type == "drummer" && GrooveLibrary::shared().isLoaded()) {
         // U-11: neutral persona names and traits, computed only from the measured pocket and
         // busyness. The thresholds are taste, not measured, so they are UNVERIFIED.

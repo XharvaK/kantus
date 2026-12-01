@@ -1,5 +1,7 @@
 #include "engine/KeysGenerator.h"
 
+#include "engine/ExemplaLibrary.h"
+#include "engine/ExemplaMelodicRenderer.h"
 #include "engine/PlayerLfo.h"
 
 #include <algorithm>
@@ -315,7 +317,8 @@ KeysRequest KeysGenerator::normalised (const KeysRequest& request)
 {
     KeysRequest r = request;
 
-    r.style = isKnownStyle (r.style) ? r.style : juce::String ("blockChords");
+    const bool validStyle = isKnownStyle (r.style) || ExemplaLibrary::shared().hasStyle ("Keys", r.style);
+    r.style = validStyle ? r.style : juce::String ("blockChords");
     r.bars = clampInt (r.bars, 1, kMaxPlayerBars);
     r.complexity = clamp01 (r.complexity);
     r.intensity = clamp01 (r.intensity);
@@ -395,7 +398,8 @@ KeysRequest KeysGenerator::normalised (const KeysRequest& request)
 KeysRequest KeysGenerator::defaultsForStyle (const juce::String& styleId)
 {
     KeysRequest r;
-    const auto id = isKnownStyle (styleId) ? styleId : juce::String ("blockChords");
+    const bool valid = isKnownStyle (styleId) || ExemplaLibrary::shared().hasStyle ("Keys", styleId);
+    const auto id = valid ? styleId : juce::String ("blockChords");
     const auto& s = styleFor (id);
 
     r.style = id;
@@ -431,11 +435,19 @@ juce::StringArray KeysGenerator::styleIds (bool includeHidden)
 
 juce::String KeysGenerator::styleDisplayName (const juce::String& styleId)
 {
+    if (! isKnownStyle (styleId))
+        if (const auto* card = ExemplaLibrary::shared().findStyle ("Keys", styleId))
+            return card->style;
+
     return styleFor (styleId).name;
 }
 
 juce::String KeysGenerator::styleDescription (const juce::String& styleId)
 {
+    if (! isKnownStyle (styleId))
+        if (const auto* card = ExemplaLibrary::shared().findStyle ("Keys", styleId))
+            return card->skeleton.isNotEmpty() ? card->skeleton : card->genre + " " + card->style;
+
     return styleFor (styleId).description;
 }
 
@@ -3803,6 +3815,13 @@ std::vector<PlayerEvent> KeysGenerator::generate (const KeysRequest& requestIn, 
     const auto request = normalised (requestIn);
     BandContext context = contextIn;
     context.normalise();
+
+    if (! isKnownStyle (request.style))
+    {
+        if (const auto* card = ExemplaLibrary::shared().findStyle (
+                "Keys", request.style, contextIn.pocket.beatsPerBar, contextIn.meterDenominator()))
+            return renderExemplaKeys (*card, request, contextIn);
+    }
 
     if (context.regionLengthBeats <= 1.0e-6 || context.chords.empty())
         return {};

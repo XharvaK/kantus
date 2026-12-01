@@ -1,4 +1,6 @@
 ﻿#include "engine/BassGenerator.h"
+#include "engine/ExemplaLibrary.h"
+#include "engine/ExemplaMelodicRenderer.h"
 #include "engine/PlayerLfo.h"
 
 #include <algorithm>
@@ -4409,11 +4411,19 @@ juce::StringArray BassGenerator::styleIds (bool includeHidden)
 
 juce::String BassGenerator::styleDisplayName (const juce::String& styleId)
 {
+    if (! isKnownStyle (styleId))
+        if (const auto* card = ExemplaLibrary::shared().findStyle ("Bass", styleId))
+            return card->style;
+
     return juce::String (styleFor (styleId).name);
 }
 
 juce::String BassGenerator::styleDescription (const juce::String& styleId)
 {
+    if (! isKnownStyle (styleId))
+        if (const auto* card = ExemplaLibrary::shared().findStyle ("Bass", styleId))
+            return card->skeleton.isNotEmpty() ? card->skeleton : card->genre + " " + card->style;
+
     return juce::String (styleFor (styleId).description);
 }
 
@@ -4441,7 +4451,7 @@ BassRequest BassGenerator::normalised (const BassRequest& request)
 {
     BassRequest r = request;
 
-    if (! isKnownStyle (r.style))
+    if (! isKnownStyle (r.style) && ! ExemplaLibrary::shared().hasStyle ("Bass", r.style))
         r.style = "rockFinger";
 
     r.bars = juce::jlimit (1, kMaxPlayerBars, r.bars);
@@ -4520,7 +4530,8 @@ int BassGenerator::slideRangeFor (const BassRequest& request)
 BassRequest BassGenerator::defaultsForStyle (const juce::String& styleId)
 {
     BassRequest r;
-    r.style = isKnownStyle (styleId) ? styleId : juce::String ("rockFinger");
+    const bool valid = isKnownStyle (styleId) || ExemplaLibrary::shared().hasStyle ("Bass", styleId);
+    r.style = valid ? styleId : juce::String ("rockFinger");
 
     if (r.style == "funkSlap")
     {
@@ -4812,6 +4823,13 @@ std::vector<PlayerEvent> BassGenerator::generate (const BassRequest& requestIn, 
     p.request = normalised (requestIn);
     p.ctx = contextIn;
     p.ctx.normalise();
+
+    if (! isKnownStyle (p.request.style))
+    {
+        if (const auto* card = ExemplaLibrary::shared().findStyle (
+                "Bass", p.request.style, contextIn.pocket.beatsPerBar, contextIn.meterDenominator()))
+            return renderExemplaBass (*card, p.request, contextIn);
+    }
 
     // R20 B5: the bass follows the swing the band publishes. The recipe's own swing applies
     // only when the context carries none; a region's swing lock is resolved by the builder,

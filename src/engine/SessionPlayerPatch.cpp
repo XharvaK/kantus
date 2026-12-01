@@ -686,7 +686,8 @@ juce::String SessionPlayerPatch::validateParams(const juce::String& rawType, con
     if (hasProp(params, "style")) {
         const auto style = prop(params, "style").toString();
         const auto styles = styleIdsOf(type);
-        const bool knownExempla = (type == "drummer") && ExemplaLibrary::shared().hasDrumStyle(style);
+        const auto exemplaInst = ExemplaLibrary::instrumentForPlayerType(type);
+        const bool knownExempla = exemplaInst.isNotEmpty() && ExemplaLibrary::shared().hasStyle(exemplaInst, style);
 
         if (! styles.contains(style) && ! knownExempla)
             return "unknown " + type + " style '" + style + "'; styles: " + styles.joinIntoString(", ");
@@ -915,6 +916,50 @@ juce::String SessionPlayerPatch::curatedPatchIdFor(const juce::String& rawType, 
     for (const auto& row : kCuratedPatchRows)
         if (type == row.type && key == styleKeyNormalised(row.style))
             return row.patchId;
+
+    if (const auto exemplaInst = ExemplaLibrary::instrumentForPlayerType(type); exemplaInst.isNotEmpty()) {
+        if (const auto* card = ExemplaLibrary::shared().findStyle(exemplaInst, style)) {
+            const auto genre = card->genre.toLowerCase();
+            const auto cardStyle = card->style.toLowerCase();
+
+            if (type == "drummer") {
+                if (genre.contains("electronic"))
+                    return "edrum.electro_crunch_kit";
+                if (genre.contains("hip-hop") || genre.contains("hiphop"))
+                    return "edrum.punchy_boom_bap_kit";
+                if (genre.contains("metal") || genre.contains("rock") || genre.contains("punk"))
+                    return "drum.heavy_rock_kit_red_zeppelin";
+                if (genre.contains("jazz"))
+                    return "drum.swirly_brush_kit";
+                if (genre.contains("soul") || genre.contains("funk"))
+                    return "drum.dry_vintage_soul_kit";
+            } else if (type == "bass") {
+                if (genre.contains("electronic"))
+                    return "bass.funky_synth_boogie_bass";
+                if (genre.contains("metal") || genre.contains("rock") || genre.contains("punk"))
+                    return "bass.picked_indie_rock_bass";
+                if (genre.contains("jazz") || genre.contains("folk") || genre.contains("acoustic")
+                    || genre.contains("country") || genre.contains("celtic"))
+                    return "bass.warm_upright_acoustic";
+                if (genre.contains("soul") || genre.contains("funk") || genre.contains("african"))
+                    return "bass.muted_soul_p_bass";
+            } else if (type == "keys") {
+                if (genre.contains("electronic"))
+                    return "ep.fm_crystal_ep";
+                if (genre.contains("soul") || genre.contains("funk") || genre.contains("african"))
+                    return "ep.classic_suitcase_rhodes";
+                if (genre.contains("jazz"))
+                    return "ap.studio_grand";
+            } else if (type == "synth") {
+                if (cardStyle.contains("synthwave"))
+                    return "syn.arp_night_drive";
+                if (card->appId == "padPulses")
+                    return "syn.analog_warm_pad";
+                if (card->appId == "sequencedBass")
+                    return "syn.boogie_synth_bass";
+            }
+        }
+    }
 
     if (type == "drummer")
         return "drum.studio_tight_kit_black_pearl";

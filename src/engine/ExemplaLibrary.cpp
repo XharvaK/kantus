@@ -55,11 +55,20 @@ bool parsePatternTrackLine(const juce::String& line, ExemplaPatternTrack& outTra
     if (colon <= 0)
         return false;
 
-    const auto key = line.substring(0, colon).trim();
+    auto key = line.substring(0, colon).trim();
     const auto value = line.substring(colon + 1).trim();
 
     if (! value.startsWithChar('|') || key == "progression" || key == "roles")
         return false;
+
+    juce::String tag;
+    const int openBracket = key.indexOfChar('[');
+    if (openBracket > 0) {
+        const int closeBracket = key.indexOfChar(openBracket + 1, ']');
+        if (closeBracket > openBracket + 1)
+            tag = key.substring(openBracket + 1, closeBracket).trim();
+        key = key.substring(0, openBracket).trim();
+    }
 
     // Split on '|' and extract bar 1 (and optional trailing landing cell on fill1Bar).
     juce::StringArray segments;
@@ -68,40 +77,87 @@ bool parsePatternTrackLine(const juce::String& line, ExemplaPatternTrack& outTra
         return false;
 
     const auto barText = segments[1];
-    std::vector<int> steps;
-    steps.reserve(static_cast<std::size_t>(barText.length()));
-
+    bool numericOnly = true;
     for (int i = 0; i < barText.length(); ++i) {
         const auto ch = barText[i];
-        if (ch == ' ' || ch == '\t' || ch == '\'')
+        if (ch == ' ' || ch == '\t' || ch == '\'' || ch == '.')
             continue;
-        if (ch == '.') {
-            steps.push_back(0);
-        } else if (ch >= '1' && ch <= '9') {
-            steps.push_back(static_cast<int>(ch - '0'));
-        }
+        if (ch >= '1' && ch <= '9')
+            continue;
+        numericOnly = false;
+        break;
     }
 
-    if (steps.empty())
-        return false;
+    if (key.endsWith("Vel") || numericOnly) {
+        std::vector<int> steps;
+        steps.reserve(static_cast<std::size_t>(barText.length()));
 
-    int landing = 0;
-    if (segments.size() >= 3) {
-        const auto tail = segments[2].trim();
-        if (tail.length() >= 1 && tail.length() <= 3 && ! tail.containsChar('\'')) {
-            for (int i = 0; i < tail.length(); ++i) {
-                if (tail[i] >= '1' && tail[i] <= '9') {
-                    landing = static_cast<int>(tail[i] - '0');
-                    break;
+        for (int i = 0; i < barText.length(); ++i) {
+            const auto ch = barText[i];
+            if (ch == ' ' || ch == '\t' || ch == '\'')
+                continue;
+            if (ch == '.') {
+                steps.push_back(0);
+            } else if (ch >= '1' && ch <= '9') {
+                steps.push_back(static_cast<int>(ch - '0'));
+            }
+        }
+
+        if (steps.empty())
+            return false;
+
+        int landing = 0;
+        if (segments.size() >= 3) {
+            const auto tail = segments[2].trim();
+            if (tail.length() >= 1 && tail.length() <= 3 && ! tail.containsChar('\'')) {
+                for (int i = 0; i < tail.length(); ++i) {
+                    if (tail[i] >= '1' && tail[i] <= '9') {
+                        landing = static_cast<int>(tail[i] - '0');
+                        break;
+                    }
                 }
             }
         }
+
+        outTrack.piece = key;
+        outTrack.tag = tag;
+        outTrack.steps = std::move(steps);
+        outTrack.landingLevel = landing;
+        return true;
     }
 
+    juce::String cleaned = barText.replaceCharacter('\'', ' ');
+    juce::StringArray rawTokens;
+    rawTokens.addTokens(cleaned, " \t", "");
+    rawTokens.removeEmptyStrings();
+    if (rawTokens.isEmpty())
+        return false;
+
     outTrack.piece = key;
-    outTrack.steps = std::move(steps);
-    outTrack.landingLevel = landing;
-    return true;
+    outTrack.tag = tag;
+    outTrack.tokens.reserve(static_cast<std::size_t>(rawTokens.size()));
+    for (const auto& tok : rawTokens)
+        outTrack.tokens.push_back(tok.trim());
+    return ! outTrack.tokens.empty();
+}
+
+void parseRegisterRange(const juce::String& text, int& outLow, int& outHigh)
+{
+    const int dots = text.indexOf("..");
+    if (dots <= 0)
+        return;
+
+    const auto left = text.substring(0, dots).retainCharacters("0123456789");
+    const auto right = text.substring(dots + 2).retainCharacters("0123456789");
+    if (left.isEmpty() || right.isEmpty())
+        return;
+
+    const int lo = left.getIntValue();
+    const int hi = right.getIntValue();
+    if (lo > 0 && hi >= lo) {
+        outLow = lo;
+        outHigh = hi;
+    }
 }
 
 std::vector<ExemplaPattern> parsePatternsFromMarkdown(const juce::String& markdown)
@@ -127,7 +183,9 @@ std::vector<ExemplaPattern> parsePatternsFromMarkdown(const juce::String& markdo
         if (trimmed.startsWith("```")) {
             inBlock = false;
             if (! current.tracks.empty()) {
-                current.totalSteps = static_cast<int>(current.tracks.front().steps.size());
+                const auto& front = current.tracks.front();
+                current.totalSteps = static_cast<int>(front.isSymbolic() ? front.tokens.size()
+                                                                         : front.steps.size());
                 patterns.push_back(std::move(current));
             }
             continue;
@@ -162,6 +220,8 @@ std::vector<ExemplaPattern> parsePatternsFromMarkdown(const juce::String& markdo
         else if (key == "grid") {
             current.grid = val;
             current.stepBeats = stepBeatsForGrid(val);
+        } else if (key == "register") {
+            parseRegisterRange(val, current.registerLow, current.registerHigh);
         }
     }
 
@@ -179,6 +239,19 @@ void attachPatternToCard(ExemplaCard& card, const ExemplaPattern& pat)
     } else if (pat.part == "fill1Bar") {
         card.fill1Bar = pat;
         card.hasFill1Bar = true;
+    } else if (pat.part == "verseCell1") {
+        card.verseCell1 = pat;
+        card.hasVerseCell1 = true;
+        if (pat.registerLow > 0 && pat.registerHigh >= pat.registerLow) {
+            card.registerLow = pat.registerLow;
+            card.registerHigh = pat.registerHigh;
+        }
+    } else if (pat.part == "verseCell2") {
+        card.verseCell2 = pat;
+        card.hasVerseCell2 = true;
+    } else if (pat.part == "turnaround") {
+        card.turnaround = pat;
+        card.hasTurnaround = true;
     }
 }
 
@@ -290,7 +363,10 @@ bool ExemplaLibrary::loadFromDirectory(const juce::File& rootDir)
         if (figuresFile.existsAsFile()) {
             const auto patterns = parsePatternsFromMarkdown(figuresFile.loadFileAsString());
             for (const auto& pat : patterns) {
-                if (pat.part != "grooveA" && pat.part != "grooveB" && pat.part != "fill1Bar")
+                const bool knownPart = pat.part == "grooveA" || pat.part == "grooveB" || pat.part == "fill1Bar"
+                                       || pat.part == "verseCell1" || pat.part == "verseCell2"
+                                       || pat.part == "turnaround";
+                if (! knownPart)
                     continue;
 
                 bool matched = false;
@@ -329,11 +405,12 @@ int ExemplaLibrary::cardCount(const juce::String& instrument) const noexcept
     return count;
 }
 
-const ExemplaCard* ExemplaLibrary::findDrumStyle(const juce::String& styleQuery,
-                                                 int meterNumerator,
-                                                 int meterDenominator) const
+const ExemplaCard* ExemplaLibrary::findStyle(const juce::String& instrument,
+                                             const juce::String& styleQuery,
+                                             int meterNumerator,
+                                             int meterDenominator) const
 {
-    if (cards.empty() || styleQuery.isEmpty() || containsTurkish(styleQuery))
+    if (cards.empty() || instrument.isEmpty() || styleQuery.isEmpty() || containsTurkish(styleQuery))
         return nullptr;
 
     const auto qTrimmed = styleQuery.trim();
@@ -341,23 +418,23 @@ const ExemplaCard* ExemplaLibrary::findDrumStyle(const juce::String& styleQuery,
     if (qNorm.isEmpty())
         return nullptr;
 
-    auto isDrum = [](const ExemplaCard& c) {
-        return c.instrument.equalsIgnoreCase("Drums");
+    auto matchesInst = [&instrument](const ExemplaCard& c) {
+        return c.instrument.equalsIgnoreCase(instrument);
     };
 
-    // 1. Exact card id (e.g. "Balkan/Drums/kopanitsa").
+    // 1. Exact card id (e.g. "Balkan/Bass/kopanitsa").
     for (const auto& card : cards)
-        if (isDrum(card) && card.id.equalsIgnoreCase(qTrimmed))
+        if (matchesInst(card) && card.id.equalsIgnoreCase(qTrimmed))
             return &card;
 
     // 2. Normalised style name (e.g. "doomMetal" -> "doommetal" matches "doom-metal").
     for (const auto& card : cards)
-        if (isDrum(card) && normaliseKey(card.style) == qNorm)
+        if (matchesInst(card) && normaliseKey(card.style) == qNorm)
             return &card;
 
     // 3. Normalised also_called aliases.
     for (const auto& card : cards) {
-        if (! isDrum(card))
+        if (! matchesInst(card))
             continue;
         for (const auto& alias : card.alsoCalled)
             if (normaliseKey(alias) == qNorm)
@@ -367,7 +444,7 @@ const ExemplaCard* ExemplaLibrary::findDrumStyle(const juce::String& styleQuery,
     // 4. Normalised genre name (e.g. "balkan", "celtic", "nordic", "germanic"), meter-aware.
     const ExemplaCard* firstGenreMatch = nullptr;
     for (const auto& card : cards) {
-        if (! isDrum(card) || normaliseKey(card.genre) != qNorm)
+        if (! matchesInst(card) || normaliseKey(card.genre) != qNorm)
             continue;
         if (firstGenreMatch == nullptr)
             firstGenreMatch = &card;
@@ -384,20 +461,17 @@ const ExemplaCard* ExemplaLibrary::findDrumStyle(const juce::String& styleQuery,
 
     // 5. Normalised app_id match as final fallback.
     for (const auto& card : cards)
-        if (isDrum(card) && card.appId.isNotEmpty() && normaliseKey(card.appId) == qNorm)
+        if (matchesInst(card) && card.appId.isNotEmpty() && normaliseKey(card.appId) == qNorm)
             return &card;
 
     return nullptr;
 }
 
-const ExemplaCard* ExemplaLibrary::findStyle(const juce::String& instrument,
-                                             const juce::String& styleQuery,
-                                             int meterNumerator,
-                                             int meterDenominator) const
+const ExemplaCard* ExemplaLibrary::findDrumStyle(const juce::String& styleQuery,
+                                                 int meterNumerator,
+                                                 int meterDenominator) const
 {
-    if (instrument.equalsIgnoreCase("Drums"))
-        return findDrumStyle(styleQuery, meterNumerator, meterDenominator);
-    return nullptr;
+    return findStyle("Drums", styleQuery, meterNumerator, meterDenominator);
 }
 
 bool ExemplaLibrary::hasStyle(const juce::String& instrument, const juce::String& styleQuery) const

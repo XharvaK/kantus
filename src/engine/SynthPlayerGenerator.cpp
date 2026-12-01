@@ -1,5 +1,7 @@
 #include "engine/SynthPlayerGenerator.h"
 
+#include "engine/ExemplaLibrary.h"
+#include "engine/ExemplaMelodicRenderer.h"
 #include "engine/PlayerLfo.h"
 
 #include <algorithm>
@@ -291,7 +293,8 @@ SynthPlayerRequest SynthPlayerGenerator::normalised (const SynthPlayerRequest& r
 {
     SynthPlayerRequest r = request;
 
-    r.style = isKnownStyle (r.style) ? r.style : juce::String ("arpUp");
+    const bool validStyle = isKnownStyle (r.style) || ExemplaLibrary::shared().hasStyle ("Synth", r.style);
+    r.style = validStyle ? r.style : juce::String ("arpUp");
     r.bars = clampInt (r.bars, 1, kMaxPlayerBars);
 
     if (r.rate != 1 && r.rate != 2 && r.rate != 4 && r.rate != 8)
@@ -334,7 +337,8 @@ SynthPlayerRequest SynthPlayerGenerator::normalised (const SynthPlayerRequest& r
 SynthPlayerRequest SynthPlayerGenerator::defaultsForStyle (const juce::String& styleId)
 {
     SynthPlayerRequest r;
-    const auto id = isKnownStyle (styleId) ? styleId : juce::String ("arpUp");
+    const bool valid = isKnownStyle (styleId) || ExemplaLibrary::shared().hasStyle ("Synth", styleId);
+    const auto id = valid ? styleId : juce::String ("arpUp");
     const auto& s = styleFor (id);
 
     r.style = id;
@@ -370,11 +374,19 @@ juce::StringArray SynthPlayerGenerator::styleIds()
 
 juce::String SynthPlayerGenerator::styleDisplayName (const juce::String& styleId)
 {
+    if (! isKnownStyle (styleId))
+        if (const auto* card = ExemplaLibrary::shared().findStyle ("Synth", styleId))
+            return card->style;
+
     return styleFor (styleId).name;
 }
 
 juce::String SynthPlayerGenerator::styleDescription (const juce::String& styleId)
 {
+    if (! isKnownStyle (styleId))
+        if (const auto* card = ExemplaLibrary::shared().findStyle ("Synth", styleId))
+            return card->skeleton.isNotEmpty() ? card->skeleton : card->genre + " " + card->style;
+
     return styleFor (styleId).description;
 }
 
@@ -1011,6 +1023,13 @@ std::vector<PlayerEvent> SynthPlayerGenerator::generate (const SynthPlayerReques
     const auto request = normalised (requestIn);
     BandContext context = contextIn;
     context.normalise();
+
+    if (! isKnownStyle (request.style))
+    {
+        if (const auto* card = ExemplaLibrary::shared().findStyle (
+                "Synth", request.style, contextIn.pocket.beatsPerBar, contextIn.meterDenominator()))
+            return renderExemplaSynth (*card, request, contextIn);
+    }
 
     if (context.regionLengthBeats <= 1.0e-6 || context.chords.empty())
         return {};
