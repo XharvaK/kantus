@@ -9,9 +9,9 @@ Job: Choose fitting Channel Strip Patches (`.kpatch`), instruments, MIDI FX, and
 - **Reads (`RO`, `RW`, and `Detached` for `kantus_cap_read`):** `kantus_cap_read` works at all times against `mint`'s synced `Capabilities/` directory. `library.listPatches`, `plugin.listCatalog`, `plugin.listPresets`, and `plugin.listParams` run in `RO` and `RW` whenever Kantus is attached.
 - **Sound Swaps (`RW` required):** Save `"Before Auris pass"` (`snapshot.save`) before replacing or modifying an existing track's sound chain. Never wipe a custom FX chain Doc hand-built without asking first (`preserveClips: true` always keeps MIDI/audio clips intact!).
 - **Patch-First, Preset-Second, Macro-Third Hierarchy:**
-  1. **Channel Strip Patch (`library.listPatches` + `library.loadPatch`):** First choice when setting up a complete instrument or vocal sound (loads instrument + MIDI FX + EQ/Modulation + Aux reverb send in one move).
+  1. **Channel Strip Patch (`library.listPatches` + `library.loadPatch`):** First choice when setting up a complete instrument or vocal sound (loads instrument + MIDI FX + EQ/Modulation + Aux reverb send in one move). When calling `player.insert` or `player.insertPerMarker` with `"auto"` instrument handling, Komites also maps both core styles and `Exempla` catalog styles to genre-appropriate `.kpatch` strips automatically.
   2. **Plugin Preset (`plugin.listPresets` + `plugin.loadPreset`):** First choice when swapping sounds inside a deep VST3 (`Surge XT`, `OB-Xf`, `Dexed`, `Dragonfly`, `ChowTapeModel`, `BYOD`) or native studio effect (`kantusStudioReverb`, `kantusTapeDelay`, `kantusModulation`). Never dial 20 raw synth parameters from `Init`!
-  3. **Hero Macro Shaping (`plugin.listParams` -> `plugin.setParams`):** After loading a patch/preset, inspect live parameter labels and nudge only the 1 to 4 musical controls needed (e.g., Filter Cutoff, Envelope Release, Chorus Mix, Reverb Decay/LowCut).
+  3. **Hero Macro Shaping (`plugin.listParams`, then `plugin.setParams`):** After loading a patch/preset, inspect live parameter labels and nudge only the 1 to 4 musical controls needed (e.g., Filter Cutoff, Envelope Release, Chorus Mix, Reverb Decay/LowCut).
 - **Cache Discipline:** Never copy `PARAMETERS.md` or `PARAMETERS_FULL.md` into Auris's personal `notebook/`.
 
 ---

@@ -3,6 +3,7 @@
 #include "engine/ChordController.h"
 #include "engine/DrumGrooveEngine.h"
 #include "engine/DrummerGenerator.h"
+#include "engine/ExemplaLibrary.h"
 #include "engine/SessionPlayerPatch.h"
 #include "ui/NoteNames.h"
 #include "ui/TextFit.h"
@@ -850,6 +851,41 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
                     style.families.add(family.toString());
             styles.push_back(std::move(style));
             styleBox.addItem(styles.back().name, static_cast<int>(styles.size()));
+        }
+    }
+
+    if (const auto exemplaInst = ExemplaLibrary::instrumentForPlayerType(playerType); exemplaInst.isNotEmpty()) {
+        const auto exempla = propertyOf(styleInfo, "exempla");
+        if (auto* genres = propertyOf(exempla, "genres").getArray(); genres != nullptr && ! genres->isEmpty()) {
+            styleBox.addSeparator();
+            styleBox.addSectionHeading("Exempla Library");
+
+            for (const auto& genreEntry : *genres) {
+                const auto genreName = propertyOf(genreEntry, "genre").toString();
+                if (genreName.isEmpty() || genreName.containsIgnoreCase("turkish"))
+                    continue;
+
+                auto* gStyles = propertyOf(genreEntry, "styles").getArray();
+                if (gStyles == nullptr || gStyles->isEmpty())
+                    continue;
+
+                juce::PopupMenu subMenu;
+                for (const auto& s : *gStyles) {
+                    const auto styleName = s.toString();
+                    if (styleName.isEmpty() || styleName.containsIgnoreCase("turkish"))
+                        continue;
+
+                    StyleInfo si;
+                    si.id = genreName + "/" + exemplaInst + "/" + styleName;
+                    si.name = genreName + " / " + styleName;
+                    styles.push_back(std::move(si));
+                    subMenu.addItem(static_cast<int>(styles.size()), styleName);
+                }
+
+                if (subMenu.getNumItems() > 0)
+                    if (auto* rootMenu = styleBox.getRootMenu())
+                        rootMenu->addSubMenu(genreName + " (" + juce::String(subMenu.getNumItems()) + ")", subMenu);
+            }
         }
     }
     styleBox.setWantsKeyboardFocus(true);
@@ -2455,6 +2491,17 @@ void SessionPlayerEditorView::refreshFromClip()
             styleIndex = i;
             break;
         }
+    if (styleIndex < 0) {
+        if (const auto exemplaInst = ExemplaLibrary::instrumentForPlayerType(playerType); exemplaInst.isNotEmpty()) {
+            if (const auto* card = ExemplaLibrary::shared().findStyle(exemplaInst, styleId)) {
+                for (int i = 0; i < static_cast<int>(styles.size()); ++i)
+                    if (styles[static_cast<size_t>(i)].id.equalsIgnoreCase(card->id)) {
+                        styleIndex = i;
+                        break;
+                    }
+            }
+        }
+    }
     styleBox.setSelectedId(styleIndex >= 0 ? styleIndex + 1 : 0, juce::dontSendNotification);
 
     const auto presetId = propertyOf(recipe, "presetId").toString();
@@ -3237,8 +3284,20 @@ bool SessionPlayerEditorView::setStyleForTest(const juce::String& styleId)
     for (size_t i = 0; i < styles.size(); ++i) {
         if (styles[i].id == styleId) {
             styleBox.setSelectedId(static_cast<int>(i) + 1, juce::dontSendNotification);
-            pushStyle(styleId);
+            pushStyle(styles[i].id);
             return true;
+        }
+    }
+
+    if (const auto exemplaInst = ExemplaLibrary::instrumentForPlayerType(playerType); exemplaInst.isNotEmpty()) {
+        if (const auto* card = ExemplaLibrary::shared().findStyle(exemplaInst, styleId)) {
+            for (size_t i = 0; i < styles.size(); ++i) {
+                if (styles[i].id.equalsIgnoreCase(card->id)) {
+                    styleBox.setSelectedId(static_cast<int>(i) + 1, juce::dontSendNotification);
+                    pushStyle(styles[i].id);
+                    return true;
+                }
+            }
         }
     }
     return false;

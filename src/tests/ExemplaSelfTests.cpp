@@ -730,12 +730,13 @@ void runExemplaSelfTests(AudioSession& session, const CheckFn& check)
             bandOk = bandOk && res.status == "applied_verified" && count >= 3 && nonEmpty >= 3;
         }
 
-        const auto inspected = service.execute("band.inspect", juce::var());
-        bandOk = bandOk && inspected.status == "applied_verified";
+        const auto inspected = service.execute("band.inspect",
+                                               objectOf({ { "trackId", addedTrackIds.size() >= 2 ? addedTrackIds[1] : juce::String() } }));
+        bandOk = bandOk && inspected.status == "applied";
 
         // Clean up temporary tracks and markers so subsequent suites stay isolated.
         for (const auto& tid : addedTrackIds)
-            service.execute("track.delete", objectOf({ { "trackId", tid } }));
+            service.execute("track.delete", objectOf({ { "trackId", tid }, { "confirm", true } }));
         for (int mid : addedMarkerIds)
             if (auto* m = MarkerController::findMarker(session.getEdit(), mid))
                 m->removeFromParent();
