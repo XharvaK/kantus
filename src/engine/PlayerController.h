@@ -94,7 +94,7 @@ public:
     static juce::var describeParams(const juce::String& type);
     static juce::var describeStyles(const juce::String& type);
 
-    /** Every style id a type accepts, hidden ones included (W0-9). Validation and old
+    /** Every style id a type accepts, including any hidden internal styles. Validation and old
         projects use this; menus and listings use describeStyles, which leaves hidden styles out. */
     static juce::StringArray knownStyleIds(const juce::String& type);
 

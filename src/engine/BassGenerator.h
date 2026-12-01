@@ -184,7 +184,7 @@ public:
     static double pumpEnvelope (double phi, double amount, double shape) noexcept;
 
     /** Style ids in display order, with display names and one line descriptions. Hidden styles
-        (W0-9) are left out unless includeHidden is set; they still generate when named. */
+        are left out unless includeHidden is set; they still generate when named. */
     static juce::StringArray styleIds (bool includeHidden = false);
     static juce::String styleDisplayName (const juce::String& styleId);
     static juce::String styleDescription (const juce::String& styleId);

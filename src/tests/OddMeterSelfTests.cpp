@@ -747,15 +747,12 @@ void runOddMeterSelfTests (const CheckFn& check)
         check ("OddMeter_BassAlignsChangeToSecond9_8Grouping", hasPlanAt (plans, 2.5));
     }
 
-    // K-03: the Turkish pop jam genre validates through the patch layer, and its three styles
+    // K-03: the Turkish pop jam genre validates and lists through the patch layer, and its three styles
     // generate. The drummer style is an existing dedicated profile; the Turkish pop voice
     // comes from the odd meter group layer.
-    // W0-9 hides the genre and its styles from every list (Doc's rule: no Turkish music in
-    // Session Players). A project or recipe that names them still works, so the style names
-    // are written out here instead of read from the genre listing.
     {
-        check ("OddMeter_TurkishPopGenreHiddenFromListings",
-               ! SessionPlayerJam::genreNames().contains ("turkishpop"));
+        check ("OddMeter_TurkishPopGenreListed",
+               SessionPlayerJam::genreNames().contains ("turkishpop"));
 
         const juce::String drummerStyle { "turkishpop" };
         const juce::String bassStyle { "turkishPop" };
@@ -767,12 +764,10 @@ void runOddMeterSelfTests (const CheckFn& check)
 
         check ("OddMeter_TurkishPopGenreValidates",
                drummerProblem.isEmpty() && bassProblem.isEmpty() && keysProblem.isEmpty());
-        // W0-9: the bass and keys turkish styles are hidden from styleIds() and kept in the
-        // full list (includeHidden), which is what validation reads for old projects.
         check ("OddMeter_TurkishPopStyleLists",
-               ! BassGenerator::styleIds().contains (bassStyle)
+               BassGenerator::styleIds().contains (bassStyle)
                && BassGenerator::styleIds (true).contains (bassStyle)
-               && ! KeysGenerator::styleIds().contains (keysStyle)
+               && KeysGenerator::styleIds().contains (keysStyle)
                && KeysGenerator::styleIds (true).contains (keysStyle)
                && DrummerGenerator::hasDedicatedProfile (drummerStyle)
                && DrummerGenerator::hasDedicatedProfile ("turkishpop"));

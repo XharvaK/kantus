@@ -56,7 +56,7 @@ struct KeysStyle
     double lfoVelocity = 0.0;
     double lfoLength = 0.0;
 
-    /** W0-9: hidden from styleIds() and every list built on it. A named style still generates. */
+    /** Optional hidden flag to omit legacy/internal styles from styleIds() unless includeHidden is set. */
     bool hidden = false;
 };
 
@@ -194,7 +194,7 @@ const std::array<KeysStyle, 18>& styles()
             { "C---C---C---C---", "O---------------", "C-----C---C---C-", "O-------O-------" },
             { "C--C--C-.C--C-A-", "O---O---O---O---", "C--C---C-C--C---", "O---O---O---O---" } },
           "C---C---C-C-C-A-", "O-------O---O---",
-          false, "sine", "beats", 0, 1.0, 0.0, 0.0, true }   // W0-9: hidden (Doc's rule)
+          false, "sine", "beats", 0, 1.0, 0.0, 0.0, false }
     }};
 
     return table;

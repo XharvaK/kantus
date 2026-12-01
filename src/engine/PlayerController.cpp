@@ -257,9 +257,8 @@ double number(const juce::var& value, double fallback)
 }
 
 //==============================================================================
-// W0-9 (Doc's rule: no Turkish music in Session Players). Hidden styles are left out of every
-// list and menu. A recipe or project that already names one still validates and generates.
-const juce::StringArray kHiddenDrummerStyles { "turkishpop" };
+// Optional list of drummer style ids omitted from menus while still accepted by validation.
+const juce::StringArray kHiddenDrummerStyles {};
 
 juce::StringArray styleListFor(const juce::String& type, bool includeHidden)
 {
@@ -469,7 +468,7 @@ juce::String validateParams(const juce::String& type, const juce::var& params, c
         const bool knownBuiltin = styleListFor(type, true).contains(style);
         const auto exemplaInst = ExemplaLibrary::instrumentForPlayerType(type);
         const bool knownExempla = exemplaInst.isNotEmpty() && ExemplaLibrary::shared().hasStyle(exemplaInst, style);
-        // Validation accepts hidden styles too (W0-9), so saved projects still load.
+        // Validation accepts hidden styles too, so saved projects still load.
         if (! knownBuiltin && ! knownExempla)
             return "unknown " + type + " style '" + style + "'; styles: " + stylesFor(type).joinIntoString(", ");
     }

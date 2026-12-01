@@ -862,7 +862,7 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
 
             for (const auto& genreEntry : *genres) {
                 const auto genreName = propertyOf(genreEntry, "genre").toString();
-                if (genreName.isEmpty() || genreName.containsIgnoreCase("turkish"))
+                if (genreName.isEmpty())
                     continue;
 
                 auto* gStyles = propertyOf(genreEntry, "styles").getArray();
@@ -872,7 +872,7 @@ SessionPlayerEditorView::SessionPlayerEditorView(AudioSession& owningSession,
                 juce::PopupMenu subMenu;
                 for (const auto& s : *gStyles) {
                     const auto styleName = s.toString();
-                    if (styleName.isEmpty() || styleName.containsIgnoreCase("turkish"))
+                    if (styleName.isEmpty())
                         continue;
 
                     StyleInfo si;

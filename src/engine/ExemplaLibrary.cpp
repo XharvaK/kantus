@@ -13,11 +13,6 @@ juce::String normaliseKey(const juce::String& raw)
     return raw.trim().toLowerCase().retainCharacters("abcdefghijklmnopqrstuvwxyz0123456789");
 }
 
-bool containsTurkish(const juce::String& text)
-{
-    return text.containsIgnoreCase("turkish");
-}
-
 std::pair<int, int> parseMeterPair(const juce::String& text)
 {
     const auto trimmed = text.trim();
@@ -308,9 +303,6 @@ bool ExemplaLibrary::loadFromDirectory(const juce::File& rootDir)
         const auto instrument = entry.getProperty("instrument", "").toString();
         const auto relPath = entry.getProperty("path", "").toString();
 
-        if (containsTurkish(genre) || containsTurkish(relPath))
-            continue;
-
         const auto folder = rootDir.getChildFile(relPath);
         const auto playbookFile = folder.getChildFile("playbook.json");
         if (! playbookFile.existsAsFile())
@@ -334,9 +326,6 @@ bool ExemplaLibrary::loadFromDirectory(const juce::File& rootDir)
             card.skeleton = cardVar.getProperty("skeleton", "").toString();
             card.dynamics = cardVar.getProperty("dynamics", "").toString();
             card.sections = cardVar.getProperty("sections", juce::var());
-
-            if (containsTurkish(card.id) || containsTurkish(card.style))
-                continue;
 
             if (auto* aliases = cardVar.getProperty("also_called", juce::var()).getArray())
                 for (const auto& alias : *aliases)
@@ -410,7 +399,7 @@ const ExemplaCard* ExemplaLibrary::findStyle(const juce::String& instrument,
                                              int meterNumerator,
                                              int meterDenominator) const
 {
-    if (cards.empty() || instrument.isEmpty() || styleQuery.isEmpty() || containsTurkish(styleQuery))
+    if (cards.empty() || instrument.isEmpty() || styleQuery.isEmpty())
         return nullptr;
 
     const auto qTrimmed = styleQuery.trim();

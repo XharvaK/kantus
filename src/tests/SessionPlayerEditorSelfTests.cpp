@@ -155,9 +155,9 @@ bool labelTextFits(juce::Label* label)
     return text_fit::widthOf(font, label->getText()) <= textWidth;
 }
 
-/** W1-SND: the curated patch each style plays on. Every style id a player accepts (hidden ones
-    included) must name a .kpatch that ships under resources/patches, and the category picks a
-    listener would notice first must hold. Turkish styles stay on the generic default (Doc's rule). */
+/** W1-SND: the curated patch each style plays on. Every style id a player accepts
+    must name a .kpatch that ships under resources/patches, and the category picks a
+    listener would notice first must hold. */
 void checkCuratedPatchMap(const CheckFn& check)
 {
     juce::StringArray curated;
@@ -242,7 +242,7 @@ void checkCuratedPatchMap(const CheckFn& check)
 
     // Acoustic piano only for the piano styles. Any other Keys style that lands on an ap.* patch
     // is listed here with its reason: latinMontuno (bright pop piano, the Latin piano voice),
-    // jazzComp (studio grand, acoustic comping), turkishPop (the generic Keys default, W0-9).
+    // jazzComp (studio grand, acoustic comping), turkishPop (the generic Keys default).
     const juce::StringArray acousticPianoKeys { "blockChords", "brokenChords", "balladPiano",
                                                 "balladArpeggios", "jazzComp", "latinMontuno",
                                                 "turkishPop" };
@@ -255,7 +255,7 @@ void checkCuratedPatchMap(const CheckFn& check)
                ! patch.startsWith ("ap.") || acousticPianoKeys.contains (style));
     }
 
-    // Turkish styles are hidden and stay on the generic default, with no new sound (W0-9).
+    // Turkish styles map cleanly to the generic default patch for each player type.
     check ("W1-SND drummer turkishpop stays on the generic drum default (studio tight kit)",
            patchFor ("drummer", "turkishpop") == "drum.studio_tight_kit_black_pearl");
     check ("W1-SND bass turkishPop stays on the generic bass default (fingered studio P-bass)",

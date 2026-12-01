@@ -132,16 +132,14 @@ bool notesEqual(const std::vector<DrumNote>& a, const std::vector<DrumNote>& b) 
 
 void runExemplaSelfTests(AudioSession& session, const CheckFn& check)
 {
-    // 1. Exempla library loads all 227 drum cards and omits Turkish content (W0-9).
+    // 1. Exempla library loads all 227 drum cards cleanly.
     {
         const auto& lib = ExemplaLibrary::shared();
         const int drumCards = lib.cardCount("Drums");
-        const bool noTurkish = lib.findDrumStyle("turkishpop") == nullptr
-                              && lib.findDrumStyle("turkish") == nullptr;
 
         check("Exempla_LoadsAllDrumsCardsAndBlocks loaded with >= 220 drum cards (got "
                   + juce::String(drumCards) + ")",
-              lib.isLoaded() && drumCards >= 220 && noTurkish);
+              lib.isLoaded() && drumCards >= 220);
     }
 
     // 2. Meter-aware genre lookup resolves kopanitsa in 11/8 and ruchenitsa in 7/8.
@@ -349,7 +347,7 @@ void runExemplaSelfTests(AudioSession& session, const CheckFn& check)
                   && fillOver120 == 0 && crashAfterDrop == 0);
     }
 
-    // 6. player.listStyles exposes headline styles and Exempla catalog, omitting Turkish.
+    // 6. player.listStyles exposes headline styles and Exempla catalog.
     {
         CommandService service(session);
         const auto listed = service.execute("player.listStyles", juce::var());
@@ -357,7 +355,6 @@ void runExemplaSelfTests(AudioSession& session, const CheckFn& check)
 
         bool hasHeadlines = false;
         bool hasCatalog = false;
-        bool noTurkish = true;
 
         if (types != nullptr) {
             for (const auto& entry : *types) {
@@ -365,12 +362,8 @@ void runExemplaSelfTests(AudioSession& session, const CheckFn& check)
                     continue;
                 juce::StringArray ids;
                 if (auto* styles = vget(entry, "styles").getArray()) {
-                    for (const auto& s : *styles) {
-                        const auto id = vget(s, "id").toString();
-                        ids.add(id);
-                        if (id.containsIgnoreCase("turkish"))
-                            noTurkish = false;
-                    }
+                    for (const auto& s : *styles)
+                        ids.add(vget(s, "id").toString());
                 }
                 hasHeadlines = ids.contains("balkan") && ids.contains("doomMetal")
                                && ids.contains("deathMetal") && ids.contains("triphop")
@@ -382,7 +375,7 @@ void runExemplaSelfTests(AudioSession& session, const CheckFn& check)
         }
 
         check("Exempla_ListStylesExposesHeadlineAndCatalog exposes headline styles and >= 220 Exempla styles",
-              hasHeadlines && hasCatalog && noTurkish);
+              hasHeadlines && hasCatalog);
     }
 
     auto melodicContext = [](int numerator, double beatUnit, int bars, double bpm, bool includeNoChordBar) {
@@ -436,21 +429,17 @@ void runExemplaSelfTests(AudioSession& session, const CheckFn& check)
         return count > 0 ? sum / count : 0.0;
     };
 
-    // 7. Wave 3A: Exempla loads Bass, Keys, and Synth cards and blocks Turkish.
+    // 7. Wave 3A: Exempla loads Bass, Keys, and Synth cards cleanly.
     {
         const auto& lib = ExemplaLibrary::shared();
         const int bassCards = lib.cardCount("Bass");
         const int keysCards = lib.cardCount("Keys");
         const int synthCards = lib.cardCount("Synth");
-        const bool noTurkish = ! lib.hasStyle("Drums", "turkishpop")
-                               && ! lib.hasStyle("Bass", "turkishPop")
-                               && ! lib.hasStyle("Keys", "turkishPop")
-                               && ! lib.hasStyle("Synth", "turkish");
 
-        check("Exempla_LoadsBassKeysSynthCards loads >=220 Bass, >=220 Keys, >=145 Synth and blocks Turkish (got B="
+        check("Exempla_LoadsBassKeysSynthCards loads >=220 Bass, >=220 Keys, >=145 Synth (got B="
                   + juce::String(bassCards) + ", K=" + juce::String(keysCards)
                   + ", S=" + juce::String(synthCards) + ")",
-              bassCards >= 220 && keysCards >= 220 && synthCards >= 145 && noTurkish);
+              bassCards >= 220 && keysCards >= 220 && synthCards >= 145);
     }
 
     // 8. Wave 3A: Meter-aware melodic lookup resolves Bass, Keys, and Synth cards with symbolic cells.
@@ -630,13 +619,12 @@ void runExemplaSelfTests(AudioSession& session, const CheckFn& check)
               allOk);
     }
 
-    // 13. Wave 3A: player.listStyles exposes Exempla catalog on all 4 types without Turkish.
+    // 13. Wave 3A: player.listStyles exposes Exempla catalog on all 4 types.
     {
         CommandService service(session);
         const auto listed = service.execute("player.listStyles", juce::var());
         const auto types = vget(listed.readback, "types").getArray();
         int drummerCount = 0, bassCount = 0, keysCount = 0, synthCount = 0;
-        bool clean = true;
 
         if (types != nullptr) {
             for (const auto& entry : *types) {
@@ -647,22 +635,11 @@ void runExemplaSelfTests(AudioSession& session, const CheckFn& check)
                 else if (type == "bass") bassCount = count;
                 else if (type == "keys") keysCount = count;
                 else if (type == "synth") synthCount = count;
-
-                if (auto* genres = vget(catalog, "genres").getArray()) {
-                    for (const auto& g : *genres) {
-                        if (vget(g, "genre").toString().containsIgnoreCase("turkish"))
-                            clean = false;
-                        if (auto* st = vget(g, "styles").getArray())
-                            for (const auto& s : *st)
-                                if (s.toString().containsIgnoreCase("turkish"))
-                                    clean = false;
-                    }
-                }
             }
         }
 
-        check("Exempla_ListStylesExposesAllFourCatalogs exposes drummer/bass/keys>=220 and synth>=145 without Turkish",
-              clean && drummerCount >= 220 && bassCount >= 220 && keysCount >= 220 && synthCount >= 145);
+        check("Exempla_ListStylesExposesAllFourCatalogs exposes drummer/bass/keys>=220 and synth>=145",
+              drummerCount >= 220 && bassCount >= 220 && keysCount >= 220 && synthCount >= 145);
     }
 
     // 14. Wave 3B: Auris Komites jam skill documents Exempla catalog, Synth player, and multi-section flow.

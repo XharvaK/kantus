@@ -85,7 +85,7 @@ class KeysGenerator
 public:
     static std::vector<PlayerEvent> generate (const KeysRequest& request, const BandContext& context);
 
-    /** Style ids in display order. Hidden styles (W0-9) are left out unless includeHidden is set. */
+    /** Style ids in display order. Hidden styles are left out unless includeHidden is set. */
     static juce::StringArray styleIds (bool includeHidden = false);
     static juce::String styleDisplayName (const juce::String& styleId);
     static juce::String styleDescription (const juce::String& styleId);

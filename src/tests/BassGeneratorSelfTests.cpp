@@ -1041,10 +1041,9 @@ void testPresetsAndCatalog (const CheckFn& check)
     check ("BassGen_PresetRoundTripAndStyleCatalog preset round trip",
            juce::JSON::toString (first) == juce::JSON::toString (BassGenerator::requestToVar (back)));
 
-    // W0-9 hides Turkish Pop (Doc's rule), so the listed catalogue is 18 styles. The full
-    // table, hidden style included, is still 19 and is what the catalogue checks below walk.
+    // All 19 curated Bass styles are listed and active in the catalogue.
     const auto ids = BassGenerator::styleIds();
-    check ("BassGen_PresetRoundTripAndStyleCatalog eighteen listed styles", ids.size() == 18
+    check ("BassGen_PresetRoundTripAndStyleCatalog nineteen listed styles", ids.size() == 19
            && BassGenerator::styleIds (true).size() == 19);
 
     bool catalogOk = true;

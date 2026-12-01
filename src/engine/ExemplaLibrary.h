@@ -77,7 +77,7 @@ struct ExemplaCard
     Data-driven loader and query index for the resources/exempla reference library.
 
     Loads plain-text playbook.json and figures.md files at startup without requiring C++
-    code changes per genre. Any genre or style containing "turkish" is excluded per W0-9.
+    code changes per genre.
 */
 class ExemplaLibrary
 {

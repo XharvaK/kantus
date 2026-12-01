@@ -144,7 +144,7 @@ struct StyleSpec
     std::vector<FillShape> fills;
     /** Walking styles: keep half notes whatever the section energy says (jazzTwoFeel). */
     bool twoFeel = false;
-    /** W0-9: hidden from styleIds() and every list built on it. A named style still generates. */
+    /** Optional hidden flag to omit legacy/internal styles from styleIds() unless includeHidden is set. */
     bool hidden = false;
 };
 
@@ -367,7 +367,7 @@ const std::vector<StyleSpec>& styleTable()
           { "R-5-R---5-R-A---", "R---5-R-5---R-A-", "R-5---R-5-R---A-",
             "R---5---R-5-R-A-", "R-5-R-5---R---A-", "R---R-5-R---5-A-" },
           "R-5-R-5-R-5-R-A-",
-          { walkUp, octavePickup, chromaticRun }, false, true },   // W0-9: hidden (Doc's rule)
+          { walkUp, octavePickup, chromaticRun }, false, false },
     };
 
     return table;

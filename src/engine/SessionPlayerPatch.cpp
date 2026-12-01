@@ -411,7 +411,7 @@ juce::StringArray allowedParamKeys(const juce::String& type, juce::StringArray& 
     return keys;
 }
 
-// Validation accepts hidden styles too (W0-9), so saved projects that name one still load.
+// Validation accepts hidden styles too, so saved projects that name one still load.
 juce::StringArray styleIdsOf(const juce::String& type)
 {
     return PlayerController::knownStyleIds(type);
@@ -425,7 +425,7 @@ struct GenreSpec
     const char* keys;
     double swing;            // negative leaves swing to the style default
     bool swingSixteenths;
-    bool hidden = false;     // W0-9: left out of genre listings; findGenre still accepts it
+    bool hidden = false;     // left out of genre listings when true; findGenre still accepts it
 };
 
 const std::vector<GenreSpec>& genreTable()
@@ -449,7 +449,7 @@ const std::vector<GenreSpec>& genreTable()
         { "electronic", "electronic", "synth808",      "synthPad",     -1.0, false },
         { "afrobeat",   "afrobeat",   "funkSlap",      "funkClav",     -1.0, false },
         { "punk",       "punk",       "indiePick",     "popStabs",     -1.0, false },
-        { "turkishpop", "turkishpop", "turkishPop",    "turkishPop",   -1.0, false, true },   // W0-9: hidden
+        { "turkishpop", "turkishpop", "turkishPop",    "turkishPop",   -1.0, false, false },
     };
     return table;
 }
@@ -817,14 +817,14 @@ const CuratedPatchRow kCuratedPatchRows[] = {
 } // namespace
 
 // W1-SND: the curated patch each style plays on, by type and style id. Every id that
-// PlayerController::knownStyleIds accepts (hidden Turkish ids too) has a row in the table.
+// PlayerController::knownStyleIds accepts has a row in the table.
 // A style with no row keeps its type's old default: drummer drum.studio_tight_kit_black_pearl,
 // bass bass.fingered_studio_p_bass, keys ap.studio_grand, synth syn.arp_glass_pluck.
 //
 // Acoustic piano (ap.*) is kept for the piano styles: blockChords, brokenChords, balladPiano
 // and balladArpeggios. Two others are justified: jazzComp (acoustic comping) and latinMontuno
 // (the bright piano is the Latin piano voice). turkishPop takes the generic keys default.
-// Turkish styles stay on the generic default for their type (W0-9). No guitar patches.
+// No guitar patches.
 //
 // Final table:
 //   Drummer:
@@ -1297,7 +1297,7 @@ juce::var SessionPlayerJam::run(AudioSession& session, const juce::var& request,
     // K-03: aksak selects the 9/8 2+2+2+3 Turkish pop feel. The Edit owns the meter, so the
     // request must already sit on a 9/8 region; a 4/4 edit fails with a clear message rather
     // than playing a rock feel.
-    // W0-9: a bare "9/8" meter implies aksak only for the hidden turkishpop genre, so a 9/8 jam
+    // A bare "9/8" meter implies aksak only for the turkishpop genre, so a 9/8 jam
     // in any other genre (Balkan folk, for example) is not refused.
     const bool aksak = hasProp(request, "aksak")
                            ? static_cast<bool>(prop(request, "aksak"))
@@ -1305,7 +1305,7 @@ juce::var SessionPlayerJam::run(AudioSession& session, const juce::var& request,
 
     if (aksak) {
         if (genreRaw != "turkishpop")
-            return fail("aksak is only available for the turkishpop genre, which is hidden");
+            return fail("aksak is only available for the turkishpop genre");
 
         const auto& sig = edit.tempoSequence.getTimeSigAt(te::BeatPosition::fromBeats(startBeat));
         const auto problem = aksakProblem(sig.numerator.get(), sig.denominator.get());

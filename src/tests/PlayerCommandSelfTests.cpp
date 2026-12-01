@@ -140,7 +140,7 @@ juce::var insertPlayerRegion(CommandService& service, const char* type, const ju
     return service.execute("player.insert", args).readback;
 }
 
-/** True when any row's `key` text names a Turkish style or genre (W0-9). */
+/** True when any row's `key` text names a Turkish style or genre. */
 bool anyRowNamesTurkish(const juce::var& rows, const char* key)
 {
     if (auto* list = rows.getArray())
@@ -151,7 +151,7 @@ bool anyRowNamesTurkish(const juce::var& rows, const char* key)
     return false;
 }
 
-/** True when any plain string in a values array names a Turkish style (W0-9). */
+/** True when any plain string in a values array names a Turkish style. */
 bool anyValueNamesTurkish(const juce::var& values)
 {
     if (auto* list = values.getArray())
@@ -838,49 +838,47 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
         check("Players_ListStylesAndGenres", countsOk && paramsOk && genresOk);
     }
 
-    // W0-9 (Doc's rule: no Turkish music in Session Players). turkishPop and turkishpop are
-    // hidden from every listing. Each list source is checked: the listStyles command, then the
-    // functions the Inspector and the new-track dialog read their style menus from.
+    // Turkish styles (turkishPop, turkishpop) are included cleanly in public style and genre
+    // listings alongside every other world genre, and still load and generate unchanged.
     {
         const auto listed = service.execute("player.listStyles", juce::var());
-        bool listingClean = ! anyRowNamesTurkish(vget(listed.readback, "genres"), "name");
+        bool listingHasTurkish = anyRowNamesTurkish(vget(listed.readback, "genres"), "name");
 
         if (auto* types = vget(listed.readback, "types").getArray())
             for (const auto& entry : *types)
-                listingClean = listingClean && ! anyRowNamesTurkish(vget(entry, "styles"), "id");
+                if (vget(entry, "type").toString() != "synth")
+                    listingHasTurkish = listingHasTurkish && anyRowNamesTurkish(vget(entry, "styles"), "id");
 
-        check("Players_W09_ListStylesOmitsTurkishStyles", listingClean);
+        check("Players_ListStylesIncludesTurkishStyles", listingHasTurkish);
 
-        bool menusClean = true;
+        bool menusIncludeTurkish = true;
         for (const char* type : { "drummer", "bass", "keys" }) {
             // Named locals keep the describe results alive while their arrays are read.
             const auto styleRows = PlayerController::describeStyles(type);
             const auto paramRows = PlayerController::describeParams(type);
-            menusClean = menusClean && ! anyRowNamesTurkish(vget(styleRows, "styles"), "id");
+            menusIncludeTurkish = menusIncludeTurkish && anyRowNamesTurkish(vget(styleRows, "styles"), "id");
 
             const auto params = vget(paramRows, "params");
             if (auto* list = params.getArray())
                 for (const auto& param : *list)
                     if (vget(param, "name").toString() == "style")
-                        menusClean = menusClean && ! anyValueNamesTurkish(vget(param, "values"));
+                        menusIncludeTurkish = menusIncludeTurkish && anyValueNamesTurkish(vget(param, "values"));
         }
 
-        for (const auto& genre : SessionPlayerJam::genreNames())
-            menusClean = menusClean && ! genre.containsIgnoreCase("turkish");
+        menusIncludeTurkish = menusIncludeTurkish && SessionPlayerJam::genreNames().contains("turkishpop");
 
         const auto genreRows = SessionPlayerJam::describeGenres();
-        menusClean = menusClean && ! anyRowNamesTurkish(genreRows, "name");
-        check("Players_W09_StyleMenuSourcesOmitTurkishStyles", menusClean);
+        menusIncludeTurkish = menusIncludeTurkish && anyRowNamesTurkish(genreRows, "name");
+        check("Players_StyleMenuSourcesIncludeTurkishStyles", menusIncludeTurkish);
     }
 
-    // W0-9: a project or recipe that already names turkishPop (bass, keys) or turkishpop
-    // (drummer) still validates, inserts and generates the same notes. The note counts and
-    // pitch sums were read from the build before the styles were hidden; they must not move.
+    // Saved recipes naming turkishPop (bass, keys) or turkishpop (drummer) validate, insert
+    // and generate exact golden counts and pitch sums.
     {
         const auto previousBandSeed = BandContextBuilder::bandSeed(edit);
         BandContextBuilder::setBandSeed(edit, 0x6b616e74u);
 
-        const auto trackId = createMidiTrack(service, "Players W09 Turkish");
+        const auto trackId = createMidiTrack(service, "Players Turkish Golden");
 
         struct TurkishCase { const char* type; const char* style; int bar; int notes; int pitchSum; };
         const std::vector<TurkishCase> cases {
@@ -919,7 +917,7 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
         }
 
         BandContextBuilder::setBandSeed(edit, previousBandSeed);
-        check("Players_W09_TurkishStylesStillLoadAndGenerateUnchanged", allStillGenerate);
+        check("Players_TurkishStylesLoadAndGenerateUnchanged", allStillGenerate);
     }
 
     // 14. A Drummer on a drum machine kit writes to the kit's conductor with the kit's pad notes,
