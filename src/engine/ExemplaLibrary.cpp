@@ -391,6 +391,28 @@ void parseV2MetaFromCardVar(ExemplaCard& card, const juce::var& cardVar)
         card.v2.parallelPenalty = static_cast<double>(v2Var.getProperty("parallel_penalty", card.v2.parallelPenalty));
     if (v2Var.hasProperty("voice_leading_mode"))
         card.v2.voiceLeadingMode = v2Var.getProperty("voice_leading_mode", card.v2.voiceLeadingMode).toString();
+    if (v2Var.hasProperty("is_subdivision_warp"))
+        card.v2.isSubdivisionWarp = static_cast<bool>(v2Var.getProperty("is_subdivision_warp", false));
+    if (v2Var.hasProperty("pulse_beats"))
+        card.v2.pulseBeats = static_cast<double>(v2Var.getProperty("pulse_beats", 1.0));
+    if (v2Var.hasProperty("max_snare_jitter_ms"))
+        card.v2.maxSnareJitterMs = static_cast<double>(v2Var.getProperty("max_snare_jitter_ms", 10.0));
+    if (v2Var.hasProperty("usul"))
+        card.v2.usul = v2Var.getProperty("usul", "").toString();
+
+    const auto pocketVar = v2Var.getProperty("pocket_offset_ms", juce::var());
+    if (pocketVar.isObject()) {
+        card.v2.pocketLowMs = static_cast<double>(pocketVar.getProperty("low", 0.0));
+        card.v2.pocketMidMs = static_cast<double>(pocketVar.getProperty("mid", 0.0));
+        card.v2.pocketHighMs = static_cast<double>(pocketVar.getProperty("high", 0.0));
+    }
+
+    const auto jitterVar = v2Var.getProperty("micro_jitter_std_ms", juce::var());
+    if (jitterVar.isObject()) {
+        card.v2.jitterLowMs = static_cast<double>(jitterVar.getProperty("low", 4.0));
+        card.v2.jitterMidMs = static_cast<double>(jitterVar.getProperty("mid", 3.0));
+        card.v2.jitterHighMs = static_cast<double>(jitterVar.getProperty("high", 4.0));
+    }
 }
 
 void attachPatternBlockToCard(ExemplaCard& card, const ParsedPatternBlock& blk)

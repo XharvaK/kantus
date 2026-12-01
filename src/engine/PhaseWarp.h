@@ -32,6 +32,7 @@ struct UsulStep
 /** Tempo-conditioned continuous phase-warp and pocket/jitter bounds for Komites players. */
 struct PhaseWarpProfile
 {
+    std::vector<double> srcAnchors;
     std::vector<double> lowBpmAnchors;
     std::vector<double> highBpmAnchors;
     double lowTempoBpm = 100.0;

@@ -1,906 +1,1206 @@
 [
- {
-  "id": "Country/Bass/country-two-beat",
-  "genre": "Country",
-  "instrument": "Bass",
-  "style": "country-two-beat",
-  "app_id": "countryTwoBeat",
-  "also_called": [
-   "boom-chuck bass",
-   "root-five",
-   "two-beat"
-  ],
-  "era_region": "US, about 1945-1965, Nashville and Bakersfield",
-  "tempo_bpm": [
-   90,
-   130
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none",
-  "setup": "Upright with gut or nylon-wound strings, fingers near the end of the fingerboard for a round thump; electric bass with flatwounds and the tone rolled off if an upright is not available",
-  "skeleton": "Root on beat 1, fifth on beat 3, both left to ring for two beats; a chromatic A on the 'and' of 4 only when the next chord needs it. The note lands with the kick, not after it.",
-  "figure_length_bars": 2,
-  "repetition": "The root-fifth cell repeats for the whole verse; players change the approach note rather than the rhythm",
-  "variation": "An octave on the 'and' of 2, a sixth on the 'and' of 3, or an A pickup at the end of a four-bar phrase",
-  "phrase_ends": "Bar 4 gets a fifth to A pickup; bar 8 walks 5-6-b7-A into the chorus or the turnaround",
-  "sections": {
-   "intro": "Root-fifth only, no pickups, letting the guitar establish the chuck",
-   "verse": "Root on 1, fifth on 3, long notes, no syncopation",
-   "pre_chorus": "The same pulse with a walk-up in the last two beats",
-   "chorus": "Root on 1, octave on 2, fifth on 3, octave on 4; more attacks but the same harmony",
-   "bridge": "Roots only, or a pedal on the tonic while the guitar moves",
-   "breakdown": "Tacet or root only on beat 1",
-   "solo": "Root-fifth under the fiddle or steel, no fills",
-   "outro": "Turnaround, then a final root held on beat 1"
+  {
+    "id": "Country/Bass/country-two-beat",
+    "genre": "Country",
+    "instrument": "Bass",
+    "style": "country-two-beat",
+    "app_id": "countryTwoBeat",
+    "also_called": [
+      "boom-chuck bass",
+      "root-five",
+      "two-beat"
+    ],
+    "era_region": "US, about 1945-1965, Nashville and Bakersfield",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Upright with gut or nylon-wound strings, fingers near the end of the fingerboard for a round thump; electric bass with flatwounds and the tone rolled off if an upright is not available",
+    "skeleton": "Root on beat 1, fifth on beat 3, both left to ring for two beats; a chromatic A on the 'and' of 4 only when the next chord needs it. The note lands with the kick, not after it.",
+    "figure_length_bars": 2,
+    "repetition": "The root-fifth cell repeats for the whole verse; players change the approach note rather than the rhythm",
+    "variation": "An octave on the 'and' of 2, a sixth on the 'and' of 3, or an A pickup at the end of a four-bar phrase",
+    "phrase_ends": "Bar 4 gets a fifth to A pickup; bar 8 walks 5-6-b7-A into the chorus or the turnaround",
+    "sections": {
+      "intro": "Root-fifth only, no pickups, letting the guitar establish the chuck",
+      "verse": "Root on 1, fifth on 3, long notes, no syncopation",
+      "pre_chorus": "The same pulse with a walk-up in the last two beats",
+      "chorus": "Root on 1, octave on 2, fifth on 3, octave on 4; more attacks but the same harmony",
+      "bridge": "Roots only, or a pedal on the tonic while the guitar moves",
+      "breakdown": "Tacet or root only on beat 1",
+      "solo": "Root-fifth under the fiddle or steel, no fills",
+      "outro": "Turnaround, then a final root held on beat 1"
+    },
+    "dynamics": "Beat 1 at 8, beat 3 at 7, pickups at 6; the bass never accents beat 2 or 4, which belong to the snare",
+    "register": "MIDI 28..52",
+    "harmony": "Root and fifth of each chord, with a chromatic approach from below into the next root; no thirds unless the melody needs them",
+    "interplay": "Locks with the kick on 1 and 3; leaves beats 2 and 4 to the snare and the guitar chuck; the fifth on 3 supports the piano's left hand",
+    "fake_signs": [
+      "Walking a new note on every beat where the style wants two",
+      "Short staccato notes with no ring",
+      "A pickup on every bar instead of at phrase ends",
+      "Accenting beat 2 and fighting the snare"
+    ],
+    "references": [
+      {
+        "artist": "Hank Williams",
+        "title": "Hey Good Lookin'",
+        "why": "Root-fifth with a light pickup and a round upright tone"
+      },
+      {
+        "artist": "Buck Owens",
+        "title": "Act Naturally",
+        "why": "Two-beat bass under a dry kit and a Telecaster"
+      },
+      {
+        "artist": "George Jones",
+        "title": "White Lightning",
+        "why": "Fast two-beat with an electric bass and no clutter"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Glenn Letsch, Country Bass: A Guide to the Essential Styles and Techniques, Hal Leonard, 2006",
+        "url": "https://www.halleonard.com/product/695928",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Keith Rosier, The Lost Art of Country Bass, Hal Leonard, 1996",
+        "url": "https://www.halleonard.com/product/695107",
+        "supports": "sections, interplay, phrase_ends"
+      },
+      {
+        "source": "MoisesDB, real studio multitrack country sessions",
+        "url": "https://github.com/moises-ai/moises-db",
+        "supports": "repetition, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high"
+    },
+    "v2": {
+      "track_role": "harmonic_anchor",
+      "semantic_tags": [
+        "44",
+        "bass",
+        "country",
+        "countrytwobeat",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Beat 1 at 8, beat 3 at 7, pickups at 6; the bass never accents beat 2 or 4, which belong to the snare",
-  "register": "MIDI 28..52",
-  "harmony": "Root and fifth of each chord, with a chromatic approach from below into the next root; no thirds unless the melody needs them",
-  "interplay": "Locks with the kick on 1 and 3; leaves beats 2 and 4 to the snare and the guitar chuck; the fifth on 3 supports the piano's left hand",
-  "fake_signs": [
-   "Walking a new note on every beat where the style wants two",
-   "Short staccato notes with no ring",
-   "A pickup on every bar instead of at phrase ends",
-   "Accenting beat 2 and fighting the snare"
-  ],
-  "references": [
-   {
-    "artist": "Hank Williams",
-    "title": "Hey Good Lookin'",
-    "why": "Root-fifth with a light pickup and a round upright tone"
-   },
-   {
-    "artist": "Buck Owens",
-    "title": "Act Naturally",
-    "why": "Two-beat bass under a dry kit and a Telecaster"
-   },
-   {
-    "artist": "George Jones",
-    "title": "White Lightning",
-    "why": "Fast two-beat with an electric bass and no clutter"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Glenn Letsch, Country Bass: A Guide to the Essential Styles and Techniques, Hal Leonard, 2006",
-    "url": "https://www.halleonard.com/product/695928",
-    "supports": "skeleton, harmony, register"
-   },
-   {
-    "source": "Keith Rosier, The Lost Art of Country Bass, Hal Leonard, 1996",
-    "url": "https://www.halleonard.com/product/695107",
-    "supports": "sections, interplay, phrase_ends"
-   },
-   {
-    "source": "MoisesDB, real studio multitrack country sessions",
-    "url": "https://github.com/moises-ai/moises-db",
-    "supports": "repetition, dynamics"
-   }
-  ],
-  "confidence": {
-   "skeleton": "high",
-   "sections": "high",
-   "interplay": "high"
-  }
- },
- {
-  "id": "Country/Bass/train-beat",
-  "genre": "Country",
-  "instrument": "Bass",
-  "style": "train-beat",
-  "app_id": null,
-  "also_called": [
-   "rolling bass",
-   "choo-choo bass",
-   "rockabilly country"
-  ],
-  "era_region": "US, 1950s, Memphis and Nashville",
-  "tempo_bpm": [
-   120,
-   160
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none",
-  "setup": "Electric bass with flatwounds and a pick, or upright slapped lightly; a tight, dry tone so the 8ths read under the snare roll",
-  "skeleton": "Even 8th notes alternating root and fifth, one note under every snare accent, no 16ths. The bass is the steady floor while the snare rolls.",
-  "figure_length_bars": 2,
-  "repetition": "The same 8th pulse for the whole verse; variation comes only at phrase ends",
-  "variation": "The last two 8ths of a four-bar phrase become 6 and A, or the fifth drops to a fourth under a IV chord",
-  "phrase_ends": "Bar 4 gets a 5-6 pickup; bar 8 walks 5-6-b7-A under the snare fill",
-  "sections": {
-   "intro": "8th pulse from bar 1, root and fifth only",
-   "verse": "Even 8ths, root-fifth, no syncopation",
-   "pre_chorus": "The pulse continues with a four-bar crescendo",
-   "chorus": "The same 8ths with an octave on the 'and' of 2",
-   "bridge": "Quarters instead of 8ths for four bars",
-   "breakdown": "Root and fifth in half notes",
-   "solo": "8th pulse under the guitar or harmonica",
-   "outro": "8th pulse to a beat-1 stop"
+  {
+    "id": "Country/Bass/train-beat",
+    "genre": "Country",
+    "instrument": "Bass",
+    "style": "train-beat",
+    "app_id": null,
+    "also_called": [
+      "rolling bass",
+      "choo-choo bass",
+      "rockabilly country"
+    ],
+    "era_region": "US, 1950s, Memphis and Nashville",
+    "tempo_bpm": [
+      120,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Electric bass with flatwounds and a pick, or upright slapped lightly; a tight, dry tone so the 8ths read under the snare roll",
+    "skeleton": "Even 8th notes alternating root and fifth, one note under every snare accent, no 16ths. The bass is the steady floor while the snare rolls.",
+    "figure_length_bars": 2,
+    "repetition": "The same 8th pulse for the whole verse; variation comes only at phrase ends",
+    "variation": "The last two 8ths of a four-bar phrase become 6 and A, or the fifth drops to a fourth under a IV chord",
+    "phrase_ends": "Bar 4 gets a 5-6 pickup; bar 8 walks 5-6-b7-A under the snare fill",
+    "sections": {
+      "intro": "8th pulse from bar 1, root and fifth only",
+      "verse": "Even 8ths, root-fifth, no syncopation",
+      "pre_chorus": "The pulse continues with a four-bar crescendo",
+      "chorus": "The same 8ths with an octave on the 'and' of 2",
+      "bridge": "Quarters instead of 8ths for four bars",
+      "breakdown": "Root and fifth in half notes",
+      "solo": "8th pulse under the guitar or harmonica",
+      "outro": "8th pulse to a beat-1 stop"
+    },
+    "dynamics": "Every 8th at 7 with the downbeat at 8; the bass must not accent the snare's 16ths",
+    "register": "MIDI 28..52",
+    "harmony": "Root and fifth, with a diatonic sixth and a chromatic A as approaches; no thirds under the vocal",
+    "interplay": "Plays under the snare roll, not with it; the kick and bass share 1 and 3; the guitar chops on 2 and 4",
+    "fake_signs": [
+      "16th notes that blur the snare roll",
+      "A walking line where the style wants root-fifth 8ths",
+      "Accenting every note at the same velocity",
+      "No octave lift in the chorus"
+    ],
+    "references": [
+      {
+        "artist": "Johnny Cash",
+        "title": "Folsom Prison Blues",
+        "why": "8th-note bass under the roll with a walking break"
+      },
+      {
+        "artist": "Johnny Cash",
+        "title": "Big River",
+        "why": "Fast 8th pulse and a slapped upright feel"
+      },
+      {
+        "artist": "Carl Perkins",
+        "title": "Blue Suede Shoes",
+        "why": "Rockabilly train beat with a driving 8th bass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Glenn Letsch, Country Bass, Hal Leonard, 2006",
+        "url": "https://www.halleonard.com/product/695928",
+        "supports": "skeleton, harmony, register, interplay"
+      },
+      {
+        "source": "Keith Rosier, The Lost Art of Country Bass, Hal Leonard, 1996",
+        "url": "https://www.halleonard.com/product/695107",
+        "supports": "sections, phrase_ends"
+      },
+      {
+        "source": "MoisesDB, real studio multitrack country sessions",
+        "url": "https://github.com/moises-ai/moises-db",
+        "supports": "repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "high"
+    },
+    "v2": {
+      "track_role": "harmonic_anchor",
+      "semantic_tags": [
+        "44",
+        "bass",
+        "country",
+        "straight",
+        "trainbeat",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Every 8th at 7 with the downbeat at 8; the bass must not accent the snare's 16ths",
-  "register": "MIDI 28..52",
-  "harmony": "Root and fifth, with a diatonic sixth and a chromatic A as approaches; no thirds under the vocal",
-  "interplay": "Plays under the snare roll, not with it; the kick and bass share 1 and 3; the guitar chops on 2 and 4",
-  "fake_signs": [
-   "16th notes that blur the snare roll",
-   "A walking line where the style wants root-fifth 8ths",
-   "Accenting every note at the same velocity",
-   "No octave lift in the chorus"
-  ],
-  "references": [
-   {
-    "artist": "Johnny Cash",
-    "title": "Folsom Prison Blues",
-    "why": "8th-note bass under the roll with a walking break"
-   },
-   {
-    "artist": "Johnny Cash",
-    "title": "Big River",
-    "why": "Fast 8th pulse and a slapped upright feel"
-   },
-   {
-    "artist": "Carl Perkins",
-    "title": "Blue Suede Shoes",
-    "why": "Rockabilly train beat with a driving 8th bass"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Glenn Letsch, Country Bass, Hal Leonard, 2006",
-    "url": "https://www.halleonard.com/product/695928",
-    "supports": "skeleton, harmony, register, interplay"
-   },
-   {
-    "source": "Keith Rosier, The Lost Art of Country Bass, Hal Leonard, 1996",
-    "url": "https://www.halleonard.com/product/695107",
-    "supports": "sections, phrase_ends"
-   },
-   {
-    "source": "MoisesDB, real studio multitrack country sessions",
-    "url": "https://github.com/moises-ai/moises-db",
-    "supports": "repetition"
-   }
-  ],
-  "confidence": {
-   "skeleton": "high",
-   "sections": "medium",
-   "interplay": "high"
-  }
- },
- {
-  "id": "Country/Bass/honky-tonk",
-  "genre": "Country",
-  "instrument": "Bass",
-  "style": "honky-tonk",
-  "app_id": null,
-  "also_called": [
-   "country shuffle",
-   "Ray Price bass",
-   "walking country"
-  ],
-  "era_region": "US, about 1950-1970, Texas and Nashville",
-  "tempo_bpm": [
-   100,
-   140
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "6+6+6+6"
-   }
-  ],
-  "feel": "shuffle",
-  "swing": "long eighth about 62-66% of the beat",
-  "setup": "Upright with a low action and a percussive slap, or electric bass with flatwounds; the note is short enough to hear the next beat coming",
-  "skeleton": "A four-to-the-bar walking line in shuffle triplets: root on 1, a passing step on 2, fifth on 3, an approach on 4. Chord tones land on the strong beats and approaches on the weak ones.",
-  "figure_length_bars": 1,
-  "repetition": "The line is written per chord, so it changes every bar with the harmony rather than looping",
-  "variation": "Beat 2 becomes a blue b3 or a diatonic 2; beat 4 becomes a chromatic A or a sixth",
-  "phrase_ends": "Bar 4 gets a 5-6 turnaround; bar 8 walks 5-6-b7-A or drops to the fifth and holds",
-  "sections": {
-   "intro": "Walking from bar 1, root and fifth only for four bars",
-   "verse": "Full walking line, short notes, no octaves",
-   "pre_chorus": "The walk continues with a chromatic climb",
-   "chorus": "Walking with a stronger beat 1 and an octave on beat 4",
-   "bridge": "Two-feel for four bars, then back to walking",
-   "breakdown": "Root and fifth only, half notes",
-   "solo": "Walking under the fiddle or piano solo",
-   "outro": "Turnaround, then a held root"
+  {
+    "id": "Country/Bass/honky-tonk",
+    "genre": "Country",
+    "instrument": "Bass",
+    "style": "honky-tonk",
+    "app_id": null,
+    "also_called": [
+      "country shuffle",
+      "Ray Price bass",
+      "walking country"
+    ],
+    "era_region": "US, about 1950-1970, Texas and Nashville",
+    "tempo_bpm": [
+      100,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "shuffle",
+    "swing": "long eighth about 62-66% of the beat",
+    "setup": "Upright with a low action and a percussive slap, or electric bass with flatwounds; the note is short enough to hear the next beat coming",
+    "skeleton": "A four-to-the-bar walking line in shuffle triplets: root on 1, a passing step on 2, fifth on 3, an approach on 4. Chord tones land on the strong beats and approaches on the weak ones.",
+    "figure_length_bars": 1,
+    "repetition": "The line is written per chord, so it changes every bar with the harmony rather than looping",
+    "variation": "Beat 2 becomes a blue b3 or a diatonic 2; beat 4 becomes a chromatic A or a sixth",
+    "phrase_ends": "Bar 4 gets a 5-6 turnaround; bar 8 walks 5-6-b7-A or drops to the fifth and holds",
+    "sections": {
+      "intro": "Walking from bar 1, root and fifth only for four bars",
+      "verse": "Full walking line, short notes, no octaves",
+      "pre_chorus": "The walk continues with a chromatic climb",
+      "chorus": "Walking with a stronger beat 1 and an octave on beat 4",
+      "bridge": "Two-feel for four bars, then back to walking",
+      "breakdown": "Root and fifth only, half notes",
+      "solo": "Walking under the fiddle or piano solo",
+      "outro": "Turnaround, then a held root"
+    },
+    "dynamics": "Beats 1 and 3 at 7 to 8, beats 2 and 4 at 6; the line leans on the strong beats so the shuffle stays legible",
+    "register": "MIDI 28..52",
+    "harmony": "Chord tones on 1 and 3, scale steps or chromatic approaches on 2 and 4; the line targets the next chord's root",
+    "interplay": "Walks with the piano's left hand and the kick; the drummer's rim click sits on 2 and 4 while the bass passes through them",
+    "fake_signs": [
+      "Even 8ths with no triplet lilt",
+      "The same line repeated over every chord",
+      "Long sustained notes that smear the shuffle",
+      "No approach note into the next bar"
+    ],
+    "references": [
+      {
+        "artist": "Ray Price",
+        "title": "Crazy Arms",
+        "why": "The defining shuffle walking line"
+      },
+      {
+        "artist": "Hank Williams",
+        "title": "Your Cheatin' Heart",
+        "why": "Sparse walking under a slow shuffle"
+      },
+      {
+        "artist": "Lefty Frizzell",
+        "title": "If You've Got the Money I've Got the Time",
+        "why": "Uptempo shuffle with a slapped upright"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Glenn Letsch, Country Bass, Hal Leonard, 2006",
+        "url": "https://www.halleonard.com/product/695928",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Ed Friedland, Building Walking Bass Lines, Hal Leonard, 1995",
+        "url": "",
+        "supports": "harmony, skeleton"
+      },
+      {
+        "source": "Keith Rosier, The Lost Art of Country Bass, Hal Leonard, 1996",
+        "url": "https://www.halleonard.com/product/695107",
+        "supports": "sections, interplay, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high"
+    },
+    "v2": {
+      "track_role": "harmonic_anchor",
+      "semantic_tags": [
+        "44",
+        "bass",
+        "country",
+        "honkytonk",
+        "midtempo",
+        "shuffle"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Beats 1 and 3 at 7 to 8, beats 2 and 4 at 6; the line leans on the strong beats so the shuffle stays legible",
-  "register": "MIDI 28..52",
-  "harmony": "Chord tones on 1 and 3, scale steps or chromatic approaches on 2 and 4; the line targets the next chord's root",
-  "interplay": "Walks with the piano's left hand and the kick; the drummer's rim click sits on 2 and 4 while the bass passes through them",
-  "fake_signs": [
-   "Even 8ths with no triplet lilt",
-   "The same line repeated over every chord",
-   "Long sustained notes that smear the shuffle",
-   "No approach note into the next bar"
-  ],
-  "references": [
-   {
-    "artist": "Ray Price",
-    "title": "Crazy Arms",
-    "why": "The defining shuffle walking line"
-   },
-   {
-    "artist": "Hank Williams",
-    "title": "Your Cheatin' Heart",
-    "why": "Sparse walking under a slow shuffle"
-   },
-   {
-    "artist": "Lefty Frizzell",
-    "title": "If You've Got the Money I've Got the Time",
-    "why": "Uptempo shuffle with a slapped upright"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Glenn Letsch, Country Bass, Hal Leonard, 2006",
-    "url": "https://www.halleonard.com/product/695928",
-    "supports": "skeleton, harmony, register"
-   },
-   {
-    "source": "Ed Friedland, Building Walking Bass Lines, Hal Leonard, 1995",
-    "url": "",
-    "supports": "harmony, skeleton"
-   },
-   {
-    "source": "Keith Rosier, The Lost Art of Country Bass, Hal Leonard, 1996",
-    "url": "https://www.halleonard.com/product/695107",
-    "supports": "sections, interplay, phrase_ends"
-   }
-  ],
-  "confidence": {
-   "skeleton": "high",
-   "sections": "high",
-   "interplay": "high"
-  }
- },
- {
-  "id": "Country/Bass/western-swing",
-  "genre": "Country",
-  "instrument": "Bass",
-  "style": "western-swing",
-  "app_id": null,
-  "also_called": [
-   "Texas swing bass",
-   "hillbilly jazz",
-   "four-to-the-bar"
-  ],
-  "era_region": "US, Texas and Oklahoma, about 1935-1955",
-  "tempo_bpm": [
-   128,
-   168
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "6+6+6+6"
-   }
-  ],
-  "feel": "swing",
-  "swing": "long eighth about 62-68% of the beat",
-  "setup": "Upright bass, gut or nylon strings, fingers, with a strong slap on beats 2 and 4; the tone is round and the note length is short enough for the ride to be heard",
-  "skeleton": "A walking line on every beat: root on 1, third on 2, fifth on 3, a chromatic or diatonic approach on 4. The line moves by step into the next chord and never repeats the same shape twice in a row.",
-  "figure_length_bars": 1,
-  "repetition": "A new line every bar, following the chord changes; the shape changes but the quarter-note pulse does not",
-  "variation": "Beat 2 can be a b7 or a 2; beat 4 can be a chromatic run b7-7-A instead of a single note",
-  "phrase_ends": "Bar 4 gets a two-note approach; bar 8 uses a b7-7-A chromatic run, the standard western-swing turnaround",
-  "sections": {
-   "intro": "Walking from bar 1 under the horn riff",
-   "verse": "Full walking line, one note per beat",
-   "pre_chorus": "The walk continues with a chromatic climb",
-   "chorus": "Walking with a stronger 2 and 4 slap",
-   "bridge": "Two-feel for four bars, then walking again",
-   "breakdown": "Root only, half notes, for a stop-time break",
-   "solo": "Walking under the fiddle or steel solo, with a chromatic push at the end of each eight",
-   "outro": "Turnaround, then a held tonic"
+  {
+    "id": "Country/Bass/western-swing",
+    "genre": "Country",
+    "instrument": "Bass",
+    "style": "western-swing",
+    "app_id": null,
+    "also_called": [
+      "Texas swing bass",
+      "hillbilly jazz",
+      "four-to-the-bar"
+    ],
+    "era_region": "US, Texas and Oklahoma, about 1935-1955",
+    "tempo_bpm": [
+      128,
+      168
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 62-68% of the beat",
+    "setup": "Upright bass, gut or nylon strings, fingers, with a strong slap on beats 2 and 4; the tone is round and the note length is short enough for the ride to be heard",
+    "skeleton": "A walking line on every beat: root on 1, third on 2, fifth on 3, a chromatic or diatonic approach on 4. The line moves by step into the next chord and never repeats the same shape twice in a row.",
+    "figure_length_bars": 1,
+    "repetition": "A new line every bar, following the chord changes; the shape changes but the quarter-note pulse does not",
+    "variation": "Beat 2 can be a b7 or a 2; beat 4 can be a chromatic run b7-7-A instead of a single note",
+    "phrase_ends": "Bar 4 gets a two-note approach; bar 8 uses a b7-7-A chromatic run, the standard western-swing turnaround",
+    "sections": {
+      "intro": "Walking from bar 1 under the horn riff",
+      "verse": "Full walking line, one note per beat",
+      "pre_chorus": "The walk continues with a chromatic climb",
+      "chorus": "Walking with a stronger 2 and 4 slap",
+      "bridge": "Two-feel for four bars, then walking again",
+      "breakdown": "Root only, half notes, for a stop-time break",
+      "solo": "Walking under the fiddle or steel solo, with a chromatic push at the end of each eight",
+      "outro": "Turnaround, then a held tonic"
+    },
+    "dynamics": "All four beats near 7, with the slap on 2 and 4 at 8; the line stays even so the swing rides on top",
+    "register": "MIDI 28..55",
+    "harmony": "Root, third and fifth with chromatic approaches; dominant sevenths are implied by the b7 in the line; the bass outlines the ii-V motion the horns play",
+    "interplay": "Walks with the ride cymbal and the piano's shells; the slap on 2 and 4 doubles the brush backbeat; the line follows the horn phrasing",
+    "fake_signs": [
+      "Root-fifth two-beat where the style wants a walk",
+      "Even 8ths with no swing",
+      "The same four-note shape over every chord",
+      "No chromatic approach at phrase ends"
+    ],
+    "references": [
+      {
+        "artist": "Bob Wills and His Texas Playboys",
+        "title": "Take Me Back to Tulsa",
+        "why": "Walking bass under horn riffs"
+      },
+      {
+        "artist": "Bob Wills and His Texas Playboys",
+        "title": "San Antonio Rose",
+        "why": "Slow swing with a stepwise walking line"
+      },
+      {
+        "artist": "Asleep at the Wheel",
+        "title": "The Letter That Johnny Walker Read",
+        "why": "Modern revival with a slapped upright"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Building Walking Bass Lines, Hal Leonard, 1995",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Keith Rosier, The Lost Art of Country Bass, Hal Leonard, 1996",
+        "url": "https://www.halleonard.com/product/695107",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Glenn Letsch, Country Bass, Hal Leonard, 2006",
+        "url": "https://www.halleonard.com/product/695928",
+        "supports": "dynamics, register"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "harmonic_anchor",
+      "semantic_tags": [
+        "44",
+        "bass",
+        "country",
+        "swing",
+        "uptempo",
+        "westernswing"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "All four beats near 7, with the slap on 2 and 4 at 8; the line stays even so the swing rides on top",
-  "register": "MIDI 28..55",
-  "harmony": "Root, third and fifth with chromatic approaches; dominant sevenths are implied by the b7 in the line; the bass outlines the ii-V motion the horns play",
-  "interplay": "Walks with the ride cymbal and the piano's shells; the slap on 2 and 4 doubles the brush backbeat; the line follows the horn phrasing",
-  "fake_signs": [
-   "Root-fifth two-beat where the style wants a walk",
-   "Even 8ths with no swing",
-   "The same four-note shape over every chord",
-   "No chromatic approach at phrase ends"
-  ],
-  "references": [
-   {
-    "artist": "Bob Wills and His Texas Playboys",
-    "title": "Take Me Back to Tulsa",
-    "why": "Walking bass under horn riffs"
-   },
-   {
-    "artist": "Bob Wills and His Texas Playboys",
-    "title": "San Antonio Rose",
-    "why": "Slow swing with a stepwise walking line"
-   },
-   {
-    "artist": "Asleep at the Wheel",
-    "title": "The Letter That Johnny Walker Read",
-    "why": "Modern revival with a slapped upright"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Ed Friedland, Building Walking Bass Lines, Hal Leonard, 1995",
-    "url": "",
-    "supports": "skeleton, harmony"
-   },
-   {
-    "source": "Keith Rosier, The Lost Art of Country Bass, Hal Leonard, 1996",
-    "url": "https://www.halleonard.com/product/695107",
-    "supports": "sections, interplay"
-   },
-   {
-    "source": "Glenn Letsch, Country Bass, Hal Leonard, 2006",
-    "url": "https://www.halleonard.com/product/695928",
-    "supports": "dynamics, register"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Country/Bass/bluegrass",
-  "genre": "Country",
-  "instrument": "Bass",
-  "style": "bluegrass",
-  "app_id": null,
-  "also_called": [
-   "string bass",
-   "hillbilly bass",
-   "boom-chuck upright"
-  ],
-  "era_region": "US, Appalachia and the Southeast, from 1945",
-  "tempo_bpm": [
-   130,
-   170
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none",
-  "setup": "Upright bass with gut or nylon strings, high action for slap, fingers; the tone is dry and percussive and the note decays fast",
-  "skeleton": "Quarter notes: root on 1, fifth on 2, root on 3, fifth on 4. The fifth is often played an octave up for the slap. A G-run (5-6-b7-7) replaces the last two beats before a chord change.",
-  "figure_length_bars": 1,
-  "repetition": "The same quarter-note pattern repeats until the chord changes; the G-run is the only variation",
-  "variation": "A G-run into the IV or V chord, an octave on the fifth, or a slapped ghost between notes",
-  "phrase_ends": "Bar 4 gets a two-note run into the next chord; bar 8 gets a full G-run into the chorus or the break",
-  "sections": {
-   "intro": "Quarters from bar 1, or a G-run into the first verse",
-   "verse": "Root-fifth quarters, vocal on top",
-   "pre_chorus": "Not a bluegrass section",
-   "chorus": "The same quarters, slightly louder, with the quartet vocal",
-   "bridge": "The break: quarters under the soloist, G-runs at the section ends",
-   "breakdown": "Tacet or root only",
-   "solo": "Quarters under the banjo or fiddle break",
-   "outro": "G-run and a final root"
+  {
+    "id": "Country/Bass/bluegrass",
+    "genre": "Country",
+    "instrument": "Bass",
+    "style": "bluegrass",
+    "app_id": null,
+    "also_called": [
+      "string bass",
+      "hillbilly bass",
+      "boom-chuck upright"
+    ],
+    "era_region": "US, Appalachia and the Southeast, from 1945",
+    "tempo_bpm": [
+      130,
+      170
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Upright bass with gut or nylon strings, high action for slap, fingers; the tone is dry and percussive and the note decays fast",
+    "skeleton": "Quarter notes: root on 1, fifth on 2, root on 3, fifth on 4. The fifth is often played an octave up for the slap. A G-run (5-6-b7-7) replaces the last two beats before a chord change.",
+    "figure_length_bars": 1,
+    "repetition": "The same quarter-note pattern repeats until the chord changes; the G-run is the only variation",
+    "variation": "A G-run into the IV or V chord, an octave on the fifth, or a slapped ghost between notes",
+    "phrase_ends": "Bar 4 gets a two-note run into the next chord; bar 8 gets a full G-run into the chorus or the break",
+    "sections": {
+      "intro": "Quarters from bar 1, or a G-run into the first verse",
+      "verse": "Root-fifth quarters, vocal on top",
+      "pre_chorus": "Not a bluegrass section",
+      "chorus": "The same quarters, slightly louder, with the quartet vocal",
+      "bridge": "The break: quarters under the soloist, G-runs at the section ends",
+      "breakdown": "Tacet or root only",
+      "solo": "Quarters under the banjo or fiddle break",
+      "outro": "G-run and a final root"
+    },
+    "dynamics": "All quarters at 7, downbeats at 8, with a slap on 2 and 4 in fast numbers; the bass is the timekeeper and must stay even",
+    "register": "MIDI 28..52",
+    "harmony": "Root and fifth only, with a diatonic 6 and b7 for G-runs; no thirds, which belong to the mandolin and guitar",
+    "interplay": "The bass is the clock: the mandolin chop lands on 2 and 4 with the fifth, the banjo roll rides above, the guitar plays bass runs that double the line",
+    "fake_signs": [
+      "Sustained whole notes instead of quarters",
+      "A drum-kit backbeat behind a bluegrass band",
+      "No G-run at chord changes",
+      "A walking line instead of root-fifth"
+    ],
+    "references": [
+      {
+        "artist": "Bill Monroe",
+        "title": "Blue Moon of Kentucky",
+        "why": "Root-fifth quarters with a slapped feel"
+      },
+      {
+        "artist": "Flatt and Scruggs",
+        "title": "Foggy Mountain Breakdown",
+        "why": "Fast quarters under a banjo roll"
+      },
+      {
+        "artist": "The Stanley Brothers",
+        "title": "Rank Stranger",
+        "why": "Slow gospel bluegrass with a simple root-fifth bass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated bluegrass bass method found; the line is described from country root-fifth practice and bluegrass recordings",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Keith Rosier, The Lost Art of Country Bass, Hal Leonard, 1996",
+        "url": "https://www.halleonard.com/product/695107",
+        "supports": "sections, phrase_ends"
+      },
+      {
+        "source": "Glenn Letsch, Country Bass, Hal Leonard, 2006",
+        "url": "https://www.halleonard.com/product/695928",
+        "supports": "dynamics, register"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "harmonic_anchor",
+      "semantic_tags": [
+        "44",
+        "bass",
+        "bluegrass",
+        "country",
+        "straight",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "All quarters at 7, downbeats at 8, with a slap on 2 and 4 in fast numbers; the bass is the timekeeper and must stay even",
-  "register": "MIDI 28..52",
-  "harmony": "Root and fifth only, with a diatonic 6 and b7 for G-runs; no thirds, which belong to the mandolin and guitar",
-  "interplay": "The bass is the clock: the mandolin chop lands on 2 and 4 with the fifth, the banjo roll rides above, the guitar plays bass runs that double the line",
-  "fake_signs": [
-   "Sustained whole notes instead of quarters",
-   "A drum-kit backbeat behind a bluegrass band",
-   "No G-run at chord changes",
-   "A walking line instead of root-fifth"
-  ],
-  "references": [
-   {
-    "artist": "Bill Monroe",
-    "title": "Blue Moon of Kentucky",
-    "why": "Root-fifth quarters with a slapped feel"
-   },
-   {
-    "artist": "Flatt and Scruggs",
-    "title": "Foggy Mountain Breakdown",
-    "why": "Fast quarters under a banjo roll"
-   },
-   {
-    "artist": "The Stanley Brothers",
-    "title": "Rank Stranger",
-    "why": "Slow gospel bluegrass with a simple root-fifth bass"
-   }
-  ],
-  "sources": [
-   {
-    "source": "No dedicated bluegrass bass method found; the line is described from country root-fifth practice and bluegrass recordings",
-    "url": "",
-    "supports": "skeleton, interplay"
-   },
-   {
-    "source": "Keith Rosier, The Lost Art of Country Bass, Hal Leonard, 1996",
-    "url": "https://www.halleonard.com/product/695107",
-    "supports": "sections, phrase_ends"
-   },
-   {
-    "source": "Glenn Letsch, Country Bass, Hal Leonard, 2006",
-    "url": "https://www.halleonard.com/product/695928",
-    "supports": "dynamics, register"
-   }
-  ],
-  "confidence": {
-   "skeleton": "low",
-   "sections": "medium",
-   "interplay": "low"
-  }
- },
- {
-  "id": "Country/Bass/outlaw-country",
-  "genre": "Country",
-  "instrument": "Bass",
-  "style": "outlaw-country",
-  "app_id": null,
-  "also_called": [
-   "outlaw",
-   "progressive country",
-   "Texas country"
-  ],
-  "era_region": "US, Austin and Nashville, about 1972-1985",
-  "tempo_bpm": [
-   90,
-   130
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none",
-  "setup": "Electric bass with flatwounds or a P-bass with the tone down; the note is long and the attack is soft, sitting under the Telecaster",
-  "skeleton": "A sparse root pulse: root on 1, the same root on 3, one chromatic approach at the end of the bar. No walking, no octaves, no syncopation in the verse.",
-  "figure_length_bars": 2,
-  "repetition": "The root pulse repeats for long stretches while the guitar and vocal carry the variation",
-  "variation": "A fifth on the 'and' of 3, a sixth on the 'a' of 4, or a walk into the chorus",
-  "phrase_ends": "Bar 4 gets a 5 to A pickup; bar 8 walks 5-b7-A into the chorus",
-  "sections": {
-   "intro": "Root only, long notes, under the guitar riff",
-   "verse": "Root on 1 and 3, chromatic approach at the end",
-   "pre_chorus": "The same pulse with a four-bar build",
-   "chorus": "Root, octave, fifth across the bar, still short on decoration",
-   "bridge": "One-chord vamp, root only",
-   "breakdown": "Tacet or root on beat 1",
-   "solo": "Root pulse under the guitar solo",
-   "outro": "Riff repeated, then a held root"
+  {
+    "id": "Country/Bass/outlaw-country",
+    "genre": "Country",
+    "instrument": "Bass",
+    "style": "outlaw-country",
+    "app_id": null,
+    "also_called": [
+      "outlaw",
+      "progressive country",
+      "Texas country"
+    ],
+    "era_region": "US, Austin and Nashville, about 1972-1985",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Electric bass with flatwounds or a P-bass with the tone down; the note is long and the attack is soft, sitting under the Telecaster",
+    "skeleton": "A sparse root pulse: root on 1, the same root on 3, one chromatic approach at the end of the bar. No walking, no octaves, no syncopation in the verse.",
+    "figure_length_bars": 2,
+    "repetition": "The root pulse repeats for long stretches while the guitar and vocal carry the variation",
+    "variation": "A fifth on the 'and' of 3, a sixth on the 'a' of 4, or a walk into the chorus",
+    "phrase_ends": "Bar 4 gets a 5 to A pickup; bar 8 walks 5-b7-A into the chorus",
+    "sections": {
+      "intro": "Root only, long notes, under the guitar riff",
+      "verse": "Root on 1 and 3, chromatic approach at the end",
+      "pre_chorus": "The same pulse with a four-bar build",
+      "chorus": "Root, octave, fifth across the bar, still short on decoration",
+      "bridge": "One-chord vamp, root only",
+      "breakdown": "Tacet or root on beat 1",
+      "solo": "Root pulse under the guitar solo",
+      "outro": "Riff repeated, then a held root"
+    },
+    "dynamics": "Root 8, approach 6, fifth 6; the bass stays even and lets the guitar and drums define the accents",
+    "register": "MIDI 28..50",
+    "harmony": "Root, fifth and a chromatic approach; the b7 appears only in the turnaround; no thirds",
+    "interplay": "Locks with the kick on 1 and 3, leaves the midrange to the Telecaster, and lets the dry snare own 2 and 4",
+    "fake_signs": [
+      "A busy walking line under a sparse arrangement",
+      "Bright roundwound tone with too much top end",
+      "Octave pops in the verse",
+      "No chromatic approach at phrase ends"
+    ],
+    "references": [
+      {
+        "artist": "Waylon Jennings",
+        "title": "Are You Sure Hank Done It This Way",
+        "why": "Sparse root pulse with a push at phrase ends"
+      },
+      {
+        "artist": "Merle Haggard",
+        "title": "Mama Tried",
+        "why": "Root-fifth with a walking break"
+      },
+      {
+        "artist": "Kris Kristofferson",
+        "title": "Me and Bobby McGee",
+        "why": "Simple root pulse under a conversational vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Keith Rosier, The Lost Art of Country Bass, Hal Leonard, 1996",
+        "url": "https://www.halleonard.com/product/695107",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Glenn Letsch, Country Bass, Hal Leonard, 2006",
+        "url": "https://www.halleonard.com/product/695928",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "MoisesDB, real studio multitrack country sessions",
+        "url": "https://github.com/moises-ai/moises-db",
+        "supports": "repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "harmonic_anchor",
+      "semantic_tags": [
+        "44",
+        "bass",
+        "country",
+        "midtempo",
+        "outlawcountry",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Root 8, approach 6, fifth 6; the bass stays even and lets the guitar and drums define the accents",
-  "register": "MIDI 28..50",
-  "harmony": "Root, fifth and a chromatic approach; the b7 appears only in the turnaround; no thirds",
-  "interplay": "Locks with the kick on 1 and 3, leaves the midrange to the Telecaster, and lets the dry snare own 2 and 4",
-  "fake_signs": [
-   "A busy walking line under a sparse arrangement",
-   "Bright roundwound tone with too much top end",
-   "Octave pops in the verse",
-   "No chromatic approach at phrase ends"
-  ],
-  "references": [
-   {
-    "artist": "Waylon Jennings",
-    "title": "Are You Sure Hank Done It This Way",
-    "why": "Sparse root pulse with a push at phrase ends"
-   },
-   {
-    "artist": "Merle Haggard",
-    "title": "Mama Tried",
-    "why": "Root-fifth with a walking break"
-   },
-   {
-    "artist": "Kris Kristofferson",
-    "title": "Me and Bobby McGee",
-    "why": "Simple root pulse under a conversational vocal"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Keith Rosier, The Lost Art of Country Bass, Hal Leonard, 1996",
-    "url": "https://www.halleonard.com/product/695107",
-    "supports": "skeleton, sections"
-   },
-   {
-    "source": "Glenn Letsch, Country Bass, Hal Leonard, 2006",
-    "url": "https://www.halleonard.com/product/695928",
-    "supports": "harmony, register"
-   },
-   {
-    "source": "MoisesDB, real studio multitrack country sessions",
-    "url": "https://github.com/moises-ai/moises-db",
-    "supports": "repetition"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Country/Bass/modern-country",
-  "genre": "Country",
-  "instrument": "Bass",
-  "style": "modern-country",
-  "app_id": null,
-  "also_called": [
-   "country pop",
-   "new country",
-   "Nashville pop"
-  ],
-  "era_region": "US, Nashville, 1995 to present",
-  "tempo_bpm": [
-   90,
-   130
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none",
-  "setup": "Electric bass, roundwounds or a bright flatwound, compressed and EQ'd with a tight low end; often doubled with a synth sub in the chorus",
-  "skeleton": "A short root-fifth pocket: root on 1, octave on the 'a' of 1, fifth on the 'and' of 2, then the same on beat 3. Notes are short and muted, leaving the kick and snare transients exposed.",
-  "figure_length_bars": 2,
-  "repetition": "A tight two-bar loop through the verse, with a busier chorus version of the same shape",
-  "variation": "The last two 16ths become 6 and A, the fifth moves to the octave, or the line drops out for half a bar",
-  "phrase_ends": "Bar 4 gets a 6-A pickup; bar 8 walks 5-6-b7-A into the chorus or stops for the pre-chorus drop",
-  "sections": {
-   "intro": "Loop or muted root-fifth under the hook",
-   "verse": "Short root-fifth, octave on the 'a', no sustain",
-   "pre_chorus": "Root pedals with a rising filter or a four-bar build",
-   "chorus": "Root-octave-fifth across the bar, compressed, with a synth sub underneath",
-   "bridge": "Half-time, long roots, or tacet for two bars",
-   "breakdown": "Root only, one note per bar",
-   "solo": "Chorus pocket with the guitar on top",
-   "outro": "Tag on the hook, final root on beat 1"
+  {
+    "id": "Country/Bass/modern-country",
+    "genre": "Country",
+    "instrument": "Bass",
+    "style": "modern-country",
+    "app_id": null,
+    "also_called": [
+      "country pop",
+      "new country",
+      "Nashville pop"
+    ],
+    "era_region": "US, Nashville, 1995 to present",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Electric bass, roundwounds or a bright flatwound, compressed and EQ'd with a tight low end; often doubled with a synth sub in the chorus",
+    "skeleton": "A short root-fifth pocket: root on 1, octave on the 'a' of 1, fifth on the 'and' of 2, then the same on beat 3. Notes are short and muted, leaving the kick and snare transients exposed.",
+    "figure_length_bars": 2,
+    "repetition": "A tight two-bar loop through the verse, with a busier chorus version of the same shape",
+    "variation": "The last two 16ths become 6 and A, the fifth moves to the octave, or the line drops out for half a bar",
+    "phrase_ends": "Bar 4 gets a 6-A pickup; bar 8 walks 5-6-b7-A into the chorus or stops for the pre-chorus drop",
+    "sections": {
+      "intro": "Loop or muted root-fifth under the hook",
+      "verse": "Short root-fifth, octave on the 'a', no sustain",
+      "pre_chorus": "Root pedals with a rising filter or a four-bar build",
+      "chorus": "Root-octave-fifth across the bar, compressed, with a synth sub underneath",
+      "bridge": "Half-time, long roots, or tacet for two bars",
+      "breakdown": "Root only, one note per bar",
+      "solo": "Chorus pocket with the guitar on top",
+      "outro": "Tag on the hook, final root on beat 1"
+    },
+    "dynamics": "Every note at 8 to 9, with the octave at 7; the short articulation matters more than the velocity range",
+    "register": "MIDI 28..52",
+    "harmony": "Root, fifth and octave, with 6 and b7 as pickups; no thirds except in the turnaround",
+    "interplay": "Locked to the kick's syncopation; the bass leaves a hole before each snare hit; the pad and guitars fill the midrange",
+    "fake_signs": [
+      "Long sustained roots under a pop backbeat",
+      "No octave lift in the chorus",
+      "A walking line in a song that needs a pocket",
+      "A bass that never leaves space before the snare"
+    ],
+    "references": [
+      {
+        "artist": "Keith Urban",
+        "title": "Somebody Like You",
+        "why": "Short root-fifth pocket with an octave lift"
+      },
+      {
+        "artist": "Shania Twain",
+        "title": "Any Man of Mine",
+        "why": "Pop-country bass with a hard chorus lift"
+      },
+      {
+        "artist": "Chris Stapleton",
+        "title": "Tennessee Whiskey",
+        "why": "Slow pocket with long roots and a few well-placed pickups"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Glenn Letsch, Country Bass, Hal Leonard, 2006",
+        "url": "https://www.halleonard.com/product/695928",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Keith Rosier, The Lost Art of Country Bass, Hal Leonard, 1996",
+        "url": "https://www.halleonard.com/product/695107",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "MoisesDB, real studio multitrack country sessions",
+        "url": "https://github.com/moises-ai/moises-db",
+        "supports": "repetition, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high"
+    },
+    "v2": {
+      "track_role": "harmonic_anchor",
+      "semantic_tags": [
+        "44",
+        "bass",
+        "country",
+        "midtempo",
+        "moderncountry",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Every note at 8 to 9, with the octave at 7; the short articulation matters more than the velocity range",
-  "register": "MIDI 28..52",
-  "harmony": "Root, fifth and octave, with 6 and b7 as pickups; no thirds except in the turnaround",
-  "interplay": "Locked to the kick's syncopation; the bass leaves a hole before each snare hit; the pad and guitars fill the midrange",
-  "fake_signs": [
-   "Long sustained roots under a pop backbeat",
-   "No octave lift in the chorus",
-   "A walking line in a song that needs a pocket",
-   "A bass that never leaves space before the snare"
-  ],
-  "references": [
-   {
-    "artist": "Keith Urban",
-    "title": "Somebody Like You",
-    "why": "Short root-fifth pocket with an octave lift"
-   },
-   {
-    "artist": "Shania Twain",
-    "title": "Any Man of Mine",
-    "why": "Pop-country bass with a hard chorus lift"
-   },
-   {
-    "artist": "Chris Stapleton",
-    "title": "Tennessee Whiskey",
-    "why": "Slow pocket with long roots and a few well-placed pickups"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Glenn Letsch, Country Bass, Hal Leonard, 2006",
-    "url": "https://www.halleonard.com/product/695928",
-    "supports": "skeleton, harmony, register"
-   },
-   {
-    "source": "Keith Rosier, The Lost Art of Country Bass, Hal Leonard, 1996",
-    "url": "https://www.halleonard.com/product/695107",
-    "supports": "sections, interplay"
-   },
-   {
-    "source": "MoisesDB, real studio multitrack country sessions",
-    "url": "https://github.com/moises-ai/moises-db",
-    "supports": "repetition, dynamics"
-   }
-  ],
-  "confidence": {
-   "skeleton": "high",
-   "sections": "high",
-   "interplay": "high"
-  }
- },
- {
-  "id": "Country/Bass/americana",
-  "genre": "Country",
-  "instrument": "Bass",
-  "style": "americana",
-  "app_id": null,
-  "also_called": [
-   "roots bass",
-   "alt-country bass",
-   "upright folk"
-  ],
-  "era_region": "US, 1990s to present",
-  "tempo_bpm": [
-   80,
-   120
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none, or a light 54-56% shuffle",
-  "setup": "Upright bass with gut strings, or an electric bass with flatwounds and the tone rolled off; the note is long and the attack is soft",
-  "skeleton": "A long root on 1, a fifth on the 'and' of 2, the root again on 3, then air. One or two notes per bar, chosen to support the vocal rather than the groove.",
-  "figure_length_bars": 2,
-  "repetition": "The cell repeats for a whole verse; the arrangement changes by adding instruments",
-  "variation": "A soft octave on the 'and' of 4 or a sixth on the 'and' of 3, nothing louder than the vocal",
-  "phrase_ends": "Bar 4 gets a gentle 5-6; bar 8 walks 5-6-b7-A with a decrescendo into the bridge",
-  "sections": {
-   "intro": "Root only, or tacet",
-   "verse": "Long root, fifth on the 'and' of 2, space",
-   "pre_chorus": "The same notes with a small crescendo",
-   "chorus": "Root-fifth with a fifth on 3, still soft",
-   "bridge": "Root only or tacet",
-   "breakdown": "Tacet while the vocal and guitar hold",
-   "solo": "Roots and fifths under the solo",
-   "outro": "Last root held, then silence"
+  {
+    "id": "Country/Bass/americana",
+    "genre": "Country",
+    "instrument": "Bass",
+    "style": "americana",
+    "app_id": null,
+    "also_called": [
+      "roots bass",
+      "alt-country bass",
+      "upright folk"
+    ],
+    "era_region": "US, 1990s to present",
+    "tempo_bpm": [
+      80,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none, or a light 54-56% shuffle",
+    "setup": "Upright bass with gut strings, or an electric bass with flatwounds and the tone rolled off; the note is long and the attack is soft",
+    "skeleton": "A long root on 1, a fifth on the 'and' of 2, the root again on 3, then air. One or two notes per bar, chosen to support the vocal rather than the groove.",
+    "figure_length_bars": 2,
+    "repetition": "The cell repeats for a whole verse; the arrangement changes by adding instruments",
+    "variation": "A soft octave on the 'and' of 4 or a sixth on the 'and' of 3, nothing louder than the vocal",
+    "phrase_ends": "Bar 4 gets a gentle 5-6; bar 8 walks 5-6-b7-A with a decrescendo into the bridge",
+    "sections": {
+      "intro": "Root only, or tacet",
+      "verse": "Long root, fifth on the 'and' of 2, space",
+      "pre_chorus": "The same notes with a small crescendo",
+      "chorus": "Root-fifth with a fifth on 3, still soft",
+      "bridge": "Root only or tacet",
+      "breakdown": "Tacet while the vocal and guitar hold",
+      "solo": "Roots and fifths under the solo",
+      "outro": "Last root held, then silence"
+    },
+    "dynamics": "Root 6 to 7, fifth 5, no accents above 7; the bass stays under the acoustic guitar",
+    "register": "MIDI 28..48",
+    "harmony": "Root and fifth only, with a diatonic 6 and b7 in the turnaround; no thirds",
+    "interplay": "Follows the acoustic guitar and vocal; the kick and bass share beat 1 only; the drummer leaves the space the bass creates",
+    "fake_signs": [
+      "A busy line under an intimate arrangement",
+      "Bright modern bass tone",
+      "Notes that fill every bar with no rest",
+      "A slap or pop in a quiet roots song"
+    ],
+    "references": [
+      {
+        "artist": "Jason Isbell",
+        "title": "Cover Me Up",
+        "why": "Long roots and space under the vocal"
+      },
+      {
+        "artist": "The Avett Brothers",
+        "title": "I and Love and You",
+        "why": "Soft upright pulse with a slow build"
+      },
+      {
+        "artist": "Gillian Welch",
+        "title": "Everything Is Free",
+        "why": "Minimal root-fifth with a dry upright tone"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated americana bass method found; the line is described from country root-fifth practice and listening analysis",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Keith Rosier, The Lost Art of Country Bass, Hal Leonard, 1996",
+        "url": "https://www.halleonard.com/product/695107",
+        "supports": "sections, phrase_ends"
+      },
+      {
+        "source": "Glenn Letsch, Country Bass, Hal Leonard, 2006",
+        "url": "https://www.halleonard.com/product/695928",
+        "supports": "dynamics, register"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "harmonic_anchor",
+      "semantic_tags": [
+        "44",
+        "americana",
+        "bass",
+        "country",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Root 6 to 7, fifth 5, no accents above 7; the bass stays under the acoustic guitar",
-  "register": "MIDI 28..48",
-  "harmony": "Root and fifth only, with a diatonic 6 and b7 in the turnaround; no thirds",
-  "interplay": "Follows the acoustic guitar and vocal; the kick and bass share beat 1 only; the drummer leaves the space the bass creates",
-  "fake_signs": [
-   "A busy line under an intimate arrangement",
-   "Bright modern bass tone",
-   "Notes that fill every bar with no rest",
-   "A slap or pop in a quiet roots song"
-  ],
-  "references": [
-   {
-    "artist": "Jason Isbell",
-    "title": "Cover Me Up",
-    "why": "Long roots and space under the vocal"
-   },
-   {
-    "artist": "The Avett Brothers",
-    "title": "I and Love and You",
-    "why": "Soft upright pulse with a slow build"
-   },
-   {
-    "artist": "Gillian Welch",
-    "title": "Everything Is Free",
-    "why": "Minimal root-fifth with a dry upright tone"
-   }
-  ],
-  "sources": [
-   {
-    "source": "No dedicated americana bass method found; the line is described from country root-fifth practice and listening analysis",
-    "url": "",
-    "supports": "skeleton, interplay"
-   },
-   {
-    "source": "Keith Rosier, The Lost Art of Country Bass, Hal Leonard, 1996",
-    "url": "https://www.halleonard.com/product/695107",
-    "supports": "sections, phrase_ends"
-   },
-   {
-    "source": "Glenn Letsch, Country Bass, Hal Leonard, 2006",
-    "url": "https://www.halleonard.com/product/695928",
-    "supports": "dynamics, register"
-   }
-  ],
-  "confidence": {
-   "skeleton": "low",
-   "sections": "medium",
-   "interplay": "low"
-  }
- },
- {
-  "id": "Country/Bass/folk-rock",
-  "genre": "Country",
-  "instrument": "Bass",
-  "style": "folk-rock",
-  "app_id": null,
-  "also_called": [
-   "country rock",
-   "acoustic rock",
-   "jangle bass"
-  ],
-  "era_region": "US and UK, about 1965-1975",
-  "tempo_bpm": [
-   95,
-   135
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none",
-  "setup": "Electric bass with flatwounds and a pick, or a bright fingerstyle tone; the note is short enough to sit under the 12-string guitar",
-  "skeleton": "A driving 8th-note line: root on 1, root on the 'and', fifth on 2, root on the 'and' of 2, then an octave and a sixth in beats 3 and 4. The bass doubles the guitar's 8th pulse.",
-  "figure_length_bars": 2,
-  "repetition": "The 8th pulse repeats through the verse; the chorus adds an octave and a walk at the end",
-  "variation": "A 6 on the 'and' of 3, an A pickup at the end, or a fifth on beat 4",
-  "phrase_ends": "Bar 4 gets a 5-6 pickup; bar 8 walks 5-6-b7-A into the chorus",
-  "sections": {
-   "intro": "8th pulse under the guitar figure",
-   "verse": "Root-fifth 8ths, even velocity",
-   "pre_chorus": "The pulse continues with a crescendo",
-   "chorus": "8ths with an octave on the 'and' of 2 and a sixth on 4",
-   "bridge": "Half notes for four bars",
-   "breakdown": "Root only",
-   "solo": "8th pulse under the solo",
-   "outro": "Chorus groove to a beat-1 stop"
+  {
+    "id": "Country/Bass/folk-rock",
+    "genre": "Country",
+    "instrument": "Bass",
+    "style": "folk-rock",
+    "app_id": null,
+    "also_called": [
+      "country rock",
+      "acoustic rock",
+      "jangle bass"
+    ],
+    "era_region": "US and UK, about 1965-1975",
+    "tempo_bpm": [
+      95,
+      135
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Electric bass with flatwounds and a pick, or a bright fingerstyle tone; the note is short enough to sit under the 12-string guitar",
+    "skeleton": "A driving 8th-note line: root on 1, root on the 'and', fifth on 2, root on the 'and' of 2, then an octave and a sixth in beats 3 and 4. The bass doubles the guitar's 8th pulse.",
+    "figure_length_bars": 2,
+    "repetition": "The 8th pulse repeats through the verse; the chorus adds an octave and a walk at the end",
+    "variation": "A 6 on the 'and' of 3, an A pickup at the end, or a fifth on beat 4",
+    "phrase_ends": "Bar 4 gets a 5-6 pickup; bar 8 walks 5-6-b7-A into the chorus",
+    "sections": {
+      "intro": "8th pulse under the guitar figure",
+      "verse": "Root-fifth 8ths, even velocity",
+      "pre_chorus": "The pulse continues with a crescendo",
+      "chorus": "8ths with an octave on the 'and' of 2 and a sixth on 4",
+      "bridge": "Half notes for four bars",
+      "breakdown": "Root only",
+      "solo": "8th pulse under the solo",
+      "outro": "Chorus groove to a beat-1 stop"
+    },
+    "dynamics": "8ths at 7, downbeats at 8, no accents above 8; the bass is the glue between the kit and the 12-string",
+    "register": "MIDI 28..52",
+    "harmony": "Root, fifth, octave and sixth, with a chromatic A at phrase ends; no thirds under the vocal",
+    "interplay": "Doubles the acoustic guitar's 8ths and locks with the kick on 1 and 3; the tambourine and snare own 2 and 4",
+    "fake_signs": [
+      "Whole notes under a driving acoustic guitar",
+      "A modern scooped midrange tone",
+      "No octave lift in the chorus",
+      "A bass that plays only on the downbeats"
+    ],
+    "references": [
+      {
+        "artist": "The Byrds",
+        "title": "Mr. Tambourine Man",
+        "why": "8th-note bass under a 12-string"
+      },
+      {
+        "artist": "The Band",
+        "title": "The Weight",
+        "why": "Melodic root-fifth with a loose feel"
+      },
+      {
+        "artist": "Linda Ronstadt and the Stone Poneys",
+        "title": "Different Drum",
+        "why": "Folk-rock pulse with a simple root-fifth line"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated folk-rock bass method found; the line is described from country root-fifth practice and listening analysis",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Glenn Letsch, Country Bass, Hal Leonard, 2006",
+        "url": "https://www.halleonard.com/product/695928",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Keith Rosier, The Lost Art of Country Bass, Hal Leonard, 1996",
+        "url": "https://www.halleonard.com/product/695107",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "harmonic_anchor",
+      "semantic_tags": [
+        "44",
+        "bass",
+        "country",
+        "folkrock",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "8ths at 7, downbeats at 8, no accents above 8; the bass is the glue between the kit and the 12-string",
-  "register": "MIDI 28..52",
-  "harmony": "Root, fifth, octave and sixth, with a chromatic A at phrase ends; no thirds under the vocal",
-  "interplay": "Doubles the acoustic guitar's 8ths and locks with the kick on 1 and 3; the tambourine and snare own 2 and 4",
-  "fake_signs": [
-   "Whole notes under a driving acoustic guitar",
-   "A modern scooped midrange tone",
-   "No octave lift in the chorus",
-   "A bass that plays only on the downbeats"
-  ],
-  "references": [
-   {
-    "artist": "The Byrds",
-    "title": "Mr. Tambourine Man",
-    "why": "8th-note bass under a 12-string"
-   },
-   {
-    "artist": "The Band",
-    "title": "The Weight",
-    "why": "Melodic root-fifth with a loose feel"
-   },
-   {
-    "artist": "Linda Ronstadt and the Stone Poneys",
-    "title": "Different Drum",
-    "why": "Folk-rock pulse with a simple root-fifth line"
-   }
-  ],
-  "sources": [
-   {
-    "source": "No dedicated folk-rock bass method found; the line is described from country root-fifth practice and listening analysis",
-    "url": "",
-    "supports": "skeleton, interplay"
-   },
-   {
-    "source": "Glenn Letsch, Country Bass, Hal Leonard, 2006",
-    "url": "https://www.halleonard.com/product/695928",
-    "supports": "harmony, register"
-   },
-   {
-    "source": "Keith Rosier, The Lost Art of Country Bass, Hal Leonard, 1996",
-    "url": "https://www.halleonard.com/product/695107",
-    "supports": "sections"
-   }
-  ],
-  "confidence": {
-   "skeleton": "low",
-   "sections": "medium",
-   "interplay": "low"
+  {
+    "id": "Country/Bass/country-ballad",
+    "genre": "Country",
+    "instrument": "Bass",
+    "style": "country-ballad",
+    "app_id": null,
+    "also_called": [
+      "country waltz",
+      "slow country bass",
+      "tearjerker"
+    ],
+    "era_region": "US, Nashville, 1950 to present",
+    "tempo_bpm": [
+      60,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      },
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Upright with a soft attack, or electric bass with flatwounds and the tone rolled off; long notes with a slow decay, no fret noise",
+    "skeleton": "In 3/4: root on 1, a third on 2, a fifth on 3, all long. In 4/4: root on 1, fifth on 3, and a third or sixth on 2 for colour. The bass moves only when the harmony moves.",
+    "figure_length_bars": 1,
+    "repetition": "One bar per chord, repeated; the bass never anticipates the vocal",
+    "variation": "A third on beat 2, a sixth on beat 3, or an A pickup into the last chorus",
+    "phrase_ends": "Bar 4 gets a 5-6 pickup; bar 8 walks 5-6-A into the final chorus",
+    "sections": {
+      "intro": "Root only, or tacet while the piano plays",
+      "verse": "Long root, third or fifth, no syncopation",
+      "pre_chorus": "The same notes with a four-bar crescendo",
+      "chorus": "Root on 1, fifth on 3, eighths in the last bar",
+      "bridge": "Root only, half notes",
+      "breakdown": "Tacet",
+      "solo": "Long roots under the steel or piano",
+      "outro": "Final root held through the ritardando"
+    },
+    "dynamics": "Root 7, third or fifth 5 to 6, no accents above 7; the last chorus adds 8ths rather than volume",
+    "register": "MIDI 28..48",
+    "harmony": "Root, third and fifth, with a diatonic 6 and a chromatic A at phrase ends; the third is what makes the ballad sound major rather than modal",
+    "interplay": "Follows the piano's left hand and the kick on 1; the side-stick on 2 and 3 (in 3/4) sits above the bass, not with it",
+    "fake_signs": [
+      "A walking line under a slow ballad",
+      "Short staccato notes that cut the sustain",
+      "A 4/4 pattern under a 3/4 lyric",
+      "A pickup on every bar instead of at the last chorus"
+    ],
+    "references": [
+      {
+        "artist": "Patsy Cline",
+        "title": "Crazy",
+        "why": "Long roots and a third under a slow vocal"
+      },
+      {
+        "artist": "Tammy Wynette",
+        "title": "Stand by Your Man",
+        "why": "Slow root-fifth with a late lift"
+      },
+      {
+        "artist": "Anne Murray",
+        "title": "Could I Have This Dance",
+        "why": "3/4 waltz with a root-third-fifth bass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Glenn Letsch, Country Bass, Hal Leonard, 2006",
+        "url": "https://www.halleonard.com/product/695928",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Keith Rosier, The Lost Art of Country Bass, Hal Leonard, 1996",
+        "url": "https://www.halleonard.com/product/695107",
+        "supports": "sections, phrase_ends"
+      },
+      {
+        "source": "MoisesDB, real studio multitrack country sessions",
+        "url": "https://github.com/moises-ai/moises-db",
+        "supports": "repetition, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "harmonic_anchor",
+      "semantic_tags": [
+        "34",
+        "bass",
+        "country",
+        "countryballad",
+        "slow",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   }
- },
- {
-  "id": "Country/Bass/country-ballad",
-  "genre": "Country",
-  "instrument": "Bass",
-  "style": "country-ballad",
-  "app_id": null,
-  "also_called": [
-   "country waltz",
-   "slow country bass",
-   "tearjerker"
-  ],
-  "era_region": "US, Nashville, 1950 to present",
-  "tempo_bpm": [
-   60,
-   80
-  ],
-  "meters": [
-   {
-    "meter": "3/4",
-    "grouping": "4+4+4"
-   },
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none",
-  "setup": "Upright with a soft attack, or electric bass with flatwounds and the tone rolled off; long notes with a slow decay, no fret noise",
-  "skeleton": "In 3/4: root on 1, a third on 2, a fifth on 3, all long. In 4/4: root on 1, fifth on 3, and a third or sixth on 2 for colour. The bass moves only when the harmony moves.",
-  "figure_length_bars": 1,
-  "repetition": "One bar per chord, repeated; the bass never anticipates the vocal",
-  "variation": "A third on beat 2, a sixth on beat 3, or an A pickup into the last chorus",
-  "phrase_ends": "Bar 4 gets a 5-6 pickup; bar 8 walks 5-6-A into the final chorus",
-  "sections": {
-   "intro": "Root only, or tacet while the piano plays",
-   "verse": "Long root, third or fifth, no syncopation",
-   "pre_chorus": "The same notes with a four-bar crescendo",
-   "chorus": "Root on 1, fifth on 3, eighths in the last bar",
-   "bridge": "Root only, half notes",
-   "breakdown": "Tacet",
-   "solo": "Long roots under the steel or piano",
-   "outro": "Final root held through the ritardando"
-  },
-  "dynamics": "Root 7, third or fifth 5 to 6, no accents above 7; the last chorus adds 8ths rather than volume",
-  "register": "MIDI 28..48",
-  "harmony": "Root, third and fifth, with a diatonic 6 and a chromatic A at phrase ends; the third is what makes the ballad sound major rather than modal",
-  "interplay": "Follows the piano's left hand and the kick on 1; the side-stick on 2 and 3 (in 3/4) sits above the bass, not with it",
-  "fake_signs": [
-   "A walking line under a slow ballad",
-   "Short staccato notes that cut the sustain",
-   "A 4/4 pattern under a 3/4 lyric",
-   "A pickup on every bar instead of at the last chorus"
-  ],
-  "references": [
-   {
-    "artist": "Patsy Cline",
-    "title": "Crazy",
-    "why": "Long roots and a third under a slow vocal"
-   },
-   {
-    "artist": "Tammy Wynette",
-    "title": "Stand by Your Man",
-    "why": "Slow root-fifth with a late lift"
-   },
-   {
-    "artist": "Anne Murray",
-    "title": "Could I Have This Dance",
-    "why": "3/4 waltz with a root-third-fifth bass"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Glenn Letsch, Country Bass, Hal Leonard, 2006",
-    "url": "https://www.halleonard.com/product/695928",
-    "supports": "skeleton, harmony, register"
-   },
-   {
-    "source": "Keith Rosier, The Lost Art of Country Bass, Hal Leonard, 1996",
-    "url": "https://www.halleonard.com/product/695107",
-    "supports": "sections, phrase_ends"
-   },
-   {
-    "source": "MoisesDB, real studio multitrack country sessions",
-    "url": "https://github.com/moises-ai/moises-db",
-    "supports": "repetition, dynamics"
-   }
-  ],
-  "confidence": {
-   "skeleton": "high",
-   "sections": "high",
-   "interplay": "medium"
-  }
- }
 ]

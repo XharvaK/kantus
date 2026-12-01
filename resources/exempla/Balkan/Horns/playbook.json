@@ -1,1086 +1,1480 @@
 [
- {
-  "id": "Balkan/Horns/kopanitsa",
-  "genre": "Balkan",
-  "instrument": "Horns",
-  "style": "kopanitsa",
-  "app_id": null,
-  "also_called": [
-   "kopanica",
-   "kopanitza",
-   "gankino horo"
-  ],
-  "era_region": "Bulgaria and the Bulgarian diaspora, 20th century to present",
-  "tempo_bpm": [
-   120,
-   160
-  ],
-  "meters": [
-   {
-    "meter": "11/8",
-    "grouping": "4+4+6+4+4"
-   }
-  ],
-  "feel": "aksak",
-  "swing": "none (straight sixteenths; the section reads the grouping, not a swing)",
-  "setup": "A three-piece wedding-band section: trumpet, alto sax and trombone, cup mute on the trumpet, played in close triad voicings around the clarinet's middle register.",
-  "skeleton": "Short triads on 1 and 9, with the long group held four steps, and a third chord on 19; the section breathes on the second eighth of each short group and never doubles the clarinet's line.",
-  "figure_length_bars": 1,
-  "repetition": "The same three entries every bar for the strain; the chord on 9 is the section's landmark.",
-  "variation": "A short stab on 15, a chord on 13, or a held chord at the strain end; never more than three steps.",
-  "phrase_ends": "Bar 4 answers on 20 and 22; bar 8 fills the last two groups and holds the final chord.",
-  "sections": {
-   "intro": "The section rests while the clarinet or accordion states the head.",
-   "verse": "Stabs on 1, 9 and 19, soft and short.",
-   "pre_chorus": "Last 2 bars: a chord on 13 and a stab on 15 push into the B strain.",
-   "chorus": "Four-note voicings on all five heads, trumpet up an octave.",
-   "bridge": "The section drops out for the clarinet solo.",
-   "breakdown": "A single chord on 1 under the tapan solo.",
-   "solo": "Short answers on 19 only, under the solo.",
-   "outro": "A final chord on 1 held through the accelerando."
+  {
+    "id": "Balkan/Horns/kopanitsa",
+    "genre": "Balkan",
+    "instrument": "Horns",
+    "style": "kopanitsa",
+    "app_id": null,
+    "also_called": [
+      "kopanica",
+      "kopanitza",
+      "gankino horo"
+    ],
+    "era_region": "Bulgaria and the Bulgarian diaspora, 20th century to present",
+    "tempo_bpm": [
+      120,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "11/8",
+        "grouping": "4+4+6+4+4"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight sixteenths; the section reads the grouping, not a swing)",
+    "setup": "A three-piece wedding-band section: trumpet, alto sax and trombone, cup mute on the trumpet, played in close triad voicings around the clarinet's middle register.",
+    "skeleton": "Short triads on 1 and 9, with the long group held four steps, and a third chord on 19; the section breathes on the second eighth of each short group and never doubles the clarinet's line.",
+    "figure_length_bars": 1,
+    "repetition": "The same three entries every bar for the strain; the chord on 9 is the section's landmark.",
+    "variation": "A short stab on 15, a chord on 13, or a held chord at the strain end; never more than three steps.",
+    "phrase_ends": "Bar 4 answers on 20 and 22; bar 8 fills the last two groups and holds the final chord.",
+    "sections": {
+      "intro": "The section rests while the clarinet or accordion states the head.",
+      "verse": "Stabs on 1, 9 and 19, soft and short.",
+      "pre_chorus": "Last 2 bars: a chord on 13 and a stab on 15 push into the B strain.",
+      "chorus": "Four-note voicings on all five heads, trumpet up an octave.",
+      "bridge": "The section drops out for the clarinet solo.",
+      "breakdown": "A single chord on 1 under the tapan solo.",
+      "solo": "Short answers on 19 only, under the solo.",
+      "outro": "A final chord on 1 held through the accelerando."
+    },
+    "dynamics": "The chord on 1 is the loudest, 9 is held and slightly softer, and 19 is a short answer; the section never accents the offbeats.",
+    "register": "MIDI 46..74",
+    "harmony": "Triads with the third and no seventh; the trombone takes the root, the sax the third, the trumpet the fifth.",
+    "interplay": "Locks its 1 and 9 with the accordion's left hand and the tapan dum, answers the clarinet on 19, and stays out of the clarinet's register between the entries.",
+    "fake_signs": [
+      "A chord on every group head, crowding the clarinet",
+      "A sustained pad through the 11/8 with no re-attacks",
+      "Trumpet playing the melody under the clarinet",
+      "The same voicing on the minor and dominant bars",
+      "A crescendo at every 4-bar line"
+    ],
+    "references": [
+      {
+        "artist": "Ivo Papasov",
+        "title": "Kopanitsa (Orpheus Ascending, 1989)",
+        "why": "the five group heads and the clarinet phrasing over the 11/8"
+      },
+      {
+        "artist": "Ivo Papasov",
+        "title": "Balkanology (1991)",
+        "why": "wedding-band drive with bass and accordion locked to the tapan"
+      },
+      {
+        "artist": "Kocani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "a heavy low end and a busy tapan under the brass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Borislav Petrov, Bulgarian Rhythms: Past, Present and Future, Dutch Journal of Music Theory 17(3), 2012",
+        "url": "",
+        "supports": "meters, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "118",
+        "aksak",
+        "balkan",
+        "horns",
+        "kopanitsa",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0,
+      "usul": "kopanitsa"
+    }
   },
-  "dynamics": "The chord on 1 is the loudest, 9 is held and slightly softer, and 19 is a short answer; the section never accents the offbeats.",
-  "register": "MIDI 46..74",
-  "harmony": "Triads with the third and no seventh; the trombone takes the root, the sax the third, the trumpet the fifth.",
-  "interplay": "Locks its 1 and 9 with the accordion's left hand and the tapan dum, answers the clarinet on 19, and stays out of the clarinet's register between the entries.",
-  "fake_signs": [
-   "A chord on every group head, crowding the clarinet",
-   "A sustained pad through the 11/8 with no re-attacks",
-   "Trumpet playing the melody under the clarinet",
-   "The same voicing on the minor and dominant bars",
-   "A crescendo at every 4-bar line"
-  ],
-  "references": [
-   {
-    "artist": "Ivo Papasov",
-    "title": "Kopanitsa (Orpheus Ascending, 1989)",
-    "why": "the five group heads and the clarinet phrasing over the 11/8"
-   },
-   {
-    "artist": "Ivo Papasov",
-    "title": "Balkanology (1991)",
-    "why": "wedding-band drive with bass and accordion locked to the tapan"
-   },
-   {
-    "artist": "Kocani Orkestar",
-    "title": "L'Orient Est Rouge (1997)",
-    "why": "a heavy low end and a busy tapan under the brass"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
-    "url": "",
-    "supports": "skeleton, sections"
-   },
-   {
-    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
-    "url": "",
-    "supports": "sections, interplay"
-   },
-   {
-    "source": "Borislav Petrov, Bulgarian Rhythms: Past, Present and Future, Dutch Journal of Music Theory 17(3), 2012",
-    "url": "",
-    "supports": "meters, dynamics"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Balkan/Horns/ruchenitsa",
-  "genre": "Balkan",
-  "instrument": "Horns",
-  "style": "ruchenitsa",
-  "app_id": null,
-  "also_called": [
-   "ruchenica",
-   "rachenitsa",
-   "rucenica"
-  ],
-  "era_region": "Bulgaria, 20th century to present",
-  "tempo_bpm": [
-   140,
-   180
-  ],
-  "meters": [
-   {
-    "meter": "7/8",
-    "grouping": "4+4+6"
-   }
-  ],
-  "feel": "aksak",
-  "swing": "none (straight sixteenths; the section reads the grouping, not a swing)",
-  "setup": "A three-piece section: trumpet, alto sax and trombone, straight mutes, tight and short; the chords are written in the clarinet's octave but played under it.",
-  "skeleton": "A chord on 1 and 5 held two steps, then two short chords on 11 and 13 answering the 3-group; the section breathes on 7 and 9.",
-  "figure_length_bars": 1,
-  "repetition": "The same pair of long chords and the two-chord answer every bar.",
-  "variation": "A chord on 7, a chord on 9, or a cut-off on 13; never more than three steps.",
-  "phrase_ends": "Bar 4 answers on 13; bar 8 fills the 3-group and lands on 1.",
-  "sections": {
-   "intro": "The section enters on the first 3-group after the tapan's bar.",
-   "verse": "Chords on 1 and 5, answers on 11 and 13.",
-   "pre_chorus": "Last 2 bars: a chord on 9 held into the B strain.",
-   "chorus": "Fuller chords on 1 and 5 and a louder pair on 11 and 13.",
-   "bridge": "Out under the clarinet solo.",
-   "breakdown": "One chord on 1, left to ring.",
-   "solo": "The 3-group answers only, soft.",
-   "outro": "A final chord on 1 and a short answer on 13."
+  {
+    "id": "Balkan/Horns/ruchenitsa",
+    "genre": "Balkan",
+    "instrument": "Horns",
+    "style": "ruchenitsa",
+    "app_id": null,
+    "also_called": [
+      "ruchenica",
+      "rachenitsa",
+      "rucenica"
+    ],
+    "era_region": "Bulgaria, 20th century to present",
+    "tempo_bpm": [
+      140,
+      180
+    ],
+    "meters": [
+      {
+        "meter": "7/8",
+        "grouping": "4+4+6"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight sixteenths; the section reads the grouping, not a swing)",
+    "setup": "A three-piece section: trumpet, alto sax and trombone, straight mutes, tight and short; the chords are written in the clarinet's octave but played under it.",
+    "skeleton": "A chord on 1 and 5 held two steps, then two short chords on 11 and 13 answering the 3-group; the section breathes on 7 and 9.",
+    "figure_length_bars": 1,
+    "repetition": "The same pair of long chords and the two-chord answer every bar.",
+    "variation": "A chord on 7, a chord on 9, or a cut-off on 13; never more than three steps.",
+    "phrase_ends": "Bar 4 answers on 13; bar 8 fills the 3-group and lands on 1.",
+    "sections": {
+      "intro": "The section enters on the first 3-group after the tapan's bar.",
+      "verse": "Chords on 1 and 5, answers on 11 and 13.",
+      "pre_chorus": "Last 2 bars: a chord on 9 held into the B strain.",
+      "chorus": "Fuller chords on 1 and 5 and a louder pair on 11 and 13.",
+      "bridge": "Out under the clarinet solo.",
+      "breakdown": "One chord on 1, left to ring.",
+      "solo": "The 3-group answers only, soft.",
+      "outro": "A final chord on 1 and a short answer on 13."
+    },
+    "dynamics": "The chord on 1 is the accent, 5 is softer, and the pair on 11 and 13 is the loudest answer.",
+    "register": "MIDI 48..76",
+    "harmony": "Triads with the third; the chord on 9 is the dominant and keeps its third.",
+    "interplay": "Locks the chords with the bass on 1 and 5, answers the clarinet in the 3-group, and leaves 7 and 9 open.",
+    "fake_signs": [
+      "A chord on every eighth",
+      "A 4/4 backbeat under the 2+2+3",
+      "Trumpet doubling the clarinet in unison",
+      "The same dynamics on the long and short chords",
+      "A fill at every 4-bar line"
+    ],
+    "references": [
+      {
+        "artist": "Ivo Papasov",
+        "title": "Bulchenska Ratchenitsa (Orpheus Ascending, 1989)",
+        "why": "the 2+2+3 lilt and the clarinet answering the 3-group"
+      },
+      {
+        "artist": "Ivo Papasov",
+        "title": "Balkanology (1991)",
+        "why": "the dance at full band tempo with the bass on the heads"
+      },
+      {
+        "artist": "Kocani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "the long 3-group as the loudest part of the bar"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Borislav Petrov, Bulgarian Rhythms: Past, Present and Future, Dutch Journal of Music Theory 17(3), 2012",
+        "url": "",
+        "supports": "meters, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "78",
+        "aksak",
+        "balkan",
+        "horns",
+        "ruchenitsa",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0,
+      "usul": "ruchenitsa"
+    }
   },
-  "dynamics": "The chord on 1 is the accent, 5 is softer, and the pair on 11 and 13 is the loudest answer.",
-  "register": "MIDI 48..76",
-  "harmony": "Triads with the third; the chord on 9 is the dominant and keeps its third.",
-  "interplay": "Locks the chords with the bass on 1 and 5, answers the clarinet in the 3-group, and leaves 7 and 9 open.",
-  "fake_signs": [
-   "A chord on every eighth",
-   "A 4/4 backbeat under the 2+2+3",
-   "Trumpet doubling the clarinet in unison",
-   "The same dynamics on the long and short chords",
-   "A fill at every 4-bar line"
-  ],
-  "references": [
-   {
-    "artist": "Ivo Papasov",
-    "title": "Bulchenska Ratchenitsa (Orpheus Ascending, 1989)",
-    "why": "the 2+2+3 lilt and the clarinet answering the 3-group"
-   },
-   {
-    "artist": "Ivo Papasov",
-    "title": "Balkanology (1991)",
-    "why": "the dance at full band tempo with the bass on the heads"
-   },
-   {
-    "artist": "Kocani Orkestar",
-    "title": "L'Orient Est Rouge (1997)",
-    "why": "the long 3-group as the loudest part of the bar"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
-    "url": "",
-    "supports": "skeleton, sections"
-   },
-   {
-    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
-    "url": "",
-    "supports": "sections, interplay"
-   },
-   {
-    "source": "Borislav Petrov, Bulgarian Rhythms: Past, Present and Future, Dutch Journal of Music Theory 17(3), 2012",
-    "url": "",
-    "supports": "meters, dynamics"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Balkan/Horns/lesnoto",
-  "genre": "Balkan",
-  "instrument": "Horns",
-  "style": "lesnoto",
-  "app_id": null,
-  "also_called": [
-   "lesnoto oro",
-   "leshnoto"
-  ],
-  "era_region": "Macedonia and the wider Balkan region, 20th century to present",
-  "tempo_bpm": [
-   90,
-   130
-  ],
-  "meters": [
-   {
-    "meter": "7/8",
-    "grouping": "6+4+4"
-   }
-  ],
-  "feel": "aksak",
-  "swing": "none (straight sixteenths; the section reads the grouping, not a swing)",
-  "setup": "A low three-piece section: tenor horn, trombone and alto sax, no trumpet, played soft with the cup mute out; the sound is a dark pad under the voice.",
-  "skeleton": "One low pad on 1 held through the long six-step group and a second on 11; the section does not answer inside the long group and leaves the bar line to the voice.",
-  "figure_length_bars": 1,
-  "repetition": "The two pads repeat for the strain; the long first group is always the heavier.",
-  "variation": "The second pad adds the third, or the last chord cuts off early; at this tempo there is little else.",
-  "phrase_ends": "Bar 4 lets the last pad ring; bar 8 cuts off after two steps.",
-  "sections": {
-   "intro": "One pad on 1 under the accordion drone.",
-   "verse": "Two pads per bar, the long group heaviest.",
-   "pre_chorus": "The second pad adds the third and holds.",
-   "chorus": "A fuller second pad and a longer ring.",
-   "bridge": "Out under the clarinet.",
-   "breakdown": "One chord on 1 with the voice.",
-   "solo": "Pads only, softer.",
-   "outro": "The final pad on 1 is held until it decays."
+  {
+    "id": "Balkan/Horns/lesnoto",
+    "genre": "Balkan",
+    "instrument": "Horns",
+    "style": "lesnoto",
+    "app_id": null,
+    "also_called": [
+      "lesnoto oro",
+      "leshnoto"
+    ],
+    "era_region": "Macedonia and the wider Balkan region, 20th century to present",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "7/8",
+        "grouping": "6+4+4"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight sixteenths; the section reads the grouping, not a swing)",
+    "setup": "A low three-piece section: tenor horn, trombone and alto sax, no trumpet, played soft with the cup mute out; the sound is a dark pad under the voice.",
+    "skeleton": "One low pad on 1 held through the long six-step group and a second on 11; the section does not answer inside the long group and leaves the bar line to the voice.",
+    "figure_length_bars": 1,
+    "repetition": "The two pads repeat for the strain; the long first group is always the heavier.",
+    "variation": "The second pad adds the third, or the last chord cuts off early; at this tempo there is little else.",
+    "phrase_ends": "Bar 4 lets the last pad ring; bar 8 cuts off after two steps.",
+    "sections": {
+      "intro": "One pad on 1 under the accordion drone.",
+      "verse": "Two pads per bar, the long group heaviest.",
+      "pre_chorus": "The second pad adds the third and holds.",
+      "chorus": "A fuller second pad and a longer ring.",
+      "bridge": "Out under the clarinet.",
+      "breakdown": "One chord on 1 with the voice.",
+      "solo": "Pads only, softer.",
+      "outro": "The final pad on 1 is held until it decays."
+    },
+    "dynamics": "Only two attacks per bar; the pad on 1 is the loudest, the pad on 11 is a soft lift.",
+    "register": "MIDI 43..69",
+    "harmony": "Root, fifth and octave pads; the third is added only on the last pad where the chord is minor, so the drone stays stable.",
+    "interplay": "Follows the accordion's left hand on 1 and 11, leaves the space inside the long group to the voice, and stays below the clarinet.",
+    "fake_signs": [
+      "A chord on every beat",
+      "A bright trumpet lead over a slow line dance",
+      "Changing the chord inside the long first group",
+      "A pad with a hard attack",
+      "A crescendo at every 4-bar line"
+    ],
+    "references": [
+      {
+        "artist": "Kocani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "a slow, weighted line dance with the long first group"
+      },
+      {
+        "artist": "Taraf de Haidouks",
+        "title": "Honourable Brigands, Magic Horses and Evil Eye (1994)",
+        "why": "rubato lead lines over a heavy dance pulse"
+      },
+      {
+        "artist": "Various artists",
+        "title": "Dances of the World's Peoples, Vol. 1 (1957)",
+        "why": "a field-level record of the line dance and its accent map"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "No dedicated Balkan horn-section method found; the section roles follow the ensemble descriptions, not a horn method",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "78",
+        "aksak",
+        "balkan",
+        "horns",
+        "lesnoto",
+        "midtempo"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0,
+      "usul": "ruchenitsa"
+    }
   },
-  "dynamics": "Only two attacks per bar; the pad on 1 is the loudest, the pad on 11 is a soft lift.",
-  "register": "MIDI 43..69",
-  "harmony": "Root, fifth and octave pads; the third is added only on the last pad where the chord is minor, so the drone stays stable.",
-  "interplay": "Follows the accordion's left hand on 1 and 11, leaves the space inside the long group to the voice, and stays below the clarinet.",
-  "fake_signs": [
-   "A chord on every beat",
-   "A bright trumpet lead over a slow line dance",
-   "Changing the chord inside the long first group",
-   "A pad with a hard attack",
-   "A crescendo at every 4-bar line"
-  ],
-  "references": [
-   {
-    "artist": "Kocani Orkestar",
-    "title": "L'Orient Est Rouge (1997)",
-    "why": "a slow, weighted line dance with the long first group"
-   },
-   {
-    "artist": "Taraf de Haidouks",
-    "title": "Honourable Brigands, Magic Horses and Evil Eye (1994)",
-    "why": "rubato lead lines over a heavy dance pulse"
-   },
-   {
-    "artist": "Various artists",
-    "title": "Dances of the World's Peoples, Vol. 1 (1957)",
-    "why": "a field-level record of the line dance and its accent map"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
-    "url": "",
-    "supports": "sections, interplay"
-   },
-   {
-    "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
-    "url": "",
-    "supports": "skeleton, sections"
-   },
-   {
-    "source": "No dedicated Balkan horn-section method found; the section roles follow the ensemble descriptions, not a horn method",
-    "url": "",
-    "supports": "skeleton, sections, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "low",
-   "sections": "low",
-   "harmony": "medium",
-   "interplay": "low"
-  }
- },
- {
-  "id": "Balkan/Horns/daichovo",
-  "genre": "Balkan",
-  "instrument": "Horns",
-  "style": "daichovo",
-  "app_id": null,
-  "also_called": [
-   "daichovo horo",
-   "daichovo oro"
-  ],
-  "era_region": "Bulgaria, 20th century to present",
-  "tempo_bpm": [
-   120,
-   160
-  ],
-  "meters": [
-   {
-    "meter": "9/8",
-    "grouping": "4+4+4+6"
-   }
-  ],
-  "feel": "aksak",
-  "swing": "none (straight sixteenths; the section reads the grouping, not a swing)",
-  "setup": "A three-piece section: trumpet, alto sax and trombone, straight, with the trumpet on the top voice; the chords are short on the short groups and held in the long one.",
-  "skeleton": "A chord on each of the first three heads (1, 5, 9) and a longer chord on 13 that rings through the long group; the section answers on 17 only when the strain needs it.",
-  "figure_length_bars": 1,
-  "repetition": "The four entries repeat for the strain; the long group is the only held chord.",
-  "variation": "A short chord on 17, an extra chord on 11, or a cut-off at the end of the long group.",
-  "phrase_ends": "Bar 4 answers on 16; bar 8 fills the long group and holds the final chord.",
-  "sections": {
-   "intro": "The section enters on 1 after the tapan's two bars.",
-   "verse": "Chords on 1, 5, 9 and 13.",
-   "pre_chorus": "Last 2 bars: a chord on 15 and a held 17 into the B strain.",
-   "chorus": "Fuller chords on all four heads and a short answer on 17.",
-   "bridge": "Out under the clarinet solo.",
-   "breakdown": "One chord on 1 under the tapan.",
-   "solo": "Chords on the heads only.",
-   "outro": "A final chord on 1 and a unison cut-off on the long group."
+  {
+    "id": "Balkan/Horns/daichovo",
+    "genre": "Balkan",
+    "instrument": "Horns",
+    "style": "daichovo",
+    "app_id": null,
+    "also_called": [
+      "daichovo horo",
+      "daichovo oro"
+    ],
+    "era_region": "Bulgaria, 20th century to present",
+    "tempo_bpm": [
+      120,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "9/8",
+        "grouping": "4+4+4+6"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight sixteenths; the section reads the grouping, not a swing)",
+    "setup": "A three-piece section: trumpet, alto sax and trombone, straight, with the trumpet on the top voice; the chords are short on the short groups and held in the long one.",
+    "skeleton": "A chord on each of the first three heads (1, 5, 9) and a longer chord on 13 that rings through the long group; the section answers on 17 only when the strain needs it.",
+    "figure_length_bars": 1,
+    "repetition": "The four entries repeat for the strain; the long group is the only held chord.",
+    "variation": "A short chord on 17, an extra chord on 11, or a cut-off at the end of the long group.",
+    "phrase_ends": "Bar 4 answers on 16; bar 8 fills the long group and holds the final chord.",
+    "sections": {
+      "intro": "The section enters on 1 after the tapan's two bars.",
+      "verse": "Chords on 1, 5, 9 and 13.",
+      "pre_chorus": "Last 2 bars: a chord on 15 and a held 17 into the B strain.",
+      "chorus": "Fuller chords on all four heads and a short answer on 17.",
+      "bridge": "Out under the clarinet solo.",
+      "breakdown": "One chord on 1 under the tapan.",
+      "solo": "Chords on the heads only.",
+      "outro": "A final chord on 1 and a unison cut-off on the long group."
+    },
+    "dynamics": "The chord on 1 is heaviest, 5 and 9 are medium, and 13 is held and softer.",
+    "register": "MIDI 48..76",
+    "harmony": "Triads with the third; the chord on 13 is the dominant and keeps its third.",
+    "interplay": "Locks the four chords with the bass roots and fifths, answers the accordion, and leaves the long group to the clarinet after the attack.",
+    "fake_signs": [
+      "A chord on every eighth of the long group",
+      "A 3/4 waltz feel under the 2+2+2+3",
+      "A sustained pad that ignores the group heads",
+      "The same voicing on the minor and dominant bars",
+      "A fill at every 4-bar line"
+    ],
+    "references": [
+      {
+        "artist": "Ivo Papasov",
+        "title": "Balkanology (1991)",
+        "why": "four short groups answered by a long last group"
+      },
+      {
+        "artist": "Kocani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "the long group as a landing and a re-set"
+      },
+      {
+        "artist": "Fanfare Ciocarlia",
+        "title": "Iag Bari (2001)",
+        "why": "brass phrasing across the 2+2+2+3"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Borislav Petrov, Bulgarian Rhythms: Past, Present and Future, Dutch Journal of Music Theory 17(3), 2012",
+        "url": "",
+        "supports": "meters, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "98",
+        "aksak",
+        "balkan",
+        "daichovo",
+        "horns",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0,
+      "usul": "aksak",
+      "phase_warp_low_bpm": [
+        0.0,
+        0.222222,
+        0.444444,
+        0.666667
+      ],
+      "phase_warp_high_bpm": [
+        0.0,
+        0.2283,
+        0.4566,
+        0.6849
+      ],
+      "phase_warp_low_tempo": 70.0,
+      "phase_warp_high_tempo": 120.0
+    }
   },
-  "dynamics": "The chord on 1 is heaviest, 5 and 9 are medium, and 13 is held and softer.",
-  "register": "MIDI 48..76",
-  "harmony": "Triads with the third; the chord on 13 is the dominant and keeps its third.",
-  "interplay": "Locks the four chords with the bass roots and fifths, answers the accordion, and leaves the long group to the clarinet after the attack.",
-  "fake_signs": [
-   "A chord on every eighth of the long group",
-   "A 3/4 waltz feel under the 2+2+2+3",
-   "A sustained pad that ignores the group heads",
-   "The same voicing on the minor and dominant bars",
-   "A fill at every 4-bar line"
-  ],
-  "references": [
-   {
-    "artist": "Ivo Papasov",
-    "title": "Balkanology (1991)",
-    "why": "four short groups answered by a long last group"
-   },
-   {
-    "artist": "Kocani Orkestar",
-    "title": "L'Orient Est Rouge (1997)",
-    "why": "the long group as a landing and a re-set"
-   },
-   {
-    "artist": "Fanfare Ciocarlia",
-    "title": "Iag Bari (2001)",
-    "why": "brass phrasing across the 2+2+2+3"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
-    "url": "",
-    "supports": "skeleton, sections"
-   },
-   {
-    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
-    "url": "",
-    "supports": "sections, interplay"
-   },
-   {
-    "source": "Borislav Petrov, Bulgarian Rhythms: Past, Present and Future, Dutch Journal of Music Theory 17(3), 2012",
-    "url": "",
-    "supports": "meters, dynamics"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Balkan/Horns/elenino-horo",
-  "genre": "Balkan",
-  "instrument": "Horns",
-  "style": "elenino-horo",
-  "app_id": null,
-  "also_called": [
-   "elenino oro",
-   "elenino horo"
-  ],
-  "era_region": "Bulgaria (Thrace and the Rhodopes), 20th century to present",
-  "tempo_bpm": [
-   130,
-   170
-  ],
-  "meters": [
-   {
-    "meter": "13/8",
-    "grouping": "4+4+4+4+4+6"
-   }
-  ],
-  "feel": "aksak",
-  "swing": "none (straight sixteenths; the section reads the grouping, not a swing)",
-  "setup": "A bright three-piece section: trumpet, alto sax and trombone, straight, with the trumpet on top; the chords are short on the five short groups and held through the long last group.",
-  "skeleton": "A chord on each of the six heads (1, 5, 9, 13, 17, 21), held two steps on the short groups and through the start of the long group.",
-  "figure_length_bars": 1,
-  "repetition": "The six entries repeat for the strain; the long group is the release.",
-  "variation": "A short chord on 25, a chord on 19, or a held chord at the end of the long group.",
-  "phrase_ends": "Bar 4 answers on 24; bar 8 fills the long group and holds the last chord.",
-  "sections": {
-   "intro": "The section enters on 3 after the tapan's two bars.",
-   "verse": "Chords on the six heads, short and even.",
-   "pre_chorus": "Last 2 bars: chords on 19 and 21 push into the B strain.",
-   "chorus": "Fuller chords, the first and third heads held longer, and an answer on 25.",
-   "bridge": "Out under the clarinet or accordion solo.",
-   "breakdown": "One chord on 1 under the tapan.",
-   "solo": "Chords on the heads only.",
-   "outro": "A final chord on 21 held through the accelerando."
+  {
+    "id": "Balkan/Horns/elenino-horo",
+    "genre": "Balkan",
+    "instrument": "Horns",
+    "style": "elenino-horo",
+    "app_id": null,
+    "also_called": [
+      "elenino oro",
+      "elenino horo"
+    ],
+    "era_region": "Bulgaria (Thrace and the Rhodopes), 20th century to present",
+    "tempo_bpm": [
+      130,
+      170
+    ],
+    "meters": [
+      {
+        "meter": "13/8",
+        "grouping": "4+4+4+4+4+6"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight sixteenths; the section reads the grouping, not a swing)",
+    "setup": "A bright three-piece section: trumpet, alto sax and trombone, straight, with the trumpet on top; the chords are short on the five short groups and held through the long last group.",
+    "skeleton": "A chord on each of the six heads (1, 5, 9, 13, 17, 21), held two steps on the short groups and through the start of the long group.",
+    "figure_length_bars": 1,
+    "repetition": "The six entries repeat for the strain; the long group is the release.",
+    "variation": "A short chord on 25, a chord on 19, or a held chord at the end of the long group.",
+    "phrase_ends": "Bar 4 answers on 24; bar 8 fills the long group and holds the last chord.",
+    "sections": {
+      "intro": "The section enters on 3 after the tapan's two bars.",
+      "verse": "Chords on the six heads, short and even.",
+      "pre_chorus": "Last 2 bars: chords on 19 and 21 push into the B strain.",
+      "chorus": "Fuller chords, the first and third heads held longer, and an answer on 25.",
+      "bridge": "Out under the clarinet or accordion solo.",
+      "breakdown": "One chord on 1 under the tapan.",
+      "solo": "Chords on the heads only.",
+      "outro": "A final chord on 21 held through the accelerando."
+    },
+    "dynamics": "The six heads are even, with a slight accent on 1 and 21; the long group is softer than the short groups.",
+    "register": "MIDI 50..79",
+    "harmony": "Triads with the third, no sevenths; the open fifth on the last chord keeps the long group stable.",
+    "interplay": "Locks the six chords with the bass roots and fifths and the tapan dum; leaves the long group to the clarinet after 21.",
+    "fake_signs": [
+      "A chord on every eighth",
+      "A 4/4 backbeat under the 13/8",
+      "A sustained pad through the six heads",
+      "The same voicing on every bar",
+      "A fill at every 4-bar line"
+    ],
+    "references": [
+      {
+        "artist": "Ivo Papasov",
+        "title": "Orpheus Ascending (1989)",
+        "why": "the 13/8 showpiece at wedding-band speed"
+      },
+      {
+        "artist": "Kocani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "five short groups and a long sixth under the brass"
+      },
+      {
+        "artist": "Fanfare Ciocarlia",
+        "title": "Iag Bari (2001)",
+        "why": "the long last group as the place to breathe and re-set"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Borislav Petrov, Bulgarian Rhythms: Past, Present and Future, Dutch Journal of Music Theory 17(3), 2012",
+        "url": "",
+        "supports": "meters, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "138",
+        "aksak",
+        "balkan",
+        "eleninohoro",
+        "horns",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "The six heads are even, with a slight accent on 1 and 21; the long group is softer than the short groups.",
-  "register": "MIDI 50..79",
-  "harmony": "Triads with the third, no sevenths; the open fifth on the last chord keeps the long group stable.",
-  "interplay": "Locks the six chords with the bass roots and fifths and the tapan dum; leaves the long group to the clarinet after 21.",
-  "fake_signs": [
-   "A chord on every eighth",
-   "A 4/4 backbeat under the 13/8",
-   "A sustained pad through the six heads",
-   "The same voicing on every bar",
-   "A fill at every 4-bar line"
-  ],
-  "references": [
-   {
-    "artist": "Ivo Papasov",
-    "title": "Orpheus Ascending (1989)",
-    "why": "the 13/8 showpiece at wedding-band speed"
-   },
-   {
-    "artist": "Kocani Orkestar",
-    "title": "L'Orient Est Rouge (1997)",
-    "why": "five short groups and a long sixth under the brass"
-   },
-   {
-    "artist": "Fanfare Ciocarlia",
-    "title": "Iag Bari (2001)",
-    "why": "the long last group as the place to breathe and re-set"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
-    "url": "",
-    "supports": "skeleton, sections"
-   },
-   {
-    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
-    "url": "",
-    "supports": "sections, interplay"
-   },
-   {
-    "source": "Borislav Petrov, Bulgarian Rhythms: Past, Present and Future, Dutch Journal of Music Theory 17(3), 2012",
-    "url": "",
-    "supports": "meters, dynamics"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Balkan/Horns/paidushko",
-  "genre": "Balkan",
-  "instrument": "Horns",
-  "style": "paidushko",
-  "app_id": null,
-  "also_called": [
-   "paidushko horo",
-   "baidushko"
-  ],
-  "era_region": "Bulgaria and Macedonia, 20th century to present",
-  "tempo_bpm": [
-   140,
-   180
-  ],
-  "meters": [
-   {
-    "meter": "5/8",
-    "grouping": "4+6"
-   }
-  ],
-  "feel": "aksak",
-  "swing": "none (straight sixteenths; the section reads the grouping, not a swing)",
-  "setup": "A tight three-piece section: trumpet, alto sax and trombone, straight mutes; the chords are short and the section leaves the end of the long group empty.",
-  "skeleton": "A chord on 1 and 5 held two steps; the end of the long group is silent so the 2+3 limp is not filled in.",
-  "figure_length_bars": 1,
-  "repetition": "The two chords repeat for the strain; the silent end of the long group is the signature.",
-  "variation": "A short chord on 3, a chord on 7, or a cut-off at the end of the long group.",
-  "phrase_ends": "Bar 4 answers on 8; bar 8 fills the long group and lands on 1.",
-  "sections": {
-   "intro": "The section enters on 1 after the tapan's two bars.",
-   "verse": "Chords on 1 and 5, the long group's end silent.",
-   "pre_chorus": "Last 2 bars: a chord on 7 and a held 5 into the B strain.",
-   "chorus": "Fuller chords and a short answer on 3.",
-   "bridge": "Out under the clarinet.",
-   "breakdown": "One chord on 1, ringing.",
-   "solo": "Chords on 1 and 5 only.",
-   "outro": "A final chord on 1 and a cut-off on 5."
+  {
+    "id": "Balkan/Horns/paidushko",
+    "genre": "Balkan",
+    "instrument": "Horns",
+    "style": "paidushko",
+    "app_id": null,
+    "also_called": [
+      "paidushko horo",
+      "baidushko"
+    ],
+    "era_region": "Bulgaria and Macedonia, 20th century to present",
+    "tempo_bpm": [
+      140,
+      180
+    ],
+    "meters": [
+      {
+        "meter": "5/8",
+        "grouping": "4+6"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight sixteenths; the section reads the grouping, not a swing)",
+    "setup": "A tight three-piece section: trumpet, alto sax and trombone, straight mutes; the chords are short and the section leaves the end of the long group empty.",
+    "skeleton": "A chord on 1 and 5 held two steps; the end of the long group is silent so the 2+3 limp is not filled in.",
+    "figure_length_bars": 1,
+    "repetition": "The two chords repeat for the strain; the silent end of the long group is the signature.",
+    "variation": "A short chord on 3, a chord on 7, or a cut-off at the end of the long group.",
+    "phrase_ends": "Bar 4 answers on 8; bar 8 fills the long group and lands on 1.",
+    "sections": {
+      "intro": "The section enters on 1 after the tapan's two bars.",
+      "verse": "Chords on 1 and 5, the long group's end silent.",
+      "pre_chorus": "Last 2 bars: a chord on 7 and a held 5 into the B strain.",
+      "chorus": "Fuller chords and a short answer on 3.",
+      "bridge": "Out under the clarinet.",
+      "breakdown": "One chord on 1, ringing.",
+      "solo": "Chords on 1 and 5 only.",
+      "outro": "A final chord on 1 and a cut-off on 5."
+    },
+    "dynamics": "The chord on 1 is heaviest, 5 is the long-group accent, and the last two steps are silent.",
+    "register": "MIDI 46..72",
+    "harmony": "Triads with the third; the chord on 5 is the dominant and keeps its third.",
+    "interplay": "Locks the chords with the bass root on 1 and 5 and the high drum on 3 and 7, and leaves the end of the long group to the clarinet.",
+    "fake_signs": [
+      "A chord on every eighth",
+      "A 4/4 backbeat under the 5/8",
+      "A pad that covers the end of the long group",
+      "The same dynamics on the short and long groups",
+      "A crash on every bar"
+    ],
+    "references": [
+      {
+        "artist": "Ivo Papasov",
+        "title": "Orpheus Ascending (1989)",
+        "why": "the 2+3 limp kept sharp under a fast clarinet"
+      },
+      {
+        "artist": "Ivo Papasov",
+        "title": "Balkanology (1991)",
+        "why": "the short group answered by the long group"
+      },
+      {
+        "artist": "Kocani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "the dance's unequal groups under a full band"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Borislav Petrov, Bulgarian Rhythms: Past, Present and Future, Dutch Journal of Music Theory 17(3), 2012",
+        "url": "",
+        "supports": "meters, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "58",
+        "aksak",
+        "balkan",
+        "horns",
+        "paidushko",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "The chord on 1 is heaviest, 5 is the long-group accent, and the last two steps are silent.",
-  "register": "MIDI 46..72",
-  "harmony": "Triads with the third; the chord on 5 is the dominant and keeps its third.",
-  "interplay": "Locks the chords with the bass root on 1 and 5 and the high drum on 3 and 7, and leaves the end of the long group to the clarinet.",
-  "fake_signs": [
-   "A chord on every eighth",
-   "A 4/4 backbeat under the 5/8",
-   "A pad that covers the end of the long group",
-   "The same dynamics on the short and long groups",
-   "A crash on every bar"
-  ],
-  "references": [
-   {
-    "artist": "Ivo Papasov",
-    "title": "Orpheus Ascending (1989)",
-    "why": "the 2+3 limp kept sharp under a fast clarinet"
-   },
-   {
-    "artist": "Ivo Papasov",
-    "title": "Balkanology (1991)",
-    "why": "the short group answered by the long group"
-   },
-   {
-    "artist": "Kocani Orkestar",
-    "title": "L'Orient Est Rouge (1997)",
-    "why": "the dance's unequal groups under a full band"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
-    "url": "",
-    "supports": "skeleton, sections"
-   },
-   {
-    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
-    "url": "",
-    "supports": "sections, interplay"
-   },
-   {
-    "source": "Borislav Petrov, Bulgarian Rhythms: Past, Present and Future, Dutch Journal of Music Theory 17(3), 2012",
-    "url": "",
-    "supports": "meters, dynamics"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Balkan/Horns/pravo-horo",
-  "genre": "Balkan",
-  "instrument": "Horns",
-  "style": "pravo-horo",
-  "app_id": null,
-  "also_called": [
-   "pravo",
-   "pravo oro"
-  ],
-  "era_region": "Bulgaria, 20th century to present",
-  "tempo_bpm": [
-   100,
-   140
-  ],
-  "meters": [
-   {
-    "meter": "2/4",
-    "grouping": "4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none (straight sixteenths; the section reads the grouping, not a swing)",
-  "setup": "A three-piece section: trumpet, alto sax and trombone, straight; the chords are short on 1 and lifted on 7, with the last eighth left to the clarinet.",
-  "skeleton": "A chord on 1 held two steps and a lifted chord on 7 held two steps; beat 2 is answered rather than marked on every eighth.",
-  "figure_length_bars": 1,
-  "repetition": "The two chords repeat for the dance; the lift on 7 is the fixed point.",
-  "variation": "A short chord on 5, a chord on 8, or a longer ring on 7.",
-  "phrase_ends": "Bar 4 answers on 8; bar 8 fills the second beat and lands on 1.",
-  "sections": {
-   "intro": "The section enters on the first beat after the clarinet's four bars.",
-   "verse": "Chords on 1 and 7, the lift on beat 2.",
-   "pre_chorus": "Last 2 bars: a chord on 5 and a held 7 into the B strain.",
-   "chorus": "Fuller chord on 7 and an answer on 8.",
-   "bridge": "Out under the clarinet.",
-   "breakdown": "One chord on 1, ringing.",
-   "solo": "The same two chords, softer.",
-   "outro": "A final chord on 1 and a short answer on 7."
+  {
+    "id": "Balkan/Horns/pravo-horo",
+    "genre": "Balkan",
+    "instrument": "Horns",
+    "style": "pravo-horo",
+    "app_id": null,
+    "also_called": [
+      "pravo",
+      "pravo oro"
+    ],
+    "era_region": "Bulgaria, 20th century to present",
+    "tempo_bpm": [
+      100,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight sixteenths; the section reads the grouping, not a swing)",
+    "setup": "A three-piece section: trumpet, alto sax and trombone, straight; the chords are short on 1 and lifted on 7, with the last eighth left to the clarinet.",
+    "skeleton": "A chord on 1 held two steps and a lifted chord on 7 held two steps; beat 2 is answered rather than marked on every eighth.",
+    "figure_length_bars": 1,
+    "repetition": "The two chords repeat for the dance; the lift on 7 is the fixed point.",
+    "variation": "A short chord on 5, a chord on 8, or a longer ring on 7.",
+    "phrase_ends": "Bar 4 answers on 8; bar 8 fills the second beat and lands on 1.",
+    "sections": {
+      "intro": "The section enters on the first beat after the clarinet's four bars.",
+      "verse": "Chords on 1 and 7, the lift on beat 2.",
+      "pre_chorus": "Last 2 bars: a chord on 5 and a held 7 into the B strain.",
+      "chorus": "Fuller chord on 7 and an answer on 8.",
+      "bridge": "Out under the clarinet.",
+      "breakdown": "One chord on 1, ringing.",
+      "solo": "The same two chords, softer.",
+      "outro": "A final chord on 1 and a short answer on 7."
+    },
+    "dynamics": "The chord on 1 is heavy and the chord on 7 is a lifted accent; the section does not mark the second eighth of beat 1.",
+    "register": "MIDI 48..74",
+    "harmony": "Triads with the third; the chord on 7 is the dominant and keeps its third.",
+    "interplay": "Locks the chord on 1 with the bass and the lift on 7 with the high drum, and stays under the clarinet.",
+    "fake_signs": [
+      "A backbeat on 2 and 4 of a 4/4 bar",
+      "A chord on every eighth",
+      "A chord on beat 1 only",
+      "The same voicing on the minor and dominant bars",
+      "A crash at every 4-bar line"
+    ],
+    "references": [
+      {
+        "artist": "Ivo Papasov",
+        "title": "Orpheus Ascending (1989)",
+        "why": "the basic line dance with a lifted second beat"
+      },
+      {
+        "artist": "Ivo Papasov",
+        "title": "Balkanology (1991)",
+        "why": "two even beats played as a dance, not a march"
+      },
+      {
+        "artist": "Kocani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "the offbeat answer under the melody"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Borislav Petrov, Bulgarian Rhythms: Past, Present and Future, Dutch Journal of Music Theory 17(3), 2012",
+        "url": "",
+        "supports": "meters, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "24",
+        "balkan",
+        "horns",
+        "midtempo",
+        "pravohoro",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "The chord on 1 is heavy and the chord on 7 is a lifted accent; the section does not mark the second eighth of beat 1.",
-  "register": "MIDI 48..74",
-  "harmony": "Triads with the third; the chord on 7 is the dominant and keeps its third.",
-  "interplay": "Locks the chord on 1 with the bass and the lift on 7 with the high drum, and stays under the clarinet.",
-  "fake_signs": [
-   "A backbeat on 2 and 4 of a 4/4 bar",
-   "A chord on every eighth",
-   "A chord on beat 1 only",
-   "The same voicing on the minor and dominant bars",
-   "A crash at every 4-bar line"
-  ],
-  "references": [
-   {
-    "artist": "Ivo Papasov",
-    "title": "Orpheus Ascending (1989)",
-    "why": "the basic line dance with a lifted second beat"
-   },
-   {
-    "artist": "Ivo Papasov",
-    "title": "Balkanology (1991)",
-    "why": "two even beats played as a dance, not a march"
-   },
-   {
-    "artist": "Kocani Orkestar",
-    "title": "L'Orient Est Rouge (1997)",
-    "why": "the offbeat answer under the melody"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
-    "url": "",
-    "supports": "skeleton, sections"
-   },
-   {
-    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
-    "url": "",
-    "supports": "sections, interplay"
-   },
-   {
-    "source": "Borislav Petrov, Bulgarian Rhythms: Past, Present and Future, Dutch Journal of Music Theory 17(3), 2012",
-    "url": "",
-    "supports": "meters, dynamics"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Balkan/Horns/cocek",
-  "genre": "Balkan",
-  "instrument": "Horns",
-  "style": "cocek",
-  "app_id": null,
-  "also_called": [
-   "kochek",
-   "chochek"
-  ],
-  "era_region": "Serbia, Macedonia, Bulgaria and the Roma diaspora, 20th century to present",
-  "tempo_bpm": [
-   90,
-   130
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none (straight sixteenths; the section reads the grouping, not a swing)",
-  "setup": "A Roma brass front line: trumpet, tenor horn and alto sax, straight, with the trumpet on top; the chords are shell voicings of root, third and flat seventh, short and off the beat.",
-  "skeleton": "Shell stabs on 3, 7 and 11 and a short pair on 13 and 15; the root, third and flat seventh in every chord, with the seventh resolving when the chord changes.",
-  "figure_length_bars": 1,
-  "repetition": "The same five stabs every bar, with the pair on 13 and 15 as the signature.",
-  "variation": "A stab on 1, a stab on 9, or a held chord on 13; never more than three steps.",
-  "phrase_ends": "Bar 4 ends with the pair on 13 and 15; bar 8 turns with a held chord on 13 and silence before the next bar.",
-  "sections": {
-   "intro": "The section rests while the tuba and tapan state the riff.",
-   "verse": "Offbeat stabs on 3, 7, 11 and the pair on 13 and 15.",
-   "pre_chorus": "Last 2 bars: a stab on 9 and a held 13 into the refrain.",
-   "chorus": "Fuller stabs, the pair on 13 and 15 louder, and a stab on 1.",
-   "bridge": "Out under the clarinet or trumpet solo.",
-   "breakdown": "One chord on 1 under the tapan.",
-   "solo": "The offbeat stabs only, soft.",
-   "outro": "A final chord on 1 and a held tonic over the tek-tek."
+  {
+    "id": "Balkan/Horns/cocek",
+    "genre": "Balkan",
+    "instrument": "Horns",
+    "style": "cocek",
+    "app_id": null,
+    "also_called": [
+      "kochek",
+      "chochek"
+    ],
+    "era_region": "Serbia, Macedonia, Bulgaria and the Roma diaspora, 20th century to present",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight sixteenths; the section reads the grouping, not a swing)",
+    "setup": "A Roma brass front line: trumpet, tenor horn and alto sax, straight, with the trumpet on top; the chords are shell voicings of root, third and flat seventh, short and off the beat.",
+    "skeleton": "Shell stabs on 3, 7 and 11 and a short pair on 13 and 15; the root, third and flat seventh in every chord, with the seventh resolving when the chord changes.",
+    "figure_length_bars": 1,
+    "repetition": "The same five stabs every bar, with the pair on 13 and 15 as the signature.",
+    "variation": "A stab on 1, a stab on 9, or a held chord on 13; never more than three steps.",
+    "phrase_ends": "Bar 4 ends with the pair on 13 and 15; bar 8 turns with a held chord on 13 and silence before the next bar.",
+    "sections": {
+      "intro": "The section rests while the tuba and tapan state the riff.",
+      "verse": "Offbeat stabs on 3, 7, 11 and the pair on 13 and 15.",
+      "pre_chorus": "Last 2 bars: a stab on 9 and a held 13 into the refrain.",
+      "chorus": "Fuller stabs, the pair on 13 and 15 louder, and a stab on 1.",
+      "bridge": "Out under the clarinet or trumpet solo.",
+      "breakdown": "One chord on 1 under the tapan.",
+      "solo": "The offbeat stabs only, soft.",
+      "outro": "A final chord on 1 and a held tonic over the tek-tek."
+    },
+    "dynamics": "The stab on 7 is the loudest, 1 and 9 are medium, and the pair on 13 and 15 is a light answer.",
+    "register": "MIDI 46..74",
+    "harmony": "Shell voicings of root, third and flat seventh; on a minor bar the third is minor, on a dominant bar major, and the flat seventh is the chord's own seventh in both.",
+    "interplay": "Shares the displaced dum with the tapan and tuba, answers the darbuka on 13 and 15, and leaves the offbeats to the accordion or guitar.",
+    "fake_signs": [
+      "Block triads on every beat",
+      "A major seventh on a dominant chord",
+      "No pair on 13 and 15",
+      "Trumpet doubling the clarinet in unison",
+      "A distortion or growl on every note"
+    ],
+    "references": [
+      {
+        "artist": "Kocani Orkestar",
+        "title": "Burkan Cocek (L'Orient Est Rouge, 1997)",
+        "why": "the displaced dum and the tek-tek on beat 4"
+      },
+      {
+        "artist": "Goran Bregovic",
+        "title": "Kalasnjikov (Underground, 1995)",
+        "why": "the cocek limp under a brass-band riff"
+      },
+      {
+        "artist": "Kocani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "a Roma brass cocek with tuba and tapan locked together"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "balkan",
+        "cocek",
+        "horns",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0,
+      "usul": "aksak",
+      "phase_warp_low_bpm": [
+        0.0,
+        0.222222,
+        0.444444,
+        0.666667
+      ],
+      "phase_warp_high_bpm": [
+        0.0,
+        0.2283,
+        0.4566,
+        0.6849
+      ],
+      "phase_warp_low_tempo": 70.0,
+      "phase_warp_high_tempo": 120.0
+    }
   },
-  "dynamics": "The stab on 7 is the loudest, 1 and 9 are medium, and the pair on 13 and 15 is a light answer.",
-  "register": "MIDI 46..74",
-  "harmony": "Shell voicings of root, third and flat seventh; on a minor bar the third is minor, on a dominant bar major, and the flat seventh is the chord's own seventh in both.",
-  "interplay": "Shares the displaced dum with the tapan and tuba, answers the darbuka on 13 and 15, and leaves the offbeats to the accordion or guitar.",
-  "fake_signs": [
-   "Block triads on every beat",
-   "A major seventh on a dominant chord",
-   "No pair on 13 and 15",
-   "Trumpet doubling the clarinet in unison",
-   "A distortion or growl on every note"
-  ],
-  "references": [
-   {
-    "artist": "Kocani Orkestar",
-    "title": "Burkan Cocek (L'Orient Est Rouge, 1997)",
-    "why": "the displaced dum and the tek-tek on beat 4"
-   },
-   {
-    "artist": "Goran Bregovic",
-    "title": "Kalasnjikov (Underground, 1995)",
-    "why": "the cocek limp under a brass-band riff"
-   },
-   {
-    "artist": "Kocani Orkestar",
-    "title": "L'Orient Est Rouge (1997)",
-    "why": "a Roma brass cocek with tuba and tapan locked together"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
-    "url": "",
-    "supports": "skeleton, sections, interplay"
-   },
-   {
-    "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
-    "url": "",
-    "supports": "skeleton, sections"
-   },
-   {
-    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
-    "url": "",
-    "supports": "sections, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Balkan/Horns/serbian-brass",
-  "genre": "Balkan",
-  "instrument": "Horns",
-  "style": "serbian-brass",
-  "app_id": null,
-  "also_called": [
-   "trubaci",
-   "trubacki"
-  ],
-  "era_region": "Serbia, 20th century to present",
-  "tempo_bpm": [
-   110,
-   150
-  ],
-  "meters": [
-   {
-    "meter": "2/4",
-    "grouping": "4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none (straight sixteenths; the section reads the grouping, not a swing)",
-  "setup": "The core of a trubacki band: trumpet, first tenor horn and second tenor horn, straight, with the tuba below (the tuba is the bass folder). The front line plays in thirds and sixths over the tuba's root-fifth.",
-  "skeleton": "The front line punches 1, 3, 5 and 7 in the march, with the last chord held into the next bar; the tenor horns fill the middle voice and the trumpet takes the top.",
-  "figure_length_bars": 1,
-  "repetition": "The same four punches every bar of a tune, with the held last chord as the signature.",
-  "variation": "The chord on 3 drops its third, a chord on 6, or a cut-off on 8 at the tune change.",
-  "phrase_ends": "Bar 4 answers on 5; bar 8 adds a chord on 6 and cuts the last chord with the tuba.",
-  "sections": {
-   "intro": "The front line enters after the tuba and snare's four bars.",
-   "verse": "Punches on 1, 3, 5 and 7, the last held.",
-   "pre_chorus": "Last 4 bars: a chord on 6 and a held 7 into the next tune.",
-   "chorus": "Fuller punches and the trumpet up an octave.",
-   "bridge": "Out under the trumpet solo.",
-   "breakdown": "Out; the snare solo needs no front line.",
-   "solo": "Short punches on 1 and 5 under the solo.",
-   "outro": "A final chord on 1 with the last tuba note."
+  {
+    "id": "Balkan/Horns/serbian-brass",
+    "genre": "Balkan",
+    "instrument": "Horns",
+    "style": "serbian-brass",
+    "app_id": null,
+    "also_called": [
+      "trubaci",
+      "trubacki"
+    ],
+    "era_region": "Serbia, 20th century to present",
+    "tempo_bpm": [
+      110,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight sixteenths; the section reads the grouping, not a swing)",
+    "setup": "The core of a trubacki band: trumpet, first tenor horn and second tenor horn, straight, with the tuba below (the tuba is the bass folder). The front line plays in thirds and sixths over the tuba's root-fifth.",
+    "skeleton": "The front line punches 1, 3, 5 and 7 in the march, with the last chord held into the next bar; the tenor horns fill the middle voice and the trumpet takes the top.",
+    "figure_length_bars": 1,
+    "repetition": "The same four punches every bar of a tune, with the held last chord as the signature.",
+    "variation": "The chord on 3 drops its third, a chord on 6, or a cut-off on 8 at the tune change.",
+    "phrase_ends": "Bar 4 answers on 5; bar 8 adds a chord on 6 and cuts the last chord with the tuba.",
+    "sections": {
+      "intro": "The front line enters after the tuba and snare's four bars.",
+      "verse": "Punches on 1, 3, 5 and 7, the last held.",
+      "pre_chorus": "Last 4 bars: a chord on 6 and a held 7 into the next tune.",
+      "chorus": "Fuller punches and the trumpet up an octave.",
+      "bridge": "Out under the trumpet solo.",
+      "breakdown": "Out; the snare solo needs no front line.",
+      "solo": "Short punches on 1 and 5 under the solo.",
+      "outro": "A final chord on 1 with the last tuba note."
+    },
+    "dynamics": "The punch on 1 is the loudest, 3 and 5 are medium, and 7 is held and strong; the section never accents the offbeats.",
+    "register": "MIDI 50..79",
+    "harmony": "Triads with the third, voiced in thirds and sixths; the chord on 7 is the dominant and keeps its third.",
+    "interplay": "Locks the punches with the tuba's root-fifth and the snare's tek-tek, and leaves the tune to the trumpet.",
+    "fake_signs": [
+      "A rock backbeat under the march",
+      "A tuba playing long notes instead of root-fifth",
+      "The front line playing behind the beat",
+      "A chord on every eighth",
+      "No accelerando in the final chase"
+    ],
+    "references": [
+      {
+        "artist": "Fanfare Ciocarlia and Boban Markovic Orkestar",
+        "title": "Balkan Brass Battle (2011)",
+        "why": "trumpet and tenor horn trading the tune over a march pulse"
+      },
+      {
+        "artist": "Goran Bregovic",
+        "title": "Underground (1995)",
+        "why": "the brass-band march with a tuba root-fifth"
+      },
+      {
+        "artist": "Kocani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "the snare's tek-tek and the tuba's lift on beat 2"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
+        "url": "",
+        "supports": "skeleton, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "24",
+        "balkan",
+        "horns",
+        "serbianbrass",
+        "straight",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "The punch on 1 is the loudest, 3 and 5 are medium, and 7 is held and strong; the section never accents the offbeats.",
-  "register": "MIDI 50..79",
-  "harmony": "Triads with the third, voiced in thirds and sixths; the chord on 7 is the dominant and keeps its third.",
-  "interplay": "Locks the punches with the tuba's root-fifth and the snare's tek-tek, and leaves the tune to the trumpet.",
-  "fake_signs": [
-   "A rock backbeat under the march",
-   "A tuba playing long notes instead of root-fifth",
-   "The front line playing behind the beat",
-   "A chord on every eighth",
-   "No accelerando in the final chase"
-  ],
-  "references": [
-   {
-    "artist": "Fanfare Ciocarlia and Boban Markovic Orkestar",
-    "title": "Balkan Brass Battle (2011)",
-    "why": "trumpet and tenor horn trading the tune over a march pulse"
-   },
-   {
-    "artist": "Goran Bregovic",
-    "title": "Underground (1995)",
-    "why": "the brass-band march with a tuba root-fifth"
-   },
-   {
-    "artist": "Kocani Orkestar",
-    "title": "L'Orient Est Rouge (1997)",
-    "why": "the snare's tek-tek and the tuba's lift on beat 2"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
-    "url": "",
-    "supports": "skeleton, sections, interplay"
-   },
-   {
-    "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
-    "url": "",
-    "supports": "skeleton, sections"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Balkan/Horns/romanian-hora",
-  "genre": "Balkan",
-  "instrument": "Horns",
-  "style": "romanian-hora",
-  "app_id": null,
-  "also_called": [
-   "hora",
-   "hora mare"
-  ],
-  "era_region": "Romania and Moldavia, 20th century to present",
-  "tempo_bpm": [
-   90,
-   130
-  ],
-  "meters": [
-   {
-    "meter": "3/4",
-    "grouping": "4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none (straight sixteenths; the section reads the grouping, not a swing)",
-  "setup": "A taraf or fanfare front line: trumpet, tenor horn and alto sax, straight; the pads are open fifths with the third added on the middle beat, and the last beat cuts off.",
-  "skeleton": "A pad on each beat (1, 5, 9), with the middle beat adding the third; the first and last beats are open fifths and the last pad cuts off after two steps.",
-  "figure_length_bars": 1,
-  "repetition": "The three pads repeat for the strain; the middle pad's third is the only change.",
-  "variation": "The middle pad drops its third, the last pad holds, or the first pad adds the third; never more than three steps.",
-  "phrase_ends": "Bar 4 answers on 10 and 12; bar 8 cuts the last pad after two steps.",
-  "sections": {
-   "intro": "The section enters on 1 after the violin or clarinet's four bars.",
-   "verse": "Pads on 1, 5 and 9, the middle one with the third.",
-   "pre_chorus": "Last 2 bars: a pad on 9 and a held 11 into the B strain.",
-   "chorus": "Fuller pads and a longer ring on the last beat.",
-   "bridge": "Out under the cimbalom or clarinet.",
-   "breakdown": "One pad on 1, ringing.",
-   "solo": "Pads on 1 and 5 only.",
-   "outro": "A final pad on 1 held until the next sirba or the slow ending."
+  {
+    "id": "Balkan/Horns/romanian-hora",
+    "genre": "Balkan",
+    "instrument": "Horns",
+    "style": "romanian-hora",
+    "app_id": null,
+    "also_called": [
+      "hora",
+      "hora mare"
+    ],
+    "era_region": "Romania and Moldavia, 20th century to present",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight sixteenths; the section reads the grouping, not a swing)",
+    "setup": "A taraf or fanfare front line: trumpet, tenor horn and alto sax, straight; the pads are open fifths with the third added on the middle beat, and the last beat cuts off.",
+    "skeleton": "A pad on each beat (1, 5, 9), with the middle beat adding the third; the first and last beats are open fifths and the last pad cuts off after two steps.",
+    "figure_length_bars": 1,
+    "repetition": "The three pads repeat for the strain; the middle pad's third is the only change.",
+    "variation": "The middle pad drops its third, the last pad holds, or the first pad adds the third; never more than three steps.",
+    "phrase_ends": "Bar 4 answers on 10 and 12; bar 8 cuts the last pad after two steps.",
+    "sections": {
+      "intro": "The section enters on 1 after the violin or clarinet's four bars.",
+      "verse": "Pads on 1, 5 and 9, the middle one with the third.",
+      "pre_chorus": "Last 2 bars: a pad on 9 and a held 11 into the B strain.",
+      "chorus": "Fuller pads and a longer ring on the last beat.",
+      "bridge": "Out under the cimbalom or clarinet.",
+      "breakdown": "One pad on 1, ringing.",
+      "solo": "Pads on 1 and 5 only.",
+      "outro": "A final pad on 1 held until the next sirba or the slow ending."
+    },
+    "dynamics": "The pad on 1 is the heaviest, 5 is lighter, and 9 is a soft lift; the last beat cuts off.",
+    "register": "MIDI 45..72",
+    "harmony": "Open fifths on 1 and 9, a triad with the third on 5; the third is added only where the chord quality is clear.",
+    "interplay": "Locks the pads with the bass root on 1 and fifth on 2 and 3, answers the cimbalom, and leaves the last eighth to the violin.",
+    "fake_signs": [
+      "A waltz oom-pah with a heavy 2 and 3",
+      "A chord on every eighth",
+      "A pad on beat 1 only",
+      "A major seventh on a dominant chord",
+      "A drum fill at every 4-bar line"
+    ],
+    "references": [
+      {
+        "artist": "Fanfare Ciocarlia",
+        "title": "Hora din Petrosnitza (Iag Bari, 2001)",
+        "why": "a slow circle dance in three with a heavy first beat"
+      },
+      {
+        "artist": "Taraf de Haidouks",
+        "title": "Hora din Caval (1994)",
+        "why": "violin and cimbalom trading the hora line"
+      },
+      {
+        "artist": "Fanfare Ciocarlia",
+        "title": "Iag Bari (2001)",
+        "why": "the hora's lift on the last eighth"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Bela Bartok, Rumanian Folk Music, 1967",
+        "url": "",
+        "supports": "skeleton, sections, harmony"
+      },
+      {
+        "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
+        "url": "",
+        "supports": "skeleton, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "34",
+        "balkan",
+        "horns",
+        "midtempo",
+        "romanianhora",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "The pad on 1 is the heaviest, 5 is lighter, and 9 is a soft lift; the last beat cuts off.",
-  "register": "MIDI 45..72",
-  "harmony": "Open fifths on 1 and 9, a triad with the third on 5; the third is added only where the chord quality is clear.",
-  "interplay": "Locks the pads with the bass root on 1 and fifth on 2 and 3, answers the cimbalom, and leaves the last eighth to the violin.",
-  "fake_signs": [
-   "A waltz oom-pah with a heavy 2 and 3",
-   "A chord on every eighth",
-   "A pad on beat 1 only",
-   "A major seventh on a dominant chord",
-   "A drum fill at every 4-bar line"
-  ],
-  "references": [
-   {
-    "artist": "Fanfare Ciocarlia",
-    "title": "Hora din Petrosnitza (Iag Bari, 2001)",
-    "why": "a slow circle dance in three with a heavy first beat"
-   },
-   {
-    "artist": "Taraf de Haidouks",
-    "title": "Hora din Caval (1994)",
-    "why": "violin and cimbalom trading the hora line"
-   },
-   {
-    "artist": "Fanfare Ciocarlia",
-    "title": "Iag Bari (2001)",
-    "why": "the hora's lift on the last eighth"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Bela Bartok, Rumanian Folk Music, 1967",
-    "url": "",
-    "supports": "skeleton, sections, harmony"
-   },
-   {
-    "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
-    "url": "",
-    "supports": "skeleton, sections, interplay"
-   },
-   {
-    "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
-    "url": "",
-    "supports": "skeleton, sections"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Balkan/Horns/sirba",
-  "genre": "Balkan",
-  "instrument": "Horns",
-  "style": "sirba",
-  "app_id": null,
-  "also_called": [
-   "sarba",
-   "sirba"
-  ],
-  "era_region": "Romania and Moldavia, 20th century to present",
-  "tempo_bpm": [
-   130,
-   180
-  ],
-  "meters": [
-   {
-    "meter": "2/4",
-    "grouping": "4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none (straight sixteenths; the section reads the grouping, not a swing)",
-  "setup": "A fast taraf or fanfare front line: trumpet, tenor horn and alto sax, straight; the stabs are one eighth long and the last one is held only at the section end.",
-  "skeleton": "Short stabs on 1, 3, 5 and 7, one per eighth, with the last stab short so the dance stays fast; the section breathes on every second eighth.",
-  "figure_length_bars": 1,
-  "repetition": "The four stabs repeat for the strain; the last stab is the flexible one.",
-  "variation": "A stab on 8, a chord on 6, or a held 7 at the section end.",
-  "phrase_ends": "Bar 4 answers on 6 and 8; bar 8 holds the last stab and lands on 1.",
-  "sections": {
-   "intro": "The section enters on 1 after the tapan and bass's four bars.",
-   "verse": "Stabs on 1, 3, 5 and 7.",
-   "pre_chorus": "Last 2 bars: a stab on 6 and a held 7 into the B strain.",
-   "chorus": "Fuller stabs and an answer on 8.",
-   "bridge": "Out under the violin or clarinet solo.",
-   "breakdown": "One chord on 1, ringing.",
-   "solo": "Stabs on 1 and 5 only.",
-   "outro": "A final chord on 1 and a cut-off on 8."
+  {
+    "id": "Balkan/Horns/sirba",
+    "genre": "Balkan",
+    "instrument": "Horns",
+    "style": "sirba",
+    "app_id": null,
+    "also_called": [
+      "sarba",
+      "sirba"
+    ],
+    "era_region": "Romania and Moldavia, 20th century to present",
+    "tempo_bpm": [
+      130,
+      180
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight sixteenths; the section reads the grouping, not a swing)",
+    "setup": "A fast taraf or fanfare front line: trumpet, tenor horn and alto sax, straight; the stabs are one eighth long and the last one is held only at the section end.",
+    "skeleton": "Short stabs on 1, 3, 5 and 7, one per eighth, with the last stab short so the dance stays fast; the section breathes on every second eighth.",
+    "figure_length_bars": 1,
+    "repetition": "The four stabs repeat for the strain; the last stab is the flexible one.",
+    "variation": "A stab on 8, a chord on 6, or a held 7 at the section end.",
+    "phrase_ends": "Bar 4 answers on 6 and 8; bar 8 holds the last stab and lands on 1.",
+    "sections": {
+      "intro": "The section enters on 1 after the tapan and bass's four bars.",
+      "verse": "Stabs on 1, 3, 5 and 7.",
+      "pre_chorus": "Last 2 bars: a stab on 6 and a held 7 into the B strain.",
+      "chorus": "Fuller stabs and an answer on 8.",
+      "bridge": "Out under the violin or clarinet solo.",
+      "breakdown": "One chord on 1, ringing.",
+      "solo": "Stabs on 1 and 5 only.",
+      "outro": "A final chord on 1 and a cut-off on 8."
+    },
+    "dynamics": "The stabs are even, with a slight accent on 1 and 7; the section never plays a long note inside the dance.",
+    "register": "MIDI 50..77",
+    "harmony": "Triads with the third, no sevenths; the fast changes keep the chord root position.",
+    "interplay": "Locks the stabs with the cimbalom and accordion offbeats, leaves the running line to the bass and violin, and stays under the clarinet.",
+    "fake_signs": [
+      "A chord on every beat",
+      "Long ringing chords through the fast changes",
+      "A rock backbeat",
+      "No stab on 7, losing the push",
+      "A fill at every 4-bar line"
+    ],
+    "references": [
+      {
+        "artist": "Taraf de Haidouks",
+        "title": "Sirba (Honourable Brigands, Magic Horses and Evil Eye, 1994)",
+        "why": "the fast running root-fifth and the tek-tek on beat 2"
+      },
+      {
+        "artist": "Fanfare Ciocarlia",
+        "title": "Iag Bari (2001)",
+        "why": "a sirba at chase tempo with the lead on top"
+      },
+      {
+        "artist": "Taraf de Haidouks",
+        "title": "Honourable Brigands, Magic Horses and Evil Eye (1994)",
+        "why": "violin ornaments over a fast 2/4"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Bela Bartok, Rumanian Folk Music, 1967",
+        "url": "",
+        "supports": "skeleton, sections, harmony"
+      },
+      {
+        "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "24",
+        "balkan",
+        "horns",
+        "sirba",
+        "straight",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "The stabs are even, with a slight accent on 1 and 7; the section never plays a long note inside the dance.",
-  "register": "MIDI 50..77",
-  "harmony": "Triads with the third, no sevenths; the fast changes keep the chord root position.",
-  "interplay": "Locks the stabs with the cimbalom and accordion offbeats, leaves the running line to the bass and violin, and stays under the clarinet.",
-  "fake_signs": [
-   "A chord on every beat",
-   "Long ringing chords through the fast changes",
-   "A rock backbeat",
-   "No stab on 7, losing the push",
-   "A fill at every 4-bar line"
-  ],
-  "references": [
-   {
-    "artist": "Taraf de Haidouks",
-    "title": "Sirba (Honourable Brigands, Magic Horses and Evil Eye, 1994)",
-    "why": "the fast running root-fifth and the tek-tek on beat 2"
-   },
-   {
-    "artist": "Fanfare Ciocarlia",
-    "title": "Iag Bari (2001)",
-    "why": "a sirba at chase tempo with the lead on top"
-   },
-   {
-    "artist": "Taraf de Haidouks",
-    "title": "Honourable Brigands, Magic Horses and Evil Eye (1994)",
-    "why": "violin ornaments over a fast 2/4"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Bela Bartok, Rumanian Folk Music, 1967",
-    "url": "",
-    "supports": "skeleton, sections, harmony"
-   },
-   {
-    "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
-    "url": "",
-    "supports": "skeleton, sections, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
+  {
+    "id": "Balkan/Horns/kalamatianos",
+    "genre": "Balkan",
+    "instrument": "Horns",
+    "style": "kalamatianos",
+    "app_id": null,
+    "also_called": [
+      "kalamatiano",
+      "syrtos kalamatianos"
+    ],
+    "era_region": "Greece and the Greek diaspora, 20th century to present",
+    "tempo_bpm": [
+      100,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "7/8",
+        "grouping": "6+4+4"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight sixteenths; the section reads the grouping, not a swing)",
+    "setup": "An optional brass layer in a large folk orchestra: trumpet, tenor horn and trombone, straight and soft; a small kalamatianos group uses clarinet, violin, laouto and daouli instead, and the card describes the arrangement layer.",
+    "skeleton": "A chord on each group head (1, 7, 11), held two steps, with the long first group otherwise left to the clarinet; the section answers on 3 and 13 only at the refrain.",
+    "figure_length_bars": 1,
+    "repetition": "The three chords repeat for the strain; the long first group is always the heaviest.",
+    "variation": "A short chord on 3, a chord on 9, or a held last chord.",
+    "phrase_ends": "Bar 4 answers on 12; bar 8 holds the last chord through the bar line.",
+    "sections": {
+      "intro": "The section rests while the clarinet or violin states the head.",
+      "verse": "Chords on 1, 7 and 11.",
+      "pre_chorus": "Last bar: a chord on 9 and a held 11 into the refrain.",
+      "chorus": "Fuller chords on the three heads and an answer on 9.",
+      "bridge": "Out under the clarinet solo.",
+      "breakdown": "One chord on 1 under the daouli.",
+      "solo": "Chords on the heads only.",
+      "outro": "A final chord on 1 held through the slow ending."
+    },
+    "dynamics": "The chord on 1 is heaviest, 7 and 11 are medium, and the answers on 3 and 13 are light.",
+    "register": "MIDI 46..74",
+    "harmony": "Triads with the third; the chord on 9 is the dominant and keeps its third, and the last chord can drop to an open fifth.",
+    "interplay": "Locks the heads with the daouli dum and the bass, answers the clarinet between the groups, and stays below the violin.",
+    "fake_signs": [
+      "A 4/4 backbeat under the 3+2+2",
+      "A chord on every eighth",
+      "A bright trumpet lead over a line dance",
+      "The same 7/8 shape as ruchenitsa",
+      "A fill at every 4-bar line"
+    ],
+    "references": [
+      {
+        "artist": "Lela Oikonomidou with Folk Orchestra cond. Spyros Peristeris",
+        "title": "Kalamatianos (1957)",
+        "why": "the long first group and the two short answers"
+      },
+      {
+        "artist": "Tassos Chalkias",
+        "title": "Two Kalamatianos Dances of Epirus (1960s)",
+        "why": "clarinet ornaments between the group heads"
+      },
+      {
+        "artist": "Various artists",
+        "title": "Dances of the World's Peoples, Vol. 1 (1957)",
+        "why": "the line dance and its step accents on 1, 7 and 11"
+      }
+    ],
+    "sources": [
+      {
+        "source": "National Inventory of Intangible Cultural Heritage of Greece, Kalamatianos Dance, 2025",
+        "url": "",
+        "supports": "meters"
+      },
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated Balkan horn-section method found; the section roles follow the ensemble descriptions, not a horn method",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "78",
+        "aksak",
+        "balkan",
+        "horns",
+        "kalamatianos",
+        "midtempo"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0,
+      "usul": "ruchenitsa"
+    }
   }
- },
- {
-  "id": "Balkan/Horns/kalamatianos",
-  "genre": "Balkan",
-  "instrument": "Horns",
-  "style": "kalamatianos",
-  "app_id": null,
-  "also_called": [
-   "kalamatiano",
-   "syrtos kalamatianos"
-  ],
-  "era_region": "Greece and the Greek diaspora, 20th century to present",
-  "tempo_bpm": [
-   100,
-   140
-  ],
-  "meters": [
-   {
-    "meter": "7/8",
-    "grouping": "6+4+4"
-   }
-  ],
-  "feel": "aksak",
-  "swing": "none (straight sixteenths; the section reads the grouping, not a swing)",
-  "setup": "An optional brass layer in a large folk orchestra: trumpet, tenor horn and trombone, straight and soft; a small kalamatianos group uses clarinet, violin, laouto and daouli instead, and the card describes the arrangement layer.",
-  "skeleton": "A chord on each group head (1, 7, 11), held two steps, with the long first group otherwise left to the clarinet; the section answers on 3 and 13 only at the refrain.",
-  "figure_length_bars": 1,
-  "repetition": "The three chords repeat for the strain; the long first group is always the heaviest.",
-  "variation": "A short chord on 3, a chord on 9, or a held last chord.",
-  "phrase_ends": "Bar 4 answers on 12; bar 8 holds the last chord through the bar line.",
-  "sections": {
-   "intro": "The section rests while the clarinet or violin states the head.",
-   "verse": "Chords on 1, 7 and 11.",
-   "pre_chorus": "Last bar: a chord on 9 and a held 11 into the refrain.",
-   "chorus": "Fuller chords on the three heads and an answer on 9.",
-   "bridge": "Out under the clarinet solo.",
-   "breakdown": "One chord on 1 under the daouli.",
-   "solo": "Chords on the heads only.",
-   "outro": "A final chord on 1 held through the slow ending."
-  },
-  "dynamics": "The chord on 1 is heaviest, 7 and 11 are medium, and the answers on 3 and 13 are light.",
-  "register": "MIDI 46..74",
-  "harmony": "Triads with the third; the chord on 9 is the dominant and keeps its third, and the last chord can drop to an open fifth.",
-  "interplay": "Locks the heads with the daouli dum and the bass, answers the clarinet between the groups, and stays below the violin.",
-  "fake_signs": [
-   "A 4/4 backbeat under the 3+2+2",
-   "A chord on every eighth",
-   "A bright trumpet lead over a line dance",
-   "The same 7/8 shape as ruchenitsa",
-   "A fill at every 4-bar line"
-  ],
-  "references": [
-   {
-    "artist": "Lela Oikonomidou with Folk Orchestra cond. Spyros Peristeris",
-    "title": "Kalamatianos (1957)",
-    "why": "the long first group and the two short answers"
-   },
-   {
-    "artist": "Tassos Chalkias",
-    "title": "Two Kalamatianos Dances of Epirus (1960s)",
-    "why": "clarinet ornaments between the group heads"
-   },
-   {
-    "artist": "Various artists",
-    "title": "Dances of the World's Peoples, Vol. 1 (1957)",
-    "why": "the line dance and its step accents on 1, 7 and 11"
-   }
-  ],
-  "sources": [
-   {
-    "source": "National Inventory of Intangible Cultural Heritage of Greece, Kalamatianos Dance, 2025",
-    "url": "",
-    "supports": "meters"
-   },
-   {
-    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
-    "url": "",
-    "supports": "sections, interplay"
-   },
-   {
-    "source": "No dedicated Balkan horn-section method found; the section roles follow the ensemble descriptions, not a horn method",
-    "url": "",
-    "supports": "skeleton, sections, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "low",
-   "sections": "low",
-   "harmony": "medium",
-   "interplay": "low"
-  }
- }
 ]

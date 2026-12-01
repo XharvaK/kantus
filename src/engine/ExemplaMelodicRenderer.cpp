@@ -1,4 +1,5 @@
 #include "engine/ExemplaMelodicRenderer.h"
+#include "engine/PhaseWarp.h"
 
 #include <algorithm>
 #include <cmath>
@@ -639,6 +640,7 @@ struct LaneRenderSpec
     const ExemplaPatternTrack* velTrack = nullptr;
     const std::vector<PhraseSolvedChord>* phraseVoicings = nullptr;
     const std::vector<double>* barKicks = nullptr;
+    const PhaseWarpProfile* phaseWarp = nullptr;
     int bar = 0;
     int absBar = 0;
     double barStart = 0.0;
@@ -800,10 +802,15 @@ void renderLaneBar(std::vector<PlayerEvent>& outEvents,
         else
             vel = juce::jlimit(24, 122, vel);
 
+        double warpedBeat = straightBeat;
+        if (spec.phaseWarp != nullptr && ! spec.phaseWarp->lowBpmAnchors.empty())
+            warpedBeat = PhaseWarp::warpBeat(straightBeat, spec.barLength, bpm, *spec.phaseWarp);
+
         const double extraMs = context.residualMs(spec.residualPiece,
                                                   static_cast<std::int64_t>(spec.absBar) * 32 + s)
                                * spec.humanize;
-        const double playedBeat = juce::jmax(0.0, context.performedBeat(straightBeat, extraMs, true));
+        const bool usePocket = spec.humanize > 1.0e-9;
+        const double playedBeat = juce::jmax(0.0, context.performedBeat(warpedBeat, extraMs, usePocket));
         if (playedBeat >= context.regionLengthBeats - 0.01)
             continue;
 
@@ -887,6 +894,7 @@ std::vector<PlayerEvent> renderExemplaBass(const ExemplaCard& card,
                                       ? 0.0
                                       : juce::jlimit(0.0, 1.0, card.v2.kickLockWeight * request.followStrength);
     const std::uint32_t streamSeed = players::stream(request.seed, players::tag("exempla.bass"));
+    const auto phaseWarp = PhaseWarp::fromExemplaV2(card.v2);
 
     std::vector<PlayerEvent> events;
     events.reserve(static_cast<std::size_t>(numBars) * 16);
@@ -931,6 +939,7 @@ std::vector<PlayerEvent> renderExemplaBass(const ExemplaCard& card,
         spec.track = bassTrack;
         spec.velTrack = findVelTrackFor(*pat, bassTrack->piece);
         spec.barKicks = &barKicks;
+        spec.phaseWarp = &phaseWarp;
         spec.bar = bar;
         spec.absBar = absBar;
         spec.barStart = barStart;
@@ -1005,6 +1014,7 @@ std::vector<PlayerEvent> renderExemplaKeys(const ExemplaCard& card,
     const double chordRollMs = (request.strum != 0.0)
                                    ? std::abs(request.strum) * 14.0
                                    : (4.0 + 6.0 * request.humanize);
+    const auto phaseWarp = PhaseWarp::fromExemplaV2(card.v2);
 
     std::vector<PlayerEvent> events;
     events.reserve(static_cast<std::size_t>(numBars) * 28);
@@ -1052,6 +1062,7 @@ std::vector<PlayerEvent> renderExemplaKeys(const ExemplaCard& card,
             spec.track = &track;
             spec.velTrack = findVelTrackFor(*pat, track.piece);
             spec.phraseVoicings = isRH ? &phraseVoicings : nullptr;
+            spec.phaseWarp = &phaseWarp;
             spec.bar = bar;
             spec.absBar = absBar;
             spec.barStart = barStart;
@@ -1104,6 +1115,7 @@ std::vector<PlayerEvent> renderExemplaSynth(const ExemplaCard& card,
     const int centrePitch = (lowNote + highNote) / 2;
     const double sustainScale = request.legato ? 0.98 : juce::jlimit(0.35, 0.96, request.gate * 1.15);
     const std::uint32_t streamSeed = players::stream(request.seed, players::tag("exempla.synth"));
+    const auto phaseWarp = PhaseWarp::fromExemplaV2(card.v2);
 
     std::vector<PlayerEvent> events;
     events.reserve(static_cast<std::size_t>(numBars) * 24);
@@ -1154,6 +1166,7 @@ std::vector<PlayerEvent> renderExemplaSynth(const ExemplaCard& card,
         spec.track = synthTrack;
         spec.velTrack = findVelTrackFor(*pat, synthTrack->piece);
         spec.phraseVoicings = &phraseVoicings;
+        spec.phaseWarp = &phaseWarp;
         spec.bar = bar;
         spec.absBar = absBar;
         spec.barStart = barStart;

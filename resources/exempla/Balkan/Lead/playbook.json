@@ -1,1091 +1,1485 @@
 [
- {
-  "id": "Balkan/Lead/kopanitsa",
-  "genre": "Balkan",
-  "instrument": "Lead",
-  "style": "kopanitsa",
-  "app_id": null,
-  "also_called": [
-   "kopanica",
-   "kopanitza",
-   "gankino horo"
-  ],
-  "era_region": "Bulgaria and the Bulgarian diaspora, 20th century to present",
-  "tempo_bpm": [
-   120,
-   160
-  ],
-  "meters": [
-   {
-    "meter": "11/8",
-    "grouping": "4+4+6+4+4"
-   }
-  ],
-  "feel": "aksak",
-  "swing": "none (straight sixteenths; the line ornaments the grouping, not a swing)",
-  "setup": "Clarinet in B flat, thin reed, a bright focused sound with a fast narrow vibrato; the player ornaments with the fingers and leaves the group heads to the tapan.",
-  "skeleton": "The line starts on 5, ornaments 6 and b7 over the first two groups, lands on the tonic at 9, falls through b3 and 4 to 2, answers on 5 at 19, and pickups on b7 at 21.",
-  "figure_length_bars": 1,
-  "repetition": "The same one-bar phrase for the strain, with the tonic landing at 9 fixed.",
-  "variation": "The pickup at 21 drops to 5, 4 lifts to 5, or 2 rises to 3; never more than three steps.",
-  "phrase_ends": "Bar 4 answers on 2 at 22; bar 8 climbs through the last two groups and lands on the next downbeat.",
-  "sections": {
-   "intro": "A free clarinet phrase over a single dum, no fixed tempo until the last bar.",
-   "verse": "The anchor line, soft, with the ornaments narrow.",
-   "pre_chorus": "Last 2 bars: the line climbs to 5 at 13 and holds the dominant.",
-   "chorus": "The line moves up an octave, denser ornaments, the flat seventh as colour.",
-   "bridge": "A solo over the A strain, the accordion out.",
-   "breakdown": "One long tonic, then silence while the tapan plays.",
-   "solo": "Free variations on the anchor, with wider leaps and faster ornaments.",
-   "outro": "The last A strain accelerates; the clarinet holds the tonic over the final dum."
+  {
+    "id": "Balkan/Lead/kopanitsa",
+    "genre": "Balkan",
+    "instrument": "Lead",
+    "style": "kopanitsa",
+    "app_id": null,
+    "also_called": [
+      "kopanica",
+      "kopanitza",
+      "gankino horo"
+    ],
+    "era_region": "Bulgaria and the Bulgarian diaspora, 20th century to present",
+    "tempo_bpm": [
+      120,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "11/8",
+        "grouping": "4+4+6+4+4"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight sixteenths; the line ornaments the grouping, not a swing)",
+    "setup": "Clarinet in B flat, thin reed, a bright focused sound with a fast narrow vibrato; the player ornaments with the fingers and leaves the group heads to the tapan.",
+    "skeleton": "The line starts on 5, ornaments 6 and b7 over the first two groups, lands on the tonic at 9, falls through b3 and 4 to 2, answers on 5 at 19, and pickups on b7 at 21.",
+    "figure_length_bars": 1,
+    "repetition": "The same one-bar phrase for the strain, with the tonic landing at 9 fixed.",
+    "variation": "The pickup at 21 drops to 5, 4 lifts to 5, or 2 rises to 3; never more than three steps.",
+    "phrase_ends": "Bar 4 answers on 2 at 22; bar 8 climbs through the last two groups and lands on the next downbeat.",
+    "sections": {
+      "intro": "A free clarinet phrase over a single dum, no fixed tempo until the last bar.",
+      "verse": "The anchor line, soft, with the ornaments narrow.",
+      "pre_chorus": "Last 2 bars: the line climbs to 5 at 13 and holds the dominant.",
+      "chorus": "The line moves up an octave, denser ornaments, the flat seventh as colour.",
+      "bridge": "A solo over the A strain, the accordion out.",
+      "breakdown": "One long tonic, then silence while the tapan plays.",
+      "solo": "Free variations on the anchor, with wider leaps and faster ornaments.",
+      "outro": "The last A strain accelerates; the clarinet holds the tonic over the final dum."
+    },
+    "dynamics": "The tonic landing at 9 is the loudest, the ornaments are 4-5, and the pickup at 21 is a soft lift; the long group is shaped as a small crescendo.",
+    "register": "MIDI 55..84",
+    "harmony": "D minor with a raised seventh as a leading tone in cadences and a flat second as colour; the line follows the chord roots at 9 and 19 but ornaments the space between.",
+    "interplay": "Leaves the group heads 1, 5, 15 to the tapan and bass, locks the tonic at 9 with the accordion, and answers the tapan's ghost tek at 13.",
+    "fake_signs": [
+      "A line on every sixteenth with no rests",
+      "A straight major scale with no b3 or b7",
+      "The same phrase in every bar with no ornament",
+      "A wide vibrato that blurs the group heads",
+      "A rock backbeat under the 11/8"
+    ],
+    "references": [
+      {
+        "artist": "Ivo Papasov",
+        "title": "Kopanitsa (Orpheus Ascending, 1989)",
+        "why": "the five group heads and the clarinet phrasing over the 11/8"
+      },
+      {
+        "artist": "Ivo Papasov",
+        "title": "Balkanology (1991)",
+        "why": "wedding-band drive with bass and accordion locked to the tapan"
+      },
+      {
+        "artist": "Kocani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "a heavy low end and a busy tapan under the brass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "118",
+        "aksak",
+        "balkan",
+        "kopanitsa",
+        "lead",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0,
+      "usul": "kopanitsa"
+    }
   },
-  "dynamics": "The tonic landing at 9 is the loudest, the ornaments are 4-5, and the pickup at 21 is a soft lift; the long group is shaped as a small crescendo.",
-  "register": "MIDI 55..84",
-  "harmony": "D minor with a raised seventh as a leading tone in cadences and a flat second as colour; the line follows the chord roots at 9 and 19 but ornaments the space between.",
-  "interplay": "Leaves the group heads 1, 5, 15 to the tapan and bass, locks the tonic at 9 with the accordion, and answers the tapan's ghost tek at 13.",
-  "fake_signs": [
-   "A line on every sixteenth with no rests",
-   "A straight major scale with no b3 or b7",
-   "The same phrase in every bar with no ornament",
-   "A wide vibrato that blurs the group heads",
-   "A rock backbeat under the 11/8"
-  ],
-  "references": [
-   {
-    "artist": "Ivo Papasov",
-    "title": "Kopanitsa (Orpheus Ascending, 1989)",
-    "why": "the five group heads and the clarinet phrasing over the 11/8"
-   },
-   {
-    "artist": "Ivo Papasov",
-    "title": "Balkanology (1991)",
-    "why": "wedding-band drive with bass and accordion locked to the tapan"
-   },
-   {
-    "artist": "Kocani Orkestar",
-    "title": "L'Orient Est Rouge (1997)",
-    "why": "a heavy low end and a busy tapan under the brass"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
-    "url": "",
-    "supports": "skeleton, sections, interplay"
-   },
-   {
-    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
-    "url": "",
-    "supports": "harmony"
-   },
-   {
-    "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
-    "url": "",
-    "supports": "skeleton, sections, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Balkan/Lead/ruchenitsa",
-  "genre": "Balkan",
-  "instrument": "Lead",
-  "style": "ruchenitsa",
-  "app_id": null,
-  "also_called": [
-   "ruchenica",
-   "rachenitsa",
-   "rucenica"
-  ],
-  "era_region": "Bulgaria, 20th century to present",
-  "tempo_bpm": [
-   140,
-   180
-  ],
-  "meters": [
-   {
-    "meter": "7/8",
-    "grouping": "4+4+6"
-   }
-  ],
-  "feel": "aksak",
-  "swing": "none (straight sixteenths; the line ornaments the grouping, not a swing)",
-  "setup": "Clarinet in B flat, bright and short; the player tongues the 3-group and ornaments with the side keys, leaving 7 and 9 open.",
-  "skeleton": "5 with a 6 grace, b7 with a 6 answer, then a tonic-to-b3 descent that ends on 4 and 3 in the 3-group.",
-  "figure_length_bars": 1,
-  "repetition": "The same one-bar line for the strain, with the 3-group descent fixed.",
-  "variation": "The last note falls to 2, the grace moves, or the 3-group adds a turn; never more than three steps.",
-  "phrase_ends": "Bar 4 ends on 2 at 14; bar 8 fills the 3-group and lands on 1.",
-  "sections": {
-   "intro": "A free phrase, then the line locks to the tapan's second bar.",
-   "verse": "The anchor line, soft, with the 3-group short.",
-   "pre_chorus": "Last 2 bars: the line holds the dominant at 11.",
-   "chorus": "The line moves up a third, the 3-group denser.",
-   "bridge": "A solo over A, bass pedal.",
-   "breakdown": "One long b7, then silence.",
-   "solo": "Free variations with faster turns.",
-   "outro": "The last A strain accelerates; the line ends on the tonic over the final dum."
+  {
+    "id": "Balkan/Lead/ruchenitsa",
+    "genre": "Balkan",
+    "instrument": "Lead",
+    "style": "ruchenitsa",
+    "app_id": null,
+    "also_called": [
+      "ruchenica",
+      "rachenitsa",
+      "rucenica"
+    ],
+    "era_region": "Bulgaria, 20th century to present",
+    "tempo_bpm": [
+      140,
+      180
+    ],
+    "meters": [
+      {
+        "meter": "7/8",
+        "grouping": "4+4+6"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight sixteenths; the line ornaments the grouping, not a swing)",
+    "setup": "Clarinet in B flat, bright and short; the player tongues the 3-group and ornaments with the side keys, leaving 7 and 9 open.",
+    "skeleton": "5 with a 6 grace, b7 with a 6 answer, then a tonic-to-b3 descent that ends on 4 and 3 in the 3-group.",
+    "figure_length_bars": 1,
+    "repetition": "The same one-bar line for the strain, with the 3-group descent fixed.",
+    "variation": "The last note falls to 2, the grace moves, or the 3-group adds a turn; never more than three steps.",
+    "phrase_ends": "Bar 4 ends on 2 at 14; bar 8 fills the 3-group and lands on 1.",
+    "sections": {
+      "intro": "A free phrase, then the line locks to the tapan's second bar.",
+      "verse": "The anchor line, soft, with the 3-group short.",
+      "pre_chorus": "Last 2 bars: the line holds the dominant at 11.",
+      "chorus": "The line moves up a third, the 3-group denser.",
+      "bridge": "A solo over A, bass pedal.",
+      "breakdown": "One long b7, then silence.",
+      "solo": "Free variations with faster turns.",
+      "outro": "The last A strain accelerates; the line ends on the tonic over the final dum."
+    },
+    "dynamics": "The tonic at 9 is the loudest, the 3-group is a small crescendo, and the grace notes are light.",
+    "register": "MIDI 57..86",
+    "harmony": "D minor with b3 and b7; the leading tone 7 appears only at cadences, and b2 is used as a passing colour.",
+    "interplay": "Leaves 1, 5 and 9 to the tapan and bass, answers the accordion on 11, and fills the 3-group after the drum's tek.",
+    "fake_signs": [
+      "A line on every sixteenth",
+      "A 4/4 phrase over the 2+2+3",
+      "The same ornament in every bar",
+      "A classical trill on every long note",
+      "A wide vibrato that blurs the 3-group"
+    ],
+    "references": [
+      {
+        "artist": "Ivo Papasov",
+        "title": "Bulchenska Ratchenitsa (Orpheus Ascending, 1989)",
+        "why": "the 2+2+3 lilt and the clarinet answering the 3-group"
+      },
+      {
+        "artist": "Ivo Papasov",
+        "title": "Balkanology (1991)",
+        "why": "the dance at full band tempo with the bass on the heads"
+      },
+      {
+        "artist": "Kocani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "the long 3-group as the loudest part of the bar"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "78",
+        "aksak",
+        "balkan",
+        "lead",
+        "ruchenitsa",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0,
+      "usul": "ruchenitsa"
+    }
   },
-  "dynamics": "The tonic at 9 is the loudest, the 3-group is a small crescendo, and the grace notes are light.",
-  "register": "MIDI 57..86",
-  "harmony": "D minor with b3 and b7; the leading tone 7 appears only at cadences, and b2 is used as a passing colour.",
-  "interplay": "Leaves 1, 5 and 9 to the tapan and bass, answers the accordion on 11, and fills the 3-group after the drum's tek.",
-  "fake_signs": [
-   "A line on every sixteenth",
-   "A 4/4 phrase over the 2+2+3",
-   "The same ornament in every bar",
-   "A classical trill on every long note",
-   "A wide vibrato that blurs the 3-group"
-  ],
-  "references": [
-   {
-    "artist": "Ivo Papasov",
-    "title": "Bulchenska Ratchenitsa (Orpheus Ascending, 1989)",
-    "why": "the 2+2+3 lilt and the clarinet answering the 3-group"
-   },
-   {
-    "artist": "Ivo Papasov",
-    "title": "Balkanology (1991)",
-    "why": "the dance at full band tempo with the bass on the heads"
-   },
-   {
-    "artist": "Kocani Orkestar",
-    "title": "L'Orient Est Rouge (1997)",
-    "why": "the long 3-group as the loudest part of the bar"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
-    "url": "",
-    "supports": "skeleton, sections, interplay"
-   },
-   {
-    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
-    "url": "",
-    "supports": "harmony"
-   },
-   {
-    "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
-    "url": "",
-    "supports": "skeleton, sections, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Balkan/Lead/lesnoto",
-  "genre": "Balkan",
-  "instrument": "Lead",
-  "style": "lesnoto",
-  "app_id": null,
-  "also_called": [
-   "lesnoto oro",
-   "leshnoto"
-  ],
-  "era_region": "Macedonia and the wider Balkan region, 20th century to present",
-  "tempo_bpm": [
-   90,
-   130
-  ],
-  "meters": [
-   {
-    "meter": "7/8",
-    "grouping": "6+4+4"
-   }
-  ],
-  "feel": "aksak",
-  "swing": "none (straight sixteenths; the line ornaments the grouping, not a swing)",
-  "setup": "Clarinet in B flat, dark and broad, with a slow vibrato and long phrases; the player floats across the bar line and never ornaments inside the long first group.",
-  "skeleton": "Long notes on 5, b7, the tonic, b3 and 4, one per group, with the phrase crossing the bar line and the long first group left plain.",
-  "figure_length_bars": 1,
-  "repetition": "The same long notes for the strain, with the tonic at 9 fixed and the last note flexible.",
-  "variation": "The last note falls from 4 to 3 or 3 to 2, or the b3 is held longer; at this tempo there are few changes.",
-  "phrase_ends": "Bar 4 holds the last note; bar 8 falls to 2 and holds, leaving the bar line to the voice.",
-  "sections": {
-   "intro": "A rubato phrase over the accordion drone.",
-   "verse": "Long notes only, the long group plain.",
-   "pre_chorus": "The line holds the dominant over the last bar.",
-   "chorus": "The line moves up a third, with a slow turn on b3.",
-   "bridge": "A solo over the verse harmony.",
-   "breakdown": "One long tonic with the voice.",
-   "solo": "Free variations, wider intervals, slower ornaments.",
-   "outro": "The last refrain slows and the line ends on the tonic."
+  {
+    "id": "Balkan/Lead/lesnoto",
+    "genre": "Balkan",
+    "instrument": "Lead",
+    "style": "lesnoto",
+    "app_id": null,
+    "also_called": [
+      "lesnoto oro",
+      "leshnoto"
+    ],
+    "era_region": "Macedonia and the wider Balkan region, 20th century to present",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "7/8",
+        "grouping": "6+4+4"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight sixteenths; the line ornaments the grouping, not a swing)",
+    "setup": "Clarinet in B flat, dark and broad, with a slow vibrato and long phrases; the player floats across the bar line and never ornaments inside the long first group.",
+    "skeleton": "Long notes on 5, b7, the tonic, b3 and 4, one per group, with the phrase crossing the bar line and the long first group left plain.",
+    "figure_length_bars": 1,
+    "repetition": "The same long notes for the strain, with the tonic at 9 fixed and the last note flexible.",
+    "variation": "The last note falls from 4 to 3 or 3 to 2, or the b3 is held longer; at this tempo there are few changes.",
+    "phrase_ends": "Bar 4 holds the last note; bar 8 falls to 2 and holds, leaving the bar line to the voice.",
+    "sections": {
+      "intro": "A rubato phrase over the accordion drone.",
+      "verse": "Long notes only, the long group plain.",
+      "pre_chorus": "The line holds the dominant over the last bar.",
+      "chorus": "The line moves up a third, with a slow turn on b3.",
+      "bridge": "A solo over the verse harmony.",
+      "breakdown": "One long tonic with the voice.",
+      "solo": "Free variations, wider intervals, slower ornaments.",
+      "outro": "The last refrain slows and the line ends on the tonic."
+    },
+    "dynamics": "The long notes are even, with a small swell on the tonic and a soft lift on 4; no accent falls on the offbeats.",
+    "register": "MIDI 55..82",
+    "harmony": "D minor with b3 and b7; the line uses b2 as a passing tone and the raised 7 only at the final cadence.",
+    "interplay": "Leaves the group heads to the tapan and the voice, locks the tonic at 9 with the accordion, and fills the space between the groups with long notes rather than ornaments.",
+    "fake_signs": [
+      "A line on every eighth",
+      "A bright staccato attack on a slow line dance",
+      "A 4/4 phrase over the 3+2+2",
+      "A trill on every long note",
+      "A crescendo at every 4-bar line"
+    ],
+    "references": [
+      {
+        "artist": "Kocani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "a slow, weighted line dance with the long first group"
+      },
+      {
+        "artist": "Taraf de Haidouks",
+        "title": "Honourable Brigands, Magic Horses and Evil Eye (1994)",
+        "why": "rubato lead lines over a heavy dance pulse"
+      },
+      {
+        "artist": "Various artists",
+        "title": "Dances of the World's Peoples, Vol. 1 (1957)",
+        "why": "a field-level record of the line dance and its accent map"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "78",
+        "aksak",
+        "balkan",
+        "lead",
+        "lesnoto",
+        "midtempo"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0,
+      "usul": "ruchenitsa"
+    }
   },
-  "dynamics": "The long notes are even, with a small swell on the tonic and a soft lift on 4; no accent falls on the offbeats.",
-  "register": "MIDI 55..82",
-  "harmony": "D minor with b3 and b7; the line uses b2 as a passing tone and the raised 7 only at the final cadence.",
-  "interplay": "Leaves the group heads to the tapan and the voice, locks the tonic at 9 with the accordion, and fills the space between the groups with long notes rather than ornaments.",
-  "fake_signs": [
-   "A line on every eighth",
-   "A bright staccato attack on a slow line dance",
-   "A 4/4 phrase over the 3+2+2",
-   "A trill on every long note",
-   "A crescendo at every 4-bar line"
-  ],
-  "references": [
-   {
-    "artist": "Kocani Orkestar",
-    "title": "L'Orient Est Rouge (1997)",
-    "why": "a slow, weighted line dance with the long first group"
-   },
-   {
-    "artist": "Taraf de Haidouks",
-    "title": "Honourable Brigands, Magic Horses and Evil Eye (1994)",
-    "why": "rubato lead lines over a heavy dance pulse"
-   },
-   {
-    "artist": "Various artists",
-    "title": "Dances of the World's Peoples, Vol. 1 (1957)",
-    "why": "a field-level record of the line dance and its accent map"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
-    "url": "",
-    "supports": "skeleton, sections, interplay"
-   },
-   {
-    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
-    "url": "",
-    "supports": "harmony"
-   },
-   {
-    "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
-    "url": "",
-    "supports": "skeleton, sections, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Balkan/Lead/daichovo",
-  "genre": "Balkan",
-  "instrument": "Lead",
-  "style": "daichovo",
-  "app_id": null,
-  "also_called": [
-   "daichovo horo",
-   "daichovo oro"
-  ],
-  "era_region": "Bulgaria, 20th century to present",
-  "tempo_bpm": [
-   120,
-   160
-  ],
-  "meters": [
-   {
-    "meter": "9/8",
-    "grouping": "4+4+4+6"
-   }
-  ],
-  "feel": "aksak",
-  "swing": "none (straight sixteenths; the line ornaments the grouping, not a swing)",
-  "setup": "Clarinet in B flat, bright and even; the player marks the four short groups with the tongue and ornaments only in the long group.",
-  "skeleton": "5 and b7 over the first two groups, a tonic landing at 9, then a descent through b3, 4, 3 and 2 into the long group.",
-  "figure_length_bars": 1,
-  "repetition": "The same one-bar line for the strain, with the tonic at 9 and the long group's descent fixed.",
-  "variation": "3 rises to 4, the long group ends on 7, or the b3 is held; never more than three steps.",
-  "phrase_ends": "Bar 4 answers on 16; bar 8 ends on the leading tone and the tonic.",
-  "sections": {
-   "intro": "A free phrase, then the line locks to the tapan's second bar.",
-   "verse": "The anchor line, the four short groups even.",
-   "pre_chorus": "Last 2 bars: the line holds the dominant at 15.",
-   "chorus": "The line moves up a third and the long group is denser.",
-   "bridge": "A solo over A, bass pedal.",
-   "breakdown": "One long tonic, then silence.",
-   "solo": "Free variations with faster ornaments in the long group.",
-   "outro": "The last A strain accelerates; the line ends on the tonic over the final dum."
+  {
+    "id": "Balkan/Lead/daichovo",
+    "genre": "Balkan",
+    "instrument": "Lead",
+    "style": "daichovo",
+    "app_id": null,
+    "also_called": [
+      "daichovo horo",
+      "daichovo oro"
+    ],
+    "era_region": "Bulgaria, 20th century to present",
+    "tempo_bpm": [
+      120,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "9/8",
+        "grouping": "4+4+4+6"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight sixteenths; the line ornaments the grouping, not a swing)",
+    "setup": "Clarinet in B flat, bright and even; the player marks the four short groups with the tongue and ornaments only in the long group.",
+    "skeleton": "5 and b7 over the first two groups, a tonic landing at 9, then a descent through b3, 4, 3 and 2 into the long group.",
+    "figure_length_bars": 1,
+    "repetition": "The same one-bar line for the strain, with the tonic at 9 and the long group's descent fixed.",
+    "variation": "3 rises to 4, the long group ends on 7, or the b3 is held; never more than three steps.",
+    "phrase_ends": "Bar 4 answers on 16; bar 8 ends on the leading tone and the tonic.",
+    "sections": {
+      "intro": "A free phrase, then the line locks to the tapan's second bar.",
+      "verse": "The anchor line, the four short groups even.",
+      "pre_chorus": "Last 2 bars: the line holds the dominant at 15.",
+      "chorus": "The line moves up a third and the long group is denser.",
+      "bridge": "A solo over A, bass pedal.",
+      "breakdown": "One long tonic, then silence.",
+      "solo": "Free variations with faster ornaments in the long group.",
+      "outro": "The last A strain accelerates; the line ends on the tonic over the final dum."
+    },
+    "dynamics": "The tonic at 9 is the loudest, the four short groups are even, and the long group is a small crescendo.",
+    "register": "MIDI 57..86",
+    "harmony": "D minor with b3 and b7; the raised 7 is a cadence tone, and b2 is used as a passing colour in the long group.",
+    "interplay": "Leaves 1, 5, 9 and 13 to the tapan and bass, answers the accordion at 15, and fills the long group after the drum's attack.",
+    "fake_signs": [
+      "A line on every eighth",
+      "A 3/4 waltz phrase over the 2+2+2+3",
+      "The same phrase in every bar",
+      "A classical turn on every long note",
+      "A wide vibrato that blurs the short groups"
+    ],
+    "references": [
+      {
+        "artist": "Ivo Papasov",
+        "title": "Balkanology (1991)",
+        "why": "four short groups answered by a long last group"
+      },
+      {
+        "artist": "Kocani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "the long group as a landing and a re-set"
+      },
+      {
+        "artist": "Fanfare Ciocarlia",
+        "title": "Iag Bari (2001)",
+        "why": "brass phrasing across the 2+2+2+3"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "98",
+        "aksak",
+        "balkan",
+        "daichovo",
+        "lead",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0,
+      "usul": "aksak",
+      "phase_warp_low_bpm": [
+        0.0,
+        0.222222,
+        0.444444,
+        0.666667
+      ],
+      "phase_warp_high_bpm": [
+        0.0,
+        0.2283,
+        0.4566,
+        0.6849
+      ],
+      "phase_warp_low_tempo": 70.0,
+      "phase_warp_high_tempo": 120.0
+    }
   },
-  "dynamics": "The tonic at 9 is the loudest, the four short groups are even, and the long group is a small crescendo.",
-  "register": "MIDI 57..86",
-  "harmony": "D minor with b3 and b7; the raised 7 is a cadence tone, and b2 is used as a passing colour in the long group.",
-  "interplay": "Leaves 1, 5, 9 and 13 to the tapan and bass, answers the accordion at 15, and fills the long group after the drum's attack.",
-  "fake_signs": [
-   "A line on every eighth",
-   "A 3/4 waltz phrase over the 2+2+2+3",
-   "The same phrase in every bar",
-   "A classical turn on every long note",
-   "A wide vibrato that blurs the short groups"
-  ],
-  "references": [
-   {
-    "artist": "Ivo Papasov",
-    "title": "Balkanology (1991)",
-    "why": "four short groups answered by a long last group"
-   },
-   {
-    "artist": "Kocani Orkestar",
-    "title": "L'Orient Est Rouge (1997)",
-    "why": "the long group as a landing and a re-set"
-   },
-   {
-    "artist": "Fanfare Ciocarlia",
-    "title": "Iag Bari (2001)",
-    "why": "brass phrasing across the 2+2+2+3"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
-    "url": "",
-    "supports": "skeleton, sections, interplay"
-   },
-   {
-    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
-    "url": "",
-    "supports": "harmony"
-   },
-   {
-    "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
-    "url": "",
-    "supports": "skeleton, sections, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Balkan/Lead/elenino-horo",
-  "genre": "Balkan",
-  "instrument": "Lead",
-  "style": "elenino-horo",
-  "app_id": null,
-  "also_called": [
-   "elenino oro",
-   "elenino horo"
-  ],
-  "era_region": "Bulgaria (Thrace and the Rhodopes), 20th century to present",
-  "tempo_bpm": [
-   130,
-   170
-  ],
-  "meters": [
-   {
-    "meter": "13/8",
-    "grouping": "4+4+4+4+4+6"
-   }
-  ],
-  "feel": "aksak",
-  "swing": "none (straight sixteenths; the line ornaments the grouping, not a swing)",
-  "setup": "Clarinet in B flat, bright and fast; the player runs the five short groups as one gesture and ornaments the long last group.",
-  "skeleton": "A fast descent from 5 through b7 and 4 to a tonic landing at 17, then b3, 4, 3 and 2 through the long group.",
-  "figure_length_bars": 1,
-  "repetition": "The same one-bar line for the strain, with the tonic at 17 fixed.",
-  "variation": "The long group closes on 3, climbs through 7, or adds a turn on 4; never more than three steps.",
-  "phrase_ends": "Bar 4 answers on 24; bar 8 climbs through the long group and lands on the next downbeat.",
-  "sections": {
-   "intro": "A free cadenza, then the line locks to the tapan's second bar.",
-   "verse": "The anchor line, the five short groups even.",
-   "pre_chorus": "Last 2 bars: the line holds the dominant at 21.",
-   "chorus": "The line moves up an octave and the long group is denser.",
-   "bridge": "A solo over A, bass pedal.",
-   "breakdown": "One long tonic, then silence.",
-   "solo": "Free variations with faster ornaments in the long group.",
-   "outro": "The last A strain accelerates; the line holds the tonic over the final dum on 21."
+  {
+    "id": "Balkan/Lead/elenino-horo",
+    "genre": "Balkan",
+    "instrument": "Lead",
+    "style": "elenino-horo",
+    "app_id": null,
+    "also_called": [
+      "elenino oro",
+      "elenino horo"
+    ],
+    "era_region": "Bulgaria (Thrace and the Rhodopes), 20th century to present",
+    "tempo_bpm": [
+      130,
+      170
+    ],
+    "meters": [
+      {
+        "meter": "13/8",
+        "grouping": "4+4+4+4+4+6"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight sixteenths; the line ornaments the grouping, not a swing)",
+    "setup": "Clarinet in B flat, bright and fast; the player runs the five short groups as one gesture and ornaments the long last group.",
+    "skeleton": "A fast descent from 5 through b7 and 4 to a tonic landing at 17, then b3, 4, 3 and 2 through the long group.",
+    "figure_length_bars": 1,
+    "repetition": "The same one-bar line for the strain, with the tonic at 17 fixed.",
+    "variation": "The long group closes on 3, climbs through 7, or adds a turn on 4; never more than three steps.",
+    "phrase_ends": "Bar 4 answers on 24; bar 8 climbs through the long group and lands on the next downbeat.",
+    "sections": {
+      "intro": "A free cadenza, then the line locks to the tapan's second bar.",
+      "verse": "The anchor line, the five short groups even.",
+      "pre_chorus": "Last 2 bars: the line holds the dominant at 21.",
+      "chorus": "The line moves up an octave and the long group is denser.",
+      "bridge": "A solo over A, bass pedal.",
+      "breakdown": "One long tonic, then silence.",
+      "solo": "Free variations with faster ornaments in the long group.",
+      "outro": "The last A strain accelerates; the line holds the tonic over the final dum on 21."
+    },
+    "dynamics": "The tonic at 17 is the loudest, the five short groups are even, and the long group is a crescendo.",
+    "register": "MIDI 58..88",
+    "harmony": "D minor with b3 and b7; the raised 7 is a cadence tone, and b2 is used as a passing colour.",
+    "interplay": "Leaves the six group heads to the tapan and bass, lands the tonic at 17 with the accordion, and fills the long group after 21.",
+    "fake_signs": [
+      "A line on every sixteenth with no rests",
+      "A 4/4 phrase over the 13/8",
+      "The same phrase in every bar",
+      "A classical trill on every long note",
+      "A wide vibrato that blurs the six heads"
+    ],
+    "references": [
+      {
+        "artist": "Ivo Papasov",
+        "title": "Orpheus Ascending (1989)",
+        "why": "the 13/8 showpiece at wedding-band speed"
+      },
+      {
+        "artist": "Kocani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "five short groups and a long sixth under the brass"
+      },
+      {
+        "artist": "Fanfare Ciocarlia",
+        "title": "Iag Bari (2001)",
+        "why": "the long last group as the place to breathe and re-set"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "138",
+        "aksak",
+        "balkan",
+        "eleninohoro",
+        "lead",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "The tonic at 17 is the loudest, the five short groups are even, and the long group is a crescendo.",
-  "register": "MIDI 58..88",
-  "harmony": "D minor with b3 and b7; the raised 7 is a cadence tone, and b2 is used as a passing colour.",
-  "interplay": "Leaves the six group heads to the tapan and bass, lands the tonic at 17 with the accordion, and fills the long group after 21.",
-  "fake_signs": [
-   "A line on every sixteenth with no rests",
-   "A 4/4 phrase over the 13/8",
-   "The same phrase in every bar",
-   "A classical trill on every long note",
-   "A wide vibrato that blurs the six heads"
-  ],
-  "references": [
-   {
-    "artist": "Ivo Papasov",
-    "title": "Orpheus Ascending (1989)",
-    "why": "the 13/8 showpiece at wedding-band speed"
-   },
-   {
-    "artist": "Kocani Orkestar",
-    "title": "L'Orient Est Rouge (1997)",
-    "why": "five short groups and a long sixth under the brass"
-   },
-   {
-    "artist": "Fanfare Ciocarlia",
-    "title": "Iag Bari (2001)",
-    "why": "the long last group as the place to breathe and re-set"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
-    "url": "",
-    "supports": "skeleton, sections, interplay"
-   },
-   {
-    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
-    "url": "",
-    "supports": "harmony"
-   },
-   {
-    "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
-    "url": "",
-    "supports": "skeleton, sections, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Balkan/Lead/paidushko",
-  "genre": "Balkan",
-  "instrument": "Lead",
-  "style": "paidushko",
-  "app_id": null,
-  "also_called": [
-   "paidushko horo",
-   "baidushko"
-  ],
-  "era_region": "Bulgaria and Macedonia, 20th century to present",
-  "tempo_bpm": [
-   140,
-   180
-  ],
-  "meters": [
-   {
-    "meter": "5/8",
-    "grouping": "4+6"
-   }
-  ],
-  "feel": "aksak",
-  "swing": "none (straight sixteenths; the line ornaments the grouping, not a swing)",
-  "setup": "Clarinet in B flat, bright and clipped; the player lands hard on 5 and leaves 1 alone, with a short pickup at the end of the long group.",
-  "skeleton": "A short shout on 5 with a 6, a b7, a tonic landing at 7, and a b3 pickup at the end of the long group.",
-  "figure_length_bars": 1,
-  "repetition": "The same one-bar line for the strain, with the tonic at 7 fixed.",
-  "variation": "The pickup falls to 2, 6 rises to 7, or the b3 is held; never more than three steps.",
-  "phrase_ends": "Bar 4 answers on 8; bar 8 turns on 7 and the tonic at 10.",
-  "sections": {
-   "intro": "A short phrase, then the line locks to the tapan's second bar.",
-   "verse": "The anchor line, clipped.",
-   "pre_chorus": "Last bar: the line holds the dominant at 5.",
-   "chorus": "The line moves up a third and the pickup is louder.",
-   "bridge": "A solo over A.",
-   "breakdown": "One long b7, then silence.",
-   "solo": "Free variations with faster pickups.",
-   "outro": "The last A strain accelerates; the line ends on the tonic over the final dum."
+  {
+    "id": "Balkan/Lead/paidushko",
+    "genre": "Balkan",
+    "instrument": "Lead",
+    "style": "paidushko",
+    "app_id": null,
+    "also_called": [
+      "paidushko horo",
+      "baidushko"
+    ],
+    "era_region": "Bulgaria and Macedonia, 20th century to present",
+    "tempo_bpm": [
+      140,
+      180
+    ],
+    "meters": [
+      {
+        "meter": "5/8",
+        "grouping": "4+6"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight sixteenths; the line ornaments the grouping, not a swing)",
+    "setup": "Clarinet in B flat, bright and clipped; the player lands hard on 5 and leaves 1 alone, with a short pickup at the end of the long group.",
+    "skeleton": "A short shout on 5 with a 6, a b7, a tonic landing at 7, and a b3 pickup at the end of the long group.",
+    "figure_length_bars": 1,
+    "repetition": "The same one-bar line for the strain, with the tonic at 7 fixed.",
+    "variation": "The pickup falls to 2, 6 rises to 7, or the b3 is held; never more than three steps.",
+    "phrase_ends": "Bar 4 answers on 8; bar 8 turns on 7 and the tonic at 10.",
+    "sections": {
+      "intro": "A short phrase, then the line locks to the tapan's second bar.",
+      "verse": "The anchor line, clipped.",
+      "pre_chorus": "Last bar: the line holds the dominant at 5.",
+      "chorus": "The line moves up a third and the pickup is louder.",
+      "bridge": "A solo over A.",
+      "breakdown": "One long b7, then silence.",
+      "solo": "Free variations with faster pickups.",
+      "outro": "The last A strain accelerates; the line ends on the tonic over the final dum."
+    },
+    "dynamics": "The landing on 5 is the loudest, the tonic at 7 is strong, and the pickup at 10 is soft.",
+    "register": "MIDI 55..84",
+    "harmony": "D minor with b3 and b7; the raised 7 appears only at cadences, and b2 is a passing colour.",
+    "interplay": "Leaves 1 to the tapan and bass, lands 5 with the accordion, and fills the end of the long group after the drum's tek.",
+    "fake_signs": [
+      "A line on every eighth",
+      "A 4/4 phrase over the 5/8",
+      "A line that lands on 1 as well as 5",
+      "A classical trill on every long note",
+      "A wide vibrato that blurs the limp"
+    ],
+    "references": [
+      {
+        "artist": "Ivo Papasov",
+        "title": "Orpheus Ascending (1989)",
+        "why": "the 2+3 limp kept sharp under a fast clarinet"
+      },
+      {
+        "artist": "Ivo Papasov",
+        "title": "Balkanology (1991)",
+        "why": "the short group answered by the long group"
+      },
+      {
+        "artist": "Kocani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "the dance's unequal groups under a full band"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "58",
+        "aksak",
+        "balkan",
+        "lead",
+        "paidushko",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "The landing on 5 is the loudest, the tonic at 7 is strong, and the pickup at 10 is soft.",
-  "register": "MIDI 55..84",
-  "harmony": "D minor with b3 and b7; the raised 7 appears only at cadences, and b2 is a passing colour.",
-  "interplay": "Leaves 1 to the tapan and bass, lands 5 with the accordion, and fills the end of the long group after the drum's tek.",
-  "fake_signs": [
-   "A line on every eighth",
-   "A 4/4 phrase over the 5/8",
-   "A line that lands on 1 as well as 5",
-   "A classical trill on every long note",
-   "A wide vibrato that blurs the limp"
-  ],
-  "references": [
-   {
-    "artist": "Ivo Papasov",
-    "title": "Orpheus Ascending (1989)",
-    "why": "the 2+3 limp kept sharp under a fast clarinet"
-   },
-   {
-    "artist": "Ivo Papasov",
-    "title": "Balkanology (1991)",
-    "why": "the short group answered by the long group"
-   },
-   {
-    "artist": "Kocani Orkestar",
-    "title": "L'Orient Est Rouge (1997)",
-    "why": "the dance's unequal groups under a full band"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
-    "url": "",
-    "supports": "skeleton, sections, interplay"
-   },
-   {
-    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
-    "url": "",
-    "supports": "harmony"
-   },
-   {
-    "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
-    "url": "",
-    "supports": "skeleton, sections, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Balkan/Lead/pravo-horo",
-  "genre": "Balkan",
-  "instrument": "Lead",
-  "style": "pravo-horo",
-  "app_id": null,
-  "also_called": [
-   "pravo",
-   "pravo oro"
-  ],
-  "era_region": "Bulgaria, 20th century to present",
-  "tempo_bpm": [
-   100,
-   140
-  ],
-  "meters": [
-   {
-    "meter": "2/4",
-    "grouping": "4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none (straight sixteenths; the line ornaments the grouping, not a swing)",
-  "setup": "Clarinet in B flat, bright and simple; the player marks the two beats with a lift on the second and leaves the first eighth of each beat to the accordion.",
-  "skeleton": "5, 6, b7 and the tonic on the two beats, one note per eighth, with the lift on beat 2.",
-  "figure_length_bars": 1,
-  "repetition": "The same one-bar line for the dance, with the tonic at 7 fixed.",
-  "variation": "The last note falls to 2, 6 rises to 7, or the tonic is held; never more than three steps.",
-  "phrase_ends": "Bar 4 answers on 8; bar 8 turns through 7 into the tonic.",
-  "sections": {
-   "intro": "A four-bar phrase over the accordion.",
-   "verse": "The anchor line, simple and lifted.",
-   "pre_chorus": "Last 2 bars: the line holds the dominant.",
-   "chorus": "The line moves up a third and adds a turn on b7.",
-   "bridge": "A solo over A.",
-   "breakdown": "One long tonic, then silence.",
-   "solo": "Free variations with faster turns.",
-   "outro": "The last A strain accelerates; the line ends on the tonic over the final dum."
+  {
+    "id": "Balkan/Lead/pravo-horo",
+    "genre": "Balkan",
+    "instrument": "Lead",
+    "style": "pravo-horo",
+    "app_id": null,
+    "also_called": [
+      "pravo",
+      "pravo oro"
+    ],
+    "era_region": "Bulgaria, 20th century to present",
+    "tempo_bpm": [
+      100,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight sixteenths; the line ornaments the grouping, not a swing)",
+    "setup": "Clarinet in B flat, bright and simple; the player marks the two beats with a lift on the second and leaves the first eighth of each beat to the accordion.",
+    "skeleton": "5, 6, b7 and the tonic on the two beats, one note per eighth, with the lift on beat 2.",
+    "figure_length_bars": 1,
+    "repetition": "The same one-bar line for the dance, with the tonic at 7 fixed.",
+    "variation": "The last note falls to 2, 6 rises to 7, or the tonic is held; never more than three steps.",
+    "phrase_ends": "Bar 4 answers on 8; bar 8 turns through 7 into the tonic.",
+    "sections": {
+      "intro": "A four-bar phrase over the accordion.",
+      "verse": "The anchor line, simple and lifted.",
+      "pre_chorus": "Last 2 bars: the line holds the dominant.",
+      "chorus": "The line moves up a third and adds a turn on b7.",
+      "bridge": "A solo over A.",
+      "breakdown": "One long tonic, then silence.",
+      "solo": "Free variations with faster turns.",
+      "outro": "The last A strain accelerates; the line ends on the tonic over the final dum."
+    },
+    "dynamics": "The two beats are even, with a lift on 7; the b7 is a soft accent and the last eighth is light.",
+    "register": "MIDI 57..86",
+    "harmony": "D minor with b3 and b7; the raised 7 is a cadence tone.",
+    "interplay": "Leaves the first eighth of each beat to the accordion, lands the tonic with the bass, and fills the second beat with the turn.",
+    "fake_signs": [
+      "A 4/4 backbeat under the 2/4",
+      "A line on every sixteenth",
+      "A line that marks both beats equally",
+      "A classical trill on every long note",
+      "A wide vibrato that blurs the lift"
+    ],
+    "references": [
+      {
+        "artist": "Ivo Papasov",
+        "title": "Orpheus Ascending (1989)",
+        "why": "the basic line dance with a lifted second beat"
+      },
+      {
+        "artist": "Ivo Papasov",
+        "title": "Balkanology (1991)",
+        "why": "two even beats played as a dance, not a march"
+      },
+      {
+        "artist": "Kocani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "the offbeat answer under the melody"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "24",
+        "balkan",
+        "lead",
+        "midtempo",
+        "pravohoro",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "The two beats are even, with a lift on 7; the b7 is a soft accent and the last eighth is light.",
-  "register": "MIDI 57..86",
-  "harmony": "D minor with b3 and b7; the raised 7 is a cadence tone.",
-  "interplay": "Leaves the first eighth of each beat to the accordion, lands the tonic with the bass, and fills the second beat with the turn.",
-  "fake_signs": [
-   "A 4/4 backbeat under the 2/4",
-   "A line on every sixteenth",
-   "A line that marks both beats equally",
-   "A classical trill on every long note",
-   "A wide vibrato that blurs the lift"
-  ],
-  "references": [
-   {
-    "artist": "Ivo Papasov",
-    "title": "Orpheus Ascending (1989)",
-    "why": "the basic line dance with a lifted second beat"
-   },
-   {
-    "artist": "Ivo Papasov",
-    "title": "Balkanology (1991)",
-    "why": "two even beats played as a dance, not a march"
-   },
-   {
-    "artist": "Kocani Orkestar",
-    "title": "L'Orient Est Rouge (1997)",
-    "why": "the offbeat answer under the melody"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
-    "url": "",
-    "supports": "skeleton, sections, interplay"
-   },
-   {
-    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
-    "url": "",
-    "supports": "harmony"
-   },
-   {
-    "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
-    "url": "",
-    "supports": "skeleton, sections, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Balkan/Lead/cocek",
-  "genre": "Balkan",
-  "instrument": "Lead",
-  "style": "cocek",
-  "app_id": null,
-  "also_called": [
-   "kochek",
-   "chochek"
-  ],
-  "era_region": "Serbia, Macedonia, Bulgaria and the Roma diaspora, 20th century to present",
-  "tempo_bpm": [
-   90,
-   130
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none (straight sixteenths; the line ornaments the grouping, not a swing)",
-  "setup": "Clarinet in B flat with a thin reed, or a trumpet in the brass version; the line is syncopated, with a wide vibrato on the long notes and a snap into the tonic.",
-  "skeleton": "A syncopated opening on 5, 6 and b7, a tonic at 9, and a b3-to-3 descent on the last two beats; the line displaces the expected backbeat.",
-  "figure_length_bars": 1,
-  "repetition": "The same one-bar line for the refrain, with the tonic at 9 fixed.",
-  "variation": "The last note falls to 2, the b3 is held, or the opening adds a turn; never more than three steps.",
-  "phrase_ends": "Bar 4 ends on 2; bar 8 turns through 2, the leading tone and the tonic.",
-  "sections": {
-   "intro": "A trumpet or clarinet call over the tuba and tapan riff.",
-   "verse": "The anchor line, syncopated and soft.",
-   "pre_chorus": "Last 2 bars: the line holds the dominant at 11.",
-   "chorus": "The line moves up a third, with a louder snap into the tonic.",
-   "bridge": "A solo over the verse harmony, bass riff repeated.",
-   "breakdown": "One long tonic, then silence.",
-   "solo": "Free variations with faster ornaments and wider leaps.",
-   "outro": "The refrain twice; the line holds the tonic over the final dum."
+  {
+    "id": "Balkan/Lead/cocek",
+    "genre": "Balkan",
+    "instrument": "Lead",
+    "style": "cocek",
+    "app_id": null,
+    "also_called": [
+      "kochek",
+      "chochek"
+    ],
+    "era_region": "Serbia, Macedonia, Bulgaria and the Roma diaspora, 20th century to present",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight sixteenths; the line ornaments the grouping, not a swing)",
+    "setup": "Clarinet in B flat with a thin reed, or a trumpet in the brass version; the line is syncopated, with a wide vibrato on the long notes and a snap into the tonic.",
+    "skeleton": "A syncopated opening on 5, 6 and b7, a tonic at 9, and a b3-to-3 descent on the last two beats; the line displaces the expected backbeat.",
+    "figure_length_bars": 1,
+    "repetition": "The same one-bar line for the refrain, with the tonic at 9 fixed.",
+    "variation": "The last note falls to 2, the b3 is held, or the opening adds a turn; never more than three steps.",
+    "phrase_ends": "Bar 4 ends on 2; bar 8 turns through 2, the leading tone and the tonic.",
+    "sections": {
+      "intro": "A trumpet or clarinet call over the tuba and tapan riff.",
+      "verse": "The anchor line, syncopated and soft.",
+      "pre_chorus": "Last 2 bars: the line holds the dominant at 11.",
+      "chorus": "The line moves up a third, with a louder snap into the tonic.",
+      "bridge": "A solo over the verse harmony, bass riff repeated.",
+      "breakdown": "One long tonic, then silence.",
+      "solo": "Free variations with faster ornaments and wider leaps.",
+      "outro": "The refrain twice; the line holds the tonic over the final dum."
+    },
+    "dynamics": "The tonic at 9 is the loudest, the opening is syncopated and light, and the descent on the last two beats is a small diminuendo.",
+    "register": "MIDI 55..84",
+    "harmony": "D minor with b3 and b7; the raised 7 is a cadence tone, and the flat second is used as a snap into the tonic.",
+    "interplay": "Shares the displaced accents with the tapan and guitar, leaves the offbeats to the accordion or horns, and answers the darbuka on 13 and 15.",
+    "fake_signs": [
+      "A line on every eighth with no syncopation",
+      "A plain rock backbeat under the cocek",
+      "A major scale with no b3 or b7",
+      "A classical trill on every long note",
+      "A wide vibrato that blurs the displaced accents"
+    ],
+    "references": [
+      {
+        "artist": "Kocani Orkestar",
+        "title": "Burkan Cocek (L'Orient Est Rouge, 1997)",
+        "why": "the displaced dum and the tek-tek on beat 4"
+      },
+      {
+        "artist": "Goran Bregovic",
+        "title": "Kalasnjikov (Underground, 1995)",
+        "why": "the cocek limp under a brass-band riff"
+      },
+      {
+        "artist": "Kocani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "a Roma brass cocek with tuba and tapan locked together"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "balkan",
+        "cocek",
+        "lead",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0,
+      "usul": "aksak",
+      "phase_warp_low_bpm": [
+        0.0,
+        0.222222,
+        0.444444,
+        0.666667
+      ],
+      "phase_warp_high_bpm": [
+        0.0,
+        0.2283,
+        0.4566,
+        0.6849
+      ],
+      "phase_warp_low_tempo": 70.0,
+      "phase_warp_high_tempo": 120.0
+    }
   },
-  "dynamics": "The tonic at 9 is the loudest, the opening is syncopated and light, and the descent on the last two beats is a small diminuendo.",
-  "register": "MIDI 55..84",
-  "harmony": "D minor with b3 and b7; the raised 7 is a cadence tone, and the flat second is used as a snap into the tonic.",
-  "interplay": "Shares the displaced accents with the tapan and guitar, leaves the offbeats to the accordion or horns, and answers the darbuka on 13 and 15.",
-  "fake_signs": [
-   "A line on every eighth with no syncopation",
-   "A plain rock backbeat under the cocek",
-   "A major scale with no b3 or b7",
-   "A classical trill on every long note",
-   "A wide vibrato that blurs the displaced accents"
-  ],
-  "references": [
-   {
-    "artist": "Kocani Orkestar",
-    "title": "Burkan Cocek (L'Orient Est Rouge, 1997)",
-    "why": "the displaced dum and the tek-tek on beat 4"
-   },
-   {
-    "artist": "Goran Bregovic",
-    "title": "Kalasnjikov (Underground, 1995)",
-    "why": "the cocek limp under a brass-band riff"
-   },
-   {
-    "artist": "Kocani Orkestar",
-    "title": "L'Orient Est Rouge (1997)",
-    "why": "a Roma brass cocek with tuba and tapan locked together"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
-    "url": "",
-    "supports": "skeleton, sections, interplay"
-   },
-   {
-    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
-    "url": "",
-    "supports": "harmony"
-   },
-   {
-    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
-    "url": "",
-    "supports": "skeleton, sections, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Balkan/Lead/serbian-brass",
-  "genre": "Balkan",
-  "instrument": "Lead",
-  "style": "serbian-brass",
-  "app_id": null,
-  "also_called": [
-   "trubaci",
-   "trubacki"
-  ],
-  "era_region": "Serbia, 20th century to present",
-  "tempo_bpm": [
-   110,
-   150
-  ],
-  "meters": [
-   {
-    "meter": "2/4",
-    "grouping": "4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none (straight sixteenths; the line ornaments the grouping, not a swing)",
-  "setup": "Trumpet in B flat, bright and straight, with a shallow cup mute for the verse and open for the chorus; the player articulates with the tongue and keeps the tone even.",
-  "skeleton": "A call on the tonic, third and fifth, one note per eighth, with the third as the answer and the tonic at the tune change.",
-  "figure_length_bars": 1,
-  "repetition": "The same one-bar call for the whole tune, with the tonic at 1 fixed.",
-  "variation": "The call closes on the third, the fifth rises to the sixth, or the last note is held; never more than three steps.",
-  "phrase_ends": "Bar 4 answers on 6; bar 8 turns through the third and the tonic.",
-  "sections": {
-   "intro": "A trumpet call over the tuba and snare.",
-   "verse": "The anchor call, cup mute, even.",
-   "pre_chorus": "Last 4 bars: the call holds the dominant.",
-   "chorus": "Open trumpet, up an octave, with a brighter third.",
-   "bridge": "A solo over A, tuba pedal.",
-   "breakdown": "Out; the snare solo needs no trumpet.",
-   "solo": "Free variations with faster articulations.",
-   "outro": "The final chase accelerates; the call ends on the tonic over the last chord."
+  {
+    "id": "Balkan/Lead/serbian-brass",
+    "genre": "Balkan",
+    "instrument": "Lead",
+    "style": "serbian-brass",
+    "app_id": null,
+    "also_called": [
+      "trubaci",
+      "trubacki"
+    ],
+    "era_region": "Serbia, 20th century to present",
+    "tempo_bpm": [
+      110,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight sixteenths; the line ornaments the grouping, not a swing)",
+    "setup": "Trumpet in B flat, bright and straight, with a shallow cup mute for the verse and open for the chorus; the player articulates with the tongue and keeps the tone even.",
+    "skeleton": "A call on the tonic, third and fifth, one note per eighth, with the third as the answer and the tonic at the tune change.",
+    "figure_length_bars": 1,
+    "repetition": "The same one-bar call for the whole tune, with the tonic at 1 fixed.",
+    "variation": "The call closes on the third, the fifth rises to the sixth, or the last note is held; never more than three steps.",
+    "phrase_ends": "Bar 4 answers on 6; bar 8 turns through the third and the tonic.",
+    "sections": {
+      "intro": "A trumpet call over the tuba and snare.",
+      "verse": "The anchor call, cup mute, even.",
+      "pre_chorus": "Last 4 bars: the call holds the dominant.",
+      "chorus": "Open trumpet, up an octave, with a brighter third.",
+      "bridge": "A solo over A, tuba pedal.",
+      "breakdown": "Out; the snare solo needs no trumpet.",
+      "solo": "Free variations with faster articulations.",
+      "outro": "The final chase accelerates; the call ends on the tonic over the last chord."
+    },
+    "dynamics": "The tonic is the loudest, the third is the answer, and the fifth is a softer lift; the chorus opens the mute.",
+    "register": "MIDI 58..88",
+    "harmony": "D minor with b3 and b7; the raised 7 is a cadence tone, and the line outlines the triad on the strong beats.",
+    "interplay": "Locks the tonic with the tuba and the third with the tenor horns, leaves the offbeats to the snare, and stays above the front line.",
+    "fake_signs": [
+      "A rock backbeat under the march",
+      "A line on every sixteenth",
+      "A cup mute left in for the chorus",
+      "No accelerando in the final chase",
+      "A wide vibrato that covers the tenor horns"
+    ],
+    "references": [
+      {
+        "artist": "Fanfare Ciocarlia and Boban Markovic Orkestar",
+        "title": "Balkan Brass Battle (2011)",
+        "why": "trumpet and tenor horn trading the tune over a march pulse"
+      },
+      {
+        "artist": "Goran Bregovic",
+        "title": "Underground (1995)",
+        "why": "the brass-band march with a tuba root-fifth"
+      },
+      {
+        "artist": "Kocani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "the snare's tek-tek and the tuba's lift on beat 2"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "24",
+        "balkan",
+        "lead",
+        "serbianbrass",
+        "straight",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "The tonic is the loudest, the third is the answer, and the fifth is a softer lift; the chorus opens the mute.",
-  "register": "MIDI 58..88",
-  "harmony": "D minor with b3 and b7; the raised 7 is a cadence tone, and the line outlines the triad on the strong beats.",
-  "interplay": "Locks the tonic with the tuba and the third with the tenor horns, leaves the offbeats to the snare, and stays above the front line.",
-  "fake_signs": [
-   "A rock backbeat under the march",
-   "A line on every sixteenth",
-   "A cup mute left in for the chorus",
-   "No accelerando in the final chase",
-   "A wide vibrato that covers the tenor horns"
-  ],
-  "references": [
-   {
-    "artist": "Fanfare Ciocarlia and Boban Markovic Orkestar",
-    "title": "Balkan Brass Battle (2011)",
-    "why": "trumpet and tenor horn trading the tune over a march pulse"
-   },
-   {
-    "artist": "Goran Bregovic",
-    "title": "Underground (1995)",
-    "why": "the brass-band march with a tuba root-fifth"
-   },
-   {
-    "artist": "Kocani Orkestar",
-    "title": "L'Orient Est Rouge (1997)",
-    "why": "the snare's tek-tek and the tuba's lift on beat 2"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
-    "url": "",
-    "supports": "skeleton, sections, interplay"
-   },
-   {
-    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
-    "url": "",
-    "supports": "harmony"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Balkan/Lead/romanian-hora",
-  "genre": "Balkan",
-  "instrument": "Lead",
-  "style": "romanian-hora",
-  "app_id": null,
-  "also_called": [
-   "hora",
-   "hora mare"
-  ],
-  "era_region": "Romania and Moldavia, 20th century to present",
-  "tempo_bpm": [
-   90,
-   130
-  ],
-  "meters": [
-   {
-    "meter": "3/4",
-    "grouping": "4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none (straight sixteenths; the line ornaments the grouping, not a swing)",
-  "setup": "Violin with a narrow vibrato and a long bow, or a clarinet in the fanfare version; the line is slow, with slides into the long notes and a lifted tonic at the end of the bar.",
-  "skeleton": "Long notes on 5, 6, b7 and the tonic, one per beat, with a lifted tonic at the end of the bar; the phrase crosses the bar line.",
-  "figure_length_bars": 1,
-  "repetition": "The same one-bar line for the strain, with the tonic at 11 fixed.",
-  "variation": "The lift falls to b3, the b7 is held, or the tonic is repeated; never more than three steps.",
-  "phrase_ends": "Bar 4 holds the last note; bar 8 adds a tonic on 12 and holds it.",
-  "sections": {
-   "intro": "A rubato violin phrase over the accordion.",
-   "verse": "Long notes only, the lift on 11.",
-   "pre_chorus": "Last 2 bars: the line holds the dominant at 9.",
-   "chorus": "The line moves up a third and the lift is louder.",
-   "bridge": "A solo over the B strain, cimbalom out.",
-   "breakdown": "One long tonic with the tapan.",
-   "solo": "Free variations with slides and faster turns.",
-   "outro": "The last strain slows and the line ends on the tonic."
+  {
+    "id": "Balkan/Lead/romanian-hora",
+    "genre": "Balkan",
+    "instrument": "Lead",
+    "style": "romanian-hora",
+    "app_id": null,
+    "also_called": [
+      "hora",
+      "hora mare"
+    ],
+    "era_region": "Romania and Moldavia, 20th century to present",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight sixteenths; the line ornaments the grouping, not a swing)",
+    "setup": "Violin with a narrow vibrato and a long bow, or a clarinet in the fanfare version; the line is slow, with slides into the long notes and a lifted tonic at the end of the bar.",
+    "skeleton": "Long notes on 5, 6, b7 and the tonic, one per beat, with a lifted tonic at the end of the bar; the phrase crosses the bar line.",
+    "figure_length_bars": 1,
+    "repetition": "The same one-bar line for the strain, with the tonic at 11 fixed.",
+    "variation": "The lift falls to b3, the b7 is held, or the tonic is repeated; never more than three steps.",
+    "phrase_ends": "Bar 4 holds the last note; bar 8 adds a tonic on 12 and holds it.",
+    "sections": {
+      "intro": "A rubato violin phrase over the accordion.",
+      "verse": "Long notes only, the lift on 11.",
+      "pre_chorus": "Last 2 bars: the line holds the dominant at 9.",
+      "chorus": "The line moves up a third and the lift is louder.",
+      "bridge": "A solo over the B strain, cimbalom out.",
+      "breakdown": "One long tonic with the tapan.",
+      "solo": "Free variations with slides and faster turns.",
+      "outro": "The last strain slows and the line ends on the tonic."
+    },
+    "dynamics": "The long notes are even, with a small swell on the tonic and a soft lift on 11; no accent falls on the offbeats.",
+    "register": "MIDI 55..84",
+    "harmony": "D minor with b3 and b7; the raised 7 is a cadence tone, and the line slides into the third and the tonic.",
+    "interplay": "Leaves the group heads to the tapan and bass, locks the tonic at 11 with the accordion, and fills the space between the beats with long notes and slides.",
+    "fake_signs": [
+      "A line on every eighth",
+      "A bright staccato attack on a slow hora",
+      "A 4/4 phrase over the 3/4",
+      "A trill on every long note",
+      "A crescendo at every 4-bar line"
+    ],
+    "references": [
+      {
+        "artist": "Fanfare Ciocarlia",
+        "title": "Hora din Petrosnitza (Iag Bari, 2001)",
+        "why": "a slow circle dance in three with a heavy first beat"
+      },
+      {
+        "artist": "Taraf de Haidouks",
+        "title": "Hora din Caval (1994)",
+        "why": "violin and cimbalom trading the hora line"
+      },
+      {
+        "artist": "Fanfare Ciocarlia",
+        "title": "Iag Bari (2001)",
+        "why": "the hora's lift on the last eighth"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Bela Bartok, Rumanian Folk Music, 1967",
+        "url": "",
+        "supports": "skeleton, sections, harmony"
+      },
+      {
+        "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "34",
+        "balkan",
+        "lead",
+        "midtempo",
+        "romanianhora",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "The long notes are even, with a small swell on the tonic and a soft lift on 11; no accent falls on the offbeats.",
-  "register": "MIDI 55..84",
-  "harmony": "D minor with b3 and b7; the raised 7 is a cadence tone, and the line slides into the third and the tonic.",
-  "interplay": "Leaves the group heads to the tapan and bass, locks the tonic at 11 with the accordion, and fills the space between the beats with long notes and slides.",
-  "fake_signs": [
-   "A line on every eighth",
-   "A bright staccato attack on a slow hora",
-   "A 4/4 phrase over the 3/4",
-   "A trill on every long note",
-   "A crescendo at every 4-bar line"
-  ],
-  "references": [
-   {
-    "artist": "Fanfare Ciocarlia",
-    "title": "Hora din Petrosnitza (Iag Bari, 2001)",
-    "why": "a slow circle dance in three with a heavy first beat"
-   },
-   {
-    "artist": "Taraf de Haidouks",
-    "title": "Hora din Caval (1994)",
-    "why": "violin and cimbalom trading the hora line"
-   },
-   {
-    "artist": "Fanfare Ciocarlia",
-    "title": "Iag Bari (2001)",
-    "why": "the hora's lift on the last eighth"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Bela Bartok, Rumanian Folk Music, 1967",
-    "url": "",
-    "supports": "skeleton, sections, harmony"
-   },
-   {
-    "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
-    "url": "",
-    "supports": "skeleton, sections, interplay"
-   },
-   {
-    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
-    "url": "",
-    "supports": "harmony"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Balkan/Lead/sirba",
-  "genre": "Balkan",
-  "instrument": "Lead",
-  "style": "sirba",
-  "app_id": null,
-  "also_called": [
-   "sarba",
-   "sirba"
-  ],
-  "era_region": "Romania and Moldavia, 20th century to present",
-  "tempo_bpm": [
-   130,
-   180
-  ],
-  "meters": [
-   {
-    "meter": "2/4",
-    "grouping": "4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none (straight sixteenths; the line ornaments the grouping, not a swing)",
-  "setup": "Violin with a fast, narrow bow and a light vibrato, or a clarinet in the fanfare version; the line is a running eighth figure with a snap into the tonic.",
-  "skeleton": "A running eighth line from 5 down through 6, b7, 6, 5, 4, 3 and 2, all inside one bar.",
-  "figure_length_bars": 1,
-  "repetition": "The same one-bar run for the strain, with the opening 5 fixed.",
-  "variation": "The last note closes on the tonic, the b7 is held, or the run adds a turn; never more than three steps.",
-  "phrase_ends": "Bar 4 answers on 8; bar 8 turns through the leading tone and lands on the tonic.",
-  "sections": {
-   "intro": "A violin pickup, then the run locks to the tapan.",
-   "verse": "The anchor run, light and fast.",
-   "pre_chorus": "Last 2 bars: the run holds the dominant.",
-   "chorus": "The run moves up a third and the snap into the tonic is louder.",
-   "bridge": "A solo over A, bass riff repeated.",
-   "breakdown": "One long tonic, then silence.",
-   "solo": "Free variations with faster turns.",
-   "outro": "The last A strain accelerates; the run ends on the tonic over the final dum."
+  {
+    "id": "Balkan/Lead/sirba",
+    "genre": "Balkan",
+    "instrument": "Lead",
+    "style": "sirba",
+    "app_id": null,
+    "also_called": [
+      "sarba",
+      "sirba"
+    ],
+    "era_region": "Romania and Moldavia, 20th century to present",
+    "tempo_bpm": [
+      130,
+      180
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight sixteenths; the line ornaments the grouping, not a swing)",
+    "setup": "Violin with a fast, narrow bow and a light vibrato, or a clarinet in the fanfare version; the line is a running eighth figure with a snap into the tonic.",
+    "skeleton": "A running eighth line from 5 down through 6, b7, 6, 5, 4, 3 and 2, all inside one bar.",
+    "figure_length_bars": 1,
+    "repetition": "The same one-bar run for the strain, with the opening 5 fixed.",
+    "variation": "The last note closes on the tonic, the b7 is held, or the run adds a turn; never more than three steps.",
+    "phrase_ends": "Bar 4 answers on 8; bar 8 turns through the leading tone and lands on the tonic.",
+    "sections": {
+      "intro": "A violin pickup, then the run locks to the tapan.",
+      "verse": "The anchor run, light and fast.",
+      "pre_chorus": "Last 2 bars: the run holds the dominant.",
+      "chorus": "The run moves up a third and the snap into the tonic is louder.",
+      "bridge": "A solo over A, bass riff repeated.",
+      "breakdown": "One long tonic, then silence.",
+      "solo": "Free variations with faster turns.",
+      "outro": "The last A strain accelerates; the run ends on the tonic over the final dum."
+    },
+    "dynamics": "The opening 5 is the loudest, the descent is even, and the tonic at the end is a snap; no accent falls on the offbeats.",
+    "register": "MIDI 60..89",
+    "harmony": "D minor with b3 and b7; the raised 7 is a cadence tone, and the line runs through the scale rather than the chord.",
+    "interplay": "Locks the opening with the bass and cimbalom, leaves the offbeats to the accordion, and fills the bar with the run after the tapan's tek.",
+    "fake_signs": [
+      "A line on every sixteenth",
+      "A 4/4 phrase over the 2/4",
+      "A slow line at hora tempo",
+      "A classical trill on every long note",
+      "A wide vibrato that blurs the run"
+    ],
+    "references": [
+      {
+        "artist": "Taraf de Haidouks",
+        "title": "Sirba (Honourable Brigands, Magic Horses and Evil Eye, 1994)",
+        "why": "the fast running root-fifth and the tek-tek on beat 2"
+      },
+      {
+        "artist": "Fanfare Ciocarlia",
+        "title": "Iag Bari (2001)",
+        "why": "a sirba at chase tempo with the lead on top"
+      },
+      {
+        "artist": "Taraf de Haidouks",
+        "title": "Honourable Brigands, Magic Horses and Evil Eye (1994)",
+        "why": "violin ornaments over a fast 2/4"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Bela Bartok, Rumanian Folk Music, 1967",
+        "url": "",
+        "supports": "skeleton, sections, harmony"
+      },
+      {
+        "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "24",
+        "balkan",
+        "lead",
+        "sirba",
+        "straight",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "The opening 5 is the loudest, the descent is even, and the tonic at the end is a snap; no accent falls on the offbeats.",
-  "register": "MIDI 60..89",
-  "harmony": "D minor with b3 and b7; the raised 7 is a cadence tone, and the line runs through the scale rather than the chord.",
-  "interplay": "Locks the opening with the bass and cimbalom, leaves the offbeats to the accordion, and fills the bar with the run after the tapan's tek.",
-  "fake_signs": [
-   "A line on every sixteenth",
-   "A 4/4 phrase over the 2/4",
-   "A slow line at hora tempo",
-   "A classical trill on every long note",
-   "A wide vibrato that blurs the run"
-  ],
-  "references": [
-   {
-    "artist": "Taraf de Haidouks",
-    "title": "Sirba (Honourable Brigands, Magic Horses and Evil Eye, 1994)",
-    "why": "the fast running root-fifth and the tek-tek on beat 2"
-   },
-   {
-    "artist": "Fanfare Ciocarlia",
-    "title": "Iag Bari (2001)",
-    "why": "a sirba at chase tempo with the lead on top"
-   },
-   {
-    "artist": "Taraf de Haidouks",
-    "title": "Honourable Brigands, Magic Horses and Evil Eye (1994)",
-    "why": "violin ornaments over a fast 2/4"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Bela Bartok, Rumanian Folk Music, 1967",
-    "url": "",
-    "supports": "skeleton, sections, harmony"
-   },
-   {
-    "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
-    "url": "",
-    "supports": "skeleton, sections, interplay"
-   },
-   {
-    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
-    "url": "",
-    "supports": "harmony"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
+  {
+    "id": "Balkan/Lead/kalamatianos",
+    "genre": "Balkan",
+    "instrument": "Lead",
+    "style": "kalamatianos",
+    "app_id": null,
+    "also_called": [
+      "kalamatiano",
+      "syrtos kalamatianos"
+    ],
+    "era_region": "Greece and the Greek diaspora, 20th century to present",
+    "tempo_bpm": [
+      100,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "7/8",
+        "grouping": "6+4+4"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight sixteenths; the line ornaments the grouping, not a swing)",
+    "setup": "Clarinet in B flat, bright and narrow, or a violin in the Epirot version; the player ornaments between the group heads and leaves 1, 7 and 11 to the daouli.",
+    "skeleton": "5 and 6 over the long first group, a b7-to-tonic answer at 5 and 7, then b3, 4 and 3 into the last group.",
+    "figure_length_bars": 1,
+    "repetition": "The one-bar phrase repeats for the strain with the tonic landing at 7 fixed; the ornaments between the groups are varied, not the cadence.",
+    "variation": "The last note falls to 2, the b3 is held, or the long group adds a turn; never more than three steps.",
+    "phrase_ends": "Bar 4 answers on 12; bar 8 turns through the leading tone and the tonic.",
+    "sections": {
+      "intro": "A clarinet or violin pickup on the last eighth of the bar.",
+      "verse": "The anchor line, ornaments between the heads.",
+      "pre_chorus": "Last bar: the line holds the dominant at 9.",
+      "chorus": "The line moves up a third and the turn on b7 is louder.",
+      "bridge": "A solo over the verse harmony.",
+      "breakdown": "One long tonic with the daouli.",
+      "solo": "Free variations with faster ornaments.",
+      "outro": "The last refrain slows and the line ends on the tonic."
+    },
+    "dynamics": "The tonic at 7 is the loudest, the long first group is a small swell, and the ornaments on b3 and 4 are light.",
+    "register": "MIDI 55..84",
+    "harmony": "D minor with b3 and b7; the raised 7 is a cadence tone, and b2 is used as a passing colour.",
+    "interplay": "Leaves 1, 7 and 11 to the daouli and bass, answers the laouto on 5 and 9, and fills the space between the groups with ornaments.",
+    "fake_signs": [
+      "A line on every eighth",
+      "A 4/4 phrase over the 3+2+2",
+      "The same 7/8 shape as ruchenitsa",
+      "A classical trill on every long note",
+      "A wide vibrato that blurs the group heads"
+    ],
+    "references": [
+      {
+        "artist": "Lela Oikonomidou with Folk Orchestra cond. Spyros Peristeris",
+        "title": "Kalamatianos (1957)",
+        "why": "the long first group and the two short answers"
+      },
+      {
+        "artist": "Tassos Chalkias",
+        "title": "Two Kalamatianos Dances of Epirus (1960s)",
+        "why": "clarinet ornaments between the group heads"
+      },
+      {
+        "artist": "Various artists",
+        "title": "Dances of the World's Peoples, Vol. 1 (1957)",
+        "why": "the line dance and its step accents on 1, 7 and 11"
+      }
+    ],
+    "sources": [
+      {
+        "source": "National Inventory of Intangible Cultural Heritage of Greece, Kalamatianos Dance, 2025",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated Greek kalamatianos clarinet method found; the line follows the dance and the modal practice, not a clarinet method",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "78",
+        "aksak",
+        "balkan",
+        "kalamatianos",
+        "lead",
+        "midtempo"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0,
+      "usul": "ruchenitsa"
+    }
   }
- },
- {
-  "id": "Balkan/Lead/kalamatianos",
-  "genre": "Balkan",
-  "instrument": "Lead",
-  "style": "kalamatianos",
-  "app_id": null,
-  "also_called": [
-   "kalamatiano",
-   "syrtos kalamatianos"
-  ],
-  "era_region": "Greece and the Greek diaspora, 20th century to present",
-  "tempo_bpm": [
-   100,
-   140
-  ],
-  "meters": [
-   {
-    "meter": "7/8",
-    "grouping": "6+4+4"
-   }
-  ],
-  "feel": "aksak",
-  "swing": "none (straight sixteenths; the line ornaments the grouping, not a swing)",
-  "setup": "Clarinet in B flat, bright and narrow, or a violin in the Epirot version; the player ornaments between the group heads and leaves 1, 7 and 11 to the daouli.",
-  "skeleton": "5 and 6 over the long first group, a b7-to-tonic answer at 5 and 7, then b3, 4 and 3 into the last group.",
-  "figure_length_bars": 1,
-  "repetition": "The one-bar phrase repeats for the strain with the tonic landing at 7 fixed; the ornaments between the groups are varied, not the cadence.",
-  "variation": "The last note falls to 2, the b3 is held, or the long group adds a turn; never more than three steps.",
-  "phrase_ends": "Bar 4 answers on 12; bar 8 turns through the leading tone and the tonic.",
-  "sections": {
-   "intro": "A clarinet or violin pickup on the last eighth of the bar.",
-   "verse": "The anchor line, ornaments between the heads.",
-   "pre_chorus": "Last bar: the line holds the dominant at 9.",
-   "chorus": "The line moves up a third and the turn on b7 is louder.",
-   "bridge": "A solo over the verse harmony.",
-   "breakdown": "One long tonic with the daouli.",
-   "solo": "Free variations with faster ornaments.",
-   "outro": "The last refrain slows and the line ends on the tonic."
-  },
-  "dynamics": "The tonic at 7 is the loudest, the long first group is a small swell, and the ornaments on b3 and 4 are light.",
-  "register": "MIDI 55..84",
-  "harmony": "D minor with b3 and b7; the raised 7 is a cadence tone, and b2 is used as a passing colour.",
-  "interplay": "Leaves 1, 7 and 11 to the daouli and bass, answers the laouto on 5 and 9, and fills the space between the groups with ornaments.",
-  "fake_signs": [
-   "A line on every eighth",
-   "A 4/4 phrase over the 3+2+2",
-   "The same 7/8 shape as ruchenitsa",
-   "A classical trill on every long note",
-   "A wide vibrato that blurs the group heads"
-  ],
-  "references": [
-   {
-    "artist": "Lela Oikonomidou with Folk Orchestra cond. Spyros Peristeris",
-    "title": "Kalamatianos (1957)",
-    "why": "the long first group and the two short answers"
-   },
-   {
-    "artist": "Tassos Chalkias",
-    "title": "Two Kalamatianos Dances of Epirus (1960s)",
-    "why": "clarinet ornaments between the group heads"
-   },
-   {
-    "artist": "Various artists",
-    "title": "Dances of the World's Peoples, Vol. 1 (1957)",
-    "why": "the line dance and its step accents on 1, 7 and 11"
-   }
-  ],
-  "sources": [
-   {
-    "source": "National Inventory of Intangible Cultural Heritage of Greece, Kalamatianos Dance, 2025",
-    "url": "",
-    "supports": "sections"
-   },
-   {
-    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
-    "url": "",
-    "supports": "harmony"
-   },
-   {
-    "source": "No dedicated Greek kalamatianos clarinet method found; the line follows the dance and the modal practice, not a clarinet method",
-    "url": "",
-    "supports": "skeleton, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "low",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "low"
-  }
- }
 ]

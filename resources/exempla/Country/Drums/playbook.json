@@ -1,911 +1,1211 @@
 [
- {
-  "id": "Country/Drums/country-two-beat",
-  "genre": "Country",
-  "instrument": "Drums",
-  "style": "country-two-beat",
-  "app_id": "country",
-  "also_called": [
-   "boom-chuck",
-   "two-beat",
-   "shuffle-beat country"
-  ],
-  "era_region": "US, about 1945-1965, still the default for traditional country",
-  "tempo_bpm": [
-   90,
-   130
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none (the bounce comes from the two-beat pulse, not from swung 16ths)",
-  "setup": "Small acoustic kit, 20 inch kick, 13 or 14 inch snare with a coated head and no damping ring, 14 inch hats, one 18 inch crash; brushes optional but rods are common",
-  "skeleton": "Kick on 1 and 3, snare on 2 and 4, closed hats on the 8ths, nothing on the 16ths; the snare sits level with the acoustic guitar's chuck on the same beats.",
-  "figure_length_bars": 2,
-  "repetition": "The two-bar cell repeats for a whole verse with no variation except a pickup at bar 4",
-  "variation": "One kick on the 'and' of 2, a softer final hat, or a brush swirl at the end of a four-bar phrase",
-  "phrase_ends": "Bar 4 gets a one-beat snare pickup; bar 8 gets a two-beat snare and floor-tom fill or a brush sweep into the chorus",
-  "sections": {
-   "intro": "Four bars of kick, snare and hats with no fills, entering with a two-bar pickup if the arrangement allows",
-   "verse": "The bare two-beat, hats on 8ths, ghosts kept to a minimum",
-   "pre_chorus": "The same pulse with a four-bar snare build or a stop on beat 4",
-   "chorus": "Crash on bar 1, harder backbeat, hats slightly open, kick adds an 'and' push",
-   "bridge": "Ride cymbal or brushes, kick drops to 1 only, then a two-bar build back",
-   "breakdown": "Kick and snare only, or tacet for four bars while the fiddle or steel plays",
-   "solo": "Brushes on the snare, hats on 8ths, no crash until the solo's last bar",
-   "outro": "Turnaround repeated, then a beat-1 kick and crash to end"
+  {
+    "id": "Country/Drums/country-two-beat",
+    "genre": "Country",
+    "instrument": "Drums",
+    "style": "country-two-beat",
+    "app_id": "country",
+    "also_called": [
+      "boom-chuck",
+      "two-beat",
+      "shuffle-beat country"
+    ],
+    "era_region": "US, about 1945-1965, still the default for traditional country",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (the bounce comes from the two-beat pulse, not from swung 16ths)",
+    "setup": "Small acoustic kit, 20 inch kick, 13 or 14 inch snare with a coated head and no damping ring, 14 inch hats, one 18 inch crash; brushes optional but rods are common",
+    "skeleton": "Kick on 1 and 3, snare on 2 and 4, closed hats on the 8ths, nothing on the 16ths; the snare sits level with the acoustic guitar's chuck on the same beats.",
+    "figure_length_bars": 2,
+    "repetition": "The two-bar cell repeats for a whole verse with no variation except a pickup at bar 4",
+    "variation": "One kick on the 'and' of 2, a softer final hat, or a brush swirl at the end of a four-bar phrase",
+    "phrase_ends": "Bar 4 gets a one-beat snare pickup; bar 8 gets a two-beat snare and floor-tom fill or a brush sweep into the chorus",
+    "sections": {
+      "intro": "Four bars of kick, snare and hats with no fills, entering with a two-bar pickup if the arrangement allows",
+      "verse": "The bare two-beat, hats on 8ths, ghosts kept to a minimum",
+      "pre_chorus": "The same pulse with a four-bar snare build or a stop on beat 4",
+      "chorus": "Crash on bar 1, harder backbeat, hats slightly open, kick adds an 'and' push",
+      "bridge": "Ride cymbal or brushes, kick drops to 1 only, then a two-bar build back",
+      "breakdown": "Kick and snare only, or tacet for four bars while the fiddle or steel plays",
+      "solo": "Brushes on the snare, hats on 8ths, no crash until the solo's last bar",
+      "outro": "Turnaround repeated, then a beat-1 kick and crash to end"
+    },
+    "dynamics": "Backbeat accented 7 to 8, kick 7 to 8, hats alternating 5 and 4, ghosts 1 to 2; the verse stays under the vocal and the chorus lifts by one level only",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Snare and acoustic guitar chuck land together on 2 and 4; kick and bass share beats 1 and 3; fiddle and steel answer in the gaps the drums leave",
+    "fake_signs": [
+      "Hats playing 16ths so the two-beat turns into a rock groove",
+      "Snare with a long reverb tail instead of a dry, close sound",
+      "Fills every four bars where the style wants one pickup at bar 4",
+      "Kick doubling the backbeat and blurring the 1 and 3 pulse"
+    ],
+    "references": [
+      {
+        "artist": "Hank Williams",
+        "title": "Hey Good Lookin'",
+        "why": "Two-beat with the guitar chuck and snare locked on 2 and 4"
+      },
+      {
+        "artist": "Buck Owens",
+        "title": "Act Naturally",
+        "why": "Dry kit, hard backbeat, no decoration"
+      },
+      {
+        "artist": "George Jones",
+        "title": "White Lightning",
+        "why": "Fast two-beat with a rocking snare and a short tag ending"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Kennan Wylie with Gregg Bissonette, Hal Leonard Drumset Method, Book 2, 2017, Lesson 17",
+        "url": "",
+        "supports": "skeleton, dynamics, phrase_ends"
+      },
+      {
+        "source": "Brandon Toews, The Drummer's Toolbox: The Ultimate Guide to Learning 101 Drumming Styles, 2019",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "MDB Drums dataset, MedleyDB country sessions",
+        "url": "https://github.com/CarlSouthall/MDBDrums",
+        "supports": "repetition, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high"
+    },
+    "v2": {
+      "track_role": "rhythm_foundation",
+      "semantic_tags": [
+        "44",
+        "country",
+        "countrytwobeat",
+        "drums",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Backbeat accented 7 to 8, kick 7 to 8, hats alternating 5 and 4, ghosts 1 to 2; the verse stays under the vocal and the chorus lifts by one level only",
-  "register": "n/a",
-  "harmony": "n/a",
-  "interplay": "Snare and acoustic guitar chuck land together on 2 and 4; kick and bass share beats 1 and 3; fiddle and steel answer in the gaps the drums leave",
-  "fake_signs": [
-   "Hats playing 16ths so the two-beat turns into a rock groove",
-   "Snare with a long reverb tail instead of a dry, close sound",
-   "Fills every four bars where the style wants one pickup at bar 4",
-   "Kick doubling the backbeat and blurring the 1 and 3 pulse"
-  ],
-  "references": [
-   {
-    "artist": "Hank Williams",
-    "title": "Hey Good Lookin'",
-    "why": "Two-beat with the guitar chuck and snare locked on 2 and 4"
-   },
-   {
-    "artist": "Buck Owens",
-    "title": "Act Naturally",
-    "why": "Dry kit, hard backbeat, no decoration"
-   },
-   {
-    "artist": "George Jones",
-    "title": "White Lightning",
-    "why": "Fast two-beat with a rocking snare and a short tag ending"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Kennan Wylie with Gregg Bissonette, Hal Leonard Drumset Method, Book 2, 2017, Lesson 17",
-    "url": "",
-    "supports": "skeleton, dynamics, phrase_ends"
-   },
-   {
-    "source": "Brandon Toews, The Drummer's Toolbox: The Ultimate Guide to Learning 101 Drumming Styles, 2019",
-    "url": "",
-    "supports": "sections, interplay"
-   },
-   {
-    "source": "MDB Drums dataset, MedleyDB country sessions",
-    "url": "https://github.com/CarlSouthall/MDBDrums",
-    "supports": "repetition, dynamics"
-   }
-  ],
-  "confidence": {
-   "skeleton": "high",
-   "sections": "high",
-   "interplay": "high"
-  }
- },
- {
-  "id": "Country/Drums/train-beat",
-  "genre": "Country",
-  "instrument": "Drums",
-  "style": "train-beat",
-  "app_id": null,
-  "also_called": [
-   "train shuffle",
-   "rolling snare",
-   "choo-choo beat"
-  ],
-  "era_region": "US, 1950s rockabilly and country, revived in every decade since",
-  "tempo_bpm": [
-   120,
-   160
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none (the roll is even; some players lean a few milliseconds forward)",
-  "setup": "Snare with a coated head and wires fairly loose, brushes or Hot Rods optional, kick 20 to 22 inch, hats 14 inch; the snare dominates the balance",
-  "skeleton": "Continuous 16th notes on the snare played hand to hand with accents on 2 and 4, kick on 1 and 3, foot hi-hat on the backbeat, no hats with sticks in the verse.",
-  "figure_length_bars": 2,
-  "repetition": "The roll repeats unchanged for as long as the song needs it; the accents do the work",
-  "variation": "Accent displacement, a kick pickup on the 'a' of 4, or a switch from sticks to brushes for the second verse",
-  "phrase_ends": "Bar 4 gets a heavier accent group; bar 8 gets a two-beat snare and tom cascade without stopping the roll",
-  "sections": {
-   "intro": "Four bars of roll with bass and guitar, usually starting on the snare alone",
-   "verse": "Even roll, medium velocity, kick 1 and 3, no cymbal",
-   "pre_chorus": "Roll gains accents and a snare crescendo across four bars",
-   "chorus": "Accents heavier, ride or hats added, kick may double on the 'and' of 3",
-   "bridge": "Roll drops to brushes or the hats take over for four bars",
-   "breakdown": "Snare roll alone for two or four bars under the vocal",
-   "solo": "Roll continues with displaced accents while the soloist plays",
-   "outro": "Roll stops on a beat-1 hit or fades on the roll"
+  {
+    "id": "Country/Drums/train-beat",
+    "genre": "Country",
+    "instrument": "Drums",
+    "style": "train-beat",
+    "app_id": null,
+    "also_called": [
+      "train shuffle",
+      "rolling snare",
+      "choo-choo beat"
+    ],
+    "era_region": "US, 1950s rockabilly and country, revived in every decade since",
+    "tempo_bpm": [
+      120,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (the roll is even; some players lean a few milliseconds forward)",
+    "setup": "Snare with a coated head and wires fairly loose, brushes or Hot Rods optional, kick 20 to 22 inch, hats 14 inch; the snare dominates the balance",
+    "skeleton": "Continuous 16th notes on the snare played hand to hand with accents on 2 and 4, kick on 1 and 3, foot hi-hat on the backbeat, no hats with sticks in the verse.",
+    "figure_length_bars": 2,
+    "repetition": "The roll repeats unchanged for as long as the song needs it; the accents do the work",
+    "variation": "Accent displacement, a kick pickup on the 'a' of 4, or a switch from sticks to brushes for the second verse",
+    "phrase_ends": "Bar 4 gets a heavier accent group; bar 8 gets a two-beat snare and tom cascade without stopping the roll",
+    "sections": {
+      "intro": "Four bars of roll with bass and guitar, usually starting on the snare alone",
+      "verse": "Even roll, medium velocity, kick 1 and 3, no cymbal",
+      "pre_chorus": "Roll gains accents and a snare crescendo across four bars",
+      "chorus": "Accents heavier, ride or hats added, kick may double on the 'and' of 3",
+      "bridge": "Roll drops to brushes or the hats take over for four bars",
+      "breakdown": "Snare roll alone for two or four bars under the vocal",
+      "solo": "Roll continues with displaced accents while the soloist plays",
+      "outro": "Roll stops on a beat-1 hit or fades on the roll"
+    },
+    "dynamics": "Accents on 2 and 4 at 8, other 16ths at 3 to 5, kick 7, foot hat 4; the roll must stay audible under the vocal without swallowing it",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The snare owns the 16th subdivision, so bass plays 8ths or quarters and guitar chops; the kick stays out of the roll's way",
+    "fake_signs": [
+      "A programmed 16th hat instead of a hand-to-hand snare roll",
+      "Even velocities across the roll with no backbeat accent",
+      "Kick hitting every snare 16th and flattening the groove",
+      "Bass playing 16ths under the roll"
+    ],
+    "references": [
+      {
+        "artist": "Johnny Cash",
+        "title": "Folsom Prison Blues",
+        "why": "The reference train beat, brushes and all"
+      },
+      {
+        "artist": "Johnny Cash",
+        "title": "Big River",
+        "why": "Faster roll with a lean and a hard backbeat"
+      },
+      {
+        "artist": "George Strait",
+        "title": "High Tone Woman",
+        "why": "Modern recording of the roll with shaker and tambourine layers"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Christian Dorn, PAS Playlist: Train Beat, Percussive Arts Society, 2023",
+        "url": "https://pas.org/pas-blog/pas-playlist-train-beat",
+        "supports": "skeleton, dynamics, setup"
+      },
+      {
+        "source": "Brandon Toews, The Drummer's Toolbox, 2019",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Kennan Wylie with Gregg Bissonette, Hal Leonard Drumset Method, Book 2, 2017",
+        "url": "",
+        "supports": "phrase_ends, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "rhythm_foundation",
+      "semantic_tags": [
+        "44",
+        "country",
+        "drums",
+        "straight",
+        "trainbeat",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Accents on 2 and 4 at 8, other 16ths at 3 to 5, kick 7, foot hat 4; the roll must stay audible under the vocal without swallowing it",
-  "register": "n/a",
-  "harmony": "n/a",
-  "interplay": "The snare owns the 16th subdivision, so bass plays 8ths or quarters and guitar chops; the kick stays out of the roll's way",
-  "fake_signs": [
-   "A programmed 16th hat instead of a hand-to-hand snare roll",
-   "Even velocities across the roll with no backbeat accent",
-   "Kick hitting every snare 16th and flattening the groove",
-   "Bass playing 16ths under the roll"
-  ],
-  "references": [
-   {
-    "artist": "Johnny Cash",
-    "title": "Folsom Prison Blues",
-    "why": "The reference train beat, brushes and all"
-   },
-   {
-    "artist": "Johnny Cash",
-    "title": "Big River",
-    "why": "Faster roll with a lean and a hard backbeat"
-   },
-   {
-    "artist": "George Strait",
-    "title": "High Tone Woman",
-    "why": "Modern recording of the roll with shaker and tambourine layers"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Christian Dorn, PAS Playlist: Train Beat, Percussive Arts Society, 2023",
-    "url": "https://pas.org/pas-blog/pas-playlist-train-beat",
-    "supports": "skeleton, dynamics, setup"
-   },
-   {
-    "source": "Brandon Toews, The Drummer's Toolbox, 2019",
-    "url": "",
-    "supports": "skeleton, sections"
-   },
-   {
-    "source": "Kennan Wylie with Gregg Bissonette, Hal Leonard Drumset Method, Book 2, 2017",
-    "url": "",
-    "supports": "phrase_ends, dynamics"
-   }
-  ],
-  "confidence": {
-   "skeleton": "high",
-   "sections": "high",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Country/Drums/honky-tonk",
-  "genre": "Country",
-  "instrument": "Drums",
-  "style": "honky-tonk",
-  "app_id": null,
-  "also_called": [
-   "country shuffle",
-   "Ray Price beat",
-   "four-piece shuffle"
-  ],
-  "era_region": "US, about 1950-1970, Texas and Nashville",
-  "tempo_bpm": [
-   100,
-   140
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "6+6+6+6"
-   }
-  ],
-  "feel": "shuffle",
-  "swing": "long eighth about 62-66% of the beat",
-  "setup": "Small kit with brushes or a rim-click snare, 20 inch kick, 14 inch hats; the snare is often played as a cross-stick in the verse and opened to brushes in the chorus",
-  "skeleton": "Kick on 1 and 3, brush or rim backbeat on 2 and 4, and a triplet hi-hat pattern that marks each beat plus its swung eighth; the snare comps inside the shuffle.",
-  "figure_length_bars": 2,
-  "repetition": "The shuffle cell repeats for the whole verse; the piano and fiddle carry the variation",
-  "variation": "A ghost at the end of beat 1, a kick on the swung eighth of beat 2, or a brush swirl into the turnaround",
-  "phrase_ends": "Two-bar turnarounds are normal; bar 4 gets a snare pickup, bar 8 a triplet snare and tom fill",
-  "sections": {
-   "intro": "Brushes and walking bass for four bars, snare entering as a rim click",
-   "verse": "Rim or brush backbeat, triplet hats, kick 1 and 3",
-   "pre_chorus": "The shuffle continues with a four-bar crescendo on the snare",
-   "chorus": "Snare replaces the rim, hats open on the last triplet of 4, kick adds a push",
-   "bridge": "Ride cymbal and brushes, kick drops out for two bars",
-   "breakdown": "Rim click and bass only, no hats",
-   "solo": "Brush backbeat, ride or hats, one crash on the solo's first bar",
-   "outro": "Turnaround repeated, then a beat-1 kick and crash"
+  {
+    "id": "Country/Drums/honky-tonk",
+    "genre": "Country",
+    "instrument": "Drums",
+    "style": "honky-tonk",
+    "app_id": null,
+    "also_called": [
+      "country shuffle",
+      "Ray Price beat",
+      "four-piece shuffle"
+    ],
+    "era_region": "US, about 1950-1970, Texas and Nashville",
+    "tempo_bpm": [
+      100,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "shuffle",
+    "swing": "long eighth about 62-66% of the beat",
+    "setup": "Small kit with brushes or a rim-click snare, 20 inch kick, 14 inch hats; the snare is often played as a cross-stick in the verse and opened to brushes in the chorus",
+    "skeleton": "Kick on 1 and 3, brush or rim backbeat on 2 and 4, and a triplet hi-hat pattern that marks each beat plus its swung eighth; the snare comps inside the shuffle.",
+    "figure_length_bars": 2,
+    "repetition": "The shuffle cell repeats for the whole verse; the piano and fiddle carry the variation",
+    "variation": "A ghost at the end of beat 1, a kick on the swung eighth of beat 2, or a brush swirl into the turnaround",
+    "phrase_ends": "Two-bar turnarounds are normal; bar 4 gets a snare pickup, bar 8 a triplet snare and tom fill",
+    "sections": {
+      "intro": "Brushes and walking bass for four bars, snare entering as a rim click",
+      "verse": "Rim or brush backbeat, triplet hats, kick 1 and 3",
+      "pre_chorus": "The shuffle continues with a four-bar crescendo on the snare",
+      "chorus": "Snare replaces the rim, hats open on the last triplet of 4, kick adds a push",
+      "bridge": "Ride cymbal and brushes, kick drops out for two bars",
+      "breakdown": "Rim click and bass only, no hats",
+      "solo": "Brush backbeat, ride or hats, one crash on the solo's first bar",
+      "outro": "Turnaround repeated, then a beat-1 kick and crash"
+    },
+    "dynamics": "Rim or brush backbeat at 6 to 7, chorus snare at 8, hats 5 on the beat and 3 on the offbeats, ghosts 1 to 2",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks with the walking bass on every beat and with the piano's left-hand root on 1 and 3; leaves the offbeats for the piano's right hand",
+    "fake_signs": [
+      "Straight 16th hats under a shuffle vocal",
+      "Snare playing a rock backbeat with a long reverb",
+      "Kick on every beat instead of 1 and 3",
+      "No rim or brush option, so the verse has no dynamic room"
+    ],
+    "references": [
+      {
+        "artist": "Ray Price",
+        "title": "Crazy Arms",
+        "why": "The Ray Price shuffle itself, with the triplet feel under the vocal"
+      },
+      {
+        "artist": "Hank Williams",
+        "title": "Your Cheatin' Heart",
+        "why": "Sparse shuffle with a dry backbeat"
+      },
+      {
+        "artist": "Webb Pierce",
+        "title": "There Stands the Glass",
+        "why": "Slow honky-tonk with brushes and a rim click"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Tim Carman, The Shuffle Book, Volume 1, Hudson Music, 2025",
+        "url": "",
+        "supports": "skeleton, feel, dynamics, interplay"
+      },
+      {
+        "source": "Kennan Wylie with Gregg Bissonette, Hal Leonard Drumset Method, Book 2, 2017",
+        "url": "",
+        "supports": "sections, phrase_ends"
+      },
+      {
+        "source": "MDB Drums dataset, MedleyDB country sessions",
+        "url": "https://github.com/CarlSouthall/MDBDrums",
+        "supports": "repetition, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high"
+    },
+    "v2": {
+      "track_role": "rhythm_foundation",
+      "semantic_tags": [
+        "44",
+        "country",
+        "drums",
+        "honkytonk",
+        "midtempo",
+        "shuffle"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Rim or brush backbeat at 6 to 7, chorus snare at 8, hats 5 on the beat and 3 on the offbeats, ghosts 1 to 2",
-  "register": "n/a",
-  "harmony": "n/a",
-  "interplay": "Locks with the walking bass on every beat and with the piano's left-hand root on 1 and 3; leaves the offbeats for the piano's right hand",
-  "fake_signs": [
-   "Straight 16th hats under a shuffle vocal",
-   "Snare playing a rock backbeat with a long reverb",
-   "Kick on every beat instead of 1 and 3",
-   "No rim or brush option, so the verse has no dynamic room"
-  ],
-  "references": [
-   {
-    "artist": "Ray Price",
-    "title": "Crazy Arms",
-    "why": "The Ray Price shuffle itself, with the triplet feel under the vocal"
-   },
-   {
-    "artist": "Hank Williams",
-    "title": "Your Cheatin' Heart",
-    "why": "Sparse shuffle with a dry backbeat"
-   },
-   {
-    "artist": "Webb Pierce",
-    "title": "There Stands the Glass",
-    "why": "Slow honky-tonk with brushes and a rim click"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Tim Carman, The Shuffle Book, Volume 1, Hudson Music, 2025",
-    "url": "",
-    "supports": "skeleton, feel, dynamics, interplay"
-   },
-   {
-    "source": "Kennan Wylie with Gregg Bissonette, Hal Leonard Drumset Method, Book 2, 2017",
-    "url": "",
-    "supports": "sections, phrase_ends"
-   },
-   {
-    "source": "MDB Drums dataset, MedleyDB country sessions",
-    "url": "https://github.com/CarlSouthall/MDBDrums",
-    "supports": "repetition, dynamics"
-   }
-  ],
-  "confidence": {
-   "skeleton": "high",
-   "sections": "high",
-   "interplay": "high"
-  }
- },
- {
-  "id": "Country/Drums/western-swing",
-  "genre": "Country",
-  "instrument": "Drums",
-  "style": "western-swing",
-  "app_id": null,
-  "also_called": [
-   "Texas swing",
-   "hillbilly jazz",
-   "western dance band"
-  ],
-  "era_region": "US, Texas and Oklahoma, about 1935-1955",
-  "tempo_bpm": [
-   128,
-   168
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "6+6+6+6"
-   }
-  ],
-  "feel": "swing",
-  "swing": "long eighth about 62-68% of the beat, closer to jazz than to country shuffle",
-  "setup": "Small jazz-sized kit, 18 or 20 inch kick, snare with brushes, 13 or 14 inch hats, one ride; the drummer plays light because the horns and fiddle carry the volume",
-  "skeleton": "Swing ride pattern on 1, 2, the swung eighth after 2, 3, 4 and the swung eighth after 4; feathered kick on 1 and 3; brush or stick backbeat on 2 and 4; foot hi-hat on the backbeat.",
-  "figure_length_bars": 2,
-  "repetition": "The ride pattern repeats for the whole head; the drummer varies the comping on the snare",
-  "variation": "Brush ghosts, a kick drop on the last triplet of 4, or a switch to ride bell for the solo",
-  "phrase_ends": "Bar 4 gets a small snare answer; bar 8 gets a two-beat tom and snare cascade into the next section",
-  "sections": {
-   "intro": "Four or eight bars of ride and walking bass under a horn riff",
-   "verse": "Ride pattern, brushes, feathered kick, no fills while the head is played",
-   "pre_chorus": "Ride bell and a four-bar build",
-   "chorus": "Ride opens, snare accents heavier, kick on the 'and' of 3",
-   "bridge": "Stop-time two-bar breaks with the band hitting together",
-   "breakdown": "Kick and ride only, or tacet for a solo break",
-   "solo": "Ride bell, brush snare, the drummer pushes the soloist with accents",
-   "outro": "The head repeats, then a held tonic with a final kick"
+  {
+    "id": "Country/Drums/western-swing",
+    "genre": "Country",
+    "instrument": "Drums",
+    "style": "western-swing",
+    "app_id": null,
+    "also_called": [
+      "Texas swing",
+      "hillbilly jazz",
+      "western dance band"
+    ],
+    "era_region": "US, Texas and Oklahoma, about 1935-1955",
+    "tempo_bpm": [
+      128,
+      168
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 62-68% of the beat, closer to jazz than to country shuffle",
+    "setup": "Small jazz-sized kit, 18 or 20 inch kick, snare with brushes, 13 or 14 inch hats, one ride; the drummer plays light because the horns and fiddle carry the volume",
+    "skeleton": "Swing ride pattern on 1, 2, the swung eighth after 2, 3, 4 and the swung eighth after 4; feathered kick on 1 and 3; brush or stick backbeat on 2 and 4; foot hi-hat on the backbeat.",
+    "figure_length_bars": 2,
+    "repetition": "The ride pattern repeats for the whole head; the drummer varies the comping on the snare",
+    "variation": "Brush ghosts, a kick drop on the last triplet of 4, or a switch to ride bell for the solo",
+    "phrase_ends": "Bar 4 gets a small snare answer; bar 8 gets a two-beat tom and snare cascade into the next section",
+    "sections": {
+      "intro": "Four or eight bars of ride and walking bass under a horn riff",
+      "verse": "Ride pattern, brushes, feathered kick, no fills while the head is played",
+      "pre_chorus": "Ride bell and a four-bar build",
+      "chorus": "Ride opens, snare accents heavier, kick on the 'and' of 3",
+      "bridge": "Stop-time two-bar breaks with the band hitting together",
+      "breakdown": "Kick and ride only, or tacet for a solo break",
+      "solo": "Ride bell, brush snare, the drummer pushes the soloist with accents",
+      "outro": "The head repeats, then a held tonic with a final kick"
+    },
+    "dynamics": "Ride 7 to 8 with the swung eighth softer, snare 5 to 6, kick 5, brushes softer than sticks; the band is loud, so the kit stays light",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Rides with the walking bass, leaves the offbeats to the piano's shells, and follows the horn and fiddle phrasing rather than a fixed backbeat",
+    "fake_signs": [
+      "A country two-beat where the style wants a swing ride",
+      "Straight 8ths under swung fiddle lines",
+      "Heavy kick and snare, drowning the horns",
+      "No brush option and no dynamic difference between head and solo"
+    ],
+    "references": [
+      {
+        "artist": "Bob Wills and His Texas Playboys",
+        "title": "Take Me Back to Tulsa",
+        "why": "Swing ride, walking bass and horn riffs"
+      },
+      {
+        "artist": "Bob Wills and His Texas Playboys",
+        "title": "San Antonio Rose",
+        "why": "Slow swing with brushes and a featured fiddle"
+      },
+      {
+        "artist": "Asleep at the Wheel",
+        "title": "The Letter That Johnny Walker Read",
+        "why": "Modern revival with a light kit and a walking bass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Tim Carman, The Shuffle Book, Volume 1, Hudson Music, 2025",
+        "url": "",
+        "supports": "feel, dynamics"
+      },
+      {
+        "source": "Ed Friedland, Building Walking Bass Lines, Hal Leonard, 1995",
+        "url": "",
+        "supports": "interplay, phrase_ends"
+      },
+      {
+        "source": "Brandon Toews, The Drummer's Toolbox, 2019",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "rhythm_foundation",
+      "semantic_tags": [
+        "44",
+        "country",
+        "drums",
+        "swing",
+        "uptempo",
+        "westernswing"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Ride 7 to 8 with the swung eighth softer, snare 5 to 6, kick 5, brushes softer than sticks; the band is loud, so the kit stays light",
-  "register": "n/a",
-  "harmony": "n/a",
-  "interplay": "Rides with the walking bass, leaves the offbeats to the piano's shells, and follows the horn and fiddle phrasing rather than a fixed backbeat",
-  "fake_signs": [
-   "A country two-beat where the style wants a swing ride",
-   "Straight 8ths under swung fiddle lines",
-   "Heavy kick and snare, drowning the horns",
-   "No brush option and no dynamic difference between head and solo"
-  ],
-  "references": [
-   {
-    "artist": "Bob Wills and His Texas Playboys",
-    "title": "Take Me Back to Tulsa",
-    "why": "Swing ride, walking bass and horn riffs"
-   },
-   {
-    "artist": "Bob Wills and His Texas Playboys",
-    "title": "San Antonio Rose",
-    "why": "Slow swing with brushes and a featured fiddle"
-   },
-   {
-    "artist": "Asleep at the Wheel",
-    "title": "The Letter That Johnny Walker Read",
-    "why": "Modern revival with a light kit and a walking bass"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Tim Carman, The Shuffle Book, Volume 1, Hudson Music, 2025",
-    "url": "",
-    "supports": "feel, dynamics"
-   },
-   {
-    "source": "Ed Friedland, Building Walking Bass Lines, Hal Leonard, 1995",
-    "url": "",
-    "supports": "interplay, phrase_ends"
-   },
-   {
-    "source": "Brandon Toews, The Drummer's Toolbox, 2019",
-    "url": "",
-    "supports": "sections"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Country/Drums/bluegrass",
-  "genre": "Country",
-  "instrument": "Drums",
-  "style": "bluegrass",
-  "app_id": null,
-  "also_called": [
-   "hillbilly",
-   "newgrass",
-   "string band"
-  ],
-  "era_region": "US, Appalachia and the Southeast, from 1945",
-  "tempo_bpm": [
-   130,
-   170
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none",
-  "setup": "No kit in a real bluegrass band. When a drummer is added for a country show, a small kit with brushes, a rim click and a light kick, played far below a country two-beat",
-  "skeleton": "In a bluegrass band the kit is silent: time comes from the upright bass, the mandolin chop and the banjo roll. If a drummer is hired, kick on 1 and 3, rim or brush on 2 and 4, quarter-note hats, and no fills under the vocal.",
-  "figure_length_bars": 2,
-  "repetition": "The hired-kit pattern repeats unchanged; any variation belongs to the bass and mandolin",
-  "variation": "A kick pickup on the 'and' of 4 and a softer final backbeat, nothing more",
-  "phrase_ends": "Bar 4 gets a two-note snare pickup; bar 8 gets a short snare run that hands back to the banjo",
-  "sections": {
-   "intro": "Silent, or four bars of rim click if a kit is present",
-   "verse": "Rim or brush on 2 and 4, quarter hats, kick 1 and 3",
-   "pre_chorus": "Not a bluegrass section; the chorus follows directly",
-   "chorus": "The same light pattern, one level louder, with the quartet vocal doing the lift",
-   "bridge": "The break: the kit drops out entirely while one instrument solos",
-   "breakdown": "Tacet",
-   "solo": "Tacet or rim click only",
-   "outro": "The tag, then a beat-1 kick if a kit is present"
+  {
+    "id": "Country/Drums/bluegrass",
+    "genre": "Country",
+    "instrument": "Drums",
+    "style": "bluegrass",
+    "app_id": null,
+    "also_called": [
+      "hillbilly",
+      "newgrass",
+      "string band"
+    ],
+    "era_region": "US, Appalachia and the Southeast, from 1945",
+    "tempo_bpm": [
+      130,
+      170
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "No kit in a real bluegrass band. When a drummer is added for a country show, a small kit with brushes, a rim click and a light kick, played far below a country two-beat",
+    "skeleton": "In a bluegrass band the kit is silent: time comes from the upright bass, the mandolin chop and the banjo roll. If a drummer is hired, kick on 1 and 3, rim or brush on 2 and 4, quarter-note hats, and no fills under the vocal.",
+    "figure_length_bars": 2,
+    "repetition": "The hired-kit pattern repeats unchanged; any variation belongs to the bass and mandolin",
+    "variation": "A kick pickup on the 'and' of 4 and a softer final backbeat, nothing more",
+    "phrase_ends": "Bar 4 gets a two-note snare pickup; bar 8 gets a short snare run that hands back to the banjo",
+    "sections": {
+      "intro": "Silent, or four bars of rim click if a kit is present",
+      "verse": "Rim or brush on 2 and 4, quarter hats, kick 1 and 3",
+      "pre_chorus": "Not a bluegrass section; the chorus follows directly",
+      "chorus": "The same light pattern, one level louder, with the quartet vocal doing the lift",
+      "bridge": "The break: the kit drops out entirely while one instrument solos",
+      "breakdown": "Tacet",
+      "solo": "Tacet or rim click only",
+      "outro": "The tag, then a beat-1 kick if a kit is present"
+    },
+    "dynamics": "Rim 5 to 6, kick 6 to 8, hats 4 to 5; the kit must never cover the mandolin chop or the banjo roll",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Follows the bass and mandolin rather than leading; the kick lands with the bass root, the rim with the mandolin chop",
+    "fake_signs": [
+      "A full rock or country backbeat under a bluegrass band",
+      "Fills under the vocal or during a break",
+      "Hats playing 16ths",
+      "A kit playing through the whole song with no tacet sections"
+    ],
+    "references": [
+      {
+        "artist": "Bill Monroe",
+        "title": "Blue Moon of Kentucky",
+        "why": "No kit; the bass and mandolin carry the time"
+      },
+      {
+        "artist": "Flatt and Scruggs",
+        "title": "Foggy Mountain Breakdown",
+        "why": "Banjo roll and bass drive with no drums at all"
+      },
+      {
+        "artist": "Alison Krauss and Union Station",
+        "title": "The Lucky One",
+        "why": "Modern bluegrass with a light kit only in the choruses"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated bluegrass drum-kit method found; the idiom has no drummer, so a hired kit is described from country two-beat practice",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Keith Rosier, The Lost Art of Country Bass, Hal Leonard, 1996",
+        "url": "",
+        "supports": "sections, dynamics"
+      },
+      {
+        "source": "Mark Harrison, Country Piano, Hal Leonard, 2004",
+        "url": "https://www.halleonard.com/product/311052",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "rhythm_foundation",
+      "semantic_tags": [
+        "44",
+        "bluegrass",
+        "country",
+        "drums",
+        "straight",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Rim 5 to 6, kick 6 to 8, hats 4 to 5; the kit must never cover the mandolin chop or the banjo roll",
-  "register": "n/a",
-  "harmony": "n/a",
-  "interplay": "Follows the bass and mandolin rather than leading; the kick lands with the bass root, the rim with the mandolin chop",
-  "fake_signs": [
-   "A full rock or country backbeat under a bluegrass band",
-   "Fills under the vocal or during a break",
-   "Hats playing 16ths",
-   "A kit playing through the whole song with no tacet sections"
-  ],
-  "references": [
-   {
-    "artist": "Bill Monroe",
-    "title": "Blue Moon of Kentucky",
-    "why": "No kit; the bass and mandolin carry the time"
-   },
-   {
-    "artist": "Flatt and Scruggs",
-    "title": "Foggy Mountain Breakdown",
-    "why": "Banjo roll and bass drive with no drums at all"
-   },
-   {
-    "artist": "Alison Krauss and Union Station",
-    "title": "The Lucky One",
-    "why": "Modern bluegrass with a light kit only in the choruses"
-   }
-  ],
-  "sources": [
-   {
-    "source": "No dedicated bluegrass drum-kit method found; the idiom has no drummer, so a hired kit is described from country two-beat practice",
-    "url": "",
-    "supports": "skeleton, interplay"
-   },
-   {
-    "source": "Keith Rosier, The Lost Art of Country Bass, Hal Leonard, 1996",
-    "url": "",
-    "supports": "sections, dynamics"
-   },
-   {
-    "source": "Mark Harrison, Country Piano, Hal Leonard, 2004",
-    "url": "https://www.halleonard.com/product/311052",
-    "supports": "sections"
-   }
-  ],
-  "confidence": {
-   "skeleton": "low",
-   "sections": "medium",
-   "interplay": "low"
-  }
- },
- {
-  "id": "Country/Drums/outlaw-country",
-  "genre": "Country",
-  "instrument": "Drums",
-  "style": "outlaw-country",
-  "app_id": null,
-  "also_called": [
-   "outlaw",
-   "progressive country",
-   "Texas outlaw"
-  ],
-  "era_region": "US, Austin and Nashville, about 1972-1985",
-  "tempo_bpm": [
-   90,
-   130
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none (the backbeat sits slightly behind the grid)",
-  "setup": "Dry, close-miked kit with a 22 inch kick, a deep snare with no reverb, 14 inch hats and a ride; a towel or wallet on the snare is common",
-  "skeleton": "Kick on 1 and 3 plus one push on the 'and' of 3, dry snare on 2 and 4, flat 8th hats with no open barks, and fills kept to two or three notes at phrase ends.",
-  "figure_length_bars": 2,
-  "repetition": "Very strict; the band vamps for long stretches and the guitar, not the drums, provides the variation",
-  "variation": "A ghost on the 'a' of 2, a kick pickup on the 'a' of 4, or a ride instead of hats for the solo",
-  "phrase_ends": "Bar 4 gets a two-note snare pickup; bar 8 gets a short snare and floor-tom punch, never a long roll",
-  "sections": {
-   "intro": "Four bars of dry groove under the guitar riff",
-   "verse": "Kick 1 and 3, snare 2 and 4, flat hats, no fills",
-   "pre_chorus": "The same groove with a four-bar build on the snare",
-   "chorus": "Crash on bar 1, harder backbeat, ride or open hats",
-   "bridge": "Vamp on one chord with the kit dropping to kick and snare",
-   "breakdown": "Guitar and drums only, or tacet for four bars",
-   "solo": "Ride cymbal, steady backbeat, no crash until the solo ends",
-   "outro": "Riff repeated, then a hard stop or a fade"
+  {
+    "id": "Country/Drums/outlaw-country",
+    "genre": "Country",
+    "instrument": "Drums",
+    "style": "outlaw-country",
+    "app_id": null,
+    "also_called": [
+      "outlaw",
+      "progressive country",
+      "Texas outlaw"
+    ],
+    "era_region": "US, Austin and Nashville, about 1972-1985",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (the backbeat sits slightly behind the grid)",
+    "setup": "Dry, close-miked kit with a 22 inch kick, a deep snare with no reverb, 14 inch hats and a ride; a towel or wallet on the snare is common",
+    "skeleton": "Kick on 1 and 3 plus one push on the 'and' of 3, dry snare on 2 and 4, flat 8th hats with no open barks, and fills kept to two or three notes at phrase ends.",
+    "figure_length_bars": 2,
+    "repetition": "Very strict; the band vamps for long stretches and the guitar, not the drums, provides the variation",
+    "variation": "A ghost on the 'a' of 2, a kick pickup on the 'a' of 4, or a ride instead of hats for the solo",
+    "phrase_ends": "Bar 4 gets a two-note snare pickup; bar 8 gets a short snare and floor-tom punch, never a long roll",
+    "sections": {
+      "intro": "Four bars of dry groove under the guitar riff",
+      "verse": "Kick 1 and 3, snare 2 and 4, flat hats, no fills",
+      "pre_chorus": "The same groove with a four-bar build on the snare",
+      "chorus": "Crash on bar 1, harder backbeat, ride or open hats",
+      "bridge": "Vamp on one chord with the kit dropping to kick and snare",
+      "breakdown": "Guitar and drums only, or tacet for four bars",
+      "solo": "Ride cymbal, steady backbeat, no crash until the solo ends",
+      "outro": "Riff repeated, then a hard stop or a fade"
+    },
+    "dynamics": "Snare 8, kick 7, hats 4 to 5 with almost no accent, ghosts 1; the chorus is louder only through the crash and the guitars",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Sits under the Telecaster and lets the bass carry the low end; the kick lands with the bass root and stays clear of the guitar fills",
+    "fake_signs": [
+      "A polished, reverberant kit where the style wants dry and close",
+      "Fills every four bars instead of two notes at bar 8",
+      "Open hats and crash-riding through the verse",
+      "A programmed, perfectly even backbeat with no behind-the-beat push"
+    ],
+    "references": [
+      {
+        "artist": "Waylon Jennings",
+        "title": "Are You Sure Hank Done It This Way",
+        "why": "Dry kit, sparse fills, bass and guitar carry the song"
+      },
+      {
+        "artist": "Merle Haggard",
+        "title": "Mama Tried",
+        "why": "Hard backbeat with a Telecaster and a walking bass"
+      },
+      {
+        "artist": "Willie Nelson",
+        "title": "Blue Eyes Crying in the Rain",
+        "why": "Minimal kit and a behind-the-beat feel"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Kennan Wylie with Gregg Bissonette, Hal Leonard Drumset Method, Book 2, 2017",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Keith Rosier, The Lost Art of Country Bass, Hal Leonard, 1996",
+        "url": "",
+        "supports": "interplay, sections"
+      },
+      {
+        "source": "MDB Drums dataset, MedleyDB country sessions",
+        "url": "https://github.com/CarlSouthall/MDBDrums",
+        "supports": "repetition, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "rhythm_foundation",
+      "semantic_tags": [
+        "44",
+        "country",
+        "drums",
+        "midtempo",
+        "outlawcountry",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Snare 8, kick 7, hats 4 to 5 with almost no accent, ghosts 1; the chorus is louder only through the crash and the guitars",
-  "register": "n/a",
-  "harmony": "n/a",
-  "interplay": "Sits under the Telecaster and lets the bass carry the low end; the kick lands with the bass root and stays clear of the guitar fills",
-  "fake_signs": [
-   "A polished, reverberant kit where the style wants dry and close",
-   "Fills every four bars instead of two notes at bar 8",
-   "Open hats and crash-riding through the verse",
-   "A programmed, perfectly even backbeat with no behind-the-beat push"
-  ],
-  "references": [
-   {
-    "artist": "Waylon Jennings",
-    "title": "Are You Sure Hank Done It This Way",
-    "why": "Dry kit, sparse fills, bass and guitar carry the song"
-   },
-   {
-    "artist": "Merle Haggard",
-    "title": "Mama Tried",
-    "why": "Hard backbeat with a Telecaster and a walking bass"
-   },
-   {
-    "artist": "Willie Nelson",
-    "title": "Blue Eyes Crying in the Rain",
-    "why": "Minimal kit and a behind-the-beat feel"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Kennan Wylie with Gregg Bissonette, Hal Leonard Drumset Method, Book 2, 2017",
-    "url": "",
-    "supports": "skeleton, dynamics"
-   },
-   {
-    "source": "Keith Rosier, The Lost Art of Country Bass, Hal Leonard, 1996",
-    "url": "",
-    "supports": "interplay, sections"
-   },
-   {
-    "source": "MDB Drums dataset, MedleyDB country sessions",
-    "url": "https://github.com/CarlSouthall/MDBDrums",
-    "supports": "repetition, dynamics"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Country/Drums/modern-country",
-  "genre": "Country",
-  "instrument": "Drums",
-  "style": "modern-country",
-  "app_id": null,
-  "also_called": [
-   "country pop",
-   "new country",
-   "arena country"
-  ],
-  "era_region": "US, Nashville, 1995 to present",
-  "tempo_bpm": [
-   90,
-   130
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none",
-  "setup": "Studio kit with a 22 inch kick, a tight snare layered with a clap or a second snare, 14 inch hats, two crashes; a programmed loop or shaker often sits under the live kit",
-  "skeleton": "Kick on 1 and a pushed 'and' of 2 plus beat 3, snare and clap together on 2 and 4, 8th hats with a soft offbeat, and a 16th shaker layer in the chorus; the pre-chorus usually strips the drums.",
-  "figure_length_bars": 2,
-  "repetition": "A tight two-bar loop that repeats through the verse, with section-level changes rather than bar-level fills",
-  "variation": "A second kick anticipation on the 'and' of 4, a hat choke, or a switch from hats to 16th shaker in the chorus",
-  "phrase_ends": "Bar 4 gets a one-beat snare and tom burst; bar 8 gets a two-beat fill with a crash and a beat-4 stop before the chorus",
-  "sections": {
-   "intro": "Loop or filtered kit for four or eight bars, drums entering on bar 5",
-   "verse": "Tight kick, snare and clap, hats 8ths, no crashes",
-   "pre_chorus": "Drums drop out or halve, one bar of silence before the chorus",
-   "chorus": "Crash on bar 1, clap and snare together, 16th shaker, bigger kick syncopation",
-   "bridge": "Half-time or stripped to kick and clap, building over eight bars",
-   "breakdown": "Kick and vocal only, then a one-bar snare lift",
-   "solo": "Chorus groove with the guitar on top",
-   "outro": "Tag on the chorus hook, clean beat-1 ending"
+  {
+    "id": "Country/Drums/modern-country",
+    "genre": "Country",
+    "instrument": "Drums",
+    "style": "modern-country",
+    "app_id": null,
+    "also_called": [
+      "country pop",
+      "new country",
+      "arena country"
+    ],
+    "era_region": "US, Nashville, 1995 to present",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Studio kit with a 22 inch kick, a tight snare layered with a clap or a second snare, 14 inch hats, two crashes; a programmed loop or shaker often sits under the live kit",
+    "skeleton": "Kick on 1 and a pushed 'and' of 2 plus beat 3, snare and clap together on 2 and 4, 8th hats with a soft offbeat, and a 16th shaker layer in the chorus; the pre-chorus usually strips the drums.",
+    "figure_length_bars": 2,
+    "repetition": "A tight two-bar loop that repeats through the verse, with section-level changes rather than bar-level fills",
+    "variation": "A second kick anticipation on the 'and' of 4, a hat choke, or a switch from hats to 16th shaker in the chorus",
+    "phrase_ends": "Bar 4 gets a one-beat snare and tom burst; bar 8 gets a two-beat fill with a crash and a beat-4 stop before the chorus",
+    "sections": {
+      "intro": "Loop or filtered kit for four or eight bars, drums entering on bar 5",
+      "verse": "Tight kick, snare and clap, hats 8ths, no crashes",
+      "pre_chorus": "Drums drop out or halve, one bar of silence before the chorus",
+      "chorus": "Crash on bar 1, clap and snare together, 16th shaker, bigger kick syncopation",
+      "bridge": "Half-time or stripped to kick and clap, building over eight bars",
+      "breakdown": "Kick and vocal only, then a one-bar snare lift",
+      "solo": "Chorus groove with the guitar on top",
+      "outro": "Tag on the chorus hook, clean beat-1 ending"
+    },
+    "dynamics": "Verse snare 8 to 9, chorus snare 9, clap 7 to 8, hats 4 to 6, kick 8 to 9; the lift is 1.5 to 2 times the verse energy",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and bass share a syncopated pocket; clap doubles the snare; the hats and shaker leave room for the vocal's 2 to 5 kHz range",
+    "fake_signs": [
+      "No pre-chorus drop, so the chorus has nothing to lift from",
+      "A rock snare with a long reverb in place of a tight layered sound",
+      "Hats playing 16ths in the verse and chorus with identical velocity",
+      "Fills that ignore the vocal and cover the last word of each line"
+    ],
+    "references": [
+      {
+        "artist": "Keith Urban",
+        "title": "Somebody Like You",
+        "why": "Pop backbeat with a pushed kick and a bright chorus"
+      },
+      {
+        "artist": "Shania Twain",
+        "title": "Any Man of Mine",
+        "why": "Section-level drum switches and a hard chorus lift"
+      },
+      {
+        "artist": "Florida Georgia Line",
+        "title": "Cruise",
+        "why": "Loop-based modern country with a clap layer"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Kennan Wylie with Gregg Bissonette, Hal Leonard Drumset Method, Book 2, 2017",
+        "url": "",
+        "supports": "skeleton, dynamics, phrase_ends, interplay"
+      },
+      {
+        "source": "Brandon Toews, The Drummer's Toolbox, 2019",
+        "url": "",
+        "supports": "sections, phrase_ends"
+      },
+      {
+        "source": "MDB Drums dataset, MedleyDB country sessions",
+        "url": "https://github.com/CarlSouthall/MDBDrums",
+        "supports": "repetition, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high"
+    },
+    "v2": {
+      "track_role": "rhythm_foundation",
+      "semantic_tags": [
+        "44",
+        "country",
+        "drums",
+        "midtempo",
+        "moderncountry",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Verse snare 8 to 9, chorus snare 9, clap 7 to 8, hats 4 to 6, kick 8 to 9; the lift is 1.5 to 2 times the verse energy",
-  "register": "n/a",
-  "harmony": "n/a",
-  "interplay": "Kick and bass share a syncopated pocket; clap doubles the snare; the hats and shaker leave room for the vocal's 2 to 5 kHz range",
-  "fake_signs": [
-   "No pre-chorus drop, so the chorus has nothing to lift from",
-   "A rock snare with a long reverb in place of a tight layered sound",
-   "Hats playing 16ths in the verse and chorus with identical velocity",
-   "Fills that ignore the vocal and cover the last word of each line"
-  ],
-  "references": [
-   {
-    "artist": "Keith Urban",
-    "title": "Somebody Like You",
-    "why": "Pop backbeat with a pushed kick and a bright chorus"
-   },
-   {
-    "artist": "Shania Twain",
-    "title": "Any Man of Mine",
-    "why": "Section-level drum switches and a hard chorus lift"
-   },
-   {
-    "artist": "Florida Georgia Line",
-    "title": "Cruise",
-    "why": "Loop-based modern country with a clap layer"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Kennan Wylie with Gregg Bissonette, Hal Leonard Drumset Method, Book 2, 2017",
-    "url": "",
-    "supports": "skeleton, dynamics, phrase_ends, interplay"
-   },
-   {
-    "source": "Brandon Toews, The Drummer's Toolbox, 2019",
-    "url": "",
-    "supports": "sections, phrase_ends"
-   },
-   {
-    "source": "MDB Drums dataset, MedleyDB country sessions",
-    "url": "https://github.com/CarlSouthall/MDBDrums",
-    "supports": "repetition, dynamics"
-   }
-  ],
-  "confidence": {
-   "skeleton": "high",
-   "sections": "high",
-   "interplay": "high"
-  }
- },
- {
-  "id": "Country/Drums/americana",
-  "genre": "Country",
-  "instrument": "Drums",
-  "style": "americana",
-  "app_id": null,
-  "also_called": [
-   "roots music",
-   "alt-country",
-   "Americana roots"
-  ],
-  "era_region": "US, 1990s to present",
-  "tempo_bpm": [
-   80,
-   120
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none, or a light 54-56% shuffle on the eighth",
-  "setup": "Small kit, 20 inch kick, a snare with brushes or a towel, 13 inch hats, a shaker or tambourine on a stand; room mics do more work than close mics",
-  "skeleton": "Soft kick on 1 and 3, roomy snare on 2 and 4, quiet 8th hats and a shaker; the verse often has no hats at all until the second half.",
-  "figure_length_bars": 2,
-  "repetition": "Loops for long stretches; the arrangement changes by adding or removing instruments, not by drum fills",
-  "variation": "A quiet kick on the 'and' of 2, a shaker accent, or a switch from brushes to sticks at the last chorus",
-  "phrase_ends": "Bar 4 gets two soft snare taps; bar 8 gets a short floor-tom answer, never a roll",
-  "sections": {
-   "intro": "Often silent for four bars, or shaker only",
-   "verse": "Brushes or rim, soft kick, no hats",
-   "pre_chorus": "A four-bar build with the snare moving from rim to brush",
-   "chorus": "Full kit at low volume, shaker and tambourine, one crash on bar 1",
-   "bridge": "Tacet or kick only while the vocal carries",
-   "breakdown": "Silent for four bars",
-   "solo": "Brushes and shaker, no crash",
-   "outro": "Instruments drop out one by one, ending on a held chord"
+  {
+    "id": "Country/Drums/americana",
+    "genre": "Country",
+    "instrument": "Drums",
+    "style": "americana",
+    "app_id": null,
+    "also_called": [
+      "roots music",
+      "alt-country",
+      "Americana roots"
+    ],
+    "era_region": "US, 1990s to present",
+    "tempo_bpm": [
+      80,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none, or a light 54-56% shuffle on the eighth",
+    "setup": "Small kit, 20 inch kick, a snare with brushes or a towel, 13 inch hats, a shaker or tambourine on a stand; room mics do more work than close mics",
+    "skeleton": "Soft kick on 1 and 3, roomy snare on 2 and 4, quiet 8th hats and a shaker; the verse often has no hats at all until the second half.",
+    "figure_length_bars": 2,
+    "repetition": "Loops for long stretches; the arrangement changes by adding or removing instruments, not by drum fills",
+    "variation": "A quiet kick on the 'and' of 2, a shaker accent, or a switch from brushes to sticks at the last chorus",
+    "phrase_ends": "Bar 4 gets two soft snare taps; bar 8 gets a short floor-tom answer, never a roll",
+    "sections": {
+      "intro": "Often silent for four bars, or shaker only",
+      "verse": "Brushes or rim, soft kick, no hats",
+      "pre_chorus": "A four-bar build with the snare moving from rim to brush",
+      "chorus": "Full kit at low volume, shaker and tambourine, one crash on bar 1",
+      "bridge": "Tacet or kick only while the vocal carries",
+      "breakdown": "Silent for four bars",
+      "solo": "Brushes and shaker, no crash",
+      "outro": "Instruments drop out one by one, ending on a held chord"
+    },
+    "dynamics": "Snare 4 to 5, kick 5 to 6, hats 3 to 4, shaker 3; the whole kit stays below the acoustic guitar",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Follows the acoustic guitar and vocal; the bass plays long roots, the drums answer only at phrase ends",
+    "fake_signs": [
+      "A loud rock kit in an intimate arrangement",
+      "Every instrument playing through every section with no entries or exits",
+      "Quantised timing where the style wants human looseness",
+      "No brush, rim or shaker option in the sound"
+    ],
+    "references": [
+      {
+        "artist": "Jason Isbell",
+        "title": "Cover Me Up",
+        "why": "Quiet kit that grows by arrangement, not by volume"
+      },
+      {
+        "artist": "The Avett Brothers",
+        "title": "I and Love and You",
+        "why": "Brush kit and handclaps under an acoustic arrangement"
+      },
+      {
+        "artist": "Brandi Carlile",
+        "title": "The Story",
+        "why": "Slow build with a small kit and a wide room sound"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Americana drum method found; the part is described from country two-beat practice and listening analysis",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Kennan Wylie with Gregg Bissonette, Hal Leonard Drumset Method, Book 2, 2017",
+        "url": "",
+        "supports": "sections, dynamics"
+      },
+      {
+        "source": "MDB Drums dataset, MedleyDB country sessions",
+        "url": "https://github.com/CarlSouthall/MDBDrums",
+        "supports": "repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "rhythm_foundation",
+      "semantic_tags": [
+        "44",
+        "americana",
+        "country",
+        "drums",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Snare 4 to 5, kick 5 to 6, hats 3 to 4, shaker 3; the whole kit stays below the acoustic guitar",
-  "register": "n/a",
-  "harmony": "n/a",
-  "interplay": "Follows the acoustic guitar and vocal; the bass plays long roots, the drums answer only at phrase ends",
-  "fake_signs": [
-   "A loud rock kit in an intimate arrangement",
-   "Every instrument playing through every section with no entries or exits",
-   "Quantised timing where the style wants human looseness",
-   "No brush, rim or shaker option in the sound"
-  ],
-  "references": [
-   {
-    "artist": "Jason Isbell",
-    "title": "Cover Me Up",
-    "why": "Quiet kit that grows by arrangement, not by volume"
-   },
-   {
-    "artist": "The Avett Brothers",
-    "title": "I and Love and You",
-    "why": "Brush kit and handclaps under an acoustic arrangement"
-   },
-   {
-    "artist": "Brandi Carlile",
-    "title": "The Story",
-    "why": "Slow build with a small kit and a wide room sound"
-   }
-  ],
-  "sources": [
-   {
-    "source": "No dedicated Americana drum method found; the part is described from country two-beat practice and listening analysis",
-    "url": "",
-    "supports": "skeleton, interplay"
-   },
-   {
-    "source": "Kennan Wylie with Gregg Bissonette, Hal Leonard Drumset Method, Book 2, 2017",
-    "url": "",
-    "supports": "sections, dynamics"
-   },
-   {
-    "source": "MDB Drums dataset, MedleyDB country sessions",
-    "url": "https://github.com/CarlSouthall/MDBDrums",
-    "supports": "repetition"
-   }
-  ],
-  "confidence": {
-   "skeleton": "low",
-   "sections": "medium",
-   "interplay": "low"
-  }
- },
- {
-  "id": "Country/Drums/folk-rock",
-  "genre": "Country",
-  "instrument": "Drums",
-  "style": "folk-rock",
-  "app_id": null,
-  "also_called": [
-   "country rock",
-   "acoustic rock",
-   "jangle rock"
-  ],
-  "era_region": "US and UK, about 1965-1975",
-  "tempo_bpm": [
-   95,
-   135
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none",
-  "setup": "Standard kit with a 20 or 22 inch kick, a medium snare, 14 inch hats, one crash and a tambourine; the sound is natural, not gated",
-  "skeleton": "Kick on 1, 3 and the 'and' of 2, snare on 2 and 4, 8th hats, tambourine on the offbeats; the kit plays through the verse and lifts into the chorus with a crash.",
-  "figure_length_bars": 2,
-  "repetition": "The two-bar groove repeats through the verse and chorus; the tambourine and crash mark the sections",
-  "variation": "A kick on the 'and' of 3, a ghost on the 'a' of 4, or a switch to ride for the last chorus",
-  "phrase_ends": "Bar 4 gets a one-beat snare and tom lift; bar 8 gets a two-beat fill into the chorus",
-  "sections": {
-   "intro": "Four bars of guitar and light kit, drums entering on bar 3",
-   "verse": "Kick 1 and 3 with the 'and' of 2, snare 2 and 4, hats 8ths, tambourine offbeat",
-   "pre_chorus": "A four-bar build with the snare and a crash on the last bar",
-   "chorus": "Crash on bar 1, tambourine louder, bass octave, fuller kit",
-   "bridge": "Half-time or kick only for four bars",
-   "breakdown": "Tacet for two or four bars",
-   "solo": "Ride cymbal and steady backbeat",
-   "outro": "Chorus repeated, then a beat-1 ending or fade"
+  {
+    "id": "Country/Drums/folk-rock",
+    "genre": "Country",
+    "instrument": "Drums",
+    "style": "folk-rock",
+    "app_id": null,
+    "also_called": [
+      "country rock",
+      "acoustic rock",
+      "jangle rock"
+    ],
+    "era_region": "US and UK, about 1965-1975",
+    "tempo_bpm": [
+      95,
+      135
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Standard kit with a 20 or 22 inch kick, a medium snare, 14 inch hats, one crash and a tambourine; the sound is natural, not gated",
+    "skeleton": "Kick on 1, 3 and the 'and' of 2, snare on 2 and 4, 8th hats, tambourine on the offbeats; the kit plays through the verse and lifts into the chorus with a crash.",
+    "figure_length_bars": 2,
+    "repetition": "The two-bar groove repeats through the verse and chorus; the tambourine and crash mark the sections",
+    "variation": "A kick on the 'and' of 3, a ghost on the 'a' of 4, or a switch to ride for the last chorus",
+    "phrase_ends": "Bar 4 gets a one-beat snare and tom lift; bar 8 gets a two-beat fill into the chorus",
+    "sections": {
+      "intro": "Four bars of guitar and light kit, drums entering on bar 3",
+      "verse": "Kick 1 and 3 with the 'and' of 2, snare 2 and 4, hats 8ths, tambourine offbeat",
+      "pre_chorus": "A four-bar build with the snare and a crash on the last bar",
+      "chorus": "Crash on bar 1, tambourine louder, bass octave, fuller kit",
+      "bridge": "Half-time or kick only for four bars",
+      "breakdown": "Tacet for two or four bars",
+      "solo": "Ride cymbal and steady backbeat",
+      "outro": "Chorus repeated, then a beat-1 ending or fade"
+    },
+    "dynamics": "Snare 7 in the verse and 8 in the chorus, kick 6 to 7, hats 4 to 5, tambourine 5 to 6",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locked to the acoustic guitar's 8ths and the bass root on 1 and 3; the tambourine marks the backbeat with the snare",
+    "fake_signs": [
+      "A heavy rock kit under a light acoustic arrangement",
+      "No tambourine, leaving the backbeat thin",
+      "Snare and kick with a modern compressed sound instead of a natural room",
+      "Fills that ignore the vocal line"
+    ],
+    "references": [
+      {
+        "artist": "The Byrds",
+        "title": "Mr. Tambourine Man",
+        "why": "Jangly 12-string with a plain backbeat and tambourine"
+      },
+      {
+        "artist": "The Band",
+        "title": "The Weight",
+        "why": "Loose kit, organ and a conversational vocal"
+      },
+      {
+        "artist": "Crosby, Stills and Nash",
+        "title": "Suite: Judy Blue Eyes",
+        "why": "Acoustic drive with a light kit and hand percussion"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated folk-rock drum method found; the part is described from country two-beat practice and listening analysis",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Brandon Toews, The Drummer's Toolbox, 2019",
+        "url": "",
+        "supports": "sections, dynamics"
+      },
+      {
+        "source": "MDB Drums dataset, MedleyDB country sessions",
+        "url": "https://github.com/CarlSouthall/MDBDrums",
+        "supports": "repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "rhythm_foundation",
+      "semantic_tags": [
+        "44",
+        "country",
+        "drums",
+        "folkrock",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Snare 7 in the verse and 8 in the chorus, kick 6 to 7, hats 4 to 5, tambourine 5 to 6",
-  "register": "n/a",
-  "harmony": "n/a",
-  "interplay": "Locked to the acoustic guitar's 8ths and the bass root on 1 and 3; the tambourine marks the backbeat with the snare",
-  "fake_signs": [
-   "A heavy rock kit under a light acoustic arrangement",
-   "No tambourine, leaving the backbeat thin",
-   "Snare and kick with a modern compressed sound instead of a natural room",
-   "Fills that ignore the vocal line"
-  ],
-  "references": [
-   {
-    "artist": "The Byrds",
-    "title": "Mr. Tambourine Man",
-    "why": "Jangly 12-string with a plain backbeat and tambourine"
-   },
-   {
-    "artist": "The Band",
-    "title": "The Weight",
-    "why": "Loose kit, organ and a conversational vocal"
-   },
-   {
-    "artist": "Crosby, Stills and Nash",
-    "title": "Suite: Judy Blue Eyes",
-    "why": "Acoustic drive with a light kit and hand percussion"
-   }
-  ],
-  "sources": [
-   {
-    "source": "No dedicated folk-rock drum method found; the part is described from country two-beat practice and listening analysis",
-    "url": "",
-    "supports": "skeleton, interplay"
-   },
-   {
-    "source": "Brandon Toews, The Drummer's Toolbox, 2019",
-    "url": "",
-    "supports": "sections, dynamics"
-   },
-   {
-    "source": "MDB Drums dataset, MedleyDB country sessions",
-    "url": "https://github.com/CarlSouthall/MDBDrums",
-    "supports": "repetition"
-   }
-  ],
-  "confidence": {
-   "skeleton": "low",
-   "sections": "medium",
-   "interplay": "low"
+  {
+    "id": "Country/Drums/country-ballad",
+    "genre": "Country",
+    "instrument": "Drums",
+    "style": "country-ballad",
+    "app_id": null,
+    "also_called": [
+      "country waltz",
+      "tearjerker",
+      "slow country"
+    ],
+    "era_region": "US, Nashville, 1950 to present",
+    "tempo_bpm": [
+      60,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      },
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Small kit with a 20 inch kick, a snare played with side-stick, 14 inch hats, one crash and brushes; the 3/4 version uses the same kit with the hats marking every beat",
+    "skeleton": "In 3/4: kick on 1, side-stick on 2 and 3, quiet hat on every beat. In 4/4: kick on 1 and 3, side-stick on 2 and 4, hats on quarters. The snare only opens to a full backbeat in the last chorus.",
+    "figure_length_bars": 2,
+    "repetition": "The verse pattern repeats unchanged; the arrangement grows by adding strings, steel and a full snare",
+    "variation": "A soft kick pickup on beat 3, a hat softening at the end of the bar, or a switch from side-stick to snare in the final chorus",
+    "phrase_ends": "Bar 4 gets a gentle snare pickup; bar 8 gets a short roll or a two-note tom answer into the chorus",
+    "sections": {
+      "intro": "Piano or steel alone, drums entering on bar 5 with side-stick",
+      "verse": "Side-stick, soft kick, hats, no cymbals",
+      "pre_chorus": "A four-bar roll or a bass-drum heartbeat",
+      "chorus": "Full snare, crash on bar 1, hats to ride, bass 8ths",
+      "bridge": "Drums drop out for two bars, then a roll back in",
+      "breakdown": "Tacet while the vocal and piano hold",
+      "solo": "Side-stick and brushes, one crash at the end",
+      "outro": "Ritardando, final crash, held tonic"
+    },
+    "dynamics": "Side-stick 4 to 5, full snare 7 to 8, kick 5 to 7, hats 3 to 4; the last chorus is the only loud section",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Side-stick locks with the piano's right-hand chord on beats 2 and 3 in 3/4; the kick follows the bass root; the drummer leaves the vocal's phrase ends to the steel",
+    "fake_signs": [
+      "A loud kit in the first verse",
+      "Side-stick with the same velocity as the chorus snare",
+      "No difference between the 3/4 waltz and a 4/4 ballad",
+      "Fills that rush the ritardando"
+    ],
+    "references": [
+      {
+        "artist": "Patsy Cline",
+        "title": "Crazy",
+        "why": "Sparse kit and piano under a slow vocal"
+      },
+      {
+        "artist": "Tammy Wynette",
+        "title": "Stand by Your Man",
+        "why": "Slow build from side-stick to full snare"
+      },
+      {
+        "artist": "Anne Murray",
+        "title": "Could I Have This Dance",
+        "why": "Country waltz in 3/4 with a light kit"
+      },
+      {
+        "artist": "George Jones",
+        "title": "He Stopped Loving Her Today",
+        "why": "Ballad arrangement with a late, big chorus"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Kennan Wylie with Gregg Bissonette, Hal Leonard Drumset Method, Book 2, 2017",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Brandon Toews, The Drummer's Toolbox, 2019",
+        "url": "",
+        "supports": "sections, phrase_ends"
+      },
+      {
+        "source": "MDB Drums dataset, MedleyDB country sessions",
+        "url": "https://github.com/CarlSouthall/MDBDrums",
+        "supports": "repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "rhythm_foundation",
+      "semantic_tags": [
+        "34",
+        "country",
+        "countryballad",
+        "drums",
+        "slow",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   }
- },
- {
-  "id": "Country/Drums/country-ballad",
-  "genre": "Country",
-  "instrument": "Drums",
-  "style": "country-ballad",
-  "app_id": null,
-  "also_called": [
-   "country waltz",
-   "tearjerker",
-   "slow country"
-  ],
-  "era_region": "US, Nashville, 1950 to present",
-  "tempo_bpm": [
-   60,
-   80
-  ],
-  "meters": [
-   {
-    "meter": "3/4",
-    "grouping": "4+4+4"
-   },
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none",
-  "setup": "Small kit with a 20 inch kick, a snare played with side-stick, 14 inch hats, one crash and brushes; the 3/4 version uses the same kit with the hats marking every beat",
-  "skeleton": "In 3/4: kick on 1, side-stick on 2 and 3, quiet hat on every beat. In 4/4: kick on 1 and 3, side-stick on 2 and 4, hats on quarters. The snare only opens to a full backbeat in the last chorus.",
-  "figure_length_bars": 2,
-  "repetition": "The verse pattern repeats unchanged; the arrangement grows by adding strings, steel and a full snare",
-  "variation": "A soft kick pickup on beat 3, a hat softening at the end of the bar, or a switch from side-stick to snare in the final chorus",
-  "phrase_ends": "Bar 4 gets a gentle snare pickup; bar 8 gets a short roll or a two-note tom answer into the chorus",
-  "sections": {
-   "intro": "Piano or steel alone, drums entering on bar 5 with side-stick",
-   "verse": "Side-stick, soft kick, hats, no cymbals",
-   "pre_chorus": "A four-bar roll or a bass-drum heartbeat",
-   "chorus": "Full snare, crash on bar 1, hats to ride, bass 8ths",
-   "bridge": "Drums drop out for two bars, then a roll back in",
-   "breakdown": "Tacet while the vocal and piano hold",
-   "solo": "Side-stick and brushes, one crash at the end",
-   "outro": "Ritardando, final crash, held tonic"
-  },
-  "dynamics": "Side-stick 4 to 5, full snare 7 to 8, kick 5 to 7, hats 3 to 4; the last chorus is the only loud section",
-  "register": "n/a",
-  "harmony": "n/a",
-  "interplay": "Side-stick locks with the piano's right-hand chord on beats 2 and 3 in 3/4; the kick follows the bass root; the drummer leaves the vocal's phrase ends to the steel",
-  "fake_signs": [
-   "A loud kit in the first verse",
-   "Side-stick with the same velocity as the chorus snare",
-   "No difference between the 3/4 waltz and a 4/4 ballad",
-   "Fills that rush the ritardando"
-  ],
-  "references": [
-   {
-    "artist": "Patsy Cline",
-    "title": "Crazy",
-    "why": "Sparse kit and piano under a slow vocal"
-   },
-   {
-    "artist": "Tammy Wynette",
-    "title": "Stand by Your Man",
-    "why": "Slow build from side-stick to full snare"
-   },
-   {
-    "artist": "Anne Murray",
-    "title": "Could I Have This Dance",
-    "why": "Country waltz in 3/4 with a light kit"
-   },
-   {
-    "artist": "George Jones",
-    "title": "He Stopped Loving Her Today",
-    "why": "Ballad arrangement with a late, big chorus"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Kennan Wylie with Gregg Bissonette, Hal Leonard Drumset Method, Book 2, 2017",
-    "url": "",
-    "supports": "skeleton, dynamics"
-   },
-   {
-    "source": "Brandon Toews, The Drummer's Toolbox, 2019",
-    "url": "",
-    "supports": "sections, phrase_ends"
-   },
-   {
-    "source": "MDB Drums dataset, MedleyDB country sessions",
-    "url": "https://github.com/CarlSouthall/MDBDrums",
-    "supports": "repetition"
-   }
-  ],
-  "confidence": {
-   "skeleton": "high",
-   "sections": "high",
-   "interplay": "medium"
-  }
- }
 ]

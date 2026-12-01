@@ -94,6 +94,36 @@
       "skeleton": "high",
       "sections": "medium",
       "interplay": "high"
+    },
+    "v2": {
+      "track_role": "rhythm_foundation",
+      "semantic_tags": [
+        "44",
+        "african",
+        "afrobeat",
+        "drums",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -186,6 +216,36 @@
       "skeleton": "low",
       "sections": "medium",
       "interplay": "low"
+    },
+    "v2": {
+      "track_role": "rhythm_foundation",
+      "semantic_tags": [
+        "44",
+        "african",
+        "afrobeats",
+        "drums",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -281,6 +341,36 @@
       "skeleton": "high",
       "sections": "medium",
       "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "rhythm_foundation",
+      "semantic_tags": [
+        "44",
+        "african",
+        "drums",
+        "highlife",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -371,6 +461,36 @@
       "skeleton": "low",
       "sections": "medium",
       "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "rhythm_foundation",
+      "semantic_tags": [
+        "44",
+        "african",
+        "drums",
+        "juju",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -457,6 +577,36 @@
       "skeleton": "low",
       "sections": "high",
       "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "rhythm_foundation",
+      "semantic_tags": [
+        "44",
+        "african",
+        "drums",
+        "soukous",
+        "straight",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -547,6 +697,36 @@
       "skeleton": "low",
       "sections": "medium",
       "interplay": "low"
+    },
+    "v2": {
+      "track_role": "rhythm_foundation",
+      "semantic_tags": [
+        "44",
+        "african",
+        "drums",
+        "mbalax",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -633,6 +813,36 @@
       "skeleton": "low",
       "sections": "medium",
       "interplay": "low"
+    },
+    "v2": {
+      "track_role": "rhythm_foundation",
+      "semantic_tags": [
+        "44",
+        "african",
+        "amapiano",
+        "drums",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -729,6 +939,36 @@
       "skeleton": "low",
       "sections": "medium",
       "interplay": "low"
+    },
+    "v2": {
+      "track_role": "rhythm_foundation",
+      "semantic_tags": [
+        "68",
+        "african",
+        "drums",
+        "ethiojazz",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -825,6 +1065,36 @@
       "skeleton": "low",
       "sections": "low",
       "interplay": "low"
+    },
+    "v2": {
+      "track_role": "rhythm_foundation",
+      "semantic_tags": [
+        "68",
+        "african",
+        "drums",
+        "gnawa",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   }
 ]

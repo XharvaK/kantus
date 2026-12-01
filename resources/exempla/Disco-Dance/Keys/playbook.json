@@ -5,10 +5,22 @@
     "instrument": "Keys",
     "style": "disco",
     "app_id": "rhythmicChords",
-    "also_called": ["disco-piano", "disco-ep", "string-machine-disco"],
+    "also_called": [
+      "disco-piano",
+      "disco-ep",
+      "string-machine-disco"
+    ],
     "era_region": "US (New York, Philadelphia, Miami), 1974-1980",
-    "tempo_bpm": [110, 130],
-    "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+    "tempo_bpm": [
+      110,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
     "feel": "straight",
     "swing": "none (straight 16ths, with a light push on the offbeat stabs)",
     "setup": "Wurlitzer 200 or Fender Rhodes through a clean amp, a Hohner Clavinet through a wah or phase pedal, and an acoustic piano; the string machine (Solina, ARP String Ensemble) sits above the piano for the sustained pad",
@@ -39,17 +51,79 @@
       "Stabs that land on the kick instead of between kicks"
     ],
     "references": [
-      {"artist": "Chic", "title": "Le Freak", "why": "Clavinet and piano stabs locked to the offbeat"},
-      {"artist": "Sister Sledge", "title": "We Are Family", "why": "Piano and string pad under a vocal group"},
-      {"artist": "The Trammps", "title": "Disco Inferno", "why": "Rhodes and piano comping over a live kit"},
-      {"artist": "Donna Summer", "title": "Bad Girls", "why": "Keyboard stabs sharing the offbeat with the guitar"}
+      {
+        "artist": "Chic",
+        "title": "Le Freak",
+        "why": "Clavinet and piano stabs locked to the offbeat"
+      },
+      {
+        "artist": "Sister Sledge",
+        "title": "We Are Family",
+        "why": "Piano and string pad under a vocal group"
+      },
+      {
+        "artist": "The Trammps",
+        "title": "Disco Inferno",
+        "why": "Rhodes and piano comping over a live kit"
+      },
+      {
+        "artist": "Donna Summer",
+        "title": "Bad Girls",
+        "why": "Keyboard stabs sharing the offbeat with the guitar"
+      }
     ],
     "sources": [
-      {"source": "Mark Harrison, The Pop Piano Book, 1995", "url": "", "supports": "skeleton, harmony, register"},
-      {"source": "Rick Snoman, Dance Music Manual (4th ed.), 2019", "url": "", "supports": "sections, fake_signs"},
-      {"source": "Peter Shapiro, Turn the Beat Around: The Secret History of Disco, 2005", "url": "", "supports": "era_region, sections"}
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, fake_signs"
+      },
+      {
+        "source": "Peter Shapiro, Turn the Beat Around: The Secret History of Disco, 2005",
+        "url": "",
+        "supports": "era_region, sections"
+      }
     ],
-    "confidence": {"skeleton": "high", "sections": "high", "harmony": "high"}
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "harmony": "high"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "disco",
+        "discodance",
+        "keys",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
   {
     "id": "Disco-Dance/Keys/philly-disco",
@@ -57,10 +131,22 @@
     "instrument": "Keys",
     "style": "philly-disco",
     "app_id": null,
-    "also_called": ["philadelphia-disco-keys", "rhodes-disco", "sweet-philly-keys"],
+    "also_called": [
+      "philadelphia-disco-keys",
+      "rhodes-disco",
+      "sweet-philly-keys"
+    ],
     "era_region": "Philadelphia, US, 1973-1979",
-    "tempo_bpm": [108, 122],
-    "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+    "tempo_bpm": [
+      108,
+      122
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
     "feel": "straight",
     "swing": "none (straight 16ths with a relaxed comp)",
     "setup": "Fender Rhodes Mk I with a warm tremolo, an acoustic piano, and a string machine or a real string section doubling the pad; the Rhodes carries the comp and the piano adds weight on the downbeats",
@@ -91,18 +177,86 @@
       "A rock piano attack instead of a round Rhodes tone"
     ],
     "references": [
-      {"artist": "MFSB", "title": "TSOP (The Sound of Philadelphia)", "why": "Rhodes and strings sharing a sustained harmony"},
-      {"artist": "The O'Jays", "title": "I Love Music", "why": "Extended chord comp under a vocal group"},
-      {"artist": "Harold Melvin and the Blue Notes", "title": "Bad Luck", "why": "Rhodes comping with a ninth on top"},
-      {"artist": "Lou Rawls", "title": "See You When I Git There", "why": "Warm sustained keys under a string line"}
+      {
+        "artist": "MFSB",
+        "title": "TSOP (The Sound of Philadelphia)",
+        "why": "Rhodes and strings sharing a sustained harmony"
+      },
+      {
+        "artist": "The O'Jays",
+        "title": "I Love Music",
+        "why": "Extended chord comp under a vocal group"
+      },
+      {
+        "artist": "Harold Melvin and the Blue Notes",
+        "title": "Bad Luck",
+        "why": "Rhodes comping with a ninth on top"
+      },
+      {
+        "artist": "Lou Rawls",
+        "title": "See You When I Git There",
+        "why": "Warm sustained keys under a string line"
+      }
     ],
     "sources": [
-      {"source": "Mark Harrison, The Pop Piano Book, 1995", "url": "", "supports": "harmony, register"},
-      {"source": "Mark Levine, The Jazz Piano Book, 1989", "url": "", "supports": "harmony, voicings"},
-      {"source": "Alice Echols, Hot Stuff: Disco and the Remaking of American Culture, 2010", "url": "", "supports": "sections, interplay"},
-      {"source": "No dedicated Philadelphia disco keyboard method found; the sustained comp is described from the recordings listed and from general pop and jazz piano methods", "url": "", "supports": "skeleton, variation, phrase_ends"}
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony, voicings"
+      },
+      {
+        "source": "Alice Echols, Hot Stuff: Disco and the Remaking of American Culture, 2010",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated Philadelphia disco keyboard method found; the sustained comp is described from the recordings listed and from general pop and jazz piano methods",
+        "url": "",
+        "supports": "skeleton, variation, phrase_ends"
+      }
     ],
-    "confidence": {"skeleton": "low", "sections": "medium", "harmony": "high", "variation": "low", "phrase_ends": "low"}
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "high",
+      "variation": "low",
+      "phrase_ends": "low"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "discodance",
+        "keys",
+        "midtempo",
+        "phillydisco",
+        "straight"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
   {
     "id": "Disco-Dance/Keys/hi-nrg",
@@ -110,10 +264,22 @@
     "instrument": "Keys",
     "style": "hi-nrg",
     "app_id": null,
-    "also_called": ["high-energy-piano", "hi-nrg-stabs", "80s-dance-piano"],
+    "also_called": [
+      "high-energy-piano",
+      "hi-nrg-stabs",
+      "80s-dance-piano"
+    ],
     "era_region": "US (San Francisco) and UK, 1979-1989",
-    "tempo_bpm": [124, 140],
-    "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+    "tempo_bpm": [
+      124,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
     "feel": "straight",
     "swing": "none (machine-tight straight 16ths)",
     "setup": "Bright acoustic piano or a sampled piano, a poly synth brass patch, and a string machine; short, hard piano stabs with a little compression, no sustain pedal",
@@ -144,18 +310,85 @@
       "No octave roots, so the low end is left to the synth bass alone"
     ],
     "references": [
-      {"artist": "Sylvester", "title": "You Make Me Feel (Mighty Real)", "why": "Piano stabs and brass over a machine four"},
-      {"artist": "Dead or Alive", "title": "You Spin Me Round (Like a Record)", "why": "Hard piano and brass stabs"},
-      {"artist": "Divine", "title": "Native Love (Step by Step)", "why": "Backbeat piano stabs at hi-NRG tempo"},
-      {"artist": "Patrick Cowley", "title": "Menergy", "why": "Synth brass and piano sharing a rhythm"}
+      {
+        "artist": "Sylvester",
+        "title": "You Make Me Feel (Mighty Real)",
+        "why": "Piano stabs and brass over a machine four"
+      },
+      {
+        "artist": "Dead or Alive",
+        "title": "You Spin Me Round (Like a Record)",
+        "why": "Hard piano and brass stabs"
+      },
+      {
+        "artist": "Divine",
+        "title": "Native Love (Step by Step)",
+        "why": "Backbeat piano stabs at hi-NRG tempo"
+      },
+      {
+        "artist": "Patrick Cowley",
+        "title": "Menergy",
+        "why": "Synth brass and piano sharing a rhythm"
+      }
     ],
     "sources": [
-      {"source": "Mark Harrison, The Pop Piano Book, 1995", "url": "", "supports": "harmony, register"},
-      {"source": "Rick Snoman, Dance Music Manual (4th ed.), 2019", "url": "", "supports": "sections, setup"},
-      {"source": "Simon Reynolds, Energy Flash, 1998", "url": "", "supports": "era_region"},
-      {"source": "No dedicated hi-NRG keyboard method found; the stab practice is described from the recordings listed", "url": "", "supports": "skeleton, variation, phrase_ends"}
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup"
+      },
+      {
+        "source": "Simon Reynolds, Energy Flash, 1998",
+        "url": "",
+        "supports": "era_region"
+      },
+      {
+        "source": "No dedicated hi-NRG keyboard method found; the stab practice is described from the recordings listed",
+        "url": "",
+        "supports": "skeleton, variation, phrase_ends"
+      }
     ],
-    "confidence": {"skeleton": "low", "sections": "medium", "harmony": "medium", "variation": "low"}
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "variation": "low"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "discodance",
+        "hinrg",
+        "keys",
+        "straight",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
   {
     "id": "Disco-Dance/Keys/italo-disco",
@@ -163,10 +396,22 @@
     "instrument": "Keys",
     "style": "italo-disco",
     "app_id": null,
-    "also_called": ["italo-piano", "italo-keys", "italo-arpeggio-piano"],
+    "also_called": [
+      "italo-piano",
+      "italo-keys",
+      "italo-arpeggio-piano"
+    ],
     "era_region": "Italy and central Europe, 1983-1989",
-    "tempo_bpm": [100, 128],
-    "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+    "tempo_bpm": [
+      100,
+      128
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
     "feel": "straight",
     "swing": "none (drum-machine straight 16ths)",
     "setup": "Bright digital or analog piano (DX7, Juno-60, Korg Poly-61) with a short attack and a little chorus, plus a string machine; the piano is bright and thin so the synth arp can sit above it",
@@ -197,18 +442,85 @@
       "No string pad, so the arrangement has no sustained layer"
     ],
     "references": [
-      {"artist": "Baltimora", "title": "Tarzan Boy", "why": "Piano arpeggio under a synth arp hook"},
-      {"artist": "Gazebo", "title": "I Like Chopin", "why": "Piano and string pad over a machine four"},
-      {"artist": "Ryan Paris", "title": "Dolce Vita", "why": "Bright piano chords and arpeggios"},
-      {"artist": "Sabrina", "title": "Boys (Summertime Love)", "why": "Piano stabs and a melodic arp in the chorus"}
+      {
+        "artist": "Baltimora",
+        "title": "Tarzan Boy",
+        "why": "Piano arpeggio under a synth arp hook"
+      },
+      {
+        "artist": "Gazebo",
+        "title": "I Like Chopin",
+        "why": "Piano and string pad over a machine four"
+      },
+      {
+        "artist": "Ryan Paris",
+        "title": "Dolce Vita",
+        "why": "Bright piano chords and arpeggios"
+      },
+      {
+        "artist": "Sabrina",
+        "title": "Boys (Summertime Love)",
+        "why": "Piano stabs and a melodic arp in the chorus"
+      }
     ],
     "sources": [
-      {"source": "Mark Harrison, The Pop Piano Book, 1995", "url": "", "supports": "harmony, register"},
-      {"source": "Mark Vail, The Synthesizer, 2014", "url": "", "supports": "setup"},
-      {"source": "Simon Reynolds, Rip It Up and Start Again, 2005", "url": "", "supports": "era_region, sections"},
-      {"source": "No dedicated Italo-disco keyboard method found; the arpeggio practice is described from the recordings listed", "url": "", "supports": "skeleton, variation, harmony"}
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup"
+      },
+      {
+        "source": "Simon Reynolds, Rip It Up and Start Again, 2005",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "No dedicated Italo-disco keyboard method found; the arpeggio practice is described from the recordings listed",
+        "url": "",
+        "supports": "skeleton, variation, harmony"
+      }
     ],
-    "confidence": {"skeleton": "low", "sections": "medium", "harmony": "low", "variation": "low"}
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low",
+      "variation": "low"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "discodance",
+        "italodisco",
+        "keys",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
   {
     "id": "Disco-Dance/Keys/eurodance",
@@ -216,10 +528,22 @@
     "instrument": "Keys",
     "style": "eurodance",
     "app_id": null,
-    "also_called": ["euro-piano", "90s-dance-piano", "piano-stab-house"],
+    "also_called": [
+      "euro-piano",
+      "90s-dance-piano",
+      "piano-stab-house"
+    ],
     "era_region": "Germany, Italy, Netherlands and Sweden, 1992-1999",
-    "tempo_bpm": [126, 145],
-    "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+    "tempo_bpm": [
+      126,
+      145
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
     "feel": "straight",
     "swing": "none (hard-quantised straight 16ths)",
     "setup": "Bright sampled or digital piano with a hard attack and a short release, compressed and wide; often doubled by an organ or a synth brass patch in the chorus",
@@ -250,18 +574,85 @@
       "Piano and bass playing different rhythms, so the pump breaks"
     ],
     "references": [
-      {"artist": "Snap!", "title": "Rhythm Is a Dancer", "why": "Piano stabs under a rap verse and a sung chorus"},
-      {"artist": "Haddaway", "title": "What Is Love", "why": "Offbeat piano doubling the bass pump"},
-      {"artist": "Corona", "title": "The Rhythm of the Night", "why": "Piano-led chorus over a dry four"},
-      {"artist": "2 Unlimited", "title": "No Limit", "why": "Hard piano and organ stabs at the top of the tempo range"}
+      {
+        "artist": "Snap!",
+        "title": "Rhythm Is a Dancer",
+        "why": "Piano stabs under a rap verse and a sung chorus"
+      },
+      {
+        "artist": "Haddaway",
+        "title": "What Is Love",
+        "why": "Offbeat piano doubling the bass pump"
+      },
+      {
+        "artist": "Corona",
+        "title": "The Rhythm of the Night",
+        "why": "Piano-led chorus over a dry four"
+      },
+      {
+        "artist": "2 Unlimited",
+        "title": "No Limit",
+        "why": "Hard piano and organ stabs at the top of the tempo range"
+      }
     ],
     "sources": [
-      {"source": "Mark Harrison, The Pop Piano Book, 1995", "url": "", "supports": "harmony, register"},
-      {"source": "Rick Snoman, Dance Music Manual (4th ed.), 2019", "url": "", "supports": "sections, setup"},
-      {"source": "John Seabrook, The Song Machine, 2015", "url": "", "supports": "era_region, sections"},
-      {"source": "No dedicated Eurodance keyboard method found; the piano-stab practice is described from the recordings listed", "url": "", "supports": "skeleton, variation, phrase_ends"}
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup"
+      },
+      {
+        "source": "John Seabrook, The Song Machine, 2015",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "No dedicated Eurodance keyboard method found; the piano-stab practice is described from the recordings listed",
+        "url": "",
+        "supports": "skeleton, variation, phrase_ends"
+      }
     ],
-    "confidence": {"skeleton": "low", "sections": "medium", "harmony": "medium", "variation": "low"}
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "variation": "low"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "discodance",
+        "eurodance",
+        "keys",
+        "straight",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
   {
     "id": "Disco-Dance/Keys/nu-disco",
@@ -269,10 +660,22 @@
     "instrument": "Keys",
     "style": "nu-disco",
     "app_id": null,
-    "also_called": ["neo-disco-keys", "rhodes-disco-house", "filtered-rhodes"],
+    "also_called": [
+      "neo-disco-keys",
+      "rhodes-disco-house",
+      "filtered-rhodes"
+    ],
     "era_region": "Europe and US, 2001-present",
-    "tempo_bpm": [100, 124],
-    "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+    "tempo_bpm": [
+      100,
+      124
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
     "feel": "straight",
     "swing": "none (straight 16ths with a played, slightly behind-the-beat comp)",
     "setup": "Fender Rhodes or Wurlitzer through a wah, a phaser or a low-pass filter, plus a Clavinet for the sharper comps; the amp is clean and the pedals do the colour",
@@ -303,18 +706,85 @@
       "A bright digital piano tone instead of a filtered Rhodes"
     ],
     "references": [
-      {"artist": "Metro Area", "title": "Miura", "why": "Syncopated Rhodes comp over a live disco groove"},
-      {"artist": "Hercules and Love Affair", "title": "Blind", "why": "Rhodes and strings in a live arrangement"},
-      {"artist": "Todd Terje", "title": "Inspector Norse", "why": "Filtered keys with space for the bass"},
-      {"artist": "Lindstrom", "title": "I Feel Space", "why": "Filtered chord loops with a cosmic top"}
+      {
+        "artist": "Metro Area",
+        "title": "Miura",
+        "why": "Syncopated Rhodes comp over a live disco groove"
+      },
+      {
+        "artist": "Hercules and Love Affair",
+        "title": "Blind",
+        "why": "Rhodes and strings in a live arrangement"
+      },
+      {
+        "artist": "Todd Terje",
+        "title": "Inspector Norse",
+        "why": "Filtered keys with space for the bass"
+      },
+      {
+        "artist": "Lindstrom",
+        "title": "I Feel Space",
+        "why": "Filtered chord loops with a cosmic top"
+      }
     ],
     "sources": [
-      {"source": "Mark Harrison, The Pop Piano Book, 1995", "url": "", "supports": "harmony, register"},
-      {"source": "Mark Levine, The Jazz Piano Book, 1989", "url": "", "supports": "voicings"},
-      {"source": "Simon Reynolds, Retromania, 2011", "url": "", "supports": "era_region, sections"},
-      {"source": "No dedicated nu-disco keyboard method found; the comp is described from the recordings listed and from general pop and jazz piano methods", "url": "", "supports": "skeleton, variation, phrase_ends"}
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "voicings"
+      },
+      {
+        "source": "Simon Reynolds, Retromania, 2011",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "No dedicated nu-disco keyboard method found; the comp is described from the recordings listed and from general pop and jazz piano methods",
+        "url": "",
+        "supports": "skeleton, variation, phrase_ends"
+      }
     ],
-    "confidence": {"skeleton": "low", "sections": "low", "harmony": "medium", "variation": "low"}
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium",
+      "variation": "low"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "discodance",
+        "keys",
+        "midtempo",
+        "nudisco",
+        "straight"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
   {
     "id": "Disco-Dance/Keys/french-touch",
@@ -322,10 +792,22 @@
     "instrument": "Keys",
     "style": "french-touch",
     "app_id": null,
-    "also_called": ["french-house-keys", "filtered-chords", "filter-disco-keys"],
+    "also_called": [
+      "french-house-keys",
+      "filtered-chords",
+      "filter-disco-keys"
+    ],
     "era_region": "France, 1995-2008",
-    "tempo_bpm": [100, 124],
-    "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+    "tempo_bpm": [
+      100,
+      124
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
     "feel": "straight",
     "swing": "none (sample-tight straight 16ths)",
     "setup": "A sampled disco or funk keyboard chord, or a Rhodes, Wurlitzer or clavinet replaying one, through a resonant low-pass filter with a slow envelope; long release so the chord tail is part of the groove",
@@ -356,17 +838,84 @@
       "A bright modern piano tone instead of a filtered vintage keyboard"
     ],
     "references": [
-      {"artist": "Daft Punk", "title": "One More Time", "why": "Filtered chord loop with a long tail"},
-      {"artist": "Stardust", "title": "Music Sounds Better with You", "why": "One chord loop carried by the filter"},
-      {"artist": "Modjo", "title": "Lady (Hear Me Tonight)", "why": "Sampled disco chords under a dry kit"},
-      {"artist": "Cassius", "title": "1999", "why": "Filter-house chords with a hard attack and a soft tail"}
+      {
+        "artist": "Daft Punk",
+        "title": "One More Time",
+        "why": "Filtered chord loop with a long tail"
+      },
+      {
+        "artist": "Stardust",
+        "title": "Music Sounds Better with You",
+        "why": "One chord loop carried by the filter"
+      },
+      {
+        "artist": "Modjo",
+        "title": "Lady (Hear Me Tonight)",
+        "why": "Sampled disco chords under a dry kit"
+      },
+      {
+        "artist": "Cassius",
+        "title": "1999",
+        "why": "Filter-house chords with a hard attack and a soft tail"
+      }
     ],
     "sources": [
-      {"source": "Mark Harrison, The Pop Piano Book, 1995", "url": "", "supports": "harmony, register"},
-      {"source": "Ben Cardew, Daft Punk's Discovery: The Future Unfurled, 2021", "url": "", "supports": "era_region, sections, setup"},
-      {"source": "Simon Reynolds, Retromania, 2011", "url": "", "supports": "era_region, sections"},
-      {"source": "No dedicated French touch keyboard method found; the filtered-chord practice is described from the recordings listed", "url": "", "supports": "skeleton, variation, phrase_ends"}
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Ben Cardew, Daft Punk's Discovery: The Future Unfurled, 2021",
+        "url": "",
+        "supports": "era_region, sections, setup"
+      },
+      {
+        "source": "Simon Reynolds, Retromania, 2011",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "No dedicated French touch keyboard method found; the filtered-chord practice is described from the recordings listed",
+        "url": "",
+        "supports": "skeleton, variation, phrase_ends"
+      }
     ],
-    "confidence": {"skeleton": "low", "sections": "medium", "harmony": "low", "variation": "low"}
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low",
+      "variation": "low"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "discodance",
+        "frenchtouch",
+        "keys",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   }
 ]

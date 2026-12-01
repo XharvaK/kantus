@@ -1,963 +1,1296 @@
 [
- {
-  "id": "Latin/Guitar/salsa",
-  "genre": "Latin",
-  "instrument": "Guitar",
-  "style": "salsa",
-  "app_id": null,
-  "also_called": [
-   "montuno guitar",
-   "tres guajeo"
-  ],
-  "era_region": "Cuba and New York, about 1960 to the present",
-  "tempo_bpm": [
-   160,
-   220
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none; straight 16ths, the guitar is barred to the clave",
-  "setup": "Nylon-string guitar or tres, close-miked and slightly compressed; the guitar sits under the piano and over the bass",
-  "skeleton": "A two-bar tres guajeo: root, 3, fifth and octave in syncopated 16ths, with the accents on the 2-3 clave (beats 2 and 3 in bar 1; beat 1, the 'and' of 2 and beat 4 in bar 2). The right hand damps each note and the figure repeats under the chord changes.",
-  "figure_length_bars": 2,
-  "repetition": "The two-bar guajeo repeats under the verse and montuno; the chord changes underneath it and the clave decides the accents.",
-  "variation": "The last note of bar 2 moves from the 3 to the fifth, or the guitar drops out for a bar to leave the piano alone.",
-  "phrase_ends": "The last bar of a phrase holds the beat-4 note through the 'a' of 4 and lands on the corte with the band; the guitar never turns the clave around early.",
-  "sections": {
-   "intro": "Montuno guajeo alone or with piano, 4 to 8 bars",
-   "verse": "Low single-note guajeo, beat 1 often empty, with small fills at the phrase ends",
-   "pre_chorus": "The guitar moves to the piano's voicings and adds the ninth",
-   "chorus": "Coro: wider arpeggio, more attacks, the guitar doubles the piano",
-   "bridge": "Mambo: short percussive chords under the brass",
-   "breakdown": "Piano alone, the guitar rests",
-   "solo": "The guitar comps under the piano solo and returns on the coro",
-   "outro": "A corte on the last clave side, the final chord held"
+  {
+    "id": "Latin/Guitar/salsa",
+    "genre": "Latin",
+    "instrument": "Guitar",
+    "style": "salsa",
+    "app_id": null,
+    "also_called": [
+      "montuno guitar",
+      "tres guajeo"
+    ],
+    "era_region": "Cuba and New York, about 1960 to the present",
+    "tempo_bpm": [
+      160,
+      220
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, the guitar is barred to the clave",
+    "setup": "Nylon-string guitar or tres, close-miked and slightly compressed; the guitar sits under the piano and over the bass",
+    "skeleton": "A two-bar tres guajeo: root, 3, fifth and octave in syncopated 16ths, with the accents on the 2-3 clave (beats 2 and 3 in bar 1; beat 1, the 'and' of 2 and beat 4 in bar 2). The right hand damps each note and the figure repeats under the chord changes.",
+    "figure_length_bars": 2,
+    "repetition": "The two-bar guajeo repeats under the verse and montuno; the chord changes underneath it and the clave decides the accents.",
+    "variation": "The last note of bar 2 moves from the 3 to the fifth, or the guitar drops out for a bar to leave the piano alone.",
+    "phrase_ends": "The last bar of a phrase holds the beat-4 note through the 'a' of 4 and lands on the corte with the band; the guitar never turns the clave around early.",
+    "sections": {
+      "intro": "Montuno guajeo alone or with piano, 4 to 8 bars",
+      "verse": "Low single-note guajeo, beat 1 often empty, with small fills at the phrase ends",
+      "pre_chorus": "The guitar moves to the piano's voicings and adds the ninth",
+      "chorus": "Coro: wider arpeggio, more attacks, the guitar doubles the piano",
+      "bridge": "Mambo: short percussive chords under the brass",
+      "breakdown": "Piano alone, the guitar rests",
+      "solo": "The guitar comps under the piano solo and returns on the coro",
+      "outro": "A corte on the last clave side, the final chord held"
+    },
+    "dynamics": "Verse 4 to 5, coro 6 to 7; the clave strokes are the accents and the passing 16ths stay light.",
+    "register": "MIDI 45..76 (A2 to E5; middle C = 60 = C3)",
+    "harmony": "Root, 3, fifth and octave in the guajeo; the ninth appears as a lift in the verse and in the coro, and the guitar avoids the bass octaves and the piano's top register.",
+    "interplay": "Locks with the piano montuno and the bass tumbao; leaves beat 1 and the low register to the bass, and the top to the horns.",
+    "fake_signs": [
+      "A ska-style offbeat skank instead of a guajeo",
+      "Chords on the downbeats only, which is a pop comp",
+      "A one-bar loop that ignores the clave direction",
+      "The guitar doubling the bass line in the same octave",
+      "Strummed open chords ringing through the percussion"
+    ],
+    "references": [
+      {
+        "artist": "Eddie Palmieri",
+        "title": "Vamonos Pa'l Monte",
+        "why": "A guitar and piano montuno sharing the offbeats"
+      },
+      {
+        "artist": "Celia Cruz with La Sonora Matancera",
+        "title": "Yerbero Moderno",
+        "why": "A low, sparse guitar under a son vocal"
+      },
+      {
+        "artist": "Ruben Blades and Willie Colon",
+        "title": "Pedro Navaja",
+        "why": "The guitar holding the cell while the vocal tells the story"
+      },
+      {
+        "artist": "Tito Puente",
+        "title": "El Cayuco",
+        "why": "The montuno opening into the coro"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      },
+      {
+        "source": "Ted Greene, Chord Chemistry, 1971",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "guitar",
+        "latin",
+        "salsa",
+        "straight",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 4.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 4.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0,
+      "usul": "clave32"
+    }
   },
-  "dynamics": "Verse 4 to 5, coro 6 to 7; the clave strokes are the accents and the passing 16ths stay light.",
-  "register": "MIDI 45..76 (A2 to E5; middle C = 60 = C3)",
-  "harmony": "Root, 3, fifth and octave in the guajeo; the ninth appears as a lift in the verse and in the coro, and the guitar avoids the bass octaves and the piano's top register.",
-  "interplay": "Locks with the piano montuno and the bass tumbao; leaves beat 1 and the low register to the bass, and the top to the horns.",
-  "fake_signs": [
-   "A ska-style offbeat skank instead of a guajeo",
-   "Chords on the downbeats only, which is a pop comp",
-   "A one-bar loop that ignores the clave direction",
-   "The guitar doubling the bass line in the same octave",
-   "Strummed open chords ringing through the percussion"
-  ],
-  "references": [
-   {
-    "artist": "Eddie Palmieri",
-    "title": "Vamonos Pa'l Monte",
-    "why": "A guitar and piano montuno sharing the offbeats"
-   },
-   {
-    "artist": "Celia Cruz with La Sonora Matancera",
-    "title": "Yerbero Moderno",
-    "why": "A low, sparse guitar under a son vocal"
-   },
-   {
-    "artist": "Ruben Blades and Willie Colon",
-    "title": "Pedro Navaja",
-    "why": "The guitar holding the cell while the vocal tells the story"
-   },
-   {
-    "artist": "Tito Puente",
-    "title": "El Cayuco",
-    "why": "The montuno opening into the coro"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
-    "url": "",
-    "supports": "skeleton, sections, harmony, interplay"
-   },
-   {
-    "source": "Ted Greene, Chord Chemistry, 1971",
-    "url": "",
-    "supports": "harmony"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Latin/Guitar/son-montuno",
-  "genre": "Latin",
-  "instrument": "Guitar",
-  "style": "son-montuno",
-  "app_id": null,
-  "also_called": [
-   "tres",
-   "guajeo"
-  ],
-  "era_region": "Cuba, about 1920 to 1960, revived from the 1990s",
-  "tempo_bpm": [
-   90,
-   130
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none; straight 16ths with a relaxed feel",
-  "setup": "Tres or nylon-string guitar, recorded dry; the tres carries the guajeo and the guitar doubles it an octave lower",
-  "skeleton": "A two-bar tres guajeo: root, fifth, octave and 3 in a syncopated line held across the beat, with the accents on the 2-3 clave (beats 2 and 3 in bar 1; beat 1, the 'and' of 2 and beat 4 in bar 2). The guitar repeats the cell under the voice and hands the guajeo to the piano at the montuno.",
-  "figure_length_bars": 2,
-  "repetition": "The two-bar guajeo repeats for the whole verse; the chord changes underneath it and the piano takes it over at the montuno.",
-  "variation": "The last note of bar 2 moves from the 3 to the ninth; the guitar drops out for two bars under the vocal.",
-  "phrase_ends": "The last bar of the verse ends on the octave on beat 4 and the montuno opens on the piano; the guitar answers with a short fill only at the coro.",
-  "sections": {
-   "intro": "Tres guajeo alone, 4 bars",
-   "verse": "Voice over the guajeo, guitar low, congas out",
-   "pre_chorus": "The guitar doubles the tres and the maracas come forward",
-   "chorus": "Montuno: piano takes the guajeo, guitar comps short chords",
-   "bridge": "Mambo: guitar rests under the brass",
-   "breakdown": "Tres alone under the voice",
-   "solo": "Tres solo over the clave and bass",
-   "outro": "The coro repeats, then a corte on the last clave side"
+  {
+    "id": "Latin/Guitar/son-montuno",
+    "genre": "Latin",
+    "instrument": "Guitar",
+    "style": "son-montuno",
+    "app_id": null,
+    "also_called": [
+      "tres",
+      "guajeo"
+    ],
+    "era_region": "Cuba, about 1920 to 1960, revived from the 1990s",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a relaxed feel",
+    "setup": "Tres or nylon-string guitar, recorded dry; the tres carries the guajeo and the guitar doubles it an octave lower",
+    "skeleton": "A two-bar tres guajeo: root, fifth, octave and 3 in a syncopated line held across the beat, with the accents on the 2-3 clave (beats 2 and 3 in bar 1; beat 1, the 'and' of 2 and beat 4 in bar 2). The guitar repeats the cell under the voice and hands the guajeo to the piano at the montuno.",
+    "figure_length_bars": 2,
+    "repetition": "The two-bar guajeo repeats for the whole verse; the chord changes underneath it and the piano takes it over at the montuno.",
+    "variation": "The last note of bar 2 moves from the 3 to the ninth; the guitar drops out for two bars under the vocal.",
+    "phrase_ends": "The last bar of the verse ends on the octave on beat 4 and the montuno opens on the piano; the guitar answers with a short fill only at the coro.",
+    "sections": {
+      "intro": "Tres guajeo alone, 4 bars",
+      "verse": "Voice over the guajeo, guitar low, congas out",
+      "pre_chorus": "The guitar doubles the tres and the maracas come forward",
+      "chorus": "Montuno: piano takes the guajeo, guitar comps short chords",
+      "bridge": "Mambo: guitar rests under the brass",
+      "breakdown": "Tres alone under the voice",
+      "solo": "Tres solo over the clave and bass",
+      "outro": "The coro repeats, then a corte on the last clave side"
+    },
+    "dynamics": "Verse 3 to 5, montuno 5 to 6; the guitar is always under the voice and the tres is the brightest voice in the verse.",
+    "register": "MIDI 45..76 (A2 to E5; middle C = 60 = C3)",
+    "harmony": "Root, fifth, octave, ninth and 3 in the guajeo; the 3 is a passing tone in bar 2 and the guitar avoids the bass octaves and the piano's top register.",
+    "interplay": "Locks with the bongo martillo and the bass tumbao; leaves beat 1 to the bass and the voice, and the top to the tres.",
+    "fake_signs": [
+      "Salsa density in the verse",
+      "Strummed block chords instead of a guajeo",
+      "A straight 8th arpeggio that ignores the clave",
+      "A guajeo that is not barred to the clave",
+      "The tres and guitar in the same octave"
+    ],
+    "references": [
+      {
+        "artist": "Compay Segundo",
+        "title": "Chan Chan",
+        "why": "The tres guajeo under a close vocal"
+      },
+      {
+        "artist": "Beny More",
+        "title": "Bonito y Sabroso",
+        "why": "The guitar handing the guajeo to the piano at the montuno"
+      },
+      {
+        "artist": "Buena Vista Social Club",
+        "title": "El Cuarto de Tula",
+        "why": "A long coro over a repeating tres figure"
+      },
+      {
+        "artist": "Arsenio Rodriguez",
+        "title": "La Vida es un Sueno",
+        "why": "The tres and bongo martillo interlocking"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      },
+      {
+        "source": "Ted Greene, Chord Chemistry, 1971",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "guitar",
+        "latin",
+        "midtempo",
+        "sonmontuno",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 4.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 4.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0,
+      "usul": "clave32"
+    }
   },
-  "dynamics": "Verse 3 to 5, montuno 5 to 6; the guitar is always under the voice and the tres is the brightest voice in the verse.",
-  "register": "MIDI 45..76 (A2 to E5; middle C = 60 = C3)",
-  "harmony": "Root, fifth, octave, ninth and 3 in the guajeo; the 3 is a passing tone in bar 2 and the guitar avoids the bass octaves and the piano's top register.",
-  "interplay": "Locks with the bongo martillo and the bass tumbao; leaves beat 1 to the bass and the voice, and the top to the tres.",
-  "fake_signs": [
-   "Salsa density in the verse",
-   "Strummed block chords instead of a guajeo",
-   "A straight 8th arpeggio that ignores the clave",
-   "A guajeo that is not barred to the clave",
-   "The tres and guitar in the same octave"
-  ],
-  "references": [
-   {
-    "artist": "Compay Segundo",
-    "title": "Chan Chan",
-    "why": "The tres guajeo under a close vocal"
-   },
-   {
-    "artist": "Beny More",
-    "title": "Bonito y Sabroso",
-    "why": "The guitar handing the guajeo to the piano at the montuno"
-   },
-   {
-    "artist": "Buena Vista Social Club",
-    "title": "El Cuarto de Tula",
-    "why": "A long coro over a repeating tres figure"
-   },
-   {
-    "artist": "Arsenio Rodriguez",
-    "title": "La Vida es un Sueno",
-    "why": "The tres and bongo martillo interlocking"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
-    "url": "",
-    "supports": "skeleton, sections, harmony, interplay"
-   },
-   {
-    "source": "Ted Greene, Chord Chemistry, 1971",
-    "url": "",
-    "supports": "harmony"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Latin/Guitar/cha-cha-cha",
-  "genre": "Latin",
-  "instrument": "Guitar",
-  "style": "cha-cha-cha",
-  "app_id": null,
-  "also_called": [
-   "guajira",
-   "cha-cha comp"
-  ],
-  "era_region": "Cuba, about 1950 to 1970, still current",
-  "tempo_bpm": [
-   110,
-   130
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none; straight 16ths with a light bounce",
-  "setup": "Nylon-string guitar or electric clean, mid-register, with the right hand damping between chords",
-  "skeleton": "A guajira comp: a triad held through beat 1, a push on the 'and' of 2, a triad held through beat 3 and a pickup on the 'and' of 4. The fretting hand keeps each shape and the right hand damps before the next chord.",
-  "figure_length_bars": 1,
-  "repetition": "The comp repeats bar by bar under the flute and the coro; the chord changes under the held shapes.",
-  "variation": "The push moves from the 'and' of 2 to the 'a' of 2, or the last chord becomes an add9 before the coro.",
-  "phrase_ends": "The last bar of the coro leaves beat 4 to the three-note cell and the guitar thins to one chord on beat 1.",
-  "sections": {
-   "intro": "Guajira comp with piano and guiro, 4 to 8 bars",
-   "verse": "Light comp under the voice, no fills",
-   "pre_chorus": "The push moves later and the guitar opens the voicing",
-   "chorus": "Coro: wider triads, the guitar answers the cell",
-   "bridge": "Instrumental: comp under the flute or violin",
-   "breakdown": "Guitar and guiro only, one chord per bar",
-   "solo": "Comp under the flute solo, one add9 at the end of each phrase",
-   "outro": "The cell repeats, then a short light corte"
+  {
+    "id": "Latin/Guitar/cha-cha-cha",
+    "genre": "Latin",
+    "instrument": "Guitar",
+    "style": "cha-cha-cha",
+    "app_id": null,
+    "also_called": [
+      "guajira",
+      "cha-cha comp"
+    ],
+    "era_region": "Cuba, about 1950 to 1970, still current",
+    "tempo_bpm": [
+      110,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a light bounce",
+    "setup": "Nylon-string guitar or electric clean, mid-register, with the right hand damping between chords",
+    "skeleton": "A guajira comp: a triad held through beat 1, a push on the 'and' of 2, a triad held through beat 3 and a pickup on the 'and' of 4. The fretting hand keeps each shape and the right hand damps before the next chord.",
+    "figure_length_bars": 1,
+    "repetition": "The comp repeats bar by bar under the flute and the coro; the chord changes under the held shapes.",
+    "variation": "The push moves from the 'and' of 2 to the 'a' of 2, or the last chord becomes an add9 before the coro.",
+    "phrase_ends": "The last bar of the coro leaves beat 4 to the three-note cell and the guitar thins to one chord on beat 1.",
+    "sections": {
+      "intro": "Guajira comp with piano and guiro, 4 to 8 bars",
+      "verse": "Light comp under the voice, no fills",
+      "pre_chorus": "The push moves later and the guitar opens the voicing",
+      "chorus": "Coro: wider triads, the guitar answers the cell",
+      "bridge": "Instrumental: comp under the flute or violin",
+      "breakdown": "Guitar and guiro only, one chord per bar",
+      "solo": "Comp under the flute solo, one add9 at the end of each phrase",
+      "outro": "The cell repeats, then a short light corte"
+    },
+    "dynamics": "Verse 3 to 5, coro 6 to 7; the held chords are stronger than the pushes and the guitar never covers the flute.",
+    "register": "MIDI 48..79 (C3 to G5; middle C = 60 = C3)",
+    "harmony": "Triads and add9 shapes in the mid register; the guitar keeps the third in the chord but leaves the ninth for the push, so the comp stays light.",
+    "interplay": "Locks with the piano guajira and the guiro; leaves beat 4 to the flute and the coro, and the low register to the bass.",
+    "fake_signs": [
+      "A salsa montuno at cha-cha tempo",
+      "Strummed 8ths with no held chord",
+      "The guitar playing the three-note cell in every bar",
+      "Chords below the bass",
+      "A rock backbeat comp under the guiro"
+    ],
+    "references": [
+      {
+        "artist": "Enrique Jorrin",
+        "title": "La Enganadora",
+        "why": "The guajira comp under the cell"
+      },
+      {
+        "artist": "Tito Puente",
+        "title": "Oye Como Va",
+        "why": "The guitar and piano comping around the flute"
+      },
+      {
+        "artist": "Richard Egues y la Orquesta Aragon",
+        "title": "El Bodeguero",
+        "why": "Charanga comping with a light guitar"
+      },
+      {
+        "artist": "Santana",
+        "title": "Oye Como Va",
+        "why": "A rock arrangement that keeps the guajira shape"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      },
+      {
+        "source": "Ted Greene, Chord Chemistry, 1971",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "chachacha",
+        "guitar",
+        "latin",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 4.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 4.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Verse 3 to 5, coro 6 to 7; the held chords are stronger than the pushes and the guitar never covers the flute.",
-  "register": "MIDI 48..79 (C3 to G5; middle C = 60 = C3)",
-  "harmony": "Triads and add9 shapes in the mid register; the guitar keeps the third in the chord but leaves the ninth for the push, so the comp stays light.",
-  "interplay": "Locks with the piano guajira and the guiro; leaves beat 4 to the flute and the coro, and the low register to the bass.",
-  "fake_signs": [
-   "A salsa montuno at cha-cha tempo",
-   "Strummed 8ths with no held chord",
-   "The guitar playing the three-note cell in every bar",
-   "Chords below the bass",
-   "A rock backbeat comp under the guiro"
-  ],
-  "references": [
-   {
-    "artist": "Enrique Jorrin",
-    "title": "La Enganadora",
-    "why": "The guajira comp under the cell"
-   },
-   {
-    "artist": "Tito Puente",
-    "title": "Oye Como Va",
-    "why": "The guitar and piano comping around the flute"
-   },
-   {
-    "artist": "Richard Egues y la Orquesta Aragon",
-    "title": "El Bodeguero",
-    "why": "Charanga comping with a light guitar"
-   },
-   {
-    "artist": "Santana",
-    "title": "Oye Como Va",
-    "why": "A rock arrangement that keeps the guajira shape"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
-    "url": "",
-    "supports": "skeleton, sections, harmony, interplay"
-   },
-   {
-    "source": "Ted Greene, Chord Chemistry, 1971",
-    "url": "",
-    "supports": "harmony"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Latin/Guitar/mambo",
-  "genre": "Latin",
-  "instrument": "Guitar",
-  "style": "mambo",
-  "app_id": null,
-  "also_called": [
-   "mambo comp",
-   "big-band guitar"
-  ],
-  "era_region": "Cuba and New York, about 1948 to 1965",
-  "tempo_bpm": [
-   170,
-   210
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none; straight 16ths, hard-driving",
-  "setup": "Electric guitar with a clean, percussive attack, or nylon-string; the guitar is a rhythm layer under the bell and brass",
-  "skeleton": "Percussive shell voicings (root and fifth) on the 'and' of 2 and beat 4, with dead-string strokes on the 'a' of 1, the 'and' of 3 and the 'a' of 4. The guitar comps in two-bar cycles and stays out of the brass's way.",
-  "figure_length_bars": 1,
-  "repetition": "The shell pattern repeats for the whole mambo; the chords change under it every bar or two.",
-  "variation": "The dead stroke on the 'and' of 3 becomes a short fifth; the guitar drops out for the first bar of a brass riff.",
-  "phrase_ends": "The last bar of the mambo section stops on beat 1 with the band and leaves the fill to the timbales.",
-  "sections": {
-   "intro": "Bell and brass riff, the guitar out",
-   "verse": "Short shells on the 'and' of 2 and beat 4",
-   "pre_chorus": "The guitar doubles the bell's accents",
-   "chorus": "Coro: wider shells under the voice",
-   "bridge": "Mambo: the guitar comps in two-bar cycles",
-   "breakdown": "Dead strokes only, no chords",
-   "solo": "Comp under the timbale solo, then out",
-   "outro": "A hard corte, the final shell held"
+  {
+    "id": "Latin/Guitar/mambo",
+    "genre": "Latin",
+    "instrument": "Guitar",
+    "style": "mambo",
+    "app_id": null,
+    "also_called": [
+      "mambo comp",
+      "big-band guitar"
+    ],
+    "era_region": "Cuba and New York, about 1948 to 1965",
+    "tempo_bpm": [
+      170,
+      210
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, hard-driving",
+    "setup": "Electric guitar with a clean, percussive attack, or nylon-string; the guitar is a rhythm layer under the bell and brass",
+    "skeleton": "Percussive shell voicings (root and fifth) on the 'and' of 2 and beat 4, with dead-string strokes on the 'a' of 1, the 'and' of 3 and the 'a' of 4. The guitar comps in two-bar cycles and stays out of the brass's way.",
+    "figure_length_bars": 1,
+    "repetition": "The shell pattern repeats for the whole mambo; the chords change under it every bar or two.",
+    "variation": "The dead stroke on the 'and' of 3 becomes a short fifth; the guitar drops out for the first bar of a brass riff.",
+    "phrase_ends": "The last bar of the mambo section stops on beat 1 with the band and leaves the fill to the timbales.",
+    "sections": {
+      "intro": "Bell and brass riff, the guitar out",
+      "verse": "Short shells on the 'and' of 2 and beat 4",
+      "pre_chorus": "The guitar doubles the bell's accents",
+      "chorus": "Coro: wider shells under the voice",
+      "bridge": "Mambo: the guitar comps in two-bar cycles",
+      "breakdown": "Dead strokes only, no chords",
+      "solo": "Comp under the timbale solo, then out",
+      "outro": "A hard corte, the final shell held"
+    },
+    "dynamics": "Theme 5 to 6, mambo 7 to 8; the shells are short and dry, the dead strokes are ghosts, and the guitar never competes with the bell.",
+    "register": "MIDI 45..76 (A2 to E5; middle C = 60 = C3)",
+    "harmony": "Root and fifth shells with no third in the loud sections; the guitar adds the flat seventh only in the coro, and never voices a chord below the bass.",
+    "interplay": "Locks with the bell and the bass drum accents; leaves the top to the brass and the solo space to the congas and timbales.",
+    "fake_signs": [
+      "Held pads instead of short shells",
+      "The guitar doubling the brass riff",
+      "Chords on every beat with no dead strokes",
+      "A rock backbeat comp",
+      "Voicings below the bass"
+    ],
+    "references": [
+      {
+        "artist": "Perez Prado",
+        "title": "Mambo No. 5",
+        "why": "A dry guitar comp under a brass riff"
+      },
+      {
+        "artist": "Tito Rodriguez",
+        "title": "Mama Guela",
+        "why": "Shells locking with the mambo bell"
+      },
+      {
+        "artist": "Machito and his Afro-Cubans",
+        "title": "Tanga",
+        "why": "The guitar out of the way of the brass"
+      },
+      {
+        "artist": "Tito Puente",
+        "title": "Ran Kan Kan",
+        "why": "Percussive comping under a timbale solo"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      },
+      {
+        "source": "Ted Greene, Chord Chemistry, 1971",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "guitar",
+        "latin",
+        "mambo",
+        "straight",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 4.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 4.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0,
+      "usul": "clave32"
+    }
   },
-  "dynamics": "Theme 5 to 6, mambo 7 to 8; the shells are short and dry, the dead strokes are ghosts, and the guitar never competes with the bell.",
-  "register": "MIDI 45..76 (A2 to E5; middle C = 60 = C3)",
-  "harmony": "Root and fifth shells with no third in the loud sections; the guitar adds the flat seventh only in the coro, and never voices a chord below the bass.",
-  "interplay": "Locks with the bell and the bass drum accents; leaves the top to the brass and the solo space to the congas and timbales.",
-  "fake_signs": [
-   "Held pads instead of short shells",
-   "The guitar doubling the brass riff",
-   "Chords on every beat with no dead strokes",
-   "A rock backbeat comp",
-   "Voicings below the bass"
-  ],
-  "references": [
-   {
-    "artist": "Perez Prado",
-    "title": "Mambo No. 5",
-    "why": "A dry guitar comp under a brass riff"
-   },
-   {
-    "artist": "Tito Rodriguez",
-    "title": "Mama Guela",
-    "why": "Shells locking with the mambo bell"
-   },
-   {
-    "artist": "Machito and his Afro-Cubans",
-    "title": "Tanga",
-    "why": "The guitar out of the way of the brass"
-   },
-   {
-    "artist": "Tito Puente",
-    "title": "Ran Kan Kan",
-    "why": "Percussive comping under a timbale solo"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
-    "url": "",
-    "supports": "skeleton, sections, harmony, interplay"
-   },
-   {
-    "source": "Ted Greene, Chord Chemistry, 1971",
-    "url": "",
-    "supports": "harmony"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Latin/Guitar/bolero",
-  "genre": "Latin",
-  "instrument": "Guitar",
-  "style": "bolero",
-  "app_id": null,
-  "also_called": [
-   "bolero guitar",
-   "triplet arpeggio"
-  ],
-  "era_region": "Cuba and Mexico, about 1930 to 1960, still sung",
-  "tempo_bpm": [
-   60,
-   80
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "6+6+6+6"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none; a triplet subdivision felt as 12/8 over 4/4, no swing",
-  "setup": "Nylon-string guitar, fingerstyle, recorded close and dry; the guitar is the core of the trio",
-  "skeleton": "Twelve triplet notes per bar: thumb on the root, fingers on the third, fifth and octave, with the fretting hand holding the chord through the bar. No strumming, no backbeat, and the arpeggio continues under the voice.",
-  "figure_length_bars": 1,
-  "repetition": "The arpeggio repeats bar by bar with the chord changes; the right hand keeps even triplets and the left hand holds each shape.",
-  "variation": "The last triplet of beat 4 moves from the minor third to the ninth; the arpeggio drops to the root on the coda.",
-  "phrase_ends": "The last bar of a verse thins to the root and fifth on the last two beats; the coda lets the arpeggio slow under the voice.",
-  "sections": {
-   "intro": "Arpeggio alone, 4 bars, often rubato in the first bar",
-   "verse": "Voice over the arpeggio, bass on the bolero rhythm",
-   "pre_chorus": "The arpeggio opens to the ninth at the end of each phrase",
-   "chorus": "Strings or a counter-melody, the guitar continues",
-   "bridge": "Harmonic lift, the arpeggio moves up the neck",
-   "breakdown": "Root and fifth only under the voice",
-   "solo": "Arpeggio under the instrumental, no fills",
-   "outro": "The arpeggio slows or holds, final tonic chord"
+  {
+    "id": "Latin/Guitar/bolero",
+    "genre": "Latin",
+    "instrument": "Guitar",
+    "style": "bolero",
+    "app_id": null,
+    "also_called": [
+      "bolero guitar",
+      "triplet arpeggio"
+    ],
+    "era_region": "Cuba and Mexico, about 1930 to 1960, still sung",
+    "tempo_bpm": [
+      60,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a triplet subdivision felt as 12/8 over 4/4, no swing",
+    "setup": "Nylon-string guitar, fingerstyle, recorded close and dry; the guitar is the core of the trio",
+    "skeleton": "Twelve triplet notes per bar: thumb on the root, fingers on the third, fifth and octave, with the fretting hand holding the chord through the bar. No strumming, no backbeat, and the arpeggio continues under the voice.",
+    "figure_length_bars": 1,
+    "repetition": "The arpeggio repeats bar by bar with the chord changes; the right hand keeps even triplets and the left hand holds each shape.",
+    "variation": "The last triplet of beat 4 moves from the minor third to the ninth; the arpeggio drops to the root on the coda.",
+    "phrase_ends": "The last bar of a verse thins to the root and fifth on the last two beats; the coda lets the arpeggio slow under the voice.",
+    "sections": {
+      "intro": "Arpeggio alone, 4 bars, often rubato in the first bar",
+      "verse": "Voice over the arpeggio, bass on the bolero rhythm",
+      "pre_chorus": "The arpeggio opens to the ninth at the end of each phrase",
+      "chorus": "Strings or a counter-melody, the guitar continues",
+      "bridge": "Harmonic lift, the arpeggio moves up the neck",
+      "breakdown": "Root and fifth only under the voice",
+      "solo": "Arpeggio under the instrumental, no fills",
+      "outro": "The arpeggio slows or holds, final tonic chord"
+    },
+    "dynamics": "2 to 4 throughout; the thumb is the strongest voice, the upper notes are even, and nothing is louder than the singer.",
+    "register": "MIDI 45..79 (A2 to G5; middle C = 60 = C3)",
+    "harmony": "Triads with the third and fifth, the ninth as colour at phrase ends; the guitar stays in the middle register and never doubles the bass line.",
+    "interplay": "Follows the voice and the bass; leaves the melody to the singer and the low register to the bass, and never fills across a sung line.",
+    "fake_signs": [
+      "Straight 16ths instead of triplets",
+      "A backbeat or any strummed chord",
+      "The arpeggio stopping under the voice",
+      "The guitar doubling the vocal melody",
+      "A tremolo that turns the bolero into a pop ballad"
+    ],
+    "references": [
+      {
+        "artist": "Ibrahim Ferrer",
+        "title": "Dos Gardenias",
+        "why": "A close triplet arpeggio under the voice"
+      },
+      {
+        "artist": "Omara Portuondo",
+        "title": "Veinte Anos",
+        "why": "The guitar holding the triplet pulse alone"
+      },
+      {
+        "artist": "Trio Los Panchos",
+        "title": "Besame Mucho",
+        "why": "Three guitars sharing the arpeggio and the answer"
+      },
+      {
+        "artist": "Trio Los Panchos",
+        "title": "Solamente Una Vez",
+        "why": "The arpeggio turning around at the coda"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "skeleton, sections, harmony"
+      },
+      {
+        "source": "No dedicated bolero guitar method found; the triplet arpeggio rests on the recordings listed and on Mauleon's ballad chapter",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "bolero",
+        "guitar",
+        "latin",
+        "slow",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 4.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 4.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "2 to 4 throughout; the thumb is the strongest voice, the upper notes are even, and nothing is louder than the singer.",
-  "register": "MIDI 45..79 (A2 to G5; middle C = 60 = C3)",
-  "harmony": "Triads with the third and fifth, the ninth as colour at phrase ends; the guitar stays in the middle register and never doubles the bass line.",
-  "interplay": "Follows the voice and the bass; leaves the melody to the singer and the low register to the bass, and never fills across a sung line.",
-  "fake_signs": [
-   "Straight 16ths instead of triplets",
-   "A backbeat or any strummed chord",
-   "The arpeggio stopping under the voice",
-   "The guitar doubling the vocal melody",
-   "A tremolo that turns the bolero into a pop ballad"
-  ],
-  "references": [
-   {
-    "artist": "Ibrahim Ferrer",
-    "title": "Dos Gardenias",
-    "why": "A close triplet arpeggio under the voice"
-   },
-   {
-    "artist": "Omara Portuondo",
-    "title": "Veinte Anos",
-    "why": "The guitar holding the triplet pulse alone"
-   },
-   {
-    "artist": "Trio Los Panchos",
-    "title": "Besame Mucho",
-    "why": "Three guitars sharing the arpeggio and the answer"
-   },
-   {
-    "artist": "Trio Los Panchos",
-    "title": "Solamente Una Vez",
-    "why": "The arpeggio turning around at the coda"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
-    "url": "",
-    "supports": "skeleton, sections, harmony"
-   },
-   {
-    "source": "No dedicated bolero guitar method found; the triplet arpeggio rests on the recordings listed and on Mauleon's ballad chapter",
-    "url": "",
-    "supports": "interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "low"
-  }
- },
- {
-  "id": "Latin/Guitar/cumbia",
-  "genre": "Latin",
-  "instrument": "Guitar",
-  "style": "cumbia",
-  "app_id": null,
-  "also_called": [
-   "cumbia guitar",
-   "chicha"
-  ],
-  "era_region": "Colombia and Peru, about 1960 to the present",
-  "tempo_bpm": [
-   85,
-   110
-  ],
-  "meters": [
-   {
-    "meter": "2/4",
-    "grouping": "4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none; straight 16ths with a lazy two-beat bounce",
-  "setup": "Nylon-string guitar in traditional cumbia, or electric with distortion and tremolo in chicha; the guitar is a two-beat comp or a riff",
-  "skeleton": "In 2/4 the guitar holds a chord on beat 1, chops a dead string on beat 2 and pushes the chord again on the 'and' of 2. In chicha the same figure is played with distortion and a wide tremolo, and the guitar answers the organ in the gaps.",
-  "figure_length_bars": 1,
-  "repetition": "The two-beat comp repeats under the verse; the chord changes every bar or two and the riff repeats at the montuno.",
-  "variation": "The push on the 'and' of 2 becomes an add9, or the guitar doubles the organ riff for one bar.",
-  "phrase_ends": "The last bar of the coro stops on beat 1 with the band and the guitar lets the chord ring.",
-  "sections": {
-   "intro": "Guacharaca and bass riff, the guitar out",
-   "verse": "Two-beat comp under the voice",
-   "pre_chorus": "The guitar moves to the riff and the organ answers",
-   "chorus": "Chorus: fuller comp, the guitar doubles the organ",
-   "bridge": "Interlude or montuno: the riff repeats, the guitar opens up",
-   "breakdown": "One chord per bar, no fills",
-   "solo": "Guitar solo over the two-beat comp",
-   "outro": "The riff repeats twice and stops on beat 1"
+  {
+    "id": "Latin/Guitar/cumbia",
+    "genre": "Latin",
+    "instrument": "Guitar",
+    "style": "cumbia",
+    "app_id": null,
+    "also_called": [
+      "cumbia guitar",
+      "chicha"
+    ],
+    "era_region": "Colombia and Peru, about 1960 to the present",
+    "tempo_bpm": [
+      85,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a lazy two-beat bounce",
+    "setup": "Nylon-string guitar in traditional cumbia, or electric with distortion and tremolo in chicha; the guitar is a two-beat comp or a riff",
+    "skeleton": "In 2/4 the guitar holds a chord on beat 1, chops a dead string on beat 2 and pushes the chord again on the 'and' of 2. In chicha the same figure is played with distortion and a wide tremolo, and the guitar answers the organ in the gaps.",
+    "figure_length_bars": 1,
+    "repetition": "The two-beat comp repeats under the verse; the chord changes every bar or two and the riff repeats at the montuno.",
+    "variation": "The push on the 'and' of 2 becomes an add9, or the guitar doubles the organ riff for one bar.",
+    "phrase_ends": "The last bar of the coro stops on beat 1 with the band and the guitar lets the chord ring.",
+    "sections": {
+      "intro": "Guacharaca and bass riff, the guitar out",
+      "verse": "Two-beat comp under the voice",
+      "pre_chorus": "The guitar moves to the riff and the organ answers",
+      "chorus": "Chorus: fuller comp, the guitar doubles the organ",
+      "bridge": "Interlude or montuno: the riff repeats, the guitar opens up",
+      "breakdown": "One chord per bar, no fills",
+      "solo": "Guitar solo over the two-beat comp",
+      "outro": "The riff repeats twice and stops on beat 1"
+    },
+    "dynamics": "Verse 4 to 5, chorus 6 to 7; the chord on beat 1 is the strongest, the chop on beat 2 is a ghost, and the push is light.",
+    "register": "MIDI 45..76 (A2 to E5; middle C = 60 = C3)",
+    "harmony": "Triads and add9 shapes; chicha adds the minor third over a major vamp as a blues colour, but the traditional comp stays diatonic.",
+    "interplay": "Locks with the bass pum-pa and the guacharaca; leaves the melody to the voice, the organ and the accordion.",
+    "fake_signs": [
+      "Clave and cascara in a cumbia",
+      "A rock backbeat with the guitar on every beat",
+      "Strummed 16ths instead of the two-beat comp",
+      "The guitar doubling the bass line",
+      "Chicha distortion on a traditional cumbia"
+    ],
+    "references": [
+      {
+        "artist": "Los Angeles Azules",
+        "title": "Como Te Voy a Olvidar",
+        "why": "A two-beat guitar comp under a sung coro"
+      },
+      {
+        "artist": "Celso Pina",
+        "title": "Cumbia Sobre el Rio",
+        "why": "Accordion and guitar answering each other"
+      },
+      {
+        "artist": "Los Mirlos",
+        "title": "La Danza de los Mirlos",
+        "why": "A chicha guitar riff with tremolo"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated cumbia guitar method found; the card rests on the recordings listed and on Colombian coastal practice",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "24",
+        "cumbia",
+        "guitar",
+        "latin",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 4.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 4.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Verse 4 to 5, chorus 6 to 7; the chord on beat 1 is the strongest, the chop on beat 2 is a ghost, and the push is light.",
-  "register": "MIDI 45..76 (A2 to E5; middle C = 60 = C3)",
-  "harmony": "Triads and add9 shapes; chicha adds the minor third over a major vamp as a blues colour, but the traditional comp stays diatonic.",
-  "interplay": "Locks with the bass pum-pa and the guacharaca; leaves the melody to the voice, the organ and the accordion.",
-  "fake_signs": [
-   "Clave and cascara in a cumbia",
-   "A rock backbeat with the guitar on every beat",
-   "Strummed 16ths instead of the two-beat comp",
-   "The guitar doubling the bass line",
-   "Chicha distortion on a traditional cumbia"
-  ],
-  "references": [
-   {
-    "artist": "Los Angeles Azules",
-    "title": "Como Te Voy a Olvidar",
-    "why": "A two-beat guitar comp under a sung coro"
-   },
-   {
-    "artist": "Celso Pina",
-    "title": "Cumbia Sobre el Rio",
-    "why": "Accordion and guitar answering each other"
-   },
-   {
-    "artist": "Los Mirlos",
-    "title": "La Danza de los Mirlos",
-    "why": "A chicha guitar riff with tremolo"
-   }
-  ],
-  "sources": [
-   {
-    "source": "No dedicated cumbia guitar method found; the card rests on the recordings listed and on Colombian coastal practice",
-    "url": "",
-    "supports": "skeleton, sections, harmony, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "low",
-   "sections": "low",
-   "harmony": "low",
-   "interplay": "low"
-  }
- },
- {
-  "id": "Latin/Guitar/merengue",
-  "genre": "Latin",
-  "instrument": "Guitar",
-  "style": "merengue",
-  "app_id": null,
-  "also_called": [
-   "merengue guitar",
-   "chopa"
-  ],
-  "era_region": "Dominican Republic, about 1960 to the present",
-  "tempo_bpm": [
-   130,
-   170
-  ],
-  "meters": [
-   {
-    "meter": "2/4",
-    "grouping": "4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none; straight 16ths, fast and even",
-  "setup": "Electric guitar with a clean, short attack, or a small requinto; the guitar chops with the guira",
-  "skeleton": "Short muted chords on the 8th grid, the right hand damping immediately, with dead strokes between. The guitar chops with the guira on the offbeats and leaves beat 1 to the tambora and the bass.",
-  "figure_length_bars": 1,
-  "repetition": "The chop pattern repeats for the whole verse; the chords change under it and the guitar only varies at the jaleo.",
-  "variation": "The 'and' of 1 opens from a fifth to a triad, or the guitar drops out for two bars under the brass.",
-  "phrase_ends": "The last bar of the jaleo stops on beat 1 with the band after a tambora roll; the guitar holds its last chord.",
-  "sections": {
-   "intro": "Tambora and guira with a brass riff, the guitar out",
-   "verse": "Short chops on the offbeats under the voice",
-   "pre_chorus": "The guitar moves to 8th-note chops and the guira comes forward",
-   "chorus": "Chorus: wider chords, the guitar doubles the brass accents",
-   "bridge": "Jaleo: the guitar comps under the call and response",
-   "breakdown": "Dead-string chops only, the chords out",
-   "solo": "Comp under the tambora solo",
-   "outro": "A stop on beat 1, the last chord held"
+  {
+    "id": "Latin/Guitar/merengue",
+    "genre": "Latin",
+    "instrument": "Guitar",
+    "style": "merengue",
+    "app_id": null,
+    "also_called": [
+      "merengue guitar",
+      "chopa"
+    ],
+    "era_region": "Dominican Republic, about 1960 to the present",
+    "tempo_bpm": [
+      130,
+      170
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, fast and even",
+    "setup": "Electric guitar with a clean, short attack, or a small requinto; the guitar chops with the guira",
+    "skeleton": "Short muted chords on the 8th grid, the right hand damping immediately, with dead strokes between. The guitar chops with the guira on the offbeats and leaves beat 1 to the tambora and the bass.",
+    "figure_length_bars": 1,
+    "repetition": "The chop pattern repeats for the whole verse; the chords change under it and the guitar only varies at the jaleo.",
+    "variation": "The 'and' of 1 opens from a fifth to a triad, or the guitar drops out for two bars under the brass.",
+    "phrase_ends": "The last bar of the jaleo stops on beat 1 with the band after a tambora roll; the guitar holds its last chord.",
+    "sections": {
+      "intro": "Tambora and guira with a brass riff, the guitar out",
+      "verse": "Short chops on the offbeats under the voice",
+      "pre_chorus": "The guitar moves to 8th-note chops and the guira comes forward",
+      "chorus": "Chorus: wider chords, the guitar doubles the brass accents",
+      "bridge": "Jaleo: the guitar comps under the call and response",
+      "breakdown": "Dead-string chops only, the chords out",
+      "solo": "Comp under the tambora solo",
+      "outro": "A stop on beat 1, the last chord held"
+    },
+    "dynamics": "Verse 4 to 5, chorus 6 to 7, jaleo 7 to 8; the chops are short and even, and the guitar never accents beat 1.",
+    "register": "MIDI 48..79 (C3 to G5; middle C = 60 = C3)",
+    "harmony": "Triads and fifths with the third only in the chorus; the guitar stays in the mid register and avoids the bass and the brass.",
+    "interplay": "Locks with the guira and the tambora stick; leaves beat 1 to the tambora hand and the melody to the brass and voice.",
+    "fake_signs": [
+      "A 4/4 rock groove at half the tempo feel",
+      "Open chords ringing through the guira",
+      "The guitar on every 16th",
+      "Chops that land on beat 1",
+      "A guitar solo in the verse"
+    ],
+    "references": [
+      {
+        "artist": "Juan Luis Guerra",
+        "title": "La Bilirrubina",
+        "why": "Short guitar chops against a fast guira"
+      },
+      {
+        "artist": "Wilfrido Vargas",
+        "title": "El Baile del Perrito",
+        "why": "The guitar comping under a jaleo"
+      },
+      {
+        "artist": "Johnny Ventura",
+        "title": "Patacon Pisao",
+        "why": "A dry chop pattern under the brass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated merengue guitar method found; the card rests on the recordings listed and on Dominican two-feel practice",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "24",
+        "guitar",
+        "latin",
+        "merengue",
+        "straight",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 4.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 4.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Verse 4 to 5, chorus 6 to 7, jaleo 7 to 8; the chops are short and even, and the guitar never accents beat 1.",
-  "register": "MIDI 48..79 (C3 to G5; middle C = 60 = C3)",
-  "harmony": "Triads and fifths with the third only in the chorus; the guitar stays in the mid register and avoids the bass and the brass.",
-  "interplay": "Locks with the guira and the tambora stick; leaves beat 1 to the tambora hand and the melody to the brass and voice.",
-  "fake_signs": [
-   "A 4/4 rock groove at half the tempo feel",
-   "Open chords ringing through the guira",
-   "The guitar on every 16th",
-   "Chops that land on beat 1",
-   "A guitar solo in the verse"
-  ],
-  "references": [
-   {
-    "artist": "Juan Luis Guerra",
-    "title": "La Bilirrubina",
-    "why": "Short guitar chops against a fast guira"
-   },
-   {
-    "artist": "Wilfrido Vargas",
-    "title": "El Baile del Perrito",
-    "why": "The guitar comping under a jaleo"
-   },
-   {
-    "artist": "Johnny Ventura",
-    "title": "Patacon Pisao",
-    "why": "A dry chop pattern under the brass"
-   }
-  ],
-  "sources": [
-   {
-    "source": "No dedicated merengue guitar method found; the card rests on the recordings listed and on Dominican two-feel practice",
-    "url": "",
-    "supports": "skeleton, sections, harmony, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "low",
-   "sections": "low",
-   "harmony": "low",
-   "interplay": "low"
-  }
- },
- {
-  "id": "Latin/Guitar/bachata",
-  "genre": "Latin",
-  "instrument": "Guitar",
-  "style": "bachata",
-  "app_id": null,
-  "also_called": [
-   "segunda",
-   "requinto"
-  ],
-  "era_region": "Dominican Republic, about 1960 to the present",
-  "tempo_bpm": [
-   120,
-   140
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none; straight 16ths with a relaxed lilt",
-  "setup": "Segunda guitar with nylon strings, and a requinto for the melody; the segunda keeps the grid and the requinto is a separate part",
-  "skeleton": "The segunda plays bass notes on 1, 3 and 4 with muted strums between, the right hand keeping the guira grid. In the majao the bass notes lengthen and the muted strums become shorter; the requinto plays arpeggios and fills around the vocal.",
-  "figure_length_bars": 1,
-  "repetition": "The segunda figure repeats through the derecho; the majao doubles the attacks and the mambo takes the guitar to a merengue feel.",
-  "variation": "A bass octave on the 'and' of 2 replaces a muted strum; the requinto answers the voice at the end of each line.",
-  "phrase_ends": "The last bar of the mambo ends on a short guitar tag on beat 4 and the band stops on beat 1.",
-  "sections": {
-   "intro": "Requinto melody over guira and bass, 4 to 8 bars",
-   "verse": "Derecho: segunda bass notes on 1, 3 and 4, muted strums between",
-   "pre_chorus": "The segunda lengthens the bass notes and the requinto answers",
-   "chorus": "Majao: fuller strums, the requinto doubles the hook",
-   "bridge": "Mambo: merengue-derived guitar figures, requinto solos",
-   "breakdown": "Segunda alone under the voice",
-   "solo": "Requinto solo over the majao",
-   "outro": "A requinto tag and a stop on beat 1"
+  {
+    "id": "Latin/Guitar/bachata",
+    "genre": "Latin",
+    "instrument": "Guitar",
+    "style": "bachata",
+    "app_id": null,
+    "also_called": [
+      "segunda",
+      "requinto"
+    ],
+    "era_region": "Dominican Republic, about 1960 to the present",
+    "tempo_bpm": [
+      120,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a relaxed lilt",
+    "setup": "Segunda guitar with nylon strings, and a requinto for the melody; the segunda keeps the grid and the requinto is a separate part",
+    "skeleton": "The segunda plays bass notes on 1, 3 and 4 with muted strums between, the right hand keeping the guira grid. In the majao the bass notes lengthen and the muted strums become shorter; the requinto plays arpeggios and fills around the vocal.",
+    "figure_length_bars": 1,
+    "repetition": "The segunda figure repeats through the derecho; the majao doubles the attacks and the mambo takes the guitar to a merengue feel.",
+    "variation": "A bass octave on the 'and' of 2 replaces a muted strum; the requinto answers the voice at the end of each line.",
+    "phrase_ends": "The last bar of the mambo ends on a short guitar tag on beat 4 and the band stops on beat 1.",
+    "sections": {
+      "intro": "Requinto melody over guira and bass, 4 to 8 bars",
+      "verse": "Derecho: segunda bass notes on 1, 3 and 4, muted strums between",
+      "pre_chorus": "The segunda lengthens the bass notes and the requinto answers",
+      "chorus": "Majao: fuller strums, the requinto doubles the hook",
+      "bridge": "Mambo: merengue-derived guitar figures, requinto solos",
+      "breakdown": "Segunda alone under the voice",
+      "solo": "Requinto solo over the majao",
+      "outro": "A requinto tag and a stop on beat 1"
+    },
+    "dynamics": "Derecho 3 to 4, majao 5 to 6, mambo 6 to 7; the segunda is a bed, the requinto is the loudest guitar voice.",
+    "register": "MIDI 45..76 (A2 to E5; middle C = 60 = C3)",
+    "harmony": "The segunda uses root, fifth and octave with no third in the muted strums; the requinto adds the third and ninth in its fills, and the two guitars stay in different registers.",
+    "interplay": "The segunda locks with the guira and the bass; the requinto answers the voice and leaves the sung line alone.",
+    "fake_signs": [
+      "A rock backbeat and straight 8th strums",
+      "The segunda playing full open chords",
+      "The requinto playing rhythm instead of melody",
+      "Both guitars in the same register",
+      "The same figure in derecho and majao"
+    ],
+    "references": [
+      {
+        "artist": "Aventura",
+        "title": "Obsesion",
+        "why": "A dry segunda under a majao chorus"
+      },
+      {
+        "artist": "Romeo Santos",
+        "title": "Propuesta Indecente",
+        "why": "The requinto answering a close vocal"
+      },
+      {
+        "artist": "Juan Luis Guerra",
+        "title": "Burbujas de Amor",
+        "why": "A soft segunda with the requinto entering late"
+      }
+    ],
+    "sources": [
+      {
+        "source": "iASO Records, Bachata Breakdown",
+        "url": "https://www.iasorecords.com/release/bachata-breakdown-en-vivo",
+        "supports": "skeleton, sections, harmony, interplay"
+      },
+      {
+        "source": "Ted Greene, Chord Chemistry, 1971",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "bachata",
+        "guitar",
+        "latin",
+        "straight",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 4.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 4.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Derecho 3 to 4, majao 5 to 6, mambo 6 to 7; the segunda is a bed, the requinto is the loudest guitar voice.",
-  "register": "MIDI 45..76 (A2 to E5; middle C = 60 = C3)",
-  "harmony": "The segunda uses root, fifth and octave with no third in the muted strums; the requinto adds the third and ninth in its fills, and the two guitars stay in different registers.",
-  "interplay": "The segunda locks with the guira and the bass; the requinto answers the voice and leaves the sung line alone.",
-  "fake_signs": [
-   "A rock backbeat and straight 8th strums",
-   "The segunda playing full open chords",
-   "The requinto playing rhythm instead of melody",
-   "Both guitars in the same register",
-   "The same figure in derecho and majao"
-  ],
-  "references": [
-   {
-    "artist": "Aventura",
-    "title": "Obsesion",
-    "why": "A dry segunda under a majao chorus"
-   },
-   {
-    "artist": "Romeo Santos",
-    "title": "Propuesta Indecente",
-    "why": "The requinto answering a close vocal"
-   },
-   {
-    "artist": "Juan Luis Guerra",
-    "title": "Burbujas de Amor",
-    "why": "A soft segunda with the requinto entering late"
-   }
-  ],
-  "sources": [
-   {
-    "source": "iASO Records, Bachata Breakdown",
-    "url": "https://www.iasorecords.com/release/bachata-breakdown-en-vivo",
-    "supports": "skeleton, sections, harmony, interplay"
-   },
-   {
-    "source": "Ted Greene, Chord Chemistry, 1971",
-    "url": "",
-    "supports": "harmony"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Latin/Guitar/reggaeton",
-  "genre": "Latin",
-  "instrument": "Guitar",
-  "style": "reggaeton",
-  "app_id": null,
-  "also_called": [
-   "dembow guitar",
-   "arpeggiated guitar"
-  ],
-  "era_region": "Puerto Rico and Colombia, about 2004 to the present",
-  "tempo_bpm": [
-   85,
-   100
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none; straight 16ths, machine-fixed",
-  "setup": "Nylon-string or clean electric guitar, heavily damped; the guitar is a texture, not a lead",
-  "skeleton": "A plucked, arpeggiated Latin-pop figure over the dembow: root, fifth and octave in a running 16th pattern, with the low root left to the 808 and the top notes answering the vocal. It is not a skank and never doubles the kick.",
-  "figure_length_bars": 2,
-  "repetition": "The two-bar arpeggio repeats under the fixed dembow; the chords change every bar or two and the guitar stays out of the verse's first half.",
-  "variation": "The last note of bar 2 moves to the 3, or the guitar drops out for the pre-chorus and returns on the chorus crash.",
-  "phrase_ends": "The last bar before the chorus leaves the guitar silent on beat 4; the chorus returns with the arpeggio on the crash.",
-  "sections": {
-   "intro": "Filtered hook over the dembow, the guitar out",
-   "verse": "Sparse arpeggio under the vocal, no chords on the kick",
-   "pre_chorus": "The guitar drops out for two bars and the kick doubles",
-   "chorus": "Chorus: wider arpeggio, the guitar doubles the synth stab",
-   "bridge": "Bridge: the guitar out for the drop",
-   "breakdown": "One plucked note per bar",
-   "solo": "Arpeggio under the synth lead",
-   "outro": "The arpeggio filters out with the dembow"
+  {
+    "id": "Latin/Guitar/reggaeton",
+    "genre": "Latin",
+    "instrument": "Guitar",
+    "style": "reggaeton",
+    "app_id": null,
+    "also_called": [
+      "dembow guitar",
+      "arpeggiated guitar"
+    ],
+    "era_region": "Puerto Rico and Colombia, about 2004 to the present",
+    "tempo_bpm": [
+      85,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, machine-fixed",
+    "setup": "Nylon-string or clean electric guitar, heavily damped; the guitar is a texture, not a lead",
+    "skeleton": "A plucked, arpeggiated Latin-pop figure over the dembow: root, fifth and octave in a running 16th pattern, with the low root left to the 808 and the top notes answering the vocal. It is not a skank and never doubles the kick.",
+    "figure_length_bars": 2,
+    "repetition": "The two-bar arpeggio repeats under the fixed dembow; the chords change every bar or two and the guitar stays out of the verse's first half.",
+    "variation": "The last note of bar 2 moves to the 3, or the guitar drops out for the pre-chorus and returns on the chorus crash.",
+    "phrase_ends": "The last bar before the chorus leaves the guitar silent on beat 4; the chorus returns with the arpeggio on the crash.",
+    "sections": {
+      "intro": "Filtered hook over the dembow, the guitar out",
+      "verse": "Sparse arpeggio under the vocal, no chords on the kick",
+      "pre_chorus": "The guitar drops out for two bars and the kick doubles",
+      "chorus": "Chorus: wider arpeggio, the guitar doubles the synth stab",
+      "bridge": "Bridge: the guitar out for the drop",
+      "breakdown": "One plucked note per bar",
+      "solo": "Arpeggio under the synth lead",
+      "outro": "The arpeggio filters out with the dembow"
+    },
+    "dynamics": "Verse 2 to 3, chorus 5 to 6; the arpeggio is plucked and dry and never masks the vocal or the dembow snare.",
+    "register": "MIDI 45..76 (A2 to E5; middle C = 60 = C3)",
+    "harmony": "Root, fifth and octave in the arpeggio, with the 3 only as a passing note into the next bar; the guitar avoids the sub and the synth's top register.",
+    "interplay": "Locks with the dembow snare and the shaker; leaves the kick and the sub to the 808 and the hook to the synth.",
+    "fake_signs": [
+      "A ska-style offbeat skank",
+      "Open chords ringing over the dembow",
+      "The guitar on the kick",
+      "The arpeggio doubling the kick instead of the snare",
+      "Strummed chords instead of a plucked line"
+    ],
+    "references": [
+      {
+        "artist": "Daddy Yankee",
+        "title": "Gasolina",
+        "why": "A dry plucked figure under a fixed dembow"
+      },
+      {
+        "artist": "Don Omar",
+        "title": "Dale Don Dale",
+        "why": "The guitar as texture, not a riff"
+      },
+      {
+        "artist": "J Balvin and Willy William",
+        "title": "Mi Gente",
+        "why": "An arpeggio that lifts only in the chorus"
+      },
+      {
+        "artist": "Bad Bunny",
+        "title": "Titi Me Pregunto",
+        "why": "A sparse guitar under a busy vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated reggaeton guitar method found; the card rests on the offbeat skank as heard on the recordings listed",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "guitar",
+        "latin",
+        "midtempo",
+        "reggaeton",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 4.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 4.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Verse 2 to 3, chorus 5 to 6; the arpeggio is plucked and dry and never masks the vocal or the dembow snare.",
-  "register": "MIDI 45..76 (A2 to E5; middle C = 60 = C3)",
-  "harmony": "Root, fifth and octave in the arpeggio, with the 3 only as a passing note into the next bar; the guitar avoids the sub and the synth's top register.",
-  "interplay": "Locks with the dembow snare and the shaker; leaves the kick and the sub to the 808 and the hook to the synth.",
-  "fake_signs": [
-   "A ska-style offbeat skank",
-   "Open chords ringing over the dembow",
-   "The guitar on the kick",
-   "The arpeggio doubling the kick instead of the snare",
-   "Strummed chords instead of a plucked line"
-  ],
-  "references": [
-   {
-    "artist": "Daddy Yankee",
-    "title": "Gasolina",
-    "why": "A dry plucked figure under a fixed dembow"
-   },
-   {
-    "artist": "Don Omar",
-    "title": "Dale Don Dale",
-    "why": "The guitar as texture, not a riff"
-   },
-   {
-    "artist": "J Balvin and Willy William",
-    "title": "Mi Gente",
-    "why": "An arpeggio that lifts only in the chorus"
-   },
-   {
-    "artist": "Bad Bunny",
-    "title": "Titi Me Pregunto",
-    "why": "A sparse guitar under a busy vocal"
-   }
-  ],
-  "sources": [
-   {
-    "source": "No dedicated reggaeton guitar method found; the card rests on the offbeat skank as heard on the recordings listed",
-    "url": "",
-    "supports": "skeleton, sections, harmony, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "low",
-   "sections": "low",
-   "harmony": "low",
-   "interplay": "low"
-  }
- },
- {
-  "id": "Latin/Guitar/tango",
-  "genre": "Latin",
-  "instrument": "Guitar",
-  "style": "tango",
-  "app_id": null,
-  "also_called": [
-   "marcato",
-   "tango guitar"
-  ],
-  "era_region": "Argentina and Uruguay, about 1920 to the present",
-  "tempo_bpm": [
-   100,
-   130
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none; straight 16ths with no swing",
-  "setup": "Nylon-string or electric guitar with a dry, percussive attack; the guitar doubles the piano's marcato",
-  "skeleton": "Marcato comp: short chords on beats 1 and 3, a dead stroke on 2, and the chan-chan on beat 4 and the 'and' of 4, right-hand damping between every stroke. The guitar doubles the piano's marcato, not the melody.",
-  "figure_length_bars": 1,
-  "repetition": "The marcato repeats every bar; the chan-chan is saved for the end of an 8-bar phrase and the coda.",
-  "variation": "The 'and' of 4 drops the added ninth for a plain triad, or the guitar drops out for the B section.",
-  "phrase_ends": "Every 8-bar phrase ends with the chan-chan on beat 4 and the 'and' of 4; the coda repeats it twice and stops on beat 1.",
-  "sections": {
-   "intro": "Marcato alone, 4 bars",
-   "verse": "A section: marcato under the bandoneon melody",
-   "pre_chorus": "The guitar adds the chan-chan at the end of the phrase",
-   "chorus": "B section: fuller marcato, the guitar doubles the piano",
-   "bridge": "Return to A with the guitar louder",
-   "breakdown": "Dead strokes only, the marcato out",
-   "solo": "Comp under the bandoneon solo",
-   "outro": "The coda ends on the chan-chan and a final beat-1 hit"
+  {
+    "id": "Latin/Guitar/tango",
+    "genre": "Latin",
+    "instrument": "Guitar",
+    "style": "tango",
+    "app_id": null,
+    "also_called": [
+      "marcato",
+      "tango guitar"
+    ],
+    "era_region": "Argentina and Uruguay, about 1920 to the present",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with no swing",
+    "setup": "Nylon-string or electric guitar with a dry, percussive attack; the guitar doubles the piano's marcato",
+    "skeleton": "Marcato comp: short chords on beats 1 and 3, a dead stroke on 2, and the chan-chan on beat 4 and the 'and' of 4, right-hand damping between every stroke. The guitar doubles the piano's marcato, not the melody.",
+    "figure_length_bars": 1,
+    "repetition": "The marcato repeats every bar; the chan-chan is saved for the end of an 8-bar phrase and the coda.",
+    "variation": "The 'and' of 4 drops the added ninth for a plain triad, or the guitar drops out for the B section.",
+    "phrase_ends": "Every 8-bar phrase ends with the chan-chan on beat 4 and the 'and' of 4; the coda repeats it twice and stops on beat 1.",
+    "sections": {
+      "intro": "Marcato alone, 4 bars",
+      "verse": "A section: marcato under the bandoneon melody",
+      "pre_chorus": "The guitar adds the chan-chan at the end of the phrase",
+      "chorus": "B section: fuller marcato, the guitar doubles the piano",
+      "bridge": "Return to A with the guitar louder",
+      "breakdown": "Dead strokes only, the marcato out",
+      "solo": "Comp under the bandoneon solo",
+      "outro": "The coda ends on the chan-chan and a final beat-1 hit"
+    },
+    "dynamics": "A section 4 to 6, B section 6 to 7; the accents on 1 and 3 are strong and the chan-chan is the loudest guitar gesture.",
+    "register": "MIDI 45..79 (A2 to G5; middle C = 60 = C3)",
+    "harmony": "Triads and add9 shapes with no third in the loud marcato; the guitar adds the minor third only in the B section and never voices a chord below the bass.",
+    "interplay": "Locks with the piano marcato and the bass on 1 and 3; leaves the melody to the bandoneon and the violins.",
+    "fake_signs": [
+      "A drum backbeat on 2 and 4",
+      "Marcato played evenly with no accent on 1 and 3",
+      "No chan-chan at phrase ends",
+      "Strummed open chords ringing through the marcato",
+      "Swing or shuffle in the 16ths"
+    ],
+    "references": [
+      {
+        "artist": "Carlos Gardel",
+        "title": "Por Una Cabeza",
+        "why": "The marcato and chan-chan under a sung melody"
+      },
+      {
+        "artist": "Juan D'Arienzo",
+        "title": "La Cumparsita",
+        "why": "A hard marcato with the chan-chan at every phrase end"
+      },
+      {
+        "artist": "Astor Piazzolla",
+        "title": "Libertango",
+        "why": "A modern arrangement where the guitar is a colour"
+      },
+      {
+        "artist": "Gotan Project",
+        "title": "Santa Maria (del Buen Ayre)",
+        "why": "A dry marcato layer under electronics"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated tango guitar method found; the card rests on the marcato and chan-chan as described in tango orchestration practice",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "guitar",
+        "latin",
+        "midtempo",
+        "straight",
+        "tango"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 4.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 4.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "A section 4 to 6, B section 6 to 7; the accents on 1 and 3 are strong and the chan-chan is the loudest guitar gesture.",
-  "register": "MIDI 45..79 (A2 to G5; middle C = 60 = C3)",
-  "harmony": "Triads and add9 shapes with no third in the loud marcato; the guitar adds the minor third only in the B section and never voices a chord below the bass.",
-  "interplay": "Locks with the piano marcato and the bass on 1 and 3; leaves the melody to the bandoneon and the violins.",
-  "fake_signs": [
-   "A drum backbeat on 2 and 4",
-   "Marcato played evenly with no accent on 1 and 3",
-   "No chan-chan at phrase ends",
-   "Strummed open chords ringing through the marcato",
-   "Swing or shuffle in the 16ths"
-  ],
-  "references": [
-   {
-    "artist": "Carlos Gardel",
-    "title": "Por Una Cabeza",
-    "why": "The marcato and chan-chan under a sung melody"
-   },
-   {
-    "artist": "Juan D'Arienzo",
-    "title": "La Cumparsita",
-    "why": "A hard marcato with the chan-chan at every phrase end"
-   },
-   {
-    "artist": "Astor Piazzolla",
-    "title": "Libertango",
-    "why": "A modern arrangement where the guitar is a colour"
-   },
-   {
-    "artist": "Gotan Project",
-    "title": "Santa Maria (del Buen Ayre)",
-    "why": "A dry marcato layer under electronics"
-   }
-  ],
-  "sources": [
-   {
-    "source": "No dedicated tango guitar method found; the card rests on the marcato and chan-chan as described in tango orchestration practice",
-    "url": "",
-    "supports": "skeleton, sections, harmony, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "low",
-   "sections": "low",
-   "harmony": "low",
-   "interplay": "low"
+  {
+    "id": "Latin/Guitar/latin-pop",
+    "genre": "Latin",
+    "instrument": "Guitar",
+    "style": "latin-pop",
+    "app_id": null,
+    "also_called": [
+      "pop latino guitar",
+      "requinto"
+    ],
+    "era_region": "Global, about 1999 to the present",
+    "tempo_bpm": [
+      100,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, no swing",
+    "setup": "Nylon-string guitar or clean electric with a short delay; the guitar is the hook or a pop comp under the vocal",
+    "skeleton": "Verse: a single-note arpeggio on root, fifth, octave and ninth, mid register, under the vocal. Chorus: 8th-note strums doubling the hook, with the guitar and synth sharing the top line.",
+    "figure_length_bars": 1,
+    "repetition": "The arpeggio repeats through the verse and the strums through the chorus; the chord changes under both.",
+    "variation": "The ninth on beat 4 becomes the minor third, or the guitar drops out for the pre-chorus drop and returns on the chorus.",
+    "phrase_ends": "The last bar of the chorus leaves the hook on beat 4 and the guitar filters out with the shaker at the outro.",
+    "sections": {
+      "intro": "Hook over shaker, 4 bars",
+      "verse": "Stripped arpeggio under the vocal",
+      "pre_chorus": "The guitar drops out and the percussion builds into the chorus",
+      "chorus": "Chorus: strums double the hook and the synth",
+      "bridge": "Bridge: voice and guitar only",
+      "breakdown": "One arpeggio per bar",
+      "solo": "Guitar answers the vocal hook",
+      "outro": "The hook repeats and filters out, or a clean stop"
+    },
+    "dynamics": "Verse 3 to 4, chorus 6 to 7; the arpeggio stays under the vocal and the strums lift only the chorus.",
+    "register": "MIDI 48..81 (C3 to A5; middle C = 60 = C3)",
+    "harmony": "Root, fifth, octave and ninth in the verse; the chorus adds the third and a sus shape, and the guitar stays below the synth hook.",
+    "interplay": "Locks with the shaker and the pop kick; leaves the low register to the bass and the 808 and the top to the vocal and synth.",
+    "fake_signs": [
+      "A generic four-on-the-floor with a nylon guitar and no rhythmic identity",
+      "Dembow, cumbia and bachata guitar layers stacked at once",
+      "The guitar louder than the vocal in the verse",
+      "The same comp in verse and chorus",
+      "Open chords ringing over the shaker"
+    ],
+    "references": [
+      {
+        "artist": "Luis Fonsi and Daddy Yankee",
+        "title": "Despacito",
+        "why": "A nylon hook under a close vocal"
+      },
+      {
+        "artist": "Karol G",
+        "title": "Provenza",
+        "why": "A guitar hook that never crowds the voice"
+      },
+      {
+        "artist": "Ricky Martin",
+        "title": "Livin' la Vida Loca",
+        "why": "A pop guitar lift into the chorus"
+      },
+      {
+        "artist": "Shakira",
+        "title": "La Tortura",
+        "why": "A dry guitar layer under a close voice"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Latin pop guitar method found; the card rests on general pop production practice and on the recordings listed",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "guitar",
+        "latin",
+        "latinpop",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 4.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 4.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   }
- },
- {
-  "id": "Latin/Guitar/latin-pop",
-  "genre": "Latin",
-  "instrument": "Guitar",
-  "style": "latin-pop",
-  "app_id": null,
-  "also_called": [
-   "pop latino guitar",
-   "requinto"
-  ],
-  "era_region": "Global, about 1999 to the present",
-  "tempo_bpm": [
-   100,
-   120
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none; straight 16ths, no swing",
-  "setup": "Nylon-string guitar or clean electric with a short delay; the guitar is the hook or a pop comp under the vocal",
-  "skeleton": "Verse: a single-note arpeggio on root, fifth, octave and ninth, mid register, under the vocal. Chorus: 8th-note strums doubling the hook, with the guitar and synth sharing the top line.",
-  "figure_length_bars": 1,
-  "repetition": "The arpeggio repeats through the verse and the strums through the chorus; the chord changes under both.",
-  "variation": "The ninth on beat 4 becomes the minor third, or the guitar drops out for the pre-chorus drop and returns on the chorus.",
-  "phrase_ends": "The last bar of the chorus leaves the hook on beat 4 and the guitar filters out with the shaker at the outro.",
-  "sections": {
-   "intro": "Hook over shaker, 4 bars",
-   "verse": "Stripped arpeggio under the vocal",
-   "pre_chorus": "The guitar drops out and the percussion builds into the chorus",
-   "chorus": "Chorus: strums double the hook and the synth",
-   "bridge": "Bridge: voice and guitar only",
-   "breakdown": "One arpeggio per bar",
-   "solo": "Guitar answers the vocal hook",
-   "outro": "The hook repeats and filters out, or a clean stop"
-  },
-  "dynamics": "Verse 3 to 4, chorus 6 to 7; the arpeggio stays under the vocal and the strums lift only the chorus.",
-  "register": "MIDI 48..81 (C3 to A5; middle C = 60 = C3)",
-  "harmony": "Root, fifth, octave and ninth in the verse; the chorus adds the third and a sus shape, and the guitar stays below the synth hook.",
-  "interplay": "Locks with the shaker and the pop kick; leaves the low register to the bass and the 808 and the top to the vocal and synth.",
-  "fake_signs": [
-   "A generic four-on-the-floor with a nylon guitar and no rhythmic identity",
-   "Dembow, cumbia and bachata guitar layers stacked at once",
-   "The guitar louder than the vocal in the verse",
-   "The same comp in verse and chorus",
-   "Open chords ringing over the shaker"
-  ],
-  "references": [
-   {
-    "artist": "Luis Fonsi and Daddy Yankee",
-    "title": "Despacito",
-    "why": "A nylon hook under a close vocal"
-   },
-   {
-    "artist": "Karol G",
-    "title": "Provenza",
-    "why": "A guitar hook that never crowds the voice"
-   },
-   {
-    "artist": "Ricky Martin",
-    "title": "Livin' la Vida Loca",
-    "why": "A pop guitar lift into the chorus"
-   },
-   {
-    "artist": "Shakira",
-    "title": "La Tortura",
-    "why": "A dry guitar layer under a close voice"
-   }
-  ],
-  "sources": [
-   {
-    "source": "No dedicated Latin pop guitar method found; the card rests on general pop production practice and on the recordings listed",
-    "url": "",
-    "supports": "skeleton, sections, harmony, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "low",
-   "sections": "low",
-   "harmony": "low",
-   "interplay": "low"
-  }
- }
 ]

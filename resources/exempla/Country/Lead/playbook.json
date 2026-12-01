@@ -1,520 +1,1262 @@
 [
- {
-  "id": "Country/Lead/country-two-beat",
-  "genre": "Country",
-  "instrument": "Lead",
-  "style": "country-two-beat",
-  "app_id": null,
-  "also_called": ["fiddle fill", "steel answer", "two-beat lead tag"],
-  "era_region": "US South and Nashville, about 1947-1965",
-  "tempo_bpm": [90, 130],
-  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
-  "feel": "straight",
-  "swing": "none; the fill sits a shade behind the vocal",
-  "setup": "One fiddle with a dry microphone and no reverb, or a pedal steel with the volume pedal held back; the line is played with a light bow or a slow bar move, not a pick",
-  "skeleton": "A single line in the gap after the vocal: a fifth on the 'and' of 3, a third on beat 4 and a second on the 'and' of 4, each held. The fill lasts two beats and stops before the next vocal line.",
-  "figure_length_bars": 1,
-  "repetition": "The same gap fill returns at the end of each vocal line, transposed with the chord; it is a signature, not a solo",
-  "variation": "The last note falls to the root instead of the second, or the first note is dropped so the fill becomes two notes",
-  "phrase_ends": "Bar 4 gets the 5-3-2 fall; bar 8 walks 5-6-b7-R and holds the tonic into the next section",
-  "sections": {
-   "intro": "A four-bar fiddle or steel signature over the guitar chuck",
-   "verse": "Two-beat fills at the end of each line, nothing under the voice",
-   "pre_chorus": "The fill lengthens to a full bar and rises",
-   "chorus": "The fill moves an octave up and ends on the octave",
-   "bridge": "One long held note under the vocal",
-   "breakdown": "Lead tacet",
-   "solo": "Eight bars of fiddle or steel over bass and snare",
-   "outro": "Turnaround twice, then a final held tonic"
+  {
+    "id": "Country/Lead/country-two-beat",
+    "genre": "Country",
+    "instrument": "Lead",
+    "style": "country-two-beat",
+    "app_id": null,
+    "also_called": [
+      "fiddle fill",
+      "steel answer",
+      "two-beat lead tag"
+    ],
+    "era_region": "US South and Nashville, about 1947-1965",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the fill sits a shade behind the vocal",
+    "setup": "One fiddle with a dry microphone and no reverb, or a pedal steel with the volume pedal held back; the line is played with a light bow or a slow bar move, not a pick",
+    "skeleton": "A single line in the gap after the vocal: a fifth on the 'and' of 3, a third on beat 4 and a second on the 'and' of 4, each held. The fill lasts two beats and stops before the next vocal line.",
+    "figure_length_bars": 1,
+    "repetition": "The same gap fill returns at the end of each vocal line, transposed with the chord; it is a signature, not a solo",
+    "variation": "The last note falls to the root instead of the second, or the first note is dropped so the fill becomes two notes",
+    "phrase_ends": "Bar 4 gets the 5-3-2 fall; bar 8 walks 5-6-b7-R and holds the tonic into the next section",
+    "sections": {
+      "intro": "A four-bar fiddle or steel signature over the guitar chuck",
+      "verse": "Two-beat fills at the end of each line, nothing under the voice",
+      "pre_chorus": "The fill lengthens to a full bar and rises",
+      "chorus": "The fill moves an octave up and ends on the octave",
+      "bridge": "One long held note under the vocal",
+      "breakdown": "Lead tacet",
+      "solo": "Eight bars of fiddle or steel over bass and snare",
+      "outro": "Turnaround twice, then a final held tonic"
+    },
+    "dynamics": "Fills at 5-6, chorus 6-7; the first note is the loudest and the last is allowed to fade, never a hard accent",
+    "register": "MIDI 55..84 (fiddle first position, steel middle)",
+    "harmony": "Major pentatonic around the chord, with the sixth as the colour and the flat seventh only in the walk; no blue thirds",
+    "interplay": "The line begins exactly where the vocal phrase ends and stops before the next line; it leaves the low register to the bass and the chords to the guitar",
+    "fake_signs": [
+      "A lead line playing through the vocal instead of between the lines",
+      "Every fill the same shape, with no chord change",
+      "A wide, slow vibrato on a plain country line",
+      "A fiddle and steel playing at once in the same register",
+      "The fill louder than the vocal at the phrase end"
+    ],
+    "references": [
+      {
+        "artist": "Hank Williams",
+        "title": "Hey Good Lookin'",
+        "why": "Fiddle fills between the vocal lines"
+      },
+      {
+        "artist": "Buck Owens",
+        "title": "Act Naturally",
+        "why": "Sparse steel answer at the end of each line"
+      },
+      {
+        "artist": "George Jones",
+        "title": "White Lightning",
+        "why": "Fast two-beat with a short fiddle tag"
+      },
+      {
+        "artist": "Loretta Lynn",
+        "title": "You Ain't Woman Enough",
+        "why": "Steel answers that leave the last word to the voice"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Brian Wicklund, The American Fiddle Method, Volume 1, Mel Bay, 1999",
+        "url": "",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Winnie Winston and Bill Keith, Pedal Steel Guitar, Oak Publications, 1975",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Chas Williams, The Nashville Number System, 11th ed., 2023",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "country",
+        "countrytwobeat",
+        "lead",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Fills at 5-6, chorus 6-7; the first note is the loudest and the last is allowed to fade, never a hard accent",
-  "register": "MIDI 55..84 (fiddle first position, steel middle)",
-  "harmony": "Major pentatonic around the chord, with the sixth as the colour and the flat seventh only in the walk; no blue thirds",
-  "interplay": "The line begins exactly where the vocal phrase ends and stops before the next line; it leaves the low register to the bass and the chords to the guitar",
-  "fake_signs": [
-   "A lead line playing through the vocal instead of between the lines",
-   "Every fill the same shape, with no chord change",
-   "A wide, slow vibrato on a plain country line",
-   "A fiddle and steel playing at once in the same register",
-   "The fill louder than the vocal at the phrase end"
-  ],
-  "references": [
-   {"artist": "Hank Williams", "title": "Hey Good Lookin'", "why": "Fiddle fills between the vocal lines"},
-   {"artist": "Buck Owens", "title": "Act Naturally", "why": "Sparse steel answer at the end of each line"},
-   {"artist": "George Jones", "title": "White Lightning", "why": "Fast two-beat with a short fiddle tag"},
-   {"artist": "Loretta Lynn", "title": "You Ain't Woman Enough", "why": "Steel answers that leave the last word to the voice"}
-  ],
-  "sources": [
-   {"source": "Brian Wicklund, The American Fiddle Method, Volume 1, Mel Bay, 1999", "url": "", "supports": "skeleton, harmony, register"},
-   {"source": "Winnie Winston and Bill Keith, Pedal Steel Guitar, Oak Publications, 1975", "url": "", "supports": "skeleton, harmony"},
-   {"source": "Chas Williams, The Nashville Number System, 11th ed., 2023", "url": "", "supports": "sections"}
-  ],
-  "confidence": {"skeleton": "high", "sections": "medium", "harmony": "high", "interplay": "medium"}
- },
- {
-  "id": "Country/Lead/train-beat",
-  "genre": "Country",
-  "instrument": "Lead",
-  "style": "train-beat",
-  "app_id": null,
-  "also_called": ["train fiddle", "long-bow lead", "Cash-style fiddle line"],
-  "era_region": "US, about 1955-1975, country touring bands",
-  "tempo_bpm": [120, 160],
-  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
-  "feel": "straight",
-  "swing": "none; the roll supplies the motion, the lead stays even",
-  "setup": "One fiddle, close-miked with no reverb, long slow bows; the tone is dry and the attack is soft, so the line reads as a drone rather than a break",
-  "skeleton": "Two long notes a bar: the fifth held for two beats, then the third held for two. No 16ths, no ornament, nothing that competes with the snare roll; the lead is a colour under the voice.",
-  "figure_length_bars": 1,
-  "repetition": "The two-note drone repeats with the chord; the lead changes only when the harmony does",
-  "variation": "The second note falls to the second in a minor verse, or the note change moves a beat later",
-  "phrase_ends": "Bar 4 keeps the drone; bar 8 steps up to the sixth and flat seventh for two beats and holds into the next section",
-  "sections": {
-   "intro": "The roll with bass and guitar, the fiddle entering on bar 3",
-   "verse": "Long fifth and third, no rhythm",
-   "pre_chorus": "The drone rises a step and holds",
-   "chorus": "The same line an octave higher, with a short tag at the end",
-   "bridge": "Lead tacet for four bars",
-   "breakdown": "One held note under the roll",
-   "solo": "The fiddle takes eight bars, still mostly long bows",
-   "outro": "The roll stops, the lead holds the tonic into the final hit"
+  {
+    "id": "Country/Lead/train-beat",
+    "genre": "Country",
+    "instrument": "Lead",
+    "style": "train-beat",
+    "app_id": null,
+    "also_called": [
+      "train fiddle",
+      "long-bow lead",
+      "Cash-style fiddle line"
+    ],
+    "era_region": "US, about 1955-1975, country touring bands",
+    "tempo_bpm": [
+      120,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the roll supplies the motion, the lead stays even",
+    "setup": "One fiddle, close-miked with no reverb, long slow bows; the tone is dry and the attack is soft, so the line reads as a drone rather than a break",
+    "skeleton": "Two long notes a bar: the fifth held for two beats, then the third held for two. No 16ths, no ornament, nothing that competes with the snare roll; the lead is a colour under the voice.",
+    "figure_length_bars": 1,
+    "repetition": "The two-note drone repeats with the chord; the lead changes only when the harmony does",
+    "variation": "The second note falls to the second in a minor verse, or the note change moves a beat later",
+    "phrase_ends": "Bar 4 keeps the drone; bar 8 steps up to the sixth and flat seventh for two beats and holds into the next section",
+    "sections": {
+      "intro": "The roll with bass and guitar, the fiddle entering on bar 3",
+      "verse": "Long fifth and third, no rhythm",
+      "pre_chorus": "The drone rises a step and holds",
+      "chorus": "The same line an octave higher, with a short tag at the end",
+      "bridge": "Lead tacet for four bars",
+      "breakdown": "One held note under the roll",
+      "solo": "The fiddle takes eight bars, still mostly long bows",
+      "outro": "The roll stops, the lead holds the tonic into the final hit"
+    },
+    "dynamics": "Verse 4-5, chorus 6; the bow pressure is even and the only accent is the bow change on beat 3",
+    "register": "MIDI 55..84 (fiddle first position)",
+    "harmony": "Fifth and third, with a sixth and flat seventh as the only colour at a phrase end; no double stops in the verse",
+    "interplay": "The long notes sit under the snare roll and above the bass; the lead leaves every 16th to the snare and never fills while the vocal is moving",
+    "fake_signs": [
+      "A 16th-note lead line under a train beat",
+      "Short separate bows where the style wants long notes",
+      "A lead break in the first verse instead of a drone",
+      "A bright, reverberant fiddle in a dry arrangement",
+      "The lead doubling the vocal melody note for note"
+    ],
+    "references": [
+      {
+        "artist": "Johnny Cash",
+        "title": "Folsom Prison Blues",
+        "why": "Long-bow fiddle colour under the roll"
+      },
+      {
+        "artist": "Johnny Cash",
+        "title": "Big River",
+        "why": "Train beat with a sparse fiddle line"
+      },
+      {
+        "artist": "George Strait",
+        "title": "High Tone Woman",
+        "why": "Modern train beat with a quiet lead"
+      },
+      {
+        "artist": "Charlie Daniels",
+        "title": "The Devil Went Down to Georgia",
+        "why": "Train-beat backing before the fiddle break"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Brian Wicklund, The American Fiddle Method, Volume 1, Mel Bay, 1999",
+        "url": "",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Chas Williams, The Nashville Number System, 11th ed., 2023",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "country",
+        "lead",
+        "straight",
+        "trainbeat",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Verse 4-5, chorus 6; the bow pressure is even and the only accent is the bow change on beat 3",
-  "register": "MIDI 55..84 (fiddle first position)",
-  "harmony": "Fifth and third, with a sixth and flat seventh as the only colour at a phrase end; no double stops in the verse",
-  "interplay": "The long notes sit under the snare roll and above the bass; the lead leaves every 16th to the snare and never fills while the vocal is moving",
-  "fake_signs": [
-   "A 16th-note lead line under a train beat",
-   "Short separate bows where the style wants long notes",
-   "A lead break in the first verse instead of a drone",
-   "A bright, reverberant fiddle in a dry arrangement",
-   "The lead doubling the vocal melody note for note"
-  ],
-  "references": [
-   {"artist": "Johnny Cash", "title": "Folsom Prison Blues", "why": "Long-bow fiddle colour under the roll"},
-   {"artist": "Johnny Cash", "title": "Big River", "why": "Train beat with a sparse fiddle line"},
-   {"artist": "George Strait", "title": "High Tone Woman", "why": "Modern train beat with a quiet lead"},
-   {"artist": "Charlie Daniels", "title": "The Devil Went Down to Georgia", "why": "Train-beat backing before the fiddle break"}
-  ],
-  "sources": [
-   {"source": "Brian Wicklund, The American Fiddle Method, Volume 1, Mel Bay, 1999", "url": "", "supports": "skeleton, harmony, register"},
-   {"source": "Chas Williams, The Nashville Number System, 11th ed., 2023", "url": "", "supports": "sections"}
-  ],
-  "confidence": {"skeleton": "high", "sections": "medium", "harmony": "high", "interplay": "medium"}
- },
- {
-  "id": "Country/Lead/honky-tonk",
-  "genre": "Country",
-  "instrument": "Lead",
-  "style": "honky-tonk",
-  "app_id": null,
-  "also_called": ["shuffle fiddle break", "two-bar steel fill", "Ray Price lead"],
-  "era_region": "US, Texas and Nashville, about 1950-1970",
-  "tempo_bpm": [100, 140],
-  "meters": [{"meter": "4/4", "grouping": "6+6+6+6"}],
-  "feel": "shuffle",
-  "swing": "long eighth about 62-66% of the beat, on the 16th-triplet grid",
-  "setup": "Fiddle with a dry microphone and a little room, or a steel through a clean amp; short bow strokes on the triplets and a volume-pedal swell at the end of the line",
-  "skeleton": "A fill in the second half of the bar: fifth on the 'a' of 3, then a 6-b7 climb and a root held through the bar line. The triplets are played with a short bow so they match the piano's right hand.",
-  "figure_length_bars": 2,
-  "repetition": "The two-bar fill returns at the end of every vocal couplet, with the fiddle and steel alternating",
-  "variation": "The middle note stays on the fifth instead of rising to the sixth, or the last note is held across the bar line",
-  "phrase_ends": "Bar 4 gets the 5-6-b7 climb; bar 8 climbs 5-6-8 and lands on the root, held so the next verse starts under the ring",
-  "sections": {
-   "intro": "Piano and walking bass first, the fiddle entering with the first turnaround",
-   "verse": "Two-beat fills at the end of each line, nothing under the voice",
-   "pre_chorus": "The fill lengthens and the steel doubles the top note",
-   "chorus": "Fiddle and steel trade bar by bar, both louder",
-   "bridge": "One long held note",
-   "breakdown": "Lead tacet",
-   "solo": "Fiddle takes eight bars, then steel eight",
-   "outro": "Turnaround twice, then a final held tonic"
+  {
+    "id": "Country/Lead/honky-tonk",
+    "genre": "Country",
+    "instrument": "Lead",
+    "style": "honky-tonk",
+    "app_id": null,
+    "also_called": [
+      "shuffle fiddle break",
+      "two-bar steel fill",
+      "Ray Price lead"
+    ],
+    "era_region": "US, Texas and Nashville, about 1950-1970",
+    "tempo_bpm": [
+      100,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "shuffle",
+    "swing": "long eighth about 62-66% of the beat, on the 16th-triplet grid",
+    "setup": "Fiddle with a dry microphone and a little room, or a steel through a clean amp; short bow strokes on the triplets and a volume-pedal swell at the end of the line",
+    "skeleton": "A fill in the second half of the bar: fifth on the 'a' of 3, then a 6-b7 climb and a root held through the bar line. The triplets are played with a short bow so they match the piano's right hand.",
+    "figure_length_bars": 2,
+    "repetition": "The two-bar fill returns at the end of every vocal couplet, with the fiddle and steel alternating",
+    "variation": "The middle note stays on the fifth instead of rising to the sixth, or the last note is held across the bar line",
+    "phrase_ends": "Bar 4 gets the 5-6-b7 climb; bar 8 climbs 5-6-8 and lands on the root, held so the next verse starts under the ring",
+    "sections": {
+      "intro": "Piano and walking bass first, the fiddle entering with the first turnaround",
+      "verse": "Two-beat fills at the end of each line, nothing under the voice",
+      "pre_chorus": "The fill lengthens and the steel doubles the top note",
+      "chorus": "Fiddle and steel trade bar by bar, both louder",
+      "bridge": "One long held note",
+      "breakdown": "Lead tacet",
+      "solo": "Fiddle takes eight bars, then steel eight",
+      "outro": "Turnaround twice, then a final held tonic"
+    },
+    "dynamics": "Fills at 5-6, chorus 6-7; the first note of the climb is the accent and the last note is left to ring",
+    "register": "MIDI 55..84 (fiddle first position, steel middle)",
+    "harmony": "Chord tones plus a sixth and flat seventh in the climb; no thirds under the vocal, and the double stop is saved for the chorus",
+    "interplay": "The lead answers where the piano leaves a hole, and the steel answers the fiddle; both stop before the next vocal line and neither plays through the shuffle",
+    "fake_signs": [
+      "Straight 16ths under a shuffle lead",
+      "A lead line through the verse instead of at the ends of lines",
+      "A written jazz line where the style wants a simple 5-6-b7 climb",
+      "No trade between fiddle and steel, so the fills sound mechanical",
+      "A wide vibrato that blurs the triplet"
+    ],
+    "references": [
+      {
+        "artist": "Ray Price",
+        "title": "Crazy Arms",
+        "why": "Fiddle and steel trading fills over a shuffle"
+      },
+      {
+        "artist": "Hank Williams",
+        "title": "Your Cheatin' Heart",
+        "why": "Sparse steel answers at the end of each line"
+      },
+      {
+        "artist": "Lefty Frizzell",
+        "title": "If You've Got the Money I've Got the Time",
+        "why": "Fast shuffle with a short fiddle tag"
+      },
+      {
+        "artist": "Webb Pierce",
+        "title": "There Stands the Glass",
+        "why": "Slow shuffle with a steel fill in the last two beats"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Brian Wicklund, The American Fiddle Method, Volume 1, Mel Bay, 1999",
+        "url": "",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Winnie Winston and Bill Keith, Pedal Steel Guitar, Oak Publications, 1975",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Chas Williams, The Nashville Number System, 11th ed., 2023",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "country",
+        "honkytonk",
+        "lead",
+        "midtempo",
+        "shuffle"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Fills at 5-6, chorus 6-7; the first note of the climb is the accent and the last note is left to ring",
-  "register": "MIDI 55..84 (fiddle first position, steel middle)",
-  "harmony": "Chord tones plus a sixth and flat seventh in the climb; no thirds under the vocal, and the double stop is saved for the chorus",
-  "interplay": "The lead answers where the piano leaves a hole, and the steel answers the fiddle; both stop before the next vocal line and neither plays through the shuffle",
-  "fake_signs": [
-   "Straight 16ths under a shuffle lead",
-   "A lead line through the verse instead of at the ends of lines",
-   "A written jazz line where the style wants a simple 5-6-b7 climb",
-   "No trade between fiddle and steel, so the fills sound mechanical",
-   "A wide vibrato that blurs the triplet"
-  ],
-  "references": [
-   {"artist": "Ray Price", "title": "Crazy Arms", "why": "Fiddle and steel trading fills over a shuffle"},
-   {"artist": "Hank Williams", "title": "Your Cheatin' Heart", "why": "Sparse steel answers at the end of each line"},
-   {"artist": "Lefty Frizzell", "title": "If You've Got the Money I've Got the Time", "why": "Fast shuffle with a short fiddle tag"},
-   {"artist": "Webb Pierce", "title": "There Stands the Glass", "why": "Slow shuffle with a steel fill in the last two beats"}
-  ],
-  "sources": [
-   {"source": "Brian Wicklund, The American Fiddle Method, Volume 1, Mel Bay, 1999", "url": "", "supports": "skeleton, harmony, register"},
-   {"source": "Winnie Winston and Bill Keith, Pedal Steel Guitar, Oak Publications, 1975", "url": "", "supports": "skeleton, harmony"},
-   {"source": "Chas Williams, The Nashville Number System, 11th ed., 2023", "url": "", "supports": "sections"}
-  ],
-  "confidence": {"skeleton": "high", "sections": "medium", "harmony": "high", "interplay": "medium"}
- },
- {
-  "id": "Country/Lead/western-swing",
-  "genre": "Country",
-  "instrument": "Lead",
-  "style": "western-swing",
-  "app_id": null,
-  "also_called": ["Texas fiddle head", "swing steel lead", "jazz-country line"],
-  "era_region": "US Southwest, about 1935-1955",
-  "tempo_bpm": [128, 168],
-  "meters": [{"meter": "4/4", "grouping": "6+6+6+6"}],
-  "feel": "swing",
-  "swing": "long eighth about 60-66% of the beat, on the 16th-triplet grid",
-  "setup": "Fiddle into a dry microphone, or a steel through a clean amp; the bow is loose and the line is played as a written head, not a country fill",
-  "skeleton": "A head in eighth-note triplets: root, third, fifth and sixth, then a descending turn and a flat seventh leading home. The rhythm stays even and the syncopation is in the triplet subdivision, not in the note lengths.",
-  "figure_length_bars": 2,
-  "repetition": "The head repeats under the verse and the chorus; the solo restates it with one new passing note",
-  "variation": "The flat seventh becomes a sixth, or the last note stays on the third so the line closes instead of turning away",
-  "phrase_ends": "Bar 4 ends the head on the third; bar 8 climbs to the sixth and a chromatic approach, then falls b7-6-5 into the next chorus",
-  "sections": {
-   "intro": "A written horn or fiddle riff over the walking bass, four or eight bars",
-   "verse": "The head, medium density, under the vocal",
-   "pre_chorus": "The head climbs and the section doubles it",
-   "chorus": "The head an octave up, with the steel on the top line",
-   "bridge": "One long held note, the rhythm section dropping",
-   "breakdown": "Lead tacet for four bars",
-   "solo": "Sixteen bars of fiddle, then steel or guitar",
-   "outro": "The head repeated, then a held tonic with a final kick"
+  {
+    "id": "Country/Lead/western-swing",
+    "genre": "Country",
+    "instrument": "Lead",
+    "style": "western-swing",
+    "app_id": null,
+    "also_called": [
+      "Texas fiddle head",
+      "swing steel lead",
+      "jazz-country line"
+    ],
+    "era_region": "US Southwest, about 1935-1955",
+    "tempo_bpm": [
+      128,
+      168
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60-66% of the beat, on the 16th-triplet grid",
+    "setup": "Fiddle into a dry microphone, or a steel through a clean amp; the bow is loose and the line is played as a written head, not a country fill",
+    "skeleton": "A head in eighth-note triplets: root, third, fifth and sixth, then a descending turn and a flat seventh leading home. The rhythm stays even and the syncopation is in the triplet subdivision, not in the note lengths.",
+    "figure_length_bars": 2,
+    "repetition": "The head repeats under the verse and the chorus; the solo restates it with one new passing note",
+    "variation": "The flat seventh becomes a sixth, or the last note stays on the third so the line closes instead of turning away",
+    "phrase_ends": "Bar 4 ends the head on the third; bar 8 climbs to the sixth and a chromatic approach, then falls b7-6-5 into the next chorus",
+    "sections": {
+      "intro": "A written horn or fiddle riff over the walking bass, four or eight bars",
+      "verse": "The head, medium density, under the vocal",
+      "pre_chorus": "The head climbs and the section doubles it",
+      "chorus": "The head an octave up, with the steel on the top line",
+      "bridge": "One long held note, the rhythm section dropping",
+      "breakdown": "Lead tacet for four bars",
+      "solo": "Sixteen bars of fiddle, then steel or guitar",
+      "outro": "The head repeated, then a held tonic with a final kick"
+    },
+    "dynamics": "Head at 6, chorus 7, solo 8; the accents fall on the first note of each triplet group, not on every note",
+    "register": "MIDI 55..86 (fiddle first to third position)",
+    "harmony": "Major and mixolydian lines with a flat seventh and a chromatic approach; thirds and sixths when the section doubles, no blue thirds",
+    "interplay": "The lead plays the written head with the rhythm section and leaves the fills to the piano; the steel doubles the top line in the chorus and the fiddle takes the solo",
+    "fake_signs": [
+      "Straight 8ths under a swung head",
+      "A country 5-6-b7 fill where the style wants a written jazz line",
+      "A lead that improvises through the head instead of playing it",
+      "No chromatic approach at the cadence",
+      "A wide vibrato that blurs the eighth-note triplets"
+    ],
+    "references": [
+      {
+        "artist": "Bob Wills and His Texas Playboys",
+        "title": "Take Me Back to Tulsa",
+        "why": "Written fiddle head over a swing rhythm section"
+      },
+      {
+        "artist": "Bob Wills and His Texas Playboys",
+        "title": "San Antonio Rose",
+        "why": "Head and solo built on the same triplet line"
+      },
+      {
+        "artist": "Asleep at the Wheel",
+        "title": "The Letter That Johnny Walker Read",
+        "why": "Modern twin-fiddle lead with a written head"
+      },
+      {
+        "artist": "Spade Cooley",
+        "title": "Shame on You",
+        "why": "Dance-band fiddle lead with chromatic turns"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Brian Wicklund, The American Fiddle Method, Volume 1, Mel Bay, 1999",
+        "url": "",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Winnie Winston and Bill Keith, Pedal Steel Guitar, Oak Publications, 1975",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Chas Williams, The Nashville Number System, 11th ed., 2023",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "country",
+        "lead",
+        "swing",
+        "uptempo",
+        "westernswing"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Head at 6, chorus 7, solo 8; the accents fall on the first note of each triplet group, not on every note",
-  "register": "MIDI 55..86 (fiddle first to third position)",
-  "harmony": "Major and mixolydian lines with a flat seventh and a chromatic approach; thirds and sixths when the section doubles, no blue thirds",
-  "interplay": "The lead plays the written head with the rhythm section and leaves the fills to the piano; the steel doubles the top line in the chorus and the fiddle takes the solo",
-  "fake_signs": [
-   "Straight 8ths under a swung head",
-   "A country 5-6-b7 fill where the style wants a written jazz line",
-   "A lead that improvises through the head instead of playing it",
-   "No chromatic approach at the cadence",
-   "A wide vibrato that blurs the eighth-note triplets"
-  ],
-  "references": [
-   {"artist": "Bob Wills and His Texas Playboys", "title": "Take Me Back to Tulsa", "why": "Written fiddle head over a swing rhythm section"},
-   {"artist": "Bob Wills and His Texas Playboys", "title": "San Antonio Rose", "why": "Head and solo built on the same triplet line"},
-   {"artist": "Asleep at the Wheel", "title": "The Letter That Johnny Walker Read", "why": "Modern twin-fiddle lead with a written head"},
-   {"artist": "Spade Cooley", "title": "Shame on You", "why": "Dance-band fiddle lead with chromatic turns"}
-  ],
-  "sources": [
-   {"source": "Brian Wicklund, The American Fiddle Method, Volume 1, Mel Bay, 1999", "url": "", "supports": "skeleton, harmony, register"},
-   {"source": "Winnie Winston and Bill Keith, Pedal Steel Guitar, Oak Publications, 1975", "url": "", "supports": "skeleton, harmony"},
-   {"source": "Chas Williams, The Nashville Number System, 11th ed., 2023", "url": "", "supports": "sections"}
-  ],
-  "confidence": {"skeleton": "high", "sections": "medium", "harmony": "high", "interplay": "medium"}
- },
- {
-  "id": "Country/Lead/bluegrass",
-  "genre": "Country",
-  "instrument": "Lead",
-  "style": "bluegrass",
-  "app_id": null,
-  "also_called": ["fiddle break", "mandolin break", "high lonesome lead"],
-  "era_region": "US Appalachia and the Southeast, about 1945 to present",
-  "tempo_bpm": [120, 170],
-  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
-  "feel": "straight",
-  "swing": "none; the drive comes from the bass and mandolin",
-  "setup": "One fiddle or mandolin, close-miked, no reverb; separate bows or a stiff pick, with a slight accent on the first note of each beat",
-  "skeleton": "A break line in continuous 8ths: root, second, third, fifth and sixth, then a stepwise fall back to the root. Separate bows and even notes, the drive coming from the right arm rather than from syncopation.",
-  "figure_length_bars": 2,
-  "repetition": "The break line repeats with the chord changes; each eight-bar break restates it with one new passing note",
-  "variation": "The fifth becomes a flat seventh, the last third becomes a fifth and the final second becomes a root, the bluesy close before the tag",
-  "phrase_ends": "Bar 4 gets a short 3-5-6 run; bar 8 climbs 5-6-b7 to the root and hands the break to the next instrument",
-  "sections": {
-   "intro": "A four-bar fiddle or banjo figure, or a bass-led G-run",
-   "verse": "Long notes behind the vocal, not the break line",
-   "pre_chorus": "The lead doubles the mandolin chop",
-   "chorus": "A counterline in the gaps of the quartet",
-   "bridge": "Lead tacet while the banjo breaks",
-   "breakdown": "One long held note",
-   "solo": "Eight or sixteen bars of fiddle or mandolin break",
-   "outro": "Tag, then a G-run and a beat-1 chord"
+  {
+    "id": "Country/Lead/bluegrass",
+    "genre": "Country",
+    "instrument": "Lead",
+    "style": "bluegrass",
+    "app_id": null,
+    "also_called": [
+      "fiddle break",
+      "mandolin break",
+      "high lonesome lead"
+    ],
+    "era_region": "US Appalachia and the Southeast, about 1945 to present",
+    "tempo_bpm": [
+      120,
+      170
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the drive comes from the bass and mandolin",
+    "setup": "One fiddle or mandolin, close-miked, no reverb; separate bows or a stiff pick, with a slight accent on the first note of each beat",
+    "skeleton": "A break line in continuous 8ths: root, second, third, fifth and sixth, then a stepwise fall back to the root. Separate bows and even notes, the drive coming from the right arm rather than from syncopation.",
+    "figure_length_bars": 2,
+    "repetition": "The break line repeats with the chord changes; each eight-bar break restates it with one new passing note",
+    "variation": "The fifth becomes a flat seventh, the last third becomes a fifth and the final second becomes a root, the bluesy close before the tag",
+    "phrase_ends": "Bar 4 gets a short 3-5-6 run; bar 8 climbs 5-6-b7 to the root and hands the break to the next instrument",
+    "sections": {
+      "intro": "A four-bar fiddle or banjo figure, or a bass-led G-run",
+      "verse": "Long notes behind the vocal, not the break line",
+      "pre_chorus": "The lead doubles the mandolin chop",
+      "chorus": "A counterline in the gaps of the quartet",
+      "bridge": "Lead tacet while the banjo breaks",
+      "breakdown": "One long held note",
+      "solo": "Eight or sixteen bars of fiddle or mandolin break",
+      "outro": "Tag, then a G-run and a beat-1 chord"
+    },
+    "dynamics": "Break 6-7, backup 4-5; the accent is on the first note of each beat and the last note of a run is left short",
+    "register": "MIDI 55..86 (fiddle first to third position, mandolin above)",
+    "harmony": "Major pentatonic with a flat seventh and a sixth as passing notes; no double stops in the break, and the chord is outlined one note at a time",
+    "interplay": "The lead trades breaks with the banjo, mandolin and dobro one at a time; under the vocal it plays long notes and leaves the 8th-note rolls to the banjo",
+    "fake_signs": [
+      "A drum kit playing a full backbeat under the break",
+      "Long sustained notes with no run at the phrase end",
+      "The same break in every key, with no passing notes",
+      "A wide classical vibrato on a bluegrass break",
+      "A lead playing through the vocal instead of behind it"
+    ],
+    "references": [
+      {
+        "artist": "Bill Monroe",
+        "title": "Blue Moon of Kentucky",
+        "why": "Fiddle break and long-note backup in one song"
+      },
+      {
+        "artist": "Flatt and Scruggs",
+        "title": "Foggy Mountain Breakdown",
+        "why": "Fiddle and banjo trading breaks"
+      },
+      {
+        "artist": "The Stanley Brothers",
+        "title": "Rank Stranger",
+        "why": "Slow bluegrass with a fiddle counterline"
+      },
+      {
+        "artist": "Alison Krauss and Union Station",
+        "title": "The Lucky One",
+        "why": "Modern bluegrass break that stays out of the vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Brian Wicklund, The American Fiddle Method, Volume 1, Mel Bay, 1999",
+        "url": "",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Jack Tottle, Bluegrass Mandolin, Oak Publications, 1975",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Chas Williams, The Nashville Number System, 11th ed., 2023",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "bluegrass",
+        "country",
+        "lead",
+        "straight",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Break 6-7, backup 4-5; the accent is on the first note of each beat and the last note of a run is left short",
-  "register": "MIDI 55..86 (fiddle first to third position, mandolin above)",
-  "harmony": "Major pentatonic with a flat seventh and a sixth as passing notes; no double stops in the break, and the chord is outlined one note at a time",
-  "interplay": "The lead trades breaks with the banjo, mandolin and dobro one at a time; under the vocal it plays long notes and leaves the 8th-note rolls to the banjo",
-  "fake_signs": [
-   "A drum kit playing a full backbeat under the break",
-   "Long sustained notes with no run at the phrase end",
-   "The same break in every key, with no passing notes",
-   "A wide classical vibrato on a bluegrass break",
-   "A lead playing through the vocal instead of behind it"
-  ],
-  "references": [
-   {"artist": "Bill Monroe", "title": "Blue Moon of Kentucky", "why": "Fiddle break and long-note backup in one song"},
-   {"artist": "Flatt and Scruggs", "title": "Foggy Mountain Breakdown", "why": "Fiddle and banjo trading breaks"},
-   {"artist": "The Stanley Brothers", "title": "Rank Stranger", "why": "Slow bluegrass with a fiddle counterline"},
-   {"artist": "Alison Krauss and Union Station", "title": "The Lucky One", "why": "Modern bluegrass break that stays out of the vocal"}
-  ],
-  "sources": [
-   {"source": "Brian Wicklund, The American Fiddle Method, Volume 1, Mel Bay, 1999", "url": "", "supports": "skeleton, harmony, register"},
-   {"source": "Jack Tottle, Bluegrass Mandolin, Oak Publications, 1975", "url": "", "supports": "skeleton, harmony"},
-   {"source": "Chas Williams, The Nashville Number System, 11th ed., 2023", "url": "", "supports": "sections"}
-  ],
-  "confidence": {"skeleton": "high", "sections": "medium", "harmony": "high", "interplay": "medium"}
- },
- {
-  "id": "Country/Lead/outlaw-country",
-  "genre": "Country",
-  "instrument": "Lead",
-  "style": "outlaw-country",
-  "app_id": null,
-  "also_called": ["Telecaster lead", "chicken-pick lead", "outlaw fill"],
-  "era_region": "US, Austin and Nashville, about 1968-1985",
-  "tempo_bpm": [90, 130],
-  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
-  "feel": "straight",
-  "swing": "none; the backbeat sits slightly behind and the fill follows it",
-  "setup": "Telecaster into a clean blackface-style amp, bridge pickup, a little slapback; palm muting and hybrid picking, no chorus and no heavy drive",
-  "skeleton": "A clipped single-note fill in the holes of the vocal: a fifth on the 'and' of 1, a third on the 'and' of 2 and a second on the 'e' of 4. Every note is damped and released, and the rests are as important as the notes.",
-  "figure_length_bars": 1,
-  "repetition": "The same three gaps repeat through the verse; the fill is a signature, not a solo",
-  "variation": "The first fill rises to the fourth instead of the fifth, or one gap drops out for a bar to let the vocal breathe",
-  "phrase_ends": "Bar 4 keeps the gap fills; bar 8 climbs 5-6-b7-R in clipped eighths, the Telecaster turnaround that pushes the last chorus",
-  "sections": {
-   "intro": "The riff alone, four bars, dry and close",
-   "verse": "Gap fills only, three notes a bar",
-   "pre_chorus": "The fills double and climb",
-   "chorus": "A fuller Telecaster line, still clipped, opening on the chorus hit",
-   "bridge": "One long held note under the vocal",
-   "breakdown": "Lead tacet",
-   "solo": "Eight bars of Telecaster over the groove",
-   "outro": "The riff repeats and stops on a beat-1 hit or fades"
+  {
+    "id": "Country/Lead/outlaw-country",
+    "genre": "Country",
+    "instrument": "Lead",
+    "style": "outlaw-country",
+    "app_id": null,
+    "also_called": [
+      "Telecaster lead",
+      "chicken-pick lead",
+      "outlaw fill"
+    ],
+    "era_region": "US, Austin and Nashville, about 1968-1985",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the backbeat sits slightly behind and the fill follows it",
+    "setup": "Telecaster into a clean blackface-style amp, bridge pickup, a little slapback; palm muting and hybrid picking, no chorus and no heavy drive",
+    "skeleton": "A clipped single-note fill in the holes of the vocal: a fifth on the 'and' of 1, a third on the 'and' of 2 and a second on the 'e' of 4. Every note is damped and released, and the rests are as important as the notes.",
+    "figure_length_bars": 1,
+    "repetition": "The same three gaps repeat through the verse; the fill is a signature, not a solo",
+    "variation": "The first fill rises to the fourth instead of the fifth, or one gap drops out for a bar to let the vocal breathe",
+    "phrase_ends": "Bar 4 keeps the gap fills; bar 8 climbs 5-6-b7-R in clipped eighths, the Telecaster turnaround that pushes the last chorus",
+    "sections": {
+      "intro": "The riff alone, four bars, dry and close",
+      "verse": "Gap fills only, three notes a bar",
+      "pre_chorus": "The fills double and climb",
+      "chorus": "A fuller Telecaster line, still clipped, opening on the chorus hit",
+      "bridge": "One long held note under the vocal",
+      "breakdown": "Lead tacet",
+      "solo": "Eight bars of Telecaster over the groove",
+      "outro": "The riff repeats and stops on a beat-1 hit or fades"
+    },
+    "dynamics": "Gap notes 5-6, chorus 7, solo 8; the silence between phrases is as important as the notes, and no fill is louder than the vocal",
+    "register": "MIDI 55..86 (low E3 to Bb5, mostly the middle of the neck)",
+    "harmony": "Major pentatonic and mixolydian, chord tones on the strong beats and a flat seventh as the bluesy passing note; no chord stacks",
+    "interplay": "The fills answer the vocal at the end of each line and stay off the snare's backbeat; the lead leaves the low end to the bass and the midrange to the piano",
+    "fake_signs": [
+      "A polished, reverberant lead where the style wants a dry close sound",
+      "Fills through every vocal line instead of in the gaps",
+      "A high-gain rock tone instead of a clean Telecaster",
+      "Bends held wide and slow in a style that clips every note",
+      "A doubled, chorused lead where one dry track is the sound"
+    ],
+    "references": [
+      {
+        "artist": "Waylon Jennings",
+        "title": "Are You Sure Hank Done It This Way",
+        "why": "Dry Telecaster riff and clipped fills"
+      },
+      {
+        "artist": "Merle Haggard",
+        "title": "Mama Tried",
+        "why": "Chicken-picked fills between the vocal lines"
+      },
+      {
+        "artist": "Willie Nelson",
+        "title": "Blue Eyes Crying in the Rain",
+        "why": "Sparse lead that leaves the song to the voice"
+      },
+      {
+        "artist": "Kris Kristofferson",
+        "title": "Me and Bobby McGee",
+        "why": "Plain backing with no lead under the lyric"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Fred Sokolow, Complete Country Guitar, Mel Bay, 1983 (2015 edition)",
+        "url": "",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Chas Williams, The Nashville Number System, 11th ed., 2023",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "country",
+        "lead",
+        "midtempo",
+        "outlawcountry",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Gap notes 5-6, chorus 7, solo 8; the silence between phrases is as important as the notes, and no fill is louder than the vocal",
-  "register": "MIDI 55..86 (low E3 to Bb5, mostly the middle of the neck)",
-  "harmony": "Major pentatonic and mixolydian, chord tones on the strong beats and a flat seventh as the bluesy passing note; no chord stacks",
-  "interplay": "The fills answer the vocal at the end of each line and stay off the snare's backbeat; the lead leaves the low end to the bass and the midrange to the piano",
-  "fake_signs": [
-   "A polished, reverberant lead where the style wants a dry close sound",
-   "Fills through every vocal line instead of in the gaps",
-   "A high-gain rock tone instead of a clean Telecaster",
-   "Bends held wide and slow in a style that clips every note",
-   "A doubled, chorused lead where one dry track is the sound"
-  ],
-  "references": [
-   {"artist": "Waylon Jennings", "title": "Are You Sure Hank Done It This Way", "why": "Dry Telecaster riff and clipped fills"},
-   {"artist": "Merle Haggard", "title": "Mama Tried", "why": "Chicken-picked fills between the vocal lines"},
-   {"artist": "Willie Nelson", "title": "Blue Eyes Crying in the Rain", "why": "Sparse lead that leaves the song to the voice"},
-   {"artist": "Kris Kristofferson", "title": "Me and Bobby McGee", "why": "Plain backing with no lead under the lyric"}
-  ],
-  "sources": [
-   {"source": "Fred Sokolow, Complete Country Guitar, Mel Bay, 1983 (2015 edition)", "url": "", "supports": "skeleton, harmony, register"},
-   {"source": "Chas Williams, The Nashville Number System, 11th ed., 2023", "url": "", "supports": "sections"}
-  ],
-  "confidence": {"skeleton": "high", "sections": "medium", "harmony": "high", "interplay": "medium"}
- },
- {
-  "id": "Country/Lead/modern-country",
-  "genre": "Country",
-  "instrument": "Lead",
-  "style": "modern-country",
-  "app_id": null,
-  "also_called": ["arena-country hook", "pop-country lead", "Nashville hook"],
-  "era_region": "US, Nashville, about 2005 to present",
-  "tempo_bpm": [90, 130],
-  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
-  "feel": "straight",
-  "swing": "none; the hook sits on the grid, a few milliseconds behind the vocal",
-  "setup": "Telecaster or steel through a clean amp with a short delay and a bright top; the hook is doubled in the chorus and left dry in the verse",
-  "skeleton": "A syncopated hook: fifth on the 'e' and 'a' of 1, third on the 'and' of 2, fifth and sixth through beat 3 and a second on the 'and' of 4. The rests are square and the hook is short enough to answer the vocal.",
-  "figure_length_bars": 1,
-  "repetition": "The hook repeats under the verse and doubles in the chorus; it is a production layer as much as a played line",
-  "variation": "The third on the 'and' of 2 rises to the fourth, or the last second becomes a third so the hook ends open",
-  "phrase_ends": "Bar 4 keeps the short answers; bar 8 climbs 5-6-b7-R, the hook that hands the chorus its first line",
-  "sections": {
-   "intro": "The hook alone, filtered, four or eight bars",
-   "verse": "The hook in the gaps, dry and low",
-   "pre_chorus": "The hook drops to long notes and thins",
-   "chorus": "The hook doubled an octave up, wide",
-   "bridge": "One held note under the piano",
-   "breakdown": "Lead tacet",
-   "solo": "The hook becomes the solo for eight bars",
-   "outro": "The hook repeats twice and stops on the tonic"
+  {
+    "id": "Country/Lead/modern-country",
+    "genre": "Country",
+    "instrument": "Lead",
+    "style": "modern-country",
+    "app_id": null,
+    "also_called": [
+      "arena-country hook",
+      "pop-country lead",
+      "Nashville hook"
+    ],
+    "era_region": "US, Nashville, about 2005 to present",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the hook sits on the grid, a few milliseconds behind the vocal",
+    "setup": "Telecaster or steel through a clean amp with a short delay and a bright top; the hook is doubled in the chorus and left dry in the verse",
+    "skeleton": "A syncopated hook: fifth on the 'e' and 'a' of 1, third on the 'and' of 2, fifth and sixth through beat 3 and a second on the 'and' of 4. The rests are square and the hook is short enough to answer the vocal.",
+    "figure_length_bars": 1,
+    "repetition": "The hook repeats under the verse and doubles in the chorus; it is a production layer as much as a played line",
+    "variation": "The third on the 'and' of 2 rises to the fourth, or the last second becomes a third so the hook ends open",
+    "phrase_ends": "Bar 4 keeps the short answers; bar 8 climbs 5-6-b7-R, the hook that hands the chorus its first line",
+    "sections": {
+      "intro": "The hook alone, filtered, four or eight bars",
+      "verse": "The hook in the gaps, dry and low",
+      "pre_chorus": "The hook drops to long notes and thins",
+      "chorus": "The hook doubled an octave up, wide",
+      "bridge": "One held note under the piano",
+      "breakdown": "Lead tacet",
+      "solo": "The hook becomes the solo for eight bars",
+      "outro": "The hook repeats twice and stops on the tonic"
+    },
+    "dynamics": "Verse 5-6, chorus 7-8; the attacks are even and the lift comes from doubling and octave placement rather than from accents",
+    "register": "MIDI 58..88 (above the vocal in the chorus)",
+    "harmony": "Major pentatonic with a sixth and a ninth as colour, the flat seventh only over the dominant; no blue thirds",
+    "interplay": "The hook answers the vocal and leaves the downbeat to the kick; it doubles the pad in the chorus rather than the melody, and drops out under the pre-chorus",
+    "fake_signs": [
+      "A hook that plays through every vocal line",
+      "A verse lead as loud as the chorus, with no drop",
+      "No doubling in the chorus, so the lift disappears",
+      "A raw, unprocessed lead in a mix that wants a bright delay",
+      "A long improvised solo in a two-bar hook arrangement"
+    ],
+    "references": [
+      {
+        "artist": "Keith Urban",
+        "title": "Somebody Like You",
+        "why": "Short bright hook answering a vocal"
+      },
+      {
+        "artist": "Shania Twain",
+        "title": "Any Man of Mine",
+        "why": "Hook doubled across a big chorus"
+      },
+      {
+        "artist": "Florida Georgia Line",
+        "title": "Cruise",
+        "why": "Layered lead hook over a programmed pocket"
+      },
+      {
+        "artist": "Chris Stapleton",
+        "title": "Tennessee Whiskey",
+        "why": "Sparse lead that leaves the voice exposed"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Fred Sokolow, Complete Country Guitar, Mel Bay, 1983 (2015 edition)",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Chas Williams, The Nashville Number System, 11th ed., 2023",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated method for modern country lead layering found; the doubled-hook practice is production writing, so skeleton and interplay stay medium and low",
+        "url": "",
+        "supports": "interplay (low only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "country",
+        "lead",
+        "midtempo",
+        "moderncountry",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Verse 5-6, chorus 7-8; the attacks are even and the lift comes from doubling and octave placement rather than from accents",
-  "register": "MIDI 58..88 (above the vocal in the chorus)",
-  "harmony": "Major pentatonic with a sixth and a ninth as colour, the flat seventh only over the dominant; no blue thirds",
-  "interplay": "The hook answers the vocal and leaves the downbeat to the kick; it doubles the pad in the chorus rather than the melody, and drops out under the pre-chorus",
-  "fake_signs": [
-   "A hook that plays through every vocal line",
-   "A verse lead as loud as the chorus, with no drop",
-   "No doubling in the chorus, so the lift disappears",
-   "A raw, unprocessed lead in a mix that wants a bright delay",
-   "A long improvised solo in a two-bar hook arrangement"
-  ],
-  "references": [
-   {"artist": "Keith Urban", "title": "Somebody Like You", "why": "Short bright hook answering a vocal"},
-   {"artist": "Shania Twain", "title": "Any Man of Mine", "why": "Hook doubled across a big chorus"},
-   {"artist": "Florida Georgia Line", "title": "Cruise", "why": "Layered lead hook over a programmed pocket"},
-   {"artist": "Chris Stapleton", "title": "Tennessee Whiskey", "why": "Sparse lead that leaves the voice exposed"}
-  ],
-  "sources": [
-   {"source": "Fred Sokolow, Complete Country Guitar, Mel Bay, 1983 (2015 edition)", "url": "", "supports": "harmony, register"},
-   {"source": "Chas Williams, The Nashville Number System, 11th ed., 2023", "url": "", "supports": "sections"},
-   {"source": "No dedicated method for modern country lead layering found; the doubled-hook practice is production writing, so skeleton and interplay stay medium and low", "url": "", "supports": "interplay (low only)"}
-  ],
-  "confidence": {"skeleton": "medium", "sections": "medium", "harmony": "high", "interplay": "low"}
- },
- {
-  "id": "Country/Lead/americana",
-  "genre": "Country",
-  "instrument": "Lead",
-  "style": "americana",
-  "app_id": null,
-  "also_called": ["roots steel lead", "songwriter fiddle", "quiet lead"],
-  "era_region": "US, about 1995 to present",
-  "tempo_bpm": [80, 120],
-  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
-  "feel": "straight",
-  "swing": "light, long 16th about 55-60% in places, felt rather than grid-swung",
-  "setup": "Pedal steel or one fiddle, room microphone, no compression and a little natural room; the volume pedal is used for a slow swell, not on every note",
-  "skeleton": "A two-note answer in the second and fourth beats: a third and a fifth, both held, with silence around them. The line is slow and sparse, and the rests carry as much of the phrase as the notes.",
-  "figure_length_bars": 2,
-  "repetition": "The answer returns at the end of each line, with the chord; some lines are left bare on purpose",
-  "variation": "The second answer rises to the sixth, or the first note is dropped so only the fifth sounds",
-  "phrase_ends": "Bar 4 keeps the third; bar 8 walks 5-6-b7-R under the last vocal line",
-  "sections": {
-   "intro": "One instrument, the lead entering on the second four",
-   "verse": "A two-note answer at the end of each line",
-   "pre_chorus": "One long held note",
-   "chorus": "A higher answer, with one harmony voice above the lead",
-   "bridge": "Lead tacet or one held tonic",
-   "breakdown": "Lead tacet",
-   "solo": "Steel or fiddle takes a quiet eight",
-   "outro": "The last answer repeated as the instruments drop out"
+  {
+    "id": "Country/Lead/americana",
+    "genre": "Country",
+    "instrument": "Lead",
+    "style": "americana",
+    "app_id": null,
+    "also_called": [
+      "roots steel lead",
+      "songwriter fiddle",
+      "quiet lead"
+    ],
+    "era_region": "US, about 1995 to present",
+    "tempo_bpm": [
+      80,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light, long 16th about 55-60% in places, felt rather than grid-swung",
+    "setup": "Pedal steel or one fiddle, room microphone, no compression and a little natural room; the volume pedal is used for a slow swell, not on every note",
+    "skeleton": "A two-note answer in the second and fourth beats: a third and a fifth, both held, with silence around them. The line is slow and sparse, and the rests carry as much of the phrase as the notes.",
+    "figure_length_bars": 2,
+    "repetition": "The answer returns at the end of each line, with the chord; some lines are left bare on purpose",
+    "variation": "The second answer rises to the sixth, or the first note is dropped so only the fifth sounds",
+    "phrase_ends": "Bar 4 keeps the third; bar 8 walks 5-6-b7-R under the last vocal line",
+    "sections": {
+      "intro": "One instrument, the lead entering on the second four",
+      "verse": "A two-note answer at the end of each line",
+      "pre_chorus": "One long held note",
+      "chorus": "A higher answer, with one harmony voice above the lead",
+      "bridge": "Lead tacet or one held tonic",
+      "breakdown": "Lead tacet",
+      "solo": "Steel or fiddle takes a quiet eight",
+      "outro": "The last answer repeated as the instruments drop out"
+    },
+    "dynamics": "Answers at 4, chorus 5; the swell is slow and the note is left to decay, with no hard attack",
+    "register": "MIDI 55..84 (steel middle, fiddle first position)",
+    "harmony": "Third and fifth, with a second for a darker line and a sixth-flat seventh walk at the phrase end; no ninths",
+    "interplay": "The lead answers the vocal and leaves the midrange to the guitar and piano; it never plays while the singer is moving and never fills the same gap twice",
+    "fake_signs": [
+      "A stadium-size lead sound on an intimate arrangement",
+      "Every line answered, leaving no silence",
+      "A written fiddle section where the style wants one steel",
+      "A quantised swell on every note",
+      "The lead doubling the vocal melody instead of answering it"
+    ],
+    "references": [
+      {
+        "artist": "Jason Isbell",
+        "title": "Cover Me Up",
+        "why": "Sparse steel under a close vocal"
+      },
+      {
+        "artist": "The Avett Brothers",
+        "title": "I and Love and You",
+        "why": "Quiet lead colour that leaves the voice alone"
+      },
+      {
+        "artist": "Brandi Carlile",
+        "title": "The Story",
+        "why": "Arrangement that grows without crowding the singer"
+      },
+      {
+        "artist": "Wilco",
+        "title": "California Stars",
+        "why": "Plain roots backing with a single lead line"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Winnie Winston and Bill Keith, Pedal Steel Guitar, Oak Publications, 1975",
+        "url": "",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Brian Wicklund, The American Fiddle Method, Volume 1, Mel Bay, 1999",
+        "url": "",
+        "supports": "skeleton, register"
+      },
+      {
+        "source": "Chas Williams, The Nashville Number System, 11th ed., 2023",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "americana",
+        "country",
+        "lead",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Answers at 4, chorus 5; the swell is slow and the note is left to decay, with no hard attack",
-  "register": "MIDI 55..84 (steel middle, fiddle first position)",
-  "harmony": "Third and fifth, with a second for a darker line and a sixth-flat seventh walk at the phrase end; no ninths",
-  "interplay": "The lead answers the vocal and leaves the midrange to the guitar and piano; it never plays while the singer is moving and never fills the same gap twice",
-  "fake_signs": [
-   "A stadium-size lead sound on an intimate arrangement",
-   "Every line answered, leaving no silence",
-   "A written fiddle section where the style wants one steel",
-   "A quantised swell on every note",
-   "The lead doubling the vocal melody instead of answering it"
-  ],
-  "references": [
-   {"artist": "Jason Isbell", "title": "Cover Me Up", "why": "Sparse steel under a close vocal"},
-   {"artist": "The Avett Brothers", "title": "I and Love and You", "why": "Quiet lead colour that leaves the voice alone"},
-   {"artist": "Brandi Carlile", "title": "The Story", "why": "Arrangement that grows without crowding the singer"},
-   {"artist": "Wilco", "title": "California Stars", "why": "Plain roots backing with a single lead line"}
-  ],
-  "sources": [
-   {"source": "Winnie Winston and Bill Keith, Pedal Steel Guitar, Oak Publications, 1975", "url": "", "supports": "skeleton, harmony, register"},
-   {"source": "Brian Wicklund, The American Fiddle Method, Volume 1, Mel Bay, 1999", "url": "", "supports": "skeleton, register"},
-   {"source": "Chas Williams, The Nashville Number System, 11th ed., 2023", "url": "", "supports": "sections"}
-  ],
-  "confidence": {"skeleton": "high", "sections": "medium", "harmony": "high", "interplay": "medium"}
- },
- {
-  "id": "Country/Lead/folk-rock",
-  "genre": "Country",
-  "instrument": "Lead",
-  "style": "folk-rock",
-  "app_id": null,
-  "also_called": ["jangly lead", "Byrds-style hook", "folk-rock guitar lead"],
-  "era_region": "US West Coast and London, about 1964-1975",
-  "tempo_bpm": [95, 135],
-  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
-  "feel": "straight",
-  "swing": "none; straight 8ths from the rhythm section",
-  "setup": "Twelve-string or a bright six-string with a compressor and a clean amp, a little plate reverb; the lead is picked, not bent, and sits above the vocal",
-  "skeleton": "A jangly hook on straight 8ths: fifth, third, second, root, then a climb back to the sixth. It sits above the vocal and fills the top of the arrangement without syncopation.",
-  "figure_length_bars": 2,
-  "repetition": "The hook repeats through the chorus and drops out in the verse; the 12-string keeps the bed",
-  "variation": "The sixth becomes a seventh and the last fifth becomes a third, a brighter turn that points at the chorus",
-  "phrase_ends": "Bar 4 keeps the 8th hook; bar 8 climbs 5-6-b7 back to the root, the lift into the last chorus",
-  "sections": {
-   "intro": "The acoustic figure alone, four bars",
-   "verse": "Lead out, or one short answer at the end",
-   "pre_chorus": "The hook enters on the last two bars",
-   "chorus": "The hook runs through the whole chorus, doubled",
-   "bridge": "One held note under the organ",
-   "breakdown": "Lead tacet",
-   "solo": "The hook becomes an eight-bar lead",
-   "outro": "The hook repeated with a tag, or a fade"
+  {
+    "id": "Country/Lead/folk-rock",
+    "genre": "Country",
+    "instrument": "Lead",
+    "style": "folk-rock",
+    "app_id": null,
+    "also_called": [
+      "jangly lead",
+      "Byrds-style hook",
+      "folk-rock guitar lead"
+    ],
+    "era_region": "US West Coast and London, about 1964-1975",
+    "tempo_bpm": [
+      95,
+      135
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 8ths from the rhythm section",
+    "setup": "Twelve-string or a bright six-string with a compressor and a clean amp, a little plate reverb; the lead is picked, not bent, and sits above the vocal",
+    "skeleton": "A jangly hook on straight 8ths: fifth, third, second, root, then a climb back to the sixth. It sits above the vocal and fills the top of the arrangement without syncopation.",
+    "figure_length_bars": 2,
+    "repetition": "The hook repeats through the chorus and drops out in the verse; the 12-string keeps the bed",
+    "variation": "The sixth becomes a seventh and the last fifth becomes a third, a brighter turn that points at the chorus",
+    "phrase_ends": "Bar 4 keeps the 8th hook; bar 8 climbs 5-6-b7 back to the root, the lift into the last chorus",
+    "sections": {
+      "intro": "The acoustic figure alone, four bars",
+      "verse": "Lead out, or one short answer at the end",
+      "pre_chorus": "The hook enters on the last two bars",
+      "chorus": "The hook runs through the whole chorus, doubled",
+      "bridge": "One held note under the organ",
+      "breakdown": "Lead tacet",
+      "solo": "The hook becomes an eight-bar lead",
+      "outro": "The hook repeated with a tag, or a fade"
+    },
+    "dynamics": "Verse 5, chorus 6-7; the 8ths are even and the lift comes from doubling, not from accents",
+    "register": "MIDI 55..86 (above the vocal in the chorus)",
+    "harmony": "Major pentatonic with a sixth and a seventh as colour; no blue thirds and no chord stacks",
+    "interplay": "The hook sits above the vocal and leaves the middle to the 12-string and organ; it stops when the vocal takes the last line and returns on the chorus",
+    "fake_signs": [
+      "A heavy rock lead under a light acoustic arrangement",
+      "A lead playing through the verse instead of the chorus",
+      "No doubling, so the chorus hook disappears",
+      "A wide vibrato on a jangly folk-rock line",
+      "A lead louder than the vocal at the chorus"
+    ],
+    "references": [
+      {
+        "artist": "The Byrds",
+        "title": "Mr. Tambourine Man",
+        "why": "Jangly lead hook over a 12-string"
+      },
+      {
+        "artist": "The Band",
+        "title": "The Weight",
+        "why": "Plain lead that leaves the vocal alone"
+      },
+      {
+        "artist": "Crosby, Stills and Nash",
+        "title": "Suite: Judy Blue Eyes",
+        "why": "Layered lead colours across sections"
+      },
+      {
+        "artist": "Linda Ronstadt and the Stone Poneys",
+        "title": "Different Drum",
+        "why": "Light folk-rock hook with a simple lead"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Fred Sokolow, Complete Country Guitar, Mel Bay, 1983 (2015 edition)",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Chas Williams, The Nashville Number System, 11th ed., 2023",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated folk-rock lead-guitar method found; the hook role is an arranging inference, so skeleton and interplay stay medium and low",
+        "url": "",
+        "supports": "interplay (low only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "country",
+        "folkrock",
+        "lead",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Verse 5, chorus 6-7; the 8ths are even and the lift comes from doubling, not from accents",
-  "register": "MIDI 55..86 (above the vocal in the chorus)",
-  "harmony": "Major pentatonic with a sixth and a seventh as colour; no blue thirds and no chord stacks",
-  "interplay": "The hook sits above the vocal and leaves the middle to the 12-string and organ; it stops when the vocal takes the last line and returns on the chorus",
-  "fake_signs": [
-   "A heavy rock lead under a light acoustic arrangement",
-   "A lead playing through the verse instead of the chorus",
-   "No doubling, so the chorus hook disappears",
-   "A wide vibrato on a jangly folk-rock line",
-   "A lead louder than the vocal at the chorus"
-  ],
-  "references": [
-   {"artist": "The Byrds", "title": "Mr. Tambourine Man", "why": "Jangly lead hook over a 12-string"},
-   {"artist": "The Band", "title": "The Weight", "why": "Plain lead that leaves the vocal alone"},
-   {"artist": "Crosby, Stills and Nash", "title": "Suite: Judy Blue Eyes", "why": "Layered lead colours across sections"},
-   {"artist": "Linda Ronstadt and the Stone Poneys", "title": "Different Drum", "why": "Light folk-rock hook with a simple lead"}
-  ],
-  "sources": [
-   {"source": "Fred Sokolow, Complete Country Guitar, Mel Bay, 1983 (2015 edition)", "url": "", "supports": "harmony, register"},
-   {"source": "Chas Williams, The Nashville Number System, 11th ed., 2023", "url": "", "supports": "sections"},
-   {"source": "No dedicated folk-rock lead-guitar method found; the hook role is an arranging inference, so skeleton and interplay stay medium and low", "url": "", "supports": "interplay (low only)"}
-  ],
-  "confidence": {"skeleton": "medium", "sections": "medium", "harmony": "medium", "interplay": "low"}
- },
- {
-  "id": "Country/Lead/country-ballad",
-  "genre": "Country",
-  "instrument": "Lead",
-  "style": "country-ballad",
-  "app_id": null,
-  "also_called": ["Nashville ballad lead", "waltz steel", "slow country line"],
-  "era_region": "US, Nashville, about 1957 to present",
-  "tempo_bpm": [60, 80],
-  "meters": [{"meter": "3/4", "grouping": "4+4+4"}],
-  "feel": "straight",
-  "swing": "none; the waltz is straight with a gentle rubato",
-  "setup": "Pedal steel or one fiddle, warm and close, with a little plate; the volume pedal or a slow bow makes each note a swell rather than an attack",
-  "skeleton": "In 3/4 the lead plays one note per beat, each held: third, fifth and sixth. The line is a slow arch under the vocal and never moves faster than the bar.",
-  "figure_length_bars": 2,
-  "repetition": "The arch repeats under each verse; the final chorus adds the octave and a longer last note",
-  "variation": "The last note stays on the fifth instead of rising to the sixth, so the phrase closes under the final word",
-  "phrase_ends": "Bar 4 holds the third through the bar line; bar 8 walks 5-6-b7 to the root and opens the final chorus",
-  "sections": {
-   "intro": "Solo piano or a steel phrase, four or eight bars",
-   "verse": "One held note per beat, third-fifth-sixth",
-   "pre_chorus": "The line rises and slows",
-   "chorus": "The same arch an octave up, with a longer last note",
-   "bridge": "One held note, drums out",
-   "breakdown": "Lead tacet",
-   "solo": "Steel or fiddle takes eight bars over the comp",
-   "outro": "Ritardando, a final held tonic, the lead fading"
-  },
-  "dynamics": "Verse 4, chorus 6, with a long crescendo across the last two choruses; the swell is slow and the attack soft",
-  "register": "MIDI 55..84 (steel middle, fiddle first position)",
-  "harmony": "Third, fifth and sixth with a sixth-flat seventh walk at the cadence; no blue thirds, and the tonic is held major at the end",
-  "interplay": "The lead answers the vocal at the end of each line and stays under the last chorus; it leaves the low end to the bass and the middle to the piano",
-  "fake_signs": [
-   "A lead line moving faster than one note per beat",
-   "No dynamic growth between the first and last chorus",
-   "A bright, hard attack on a part that should swell",
-   "A lead that plays the vocal melody instead of a counterline",
-   "A quantised tremolo on a ballad steel line"
-  ],
-  "references": [
-   {"artist": "Patsy Cline", "title": "Crazy", "why": "Sparse steel line under a slow vocal"},
-   {"artist": "Tammy Wynette", "title": "Stand by Your Man", "why": "Lead that grows across the last chorus"},
-   {"artist": "George Jones", "title": "He Stopped Loving Her Today", "why": "Steel held back until the last verse"},
-   {"artist": "Anne Murray", "title": "Could I Have This Dance", "why": "Country waltz with a simple held lead"}
-  ],
-  "sources": [
-   {"source": "Winnie Winston and Bill Keith, Pedal Steel Guitar, Oak Publications, 1975", "url": "", "supports": "skeleton, harmony, register"},
-   {"source": "Brian Wicklund, The American Fiddle Method, Volume 1, Mel Bay, 1999", "url": "", "supports": "skeleton, register"},
-   {"source": "Chas Williams, The Nashville Number System, 11th ed., 2023", "url": "", "supports": "sections"}
-  ],
-  "confidence": {"skeleton": "high", "sections": "medium", "harmony": "high", "interplay": "medium"}
- }
+  {
+    "id": "Country/Lead/country-ballad",
+    "genre": "Country",
+    "instrument": "Lead",
+    "style": "country-ballad",
+    "app_id": null,
+    "also_called": [
+      "Nashville ballad lead",
+      "waltz steel",
+      "slow country line"
+    ],
+    "era_region": "US, Nashville, about 1957 to present",
+    "tempo_bpm": [
+      60,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the waltz is straight with a gentle rubato",
+    "setup": "Pedal steel or one fiddle, warm and close, with a little plate; the volume pedal or a slow bow makes each note a swell rather than an attack",
+    "skeleton": "In 3/4 the lead plays one note per beat, each held: third, fifth and sixth. The line is a slow arch under the vocal and never moves faster than the bar.",
+    "figure_length_bars": 2,
+    "repetition": "The arch repeats under each verse; the final chorus adds the octave and a longer last note",
+    "variation": "The last note stays on the fifth instead of rising to the sixth, so the phrase closes under the final word",
+    "phrase_ends": "Bar 4 holds the third through the bar line; bar 8 walks 5-6-b7 to the root and opens the final chorus",
+    "sections": {
+      "intro": "Solo piano or a steel phrase, four or eight bars",
+      "verse": "One held note per beat, third-fifth-sixth",
+      "pre_chorus": "The line rises and slows",
+      "chorus": "The same arch an octave up, with a longer last note",
+      "bridge": "One held note, drums out",
+      "breakdown": "Lead tacet",
+      "solo": "Steel or fiddle takes eight bars over the comp",
+      "outro": "Ritardando, a final held tonic, the lead fading"
+    },
+    "dynamics": "Verse 4, chorus 6, with a long crescendo across the last two choruses; the swell is slow and the attack soft",
+    "register": "MIDI 55..84 (steel middle, fiddle first position)",
+    "harmony": "Third, fifth and sixth with a sixth-flat seventh walk at the cadence; no blue thirds, and the tonic is held major at the end",
+    "interplay": "The lead answers the vocal at the end of each line and stays under the last chorus; it leaves the low end to the bass and the middle to the piano",
+    "fake_signs": [
+      "A lead line moving faster than one note per beat",
+      "No dynamic growth between the first and last chorus",
+      "A bright, hard attack on a part that should swell",
+      "A lead that plays the vocal melody instead of a counterline",
+      "A quantised tremolo on a ballad steel line"
+    ],
+    "references": [
+      {
+        "artist": "Patsy Cline",
+        "title": "Crazy",
+        "why": "Sparse steel line under a slow vocal"
+      },
+      {
+        "artist": "Tammy Wynette",
+        "title": "Stand by Your Man",
+        "why": "Lead that grows across the last chorus"
+      },
+      {
+        "artist": "George Jones",
+        "title": "He Stopped Loving Her Today",
+        "why": "Steel held back until the last verse"
+      },
+      {
+        "artist": "Anne Murray",
+        "title": "Could I Have This Dance",
+        "why": "Country waltz with a simple held lead"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Winnie Winston and Bill Keith, Pedal Steel Guitar, Oak Publications, 1975",
+        "url": "",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Brian Wicklund, The American Fiddle Method, Volume 1, Mel Bay, 1999",
+        "url": "",
+        "supports": "skeleton, register"
+      },
+      {
+        "source": "Chas Williams, The Nashville Number System, 11th ed., 2023",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "34",
+        "country",
+        "countryballad",
+        "lead",
+        "slow",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
+  }
 ]

@@ -1,1647 +1,2217 @@
 [
- {
-  "id": "Electronic/Lead/classic-house",
-  "genre": "Electronic",
-  "instrument": "Lead",
-  "style": "classic-house",
-  "app_id": null,
-  "also_called": [
-   "house piano lead",
-   "organ lead"
-  ],
-  "era_region": "Chicago and New York, 1985-1995",
-  "tempo_bpm": [
-   120,
-   128
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none (straight 16ths)",
-  "setup": "Acoustic piano or a bright organ through a short room, no chorus and no long release",
-  "skeleton": "An eight-note call in the right hand: root held over beat 1, second over the 'and' of 1, fourth and fifth short in beat 2, then the same call with a shorter second. The phrase answers the vocal in the gaps and leaves beat 3 mostly empty. No bends and no pitch slides, only a hard cut at the end of each two-note group.",
-  "figure_length_bars": 1,
-  "repetition": "The one-bar call repeats for 8 bars; the answer at the end of the phrase is the only change",
-  "variation": "The last two notes fall back to root and second after 8 bars instead of fourth and fifth",
-  "phrase_ends": "The last bar of 8 answers with a held root, a second, a fifth and a low root in the last two beats",
-  "sections": {
-   "intro": "One filtered root under the kick",
-   "verse": "Eight-note call, answer in the gaps",
-   "pre_chorus": "Last two notes fall to root and second",
-   "chorus": "Call doubled an octave up",
-   "bridge": "Lead out, vocal alone",
-   "breakdown": "One held root with the piano",
-   "solo": "Lead trades two-bar phrases with the vocal",
-   "outro": "Lead thins to one root"
+  {
+    "id": "Electronic/Lead/classic-house",
+    "genre": "Electronic",
+    "instrument": "Lead",
+    "style": "classic-house",
+    "app_id": null,
+    "also_called": [
+      "house piano lead",
+      "organ lead"
+    ],
+    "era_region": "Chicago and New York, 1985-1995",
+    "tempo_bpm": [
+      120,
+      128
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "Acoustic piano or a bright organ through a short room, no chorus and no long release",
+    "skeleton": "An eight-note call in the right hand: root held over beat 1, second over the 'and' of 1, fourth and fifth short in beat 2, then the same call with a shorter second. The phrase answers the vocal in the gaps and leaves beat 3 mostly empty. No bends and no pitch slides, only a hard cut at the end of each two-note group.",
+    "figure_length_bars": 1,
+    "repetition": "The one-bar call repeats for 8 bars; the answer at the end of the phrase is the only change",
+    "variation": "The last two notes fall back to root and second after 8 bars instead of fourth and fifth",
+    "phrase_ends": "The last bar of 8 answers with a held root, a second, a fifth and a low root in the last two beats",
+    "sections": {
+      "intro": "One filtered root under the kick",
+      "verse": "Eight-note call, answer in the gaps",
+      "pre_chorus": "Last two notes fall to root and second",
+      "chorus": "Call doubled an octave up",
+      "bridge": "Lead out, vocal alone",
+      "breakdown": "One held root with the piano",
+      "solo": "Lead trades two-bar phrases with the vocal",
+      "outro": "Lead thins to one root"
+    },
+    "dynamics": "Velocity 6 to 7, strongest on the first note of each pair; the last note of the bar is the quietest",
+    "register": "MIDI 52..84",
+    "harmony": "A minor pentatonic (R 2 4 5 b7), chord tones on the strong beats; no minor third over a major chord",
+    "interplay": "Answers the vocal and the piano stabs and leaves the kick's quarter notes clear; the line stays in the mid register above the bass",
+    "fake_signs": [
+      "A legato line with no rests",
+      "Bends and vibrato on a piano lead",
+      "A new melody every bar",
+      "A line that doubles the bass root"
+    ],
+    "references": [
+      {
+        "artist": "Marshall Jefferson",
+        "title": "Move Your Body",
+        "why": "Piano lead answering the vocal in the gaps"
+      },
+      {
+        "artist": "Inner City",
+        "title": "Good Life",
+        "why": "Organ lead over a house pulse"
+      },
+      {
+        "artist": "Frankie Knuckles",
+        "title": "Your Love",
+        "why": "Sparse keyboard answer between the stabs"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "classichouse",
+        "electronic",
+        "lead",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.0,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Velocity 6 to 7, strongest on the first note of each pair; the last note of the bar is the quietest",
-  "register": "MIDI 52..84",
-  "harmony": "A minor pentatonic (R 2 4 5 b7), chord tones on the strong beats; no minor third over a major chord",
-  "interplay": "Answers the vocal and the piano stabs and leaves the kick's quarter notes clear; the line stays in the mid register above the bass",
-  "fake_signs": [
-   "A legato line with no rests",
-   "Bends and vibrato on a piano lead",
-   "A new melody every bar",
-   "A line that doubles the bass root"
-  ],
-  "references": [
-   {
-    "artist": "Marshall Jefferson",
-    "title": "Move Your Body",
-    "why": "Piano lead answering the vocal in the gaps"
-   },
-   {
-    "artist": "Inner City",
-    "title": "Good Life",
-    "why": "Organ lead over a house pulse"
-   },
-   {
-    "artist": "Frankie Knuckles",
-    "title": "Your Love",
-    "why": "Sparse keyboard answer between the stabs"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
-    "url": "",
-    "supports": "skeleton, interplay"
-   },
-   {
-    "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
-    "url": "",
-    "supports": "sections, setup"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Electronic/Lead/deep-house",
-  "genre": "Electronic",
-  "instrument": "Lead",
-  "style": "deep-house",
-  "app_id": null,
-  "also_called": [
-   "deep house lead",
-   "Rhodes lead"
-  ],
-  "era_region": "New York and New Jersey, late 1980s to 1990s",
-  "tempo_bpm": [
-   118,
-   125
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none; the line sits slightly behind the beat",
-  "setup": "A Rhodes or warm analog lead with a soft attack, a short tremolo and a room reverb, no bright top",
-  "skeleton": "Three long notes entering late: a root on the 'and' of 1, a fourth on beat 3 and a fifth on beat 4. Each note is held for a beat and released softly, with a breath of silence before the next. No bends, only a slow vibrato on the longest note.",
-  "figure_length_bars": 1,
-  "repetition": "The three notes repeat for 16 bars; the melody is a mood, not a hook",
-  "variation": "The second and third notes swap fourth and fifth after 8 bars, a small melodic turn",
-  "phrase_ends": "The last bar of 8 answers on beat 3 with a second and a fourth, then the fifth on the 'and' of 4",
-  "sections": {
-   "intro": "One held root under the filtered chord",
-   "verse": "Three late notes, long holds",
-   "pre_chorus": "Fourth and fifth swap",
-   "chorus": "Line doubled by the Rhodes",
-   "bridge": "Lead out, vocal alone",
-   "breakdown": "One held fourth",
-   "solo": "Lead plays two-bar answers over the groove",
-   "outro": "Lead decays into the fade"
+  {
+    "id": "Electronic/Lead/deep-house",
+    "genre": "Electronic",
+    "instrument": "Lead",
+    "style": "deep-house",
+    "app_id": null,
+    "also_called": [
+      "deep house lead",
+      "Rhodes lead"
+    ],
+    "era_region": "New York and New Jersey, late 1980s to 1990s",
+    "tempo_bpm": [
+      118,
+      125
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the line sits slightly behind the beat",
+    "setup": "A Rhodes or warm analog lead with a soft attack, a short tremolo and a room reverb, no bright top",
+    "skeleton": "Three long notes entering late: a root on the 'and' of 1, a fourth on beat 3 and a fifth on beat 4. Each note is held for a beat and released softly, with a breath of silence before the next. No bends, only a slow vibrato on the longest note.",
+    "figure_length_bars": 1,
+    "repetition": "The three notes repeat for 16 bars; the melody is a mood, not a hook",
+    "variation": "The second and third notes swap fourth and fifth after 8 bars, a small melodic turn",
+    "phrase_ends": "The last bar of 8 answers on beat 3 with a second and a fourth, then the fifth on the 'and' of 4",
+    "sections": {
+      "intro": "One held root under the filtered chord",
+      "verse": "Three late notes, long holds",
+      "pre_chorus": "Fourth and fifth swap",
+      "chorus": "Line doubled by the Rhodes",
+      "bridge": "Lead out, vocal alone",
+      "breakdown": "One held fourth",
+      "solo": "Lead plays two-bar answers over the groove",
+      "outro": "Lead decays into the fade"
+    },
+    "dynamics": "Velocity 4 to 5, soft attacks; the release is as important as the note and nothing accents",
+    "register": "MIDI 50..80",
+    "harmony": "A minor pentatonic (R 2 4 5 b7) with chord tones on the long notes; the line avoids the minor third over the major chords",
+    "interplay": "Sits above the Rhodes comp and under the vocal, leaving the kick and the bass's offbeat fifth alone",
+    "fake_signs": [
+      "A busy 16th lead over a lazy groove",
+      "A hard, bright synth tone",
+      "No rests between the notes",
+      "A line that resolves on every bar"
+    ],
+    "references": [
+      {
+        "artist": "Larry Heard",
+        "title": "Can You Feel It",
+        "why": "Sparse keyboard melody over a soft kick"
+      },
+      {
+        "artist": "Kerri Chandler",
+        "title": "Rain",
+        "why": "Late Rhodes answers under the vocal"
+      },
+      {
+        "artist": "Ron Trent",
+        "title": "Altered States",
+        "why": "Long, slow melodic notes in a deep mix"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "deephouse",
+        "electronic",
+        "lead",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.0,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Velocity 4 to 5, soft attacks; the release is as important as the note and nothing accents",
-  "register": "MIDI 50..80",
-  "harmony": "A minor pentatonic (R 2 4 5 b7) with chord tones on the long notes; the line avoids the minor third over the major chords",
-  "interplay": "Sits above the Rhodes comp and under the vocal, leaving the kick and the bass's offbeat fifth alone",
-  "fake_signs": [
-   "A busy 16th lead over a lazy groove",
-   "A hard, bright synth tone",
-   "No rests between the notes",
-   "A line that resolves on every bar"
-  ],
-  "references": [
-   {
-    "artist": "Larry Heard",
-    "title": "Can You Feel It",
-    "why": "Sparse keyboard melody over a soft kick"
-   },
-   {
-    "artist": "Kerri Chandler",
-    "title": "Rain",
-    "why": "Late Rhodes answers under the vocal"
-   },
-   {
-    "artist": "Ron Trent",
-    "title": "Altered States",
-    "why": "Long, slow melodic notes in a deep mix"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
-    "url": "",
-    "supports": "skeleton, interplay"
-   },
-   {
-    "source": "Mark Harrison, The Pop Piano Book, 1995",
-    "url": "",
-    "supports": "harmony"
-   },
-   {
-    "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
-    "url": "",
-    "supports": "setup"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Electronic/Lead/tech-house",
-  "genre": "Electronic",
-  "instrument": "Lead",
-  "style": "tech-house",
-  "app_id": null,
-  "also_called": [
-   "tech house lead",
-   "stab lead"
-  ],
-  "era_region": "London and Ibiza, late 1990s to 2000s",
-  "tempo_bpm": [
-   122,
-   128
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "light, long 16th about 55-60%",
-  "setup": "A clipped mono synth or a sampled stab, dry with a short room and no release tail",
-  "skeleton": "Four single notes on the 'e' of each beat, a fifth, root, second and fourth, each cut before the next kick. There are no held notes and no slides; the silence between the chops is half the figure.",
-  "figure_length_bars": 1,
-  "repetition": "The four chops loop for 16 bars and are re-triggered rather than replayed",
-  "variation": "The last two notes return to the fifth and root after 8 bars, tightening the loop",
-  "phrase_ends": "The last bar of 8 answers with five notes on beat 3, the 'e' and 'and' of 3, beat 4 and the 'and' of 4, a short dry fill",
-  "sections": {
-   "intro": "One filtered chop per bar",
-   "verse": "Four chops on the 'e' of each beat",
-   "pre_chorus": "Last two chops fall to fifth and root",
-   "chorus": "Chops doubled with the vocal fragment",
-   "bridge": "Lead out, bass alone",
-   "breakdown": "One chop with the filter",
-   "solo": "Chops trade with the conga",
-   "outro": "Chops thin to one"
+  {
+    "id": "Electronic/Lead/tech-house",
+    "genre": "Electronic",
+    "instrument": "Lead",
+    "style": "tech-house",
+    "app_id": null,
+    "also_called": [
+      "tech house lead",
+      "stab lead"
+    ],
+    "era_region": "London and Ibiza, late 1990s to 2000s",
+    "tempo_bpm": [
+      122,
+      128
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light, long 16th about 55-60%",
+    "setup": "A clipped mono synth or a sampled stab, dry with a short room and no release tail",
+    "skeleton": "Four single notes on the 'e' of each beat, a fifth, root, second and fourth, each cut before the next kick. There are no held notes and no slides; the silence between the chops is half the figure.",
+    "figure_length_bars": 1,
+    "repetition": "The four chops loop for 16 bars and are re-triggered rather than replayed",
+    "variation": "The last two notes return to the fifth and root after 8 bars, tightening the loop",
+    "phrase_ends": "The last bar of 8 answers with five notes on beat 3, the 'e' and 'and' of 3, beat 4 and the 'and' of 4, a short dry fill",
+    "sections": {
+      "intro": "One filtered chop per bar",
+      "verse": "Four chops on the 'e' of each beat",
+      "pre_chorus": "Last two chops fall to fifth and root",
+      "chorus": "Chops doubled with the vocal fragment",
+      "bridge": "Lead out, bass alone",
+      "breakdown": "One chop with the filter",
+      "solo": "Chops trade with the conga",
+      "outro": "Chops thin to one"
+    },
+    "dynamics": "Velocity 5 to 6, short and dry; every attack is harder than its release",
+    "register": "MIDI 55..86",
+    "harmony": "A minor pentatonic (R 2 4 5 b7), single notes only, no chord stack",
+    "interplay": "Lands in the gaps between the rolling 16th bass and the kick and answers the vocal chop; it never doubles the bass",
+    "fake_signs": [
+      "A sustained lead over a clipped style",
+      "Reverb tails on the chops",
+      "A held chord in a clipped chop style",
+      "Notes on the downbeat with the kick"
+    ],
+    "references": [
+      {
+        "artist": "Green Velvet",
+        "title": "Flash",
+        "why": "Clipped synth marks over a dry groove"
+      },
+      {
+        "artist": "Dennis Ferrer",
+        "title": "Hey Hey",
+        "why": "Short lead answering the vocal"
+      },
+      {
+        "artist": "Claude VonStroke",
+        "title": "The Whistler",
+        "why": "One-note lead trading with percussion"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "electronic",
+        "lead",
+        "midtempo",
+        "straight",
+        "techhouse"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.0,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Velocity 5 to 6, short and dry; every attack is harder than its release",
-  "register": "MIDI 55..86",
-  "harmony": "A minor pentatonic (R 2 4 5 b7), single notes only, no chord stack",
-  "interplay": "Lands in the gaps between the rolling 16th bass and the kick and answers the vocal chop; it never doubles the bass",
-  "fake_signs": [
-   "A sustained lead over a clipped style",
-   "Reverb tails on the chops",
-   "A held chord in a clipped chop style",
-   "Notes on the downbeat with the kick"
-  ],
-  "references": [
-   {
-    "artist": "Green Velvet",
-    "title": "Flash",
-    "why": "Clipped synth marks over a dry groove"
-   },
-   {
-    "artist": "Dennis Ferrer",
-    "title": "Hey Hey",
-    "why": "Short lead answering the vocal"
-   },
-   {
-    "artist": "Claude VonStroke",
-    "title": "The Whistler",
-    "why": "One-note lead trading with percussion"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
-    "url": "",
-    "supports": "skeleton, interplay"
-   },
-   {
-    "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
-    "url": "",
-    "supports": "sections, setup"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Electronic/Lead/techno",
-  "genre": "Electronic",
-  "instrument": "Lead",
-  "style": "techno",
-  "app_id": null,
-  "also_called": [
-   "Detroit bleep",
-   "techno lead"
-  ],
-  "era_region": "Detroit and Berlin, 1985 to now",
-  "tempo_bpm": [
-   125,
-   140
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none (straight 16ths)",
-  "setup": "A single oscillator bleep or a short sine lead, dry with a long room send and no modulation",
-  "skeleton": "One root note held for the whole bar, dead level, with no bend and no vibrato. The note re-attacks at the midpoint in some passes, which is the only event. The line is a marker, not a melody.",
-  "figure_length_bars": 1,
-  "repetition": "The same root repeats for 32 bars; the filter and the delay change, not the note",
-  "variation": "The root re-attacks at the midpoint after 8 bars and drops in level; after 16 the fifth takes the last beat",
-  "phrase_ends": "The last bar of 16 holds the root for three beats and leaves a fifth in the last beat, the only interval change",
-  "sections": {
-   "intro": "One filtered root",
-   "verse": "Root held for the bar",
-   "pre_chorus": "Root re-attacks at the midpoint",
-   "chorus": "Root doubled with the metallic loop",
-   "bridge": "Lead out, drums alone",
-   "breakdown": "One long root under the pad",
-   "solo": "Root trades one bar with the clap",
-   "outro": "Root cut on the bar line"
+  {
+    "id": "Electronic/Lead/techno",
+    "genre": "Electronic",
+    "instrument": "Lead",
+    "style": "techno",
+    "app_id": null,
+    "also_called": [
+      "Detroit bleep",
+      "techno lead"
+    ],
+    "era_region": "Detroit and Berlin, 1985 to now",
+    "tempo_bpm": [
+      125,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "A single oscillator bleep or a short sine lead, dry with a long room send and no modulation",
+    "skeleton": "One root note held for the whole bar, dead level, with no bend and no vibrato. The note re-attacks at the midpoint in some passes, which is the only event. The line is a marker, not a melody.",
+    "figure_length_bars": 1,
+    "repetition": "The same root repeats for 32 bars; the filter and the delay change, not the note",
+    "variation": "The root re-attacks at the midpoint after 8 bars and drops in level; after 16 the fifth takes the last beat",
+    "phrase_ends": "The last bar of 16 holds the root for three beats and leaves a fifth in the last beat, the only interval change",
+    "sections": {
+      "intro": "One filtered root",
+      "verse": "Root held for the bar",
+      "pre_chorus": "Root re-attacks at the midpoint",
+      "chorus": "Root doubled with the metallic loop",
+      "bridge": "Lead out, drums alone",
+      "breakdown": "One long root under the pad",
+      "solo": "Root trades one bar with the clap",
+      "outro": "Root cut on the bar line"
+    },
+    "dynamics": "Velocity 5 to 6, flat and machine-like; no accent except the first step",
+    "register": "MIDI 48..78",
+    "harmony": "Root and fifth only; no third and no chord, the mode stays open",
+    "interplay": "Sits above the kick and under the hats and never competes with the sub; the long note leaves the percussion exposed",
+    "fake_signs": [
+      "A melodic contour in a one-note style",
+      "Vibrato or a bend on a machine bleep",
+      "A new note every bar",
+      "A chord on the single bleep"
+    ],
+    "references": [
+      {
+        "artist": "Jeff Mills",
+        "title": "The Bells",
+        "why": "A single repeating bleep over a rigid pulse"
+      },
+      {
+        "artist": "Robert Hood",
+        "title": "Minus",
+        "why": "One-note lead in a bare mix"
+      },
+      {
+        "artist": "Derrick May",
+        "title": "Strings of Life",
+        "why": "A lead that repeats a cell instead of developing"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Dan Sicko, Techno Rebels: The Renegades of Electronic Funk (2nd ed.), 2010",
+        "url": "",
+        "supports": "sections, era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "electronic",
+        "lead",
+        "straight",
+        "techno",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.0,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Velocity 5 to 6, flat and machine-like; no accent except the first step",
-  "register": "MIDI 48..78",
-  "harmony": "Root and fifth only; no third and no chord, the mode stays open",
-  "interplay": "Sits above the kick and under the hats and never competes with the sub; the long note leaves the percussion exposed",
-  "fake_signs": [
-   "A melodic contour in a one-note style",
-   "Vibrato or a bend on a machine bleep",
-   "A new note every bar",
-   "A chord on the single bleep"
-  ],
-  "references": [
-   {
-    "artist": "Jeff Mills",
-    "title": "The Bells",
-    "why": "A single repeating bleep over a rigid pulse"
-   },
-   {
-    "artist": "Robert Hood",
-    "title": "Minus",
-    "why": "One-note lead in a bare mix"
-   },
-   {
-    "artist": "Derrick May",
-    "title": "Strings of Life",
-    "why": "A lead that repeats a cell instead of developing"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
-    "url": "",
-    "supports": "skeleton, interplay"
-   },
-   {
-    "source": "Dan Sicko, Techno Rebels: The Renegades of Electronic Funk (2nd ed.), 2010",
-    "url": "",
-    "supports": "sections, era_region"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Electronic/Lead/minimal",
-  "genre": "Electronic",
-  "instrument": "Lead",
-  "style": "minimal",
-  "app_id": null,
-  "also_called": [
-   "minimal blip",
-   "reduction lead"
-  ],
-  "era_region": "Berlin and Detroit, 1990s to 2000s",
-  "tempo_bpm": [
-   120,
-   130
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none (straight 16ths)",
-  "setup": "A filtered sine or square blip, short and dry, with a little room and no release",
-  "skeleton": "One quiet root blip on the 'e' of 2 and silence for the rest of the bar. There is no contour, no ornament and no second note in the basic cell.",
-  "figure_length_bars": 1,
-  "repetition": "The blip repeats for 16 or 32 bars; in many sections it is removed entirely",
-  "variation": "The blip moves up to the second after 16 bars, the only change",
-  "phrase_ends": "The last bar of 16 adds a fifth on the 'e' of 4, two events in the whole bar",
-  "sections": {
-   "intro": "No lead",
-   "verse": "One root blip on the 'e' of 2",
-   "pre_chorus": "Blip moves to the second",
-   "chorus": "Blip plus one echo",
-   "bridge": "Blip out",
-   "breakdown": "One blip every second bar",
-   "solo": "Blip answers the rim click",
-   "outro": "Blip out, silence"
+  {
+    "id": "Electronic/Lead/minimal",
+    "genre": "Electronic",
+    "instrument": "Lead",
+    "style": "minimal",
+    "app_id": null,
+    "also_called": [
+      "minimal blip",
+      "reduction lead"
+    ],
+    "era_region": "Berlin and Detroit, 1990s to 2000s",
+    "tempo_bpm": [
+      120,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "A filtered sine or square blip, short and dry, with a little room and no release",
+    "skeleton": "One quiet root blip on the 'e' of 2 and silence for the rest of the bar. There is no contour, no ornament and no second note in the basic cell.",
+    "figure_length_bars": 1,
+    "repetition": "The blip repeats for 16 or 32 bars; in many sections it is removed entirely",
+    "variation": "The blip moves up to the second after 16 bars, the only change",
+    "phrase_ends": "The last bar of 16 adds a fifth on the 'e' of 4, two events in the whole bar",
+    "sections": {
+      "intro": "No lead",
+      "verse": "One root blip on the 'e' of 2",
+      "pre_chorus": "Blip moves to the second",
+      "chorus": "Blip plus one echo",
+      "bridge": "Blip out",
+      "breakdown": "One blip every second bar",
+      "solo": "Blip answers the rim click",
+      "outro": "Blip out, silence"
+    },
+    "dynamics": "Velocity 4; the blip is quieter than the rim click and never accents",
+    "register": "MIDI 60..84",
+    "harmony": "Root or second only; no third and no chord",
+    "interplay": "Answers the rim click in the gaps and leaves the kick and sub untouched; one event per bar at most",
+    "fake_signs": [
+      "A melodic phrase in a one-blip style",
+      "Reverb on the blip",
+      "A blip on every beat",
+      "A chord under the single blip"
+    ],
+    "references": [
+      {
+        "artist": "Robert Hood",
+        "title": "Minimal Nation",
+        "why": "One-note lead repeating in a bare mix"
+      },
+      {
+        "artist": "Plastikman",
+        "title": "Spastik",
+        "why": "Tiny machine blips instead of a melody"
+      },
+      {
+        "artist": "Ricardo Villalobos",
+        "title": "Easy Lee",
+        "why": "Space around a single filtered event"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Dan Sicko, Techno Rebels: The Renegades of Electronic Funk (2nd ed.), 2010",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "electronic",
+        "lead",
+        "midtempo",
+        "minimal",
+        "straight"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.0,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Velocity 4; the blip is quieter than the rim click and never accents",
-  "register": "MIDI 60..84",
-  "harmony": "Root or second only; no third and no chord",
-  "interplay": "Answers the rim click in the gaps and leaves the kick and sub untouched; one event per bar at most",
-  "fake_signs": [
-   "A melodic phrase in a one-blip style",
-   "Reverb on the blip",
-   "A blip on every beat",
-   "A chord under the single blip"
-  ],
-  "references": [
-   {
-    "artist": "Robert Hood",
-    "title": "Minimal Nation",
-    "why": "One-note lead repeating in a bare mix"
-   },
-   {
-    "artist": "Plastikman",
-    "title": "Spastik",
-    "why": "Tiny machine blips instead of a melody"
-   },
-   {
-    "artist": "Ricardo Villalobos",
-    "title": "Easy Lee",
-    "why": "Space around a single filtered event"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
-    "url": "",
-    "supports": "skeleton, interplay"
-   },
-   {
-    "source": "Dan Sicko, Techno Rebels: The Renegades of Electronic Funk (2nd ed.), 2010",
-    "url": "",
-    "supports": "sections"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Electronic/Lead/acid",
-  "genre": "Electronic",
-  "instrument": "Lead",
-  "style": "acid",
-  "app_id": null,
-  "also_called": [
-   "303 line",
-   "acid lead"
-  ],
-  "era_region": "Chicago, 1987 to now",
-  "tempo_bpm": [
-   120,
-   135
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none (straight 16ths)",
-  "setup": "A TB-303 or a clone with a squelching filter and a short decay, no reverb and no chorus",
-  "skeleton": "A 16th line in A minor pentatonic: root and root on the first two 16ths, fifth on the 'a' of 1, second on beat 2, fourth on the 'and' of 2, root on the 'a' of 2, then root, second, fifth, fourth, second and root across the second half. The accents fall on 1, the 'e' of 2 and the downbeat of 3. Slides connect the repeated roots and the fourth-to-second drops.",
-  "figure_length_bars": 1,
-  "repetition": "The 16th cell repeats for 16 or 32 bars while the filter and resonance move",
-  "variation": "The fourth note on the 'and' of 2 and the note on the 'e' of 3 swap fourth and root for root and fifth after 8 bars, bending the phrase",
-  "phrase_ends": "The last bar of 8 runs eight 16ths in the last two beats, rising to the fifth and back to the root",
-  "sections": {
-   "intro": "Filtered root, no line",
-   "verse": "16th line with slides and accents",
-   "pre_chorus": "Fifth and root swap",
-   "chorus": "Line opens with resonance",
-   "bridge": "Line out, drums alone",
-   "breakdown": "Filter closes to one root",
-   "solo": "Line trades with the vocal shout",
-   "outro": "Filter closes on the last root"
+  {
+    "id": "Electronic/Lead/acid",
+    "genre": "Electronic",
+    "instrument": "Lead",
+    "style": "acid",
+    "app_id": null,
+    "also_called": [
+      "303 line",
+      "acid lead"
+    ],
+    "era_region": "Chicago, 1987 to now",
+    "tempo_bpm": [
+      120,
+      135
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "A TB-303 or a clone with a squelching filter and a short decay, no reverb and no chorus",
+    "skeleton": "A 16th line in A minor pentatonic: root and root on the first two 16ths, fifth on the 'a' of 1, second on beat 2, fourth on the 'and' of 2, root on the 'a' of 2, then root, second, fifth, fourth, second and root across the second half. The accents fall on 1, the 'e' of 2 and the downbeat of 3. Slides connect the repeated roots and the fourth-to-second drops.",
+    "figure_length_bars": 1,
+    "repetition": "The 16th cell repeats for 16 or 32 bars while the filter and resonance move",
+    "variation": "The fourth note on the 'and' of 2 and the note on the 'e' of 3 swap fourth and root for root and fifth after 8 bars, bending the phrase",
+    "phrase_ends": "The last bar of 8 runs eight 16ths in the last two beats, rising to the fifth and back to the root",
+    "sections": {
+      "intro": "Filtered root, no line",
+      "verse": "16th line with slides and accents",
+      "pre_chorus": "Fifth and root swap",
+      "chorus": "Line opens with resonance",
+      "bridge": "Line out, drums alone",
+      "breakdown": "Filter closes to one root",
+      "solo": "Line trades with the vocal shout",
+      "outro": "Filter closes on the last root"
+    },
+    "dynamics": "Velocity 6 to 8, hard on the downbeats; the accents are the filter's trigger as much as the note",
+    "register": "MIDI 48..84",
+    "harmony": "A minor pentatonic (R 2 4 5 b7) with slides; no minor third over a major chord",
+    "interplay": "The 303 is lead and bass at once, so it stays out of the sub's octave and answers the kick's gaps; the vocal shouts fill its rests",
+    "fake_signs": [
+      "A quantised line with no slides",
+      "Reverb on the 303",
+      "A line sitting in the sub octave with the bass",
+      "A chord stack under the acid"
+    ],
+    "references": [
+      {
+        "artist": "Phuture",
+        "title": "Acid Tracks",
+        "why": "303 line sliding and accenting against a fixed kick"
+      },
+      {
+        "artist": "Hardfloor",
+        "title": "Acperience",
+        "why": "A 16th acid line with hard accents"
+      },
+      {
+        "artist": "Josh Wink",
+        "title": "Higher State of Consciousness",
+        "why": "Filter and resonance shaping a repeated cell"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "acid",
+        "electronic",
+        "lead",
+        "straight",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.0,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Velocity 6 to 8, hard on the downbeats; the accents are the filter's trigger as much as the note",
-  "register": "MIDI 48..84",
-  "harmony": "A minor pentatonic (R 2 4 5 b7) with slides; no minor third over a major chord",
-  "interplay": "The 303 is lead and bass at once, so it stays out of the sub's octave and answers the kick's gaps; the vocal shouts fill its rests",
-  "fake_signs": [
-   "A quantised line with no slides",
-   "Reverb on the 303",
-   "A line sitting in the sub octave with the bass",
-   "A chord stack under the acid"
-  ],
-  "references": [
-   {
-    "artist": "Phuture",
-    "title": "Acid Tracks",
-    "why": "303 line sliding and accenting against a fixed kick"
-   },
-   {
-    "artist": "Hardfloor",
-    "title": "Acperience",
-    "why": "A 16th acid line with hard accents"
-   },
-   {
-    "artist": "Josh Wink",
-    "title": "Higher State of Consciousness",
-    "why": "Filter and resonance shaping a repeated cell"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
-    "url": "",
-    "supports": "skeleton, interplay"
-   },
-   {
-    "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
-    "url": "",
-    "supports": "sections"
-   },
-   {
-    "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
-    "url": "",
-    "supports": "setup"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Electronic/Lead/electro",
-  "genre": "Electronic",
-  "instrument": "Lead",
-  "style": "electro",
-  "app_id": null,
-  "also_called": [
-   "electro-funk lead",
-   "robot lead"
-  ],
-  "era_region": "New York and Detroit, 1982 to 1990s",
-  "tempo_bpm": [
-   100,
-   130
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none (straight 16ths)",
-  "setup": "A mono synth or talkbox with a square wave and a short portamento, dry with a short room",
-  "skeleton": "A syncopated line on the downbeat, the 'a' of 1, the 'and' of 2, the 'e' of 3, beat 4 and the 'a' of 4. Each note is short and clipped, and the portamento slides only between the repeated root and the fifth. The rhythm is square, the phrasing robotic.",
-  "figure_length_bars": 1,
-  "repetition": "The six-note cell repeats for 8 or 16 bars; the portamento is the only expressive element",
-  "variation": "The note on the 'and' of 2 turns down to the second and the beat-4 entry rises to the fifth after 8 bars",
-  "phrase_ends": "The last bar of 8 answers root, fourth, fifth, second in the last two beats, square and clipped",
-  "sections": {
-   "intro": "One filtered root with the beat",
-   "verse": "Six-note syncopated cell",
-   "pre_chorus": "Mid-bar turns to the second",
-   "chorus": "Lead doubled with the vocoder",
-   "bridge": "Lead out, 808 bass alone",
-   "breakdown": "One root with the portamento",
-   "solo": "Lead trades with the cowbell",
-   "outro": "Lead cut on the last snare"
+  {
+    "id": "Electronic/Lead/electro",
+    "genre": "Electronic",
+    "instrument": "Lead",
+    "style": "electro",
+    "app_id": null,
+    "also_called": [
+      "electro-funk lead",
+      "robot lead"
+    ],
+    "era_region": "New York and Detroit, 1982 to 1990s",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "A mono synth or talkbox with a square wave and a short portamento, dry with a short room",
+    "skeleton": "A syncopated line on the downbeat, the 'a' of 1, the 'and' of 2, the 'e' of 3, beat 4 and the 'a' of 4. Each note is short and clipped, and the portamento slides only between the repeated root and the fifth. The rhythm is square, the phrasing robotic.",
+    "figure_length_bars": 1,
+    "repetition": "The six-note cell repeats for 8 or 16 bars; the portamento is the only expressive element",
+    "variation": "The note on the 'and' of 2 turns down to the second and the beat-4 entry rises to the fifth after 8 bars",
+    "phrase_ends": "The last bar of 8 answers root, fourth, fifth, second in the last two beats, square and clipped",
+    "sections": {
+      "intro": "One filtered root with the beat",
+      "verse": "Six-note syncopated cell",
+      "pre_chorus": "Mid-bar turns to the second",
+      "chorus": "Lead doubled with the vocoder",
+      "bridge": "Lead out, 808 bass alone",
+      "breakdown": "One root with the portamento",
+      "solo": "Lead trades with the cowbell",
+      "outro": "Lead cut on the last snare"
+    },
+    "dynamics": "Velocity 6 to 7, even and machine-like; the portamento is the only accent",
+    "register": "MIDI 50..86",
+    "harmony": "A minor pentatonic (R 2 4 5 b7), single notes only; no minor third over a major chord",
+    "interplay": "Sits above the 808 bass and answers the syncopated kick; the short notes leave the snare's 2 and 4 clear",
+    "fake_signs": [
+      "A legato human melody in a robot style",
+      "Long reverb tails on the lead",
+      "A chord pad instead of a mono lead",
+      "No portamento between the repeated notes"
+    ],
+    "references": [
+      {
+        "artist": "Afrika Bambaataa",
+        "title": "Planet Rock",
+        "why": "Square synth lead over an electro beat"
+      },
+      {
+        "artist": "Cybotron",
+        "title": "Clear",
+        "why": "Robotic lead with short portamento slides"
+      },
+      {
+        "artist": "Model 500",
+        "title": "No UFO's",
+        "why": "Syncopated lead above an 808 bass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Dan Sicko, Techno Rebels: The Renegades of Electronic Funk (2nd ed.), 2010",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "electro",
+        "electronic",
+        "lead",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.0,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Velocity 6 to 7, even and machine-like; the portamento is the only accent",
-  "register": "MIDI 50..86",
-  "harmony": "A minor pentatonic (R 2 4 5 b7), single notes only; no minor third over a major chord",
-  "interplay": "Sits above the 808 bass and answers the syncopated kick; the short notes leave the snare's 2 and 4 clear",
-  "fake_signs": [
-   "A legato human melody in a robot style",
-   "Long reverb tails on the lead",
-   "A chord pad instead of a mono lead",
-   "No portamento between the repeated notes"
-  ],
-  "references": [
-   {
-    "artist": "Afrika Bambaataa",
-    "title": "Planet Rock",
-    "why": "Square synth lead over an electro beat"
-   },
-   {
-    "artist": "Cybotron",
-    "title": "Clear",
-    "why": "Robotic lead with short portamento slides"
-   },
-   {
-    "artist": "Model 500",
-    "title": "No UFO's",
-    "why": "Syncopated lead above an 808 bass"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
-    "url": "",
-    "supports": "skeleton, interplay"
-   },
-   {
-    "source": "Dan Sicko, Techno Rebels: The Renegades of Electronic Funk (2nd ed.), 2010",
-    "url": "",
-    "supports": "sections, era_region"
-   },
-   {
-    "source": "Mark Vail, The Synthesizer, 2014",
-    "url": "",
-    "supports": "setup"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Electronic/Lead/breakbeat",
-  "genre": "Electronic",
-  "instrument": "Lead",
-  "style": "breakbeat",
-  "app_id": null,
-  "also_called": [
-   "big beat lead",
-   "breakbeat hook"
-  ],
-  "era_region": "UK, late 1990s",
-  "tempo_bpm": [
-   125,
-   140
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "straight; big-beat push under 52%, no triplet swing",
-  "setup": "A sampled or played brass-synth hook, compressed and dry with a short room and a hard attack",
-  "skeleton": "A big-beat hook: root and second held over beat 1, a fourth, a long fifth, then a short answer on the last two beats. The first note is the loudest and the long fifth is held across beat 3. No bends, only a hard cut before the snare.",
-  "figure_length_bars": 1,
-  "repetition": "The hook repeats for 8 or 16 bars as the main riff; the break changes around it",
-  "variation": "The answer falls to root and second after 8 bars instead of second and fourth",
-  "phrase_ends": "The last bar of 8 runs root, second and fourth up to a held fifth and a final root",
-  "sections": {
-   "intro": "One filtered root under the break",
-   "verse": "Full hook with the long fifth",
-   "pre_chorus": "Answer falls to root and second",
-   "chorus": "Hook doubled with the sample",
-   "bridge": "Lead out, break alone",
-   "breakdown": "One held fifth",
-   "solo": "Hook trades with the break",
-   "outro": "Hook cut on the final crash"
+  {
+    "id": "Electronic/Lead/breakbeat",
+    "genre": "Electronic",
+    "instrument": "Lead",
+    "style": "breakbeat",
+    "app_id": null,
+    "also_called": [
+      "big beat lead",
+      "breakbeat hook"
+    ],
+    "era_region": "UK, late 1990s",
+    "tempo_bpm": [
+      125,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "straight; big-beat push under 52%, no triplet swing",
+    "setup": "A sampled or played brass-synth hook, compressed and dry with a short room and a hard attack",
+    "skeleton": "A big-beat hook: root and second held over beat 1, a fourth, a long fifth, then a short answer on the last two beats. The first note is the loudest and the long fifth is held across beat 3. No bends, only a hard cut before the snare.",
+    "figure_length_bars": 1,
+    "repetition": "The hook repeats for 8 or 16 bars as the main riff; the break changes around it",
+    "variation": "The answer falls to root and second after 8 bars instead of second and fourth",
+    "phrase_ends": "The last bar of 8 runs root, second and fourth up to a held fifth and a final root",
+    "sections": {
+      "intro": "One filtered root under the break",
+      "verse": "Full hook with the long fifth",
+      "pre_chorus": "Answer falls to root and second",
+      "chorus": "Hook doubled with the sample",
+      "bridge": "Lead out, break alone",
+      "breakdown": "One held fifth",
+      "solo": "Hook trades with the break",
+      "outro": "Hook cut on the final crash"
+    },
+    "dynamics": "Velocity 7 to 8, hard on the first note; the long fifth is held at the same level and cut abruptly",
+    "register": "MIDI 52..88",
+    "harmony": "A minor pentatonic (R 2 4 5 b7), root and fifth on the strong beats",
+    "interplay": "The break is the riff, so the hook answers it and lands in the gaps; the long fifth leaves the snare's backbeat exposed",
+    "fake_signs": [
+      "A quiet, polite lead under a big break",
+      "A legato line with no hard cuts",
+      "A new melody every 4 bars",
+      "A chord stack under the hook sample"
+    ],
+    "references": [
+      {
+        "artist": "The Prodigy",
+        "title": "Firestarter",
+        "why": "Hard-edged lead hook over a break"
+      },
+      {
+        "artist": "Fatboy Slim",
+        "title": "Right Here, Right Now",
+        "why": "Sampled hook repeated as the riff"
+      },
+      {
+        "artist": "The Chemical Brothers",
+        "title": "Block Rockin' Beats",
+        "why": "Short lead answers between break hits"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "breakbeat",
+        "electronic",
+        "lead",
+        "straight",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.0,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Velocity 7 to 8, hard on the first note; the long fifth is held at the same level and cut abruptly",
-  "register": "MIDI 52..88",
-  "harmony": "A minor pentatonic (R 2 4 5 b7), root and fifth on the strong beats",
-  "interplay": "The break is the riff, so the hook answers it and lands in the gaps; the long fifth leaves the snare's backbeat exposed",
-  "fake_signs": [
-   "A quiet, polite lead under a big break",
-   "A legato line with no hard cuts",
-   "A new melody every 4 bars",
-   "A chord stack under the hook sample"
-  ],
-  "references": [
-   {
-    "artist": "The Prodigy",
-    "title": "Firestarter",
-    "why": "Hard-edged lead hook over a break"
-   },
-   {
-    "artist": "Fatboy Slim",
-    "title": "Right Here, Right Now",
-    "why": "Sampled hook repeated as the riff"
-   },
-   {
-    "artist": "The Chemical Brothers",
-    "title": "Block Rockin' Beats",
-    "why": "Short lead answers between break hits"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
-    "url": "",
-    "supports": "skeleton, interplay"
-   },
-   {
-    "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
-    "url": "",
-    "supports": "sections"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Electronic/Lead/drum-and-bass",
-  "genre": "Electronic",
-  "instrument": "Lead",
-  "style": "drum-and-bass",
-  "app_id": null,
-  "also_called": [
-   "liquid lead",
-   "atmospheric lead"
-  ],
-  "era_region": "UK, 1994 to now",
-  "tempo_bpm": [
-   165,
-   178
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none (straight 16ths)",
-  "setup": "A soft analog or sampled lead with a long attack, a wide chorus and a plate tail",
-  "skeleton": "A long root across the first half, then a fourth and a fifth in the second half. The root releases on the 'and' of 2 and re-enters there for two steps. The line is slow against the fast break, with a slow vibrato on the long notes and no fast runs.",
-  "figure_length_bars": 1,
-  "repetition": "The two long notes repeat for 16 bars under the two-step; the break is the fast element",
-  "variation": "The fourth and fifth swap halves after 8 bars, a small inversion",
-  "phrase_ends": "The last bar of 16 releases the root early and moves second to fourth, leaving the break exposed into the drop",
-  "sections": {
-   "intro": "One filtered root with the pad",
-   "verse": "Long root, fourth, fifth",
-   "pre_chorus": "Fourth and fifth swap",
-   "chorus": "Lead wide with the break",
-   "bridge": "Lead out, break alone",
-   "breakdown": "One held fourth with the hats",
-   "solo": "Lead answers the vocal",
-   "outro": "Lead decays into the reverb tail"
+  {
+    "id": "Electronic/Lead/drum-and-bass",
+    "genre": "Electronic",
+    "instrument": "Lead",
+    "style": "drum-and-bass",
+    "app_id": null,
+    "also_called": [
+      "liquid lead",
+      "atmospheric lead"
+    ],
+    "era_region": "UK, 1994 to now",
+    "tempo_bpm": [
+      165,
+      178
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "A soft analog or sampled lead with a long attack, a wide chorus and a plate tail",
+    "skeleton": "A long root across the first half, then a fourth and a fifth in the second half. The root releases on the 'and' of 2 and re-enters there for two steps. The line is slow against the fast break, with a slow vibrato on the long notes and no fast runs.",
+    "figure_length_bars": 1,
+    "repetition": "The two long notes repeat for 16 bars under the two-step; the break is the fast element",
+    "variation": "The fourth and fifth swap halves after 8 bars, a small inversion",
+    "phrase_ends": "The last bar of 16 releases the root early and moves second to fourth, leaving the break exposed into the drop",
+    "sections": {
+      "intro": "One filtered root with the pad",
+      "verse": "Long root, fourth, fifth",
+      "pre_chorus": "Fourth and fifth swap",
+      "chorus": "Lead wide with the break",
+      "bridge": "Lead out, break alone",
+      "breakdown": "One held fourth with the hats",
+      "solo": "Lead answers the vocal",
+      "outro": "Lead decays into the reverb tail"
+    },
+    "dynamics": "Velocity 4 to 5, soft attacks and long releases; the lead never competes with the snare",
+    "register": "MIDI 55..88",
+    "harmony": "A minor pentatonic (R 2 4 5 b7) with long chord tones; no minor third over a major chord",
+    "interplay": "Sits above the sub and under the vocal, leaving the snare on 2 and 4 clear; the long notes do not mask the break",
+    "fake_signs": [
+      "A busy 16th lead over a two-step",
+      "A dry, hard lead with no air",
+      "A new four-bar tune instead of one repeated cell",
+      "A lead that covers the snare"
+    ],
+    "references": [
+      {
+        "artist": "Goldie",
+        "title": "Inner City Life",
+        "why": "Slow lead over a fast two-step"
+      },
+      {
+        "artist": "LTJ Bukem",
+        "title": "Demon's Theme",
+        "why": "Long atmospheric notes above a rolling bass"
+      },
+      {
+        "artist": "Photek",
+        "title": "Ni Ten Ichi Ryu",
+        "why": "Sparse lead in a dense break"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "drumandbass",
+        "electronic",
+        "lead",
+        "straight",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.0,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Velocity 4 to 5, soft attacks and long releases; the lead never competes with the snare",
-  "register": "MIDI 55..88",
-  "harmony": "A minor pentatonic (R 2 4 5 b7) with long chord tones; no minor third over a major chord",
-  "interplay": "Sits above the sub and under the vocal, leaving the snare on 2 and 4 clear; the long notes do not mask the break",
-  "fake_signs": [
-   "A busy 16th lead over a two-step",
-   "A dry, hard lead with no air",
-   "A new four-bar tune instead of one repeated cell",
-   "A lead that covers the snare"
-  ],
-  "references": [
-   {
-    "artist": "Goldie",
-    "title": "Inner City Life",
-    "why": "Slow lead over a fast two-step"
-   },
-   {
-    "artist": "LTJ Bukem",
-    "title": "Demon's Theme",
-    "why": "Long atmospheric notes above a rolling bass"
-   },
-   {
-    "artist": "Photek",
-    "title": "Ni Ten Ichi Ryu",
-    "why": "Sparse lead in a dense break"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
-    "url": "",
-    "supports": "skeleton, interplay"
-   },
-   {
-    "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
-    "url": "",
-    "supports": "sections"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Electronic/Lead/jungle",
-  "genre": "Electronic",
-  "instrument": "Lead",
-  "style": "jungle",
-  "app_id": null,
-  "also_called": [
-   "ragga lead",
-   "dub siren lead"
-  ],
-  "era_region": "UK, 1992-1997",
-  "tempo_bpm": [
-   160,
-   175
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none; the swing comes from the chopped break",
-  "setup": "A dub siren or a short sampled horn lead, with a long delay throw and a hard cut",
-  "skeleton": "A shouted root call on the downbeat, the 'a' of 1, the 'and' of 2, the 'and' of 3, beat 4 and the 'and' of 4. The second and fifth colour the call. The phrases are one bar long and every tail is thrown into the delay.",
-  "figure_length_bars": 1,
-  "repetition": "The call repeats for 8 bars over the re-chopped break; the delay throw marks each phrase",
-  "variation": "The second shout moves to the second and the last to the fifth after 8 bars",
-  "phrase_ends": "The last bar of 8 crowds five shouts into the last two beats, root, second, root, fifth, root, with a delay throw",
-  "sections": {
-   "intro": "One filtered siren call",
-   "verse": "Full call across the bar",
-   "pre_chorus": "Second and last shouts change pitch",
-   "chorus": "Lead doubled with the chant",
-   "bridge": "Lead out, dub delay",
-   "breakdown": "One siren note with the break",
-   "solo": "Lead trades with the break",
-   "outro": "Lead cut on the last snare"
+  {
+    "id": "Electronic/Lead/jungle",
+    "genre": "Electronic",
+    "instrument": "Lead",
+    "style": "jungle",
+    "app_id": null,
+    "also_called": [
+      "ragga lead",
+      "dub siren lead"
+    ],
+    "era_region": "UK, 1992-1997",
+    "tempo_bpm": [
+      160,
+      175
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the swing comes from the chopped break",
+    "setup": "A dub siren or a short sampled horn lead, with a long delay throw and a hard cut",
+    "skeleton": "A shouted root call on the downbeat, the 'a' of 1, the 'and' of 2, the 'and' of 3, beat 4 and the 'and' of 4. The second and fifth colour the call. The phrases are one bar long and every tail is thrown into the delay.",
+    "figure_length_bars": 1,
+    "repetition": "The call repeats for 8 bars over the re-chopped break; the delay throw marks each phrase",
+    "variation": "The second shout moves to the second and the last to the fifth after 8 bars",
+    "phrase_ends": "The last bar of 8 crowds five shouts into the last two beats, root, second, root, fifth, root, with a delay throw",
+    "sections": {
+      "intro": "One filtered siren call",
+      "verse": "Full call across the bar",
+      "pre_chorus": "Second and last shouts change pitch",
+      "chorus": "Lead doubled with the chant",
+      "bridge": "Lead out, dub delay",
+      "breakdown": "One siren note with the break",
+      "solo": "Lead trades with the break",
+      "outro": "Lead cut on the last snare"
+    },
+    "dynamics": "Velocity 7 to 8, hard on the downbeats; the delay throw is the only soft event",
+    "register": "MIDI 48..84",
+    "harmony": "A minor pentatonic (R 2 4 5 b7), modal and percussive; no minor third over a major chord",
+    "interplay": "The chopped break owns the syncopation, so the lead sits on the pulse and answers in the gaps; the delay fills the space the break leaves",
+    "fake_signs": [
+      "A smooth legato melody over a jungle break",
+      "No delay on the phrase ends",
+      "A lead on every 16th",
+      "A chord pad under the siren call"
+    ],
+    "references": [
+      {
+        "artist": "Shy FX",
+        "title": "Original Nuttah",
+        "why": "Siren call over a chopped break"
+      },
+      {
+        "artist": "Congo Natty",
+        "title": "Jungle Revolution",
+        "why": "Dub delay around short lead phrases"
+      },
+      {
+        "artist": "M-Beat",
+        "title": "Incredible",
+        "why": "Short hook repeating against the break"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Michael Veal, Dub: Soundscapes and Shattered Songs in Jamaican Reggae, 2007",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "electronic",
+        "jungle",
+        "lead",
+        "straight",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.0,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Velocity 7 to 8, hard on the downbeats; the delay throw is the only soft event",
-  "register": "MIDI 48..84",
-  "harmony": "A minor pentatonic (R 2 4 5 b7), modal and percussive; no minor third over a major chord",
-  "interplay": "The chopped break owns the syncopation, so the lead sits on the pulse and answers in the gaps; the delay fills the space the break leaves",
-  "fake_signs": [
-   "A smooth legato melody over a jungle break",
-   "No delay on the phrase ends",
-   "A lead on every 16th",
-   "A chord pad under the siren call"
-  ],
-  "references": [
-   {
-    "artist": "Shy FX",
-    "title": "Original Nuttah",
-    "why": "Siren call over a chopped break"
-   },
-   {
-    "artist": "Congo Natty",
-    "title": "Jungle Revolution",
-    "why": "Dub delay around short lead phrases"
-   },
-   {
-    "artist": "M-Beat",
-    "title": "Incredible",
-    "why": "Short hook repeating against the break"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Michael Veal, Dub: Soundscapes and Shattered Songs in Jamaican Reggae, 2007",
-    "url": "",
-    "supports": "skeleton, interplay"
-   },
-   {
-    "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
-    "url": "",
-    "supports": "sections"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Electronic/Lead/uk-garage",
-  "genre": "Electronic",
-  "instrument": "Lead",
-  "style": "uk-garage",
-  "app_id": null,
-  "also_called": [
-   "garage lead",
-   "2-step melody"
-  ],
-  "era_region": "London, 1997-2002",
-  "tempo_bpm": [
-   130,
-   136
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "6+6+6+6"
-   }
-  ],
-  "feel": "shuffle",
-  "swing": "shuffled 2-step, long 16th about 60-66%",
-  "setup": "A short bell or organ lead, bright and dry with a short room and a hard cut",
-  "skeleton": "On the 24-step grid the melody plays the first and fourth triplet of each beat: root, second, fourth, fifth, then root, second, fourth, fifth again, the second pair on the swung skip. Each note is short and the skip placement is the hook. A light portamento connects the last two notes.",
-  "figure_length_bars": 1,
-  "repetition": "The skip melody repeats for 16 bars; the rhythm is the identity, not the pitches",
-  "variation": "The second and sixth notes move to root and fourth after 8 bars",
-  "phrase_ends": "The last bar of 8 answers with six notes on the last two beats, root, second, fourth, fifth, root, fourth",
-  "sections": {
-   "intro": "One filtered note on the skip",
-   "verse": "Skip melody across the bar",
-   "pre_chorus": "Second and sixth notes change",
-   "chorus": "Lead doubled with the vocal chop",
-   "bridge": "Lead out, organ stabs alone",
-   "breakdown": "One note per bar",
-   "solo": "Lead trades with the shaker",
-   "outro": "Lead cut on the last skip"
+  {
+    "id": "Electronic/Lead/uk-garage",
+    "genre": "Electronic",
+    "instrument": "Lead",
+    "style": "uk-garage",
+    "app_id": null,
+    "also_called": [
+      "garage lead",
+      "2-step melody"
+    ],
+    "era_region": "London, 1997-2002",
+    "tempo_bpm": [
+      130,
+      136
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "shuffle",
+    "swing": "shuffled 2-step, long 16th about 60-66%",
+    "setup": "A short bell or organ lead, bright and dry with a short room and a hard cut",
+    "skeleton": "On the 24-step grid the melody plays the first and fourth triplet of each beat: root, second, fourth, fifth, then root, second, fourth, fifth again, the second pair on the swung skip. Each note is short and the skip placement is the hook. A light portamento connects the last two notes.",
+    "figure_length_bars": 1,
+    "repetition": "The skip melody repeats for 16 bars; the rhythm is the identity, not the pitches",
+    "variation": "The second and sixth notes move to root and fourth after 8 bars",
+    "phrase_ends": "The last bar of 8 answers with six notes on the last two beats, root, second, fourth, fifth, root, fourth",
+    "sections": {
+      "intro": "One filtered note on the skip",
+      "verse": "Skip melody across the bar",
+      "pre_chorus": "Second and sixth notes change",
+      "chorus": "Lead doubled with the vocal chop",
+      "bridge": "Lead out, organ stabs alone",
+      "breakdown": "One note per bar",
+      "solo": "Lead trades with the shaker",
+      "outro": "Lead cut on the last skip"
+    },
+    "dynamics": "Velocity 6 to 7, short and clipped; the skip carries the accent and the downbeats are light",
+    "register": "MIDI 55..86",
+    "harmony": "A minor pentatonic (R 2 4 5 b7), single notes only; the organ carries the chord",
+    "interplay": "The 2-step kick and snare leave holes and the melody fills them; it stays clear of the vocal chop and the sub",
+    "fake_signs": [
+      "Straight 16th phrasing instead of a triplet skip",
+      "A long sustained lead over the 2-step",
+      "A melody on the downbeat with the kick",
+      "A chord stack in the skip melody"
+    ],
+    "references": [
+      {
+        "artist": "Artful Dodger",
+        "title": "Movin' Too Fast",
+        "why": "Skip melody over a shuffled 2-step"
+      },
+      {
+        "artist": "MJ Cole",
+        "title": "Sincere",
+        "why": "Short bell lead with triplet placement"
+      },
+      {
+        "artist": "So Solid Crew",
+        "title": "21 Seconds",
+        "why": "Sparse lead behind the MCs"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "electronic",
+        "lead",
+        "shuffle",
+        "ukgarage",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.0,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Velocity 6 to 7, short and clipped; the skip carries the accent and the downbeats are light",
-  "register": "MIDI 55..86",
-  "harmony": "A minor pentatonic (R 2 4 5 b7), single notes only; the organ carries the chord",
-  "interplay": "The 2-step kick and snare leave holes and the melody fills them; it stays clear of the vocal chop and the sub",
-  "fake_signs": [
-   "Straight 16th phrasing instead of a triplet skip",
-   "A long sustained lead over the 2-step",
-   "A melody on the downbeat with the kick",
-   "A chord stack in the skip melody"
-  ],
-  "references": [
-   {
-    "artist": "Artful Dodger",
-    "title": "Movin' Too Fast",
-    "why": "Skip melody over a shuffled 2-step"
-   },
-   {
-    "artist": "MJ Cole",
-    "title": "Sincere",
-    "why": "Short bell lead with triplet placement"
-   },
-   {
-    "artist": "So Solid Crew",
-    "title": "21 Seconds",
-    "why": "Sparse lead behind the MCs"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
-    "url": "",
-    "supports": "skeleton, interplay"
-   },
-   {
-    "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
-    "url": "",
-    "supports": "sections"
-   },
-   {
-    "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
-    "url": "",
-    "supports": "setup"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Electronic/Lead/dubstep",
-  "genre": "Electronic",
-  "instrument": "Lead",
-  "style": "dubstep",
-  "app_id": null,
-  "also_called": [
-   "half-step lead",
-   "midrange lead"
-  ],
-  "era_region": "South London, 2005 to now",
-  "tempo_bpm": [
-   138,
-   142
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "half-time",
-  "swing": "none; the backbeat is on 3",
-  "setup": "A midrange mono synth with a slow glide and a dark filter, delayed and reverbed wide",
-  "skeleton": "A long root across three beats and a fourth in the last beat. The root releases two steps early in some passes and a quiet second fills the tail. The line is sparse and the glide between root and fourth is slow enough to hear.",
-  "figure_length_bars": 1,
-  "repetition": "The long notes repeat for 16 bars; the bass changes underneath, not the lead",
-  "variation": "The root releases two steps early and a quiet second fills the tail after 8 bars",
-  "phrase_ends": "The last bar of 16 holds the root for half the bar, restates it shorter and closes on the fourth",
-  "sections": {
-   "intro": "One filtered root with the pad",
-   "verse": "Root held, fourth in the last beat",
-   "pre_chorus": "Root releases early, second in the tail",
-   "chorus": "Lead wide under the drop",
-   "bridge": "Lead out, sub alone",
-   "breakdown": "One root with the delay",
-   "solo": "Lead answers the snare",
-   "outro": "Lead decays into the tail"
+  {
+    "id": "Electronic/Lead/dubstep",
+    "genre": "Electronic",
+    "instrument": "Lead",
+    "style": "dubstep",
+    "app_id": null,
+    "also_called": [
+      "half-step lead",
+      "midrange lead"
+    ],
+    "era_region": "South London, 2005 to now",
+    "tempo_bpm": [
+      138,
+      142
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none; the backbeat is on 3",
+    "setup": "A midrange mono synth with a slow glide and a dark filter, delayed and reverbed wide",
+    "skeleton": "A long root across three beats and a fourth in the last beat. The root releases two steps early in some passes and a quiet second fills the tail. The line is sparse and the glide between root and fourth is slow enough to hear.",
+    "figure_length_bars": 1,
+    "repetition": "The long notes repeat for 16 bars; the bass changes underneath, not the lead",
+    "variation": "The root releases two steps early and a quiet second fills the tail after 8 bars",
+    "phrase_ends": "The last bar of 16 holds the root for half the bar, restates it shorter and closes on the fourth",
+    "sections": {
+      "intro": "One filtered root with the pad",
+      "verse": "Root held, fourth in the last beat",
+      "pre_chorus": "Root releases early, second in the tail",
+      "chorus": "Lead wide under the drop",
+      "bridge": "Lead out, sub alone",
+      "breakdown": "One root with the delay",
+      "solo": "Lead answers the snare",
+      "outro": "Lead decays into the tail"
+    },
+    "dynamics": "Velocity 4 to 5, soft and dark; the glide is the expressive element, not the accent",
+    "register": "MIDI 45..80",
+    "harmony": "A minor pentatonic (R 2 4 5 b7), long notes; no minor third over a major chord",
+    "interplay": "Floats above the sub and below the snare on 3, with a long tail that fills the half-time space",
+    "fake_signs": [
+      "A busy 16th lead over a half-time drop",
+      "A bright pop lead with no filter",
+      "No glide between the long notes",
+      "A chord pad in the midrange lead"
+    ],
+    "references": [
+      {
+        "artist": "Skream",
+        "title": "Midnight Request Line",
+        "why": "Sparse lead over a wide sub"
+      },
+      {
+        "artist": "Digital Mystikz",
+        "title": "Anti War Dub",
+        "why": "Dark delayed lead in a half-time mix"
+      },
+      {
+        "artist": "Benga and Coki",
+        "title": "Night",
+        "why": "Short midrange answer under the snare"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Michael Veal, Dub: Soundscapes and Shattered Songs in Jamaican Reggae, 2007",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "dubstep",
+        "electronic",
+        "halftime",
+        "lead",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.0,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Velocity 4 to 5, soft and dark; the glide is the expressive element, not the accent",
-  "register": "MIDI 45..80",
-  "harmony": "A minor pentatonic (R 2 4 5 b7), long notes; no minor third over a major chord",
-  "interplay": "Floats above the sub and below the snare on 3, with a long tail that fills the half-time space",
-  "fake_signs": [
-   "A busy 16th lead over a half-time drop",
-   "A bright pop lead with no filter",
-   "No glide between the long notes",
-   "A chord pad in the midrange lead"
-  ],
-  "references": [
-   {
-    "artist": "Skream",
-    "title": "Midnight Request Line",
-    "why": "Sparse lead over a wide sub"
-   },
-   {
-    "artist": "Digital Mystikz",
-    "title": "Anti War Dub",
-    "why": "Dark delayed lead in a half-time mix"
-   },
-   {
-    "artist": "Benga and Coki",
-    "title": "Night",
-    "why": "Short midrange answer under the snare"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Michael Veal, Dub: Soundscapes and Shattered Songs in Jamaican Reggae, 2007",
-    "url": "",
-    "supports": "skeleton, interplay"
-   },
-   {
-    "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
-    "url": "",
-    "supports": "sections"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Electronic/Lead/trance",
-  "genre": "Electronic",
-  "instrument": "Lead",
-  "style": "trance",
-  "app_id": null,
-  "also_called": [
-   "uplifting lead",
-   "supersaw lead"
-  ],
-  "era_region": "Europe, 1993 to now",
-  "tempo_bpm": [
-   130,
-   140
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none (straight 16ths)",
-  "setup": "A supersaw or bright analog lead, wide and doubled, with a long hall and a slow attack",
-  "skeleton": "A root held over beat 1 and the 'and' of 1, a second on the 'and' of 1, a held fifth across beat 2, an octave across beat 3 and a fifth-to-fourth close in beat 4. The third and fourth notes swap the octave and fifth in the variation. A slow vibrato opens on the long notes, and the line never crowds the offbeat open hat.",
-  "figure_length_bars": 1,
-  "repetition": "The one-bar line repeats for 16 or 32 bars and peaks at the drop",
-  "variation": "The octave moves from beat 3 to beat 4 and the fifth takes beat 3 after 8 bars, so the peak arrives later",
-  "phrase_ends": "The last bar of 16 steps fourth and fifth into a longer octave in the last two beats",
-  "sections": {
-   "intro": "One filtered root under the build",
-   "verse": "Long notes from root to octave",
-   "pre_chorus": "Octave and fifth swap",
-   "chorus": "Lead wide with the supersaw",
-   "bridge": "Lead out, piano alone",
-   "breakdown": "One held fifth",
-   "solo": "Lead trades with the arp",
-   "outro": "Lead decays into the hall"
+  {
+    "id": "Electronic/Lead/trance",
+    "genre": "Electronic",
+    "instrument": "Lead",
+    "style": "trance",
+    "app_id": null,
+    "also_called": [
+      "uplifting lead",
+      "supersaw lead"
+    ],
+    "era_region": "Europe, 1993 to now",
+    "tempo_bpm": [
+      130,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "A supersaw or bright analog lead, wide and doubled, with a long hall and a slow attack",
+    "skeleton": "A root held over beat 1 and the 'and' of 1, a second on the 'and' of 1, a held fifth across beat 2, an octave across beat 3 and a fifth-to-fourth close in beat 4. The third and fourth notes swap the octave and fifth in the variation. A slow vibrato opens on the long notes, and the line never crowds the offbeat open hat.",
+    "figure_length_bars": 1,
+    "repetition": "The one-bar line repeats for 16 or 32 bars and peaks at the drop",
+    "variation": "The octave moves from beat 3 to beat 4 and the fifth takes beat 3 after 8 bars, so the peak arrives later",
+    "phrase_ends": "The last bar of 16 steps fourth and fifth into a longer octave in the last two beats",
+    "sections": {
+      "intro": "One filtered root under the build",
+      "verse": "Long notes from root to octave",
+      "pre_chorus": "Octave and fifth swap",
+      "chorus": "Lead wide with the supersaw",
+      "bridge": "Lead out, piano alone",
+      "breakdown": "One held fifth",
+      "solo": "Lead trades with the arp",
+      "outro": "Lead decays into the hall"
+    },
+    "dynamics": "Velocity 6 to 7, even and wide; the chorus widens the image more than it raises the level",
+    "register": "MIDI 60..93",
+    "harmony": "A minor pentatonic (R 2 4 5 b7) with an octave peak; no minor third over a major chord",
+    "interplay": "Sits above the rolling bass and the pad and leaves the offbeat open hat clear; the long notes do not mask the kick",
+    "fake_signs": [
+      "A dry, narrow lead in a wide trance mix",
+      "A busy 16th line over a rolling bass",
+      "No vibrato on the long notes",
+      "A lead that covers the vocal"
+    ],
+    "references": [
+      {
+        "artist": "Paul van Dyk",
+        "title": "For an Angel",
+        "why": "Soaring lead over a rolling bass"
+      },
+      {
+        "artist": "Gouryella",
+        "title": "Gouryella",
+        "why": "Wide supersaw lead at the drop"
+      },
+      {
+        "artist": "Robert Miles",
+        "title": "Children",
+        "why": "Simple held melody over a soft kick"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "electronic",
+        "lead",
+        "straight",
+        "trance",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.0,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Velocity 6 to 7, even and wide; the chorus widens the image more than it raises the level",
-  "register": "MIDI 60..93",
-  "harmony": "A minor pentatonic (R 2 4 5 b7) with an octave peak; no minor third over a major chord",
-  "interplay": "Sits above the rolling bass and the pad and leaves the offbeat open hat clear; the long notes do not mask the kick",
-  "fake_signs": [
-   "A dry, narrow lead in a wide trance mix",
-   "A busy 16th line over a rolling bass",
-   "No vibrato on the long notes",
-   "A lead that covers the vocal"
-  ],
-  "references": [
-   {
-    "artist": "Paul van Dyk",
-    "title": "For an Angel",
-    "why": "Soaring lead over a rolling bass"
-   },
-   {
-    "artist": "Gouryella",
-    "title": "Gouryella",
-    "why": "Wide supersaw lead at the drop"
-   },
-   {
-    "artist": "Robert Miles",
-    "title": "Children",
-    "why": "Simple held melody over a soft kick"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
-    "url": "",
-    "supports": "skeleton, interplay"
-   },
-   {
-    "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
-    "url": "",
-    "supports": "sections, setup"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Electronic/Lead/synthwave",
-  "genre": "Electronic",
-  "instrument": "Lead",
-  "style": "synthwave",
-  "app_id": null,
-  "also_called": [
-   "retrowave lead",
-   "analog lead"
-  ],
-  "era_region": "international, 2005 to now, styled on the 1980s",
-  "tempo_bpm": [
-   80,
-   118
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none (straight 16ths)",
-  "setup": "A single analog-style lead with a slow portamento, a chorus and a gated room, bright but not harsh",
-  "skeleton": "An analog hook on alternate 8ths: root, fifth, octave, fifth, fourth, second, root, fourth. The octave is the peak and the portamento slides between the fifth and octave. The line is square, with a short vibrato on the held octave.",
-  "figure_length_bars": 1,
-  "repetition": "The hook repeats for 16 bars and returns unchanged after the solo",
-  "variation": "The octave and root swap for fourth and fifth after 8 bars, so the middle dips instead of peaking",
-  "phrase_ends": "The last bar of 8 holds the root, answers the fifth, then holds the octave and falls to the fourth",
-  "sections": {
-   "intro": "One filtered root under the arp",
-   "verse": "Analog hook on alternate 8ths",
-   "pre_chorus": "Octave and root swap",
-   "chorus": "Hook doubled with the gated snare",
-   "bridge": "Lead out, arp alone",
-   "breakdown": "One held octave",
-   "solo": "Lead takes a two-bar variation",
-   "outro": "Hook cut on the final chord"
+  {
+    "id": "Electronic/Lead/synthwave",
+    "genre": "Electronic",
+    "instrument": "Lead",
+    "style": "synthwave",
+    "app_id": null,
+    "also_called": [
+      "retrowave lead",
+      "analog lead"
+    ],
+    "era_region": "international, 2005 to now, styled on the 1980s",
+    "tempo_bpm": [
+      80,
+      118
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "A single analog-style lead with a slow portamento, a chorus and a gated room, bright but not harsh",
+    "skeleton": "An analog hook on alternate 8ths: root, fifth, octave, fifth, fourth, second, root, fourth. The octave is the peak and the portamento slides between the fifth and octave. The line is square, with a short vibrato on the held octave.",
+    "figure_length_bars": 1,
+    "repetition": "The hook repeats for 16 bars and returns unchanged after the solo",
+    "variation": "The octave and root swap for fourth and fifth after 8 bars, so the middle dips instead of peaking",
+    "phrase_ends": "The last bar of 8 holds the root, answers the fifth, then holds the octave and falls to the fourth",
+    "sections": {
+      "intro": "One filtered root under the arp",
+      "verse": "Analog hook on alternate 8ths",
+      "pre_chorus": "Octave and root swap",
+      "chorus": "Hook doubled with the gated snare",
+      "bridge": "Lead out, arp alone",
+      "breakdown": "One held octave",
+      "solo": "Lead takes a two-bar variation",
+      "outro": "Hook cut on the final chord"
+    },
+    "dynamics": "Velocity 6 to 7, even on the 8ths; the octave is the loudest note and the portamento is the only slide",
+    "register": "MIDI 52..88",
+    "harmony": "A minor pentatonic (R 2 4 5 b7), single notes only; no minor third over a major chord",
+    "interplay": "Sits above the octave bass and the arp and under the vocal; the hook leaves the gated snare's 2 and 4 clear",
+    "fake_signs": [
+      "A modern EDM supersaw in a restrained analog mix",
+      "A trap-style hat roll under the hook",
+      "No portamento on the octave",
+      "A chord pad instead of a mono hook"
+    ],
+    "references": [
+      {
+        "artist": "Kavinsky",
+        "title": "Nightcall",
+        "why": "Analog lead with a slow portamento"
+      },
+      {
+        "artist": "Miami Nights 1984",
+        "title": "Ocean Drive",
+        "why": "Square hook over an octave bass"
+      },
+      {
+        "artist": "The Midnight",
+        "title": "Sunset",
+        "why": "Hook returning unchanged after the solo"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, skeleton"
+      },
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "electronic",
+        "lead",
+        "midtempo",
+        "straight",
+        "synthwave"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.0,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Velocity 6 to 7, even on the 8ths; the octave is the loudest note and the portamento is the only slide",
-  "register": "MIDI 52..88",
-  "harmony": "A minor pentatonic (R 2 4 5 b7), single notes only; no minor third over a major chord",
-  "interplay": "Sits above the octave bass and the arp and under the vocal; the hook leaves the gated snare's 2 and 4 clear",
-  "fake_signs": [
-   "A modern EDM supersaw in a restrained analog mix",
-   "A trap-style hat roll under the hook",
-   "No portamento on the octave",
-   "A chord pad instead of a mono hook"
-  ],
-  "references": [
-   {
-    "artist": "Kavinsky",
-    "title": "Nightcall",
-    "why": "Analog lead with a slow portamento"
-   },
-   {
-    "artist": "Miami Nights 1984",
-    "title": "Ocean Drive",
-    "why": "Square hook over an octave bass"
-   },
-   {
-    "artist": "The Midnight",
-    "title": "Sunset",
-    "why": "Hook returning unchanged after the solo"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Mark Vail, The Synthesizer, 2014",
-    "url": "",
-    "supports": "setup, skeleton"
-   },
-   {
-    "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
-    "url": "",
-    "supports": "sections"
-   },
-   {
-    "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
-    "url": "",
-    "supports": "dynamics"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Electronic/Lead/idm",
-  "genre": "Electronic",
-  "instrument": "Lead",
-  "style": "idm",
-  "app_id": null,
-  "also_called": [
-   "braindance lead",
-   "intelligent dance music lead"
-  ],
-  "era_region": "UK and Europe, 1992 to now",
-  "tempo_bpm": [
-   90,
-   160
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none; notes are placed off the grid",
-  "setup": "A soft sine or sampled lead with a short envelope, edited and re-pitched, with a short room and no long tail",
-  "skeleton": "Five isolated notes off the grid: the 'e' of 1, beat 2, beat 3, the 'a' of 3 and the 'and' of 4. The intervals are a fifth, root, fourth, second and root. Each note is cut before it can settle and the rests are irregular.",
-  "figure_length_bars": 1,
-  "repetition": "The cell repeats for 8 bars, then mutates by one note rather than looping",
-  "variation": "The second and fourth notes swap second and root after 8 bars, making the phrase lopsided",
-  "phrase_ends": "The last bar of 8 scatters four fragments in the last two beats and ends on a second at the last 16th",
-  "sections": {
-   "intro": "One reversed note",
-   "verse": "Five isolated notes",
-   "pre_chorus": "One note removed",
-   "chorus": "Lead doubled with the edited break",
-   "bridge": "Lead out, texture alone",
-   "breakdown": "One note every second bar",
-   "solo": "Lead trades with the drums",
-   "outro": "Everything cuts on the last note"
+  {
+    "id": "Electronic/Lead/idm",
+    "genre": "Electronic",
+    "instrument": "Lead",
+    "style": "idm",
+    "app_id": null,
+    "also_called": [
+      "braindance lead",
+      "intelligent dance music lead"
+    ],
+    "era_region": "UK and Europe, 1992 to now",
+    "tempo_bpm": [
+      90,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; notes are placed off the grid",
+    "setup": "A soft sine or sampled lead with a short envelope, edited and re-pitched, with a short room and no long tail",
+    "skeleton": "Five isolated notes off the grid: the 'e' of 1, beat 2, beat 3, the 'a' of 3 and the 'and' of 4. The intervals are a fifth, root, fourth, second and root. Each note is cut before it can settle and the rests are irregular.",
+    "figure_length_bars": 1,
+    "repetition": "The cell repeats for 8 bars, then mutates by one note rather than looping",
+    "variation": "The second and fourth notes swap second and root after 8 bars, making the phrase lopsided",
+    "phrase_ends": "The last bar of 8 scatters four fragments in the last two beats and ends on a second at the last 16th",
+    "sections": {
+      "intro": "One reversed note",
+      "verse": "Five isolated notes",
+      "pre_chorus": "One note removed",
+      "chorus": "Lead doubled with the edited break",
+      "bridge": "Lead out, texture alone",
+      "breakdown": "One note every second bar",
+      "solo": "Lead trades with the drums",
+      "outro": "Everything cuts on the last note"
+    },
+    "dynamics": "Velocity 5 to 6, abrupt and uneven; some notes jump in level for no musical reason",
+    "register": "MIDI 48..90",
+    "harmony": "A minor pentatonic (R 2 4 5 b7), single notes, no chord and no resolution",
+    "interplay": "The drums are the melody, so the lead is another edited texture; there is no fixed kick or snare relationship to protect",
+    "fake_signs": [
+      "A straight hummable hook over an edited break",
+      "Even, quantised note placement",
+      "A long reverb tail on every note",
+      "A chord pad in a fragment melody"
+    ],
+    "references": [
+      {
+        "artist": "Aphex Twin",
+        "title": "Windowlicker",
+        "why": "Lead notes placed as part of the rhythm"
+      },
+      {
+        "artist": "Squarepusher",
+        "title": "Come On My Selector",
+        "why": "Abrupt lead cuts over edited drums"
+      },
+      {
+        "artist": "Boards of Canada",
+        "title": "Roygbiv",
+        "why": "Soft lead under a dusty machine beat"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Curtis Roads, Microsound, 2001",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated lead-synth method for IDM found",
+        "url": "",
+        "supports": "skeleton, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "electronic",
+        "idm",
+        "lead",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.0,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Velocity 5 to 6, abrupt and uneven; some notes jump in level for no musical reason",
-  "register": "MIDI 48..90",
-  "harmony": "A minor pentatonic (R 2 4 5 b7), single notes, no chord and no resolution",
-  "interplay": "The drums are the melody, so the lead is another edited texture; there is no fixed kick or snare relationship to protect",
-  "fake_signs": [
-   "A straight hummable hook over an edited break",
-   "Even, quantised note placement",
-   "A long reverb tail on every note",
-   "A chord pad in a fragment melody"
-  ],
-  "references": [
-   {
-    "artist": "Aphex Twin",
-    "title": "Windowlicker",
-    "why": "Lead notes placed as part of the rhythm"
-   },
-   {
-    "artist": "Squarepusher",
-    "title": "Come On My Selector",
-    "why": "Abrupt lead cuts over edited drums"
-   },
-   {
-    "artist": "Boards of Canada",
-    "title": "Roygbiv",
-    "why": "Soft lead under a dusty machine beat"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Curtis Roads, Microsound, 2001",
-    "url": "",
-    "supports": "sections"
-   },
-   {
-    "source": "No dedicated lead-synth method for IDM found",
-    "url": "",
-    "supports": "skeleton, harmony, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "low",
-   "sections": "medium",
-   "harmony": "low",
-   "interplay": "low"
-  }
- },
- {
-  "id": "Electronic/Lead/trip-hop",
-  "genre": "Electronic",
-  "instrument": "Lead",
-  "style": "trip-hop",
-  "app_id": null,
-  "also_called": [
-   "Bristol lead",
-   "smoky lead"
-  ],
-  "era_region": "Bristol, 1991 to now",
-  "tempo_bpm": [
-   70,
-   95
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "straight, dragged behind the sampled break",
-  "setup": "A smoky trumpet-like or Rhodes lead, dark and close, with a short plate and a soft attack",
-  "skeleton": "A root held over beat 1, a second on the 'e' of 2, a fourth on the 'and' of 3 and a fifth on the 'and' of 4. The line is slow and slightly behind the break, with a small pitch sag on the long notes and no fast ornament.",
-  "figure_length_bars": 1,
-  "repetition": "The four-note line repeats for 8 or 16 bars and changes with the sample",
-  "variation": "The middle two notes move to the fourth and fifth after 8 bars, a darker answer",
-  "phrase_ends": "The last bar of 8 answers with a root on beat 3 and a fourth on beat 4, both late and soft",
-  "sections": {
-   "intro": "One filtered root under the sample",
-   "verse": "Four late notes across the bar",
-   "pre_chorus": "Middle notes move to fourth and fifth",
-   "chorus": "Lead doubled with the strings",
-   "bridge": "Lead out, vocal alone",
-   "breakdown": "One held root with the vinyl noise",
-   "solo": "Lead plays a two-bar answer",
-   "outro": "Lead fades into the sample"
+  {
+    "id": "Electronic/Lead/trip-hop",
+    "genre": "Electronic",
+    "instrument": "Lead",
+    "style": "trip-hop",
+    "app_id": null,
+    "also_called": [
+      "Bristol lead",
+      "smoky lead"
+    ],
+    "era_region": "Bristol, 1991 to now",
+    "tempo_bpm": [
+      70,
+      95
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "straight, dragged behind the sampled break",
+    "setup": "A smoky trumpet-like or Rhodes lead, dark and close, with a short plate and a soft attack",
+    "skeleton": "A root held over beat 1, a second on the 'e' of 2, a fourth on the 'and' of 3 and a fifth on the 'and' of 4. The line is slow and slightly behind the break, with a small pitch sag on the long notes and no fast ornament.",
+    "figure_length_bars": 1,
+    "repetition": "The four-note line repeats for 8 or 16 bars and changes with the sample",
+    "variation": "The middle two notes move to the fourth and fifth after 8 bars, a darker answer",
+    "phrase_ends": "The last bar of 8 answers with a root on beat 3 and a fourth on beat 4, both late and soft",
+    "sections": {
+      "intro": "One filtered root under the sample",
+      "verse": "Four late notes across the bar",
+      "pre_chorus": "Middle notes move to fourth and fifth",
+      "chorus": "Lead doubled with the strings",
+      "bridge": "Lead out, vocal alone",
+      "breakdown": "One held root with the vinyl noise",
+      "solo": "Lead plays a two-bar answer",
+      "outro": "Lead fades into the sample"
+    },
+    "dynamics": "Velocity 4 to 5, soft attacks and a slight sag; nothing accents above 5",
+    "register": "MIDI 48..80",
+    "harmony": "A minor pentatonic (R 2 4 5 b7), chord tones on the long notes; no minor third over a major chord",
+    "interplay": "Sits behind the sampled break and under the vocal; the late entries leave the snare's ghost notes audible",
+    "fake_signs": [
+      "A bright modern lead over a dusty break",
+      "A line exactly on the grid",
+      "Fast ornament in a slow style",
+      "A chord stack in a smoky line"
+    ],
+    "references": [
+      {
+        "artist": "Portishead",
+        "title": "Glory Box",
+        "why": "Smoky lead over a slow break"
+      },
+      {
+        "artist": "Massive Attack",
+        "title": "Teardrop",
+        "why": "Soft lead under a close vocal"
+      },
+      {
+        "artist": "Tricky",
+        "title": "Hell Is Round the Corner",
+        "why": "Dragged lead against a sampled loop"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Michael Veal, Dub: Soundscapes and Shattered Songs in Jamaican Reggae, 2007",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio (2nd ed.), 2018",
+        "url": "",
+        "supports": "sections, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "electronic",
+        "lead",
+        "slow",
+        "straight",
+        "triphop"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.0,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Velocity 4 to 5, soft attacks and a slight sag; nothing accents above 5",
-  "register": "MIDI 48..80",
-  "harmony": "A minor pentatonic (R 2 4 5 b7), chord tones on the long notes; no minor third over a major chord",
-  "interplay": "Sits behind the sampled break and under the vocal; the late entries leave the snare's ghost notes audible",
-  "fake_signs": [
-   "A bright modern lead over a dusty break",
-   "A line exactly on the grid",
-   "Fast ornament in a slow style",
-   "A chord stack in a smoky line"
-  ],
-  "references": [
-   {
-    "artist": "Portishead",
-    "title": "Glory Box",
-    "why": "Smoky lead over a slow break"
-   },
-   {
-    "artist": "Massive Attack",
-    "title": "Teardrop",
-    "why": "Soft lead under a close vocal"
-   },
-   {
-    "artist": "Tricky",
-    "title": "Hell Is Round the Corner",
-    "why": "Dragged lead against a sampled loop"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Michael Veal, Dub: Soundscapes and Shattered Songs in Jamaican Reggae, 2007",
-    "url": "",
-    "supports": "skeleton, interplay"
-   },
-   {
-    "source": "Mike Senior, Mixing Secrets for the Small Studio (2nd ed.), 2018",
-    "url": "",
-    "supports": "sections, dynamics"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Electronic/Lead/downtempo",
-  "genre": "Electronic",
-  "instrument": "Lead",
-  "style": "downtempo",
-  "app_id": null,
-  "also_called": [
-   "chillout lead",
-   "downbeat lead"
-  ],
-  "era_region": "international, late 1990s to 2000s",
-  "tempo_bpm": [
-   80,
-   110
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none (straight 16ths)",
-  "setup": "A warm flute-like or Rhodes lead, soft and close, with a short room and a gentle vibrato",
-  "skeleton": "A six-note line, root, second, fourth, fifth, fourth, root, each held for an eighth and spaced across the bar. The arch rises to the fifth on beat 3 and falls back to the root. The attack is soft and the line breathes between phrases.",
-  "figure_length_bars": 1,
-  "repetition": "The six-note line repeats for 16 bars and changes with the keys",
-  "variation": "The third and fifth notes change to fifth and second after 8 bars, a gentler arch",
-  "phrase_ends": "The last bar of 8 walks root, fourth, fifth, fourth in the last two beats",
-  "sections": {
-   "intro": "One soft root under the keys",
-   "verse": "Six-note arch across the bar",
-   "pre_chorus": "Third and fifth notes change",
-   "chorus": "Lead doubled with the pad",
-   "bridge": "Lead out, keys alone",
-   "breakdown": "One held fifth",
-   "solo": "Lead plays a two-bar variation",
-   "outro": "Lead decays into the chord ring-out"
+  {
+    "id": "Electronic/Lead/downtempo",
+    "genre": "Electronic",
+    "instrument": "Lead",
+    "style": "downtempo",
+    "app_id": null,
+    "also_called": [
+      "chillout lead",
+      "downbeat lead"
+    ],
+    "era_region": "international, late 1990s to 2000s",
+    "tempo_bpm": [
+      80,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "A warm flute-like or Rhodes lead, soft and close, with a short room and a gentle vibrato",
+    "skeleton": "A six-note line, root, second, fourth, fifth, fourth, root, each held for an eighth and spaced across the bar. The arch rises to the fifth on beat 3 and falls back to the root. The attack is soft and the line breathes between phrases.",
+    "figure_length_bars": 1,
+    "repetition": "The six-note line repeats for 16 bars and changes with the keys",
+    "variation": "The third and fifth notes change to fifth and second after 8 bars, a gentler arch",
+    "phrase_ends": "The last bar of 8 walks root, fourth, fifth, fourth in the last two beats",
+    "sections": {
+      "intro": "One soft root under the keys",
+      "verse": "Six-note arch across the bar",
+      "pre_chorus": "Third and fifth notes change",
+      "chorus": "Lead doubled with the pad",
+      "bridge": "Lead out, keys alone",
+      "breakdown": "One held fifth",
+      "solo": "Lead plays a two-bar variation",
+      "outro": "Lead decays into the chord ring-out"
+    },
+    "dynamics": "Velocity 5 to 6, soft attacks; the line breathes and never accents above 6",
+    "register": "MIDI 50..82",
+    "harmony": "A minor pentatonic (R 2 4 5 b7), chord tones on the strong beats; no minor third over a major chord",
+    "interplay": "Sits between the warm keys and the soft kick and leaves the rim on 2 and 4 clear",
+    "fake_signs": [
+      "A hard, loud lead in a soft mix",
+      "No breath between phrases",
+      "A busy 16th line over a slow groove",
+      "A chord pad under a soft lead"
+    ],
+    "references": [
+      {
+        "artist": "Bonobo",
+        "title": "Kong",
+        "why": "Warm lead over a downtempo groove"
+      },
+      {
+        "artist": "Zero 7",
+        "title": "In the Waiting Line",
+        "why": "Soft lead under a close vocal"
+      },
+      {
+        "artist": "Nightmares on Wax",
+        "title": "You Wish",
+        "why": "Laid-back lead under warm keys"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio (2nd ed.), 2018",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "downtempo",
+        "electronic",
+        "lead",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.0,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Velocity 5 to 6, soft attacks; the line breathes and never accents above 6",
-  "register": "MIDI 50..82",
-  "harmony": "A minor pentatonic (R 2 4 5 b7), chord tones on the strong beats; no minor third over a major chord",
-  "interplay": "Sits between the warm keys and the soft kick and leaves the rim on 2 and 4 clear",
-  "fake_signs": [
-   "A hard, loud lead in a soft mix",
-   "No breath between phrases",
-   "A busy 16th line over a slow groove",
-   "A chord pad under a soft lead"
-  ],
-  "references": [
-   {
-    "artist": "Bonobo",
-    "title": "Kong",
-    "why": "Warm lead over a downtempo groove"
-   },
-   {
-    "artist": "Zero 7",
-    "title": "In the Waiting Line",
-    "why": "Soft lead under a close vocal"
-   },
-   {
-    "artist": "Nightmares on Wax",
-    "title": "You Wish",
-    "why": "Laid-back lead under warm keys"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
-    "url": "",
-    "supports": "skeleton, interplay"
-   },
-   {
-    "source": "Mark Harrison, The Pop Piano Book, 1995",
-    "url": "",
-    "supports": "harmony"
-   },
-   {
-    "source": "Mike Senior, Mixing Secrets for the Small Studio (2nd ed.), 2018",
-    "url": "",
-    "supports": "sections"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Electronic/Lead/psychill",
-  "genre": "Electronic",
-  "instrument": "Lead",
-  "style": "psychill",
-  "app_id": null,
-  "also_called": [
-   "psybient lead",
-   "psychedelic chillout lead"
-  ],
-  "era_region": "international, 2000s to now",
-  "tempo_bpm": [
-   90,
-   110
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none (straight 16ths)",
-  "setup": "A soft sine or sampled flute lead, wide with a long delay and a slow attack",
-  "skeleton": "A root held for half the bar, a fourth on the 'and' of 3 and a fifth on the 'and' of 4. The line floats over the delay and the notes overlap the tails. There is no fast ornament, only a slow pitch drift on the held root.",
-  "figure_length_bars": 1,
-  "repetition": "The long notes repeat for 16 bars; the delay is the main source of change",
-  "variation": "The fourth and fifth swap places after 8 bars, a slow turn",
-  "phrase_ends": "The last bar of 16 holds the root through beat 2, restates it on beat 3 and lets the fourth close the bar",
-  "sections": {
-   "intro": "One filtered root with the pad",
-   "verse": "Long root, fourth, fifth",
-   "pre_chorus": "Fourth and fifth swap",
-   "chorus": "Lead wide with the delay",
-   "bridge": "Lead out, texture alone",
-   "breakdown": "One held root every second bar",
-   "solo": "Lead answers the vocal cluster",
-   "outro": "Lead decays into the delay tail"
+  {
+    "id": "Electronic/Lead/psychill",
+    "genre": "Electronic",
+    "instrument": "Lead",
+    "style": "psychill",
+    "app_id": null,
+    "also_called": [
+      "psybient lead",
+      "psychedelic chillout lead"
+    ],
+    "era_region": "international, 2000s to now",
+    "tempo_bpm": [
+      90,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "A soft sine or sampled flute lead, wide with a long delay and a slow attack",
+    "skeleton": "A root held for half the bar, a fourth on the 'and' of 3 and a fifth on the 'and' of 4. The line floats over the delay and the notes overlap the tails. There is no fast ornament, only a slow pitch drift on the held root.",
+    "figure_length_bars": 1,
+    "repetition": "The long notes repeat for 16 bars; the delay is the main source of change",
+    "variation": "The fourth and fifth swap places after 8 bars, a slow turn",
+    "phrase_ends": "The last bar of 16 holds the root through beat 2, restates it on beat 3 and lets the fourth close the bar",
+    "sections": {
+      "intro": "One filtered root with the pad",
+      "verse": "Long root, fourth, fifth",
+      "pre_chorus": "Fourth and fifth swap",
+      "chorus": "Lead wide with the delay",
+      "bridge": "Lead out, texture alone",
+      "breakdown": "One held root every second bar",
+      "solo": "Lead answers the vocal cluster",
+      "outro": "Lead decays into the delay tail"
+    },
+    "dynamics": "Velocity 3 to 4, slow attacks and long decays; nothing accents",
+    "register": "MIDI 48..84",
+    "harmony": "A minor pentatonic (R 2 4 5 b7), long notes; no minor third over a major chord",
+    "interplay": "Floats above the soft kick and the sub and sits inside the pad; the delay fills the space the percussion leaves",
+    "fake_signs": [
+      "A dry, close lead in a delayed mix",
+      "A busy melody over a floating pad",
+      "No pitch drift on the long notes",
+      "A chord pad instead of a floating line"
+    ],
+    "references": [
+      {
+        "artist": "Shpongle",
+        "title": "Divine Moments of Truth",
+        "why": "Delayed lead floating over evolving pads"
+      },
+      {
+        "artist": "Bluetech",
+        "title": "Prayers for Rain",
+        "why": "Soft lead with dub tails"
+      },
+      {
+        "artist": "Carbon Based Lifeforms",
+        "title": "Arecibo",
+        "why": "Sparse lead in a wide ambient mix"
+      }
+    ],
+    "sources": [
+      {
+        "source": "David Toop, Ocean of Sound, 1995",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated lead-synth method for psychill found",
+        "url": "",
+        "supports": "skeleton, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "electronic",
+        "lead",
+        "midtempo",
+        "psychill",
+        "straight"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.0,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Velocity 3 to 4, slow attacks and long decays; nothing accents",
-  "register": "MIDI 48..84",
-  "harmony": "A minor pentatonic (R 2 4 5 b7), long notes; no minor third over a major chord",
-  "interplay": "Floats above the soft kick and the sub and sits inside the pad; the delay fills the space the percussion leaves",
-  "fake_signs": [
-   "A dry, close lead in a delayed mix",
-   "A busy melody over a floating pad",
-   "No pitch drift on the long notes",
-   "A chord pad instead of a floating line"
-  ],
-  "references": [
-   {
-    "artist": "Shpongle",
-    "title": "Divine Moments of Truth",
-    "why": "Delayed lead floating over evolving pads"
-   },
-   {
-    "artist": "Bluetech",
-    "title": "Prayers for Rain",
-    "why": "Soft lead with dub tails"
-   },
-   {
-    "artist": "Carbon Based Lifeforms",
-    "title": "Arecibo",
-    "why": "Sparse lead in a wide ambient mix"
-   }
-  ],
-  "sources": [
-   {
-    "source": "David Toop, Ocean of Sound, 1995",
-    "url": "",
-    "supports": "sections"
-   },
-   {
-    "source": "No dedicated lead-synth method for psychill found",
-    "url": "",
-    "supports": "skeleton, harmony, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "low",
-   "sections": "medium",
-   "harmony": "low",
-   "interplay": "low"
+  {
+    "id": "Electronic/Lead/ambient",
+    "genre": "Electronic",
+    "instrument": "Lead",
+    "style": "ambient",
+    "app_id": null,
+    "also_called": [
+      "ambient lead",
+      "drone lead"
+    ],
+    "era_region": "international, 1970s to now",
+    "tempo_bpm": [
+      60,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "free",
+    "swing": "none; the pulse floats",
+    "setup": "A single sine or sampled tone with a slow attack, a long reverb and no modulation",
+    "skeleton": "One root tone entering just after the bar line and held to the end at a very low level, with no attack after the first and no ornament. In some passes the root re-attacks at the midpoint and the fifth takes the second half. There is no rhythm and no resolution.",
+    "figure_length_bars": 1,
+    "repetition": "The tone may repeat for 32 bars or disappear for a whole section",
+    "variation": "The root re-attacks at the midpoint after 8 bars; sometimes the fifth enters for the second half",
+    "phrase_ends": "There is no fill; the last bar of a phrase simply thins to one tone or to silence",
+    "sections": {
+      "intro": "One root tone from silence",
+      "verse": "Root drone, no movement",
+      "pre_chorus": "One tone drops out",
+      "chorus": "Root and fifth together",
+      "bridge": "Lead out, pad alone",
+      "breakdown": "One root, very low",
+      "solo": "A single fifth enters",
+      "outro": "Tone decays into the reverb tail"
+    },
+    "dynamics": "Velocity 2 to 3, no accents; the decay is the event",
+    "register": "MIDI 40..76",
+    "harmony": "Root and fifth only, no third; the drone leaves the mode open",
+    "interplay": "There is no rhythm section to lock with; the tone sits inside the pad's decay and marks time only when a pulse is wanted",
+    "fake_signs": [
+      "A rhythmic melody over a drone",
+      "A chord change every bar",
+      "A short, dry note in a long-reverb piece",
+      "A chord pad instead of a single tone"
+    ],
+    "references": [
+      {
+        "artist": "Brian Eno",
+        "title": "1/1",
+        "why": "A slow tone inside a wide pad"
+      },
+      {
+        "artist": "Aphex Twin",
+        "title": "Blue Calx",
+        "why": "A soft lead tone under a pad"
+      },
+      {
+        "artist": "Biosphere",
+        "title": "Poa Alpina",
+        "why": "Sparse tones inside a long decay"
+      }
+    ],
+    "sources": [
+      {
+        "source": "David Toop, Ocean of Sound, 1995",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated lead-synth method for ambient found",
+        "url": "",
+        "supports": "skeleton, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "ambient",
+        "electronic",
+        "free",
+        "lead",
+        "slow"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.0,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   }
- },
- {
-  "id": "Electronic/Lead/ambient",
-  "genre": "Electronic",
-  "instrument": "Lead",
-  "style": "ambient",
-  "app_id": null,
-  "also_called": [
-   "ambient lead",
-   "drone lead"
-  ],
-  "era_region": "international, 1970s to now",
-  "tempo_bpm": [
-   60,
-   90
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "free",
-  "swing": "none; the pulse floats",
-  "setup": "A single sine or sampled tone with a slow attack, a long reverb and no modulation",
-  "skeleton": "One root tone entering just after the bar line and held to the end at a very low level, with no attack after the first and no ornament. In some passes the root re-attacks at the midpoint and the fifth takes the second half. There is no rhythm and no resolution.",
-  "figure_length_bars": 1,
-  "repetition": "The tone may repeat for 32 bars or disappear for a whole section",
-  "variation": "The root re-attacks at the midpoint after 8 bars; sometimes the fifth enters for the second half",
-  "phrase_ends": "There is no fill; the last bar of a phrase simply thins to one tone or to silence",
-  "sections": {
-   "intro": "One root tone from silence",
-   "verse": "Root drone, no movement",
-   "pre_chorus": "One tone drops out",
-   "chorus": "Root and fifth together",
-   "bridge": "Lead out, pad alone",
-   "breakdown": "One root, very low",
-   "solo": "A single fifth enters",
-   "outro": "Tone decays into the reverb tail"
-  },
-  "dynamics": "Velocity 2 to 3, no accents; the decay is the event",
-  "register": "MIDI 40..76",
-  "harmony": "Root and fifth only, no third; the drone leaves the mode open",
-  "interplay": "There is no rhythm section to lock with; the tone sits inside the pad's decay and marks time only when a pulse is wanted",
-  "fake_signs": [
-   "A rhythmic melody over a drone",
-   "A chord change every bar",
-   "A short, dry note in a long-reverb piece",
-   "A chord pad instead of a single tone"
-  ],
-  "references": [
-   {
-    "artist": "Brian Eno",
-    "title": "1/1",
-    "why": "A slow tone inside a wide pad"
-   },
-   {
-    "artist": "Aphex Twin",
-    "title": "Blue Calx",
-    "why": "A soft lead tone under a pad"
-   },
-   {
-    "artist": "Biosphere",
-    "title": "Poa Alpina",
-    "why": "Sparse tones inside a long decay"
-   }
-  ],
-  "sources": [
-   {
-    "source": "David Toop, Ocean of Sound, 1995",
-    "url": "",
-    "supports": "sections"
-   },
-   {
-    "source": "No dedicated lead-synth method for ambient found",
-    "url": "",
-    "supports": "skeleton, harmony, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "low",
-   "sections": "medium",
-   "harmony": "low",
-   "interplay": "low"
-  }
- }
 ]

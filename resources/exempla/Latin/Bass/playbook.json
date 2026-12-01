@@ -1,961 +1,1294 @@
 [
- {
-  "id": "Latin/Bass/salsa",
-  "genre": "Latin",
-  "instrument": "Bass",
-  "style": "salsa",
-  "app_id": "latinTumbao",
-  "also_called": [
-   "tumbao",
-   "salsa bass",
-   "anticipated bass"
-  ],
-  "era_region": "Cuba and New York, about 1955 to 1980, still current",
-  "tempo_bpm": [
-   160,
-   220
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none (straight 16ths; the anticipation is written, not swung)",
-  "setup": "Electric bass with fingers, flatwounds or half-rounds and the tone rolled back, or an upright on acoustic dates; low action for the short anticipated notes",
-  "skeleton": "The tumbao: root on the 'and' of 2, held into beat 3, and the fifth on beat 4. Beat 1 is empty. In the coro the cell gains a fifth on the 'and' of 3 and a second note on the 'and' of 4, so the line drives under the mambo bell. In 3-2 the same two positions fall against the other bar of the cycle, so the phrase leans on the three-side first.",
-  "figure_length_bars": 1,
-  "repetition": "The cell repeats every bar while the chord lasts; the two-bar clave is carried by where the chord changes fall, not by rewriting the cell.",
-  "variation": "Swaps the fifth for the octave at phrase ends, adds a dead note on the 'and' of 4, and walks 5, 6, b7, A in the last bar.",
-  "phrase_ends": "Bar 4 takes an octave or a ghost on the last beat, bar 8 walks up 5, 6, b7, A, and a corte lands with the band on the last clave side.",
-  "sections": {
-   "intro": "Piano montuno and bass alone, no kit",
-   "verse": "Root on the 'and' of 2 and the fifth on 4, beat 1 empty",
-   "pre_chorus": "The puente adds the ghost and a rising line",
-   "chorus": "Coro: fifth on the 'and' of 3 and 'and' of 4, octave answers",
-   "bridge": "Mambo: the line stays on the two positions and lets the brass speak",
-   "breakdown": "Root and fifth only, long notes",
-   "solo": "The bass solos over the tumbao pattern, two bars per chord",
-   "outro": "The last corte on the final clave side"
+  {
+    "id": "Latin/Bass/salsa",
+    "genre": "Latin",
+    "instrument": "Bass",
+    "style": "salsa",
+    "app_id": "latinTumbao",
+    "also_called": [
+      "tumbao",
+      "salsa bass",
+      "anticipated bass"
+    ],
+    "era_region": "Cuba and New York, about 1955 to 1980, still current",
+    "tempo_bpm": [
+      160,
+      220
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the anticipation is written, not swung)",
+    "setup": "Electric bass with fingers, flatwounds or half-rounds and the tone rolled back, or an upright on acoustic dates; low action for the short anticipated notes",
+    "skeleton": "The tumbao: root on the 'and' of 2, held into beat 3, and the fifth on beat 4. Beat 1 is empty. In the coro the cell gains a fifth on the 'and' of 3 and a second note on the 'and' of 4, so the line drives under the mambo bell. In 3-2 the same two positions fall against the other bar of the cycle, so the phrase leans on the three-side first.",
+    "figure_length_bars": 1,
+    "repetition": "The cell repeats every bar while the chord lasts; the two-bar clave is carried by where the chord changes fall, not by rewriting the cell.",
+    "variation": "Swaps the fifth for the octave at phrase ends, adds a dead note on the 'and' of 4, and walks 5, 6, b7, A in the last bar.",
+    "phrase_ends": "Bar 4 takes an octave or a ghost on the last beat, bar 8 walks up 5, 6, b7, A, and a corte lands with the band on the last clave side.",
+    "sections": {
+      "intro": "Piano montuno and bass alone, no kit",
+      "verse": "Root on the 'and' of 2 and the fifth on 4, beat 1 empty",
+      "pre_chorus": "The puente adds the ghost and a rising line",
+      "chorus": "Coro: fifth on the 'and' of 3 and 'and' of 4, octave answers",
+      "bridge": "Mambo: the line stays on the two positions and lets the brass speak",
+      "breakdown": "Root and fifth only, long notes",
+      "solo": "The bass solos over the tumbao pattern, two bars per chord",
+      "outro": "The last corte on the final clave side"
+    },
+    "dynamics": "Root 8, fifth 6 to 7, ghosts 3 to 4; the tumbao is defined by the silence on beat 1 as much as by the notes.",
+    "register": "MIDI 28..52 (E1 to E3; middle C = 60 = C3)",
+    "harmony": "Root and fifth in the verse; thirds and sevenths as passing notes in the coro; a chromatic approach (A) into the next root. No scalar walking in the verse, because the space is what makes the anticipation audible.",
+    "interplay": "Locks with the kick on the bombo (the 'and' of 2) and the ponche (beat 4), and alternates with the piano montuno so one part holds while the other moves.",
+    "fake_signs": [
+      "Quarter notes on every beat with a rock feel",
+      "A note on beat 1, which erases the anticipation",
+      "Walking a scale through the bar instead of using the two positions",
+      "Slapping or popping in a son-derived tumbao",
+      "Long sustained notes that cover the kick and the piano montuno"
+    ],
+    "references": [
+      {
+        "artist": "Celia Cruz with La Sonora Matancera",
+        "title": "Yerbero Moderno",
+        "why": "The anticipated tumbao under a son-derived vocal"
+      },
+      {
+        "artist": "Eddie Palmieri",
+        "title": "Vamonos Pa'l Monte",
+        "why": "The coro tumbao with the extra fifths and octave answers"
+      },
+      {
+        "artist": "Ruben Blades and Willie Colon",
+        "title": "Pedro Navaja",
+        "why": "A tumbao that stays out of the way of a long narrative vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Oscar Stagnaro, The Latin Bass Book, 2002",
+        "url": "",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "sections, variation"
+      },
+      {
+        "source": "Lincoln Goines and Robby Ameen, Funkifying the Clave: Afro-Cuban Grooves for Bass and Drums, 1996",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "IEMP Data Collection (Cuban Son and Salsa sub-corpus), Clayton et al., 2021",
+        "url": "https://osf.io/37fws/",
+        "supports": "repetition, timing"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "harmony": "high"
+    },
+    "v2": {
+      "track_role": "harmonic_anchor",
+      "semantic_tags": [
+        "44",
+        "bass",
+        "latin",
+        "salsa",
+        "straight",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 4.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 4.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0,
+      "usul": "clave32"
+    }
   },
-  "dynamics": "Root 8, fifth 6 to 7, ghosts 3 to 4; the tumbao is defined by the silence on beat 1 as much as by the notes.",
-  "register": "MIDI 28..52 (E1 to E3; middle C = 60 = C3)",
-  "harmony": "Root and fifth in the verse; thirds and sevenths as passing notes in the coro; a chromatic approach (A) into the next root. No scalar walking in the verse, because the space is what makes the anticipation audible.",
-  "interplay": "Locks with the kick on the bombo (the 'and' of 2) and the ponche (beat 4), and alternates with the piano montuno so one part holds while the other moves.",
-  "fake_signs": [
-   "Quarter notes on every beat with a rock feel",
-   "A note on beat 1, which erases the anticipation",
-   "Walking a scale through the bar instead of using the two positions",
-   "Slapping or popping in a son-derived tumbao",
-   "Long sustained notes that cover the kick and the piano montuno"
-  ],
-  "references": [
-   {
-    "artist": "Celia Cruz with La Sonora Matancera",
-    "title": "Yerbero Moderno",
-    "why": "The anticipated tumbao under a son-derived vocal"
-   },
-   {
-    "artist": "Eddie Palmieri",
-    "title": "Vamonos Pa'l Monte",
-    "why": "The coro tumbao with the extra fifths and octave answers"
-   },
-   {
-    "artist": "Ruben Blades and Willie Colon",
-    "title": "Pedro Navaja",
-    "why": "A tumbao that stays out of the way of a long narrative vocal"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Oscar Stagnaro, The Latin Bass Book, 2002",
-    "url": "",
-    "supports": "skeleton, harmony, register"
-   },
-   {
-    "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
-    "url": "",
-    "supports": "sections, variation"
-   },
-   {
-    "source": "Lincoln Goines and Robby Ameen, Funkifying the Clave: Afro-Cuban Grooves for Bass and Drums, 1996",
-    "url": "",
-    "supports": "interplay"
-   },
-   {
-    "source": "IEMP Data Collection (Cuban Son and Salsa sub-corpus), Clayton et al., 2021",
-    "url": "https://osf.io/37fws/",
-    "supports": "repetition, timing"
-   }
-  ],
-  "confidence": {
-   "skeleton": "high",
-   "sections": "high",
-   "harmony": "high"
-  }
- },
- {
-  "id": "Latin/Bass/son-montuno",
-  "genre": "Latin",
-  "instrument": "Bass",
-  "style": "son-montuno",
-  "app_id": null,
-  "also_called": [
-   "son",
-   "son cubano",
-   "tumbao sonero"
-  ],
-  "era_region": "Cuba, about 1920 to 1960, revived from the 1990s",
-  "tempo_bpm": [
-   90,
-   130
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none (straight 16ths, relaxed and slightly behind the beat)",
-  "setup": "Electric bass with fingers and flatwounds, or upright; warm, dark tone with almost no click",
-  "skeleton": "Three notes per bar: root on the 'and' of 2, fifth on the 'and' of 3, root on beat 4. The extra note and the longer holds are what separate the son from the salsa tumbao at the same harmonic rhythm.",
-  "figure_length_bars": 1,
-  "repetition": "Repeats for the whole verse and the montuno; the player varies the last bar of an 8-bar phrase rather than every bar.",
-  "variation": "Moves the beat-4 root to the octave, drops a note in the montuno, and walks 5, 6, A at the end of a phrase.",
-  "phrase_ends": "Bar 4 ends with an octave or a ghost, bar 8 walks up 5, 6, A into the montuno; the corte is softer than salsa's.",
-  "sections": {
-   "intro": "Guajeo and bass only, no kit",
-   "verse": "Root on the 'and' of 2, fifth on the 'and' of 3, root on 4",
-   "pre_chorus": "The puente adds the octave answer",
-   "chorus": "Montuno: the same cell, busier around the coro",
-   "bridge": "Mambo: short notes and a harder attack",
-   "breakdown": "Long roots under the voice",
-   "solo": "The tres or piano solos over the same cell",
-   "outro": "Coro repeats, then a corte"
+  {
+    "id": "Latin/Bass/son-montuno",
+    "genre": "Latin",
+    "instrument": "Bass",
+    "style": "son-montuno",
+    "app_id": null,
+    "also_called": [
+      "son",
+      "son cubano",
+      "tumbao sonero"
+    ],
+    "era_region": "Cuba, about 1920 to 1960, revived from the 1990s",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, relaxed and slightly behind the beat)",
+    "setup": "Electric bass with fingers and flatwounds, or upright; warm, dark tone with almost no click",
+    "skeleton": "Three notes per bar: root on the 'and' of 2, fifth on the 'and' of 3, root on beat 4. The extra note and the longer holds are what separate the son from the salsa tumbao at the same harmonic rhythm.",
+    "figure_length_bars": 1,
+    "repetition": "Repeats for the whole verse and the montuno; the player varies the last bar of an 8-bar phrase rather than every bar.",
+    "variation": "Moves the beat-4 root to the octave, drops a note in the montuno, and walks 5, 6, A at the end of a phrase.",
+    "phrase_ends": "Bar 4 ends with an octave or a ghost, bar 8 walks up 5, 6, A into the montuno; the corte is softer than salsa's.",
+    "sections": {
+      "intro": "Guajeo and bass only, no kit",
+      "verse": "Root on the 'and' of 2, fifth on the 'and' of 3, root on 4",
+      "pre_chorus": "The puente adds the octave answer",
+      "chorus": "Montuno: the same cell, busier around the coro",
+      "bridge": "Mambo: short notes and a harder attack",
+      "breakdown": "Long roots under the voice",
+      "solo": "The tres or piano solos over the same cell",
+      "outro": "Coro repeats, then a corte"
+    },
+    "dynamics": "Root 7, fifth 6, ghosts rare; the son is quieter than salsa and the bass is felt more than heard.",
+    "register": "MIDI 28..50 (E1 to D3; middle C = 60 = C3)",
+    "harmony": "Root and fifth; the third as a passing note at the end of a phrase; no chromatic clusters, because the son bass is melodic but plain.",
+    "interplay": "Locks with the kick on the 'and' of 2 and beat 4, and leaves the 'and' of 3 to the piano or tres so the two parts alternate.",
+    "fake_signs": [
+      "Salsa density and volume at son tempo",
+      "A note on every beat, which turns it into a march",
+      "Slap or pop articulation",
+      "Playing the same one-bar cell through a chord change without moving to the new root"
+    ],
+    "references": [
+      {
+        "artist": "Compay Segundo",
+        "title": "Chan Chan",
+        "why": "The son bass under a guitar guajeo, with the fifth on the 'and' of 3"
+      },
+      {
+        "artist": "Beny More",
+        "title": "Bonito y Sabroso",
+        "why": "Big-band son with the bass marking the montuno"
+      },
+      {
+        "artist": "Buena Vista Social Club",
+        "title": "El Cuarto de Tula",
+        "why": "The tumbao holding through an open montuno"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Oscar Stagnaro, The Latin Bass Book, 2002",
+        "url": "",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "sections, variation"
+      },
+      {
+        "source": "IEMP Data Collection (Cuban Son and Salsa sub-corpus), Clayton et al., 2021",
+        "url": "https://osf.io/37fws/",
+        "supports": "repetition, timing"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "harmony": "high"
+    },
+    "v2": {
+      "track_role": "harmonic_anchor",
+      "semantic_tags": [
+        "44",
+        "bass",
+        "latin",
+        "midtempo",
+        "sonmontuno",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 4.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 4.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0,
+      "usul": "clave32"
+    }
   },
-  "dynamics": "Root 7, fifth 6, ghosts rare; the son is quieter than salsa and the bass is felt more than heard.",
-  "register": "MIDI 28..50 (E1 to D3; middle C = 60 = C3)",
-  "harmony": "Root and fifth; the third as a passing note at the end of a phrase; no chromatic clusters, because the son bass is melodic but plain.",
-  "interplay": "Locks with the kick on the 'and' of 2 and beat 4, and leaves the 'and' of 3 to the piano or tres so the two parts alternate.",
-  "fake_signs": [
-   "Salsa density and volume at son tempo",
-   "A note on every beat, which turns it into a march",
-   "Slap or pop articulation",
-   "Playing the same one-bar cell through a chord change without moving to the new root"
-  ],
-  "references": [
-   {
-    "artist": "Compay Segundo",
-    "title": "Chan Chan",
-    "why": "The son bass under a guitar guajeo, with the fifth on the 'and' of 3"
-   },
-   {
-    "artist": "Beny More",
-    "title": "Bonito y Sabroso",
-    "why": "Big-band son with the bass marking the montuno"
-   },
-   {
-    "artist": "Buena Vista Social Club",
-    "title": "El Cuarto de Tula",
-    "why": "The tumbao holding through an open montuno"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Oscar Stagnaro, The Latin Bass Book, 2002",
-    "url": "",
-    "supports": "skeleton, harmony, register"
-   },
-   {
-    "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
-    "url": "",
-    "supports": "sections, variation"
-   },
-   {
-    "source": "IEMP Data Collection (Cuban Son and Salsa sub-corpus), Clayton et al., 2021",
-    "url": "https://osf.io/37fws/",
-    "supports": "repetition, timing"
-   }
-  ],
-  "confidence": {
-   "skeleton": "high",
-   "sections": "high",
-   "harmony": "high"
-  }
- },
- {
-  "id": "Latin/Bass/cha-cha-cha",
-  "genre": "Latin",
-  "instrument": "Bass",
-  "style": "cha-cha-cha",
-  "app_id": null,
-  "also_called": [
-   "chachacha",
-   "chachacha bass"
-  ],
-  "era_region": "Cuba, about 1950 to 1970, still played",
-  "tempo_bpm": [
-   110,
-   130
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none (straight 16ths with a light bounce)",
-  "setup": "Electric bass with fingers, roundwounds, medium tone; upright also common",
-  "skeleton": "Root on beat 1 held through the beat, fifth on beat 3, and the pickup on the 'and' of 4 that the dancers call cha. The pickup is the fingerprint: without it the line reads as a slow son.",
-  "figure_length_bars": 1,
-  "repetition": "Repeats every bar; the pickup is the only moving part inside a section.",
-  "variation": "Turns the pickup into a chromatic A, moves the fifth to the octave, and walks 5, 6, b7, A at the end of a phrase.",
-  "phrase_ends": "Bar 4 ends on the pickup, bar 8 walks up 5, 6, b7, A; the ending is a light corte, not a big stop.",
-  "sections": {
-   "intro": "Root and piano alone, 4 bars",
-   "verse": "Root on 1, fifth on 3, pickup on the 'and' of 4",
-   "pre_chorus": "The puente adds the chromatic pickup",
-   "chorus": "Coro: the pickup answers the vocal",
-   "bridge": "Mambo: short notes, harder attack",
-   "breakdown": "Long root only",
-   "solo": "Flute or violin over the same cell",
-   "outro": "Pickup, then a light corte"
+  {
+    "id": "Latin/Bass/cha-cha-cha",
+    "genre": "Latin",
+    "instrument": "Bass",
+    "style": "cha-cha-cha",
+    "app_id": null,
+    "also_called": [
+      "chachacha",
+      "chachacha bass"
+    ],
+    "era_region": "Cuba, about 1950 to 1970, still played",
+    "tempo_bpm": [
+      110,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths with a light bounce)",
+    "setup": "Electric bass with fingers, roundwounds, medium tone; upright also common",
+    "skeleton": "Root on beat 1 held through the beat, fifth on beat 3, and the pickup on the 'and' of 4 that the dancers call cha. The pickup is the fingerprint: without it the line reads as a slow son.",
+    "figure_length_bars": 1,
+    "repetition": "Repeats every bar; the pickup is the only moving part inside a section.",
+    "variation": "Turns the pickup into a chromatic A, moves the fifth to the octave, and walks 5, 6, b7, A at the end of a phrase.",
+    "phrase_ends": "Bar 4 ends on the pickup, bar 8 walks up 5, 6, b7, A; the ending is a light corte, not a big stop.",
+    "sections": {
+      "intro": "Root and piano alone, 4 bars",
+      "verse": "Root on 1, fifth on 3, pickup on the 'and' of 4",
+      "pre_chorus": "The puente adds the chromatic pickup",
+      "chorus": "Coro: the pickup answers the vocal",
+      "bridge": "Mambo: short notes, harder attack",
+      "breakdown": "Long root only",
+      "solo": "Flute or violin over the same cell",
+      "outro": "Pickup, then a light corte"
+    },
+    "dynamics": "Root 8, fifth 7, pickup 6 to 7; the pickup is lighter than the downbeat, never a accent.",
+    "register": "MIDI 28..52 (E1 to E3; middle C = 60 = C3)",
+    "harmony": "Root and fifth; a chromatic approach into the next chord; the third only as a colour at phrase ends.",
+    "interplay": "Locks with the kick on 1 and 3 and with the tom cell on beat 4 and the 'and' of 4, so the pickup and the cell land together.",
+    "fake_signs": [
+      "A walking line instead of the 1 and 3 pulse",
+      "No pickup on the 'and' of 4, which removes the style's fingerprint",
+      "Mambo tempo and density",
+      "Long sustained notes that blur the pickup"
+    ],
+    "references": [
+      {
+        "artist": "Enrique Jorrin",
+        "title": "La Enganadora",
+        "why": "The original cha-cha-cha with the bass pickup under the violin cell"
+      },
+      {
+        "artist": "Tito Puente",
+        "title": "Oye Como Va",
+        "why": "The bass cell and the piano guajira locked"
+      },
+      {
+        "artist": "Richard Egues y la Orquesta Aragon",
+        "title": "El Bodeguero",
+        "why": "Flute-led cha-cha-cha over a light bass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Oscar Stagnaro, The Latin Bass Book, 2002",
+        "url": "",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Lincoln Goines and Robby Ameen, Funkifying the Clave: Afro-Cuban Grooves for Bass and Drums, 1996",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "IEMP Data Collection (Cuban Son and Salsa sub-corpus), Clayton et al., 2021",
+        "url": "https://osf.io/37fws/",
+        "supports": "timing"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high"
+    },
+    "v2": {
+      "track_role": "harmonic_anchor",
+      "semantic_tags": [
+        "44",
+        "bass",
+        "chachacha",
+        "latin",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 4.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 4.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Root 8, fifth 7, pickup 6 to 7; the pickup is lighter than the downbeat, never a accent.",
-  "register": "MIDI 28..52 (E1 to E3; middle C = 60 = C3)",
-  "harmony": "Root and fifth; a chromatic approach into the next chord; the third only as a colour at phrase ends.",
-  "interplay": "Locks with the kick on 1 and 3 and with the tom cell on beat 4 and the 'and' of 4, so the pickup and the cell land together.",
-  "fake_signs": [
-   "A walking line instead of the 1 and 3 pulse",
-   "No pickup on the 'and' of 4, which removes the style's fingerprint",
-   "Mambo tempo and density",
-   "Long sustained notes that blur the pickup"
-  ],
-  "references": [
-   {
-    "artist": "Enrique Jorrin",
-    "title": "La Enganadora",
-    "why": "The original cha-cha-cha with the bass pickup under the violin cell"
-   },
-   {
-    "artist": "Tito Puente",
-    "title": "Oye Como Va",
-    "why": "The bass cell and the piano guajira locked"
-   },
-   {
-    "artist": "Richard Egues y la Orquesta Aragon",
-    "title": "El Bodeguero",
-    "why": "Flute-led cha-cha-cha over a light bass"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Oscar Stagnaro, The Latin Bass Book, 2002",
-    "url": "",
-    "supports": "skeleton, harmony, register"
-   },
-   {
-    "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
-    "url": "",
-    "supports": "sections"
-   },
-   {
-    "source": "Lincoln Goines and Robby Ameen, Funkifying the Clave: Afro-Cuban Grooves for Bass and Drums, 1996",
-    "url": "",
-    "supports": "interplay"
-   },
-   {
-    "source": "IEMP Data Collection (Cuban Son and Salsa sub-corpus), Clayton et al., 2021",
-    "url": "https://osf.io/37fws/",
-    "supports": "timing"
-   }
-  ],
-  "confidence": {
-   "skeleton": "high",
-   "sections": "medium",
-   "harmony": "high"
-  }
- },
- {
-  "id": "Latin/Bass/mambo",
-  "genre": "Latin",
-  "instrument": "Bass",
-  "style": "mambo",
-  "app_id": null,
-  "also_called": [
-   "mambo bass",
-   "descarga bass"
-  ],
-  "era_region": "Cuba and New York, about 1945 to 1965",
-  "tempo_bpm": [
-   170,
-   210
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none (straight 16ths, hard and even)",
-  "setup": "Electric bass with fingers and a bright, cutting tone, or upright with a pickup; short notes",
-  "skeleton": "Mambo bass plays the tumbao: beat 1 is left empty, the root is anticipated on the 'and' of 2 and held, and the fifth lands on beat 4. The line drives the bell and the brass; it is the salsa tumbao played harder and faster, not a root-fifth march.",
-  "figure_length_bars": 1,
-  "repetition": "The two-note tumbao repeats for a whole mambo section; the variation is in the last bar of each 8.",
-  "variation": "Moves the root to the octave on the 'and' of 2, or turns the fifth into a b7 on the last bar of a phrase.",
-  "phrase_ends": "Bar 4 ends on the fifth, bar 8 walks b7-A into the next section.",
-  "sections": {
-   "intro": "Bell and brass riff, bass on the tumbao",
-   "verse": "Theme: tumbao with beat 1 empty",
-   "pre_chorus": "Coro: short notes, harder attack",
-   "chorus": "Mambo: the same tumbao under the solos, octave answers",
-   "bridge": "Return to the theme with the line louder",
-   "breakdown": "Long roots",
-   "solo": "The bass can solo over the bell and tumbao",
-   "outro": "Corte with the band"
+  {
+    "id": "Latin/Bass/mambo",
+    "genre": "Latin",
+    "instrument": "Bass",
+    "style": "mambo",
+    "app_id": null,
+    "also_called": [
+      "mambo bass",
+      "descarga bass"
+    ],
+    "era_region": "Cuba and New York, about 1945 to 1965",
+    "tempo_bpm": [
+      170,
+      210
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, hard and even)",
+    "setup": "Electric bass with fingers and a bright, cutting tone, or upright with a pickup; short notes",
+    "skeleton": "Mambo bass plays the tumbao: beat 1 is left empty, the root is anticipated on the 'and' of 2 and held, and the fifth lands on beat 4. The line drives the bell and the brass; it is the salsa tumbao played harder and faster, not a root-fifth march.",
+    "figure_length_bars": 1,
+    "repetition": "The two-note tumbao repeats for a whole mambo section; the variation is in the last bar of each 8.",
+    "variation": "Moves the root to the octave on the 'and' of 2, or turns the fifth into a b7 on the last bar of a phrase.",
+    "phrase_ends": "Bar 4 ends on the fifth, bar 8 walks b7-A into the next section.",
+    "sections": {
+      "intro": "Bell and brass riff, bass on the tumbao",
+      "verse": "Theme: tumbao with beat 1 empty",
+      "pre_chorus": "Coro: short notes, harder attack",
+      "chorus": "Mambo: the same tumbao under the solos, octave answers",
+      "bridge": "Return to the theme with the line louder",
+      "breakdown": "Long roots",
+      "solo": "The bass can solo over the bell and tumbao",
+      "outro": "Corte with the band"
+    },
+    "dynamics": "The tumbao notes are 7 to 8 and short; the mambo bass is loud and even, with no ghost notes in the verse.",
+    "register": "MIDI 28..52 (E1 to E3; middle C = 60 = C3)",
+    "harmony": "Root, fifth and octave as the main colour, with a chromatic approach at phrase ends; no walking.",
+    "interplay": "Locks with the bell's accents on the 'and' of 2 and beat 4, and leaves the coro's gaps to the brass.",
+    "fake_signs": [
+      "A root-fifth march on every beat, which is a polka or rock bass, not a mambo tumbao",
+      "Long sustained notes, which kill the drive",
+      "A walking bass line, which belongs to jazz mambo rather than dance mambo",
+      "Slap or pop",
+      "Playing under the brass riffs instead of in the gaps"
+    ],
+    "references": [
+      {
+        "artist": "Perez Prado",
+        "title": "Mambo No. 5",
+        "why": "The tumbao pushing the bell"
+      },
+      {
+        "artist": "Tito Rodriguez",
+        "title": "Mama Guela",
+        "why": "Short bass notes pushing a fast coro"
+      },
+      {
+        "artist": "Machito and his Afro-Cubans",
+        "title": "Tanga",
+        "why": "The mambo section with the bass locked to the bell"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Oscar Stagnaro, The Latin Bass Book, 2002",
+        "url": "",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Ed Uribe, The Essence of Afro-Cuban Percussion and Drum Set, 1996",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high"
+    },
+    "v2": {
+      "track_role": "harmonic_anchor",
+      "semantic_tags": [
+        "44",
+        "bass",
+        "latin",
+        "mambo",
+        "straight",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 4.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 4.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0,
+      "usul": "clave32"
+    }
   },
-  "dynamics": "The tumbao notes are 7 to 8 and short; the mambo bass is loud and even, with no ghost notes in the verse.",
-  "register": "MIDI 28..52 (E1 to E3; middle C = 60 = C3)",
-  "harmony": "Root, fifth and octave as the main colour, with a chromatic approach at phrase ends; no walking.",
-  "interplay": "Locks with the bell's accents on the 'and' of 2 and beat 4, and leaves the coro's gaps to the brass.",
-  "fake_signs": [
-   "A root-fifth march on every beat, which is a polka or rock bass, not a mambo tumbao",
-   "Long sustained notes, which kill the drive",
-   "A walking bass line, which belongs to jazz mambo rather than dance mambo",
-   "Slap or pop",
-   "Playing under the brass riffs instead of in the gaps"
-  ],
-  "references": [
-   {
-    "artist": "Perez Prado",
-    "title": "Mambo No. 5",
-    "why": "The tumbao pushing the bell"
-   },
-   {
-    "artist": "Tito Rodriguez",
-    "title": "Mama Guela",
-    "why": "Short bass notes pushing a fast coro"
-   },
-   {
-    "artist": "Machito and his Afro-Cubans",
-    "title": "Tanga",
-    "why": "The mambo section with the bass locked to the bell"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Oscar Stagnaro, The Latin Bass Book, 2002",
-    "url": "",
-    "supports": "skeleton, harmony, register"
-   },
-   {
-    "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
-    "url": "",
-    "supports": "sections"
-   },
-   {
-    "source": "Ed Uribe, The Essence of Afro-Cuban Percussion and Drum Set, 1996",
-    "url": "",
-    "supports": "interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "high",
-   "sections": "medium",
-   "harmony": "high"
-  }
- },
- {
-  "id": "Latin/Bass/bolero",
-  "genre": "Latin",
-  "instrument": "Bass",
-  "style": "bolero",
-  "app_id": null,
-  "also_called": [
-   "bolero cubano",
-   "bolero son"
-  ],
-  "era_region": "Cuba, about 1930 to 1960, still played",
-  "tempo_bpm": [
-   60,
-   80
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none (triplet subdivision in the accompaniment; the bass stays straight)",
-  "setup": "Upright bass preferred, or electric with the tone rolled back; long notes, no click",
-  "skeleton": "The bolero rhythm: root on beat 1 held for a beat and a half, fifth on the 'and' of 2 as a pickup, root on beat 3, fifth on beat 4. The same figure bachata uses in derecho.",
-  "figure_length_bars": 1,
-  "repetition": "The figure repeats unchanged for the whole song; the variation is in the vocal and the strings.",
-  "variation": "Moves the last note to the third, adds a soft approach on the 'and' of 4, and walks 5, 6, b7, A only in the last bar before the final verse.",
-  "phrase_ends": "The last note of bar 4 becomes the third, bar 8 walks slowly up 5, 6, b7, A; the coda holds the tonic rather than filling.",
-  "sections": {
-   "intro": "Root only under the intro arpeggio",
-   "verse": "The bolero rhythm from bar 1",
-   "pre_chorus": "The puente adds the third as the last note",
-   "chorus": "Final verse: the same figure under fuller strings",
-   "bridge": "Instrumental verse with a counter-melody",
-   "breakdown": "Voice and guitar, bass out",
-   "solo": "Guitar or piano over the rhythm",
-   "outro": "Coda: held tonic"
+  {
+    "id": "Latin/Bass/bolero",
+    "genre": "Latin",
+    "instrument": "Bass",
+    "style": "bolero",
+    "app_id": null,
+    "also_called": [
+      "bolero cubano",
+      "bolero son"
+    ],
+    "era_region": "Cuba, about 1930 to 1960, still played",
+    "tempo_bpm": [
+      60,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (triplet subdivision in the accompaniment; the bass stays straight)",
+    "setup": "Upright bass preferred, or electric with the tone rolled back; long notes, no click",
+    "skeleton": "The bolero rhythm: root on beat 1 held for a beat and a half, fifth on the 'and' of 2 as a pickup, root on beat 3, fifth on beat 4. The same figure bachata uses in derecho.",
+    "figure_length_bars": 1,
+    "repetition": "The figure repeats unchanged for the whole song; the variation is in the vocal and the strings.",
+    "variation": "Moves the last note to the third, adds a soft approach on the 'and' of 4, and walks 5, 6, b7, A only in the last bar before the final verse.",
+    "phrase_ends": "The last note of bar 4 becomes the third, bar 8 walks slowly up 5, 6, b7, A; the coda holds the tonic rather than filling.",
+    "sections": {
+      "intro": "Root only under the intro arpeggio",
+      "verse": "The bolero rhythm from bar 1",
+      "pre_chorus": "The puente adds the third as the last note",
+      "chorus": "Final verse: the same figure under fuller strings",
+      "bridge": "Instrumental verse with a counter-melody",
+      "breakdown": "Voice and guitar, bass out",
+      "solo": "Guitar or piano over the rhythm",
+      "outro": "Coda: held tonic"
+    },
+    "dynamics": "Everything 5 to 6; the bass is the softest pitched part in the arrangement.",
+    "register": "MIDI 28..48 (E1 to C3; middle C = 60 = C3)",
+    "harmony": "Root and fifth, with the third as a close; no chromaticism inside the bar, because the harmonic motion belongs to the guitar and the voice.",
+    "interplay": "Follows the bass drum's bolero rhythm, stays under the voice, and leaves the triplet arpeggio to the guitar or piano.",
+    "fake_signs": [
+      "A note on every beat, which turns it into a pop ballad",
+      "Bright roundwound tone with audible attack",
+      "Playing a tumbao or a son line under a bolero",
+      "Filling at section changes"
+    ],
+    "references": [
+      {
+        "artist": "Ibrahim Ferrer",
+        "title": "Dos Gardenias",
+        "why": "The bolero bass rhythm under a soft vocal"
+      },
+      {
+        "artist": "Omara Portuondo",
+        "title": "Veinte Anos",
+        "why": "The 1, 'and' of 2, 3, 4 figure with long notes"
+      },
+      {
+        "artist": "Trio Los Panchos",
+        "title": "Besame Mucho",
+        "why": "The classic bolero trio with a guitar and a quiet bass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "iASO Records, Bachata Breakdown: Percussion, 2013",
+        "url": "https://www.iasorecords.com/release/bachata-breakdown-en-vivo",
+        "supports": "skeleton, harmony, dynamics"
+      },
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "sections, tempo"
+      },
+      {
+        "source": "No dedicated bolero bass method found beyond the bolero chapter in general Latin bass methods; the figure rests on the transcription cited and on the recordings",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "medium"
+    },
+    "v2": {
+      "track_role": "harmonic_anchor",
+      "semantic_tags": [
+        "44",
+        "bass",
+        "bolero",
+        "latin",
+        "slow",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 4.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 4.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Everything 5 to 6; the bass is the softest pitched part in the arrangement.",
-  "register": "MIDI 28..48 (E1 to C3; middle C = 60 = C3)",
-  "harmony": "Root and fifth, with the third as a close; no chromaticism inside the bar, because the harmonic motion belongs to the guitar and the voice.",
-  "interplay": "Follows the bass drum's bolero rhythm, stays under the voice, and leaves the triplet arpeggio to the guitar or piano.",
-  "fake_signs": [
-   "A note on every beat, which turns it into a pop ballad",
-   "Bright roundwound tone with audible attack",
-   "Playing a tumbao or a son line under a bolero",
-   "Filling at section changes"
-  ],
-  "references": [
-   {
-    "artist": "Ibrahim Ferrer",
-    "title": "Dos Gardenias",
-    "why": "The bolero bass rhythm under a soft vocal"
-   },
-   {
-    "artist": "Omara Portuondo",
-    "title": "Veinte Anos",
-    "why": "The 1, 'and' of 2, 3, 4 figure with long notes"
-   },
-   {
-    "artist": "Trio Los Panchos",
-    "title": "Besame Mucho",
-    "why": "The classic bolero trio with a guitar and a quiet bass"
-   }
-  ],
-  "sources": [
-   {
-    "source": "iASO Records, Bachata Breakdown: Percussion, 2013",
-    "url": "https://www.iasorecords.com/release/bachata-breakdown-en-vivo",
-    "supports": "skeleton, harmony, dynamics"
-   },
-   {
-    "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
-    "url": "",
-    "supports": "sections, tempo"
-   },
-   {
-    "source": "No dedicated bolero bass method found beyond the bolero chapter in general Latin bass methods; the figure rests on the transcription cited and on the recordings",
-    "url": "",
-    "supports": "interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "high",
-   "sections": "medium",
-   "harmony": "medium"
-  }
- },
- {
-  "id": "Latin/Bass/cumbia",
-  "genre": "Latin",
-  "instrument": "Bass",
-  "style": "cumbia",
-  "app_id": null,
-  "also_called": [
-   "cumbia sonidera",
-   "chicha",
-   "cumbia villera"
-  ],
-  "era_region": "Colombia, about 1950 to the present, with Mexican and Argentine variants",
-  "tempo_bpm": [
-   85,
-   110
-  ],
-  "meters": [
-   {
-    "meter": "2/4",
-    "grouping": "4+4"
-   },
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none (straight 16ths, lazy two-beat bounce)",
-  "setup": "Electric bass with fingers, flatwounds, warm and round; short notes with a little sustain",
-  "skeleton": "The pum-pa: root on beat 1 held through the first beat, fifth on beat 2, root on the 'and' of 2. In 2/4 the bar has only two beats, so the groove fills beat 1 and the turnaround takes beat 2.",
-  "figure_length_bars": 1,
-  "repetition": "Repeats every bar under the vocal; the accordion or organ is the part that varies.",
-  "variation": "Ends the bar on the fifth instead of the root, adds a chromatic approach into the next chord, and turns 5, 6, b7, A in the last bar.",
-  "phrase_ends": "Bar 4 ends open on the fifth, bar 8 turns around inside beat 2 with 5, 6, b7, A.",
-  "sections": {
-   "intro": "Bass riff and guacharaca, no kit",
-   "verse": "Root, fifth, root pum-pa under the voice",
-   "pre_chorus": "The interlude adds the chromatic approach",
-   "chorus": "The same figure, louder",
-   "bridge": "Montuno: the bass repeats the riff with the percussion open",
-   "breakdown": "Bass and guacharaca only",
-   "solo": "Accordion or organ over the riff",
-   "outro": "Riff and stop"
+  {
+    "id": "Latin/Bass/cumbia",
+    "genre": "Latin",
+    "instrument": "Bass",
+    "style": "cumbia",
+    "app_id": null,
+    "also_called": [
+      "cumbia sonidera",
+      "chicha",
+      "cumbia villera"
+    ],
+    "era_region": "Colombia, about 1950 to the present, with Mexican and Argentine variants",
+    "tempo_bpm": [
+      85,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      },
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, lazy two-beat bounce)",
+    "setup": "Electric bass with fingers, flatwounds, warm and round; short notes with a little sustain",
+    "skeleton": "The pum-pa: root on beat 1 held through the first beat, fifth on beat 2, root on the 'and' of 2. In 2/4 the bar has only two beats, so the groove fills beat 1 and the turnaround takes beat 2.",
+    "figure_length_bars": 1,
+    "repetition": "Repeats every bar under the vocal; the accordion or organ is the part that varies.",
+    "variation": "Ends the bar on the fifth instead of the root, adds a chromatic approach into the next chord, and turns 5, 6, b7, A in the last bar.",
+    "phrase_ends": "Bar 4 ends open on the fifth, bar 8 turns around inside beat 2 with 5, 6, b7, A.",
+    "sections": {
+      "intro": "Bass riff and guacharaca, no kit",
+      "verse": "Root, fifth, root pum-pa under the voice",
+      "pre_chorus": "The interlude adds the chromatic approach",
+      "chorus": "The same figure, louder",
+      "bridge": "Montuno: the bass repeats the riff with the percussion open",
+      "breakdown": "Bass and guacharaca only",
+      "solo": "Accordion or organ over the riff",
+      "outro": "Riff and stop"
+    },
+    "dynamics": "Root 7, fifth 6, ghost rare; the bass is round and even, with no attack click.",
+    "register": "MIDI 28..48 (E1 to C3; middle C = 60 = C3)",
+    "harmony": "Root and fifth, with the octave as a lift; a chromatic approach only at phrase ends. No clave-based patterns.",
+    "interplay": "Locks with the kick on the pum-pa and leaves beat 2's offbeat to the llamador; the tambor alegre is left free.",
+    "fake_signs": [
+      "Clave or cascara figures, which belong to the Cuban family",
+      "A rock eighth-note line with no pum-pa",
+      "A walking line, which turns it into a son",
+      "Tempo over 120, which reads as merengue"
+    ],
+    "references": [
+      {
+        "artist": "Los Angeles Azules",
+        "title": "Como Te Voy a Olvidar",
+        "why": "The pum-pa bass under a sung cumbia"
+      },
+      {
+        "artist": "Celso Pina",
+        "title": "Cumbia Sobre el Rio",
+        "why": "Modern cumbia with an accordion over the same bass figure"
+      },
+      {
+        "artist": "Los Mirlos",
+        "title": "La Danza de los Mirlos",
+        "why": "Chicha: the same skeleton with electric guitar"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated cumbia bass method found; the figure rests on Colombian coastal practice and on the recordings cited",
+        "url": "",
+        "supports": "skeleton, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low"
+    },
+    "v2": {
+      "track_role": "harmonic_anchor",
+      "semantic_tags": [
+        "24",
+        "bass",
+        "cumbia",
+        "latin",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 4.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 4.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Root 7, fifth 6, ghost rare; the bass is round and even, with no attack click.",
-  "register": "MIDI 28..48 (E1 to C3; middle C = 60 = C3)",
-  "harmony": "Root and fifth, with the octave as a lift; a chromatic approach only at phrase ends. No clave-based patterns.",
-  "interplay": "Locks with the kick on the pum-pa and leaves beat 2's offbeat to the llamador; the tambor alegre is left free.",
-  "fake_signs": [
-   "Clave or cascara figures, which belong to the Cuban family",
-   "A rock eighth-note line with no pum-pa",
-   "A walking line, which turns it into a son",
-   "Tempo over 120, which reads as merengue"
-  ],
-  "references": [
-   {
-    "artist": "Los Angeles Azules",
-    "title": "Como Te Voy a Olvidar",
-    "why": "The pum-pa bass under a sung cumbia"
-   },
-   {
-    "artist": "Celso Pina",
-    "title": "Cumbia Sobre el Rio",
-    "why": "Modern cumbia with an accordion over the same bass figure"
-   },
-   {
-    "artist": "Los Mirlos",
-    "title": "La Danza de los Mirlos",
-    "why": "Chicha: the same skeleton with electric guitar"
-   }
-  ],
-  "sources": [
-   {
-    "source": "No dedicated cumbia bass method found; the figure rests on Colombian coastal practice and on the recordings cited",
-    "url": "",
-    "supports": "skeleton, harmony, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "low",
-   "sections": "medium",
-   "harmony": "low"
-  }
- },
- {
-  "id": "Latin/Bass/merengue",
-  "genre": "Latin",
-  "instrument": "Bass",
-  "style": "merengue",
-  "app_id": null,
-  "also_called": [
-   "merengue tipico",
-   "merengue de calle"
-  ],
-  "era_region": "Dominican Republic, about 1850 to the present",
-  "tempo_bpm": [
-   130,
-   170
-  ],
-  "meters": [
-   {
-    "meter": "2/4",
-    "grouping": "4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none (straight 16ths, fast and even)",
-  "setup": "Electric bass with fingers and a bright, short tone; upright on tipico dates",
-  "skeleton": "Two-feel bounce: root on beat 1, fifth on beat 2, root on the 'and' of 2. Short notes, no sustain, because the tambora and guira own the top of the groove.",
-  "figure_length_bars": 1,
-  "repetition": "Repeats every bar; the jaleo is where the player adds the octave and the chromatic approach.",
-  "variation": "Jumps to the octave on the 'and' of 2, and turns 5, 6, b7, A in the last bar of the jaleo.",
-  "phrase_ends": "Bar 4 ends on the octave, bar 8 turns 5, 6, b7, A into the next section.",
-  "sections": {
-   "intro": "Bass and tambora, no guira",
-   "verse": "Root, fifth, root two-feel",
-   "pre_chorus": "The pre-chorus adds the octave",
-   "chorus": "The same figure, louder",
-   "bridge": "Jaleo: octave and chromatic answers",
-   "breakdown": "Bass and guira only",
-   "solo": "Sax or accordion over the jaleo vamp",
-   "outro": "Riff and a stop on beat 1"
+  {
+    "id": "Latin/Bass/merengue",
+    "genre": "Latin",
+    "instrument": "Bass",
+    "style": "merengue",
+    "app_id": null,
+    "also_called": [
+      "merengue tipico",
+      "merengue de calle"
+    ],
+    "era_region": "Dominican Republic, about 1850 to the present",
+    "tempo_bpm": [
+      130,
+      170
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, fast and even)",
+    "setup": "Electric bass with fingers and a bright, short tone; upright on tipico dates",
+    "skeleton": "Two-feel bounce: root on beat 1, fifth on beat 2, root on the 'and' of 2. Short notes, no sustain, because the tambora and guira own the top of the groove.",
+    "figure_length_bars": 1,
+    "repetition": "Repeats every bar; the jaleo is where the player adds the octave and the chromatic approach.",
+    "variation": "Jumps to the octave on the 'and' of 2, and turns 5, 6, b7, A in the last bar of the jaleo.",
+    "phrase_ends": "Bar 4 ends on the octave, bar 8 turns 5, 6, b7, A into the next section.",
+    "sections": {
+      "intro": "Bass and tambora, no guira",
+      "verse": "Root, fifth, root two-feel",
+      "pre_chorus": "The pre-chorus adds the octave",
+      "chorus": "The same figure, louder",
+      "bridge": "Jaleo: octave and chromatic answers",
+      "breakdown": "Bass and guira only",
+      "solo": "Sax or accordion over the jaleo vamp",
+      "outro": "Riff and a stop on beat 1"
+    },
+    "dynamics": "Every note 7 to 8 and short; the bass is a frame, not a melody.",
+    "register": "MIDI 28..50 (E1 to D3; middle C = 60 = C3)",
+    "harmony": "Root and fifth, with the octave as the lift; a chromatic approach only in the jaleo.",
+    "interplay": "Locks with the tambora's hand on beat 1 and the 'a' of 2, and leaves the stick pattern and the guira alone.",
+    "fake_signs": [
+      "A walking line",
+      "Long sustained notes, which fight the tambora",
+      "Clave-based figures",
+      "Tempo under 120, which reads as bachata or cumbia"
+    ],
+    "references": [
+      {
+        "artist": "Juan Luis Guerra",
+        "title": "La Bilirrubina",
+        "why": "The two-feel bass under a modern merengue"
+      },
+      {
+        "artist": "Wilfrido Vargas",
+        "title": "El Baile del Perrito",
+        "why": "Fast merengue with a busy jaleo"
+      },
+      {
+        "artist": "Johnny Ventura",
+        "title": "Patacon Pisao",
+        "why": "The two-feel and the tambora at dance tempo"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated merengue bass method found; the figure rests on Dominican practice and on the recordings cited",
+        "url": "",
+        "supports": "skeleton, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low"
+    },
+    "v2": {
+      "track_role": "harmonic_anchor",
+      "semantic_tags": [
+        "24",
+        "bass",
+        "latin",
+        "merengue",
+        "straight",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 4.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 4.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Every note 7 to 8 and short; the bass is a frame, not a melody.",
-  "register": "MIDI 28..50 (E1 to D3; middle C = 60 = C3)",
-  "harmony": "Root and fifth, with the octave as the lift; a chromatic approach only in the jaleo.",
-  "interplay": "Locks with the tambora's hand on beat 1 and the 'a' of 2, and leaves the stick pattern and the guira alone.",
-  "fake_signs": [
-   "A walking line",
-   "Long sustained notes, which fight the tambora",
-   "Clave-based figures",
-   "Tempo under 120, which reads as bachata or cumbia"
-  ],
-  "references": [
-   {
-    "artist": "Juan Luis Guerra",
-    "title": "La Bilirrubina",
-    "why": "The two-feel bass under a modern merengue"
-   },
-   {
-    "artist": "Wilfrido Vargas",
-    "title": "El Baile del Perrito",
-    "why": "Fast merengue with a busy jaleo"
-   },
-   {
-    "artist": "Johnny Ventura",
-    "title": "Patacon Pisao",
-    "why": "The two-feel and the tambora at dance tempo"
-   }
-  ],
-  "sources": [
-   {
-    "source": "No dedicated merengue bass method found; the figure rests on Dominican practice and on the recordings cited",
-    "url": "",
-    "supports": "skeleton, harmony, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "low",
-   "sections": "medium",
-   "harmony": "low"
-  }
- },
- {
-  "id": "Latin/Bass/bachata",
-  "genre": "Latin",
-  "instrument": "Bass",
-  "style": "bachata",
-  "app_id": null,
-  "also_called": [
-   "bachata dominicana",
-   "bachata moderna"
-  ],
-  "era_region": "Dominican Republic, about 1960 to the present",
-  "tempo_bpm": [
-   120,
-   140
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none (straight 16ths with a relaxed lilt)",
-  "setup": "Electric bass with fingers, flatwounds or half-rounds, warm and round; upright on acoustic dates",
-  "skeleton": "Derecho: root on 1 held a beat and a half, fifth on the 'and' of 2 as a pickup, root on 3, fifth on 4. In majao the same player adds the 'and' of 2 and the 'and' of 4 and holds the pickup longer.",
-  "figure_length_bars": 1,
-  "repetition": "The derecho figure repeats for the verse; the change is at the majao, where every instrument switches together.",
-  "variation": "Moves the last note to the third, adds the 'and' of 2 as a longer pickup in majao, and turns 5, 6, b7, A in the last bar.",
-  "phrase_ends": "Bar 4 ends on the third, bar 8 walks 5, 6, b7, A into the majao.",
-  "sections": {
-   "intro": "Requinto over bass and guira, no kit",
-   "verse": "Derecho: 1, 'and' of 2, 3, 4 with the long first note",
-   "pre_chorus": "The pre-chorus leans on the majao pickup",
-   "chorus": "Majao: the pickup lengthens and the line gets busier",
-   "bridge": "Mambo: merengue figures under the requinto solo",
-   "breakdown": "Voice and requinto, bass out",
-   "solo": "Requinto over the bass figure",
-   "outro": "Requinto tag and a stop"
+  {
+    "id": "Latin/Bass/bachata",
+    "genre": "Latin",
+    "instrument": "Bass",
+    "style": "bachata",
+    "app_id": null,
+    "also_called": [
+      "bachata dominicana",
+      "bachata moderna"
+    ],
+    "era_region": "Dominican Republic, about 1960 to the present",
+    "tempo_bpm": [
+      120,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths with a relaxed lilt)",
+    "setup": "Electric bass with fingers, flatwounds or half-rounds, warm and round; upright on acoustic dates",
+    "skeleton": "Derecho: root on 1 held a beat and a half, fifth on the 'and' of 2 as a pickup, root on 3, fifth on 4. In majao the same player adds the 'and' of 2 and the 'and' of 4 and holds the pickup longer.",
+    "figure_length_bars": 1,
+    "repetition": "The derecho figure repeats for the verse; the change is at the majao, where every instrument switches together.",
+    "variation": "Moves the last note to the third, adds the 'and' of 2 as a longer pickup in majao, and turns 5, 6, b7, A in the last bar.",
+    "phrase_ends": "Bar 4 ends on the third, bar 8 walks 5, 6, b7, A into the majao.",
+    "sections": {
+      "intro": "Requinto over bass and guira, no kit",
+      "verse": "Derecho: 1, 'and' of 2, 3, 4 with the long first note",
+      "pre_chorus": "The pre-chorus leans on the majao pickup",
+      "chorus": "Majao: the pickup lengthens and the line gets busier",
+      "bridge": "Mambo: merengue figures under the requinto solo",
+      "breakdown": "Voice and requinto, bass out",
+      "solo": "Requinto over the bass figure",
+      "outro": "Requinto tag and a stop"
+    },
+    "dynamics": "Root 7, pickup 6, third 6; the bass is round and behind the requinto.",
+    "register": "MIDI 28..48 (E1 to C3; middle C = 60 = C3)",
+    "harmony": "Root and fifth, with the third as the close; the 'and' of 2 is a pickup, not a beat.",
+    "interplay": "Locks with the kick and bongo on the bolero rhythm and leaves the guira grid and the requinto line to the other players.",
+    "fake_signs": [
+      "A rock eighth-note line with no bolero rhythm",
+      "Bass on every beat",
+      "The same figure in derecho and majao, so the chorus does not lift",
+      "Bright slap tone over an acoustic arrangement"
+    ],
+    "references": [
+      {
+        "artist": "Aventura",
+        "title": "Obsesion",
+        "why": "The derecho verse and majao chorus in the bass"
+      },
+      {
+        "artist": "Romeo Santos",
+        "title": "Propuesta Indecente",
+        "why": "The bolero rhythm under a modern production"
+      },
+      {
+        "artist": "Juan Luis Guerra",
+        "title": "Burbujas de Amor",
+        "why": "A soft bachata bass under a high vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "iASO Records, Bachata Breakdown: Percussion, 2013",
+        "url": "https://www.iasorecords.com/release/bachata-breakdown-en-vivo",
+        "supports": "skeleton, sections, dynamics"
+      },
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated bachata bass method found; the kit-level translation beyond the derecho and majao figures rests on the transcription cited and on the recordings",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "medium"
+    },
+    "v2": {
+      "track_role": "harmonic_anchor",
+      "semantic_tags": [
+        "44",
+        "bachata",
+        "bass",
+        "latin",
+        "straight",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 4.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 4.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Root 7, pickup 6, third 6; the bass is round and behind the requinto.",
-  "register": "MIDI 28..48 (E1 to C3; middle C = 60 = C3)",
-  "harmony": "Root and fifth, with the third as the close; the 'and' of 2 is a pickup, not a beat.",
-  "interplay": "Locks with the kick and bongo on the bolero rhythm and leaves the guira grid and the requinto line to the other players.",
-  "fake_signs": [
-   "A rock eighth-note line with no bolero rhythm",
-   "Bass on every beat",
-   "The same figure in derecho and majao, so the chorus does not lift",
-   "Bright slap tone over an acoustic arrangement"
-  ],
-  "references": [
-   {
-    "artist": "Aventura",
-    "title": "Obsesion",
-    "why": "The derecho verse and majao chorus in the bass"
-   },
-   {
-    "artist": "Romeo Santos",
-    "title": "Propuesta Indecente",
-    "why": "The bolero rhythm under a modern production"
-   },
-   {
-    "artist": "Juan Luis Guerra",
-    "title": "Burbujas de Amor",
-    "why": "A soft bachata bass under a high vocal"
-   }
-  ],
-  "sources": [
-   {
-    "source": "iASO Records, Bachata Breakdown: Percussion, 2013",
-    "url": "https://www.iasorecords.com/release/bachata-breakdown-en-vivo",
-    "supports": "skeleton, sections, dynamics"
-   },
-   {
-    "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
-    "url": "",
-    "supports": "harmony"
-   },
-   {
-    "source": "No dedicated bachata bass method found; the kit-level translation beyond the derecho and majao figures rests on the transcription cited and on the recordings",
-    "url": "",
-    "supports": "interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "high",
-   "sections": "medium",
-   "harmony": "medium"
-  }
- },
- {
-  "id": "Latin/Bass/reggaeton",
-  "genre": "Latin",
-  "instrument": "Bass",
-  "style": "reggaeton",
-  "app_id": null,
-  "also_called": [
-   "dembow",
-   "perreo",
-   "reggaeton romantico"
-  ],
-  "era_region": "Puerto Rico and Panama, about 1990 to the present",
-  "tempo_bpm": [
-   85,
-   100
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none (straight 16ths, no swing)",
-  "setup": "808 sub or synth bass with a short, tuned kick envelope; on a bass guitar, a sub-octave pedal and a flat tone",
-  "skeleton": "Root on 1, 2, 3 and 4, short and deep, locked to the dembow kick. No melodic movement in the verse; the space between the notes is what lets the dembow snare read.",
-  "figure_length_bars": 1,
-  "repetition": "Repeats unchanged under the whole verse; the chorus may add the octave on beat 4.",
-  "variation": "Jumps to the octave on beat 4, adds a dead note on the 'and' of 4, and turns 5, 6, b7, A before the drop.",
-  "phrase_ends": "Bar 4 ends on the octave, bar 8 turns 5, 6, b7, A into the drop; the drop itself gets a crash and a full kick.",
-  "sections": {
-   "intro": "Sub alone with the dembow, 4 bars",
-   "verse": "Root on every kick, short",
-   "pre_chorus": "The pre-chorus drops the sub for four bars",
-   "chorus": "Sub on every kick, octave on beat 4",
-   "bridge": "Half-time sub or no sub",
-   "breakdown": "Sub out, dembow snare and hats only",
-   "solo": "A synth hook over the same sub",
-   "outro": "Filter-out or a hard stop"
+  {
+    "id": "Latin/Bass/reggaeton",
+    "genre": "Latin",
+    "instrument": "Bass",
+    "style": "reggaeton",
+    "app_id": null,
+    "also_called": [
+      "dembow",
+      "perreo",
+      "reggaeton romantico"
+    ],
+    "era_region": "Puerto Rico and Panama, about 1990 to the present",
+    "tempo_bpm": [
+      85,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, no swing)",
+    "setup": "808 sub or synth bass with a short, tuned kick envelope; on a bass guitar, a sub-octave pedal and a flat tone",
+    "skeleton": "Root on 1, 2, 3 and 4, short and deep, locked to the dembow kick. No melodic movement in the verse; the space between the notes is what lets the dembow snare read.",
+    "figure_length_bars": 1,
+    "repetition": "Repeats unchanged under the whole verse; the chorus may add the octave on beat 4.",
+    "variation": "Jumps to the octave on beat 4, adds a dead note on the 'and' of 4, and turns 5, 6, b7, A before the drop.",
+    "phrase_ends": "Bar 4 ends on the octave, bar 8 turns 5, 6, b7, A into the drop; the drop itself gets a crash and a full kick.",
+    "sections": {
+      "intro": "Sub alone with the dembow, 4 bars",
+      "verse": "Root on every kick, short",
+      "pre_chorus": "The pre-chorus drops the sub for four bars",
+      "chorus": "Sub on every kick, octave on beat 4",
+      "bridge": "Half-time sub or no sub",
+      "breakdown": "Sub out, dembow snare and hats only",
+      "solo": "A synth hook over the same sub",
+      "outro": "Filter-out or a hard stop"
+    },
+    "dynamics": "Every note 8 to 9 and very short; the sub is the loudest pitched element in the mix.",
+    "register": "MIDI 28..43 (E1 to G2; middle C = 60 = C3)",
+    "harmony": "Root only in the verse; the octave as the chorus lift; a chromatic approach only in the bar before the drop. No chords, no walking.",
+    "interplay": "Locks with the kick on every beat and stays out of the snare's four positions; the synth stab doubles the snare above it.",
+    "fake_signs": [
+      "A melodic bass line over the kick",
+      "Long sustained sub notes that swallow the dembow snare",
+      "A note on the 'and' of 2 or 4 in the verse, which blurs the dembow",
+      "Chords or a walking line"
+    ],
+    "references": [
+      {
+        "artist": "Daddy Yankee",
+        "title": "Gasolina",
+        "why": "The sub locked to the kick under a bare dembow"
+      },
+      {
+        "artist": "Don Omar",
+        "title": "Dale Don Dale",
+        "why": "A sparse verse sub and a chorus octave"
+      },
+      {
+        "artist": "Bad Bunny",
+        "title": "Titi Me Pregunto",
+        "why": "A modern sub with the half-kick verse"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Tim Cant, How to make reggaeton, Native Instruments tutorial, 2019",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "No dedicated reggaeton bass method found; the figure rests on the production tutorial cited and on the recordings",
+        "url": "",
+        "supports": "interplay, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low"
+    },
+    "v2": {
+      "track_role": "harmonic_anchor",
+      "semantic_tags": [
+        "44",
+        "bass",
+        "latin",
+        "midtempo",
+        "reggaeton",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 4.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 4.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Every note 8 to 9 and very short; the sub is the loudest pitched element in the mix.",
-  "register": "MIDI 28..43 (E1 to G2; middle C = 60 = C3)",
-  "harmony": "Root only in the verse; the octave as the chorus lift; a chromatic approach only in the bar before the drop. No chords, no walking.",
-  "interplay": "Locks with the kick on every beat and stays out of the snare's four positions; the synth stab doubles the snare above it.",
-  "fake_signs": [
-   "A melodic bass line over the kick",
-   "Long sustained sub notes that swallow the dembow snare",
-   "A note on the 'and' of 2 or 4 in the verse, which blurs the dembow",
-   "Chords or a walking line"
-  ],
-  "references": [
-   {
-    "artist": "Daddy Yankee",
-    "title": "Gasolina",
-    "why": "The sub locked to the kick under a bare dembow"
-   },
-   {
-    "artist": "Don Omar",
-    "title": "Dale Don Dale",
-    "why": "A sparse verse sub and a chorus octave"
-   },
-   {
-    "artist": "Bad Bunny",
-    "title": "Titi Me Pregunto",
-    "why": "A modern sub with the half-kick verse"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Tim Cant, How to make reggaeton, Native Instruments tutorial, 2019",
-    "url": "",
-    "supports": "skeleton, dynamics"
-   },
-   {
-    "source": "No dedicated reggaeton bass method found; the figure rests on the production tutorial cited and on the recordings",
-    "url": "",
-    "supports": "interplay, harmony"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "low"
-  }
- },
- {
-  "id": "Latin/Bass/tango",
-  "genre": "Latin",
-  "instrument": "Bass",
-  "style": "tango",
-  "app_id": null,
-  "also_called": [
-   "tango argentino",
-   "electrotango"
-  ],
-  "era_region": "Argentina and Uruguay, about 1880 to the present",
-  "tempo_bpm": [
-   100,
-   130
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   },
-   {
-    "meter": "2/4",
-    "grouping": "4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none (straight 16ths)",
-  "setup": "Upright bass, or electric with the tone rolled back; short marcato notes with a firm attack",
-  "skeleton": "The marcato: a held root on beat 1 and the fifth on beat 3, with beat 4 left for the chan-chan. The line is felt in two even when the chart is in 4/4.",
-  "figure_length_bars": 1,
-  "repetition": "Repeats for a whole section; the variation comes at the B section and in the coda.",
-  "variation": "Jumps to the octave on beat 3, turns 5, 6, b7, A in the last bar, and doubles the chan-chan with a short note on beat 4.",
-  "phrase_ends": "Bar 4 ends on the octave, bar 8 walks 5, 6, b7, A; the coda doubles the chan-chan and stops.",
-  "sections": {
-   "intro": "Marcato alone, 4 bars",
-   "verse": "Root on 1 and fifth on 3, beat 4 empty",
-   "pre_chorus": "The B section adds the octave",
-   "chorus": "Return to A with the line louder",
-   "bridge": "Instrumental B with the same marcato",
-   "breakdown": "Bandoneon and bass only",
-   "solo": "Bandoneon or violin over the marcato",
-   "outro": "Coda: double the chan-chan and stop"
+  {
+    "id": "Latin/Bass/tango",
+    "genre": "Latin",
+    "instrument": "Bass",
+    "style": "tango",
+    "app_id": null,
+    "also_called": [
+      "tango argentino",
+      "electrotango"
+    ],
+    "era_region": "Argentina and Uruguay, about 1880 to the present",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      },
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "Upright bass, or electric with the tone rolled back; short marcato notes with a firm attack",
+    "skeleton": "The marcato: a held root on beat 1 and the fifth on beat 3, with beat 4 left for the chan-chan. The line is felt in two even when the chart is in 4/4.",
+    "figure_length_bars": 1,
+    "repetition": "Repeats for a whole section; the variation comes at the B section and in the coda.",
+    "variation": "Jumps to the octave on beat 3, turns 5, 6, b7, A in the last bar, and doubles the chan-chan with a short note on beat 4.",
+    "phrase_ends": "Bar 4 ends on the octave, bar 8 walks 5, 6, b7, A; the coda doubles the chan-chan and stops.",
+    "sections": {
+      "intro": "Marcato alone, 4 bars",
+      "verse": "Root on 1 and fifth on 3, beat 4 empty",
+      "pre_chorus": "The B section adds the octave",
+      "chorus": "Return to A with the line louder",
+      "bridge": "Instrumental B with the same marcato",
+      "breakdown": "Bandoneon and bass only",
+      "solo": "Bandoneon or violin over the marcato",
+      "outro": "Coda: double the chan-chan and stop"
+    },
+    "dynamics": "Every note 7 to 8 and short; the marcato is an accent, not a sustain.",
+    "register": "MIDI 28..50 (E1 to D3; middle C = 60 = C3)",
+    "harmony": "Root and fifth, with the octave as the lift; a chromatic approach in the last bar only. No walking, no chords.",
+    "interplay": "Locks with the kick on 1 and 3 and with the piano's marcato, and leaves beat 4 to the chan-chan and the bandoneon.",
+    "fake_signs": [
+      "A walking line, which turns it into jazz tango",
+      "A backbeat or pop groove",
+      "Long sustained notes with no marcato accent",
+      "Swing in the 16ths"
+    ],
+    "references": [
+      {
+        "artist": "Carlos Gardel",
+        "title": "Por Una Cabeza",
+        "why": "The marcato under a sung tango with a chan-chan ending"
+      },
+      {
+        "artist": "Juan D'Arienzo",
+        "title": "La Cumparsita",
+        "why": "Hard marcato and a dance-floor pulse"
+      },
+      {
+        "artist": "Astor Piazzolla",
+        "title": "Libertango",
+        "why": "The marcato pushed into a modern chamber texture"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated tango bass method found; the figure rests on the marcato and chan-chan of tango orchestration practice and on the recordings cited",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low"
+    },
+    "v2": {
+      "track_role": "harmonic_anchor",
+      "semantic_tags": [
+        "44",
+        "bass",
+        "latin",
+        "midtempo",
+        "straight",
+        "tango"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 4.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 4.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Every note 7 to 8 and short; the marcato is an accent, not a sustain.",
-  "register": "MIDI 28..50 (E1 to D3; middle C = 60 = C3)",
-  "harmony": "Root and fifth, with the octave as the lift; a chromatic approach in the last bar only. No walking, no chords.",
-  "interplay": "Locks with the kick on 1 and 3 and with the piano's marcato, and leaves beat 4 to the chan-chan and the bandoneon.",
-  "fake_signs": [
-   "A walking line, which turns it into jazz tango",
-   "A backbeat or pop groove",
-   "Long sustained notes with no marcato accent",
-   "Swing in the 16ths"
-  ],
-  "references": [
-   {
-    "artist": "Carlos Gardel",
-    "title": "Por Una Cabeza",
-    "why": "The marcato under a sung tango with a chan-chan ending"
-   },
-   {
-    "artist": "Juan D'Arienzo",
-    "title": "La Cumparsita",
-    "why": "Hard marcato and a dance-floor pulse"
-   },
-   {
-    "artist": "Astor Piazzolla",
-    "title": "Libertango",
-    "why": "The marcato pushed into a modern chamber texture"
-   }
-  ],
-  "sources": [
-   {
-    "source": "No dedicated tango bass method found; the figure rests on the marcato and chan-chan of tango orchestration practice and on the recordings cited",
-    "url": "",
-    "supports": "interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "low"
+  {
+    "id": "Latin/Bass/latin-pop",
+    "genre": "Latin",
+    "instrument": "Bass",
+    "style": "latin-pop",
+    "app_id": null,
+    "also_called": [
+      "latin pop",
+      "pop latino",
+      "latin urban pop"
+    ],
+    "era_region": "Latin America, Spain and the US, 1995 to the present",
+    "tempo_bpm": [
+      100,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, production polish)",
+    "setup": "Electric bass with fingers, or a synth sub layer; bright and compressed, with a short note length",
+    "skeleton": "A pop pocket with one Latin push: root held on beat 1, fifth anticipating beat 3 on the 'and' of 2, root on 3, octave on 4. Simpler than a tumbao, louder in the mix than a bolero line.",
+    "figure_length_bars": 1,
+    "repetition": "Repeats in 8-bar blocks; the arrangement changes every 8 bars rather than the line.",
+    "variation": "Falls back to the fifth on beat 4, adds a dead note on the 'and' of 4, and walks 6, b7, 7, A into the chorus.",
+    "phrase_ends": "Bar 4 ends on the octave, bar 8 walks 6, b7, 7, A into the chorus.",
+    "sections": {
+      "intro": "Hook over sub and shaker, 4 bars",
+      "verse": "Root, fifth pickup, root, octave",
+      "pre_chorus": "The pre-chorus adds the ghost",
+      "chorus": "Octave on 4 and a busier pickup",
+      "bridge": "Bridge drops to sub and voice",
+      "breakdown": "Voice and guitar, bass out",
+      "solo": "A synth hook over the pocket",
+      "outro": "Filter-out or a stop"
+    },
+    "dynamics": "Verse 6 to 7, chorus 8; the bass is a mix element as much as a part.",
+    "register": "MIDI 28..52 (E1 to E3; middle C = 60 = C3)",
+    "harmony": "Root and fifth, with the octave as the hook; a chromatic approach into the chorus. No clave-based patterns unless the song is a son or salsa hybrid.",
+    "interplay": "Locks with the pop kick and leaves the shaker and timbal to the percussion layer; the vocal is never covered.",
+    "fake_signs": [
+      "A generic four-on-the-floor with no Latin push",
+      "Dembow, cumbia and bachata figures stacked at once",
+      "A tumbao under a pop backbeat",
+      "Sub notes so long they swallow the kick"
+    ],
+    "references": [
+      {
+        "artist": "Luis Fonsi and Daddy Yankee",
+        "title": "Despacito",
+        "why": "A pop bass under a reggaeton-derived percussion layer"
+      },
+      {
+        "artist": "Karol G",
+        "title": "Provenza",
+        "why": "A light dembow with a pop pocket bass"
+      },
+      {
+        "artist": "Ricky Martin",
+        "title": "Livin' la Vida Loca",
+        "why": "The 1999 Latin pop formula with a busy bass under a pop kit"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Latin pop bass method found; the figure rests on general pop production practice and on the recordings cited",
+        "url": "",
+        "supports": "skeleton, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low"
+    },
+    "v2": {
+      "track_role": "harmonic_anchor",
+      "semantic_tags": [
+        "44",
+        "bass",
+        "latin",
+        "latinpop",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 4.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 4.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   }
- },
- {
-  "id": "Latin/Bass/latin-pop",
-  "genre": "Latin",
-  "instrument": "Bass",
-  "style": "latin-pop",
-  "app_id": null,
-  "also_called": [
-   "latin pop",
-   "pop latino",
-   "latin urban pop"
-  ],
-  "era_region": "Latin America, Spain and the US, 1995 to the present",
-  "tempo_bpm": [
-   100,
-   120
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none (straight 16ths, production polish)",
-  "setup": "Electric bass with fingers, or a synth sub layer; bright and compressed, with a short note length",
-  "skeleton": "A pop pocket with one Latin push: root held on beat 1, fifth anticipating beat 3 on the 'and' of 2, root on 3, octave on 4. Simpler than a tumbao, louder in the mix than a bolero line.",
-  "figure_length_bars": 1,
-  "repetition": "Repeats in 8-bar blocks; the arrangement changes every 8 bars rather than the line.",
-  "variation": "Falls back to the fifth on beat 4, adds a dead note on the 'and' of 4, and walks 6, b7, 7, A into the chorus.",
-  "phrase_ends": "Bar 4 ends on the octave, bar 8 walks 6, b7, 7, A into the chorus.",
-  "sections": {
-   "intro": "Hook over sub and shaker, 4 bars",
-   "verse": "Root, fifth pickup, root, octave",
-   "pre_chorus": "The pre-chorus adds the ghost",
-   "chorus": "Octave on 4 and a busier pickup",
-   "bridge": "Bridge drops to sub and voice",
-   "breakdown": "Voice and guitar, bass out",
-   "solo": "A synth hook over the pocket",
-   "outro": "Filter-out or a stop"
-  },
-  "dynamics": "Verse 6 to 7, chorus 8; the bass is a mix element as much as a part.",
-  "register": "MIDI 28..52 (E1 to E3; middle C = 60 = C3)",
-  "harmony": "Root and fifth, with the octave as the hook; a chromatic approach into the chorus. No clave-based patterns unless the song is a son or salsa hybrid.",
-  "interplay": "Locks with the pop kick and leaves the shaker and timbal to the percussion layer; the vocal is never covered.",
-  "fake_signs": [
-   "A generic four-on-the-floor with no Latin push",
-   "Dembow, cumbia and bachata figures stacked at once",
-   "A tumbao under a pop backbeat",
-   "Sub notes so long they swallow the kick"
-  ],
-  "references": [
-   {
-    "artist": "Luis Fonsi and Daddy Yankee",
-    "title": "Despacito",
-    "why": "A pop bass under a reggaeton-derived percussion layer"
-   },
-   {
-    "artist": "Karol G",
-    "title": "Provenza",
-    "why": "A light dembow with a pop pocket bass"
-   },
-   {
-    "artist": "Ricky Martin",
-    "title": "Livin' la Vida Loca",
-    "why": "The 1999 Latin pop formula with a busy bass under a pop kit"
-   }
-  ],
-  "sources": [
-   {
-    "source": "No dedicated Latin pop bass method found; the figure rests on general pop production practice and on the recordings cited",
-    "url": "",
-    "supports": "skeleton, harmony, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "low",
-   "sections": "medium",
-   "harmony": "low"
-  }
- }
 ]

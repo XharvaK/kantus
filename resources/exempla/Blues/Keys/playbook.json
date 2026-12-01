@@ -99,7 +99,37 @@
       "interplay": "medium"
     },
     "register": "MIDI 40..79 (E2 to G5; middle C = 60 = C3)",
-    "harmony": "Dominant sevenths, sixths and ninths in close position; left-hand open fifths, right-hand three-note stabs. Blues scale for fills, no major-scale passing chords."
+    "harmony": "Dominant sevenths, sixths and ninths in close position; left-hand open fifths, right-hand three-note stabs. Blues scale for fills, no major-scale passing chords.",
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "blues",
+        "chicagoshuffle",
+        "keys",
+        "midtempo",
+        "shuffle"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
   {
     "id": "Blues/Keys/texas-shuffle",
@@ -196,7 +226,37 @@
       "interplay": "medium"
     },
     "register": "MIDI 40..79 (E2 to G5; middle C = 60 = C3)",
-    "harmony": "Dominant sevenths, sixths and ninths, left-hand fifths or boogie, right-hand three-note stabs. The top note carries the color."
+    "harmony": "Dominant sevenths, sixths and ninths, left-hand fifths or boogie, right-hand three-note stabs. The top note carries the color.",
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "blues",
+        "keys",
+        "midtempo",
+        "shuffle",
+        "texasshuffle"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
   {
     "id": "Blues/Keys/slow-blues",
@@ -293,7 +353,37 @@
       "interplay": "high"
     },
     "register": "MIDI 40..79 (E2 to G5; middle C = 60 = C3)",
-    "harmony": "Dominant sevenths with ninths and sixths, left-hand fifths, right-hand three-note voicings. The flat seventh is the color tone; the turnaround climbs through inversions."
+    "harmony": "Dominant sevenths with ninths and sixths, left-hand fifths, right-hand three-note voicings. The flat seventh is the color tone; the turnaround climbs through inversions.",
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "128",
+        "blues",
+        "keys",
+        "shuffle",
+        "slow",
+        "slowblues"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
   {
     "id": "Blues/Keys/jump-blues",
@@ -390,7 +480,37 @@
       "interplay": "medium"
     },
     "register": "MIDI 40..79 (E2 to G5; middle C = 60 = C3)",
-    "harmony": "Dominant sevenths and sixths, boogie left hand on root, third, fifth, sixth and flat seventh, right-hand triads and riffs. No altered extensions."
+    "harmony": "Dominant sevenths and sixths, boogie left hand on root, third, fifth, sixth and flat seventh, right-hand triads and riffs. No altered extensions.",
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "blues",
+        "jumpblues",
+        "keys",
+        "shuffle",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
   {
     "id": "Blues/Keys/blues-rock",
@@ -492,7 +612,37 @@
       "interplay": "low"
     },
     "register": "MIDI 40..79 (E2 to G5; middle C = 60 = C3)",
-    "harmony": "Root and flat seventh shells with triads above; dominant sevenths implied by the guitar. No jazz extensions beyond a ninth."
+    "harmony": "Root and flat seventh shells with triads above; dominant sevenths implied by the guitar. No jazz extensions beyond a ninth.",
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "blues",
+        "bluesrock",
+        "keys",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
   {
     "id": "Blues/Keys/soul-blues",
@@ -599,6 +749,36 @@
       "interplay": "low"
     },
     "register": "MIDI 40..79 (E2 to G5; middle C = 60 = C3)",
-    "harmony": "Dominant sevenths with ninths and sixths, left-hand shells, right-hand three-note stabs. Gospel color (flat six, minor four) in the bridge; no jazz alterations."
+    "harmony": "Dominant sevenths with ninths and sixths, left-hand shells, right-hand three-note stabs. Gospel color (flat six, minor four) in the bridge; no jazz alterations.",
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "blues",
+        "keys",
+        "midtempo",
+        "soulblues",
+        "straight"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   }
 ]

@@ -94,6 +94,36 @@
       "sections": "medium",
       "harmony": "medium",
       "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "midtempo",
+        "motown",
+        "soulrnb",
+        "straight",
+        "voices"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 6.0,
+        "high": 2.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -191,6 +221,36 @@
       "sections": "medium",
       "harmony": "medium",
       "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "midtempo",
+        "soulrnb",
+        "staxsouthernsoul",
+        "straight",
+        "voices"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 6.0,
+        "high": 2.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -288,6 +348,36 @@
       "sections": "medium",
       "harmony": "medium",
       "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "midtempo",
+        "phillysoul",
+        "soulrnb",
+        "straight",
+        "voices"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 6.0,
+        "high": 2.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -385,6 +475,36 @@
       "sections": "medium",
       "harmony": "medium",
       "interplay": "low"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "slow",
+        "soulballad",
+        "soulrnb",
+        "straight",
+        "voices"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 6.0,
+        "high": 2.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -487,6 +607,36 @@
       "sections": "medium",
       "harmony": "medium",
       "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "midtempo",
+        "newjackswing",
+        "soulrnb",
+        "swing",
+        "voices"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 6.0,
+        "high": 2.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -584,6 +734,36 @@
       "sections": "medium",
       "harmony": "medium",
       "interplay": "low"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "90srnb",
+        "midtempo",
+        "soulrnb",
+        "straight",
+        "voices"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 6.0,
+        "high": 2.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -681,6 +861,36 @@
       "sections": "medium",
       "harmony": "medium",
       "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "neosoul",
+        "slow",
+        "soulrnb",
+        "straight",
+        "voices"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 6.0,
+        "high": 2.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -773,6 +983,36 @@
       "sections": "low",
       "harmony": "low",
       "interplay": "low"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "contemporaryrnb",
+        "halftime",
+        "slow",
+        "soulrnb",
+        "voices"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 6.0,
+        "high": 2.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   }
 ]

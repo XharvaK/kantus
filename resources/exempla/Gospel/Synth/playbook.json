@@ -98,6 +98,36 @@
       "skeleton": "medium",
       "sections": "medium",
       "harmony": "low"
+    },
+    "v2": {
+      "track_role": "melodic_riff",
+      "semantic_tags": [
+        "44",
+        "gospel",
+        "slow",
+        "straight",
+        "synth",
+        "traditionalgospel"
+      ],
+      "kick_lock_weight": 0.5,
+      "snare_duck_weight": 0.3,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.3,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -193,6 +223,36 @@
       "skeleton": "low",
       "sections": "medium",
       "harmony": "low"
+    },
+    "v2": {
+      "track_role": "melodic_riff",
+      "semantic_tags": [
+        "44",
+        "gospel",
+        "midtempo",
+        "quartet",
+        "straight",
+        "synth"
+      ],
+      "kick_lock_weight": 0.5,
+      "snare_duck_weight": 0.3,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.3,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -294,6 +354,36 @@
       "skeleton": "medium",
       "sections": "medium",
       "harmony": "low"
+    },
+    "v2": {
+      "track_role": "melodic_riff",
+      "semantic_tags": [
+        "44",
+        "contemporarygospel",
+        "gospel",
+        "midtempo",
+        "straight",
+        "synth"
+      ],
+      "kick_lock_weight": 0.5,
+      "snare_duck_weight": 0.3,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.3,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -395,6 +485,36 @@
       "skeleton": "medium",
       "sections": "medium",
       "harmony": "low"
+    },
+    "v2": {
+      "track_role": "melodic_riff",
+      "semantic_tags": [
+        "44",
+        "gospel",
+        "praisebreak",
+        "straight",
+        "synth",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.5,
+      "snare_duck_weight": 0.3,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.3,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -495,6 +615,36 @@
       "skeleton": "medium",
       "sections": "medium",
       "harmony": "low"
+    },
+    "v2": {
+      "track_role": "melodic_riff",
+      "semantic_tags": [
+        "128",
+        "gospel",
+        "gospelshuffle",
+        "midtempo",
+        "shuffle",
+        "synth"
+      ],
+      "kick_lock_weight": 0.5,
+      "snare_duck_weight": 0.3,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.3,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -591,6 +741,36 @@
       "skeleton": "medium",
       "sections": "medium",
       "harmony": "low"
+    },
+    "v2": {
+      "track_role": "melodic_riff",
+      "semantic_tags": [
+        "44",
+        "gospel",
+        "slow",
+        "straight",
+        "synth",
+        "worship"
+      ],
+      "kick_lock_weight": 0.5,
+      "snare_duck_weight": 0.3,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.3,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   }
 ]

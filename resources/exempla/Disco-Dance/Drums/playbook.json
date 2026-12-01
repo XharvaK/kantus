@@ -5,10 +5,22 @@
     "instrument": "Drums",
     "style": "disco",
     "app_id": "disco",
-    "also_called": ["four-on-the-floor-disco", "new-york-disco", "classic-disco"],
+    "also_called": [
+      "four-on-the-floor-disco",
+      "new-york-disco",
+      "classic-disco"
+    ],
     "era_region": "US (New York, Philadelphia, Miami), 1974-1980",
-    "tempo_bpm": [110, 130],
-    "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+    "tempo_bpm": [
+      110,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
     "feel": "straight",
     "swing": "none (straight 16ths with a light live lilt in the hats, not a written swing)",
     "setup": "Live acoustic kit with a 20 or 22 inch kick, a tight high-pitched snare (often with a handclap added in the chorus), 14 inch hi-hats played with the foot on the beat, a ride or crash for section downbeats, two rack toms and a floor tom",
@@ -39,18 +51,84 @@
       "A crash on every bar line instead of only at section downbeats"
     ],
     "references": [
-      {"artist": "Chic", "title": "Le Freak", "why": "The reference four-on-the-floor with foot chick, open hats and a bass-locked kick"},
-      {"artist": "Sister Sledge", "title": "We Are Family", "why": "Chorus lift through snare, clap and open hats over the same plain four"},
-      {"artist": "The Trammps", "title": "Disco Inferno", "why": "Live kit energy and tom fills without leaving the disco pulse"},
-      {"artist": "Donna Summer", "title": "Bad Girls", "why": "Guitar and kit interlock around a hard backbeat and a straight kick"}
+      {
+        "artist": "Chic",
+        "title": "Le Freak",
+        "why": "The reference four-on-the-floor with foot chick, open hats and a bass-locked kick"
+      },
+      {
+        "artist": "Sister Sledge",
+        "title": "We Are Family",
+        "why": "Chorus lift through snare, clap and open hats over the same plain four"
+      },
+      {
+        "artist": "The Trammps",
+        "title": "Disco Inferno",
+        "why": "Live kit energy and tom fills without leaving the disco pulse"
+      },
+      {
+        "artist": "Donna Summer",
+        "title": "Bad Girls",
+        "why": "Guitar and kit interlock around a hard backbeat and a straight kick"
+      }
     ],
     "sources": [
-      {"source": "Toni Bechtold, Rafael Jerjen, Florian Hoesl, Lorenz Kilchenmann and Olivier Senn, The Lucerne Groove Library, Behavior Research Methods, 2026", "url": "https://osf.io/sfwcg/", "supports": "skeleton, repetition, interplay, dynamics"},
-      {"source": "Olivier Senn, Lorenz Kilchenmann, Toni Bechtold and Florian Hoesl, Lucerne Groove Research Library, 2017, and PLOS ONE, 2018", "url": "https://www.grooveresearch.ch/", "supports": "skeleton, dynamics"},
-      {"source": "Peter Shapiro, Turn the Beat Around: The Secret History of Disco, 2005", "url": "", "supports": "era_region, sections"},
-      {"source": "Rick Snoman, Dance Music Manual (4th ed.), 2019", "url": "", "supports": "sections, fake_signs"}
+      {
+        "source": "Toni Bechtold, Rafael Jerjen, Florian Hoesl, Lorenz Kilchenmann and Olivier Senn, The Lucerne Groove Library, Behavior Research Methods, 2026",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "skeleton, repetition, interplay, dynamics"
+      },
+      {
+        "source": "Olivier Senn, Lorenz Kilchenmann, Toni Bechtold and Florian Hoesl, Lucerne Groove Research Library, 2017, and PLOS ONE, 2018",
+        "url": "https://www.grooveresearch.ch/",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Peter Shapiro, Turn the Beat Around: The Secret History of Disco, 2005",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, fake_signs"
+      }
     ],
-    "confidence": {"skeleton": "high", "sections": "high", "interplay": "high"}
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high"
+    },
+    "v2": {
+      "track_role": "rhythm_foundation",
+      "semantic_tags": [
+        "44",
+        "disco",
+        "discodance",
+        "drums",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
   {
     "id": "Disco-Dance/Drums/philly-disco",
@@ -58,10 +136,22 @@
     "instrument": "Drums",
     "style": "philly-disco",
     "app_id": null,
-    "also_called": ["philadelphia-disco", "mfsb-disco", "sweet-philly-disco"],
+    "also_called": [
+      "philadelphia-disco",
+      "mfsb-disco",
+      "sweet-philly-disco"
+    ],
     "era_region": "Philadelphia, US, 1973-1979",
-    "tempo_bpm": [108, 122],
-    "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+    "tempo_bpm": [
+      108,
+      122
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
     "feel": "straight",
     "swing": "none (straight 16ths with a relaxed, slightly behind backbeat)",
     "setup": "Live acoustic kit with a soft 20 inch kick, a fat snare tuned low, 14 inch hi-hats with a wide wash, light ride, and two toms; tambourine and congas sit outside the kit",
@@ -92,18 +182,86 @@
       "The same kit density in the verse and the chorus"
     ],
     "references": [
-      {"artist": "MFSB", "title": "TSOP (The Sound of Philadelphia)", "why": "The MFSB kit and the string hook in the same arrangement"},
-      {"artist": "The O'Jays", "title": "I Love Music", "why": "Soft four with a busy hat wash under a vocal group"},
-      {"artist": "Harold Melvin and the Blue Notes", "title": "Bad Luck", "why": "Fat backbeat and a rolling bass with strings above"},
-      {"artist": "Lou Rawls", "title": "See You When I Git There", "why": "Relaxed Philly groove with a light kit and a strong string line"}
+      {
+        "artist": "MFSB",
+        "title": "TSOP (The Sound of Philadelphia)",
+        "why": "The MFSB kit and the string hook in the same arrangement"
+      },
+      {
+        "artist": "The O'Jays",
+        "title": "I Love Music",
+        "why": "Soft four with a busy hat wash under a vocal group"
+      },
+      {
+        "artist": "Harold Melvin and the Blue Notes",
+        "title": "Bad Luck",
+        "why": "Fat backbeat and a rolling bass with strings above"
+      },
+      {
+        "artist": "Lou Rawls",
+        "title": "See You When I Git There",
+        "why": "Relaxed Philly groove with a light kit and a strong string line"
+      }
     ],
     "sources": [
-      {"source": "Olivier Senn, Lorenz Kilchenmann, Toni Bechtold and Florian Hoesl, Lucerne Groove Research Library, 2017, and PLOS ONE, 2018", "url": "https://www.grooveresearch.ch/", "supports": "skeleton, dynamics"},
-      {"source": "Peter Shapiro, Turn the Beat Around: The Secret History of Disco, 2005", "url": "", "supports": "era_region, sections"},
-      {"source": "Alice Echols, Hot Stuff: Disco and the Remaking of American Culture, 2010", "url": "", "supports": "interplay"},
-      {"source": "No dedicated Philadelphia disco drum method found; the Philly feel is described from the disco transcription studies and the recordings listed", "url": "", "supports": "variation, phrase_ends"}
+      {
+        "source": "Olivier Senn, Lorenz Kilchenmann, Toni Bechtold and Florian Hoesl, Lucerne Groove Research Library, 2017, and PLOS ONE, 2018",
+        "url": "https://www.grooveresearch.ch/",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Peter Shapiro, Turn the Beat Around: The Secret History of Disco, 2005",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Alice Echols, Hot Stuff: Disco and the Remaking of American Culture, 2010",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated Philadelphia disco drum method found; the Philly feel is described from the disco transcription studies and the recordings listed",
+        "url": "",
+        "supports": "variation, phrase_ends"
+      }
     ],
-    "confidence": {"skeleton": "high", "sections": "medium", "interplay": "medium", "variation": "low", "phrase_ends": "low"}
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium",
+      "variation": "low",
+      "phrase_ends": "low"
+    },
+    "v2": {
+      "track_role": "rhythm_foundation",
+      "semantic_tags": [
+        "44",
+        "discodance",
+        "drums",
+        "midtempo",
+        "phillydisco",
+        "straight"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
   {
     "id": "Disco-Dance/Drums/hi-nrg",
@@ -111,10 +269,22 @@
     "instrument": "Drums",
     "style": "hi-nrg",
     "app_id": null,
-    "also_called": ["high-energy", "hi-energy", "san-francisco-hi-nrg"],
+    "also_called": [
+      "high-energy",
+      "hi-energy",
+      "san-francisco-hi-nrg"
+    ],
     "era_region": "US (San Francisco) and UK, 1979-1989",
-    "tempo_bpm": [124, 140],
-    "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+    "tempo_bpm": [
+      124,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
     "feel": "straight",
     "swing": "none (machine-tight straight 16ths)",
     "setup": "Drum machine plus live kit or electronic pads: LinnDrum, Oberheim DMX or TR-808 kick and clap, a tight gated snare, bright 14 inch hats, two electronic toms and a crash",
@@ -145,18 +315,85 @@
       "A disco string section where the style needs brass and sequencers"
     ],
     "references": [
-      {"artist": "Sylvester", "title": "You Make Me Feel (Mighty Real)", "why": "Live vocal over a hard machine four and a doubled backbeat"},
-      {"artist": "Patrick Cowley", "title": "Menergy", "why": "Sequencer and drum machine locked to a straight octave bass"},
-      {"artist": "Dead or Alive", "title": "You Spin Me Round (Like a Record)", "why": "Machine-tight kit, gated snare and a synth hook"},
-      {"artist": "Divine", "title": "Native Love (Step by Step)", "why": "Clap-driven hi-NRG backbeat with a hard four"}
+      {
+        "artist": "Sylvester",
+        "title": "You Make Me Feel (Mighty Real)",
+        "why": "Live vocal over a hard machine four and a doubled backbeat"
+      },
+      {
+        "artist": "Patrick Cowley",
+        "title": "Menergy",
+        "why": "Sequencer and drum machine locked to a straight octave bass"
+      },
+      {
+        "artist": "Dead or Alive",
+        "title": "You Spin Me Round (Like a Record)",
+        "why": "Machine-tight kit, gated snare and a synth hook"
+      },
+      {
+        "artist": "Divine",
+        "title": "Native Love (Step by Step)",
+        "why": "Clap-driven hi-NRG backbeat with a hard four"
+      }
     ],
     "sources": [
-      {"source": "Rick Snoman, Dance Music Manual (4th ed.), 2019", "url": "", "supports": "setup, sections, fake_signs"},
-      {"source": "Simon Reynolds, Energy Flash, 1998", "url": "", "supports": "era_region, sections"},
-      {"source": "Mark Butler, Unlocking the Groove, 2006", "url": "", "supports": "repetition"},
-      {"source": "No dedicated hi-NRG drum method or dataset found; the machine-kit practice is described from the recordings listed and from general dance-production manuals", "url": "", "supports": "skeleton, interplay, dynamics"}
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup, sections, fake_signs"
+      },
+      {
+        "source": "Simon Reynolds, Energy Flash, 1998",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Mark Butler, Unlocking the Groove, 2006",
+        "url": "",
+        "supports": "repetition"
+      },
+      {
+        "source": "No dedicated hi-NRG drum method or dataset found; the machine-kit practice is described from the recordings listed and from general dance-production manuals",
+        "url": "",
+        "supports": "skeleton, interplay, dynamics"
+      }
     ],
-    "confidence": {"skeleton": "low", "sections": "medium", "interplay": "low", "dynamics": "low"}
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low",
+      "dynamics": "low"
+    },
+    "v2": {
+      "track_role": "rhythm_foundation",
+      "semantic_tags": [
+        "44",
+        "discodance",
+        "drums",
+        "hinrg",
+        "straight",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
   {
     "id": "Disco-Dance/Drums/italo-disco",
@@ -164,10 +401,22 @@
     "instrument": "Drums",
     "style": "italo-disco",
     "app_id": null,
-    "also_called": ["italo", "italo-dance", "spaghetti-disco"],
+    "also_called": [
+      "italo",
+      "italo-dance",
+      "spaghetti-disco"
+    ],
     "era_region": "Italy and central Europe, 1983-1989",
-    "tempo_bpm": [100, 128],
-    "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+    "tempo_bpm": [
+      100,
+      128
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
     "feel": "straight",
     "swing": "none (drum-machine straight 16ths)",
     "setup": "Drum machine (LinnDrum, Oberheim DMX or TR-808) with a gated snare, electronic toms, a dry kick, bright hats and a clap; often a live kit layered for the fills",
@@ -198,18 +447,85 @@
       "Crash on every bar instead of at section downbeats"
     ],
     "references": [
-      {"artist": "Baltimora", "title": "Tarzan Boy", "why": "Drum machine, gated snare and electronic tom fills under an arp hook"},
-      {"artist": "Gazebo", "title": "I Like Chopin", "why": "Soft machine four with a piano and string layer"},
-      {"artist": "Ryan Paris", "title": "Dolce Vita", "why": "Italo kit and bass with a spoken verse"},
-      {"artist": "Sabrina", "title": "Boys (Summertime Love)", "why": "Hard four, clap and a bright synth hook"}
+      {
+        "artist": "Baltimora",
+        "title": "Tarzan Boy",
+        "why": "Drum machine, gated snare and electronic tom fills under an arp hook"
+      },
+      {
+        "artist": "Gazebo",
+        "title": "I Like Chopin",
+        "why": "Soft machine four with a piano and string layer"
+      },
+      {
+        "artist": "Ryan Paris",
+        "title": "Dolce Vita",
+        "why": "Italo kit and bass with a spoken verse"
+      },
+      {
+        "artist": "Sabrina",
+        "title": "Boys (Summertime Love)",
+        "why": "Hard four, clap and a bright synth hook"
+      }
     ],
     "sources": [
-      {"source": "Rick Snoman, Dance Music Manual (4th ed.), 2019", "url": "", "supports": "setup, sections"},
-      {"source": "Mark Vail, The Synthesizer, 2014", "url": "", "supports": "setup, era_region"},
-      {"source": "Simon Reynolds, Rip It Up and Start Again, 2005", "url": "", "supports": "era_region, sections"},
-      {"source": "No dedicated Italo-disco drum method or dataset found; the machine-kit practice is described from the recordings listed", "url": "", "supports": "skeleton, variation, interplay"}
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup, sections"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, era_region"
+      },
+      {
+        "source": "Simon Reynolds, Rip It Up and Start Again, 2005",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "No dedicated Italo-disco drum method or dataset found; the machine-kit practice is described from the recordings listed",
+        "url": "",
+        "supports": "skeleton, variation, interplay"
+      }
     ],
-    "confidence": {"skeleton": "low", "sections": "medium", "interplay": "low", "variation": "low"}
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low",
+      "variation": "low"
+    },
+    "v2": {
+      "track_role": "rhythm_foundation",
+      "semantic_tags": [
+        "44",
+        "discodance",
+        "drums",
+        "italodisco",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
   {
     "id": "Disco-Dance/Drums/eurodance",
@@ -217,10 +533,22 @@
     "instrument": "Drums",
     "style": "eurodance",
     "app_id": null,
-    "also_called": ["euro-house", "90s-eurodance", "euro-NRG"],
+    "also_called": [
+      "euro-house",
+      "90s-eurodance",
+      "euro-NRG"
+    ],
     "era_region": "Germany, Italy, Netherlands and Sweden, 1992-1999",
-    "tempo_bpm": [126, 145],
-    "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+    "tempo_bpm": [
+      126,
+      145
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
     "feel": "straight",
     "swing": "none (hard-quantised straight 16ths)",
     "setup": "Drum machine and sampler: hard kick, tight snare with a clap layer, bright closed hats, open hats, a crash and a short tom sample; the kit is built for a small speaker and a big room",
@@ -251,18 +579,85 @@
       "Hats that swing in a hard-quantised arrangement"
     ],
     "references": [
-      {"artist": "Snap!", "title": "Rhythm Is a Dancer", "why": "Rap verse and sung chorus over a dry four and a synth hook"},
-      {"artist": "Haddaway", "title": "What Is Love", "why": "Piano stabs and a hard clap backbeat"},
-      {"artist": "Corona", "title": "The Rhythm of the Night", "why": "Offbeat bass pump and a piano-led chorus"},
-      {"artist": "2 Unlimited", "title": "No Limit", "why": "Hard four, rap verse and a shouted chorus hook"}
+      {
+        "artist": "Snap!",
+        "title": "Rhythm Is a Dancer",
+        "why": "Rap verse and sung chorus over a dry four and a synth hook"
+      },
+      {
+        "artist": "Haddaway",
+        "title": "What Is Love",
+        "why": "Piano stabs and a hard clap backbeat"
+      },
+      {
+        "artist": "Corona",
+        "title": "The Rhythm of the Night",
+        "why": "Offbeat bass pump and a piano-led chorus"
+      },
+      {
+        "artist": "2 Unlimited",
+        "title": "No Limit",
+        "why": "Hard four, rap verse and a shouted chorus hook"
+      }
     ],
     "sources": [
-      {"source": "Rick Snoman, Dance Music Manual (4th ed.), 2019", "url": "", "supports": "setup, sections, fake_signs"},
-      {"source": "John Seabrook, The Song Machine, 2015", "url": "", "supports": "sections, era_region"},
-      {"source": "Simon Reynolds, Energy Flash, 1998", "url": "", "supports": "era_region, interplay"},
-      {"source": "No dedicated Eurodance drum method or dataset found; the kit practice is described from the recordings listed and from general dance-production manuals", "url": "", "supports": "skeleton, variation, dynamics"}
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup, sections, fake_signs"
+      },
+      {
+        "source": "John Seabrook, The Song Machine, 2015",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "Simon Reynolds, Energy Flash, 1998",
+        "url": "",
+        "supports": "era_region, interplay"
+      },
+      {
+        "source": "No dedicated Eurodance drum method or dataset found; the kit practice is described from the recordings listed and from general dance-production manuals",
+        "url": "",
+        "supports": "skeleton, variation, dynamics"
+      }
     ],
-    "confidence": {"skeleton": "low", "sections": "medium", "interplay": "medium", "variation": "low"}
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "medium",
+      "variation": "low"
+    },
+    "v2": {
+      "track_role": "rhythm_foundation",
+      "semantic_tags": [
+        "44",
+        "discodance",
+        "drums",
+        "eurodance",
+        "straight",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
   {
     "id": "Disco-Dance/Drums/nu-disco",
@@ -270,10 +665,22 @@
     "instrument": "Drums",
     "style": "nu-disco",
     "app_id": null,
-    "also_called": ["neo-disco", "disco-house", "re-edit-disco"],
+    "also_called": [
+      "neo-disco",
+      "disco-house",
+      "re-edit-disco"
+    ],
     "era_region": "Europe and US, 2001-present",
-    "tempo_bpm": [100, 124],
-    "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+    "tempo_bpm": [
+      100,
+      124
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
     "feel": "straight",
     "swing": "none (straight 16ths with a live, slightly loose hat and ghost-note feel)",
     "setup": "Live kit or a sampled break: a warm kick, a crisp snare with light ghosts, 14 inch hats, a ride, two toms, plus congas, shaker and tambourine outside the kit",
@@ -304,18 +711,85 @@
       "No percussion layer, so the groove reads as house"
     ],
     "references": [
-      {"artist": "Metro Area", "title": "Miura", "why": "Live-feel disco groove with a played bass and percussion"},
-      {"artist": "Hercules and Love Affair", "title": "Blind", "why": "Live kit, congas and a disco string arrangement"},
-      {"artist": "Todd Terje", "title": "Inspector Norse", "why": "Loose hats and a bass-led groove rather than a machine loop"},
-      {"artist": "Lindstrom", "title": "I Feel Space", "why": "Filtered disco loop with a live percussion top"}
+      {
+        "artist": "Metro Area",
+        "title": "Miura",
+        "why": "Live-feel disco groove with a played bass and percussion"
+      },
+      {
+        "artist": "Hercules and Love Affair",
+        "title": "Blind",
+        "why": "Live kit, congas and a disco string arrangement"
+      },
+      {
+        "artist": "Todd Terje",
+        "title": "Inspector Norse",
+        "why": "Loose hats and a bass-led groove rather than a machine loop"
+      },
+      {
+        "artist": "Lindstrom",
+        "title": "I Feel Space",
+        "why": "Filtered disco loop with a live percussion top"
+      }
     ],
     "sources": [
-      {"source": "Simon Reynolds, Retromania, 2011", "url": "", "supports": "era_region, sections"},
-      {"source": "Peter Shapiro, Turn the Beat Around: The Secret History of Disco, 2005", "url": "", "supports": "interplay"},
-      {"source": "Bill Brewster and Frank Broughton, Last Night a DJ Saved My Life, 1999", "url": "", "supports": "era_region"},
-      {"source": "No dedicated nu-disco drum method or dataset found; the live-feel practice is described from the recordings listed", "url": "", "supports": "skeleton, variation, phrase_ends"}
+      {
+        "source": "Simon Reynolds, Retromania, 2011",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Peter Shapiro, Turn the Beat Around: The Secret History of Disco, 2005",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Bill Brewster and Frank Broughton, Last Night a DJ Saved My Life, 1999",
+        "url": "",
+        "supports": "era_region"
+      },
+      {
+        "source": "No dedicated nu-disco drum method or dataset found; the live-feel practice is described from the recordings listed",
+        "url": "",
+        "supports": "skeleton, variation, phrase_ends"
+      }
     ],
-    "confidence": {"skeleton": "low", "sections": "low", "interplay": "medium", "variation": "low"}
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "medium",
+      "variation": "low"
+    },
+    "v2": {
+      "track_role": "rhythm_foundation",
+      "semantic_tags": [
+        "44",
+        "discodance",
+        "drums",
+        "midtempo",
+        "nudisco",
+        "straight"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
   {
     "id": "Disco-Dance/Drums/french-touch",
@@ -323,10 +797,22 @@
     "instrument": "Drums",
     "style": "french-touch",
     "app_id": null,
-    "also_called": ["french-house", "filter-disco", "filter-house"],
+    "also_called": [
+      "french-house",
+      "filter-disco",
+      "filter-house"
+    ],
     "era_region": "France, 1995-2008",
-    "tempo_bpm": [100, 124],
-    "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+    "tempo_bpm": [
+      100,
+      124
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
     "feel": "straight",
     "swing": "none (sample-tight straight 16ths, inheriting the feel of the sampled record)",
     "setup": "Sampled disco or funk break plus a drum machine: a dry sampled kick, a tight snare and clap, closed and open hats, a short crash, and a filter across the drum bus",
@@ -357,17 +843,84 @@
       "A quantised hat that fights the sampled kick"
     ],
     "references": [
-      {"artist": "Daft Punk", "title": "One More Time", "why": "Filtered disco loop, dry four and a celebratory chorus lift"},
-      {"artist": "Stardust", "title": "Music Sounds Better with You", "why": "A single filtered loop carried by the arrangement and the vocal"},
-      {"artist": "Modjo", "title": "Lady (Hear Me Tonight)", "why": "Sampled disco guitar and a tight dry kit"},
-      {"artist": "Cassius", "title": "1999", "why": "Filter-house drums with a hard clap and a looped groove"}
+      {
+        "artist": "Daft Punk",
+        "title": "One More Time",
+        "why": "Filtered disco loop, dry four and a celebratory chorus lift"
+      },
+      {
+        "artist": "Stardust",
+        "title": "Music Sounds Better with You",
+        "why": "A single filtered loop carried by the arrangement and the vocal"
+      },
+      {
+        "artist": "Modjo",
+        "title": "Lady (Hear Me Tonight)",
+        "why": "Sampled disco guitar and a tight dry kit"
+      },
+      {
+        "artist": "Cassius",
+        "title": "1999",
+        "why": "Filter-house drums with a hard clap and a looped groove"
+      }
     ],
     "sources": [
-      {"source": "Ben Cardew, Daft Punk's Discovery: The Future Unfurled, 2021", "url": "", "supports": "era_region, sections, setup"},
-      {"source": "Simon Reynolds, Retromania, 2011", "url": "", "supports": "era_region, sections"},
-      {"source": "Bill Brewster and Frank Broughton, Last Night a DJ Saved My Life, 1999", "url": "", "supports": "interplay"},
-      {"source": "No dedicated French touch drum method or dataset found; the loop-and-filter practice is described from the recordings listed", "url": "", "supports": "skeleton, variation, phrase_ends"}
+      {
+        "source": "Ben Cardew, Daft Punk's Discovery: The Future Unfurled, 2021",
+        "url": "",
+        "supports": "era_region, sections, setup"
+      },
+      {
+        "source": "Simon Reynolds, Retromania, 2011",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Bill Brewster and Frank Broughton, Last Night a DJ Saved My Life, 1999",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated French touch drum method or dataset found; the loop-and-filter practice is described from the recordings listed",
+        "url": "",
+        "supports": "skeleton, variation, phrase_ends"
+      }
     ],
-    "confidence": {"skeleton": "low", "sections": "medium", "interplay": "low", "variation": "low"}
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low",
+      "variation": "low"
+    },
+    "v2": {
+      "track_role": "rhythm_foundation",
+      "semantic_tags": [
+        "44",
+        "discodance",
+        "drums",
+        "frenchtouch",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   }
 ]

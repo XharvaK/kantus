@@ -1,546 +1,726 @@
 [
- {
-  "id": "Gospel/Percussion/traditional-gospel",
-  "genre": "Gospel",
-  "instrument": "Percussion",
-  "style": "traditional-gospel",
-  "app_id": null,
-  "also_called": [
-   "sanctuary tambourine",
-   "church hand-percussion bed"
-  ],
-  "era_region": "US, 1930s to present",
-  "tempo_bpm": [
-   60,
-   100
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none in the 4/4 reading; the percussion sits on the straight 16th grid while the organ and ride keep the triplet undercurrent",
-  "setup": "Tambourine with taped jingles for a short dry shake, a medium shaker, and two congas tuned a fourth apart so open and slap occupy separate bands; the congregation supplies the claps, so they are not in this folder",
-  "skeleton": "Tambourine plays 8th notes and accents beats 2 and 4; shaker doubles the 8ths softly; the low conga opens on beat 1 and the 'and' of 3; the upper conga slaps the 'and' of 2 and the 'and' of 4. The last beat of a phrase is left lighter so the choir can breathe.",
-  "figure_length_bars": 1,
-  "repetition": "The tambourine and shaker loop unchanged for a whole verse; the congas keep their two strokes until the chorus, where the slap moves to every 'and'",
-  "variation": "One conga answer per 4 bars, placed after the lead line rather than under it; the tambourine adds a 16th pickup only into the chorus",
-  "phrase_ends": "Bars 4 and 8 thin the tambourine on the last beat and leave the 'a' of 4 to the conga; the choir pause is one full beat of shaker only",
-  "sections": {
-   "intro": "Tambourine alone sets the tempo for 2 bars, shaker enters on bar 3",
-   "verse": "Tambourine 8ths, soft shaker, conga on 1 and the 'and' of 3",
-   "pre_chorus": "Tambourine moves to quarter notes and the conga adds a pickup on the 'a' of 4",
-   "chorus": "Accents move to beats 1 and 3, shaker opens to 16ths, conga slaps every 'and'",
-   "bridge": "Percussion out for 4 bars under the organ, tambourine returns on the new key",
-   "breakdown": "Shaker alone with one conga on beat 1",
-   "solo": "Tambourine and conga answer the organ in 1-bar trades",
-   "outro": "Tambourine thins to quarter notes and stops on the final amen"
+  {
+    "id": "Gospel/Percussion/traditional-gospel",
+    "genre": "Gospel",
+    "instrument": "Percussion",
+    "style": "traditional-gospel",
+    "app_id": null,
+    "also_called": [
+      "sanctuary tambourine",
+      "church hand-percussion bed"
+    ],
+    "era_region": "US, 1930s to present",
+    "tempo_bpm": [
+      60,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none in the 4/4 reading; the percussion sits on the straight 16th grid while the organ and ride keep the triplet undercurrent",
+    "setup": "Tambourine with taped jingles for a short dry shake, a medium shaker, and two congas tuned a fourth apart so open and slap occupy separate bands; the congregation supplies the claps, so they are not in this folder",
+    "skeleton": "Tambourine plays 8th notes and accents beats 2 and 4; shaker doubles the 8ths softly; the low conga opens on beat 1 and the 'and' of 3; the upper conga slaps the 'and' of 2 and the 'and' of 4. The last beat of a phrase is left lighter so the choir can breathe.",
+    "figure_length_bars": 1,
+    "repetition": "The tambourine and shaker loop unchanged for a whole verse; the congas keep their two strokes until the chorus, where the slap moves to every 'and'",
+    "variation": "One conga answer per 4 bars, placed after the lead line rather than under it; the tambourine adds a 16th pickup only into the chorus",
+    "phrase_ends": "Bars 4 and 8 thin the tambourine on the last beat and leave the 'a' of 4 to the conga; the choir pause is one full beat of shaker only",
+    "sections": {
+      "intro": "Tambourine alone sets the tempo for 2 bars, shaker enters on bar 3",
+      "verse": "Tambourine 8ths, soft shaker, conga on 1 and the 'and' of 3",
+      "pre_chorus": "Tambourine moves to quarter notes and the conga adds a pickup on the 'a' of 4",
+      "chorus": "Accents move to beats 1 and 3, shaker opens to 16ths, conga slaps every 'and'",
+      "bridge": "Percussion out for 4 bars under the organ, tambourine returns on the new key",
+      "breakdown": "Shaker alone with one conga on beat 1",
+      "solo": "Tambourine and conga answer the organ in 1-bar trades",
+      "outro": "Tambourine thins to quarter notes and stops on the final amen"
+    },
+    "dynamics": "Verse tambourine 4-5 with 7 on 2 and 4, chorus 6-8 with accents on 1 and 3; shaker stays at 3-4; conga open 6, slap 6-7; the 'a' of 4 is the quietest step in the bar",
+    "register": "n/a",
+    "harmony": "No fixed pitch; the low conga is tuned near the bass root and the upper conga a fourth above, so open and slap do not mask the choir's alto line",
+    "interplay": "Locks with the snare on 2 and 4 and with the bass on beat 1; leaves the 'a' of 4 empty in the verse so the organ pickup reads; never plays through the choir's entry",
+    "fake_signs": [
+      "Tambourine 16ths through the whole verse with no accent on 2 and 4",
+      "Shaker and tambourine hitting identical accents, so the layer collapses into one sample",
+      "Conga fills that run over the lead vocal's last phrase",
+      "A conga tuned high enough to fight the choir",
+      "Every bar ending with the same pickup"
+    ],
+    "references": [
+      {
+        "artist": "Mahalia Jackson",
+        "title": "Move On Up a Little Higher",
+        "why": "Tambourine and hand percussion under a slow devotional, with the voice clearly in front"
+      },
+      {
+        "artist": "Rev. James Cleveland",
+        "title": "Peace Be Still",
+        "why": "Percussion stays out of the choir's way and marks only the section joins"
+      },
+      {
+        "artist": "Aretha Franklin",
+        "title": "Amazing Grace",
+        "why": "Live church tambourine and congas with the congregation clapping on 2 and 4"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Chris Johnson, Pop, R&B and Gospel Drumming, Hal Leonard",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "No dedicated gospel percussion method found; stroke placement is drawn from recordings and from the gospel chapters of the drumset method",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "percussion_bed",
+      "semantic_tags": [
+        "44",
+        "gospel",
+        "percussion",
+        "slow",
+        "straight",
+        "traditionalgospel"
+      ],
+      "kick_lock_weight": 0.5,
+      "snare_duck_weight": 0.3,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.3,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Verse tambourine 4-5 with 7 on 2 and 4, chorus 6-8 with accents on 1 and 3; shaker stays at 3-4; conga open 6, slap 6-7; the 'a' of 4 is the quietest step in the bar",
-  "register": "n/a",
-  "harmony": "No fixed pitch; the low conga is tuned near the bass root and the upper conga a fourth above, so open and slap do not mask the choir's alto line",
-  "interplay": "Locks with the snare on 2 and 4 and with the bass on beat 1; leaves the 'a' of 4 empty in the verse so the organ pickup reads; never plays through the choir's entry",
-  "fake_signs": [
-   "Tambourine 16ths through the whole verse with no accent on 2 and 4",
-   "Shaker and tambourine hitting identical accents, so the layer collapses into one sample",
-   "Conga fills that run over the lead vocal's last phrase",
-   "A conga tuned high enough to fight the choir",
-   "Every bar ending with the same pickup"
-  ],
-  "references": [
-   {
-    "artist": "Mahalia Jackson",
-    "title": "Move On Up a Little Higher",
-    "why": "Tambourine and hand percussion under a slow devotional, with the voice clearly in front"
-   },
-   {
-    "artist": "Rev. James Cleveland",
-    "title": "Peace Be Still",
-    "why": "Percussion stays out of the choir's way and marks only the section joins"
-   },
-   {
-    "artist": "Aretha Franklin",
-    "title": "Amazing Grace",
-    "why": "Live church tambourine and congas with the congregation clapping on 2 and 4"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
-    "url": "",
-    "supports": "era_region, sections"
-   },
-   {
-    "source": "Chris Johnson, Pop, R&B and Gospel Drumming, Hal Leonard",
-    "url": "",
-    "supports": "skeleton, dynamics"
-   },
-   {
-    "source": "No dedicated gospel percussion method found; stroke placement is drawn from recordings and from the gospel chapters of the drumset method",
-    "url": "",
-    "supports": "sections, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "low",
-   "interplay": "low"
-  }
- },
- {
-  "id": "Gospel/Percussion/quartet",
-  "genre": "Gospel",
-  "instrument": "Percussion",
-  "style": "quartet",
-  "app_id": null,
-  "also_called": [
-   "quartet tambourine",
-   "camp-meeting backbeat"
-  ],
-  "era_region": "US, late 1940s to 1960s",
-  "tempo_bpm": [
-   76,
-   118
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none in the 4/4 reading; older quartet sides use a 12/8 rock, which belongs to the gospel-shuffle card",
-  "setup": "Tambourine with loose jingles so the shake rings, a medium shaker, and one conga tuned high and dry; the group's hand claps are part of the arrangement but are not written in this folder",
-  "skeleton": "Tambourine hits beats 2 and 4 only, with a short lift on the 'and' of 4 into the next bar; shaker keeps even 8ths; the conga marks beats 1 and 3 with a dry open tone. The backbeat is the whole part, and anything busier crowds the four voices.",
-  "figure_length_bars": 1,
-  "repetition": "The tambourine pattern is fixed for the whole song; the only change is the pickup into a chorus or a tag",
-  "variation": "The conga drops out for the lead break and returns in the last bar; the tambourine adds a shake on the 'and' of 2 once every 8 bars",
-  "phrase_ends": "The last bar of a chorus gets a tambourine roll on beat 4; the final tag stops the percussion on beat 1 with the group's unison hit",
-  "sections": {
-   "intro": "Tambourine counts the tempo for 2 bars, conga enters with the guitar",
-   "verse": "Tambourine on 2 and 4, shaker 8ths, conga on 1 and 3",
-   "pre_chorus": "Tambourine doubles to 8ths in the last bar",
-   "chorus": "Tambourine accents 2 and 4 harder, conga adds the 'and' of 4",
-   "bridge": "Percussion drops to tambourine only",
-   "breakdown": "A cappella: percussion out completely",
-   "solo": "Tambourine keeps time while the conga answers the guitar in 2-bar phrases",
-   "outro": "Tag twice, then tambourine and conga stop together on the last hit"
+  {
+    "id": "Gospel/Percussion/quartet",
+    "genre": "Gospel",
+    "instrument": "Percussion",
+    "style": "quartet",
+    "app_id": null,
+    "also_called": [
+      "quartet tambourine",
+      "camp-meeting backbeat"
+    ],
+    "era_region": "US, late 1940s to 1960s",
+    "tempo_bpm": [
+      76,
+      118
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none in the 4/4 reading; older quartet sides use a 12/8 rock, which belongs to the gospel-shuffle card",
+    "setup": "Tambourine with loose jingles so the shake rings, a medium shaker, and one conga tuned high and dry; the group's hand claps are part of the arrangement but are not written in this folder",
+    "skeleton": "Tambourine hits beats 2 and 4 only, with a short lift on the 'and' of 4 into the next bar; shaker keeps even 8ths; the conga marks beats 1 and 3 with a dry open tone. The backbeat is the whole part, and anything busier crowds the four voices.",
+    "figure_length_bars": 1,
+    "repetition": "The tambourine pattern is fixed for the whole song; the only change is the pickup into a chorus or a tag",
+    "variation": "The conga drops out for the lead break and returns in the last bar; the tambourine adds a shake on the 'and' of 2 once every 8 bars",
+    "phrase_ends": "The last bar of a chorus gets a tambourine roll on beat 4; the final tag stops the percussion on beat 1 with the group's unison hit",
+    "sections": {
+      "intro": "Tambourine counts the tempo for 2 bars, conga enters with the guitar",
+      "verse": "Tambourine on 2 and 4, shaker 8ths, conga on 1 and 3",
+      "pre_chorus": "Tambourine doubles to 8ths in the last bar",
+      "chorus": "Tambourine accents 2 and 4 harder, conga adds the 'and' of 4",
+      "bridge": "Percussion drops to tambourine only",
+      "breakdown": "A cappella: percussion out completely",
+      "solo": "Tambourine keeps time while the conga answers the guitar in 2-bar phrases",
+      "outro": "Tag twice, then tambourine and conga stop together on the last hit"
+    },
+    "dynamics": "Tambourine 6-8 on 2 and 4 and 3 on the pickup; shaker 3; conga 5-6; the verse never rises above the voices and the tambourine is the loudest percussion voice",
+    "register": "n/a",
+    "harmony": "No fixed pitch; the conga is tuned between the bass and the lowest voice so the open tone reads as a drum rather than a note",
+    "interplay": "Locks with the guitar chop on 2 and 4 and with the bass on 1; leaves beat 1 to the bass and the voices; the tambourine is the time reference the group follows",
+    "fake_signs": [
+      "16th-note tambourine in a 1950s quartet arrangement",
+      "Conga playing a modern tumbao instead of beats 1 and 3",
+      "Percussion continuing through an a cappella breakdown",
+      "Tambourine and shaker with identical accents",
+      "A rock crash on every chorus"
+    ],
+    "references": [
+      {
+        "artist": "The Soul Stirrers",
+        "title": "Touch the Hem of His Garment",
+        "why": "Tambourine and light percussion under a close vocal group"
+      },
+      {
+        "artist": "The Golden Gate Quartet",
+        "title": "Rock My Soul",
+        "why": "Hand claps and tambourine marking 2 and 4 with no drum kit"
+      },
+      {
+        "artist": "The Mighty Clouds of Joy",
+        "title": "Mighty High",
+        "why": "Quartet backbeat with a tambourine carrying the tempo"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Horace Clarence Boyer, How Sweet the Sound: The Golden Age of Gospel, 1995",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "No dedicated gospel percussion method found; stroke placement is drawn from recordings and from the gospel chapters of the drumset method",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "percussion_bed",
+      "semantic_tags": [
+        "44",
+        "gospel",
+        "midtempo",
+        "percussion",
+        "quartet",
+        "straight"
+      ],
+      "kick_lock_weight": 0.5,
+      "snare_duck_weight": 0.3,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.3,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Tambourine 6-8 on 2 and 4 and 3 on the pickup; shaker 3; conga 5-6; the verse never rises above the voices and the tambourine is the loudest percussion voice",
-  "register": "n/a",
-  "harmony": "No fixed pitch; the conga is tuned between the bass and the lowest voice so the open tone reads as a drum rather than a note",
-  "interplay": "Locks with the guitar chop on 2 and 4 and with the bass on 1; leaves beat 1 to the bass and the voices; the tambourine is the time reference the group follows",
-  "fake_signs": [
-   "16th-note tambourine in a 1950s quartet arrangement",
-   "Conga playing a modern tumbao instead of beats 1 and 3",
-   "Percussion continuing through an a cappella breakdown",
-   "Tambourine and shaker with identical accents",
-   "A rock crash on every chorus"
-  ],
-  "references": [
-   {
-    "artist": "The Soul Stirrers",
-    "title": "Touch the Hem of His Garment",
-    "why": "Tambourine and light percussion under a close vocal group"
-   },
-   {
-    "artist": "The Golden Gate Quartet",
-    "title": "Rock My Soul",
-    "why": "Hand claps and tambourine marking 2 and 4 with no drum kit"
-   },
-   {
-    "artist": "The Mighty Clouds of Joy",
-    "title": "Mighty High",
-    "why": "Quartet backbeat with a tambourine carrying the tempo"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Horace Clarence Boyer, How Sweet the Sound: The Golden Age of Gospel, 1995",
-    "url": "",
-    "supports": "era_region, sections"
-   },
-   {
-    "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
-    "url": "",
-    "supports": "era_region, sections"
-   },
-   {
-    "source": "No dedicated gospel percussion method found; stroke placement is drawn from recordings and from the gospel chapters of the drumset method",
-    "url": "",
-    "supports": "sections, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "low",
-   "interplay": "low"
-  }
- },
- {
-  "id": "Gospel/Percussion/contemporary-gospel",
-  "genre": "Gospel",
-  "instrument": "Percussion",
-  "style": "contemporary-gospel",
-  "app_id": null,
-  "also_called": [
-   "gospel percussion stack",
-   "praise-team tambourine"
-  ],
-  "era_region": "US, 1995 to present",
-  "tempo_bpm": [
-   72,
-   108
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none; straight 16ths, played a few milliseconds behind the click",
-  "setup": "Close-miked tambourine with a bright jingle, fine shaker, and two congas (low open, high slap), built as a two- or three-player overdub stack",
-  "skeleton": "Tambourine runs 16ths with accents on 2 and 4 and a lift on the 'a' of 4; shaker doubles the 16ths underneath; low conga opens on 1 with a ghost on the 'a' of 1 and opens again on the 'and' of 3; high conga slaps the 'and' of 2 and the 'and' of 4.",
-  "figure_length_bars": 1,
-  "repetition": "The 16th tambourine and shaker are fixed across a section; the congas carry the variation",
-  "variation": "Every 4 bars one conga answer replaces the second slap; in the pre-chorus the tambourine accent moves from 4 to the 'and' of 4 and the shaker thins to 8ths",
-  "phrase_ends": "Bars 4 and 8 end with a conga slap on the 'a' of 4 and a tambourine accent on the 'and'; the fill is one 16th, never a roll, because the drums fill underneath",
-  "sections": {
-   "intro": "Shaker and one conga under the Rhodes hook",
-   "verse": "16th tambourine and shaker, conga opens 1 and the 'and' of 3",
-   "pre_chorus": "Tambourine drops to 8ths, conga slap doubles",
-   "chorus": "Full stack with accents on 1 and 3 and a slap on every 'and'",
-   "bridge": "Percussion out for 2 bars, shaker returns with the pad",
-   "breakdown": "One conga on beat 1, tambourine silent",
-   "solo": "Tambourine 8ths under the organ solo, congas answer every 2 bars",
-   "outro": "Stack thins to shaker and stops on the final unison hit"
+  {
+    "id": "Gospel/Percussion/contemporary-gospel",
+    "genre": "Gospel",
+    "instrument": "Percussion",
+    "style": "contemporary-gospel",
+    "app_id": null,
+    "also_called": [
+      "gospel percussion stack",
+      "praise-team tambourine"
+    ],
+    "era_region": "US, 1995 to present",
+    "tempo_bpm": [
+      72,
+      108
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, played a few milliseconds behind the click",
+    "setup": "Close-miked tambourine with a bright jingle, fine shaker, and two congas (low open, high slap), built as a two- or three-player overdub stack",
+    "skeleton": "Tambourine runs 16ths with accents on 2 and 4 and a lift on the 'a' of 4; shaker doubles the 16ths underneath; low conga opens on 1 with a ghost on the 'a' of 1 and opens again on the 'and' of 3; high conga slaps the 'and' of 2 and the 'and' of 4.",
+    "figure_length_bars": 1,
+    "repetition": "The 16th tambourine and shaker are fixed across a section; the congas carry the variation",
+    "variation": "Every 4 bars one conga answer replaces the second slap; in the pre-chorus the tambourine accent moves from 4 to the 'and' of 4 and the shaker thins to 8ths",
+    "phrase_ends": "Bars 4 and 8 end with a conga slap on the 'a' of 4 and a tambourine accent on the 'and'; the fill is one 16th, never a roll, because the drums fill underneath",
+    "sections": {
+      "intro": "Shaker and one conga under the Rhodes hook",
+      "verse": "16th tambourine and shaker, conga opens 1 and the 'and' of 3",
+      "pre_chorus": "Tambourine drops to 8ths, conga slap doubles",
+      "chorus": "Full stack with accents on 1 and 3 and a slap on every 'and'",
+      "bridge": "Percussion out for 2 bars, shaker returns with the pad",
+      "breakdown": "One conga on beat 1, tambourine silent",
+      "solo": "Tambourine 8ths under the organ solo, congas answer every 2 bars",
+      "outro": "Stack thins to shaker and stops on the final unison hit"
+    },
+    "dynamics": "16th tambourine 4-5 with 7 on 2 and 4, chorus 6-7; shaker 3-4; conga open 6, slap 7; no accent on the 'a' of 1 in the verse",
+    "register": "n/a",
+    "harmony": "No fixed pitch; the congas are tuned a fourth apart so open and slap sit in separate bands under the vocal stack",
+    "interplay": "Locks with the kick on 1 and the 'a' of 2 and with the snare on 2 and 4; stays out of the 16th gaps the bass ghosts; the shaker is the only lane allowed to run continuously",
+    "fake_signs": [
+      "Tambourine 16ths with no accent difference between verse and chorus",
+      "Conga slap on every 8th until the pattern sounds like a drum machine",
+      "Percussion playing through the choir pause",
+      "Shaker that stops and restarts with every bar",
+      "All lanes at the same velocity"
+    ],
+    "references": [
+      {
+        "artist": "Kirk Franklin",
+        "title": "Stomp",
+        "why": "Layered tambourine and congas under a dense contemporary mix"
+      },
+      {
+        "artist": "Hezekiah Walker",
+        "title": "Every Praise",
+        "why": "Praise-team percussion that lifts the chorus without filling"
+      },
+      {
+        "artist": "Fred Hammond",
+        "title": "No Weapon",
+        "why": "Percussion answers the vocal and leaves the choir pause open"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Chris Johnson, Pop, R&B and Gospel Drumming, Hal Leonard",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "No dedicated gospel percussion method found; stroke placement is drawn from recordings and from the gospel chapters of the drumset method",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "percussion_bed",
+      "semantic_tags": [
+        "44",
+        "contemporarygospel",
+        "gospel",
+        "midtempo",
+        "percussion",
+        "straight"
+      ],
+      "kick_lock_weight": 0.5,
+      "snare_duck_weight": 0.3,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.3,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "16th tambourine 4-5 with 7 on 2 and 4, chorus 6-7; shaker 3-4; conga open 6, slap 7; no accent on the 'a' of 1 in the verse",
-  "register": "n/a",
-  "harmony": "No fixed pitch; the congas are tuned a fourth apart so open and slap sit in separate bands under the vocal stack",
-  "interplay": "Locks with the kick on 1 and the 'a' of 2 and with the snare on 2 and 4; stays out of the 16th gaps the bass ghosts; the shaker is the only lane allowed to run continuously",
-  "fake_signs": [
-   "Tambourine 16ths with no accent difference between verse and chorus",
-   "Conga slap on every 8th until the pattern sounds like a drum machine",
-   "Percussion playing through the choir pause",
-   "Shaker that stops and restarts with every bar",
-   "All lanes at the same velocity"
-  ],
-  "references": [
-   {
-    "artist": "Kirk Franklin",
-    "title": "Stomp",
-    "why": "Layered tambourine and congas under a dense contemporary mix"
-   },
-   {
-    "artist": "Hezekiah Walker",
-    "title": "Every Praise",
-    "why": "Praise-team percussion that lifts the chorus without filling"
-   },
-   {
-    "artist": "Fred Hammond",
-    "title": "No Weapon",
-    "why": "Percussion answers the vocal and leaves the choir pause open"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Chris Johnson, Pop, R&B and Gospel Drumming, Hal Leonard",
-    "url": "",
-    "supports": "skeleton, dynamics"
-   },
-   {
-    "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
-    "url": "",
-    "supports": "era_region, sections"
-   },
-   {
-    "source": "No dedicated gospel percussion method found; stroke placement is drawn from recordings and from the gospel chapters of the drumset method",
-    "url": "",
-    "supports": "sections, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "low",
-   "interplay": "low"
-  }
- },
- {
-  "id": "Gospel/Percussion/praise-break",
-  "genre": "Gospel",
-  "instrument": "Percussion",
-  "style": "praise-break",
-  "app_id": null,
-  "also_called": [
-   "shout percussion",
-   "praise-break cowbell"
-  ],
-  "era_region": "US, 1970s to present",
-  "tempo_bpm": [
-   130,
-   160
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none; hard straight 16ths, the top of the grid is where the shout lives",
-  "setup": "Tambourine held loose, a mounted cowbell, two congas tuned high, and a shaker; the cowbell is the top voice and the tambourine is the engine",
-  "skeleton": "Cowbell marks every beat with a softer 'and'; tambourine runs 16ths and accents the backbeat; low conga opens on 1 and the 'and' of 3; high conga slaps the 'and' of 2 and the 'a' of 4; shaker runs 16ths. The break is carried by cowbell and tambourine while the congas answer the organ's two-bar phrases.",
-  "figure_length_bars": 1,
-  "repetition": "The bed repeats unchanged for 8 bars; the form of a praise break is in the band's stops, not in the percussion pattern",
-  "variation": "Each 8-bar block adds one conga answer and one tambourine accent; after a stop the cowbell restarts alone for one bar",
-  "phrase_ends": "Every second bar ends with a conga slap and a tambourine accent on the 'a' of 4; the stop before a key lift cuts every lane on beat 1",
-  "sections": {
-   "intro": "Cowbell and tambourine alone for 1 bar, congas enter on the pickup",
-   "verse": "Full shout bed at 6-8",
-   "pre_chorus": "Band stops on beat 1, percussion continues cowbell only",
-   "chorus": "Full bed, tambourine accents every beat, congas slap the 'and' of 2 and the 'a' of 4",
-   "bridge": "Key lift: cowbell alone for 1 bar, then everything back in",
-   "breakdown": "Tambourine only, no congas",
-   "solo": "Congas answer the organ in 1-bar trades while the cowbell keeps time",
-   "outro": "Final unison hit; percussion stops with the band"
+  {
+    "id": "Gospel/Percussion/praise-break",
+    "genre": "Gospel",
+    "instrument": "Percussion",
+    "style": "praise-break",
+    "app_id": null,
+    "also_called": [
+      "shout percussion",
+      "praise-break cowbell"
+    ],
+    "era_region": "US, 1970s to present",
+    "tempo_bpm": [
+      130,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; hard straight 16ths, the top of the grid is where the shout lives",
+    "setup": "Tambourine held loose, a mounted cowbell, two congas tuned high, and a shaker; the cowbell is the top voice and the tambourine is the engine",
+    "skeleton": "Cowbell marks every beat with a softer 'and'; tambourine runs 16ths and accents the backbeat; low conga opens on 1 and the 'and' of 3; high conga slaps the 'and' of 2 and the 'a' of 4; shaker runs 16ths. The break is carried by cowbell and tambourine while the congas answer the organ's two-bar phrases.",
+    "figure_length_bars": 1,
+    "repetition": "The bed repeats unchanged for 8 bars; the form of a praise break is in the band's stops, not in the percussion pattern",
+    "variation": "Each 8-bar block adds one conga answer and one tambourine accent; after a stop the cowbell restarts alone for one bar",
+    "phrase_ends": "Every second bar ends with a conga slap and a tambourine accent on the 'a' of 4; the stop before a key lift cuts every lane on beat 1",
+    "sections": {
+      "intro": "Cowbell and tambourine alone for 1 bar, congas enter on the pickup",
+      "verse": "Full shout bed at 6-8",
+      "pre_chorus": "Band stops on beat 1, percussion continues cowbell only",
+      "chorus": "Full bed, tambourine accents every beat, congas slap the 'and' of 2 and the 'a' of 4",
+      "bridge": "Key lift: cowbell alone for 1 bar, then everything back in",
+      "breakdown": "Tambourine only, no congas",
+      "solo": "Congas answer the organ in 1-bar trades while the cowbell keeps time",
+      "outro": "Final unison hit; percussion stops with the band"
+    },
+    "dynamics": "Cowbell 7-8 every beat, 6 on the 'and'; tambourine 6-8; congas 7-9; shaker 4-5; the cowbell is the loudest percussion voice and never drops below 6",
+    "register": "n/a",
+    "harmony": "No fixed pitch; the congas are tuned high for the shout so slaps cut above the organ's right hand",
+    "interplay": "Locks with the organ's right-hand lick and the kick on every stop; the cowbell is the band's time reference; congas answer, never lead",
+    "fake_signs": [
+      "Shout played at 110 BPM with a relaxed tambourine",
+      "No cowbell, so the drive has no top",
+      "Conga solo running through the organ's answer",
+      "Percussion continuing after the band's stop",
+      "Tambourine and cowbell on identical accents"
+    ],
+    "references": [
+      {
+        "artist": "Hezekiah Walker",
+        "title": "Every Praise",
+        "why": "Fast shout percussion with cowbell and tambourine on top"
+      },
+      {
+        "artist": "Israel & New Breed",
+        "title": "Again I Say Rejoice",
+        "why": "Praise-break energy carried by percussion and organ together"
+      },
+      {
+        "artist": "Kurt Carr",
+        "title": "God Great God",
+        "why": "Stop-time shout with percussion locking to the band's cuts"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Chris Johnson, Pop, R&B and Gospel Drumming, Hal Leonard",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "No dedicated gospel percussion method found; stroke placement is drawn from recordings and from the gospel chapters of the drumset method",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "percussion_bed",
+      "semantic_tags": [
+        "44",
+        "gospel",
+        "percussion",
+        "praisebreak",
+        "straight",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.5,
+      "snare_duck_weight": 0.3,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.3,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Cowbell 7-8 every beat, 6 on the 'and'; tambourine 6-8; congas 7-9; shaker 4-5; the cowbell is the loudest percussion voice and never drops below 6",
-  "register": "n/a",
-  "harmony": "No fixed pitch; the congas are tuned high for the shout so slaps cut above the organ's right hand",
-  "interplay": "Locks with the organ's right-hand lick and the kick on every stop; the cowbell is the band's time reference; congas answer, never lead",
-  "fake_signs": [
-   "Shout played at 110 BPM with a relaxed tambourine",
-   "No cowbell, so the drive has no top",
-   "Conga solo running through the organ's answer",
-   "Percussion continuing after the band's stop",
-   "Tambourine and cowbell on identical accents"
-  ],
-  "references": [
-   {
-    "artist": "Hezekiah Walker",
-    "title": "Every Praise",
-    "why": "Fast shout percussion with cowbell and tambourine on top"
-   },
-   {
-    "artist": "Israel & New Breed",
-    "title": "Again I Say Rejoice",
-    "why": "Praise-break energy carried by percussion and organ together"
-   },
-   {
-    "artist": "Kurt Carr",
-    "title": "God Great God",
-    "why": "Stop-time shout with percussion locking to the band's cuts"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Chris Johnson, Pop, R&B and Gospel Drumming, Hal Leonard",
-    "url": "",
-    "supports": "skeleton, dynamics"
-   },
-   {
-    "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
-    "url": "",
-    "supports": "era_region, sections"
-   },
-   {
-    "source": "No dedicated gospel percussion method found; stroke placement is drawn from recordings and from the gospel chapters of the drumset method",
-    "url": "",
-    "supports": "sections, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "low",
-   "interplay": "low"
-  }
- },
- {
-  "id": "Gospel/Percussion/gospel-shuffle",
-  "genre": "Gospel",
-  "instrument": "Percussion",
-  "style": "gospel-shuffle",
-  "app_id": null,
-  "also_called": [
-   "12/8 church shuffle",
-   "rocking gospel percussion"
-  ],
-  "era_region": "US, 1950s to present",
-  "tempo_bpm": [
-   84,
-   116
-  ],
-  "meters": [
-   {
-    "meter": "12/8",
-    "grouping": "3+3+3+3"
-   }
-  ],
-  "feel": "shuffle",
-  "swing": "full triplet shuffle; each beat divides into three, with the tambourine on the beat and the third triplet",
-  "setup": "Tambourine played in triplet figures rather than straight 8ths, a medium shaker, and two congas; the tambourine's jingle is dry enough to hear every triplet",
-  "skeleton": "Tambourine plays the beat and the third triplet of each beat; shaker fills every triplet at a low level; low conga opens on beats 1 and 3; high conga slaps the third triplet of beats 2 and 4. The 12 steps of the bar are felt as four groups of three.",
-  "figure_length_bars": 1,
-  "repetition": "The triplet tambourine repeats for the whole song; only the last triplet of beat 4 changes into a chorus",
-  "variation": "The third triplet of beat 4 becomes a pickup every 4 bars; in the drive the conga slap moves to the second triplet of beat 4",
-  "phrase_ends": "Bars 4 and 8 roll the tambourine through the last triplet group; the amen cadence ends with one conga on beat 1",
-  "sections": {
-   "intro": "Tambourine and shaker alone for 2 bars",
-   "verse": "Tambourine on the beat and third triplet, conga on 1 and 3",
-   "pre_chorus": "Tambourine adds the second triplet of beat 4",
-   "chorus": "Full triplet tambourine, shaker opens, conga slap on 2 and 4",
-   "bridge": "Percussion drops to shaker only",
-   "breakdown": "Tambourine stops, shaker keeps the triplet",
-   "solo": "Congas answer the piano in triplet figures",
-   "outro": "Tag, then one tambourine shake on the last beat"
+  {
+    "id": "Gospel/Percussion/gospel-shuffle",
+    "genre": "Gospel",
+    "instrument": "Percussion",
+    "style": "gospel-shuffle",
+    "app_id": null,
+    "also_called": [
+      "12/8 church shuffle",
+      "rocking gospel percussion"
+    ],
+    "era_region": "US, 1950s to present",
+    "tempo_bpm": [
+      84,
+      116
+    ],
+    "meters": [
+      {
+        "meter": "12/8",
+        "grouping": "3+3+3+3"
+      }
+    ],
+    "feel": "shuffle",
+    "swing": "full triplet shuffle; each beat divides into three, with the tambourine on the beat and the third triplet",
+    "setup": "Tambourine played in triplet figures rather than straight 8ths, a medium shaker, and two congas; the tambourine's jingle is dry enough to hear every triplet",
+    "skeleton": "Tambourine plays the beat and the third triplet of each beat; shaker fills every triplet at a low level; low conga opens on beats 1 and 3; high conga slaps the third triplet of beats 2 and 4. The 12 steps of the bar are felt as four groups of three.",
+    "figure_length_bars": 1,
+    "repetition": "The triplet tambourine repeats for the whole song; only the last triplet of beat 4 changes into a chorus",
+    "variation": "The third triplet of beat 4 becomes a pickup every 4 bars; in the drive the conga slap moves to the second triplet of beat 4",
+    "phrase_ends": "Bars 4 and 8 roll the tambourine through the last triplet group; the amen cadence ends with one conga on beat 1",
+    "sections": {
+      "intro": "Tambourine and shaker alone for 2 bars",
+      "verse": "Tambourine on the beat and third triplet, conga on 1 and 3",
+      "pre_chorus": "Tambourine adds the second triplet of beat 4",
+      "chorus": "Full triplet tambourine, shaker opens, conga slap on 2 and 4",
+      "bridge": "Percussion drops to shaker only",
+      "breakdown": "Tambourine stops, shaker keeps the triplet",
+      "solo": "Congas answer the piano in triplet figures",
+      "outro": "Tag, then one tambourine shake on the last beat"
+    },
+    "dynamics": "Tambourine 4-6 in the verse and 6-7 in the chorus; shaker 2-4; conga 5-7; the third triplet is always softer than the beat it follows",
+    "register": "n/a",
+    "harmony": "No fixed pitch; the congas are tuned apart, low for the beat and high for the slap, so the triplet figures stay clear",
+    "interplay": "Locks with the ride and hi-hat triplet; the tambourine's third triplet reinforces the hat's close; leaves the second triplet to the piano comp",
+    "fake_signs": [
+      "Straight 8th tambourine in a 12/8 song",
+      "Tambourine on all three triplets with no beat accent",
+      "Conga playing a 4/4 tumbao over the shuffle",
+      "Shaker accenting every triplet equally",
+      "No density difference between verse and chorus"
+    ],
+    "references": [
+      {
+        "artist": "Mahalia Jackson",
+        "title": "Precious Lord, Take My Hand",
+        "why": "Slow 12/8 feel with the tambourine riding the triplet"
+      },
+      {
+        "artist": "The Swan Silvertones",
+        "title": "Mary Don't You Weep",
+        "why": "Rocking shuffle with percussion and voices sharing the triplet"
+      },
+      {
+        "artist": "Rev. James Cleveland",
+        "title": "Peace Be Still",
+        "why": "12/8 church feel with the tambourine marking every beat"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Chris Johnson, Pop, R&B and Gospel Drumming, Hal Leonard",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "No dedicated gospel percussion method found; stroke placement is drawn from recordings and from the gospel chapters of the drumset method",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "percussion_bed",
+      "semantic_tags": [
+        "128",
+        "gospel",
+        "gospelshuffle",
+        "midtempo",
+        "percussion",
+        "shuffle"
+      ],
+      "kick_lock_weight": 0.5,
+      "snare_duck_weight": 0.3,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.3,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Tambourine 4-6 in the verse and 6-7 in the chorus; shaker 2-4; conga 5-7; the third triplet is always softer than the beat it follows",
-  "register": "n/a",
-  "harmony": "No fixed pitch; the congas are tuned apart, low for the beat and high for the slap, so the triplet figures stay clear",
-  "interplay": "Locks with the ride and hi-hat triplet; the tambourine's third triplet reinforces the hat's close; leaves the second triplet to the piano comp",
-  "fake_signs": [
-   "Straight 8th tambourine in a 12/8 song",
-   "Tambourine on all three triplets with no beat accent",
-   "Conga playing a 4/4 tumbao over the shuffle",
-   "Shaker accenting every triplet equally",
-   "No density difference between verse and chorus"
-  ],
-  "references": [
-   {
-    "artist": "Mahalia Jackson",
-    "title": "Precious Lord, Take My Hand",
-    "why": "Slow 12/8 feel with the tambourine riding the triplet"
-   },
-   {
-    "artist": "The Swan Silvertones",
-    "title": "Mary Don't You Weep",
-    "why": "Rocking shuffle with percussion and voices sharing the triplet"
-   },
-   {
-    "artist": "Rev. James Cleveland",
-    "title": "Peace Be Still",
-    "why": "12/8 church feel with the tambourine marking every beat"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Chris Johnson, Pop, R&B and Gospel Drumming, Hal Leonard",
-    "url": "",
-    "supports": "skeleton, dynamics"
-   },
-   {
-    "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
-    "url": "",
-    "supports": "era_region, sections"
-   },
-   {
-    "source": "No dedicated gospel percussion method found; stroke placement is drawn from recordings and from the gospel chapters of the drumset method",
-    "url": "",
-    "supports": "sections, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "low",
-   "interplay": "low"
+  {
+    "id": "Gospel/Percussion/worship",
+    "genre": "Gospel",
+    "instrument": "Percussion",
+    "style": "worship",
+    "app_id": null,
+    "also_called": [
+      "congregational percussion",
+      "soft worship shaker"
+    ],
+    "era_region": "Global, 1995 to present",
+    "tempo_bpm": [
+      60,
+      76
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      },
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; in 6/8 the same three lanes read the bar as two groups of six with no triplet lilt",
+    "setup": "Fine shaker, a soft tambourine with taped jingles, and one low conga; often one player, recorded quietly and panned wide",
+    "skeleton": "Shaker plays 8th notes at a low level; the tambourine marks each beat with a soft shake and lifts beat 3; one conga on beat 1. Nothing runs in 16ths and the percussion is felt more than heard.",
+    "figure_length_bars": 1,
+    "repetition": "The same three lanes loop for a whole verse and the chorus adds nothing; the lift comes from the pad and the voices",
+    "variation": "The conga moves to beat 3 in the bridge; the tambourine drops out for the last verse and returns on the final tag",
+    "phrase_ends": "Bars 4 and 8 leave the last beat to the pad; the only fill is a shaker swell in the last two beats of the bridge",
+    "sections": {
+      "intro": "Shaker alone, or no percussion at all",
+      "verse": "Shaker 8ths, tambourine on the beats, conga on 1",
+      "pre_chorus": "Tambourine drops out, shaker thins",
+      "chorus": "Soft tambourine on every beat, conga on 1 and 3",
+      "bridge": "Shaker 16ths swell, tambourine returns on bar 5",
+      "breakdown": "Percussion out",
+      "solo": "No percussion under the piano line",
+      "outro": "Shaker alone, then silence before the final chord"
+    },
+    "dynamics": "Shaker 2-3, tambourine 3-4, conga 4; never above the piano and never above 5 on any lane",
+    "register": "n/a",
+    "harmony": "No fixed pitch; the conga is tuned low and played with the palm so it blends with the kick rather than reading as a note",
+    "interplay": "Locks with the kick on 1 and the side stick on 3; leaves the vocal completely free; the shaker is the only continuous voice",
+    "fake_signs": [
+      "Full percussion stack in the first verse",
+      "Tambourine 16ths in a 68 BPM ballad",
+      "Conga fills under the vocal",
+      "Percussion that gets louder in every chorus",
+      "Shaker identical in verse and bridge"
+    ],
+    "references": [
+      {
+        "artist": "Hillsong Worship",
+        "title": "What a Beautiful Name",
+        "why": "Sparse shaker and soft percussion under a slow congregational build"
+      },
+      {
+        "artist": "Bethel Music",
+        "title": "Goodness of God",
+        "why": "Percussion enters late and stays below the vocal"
+      },
+      {
+        "artist": "Chris Tomlin",
+        "title": "How Great Is Our God",
+        "why": "Soft tambourine and shaker with no fills under the congregation"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Horace Clarence Boyer, How Sweet the Sound: The Golden Age of Gospel, 1995",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "No dedicated gospel percussion method found; stroke placement is drawn from recordings and from the gospel chapters of the drumset method",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "percussion_bed",
+      "semantic_tags": [
+        "44",
+        "gospel",
+        "percussion",
+        "slow",
+        "straight",
+        "worship"
+      ],
+      "kick_lock_weight": 0.5,
+      "snare_duck_weight": 0.3,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.3,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   }
- },
- {
-  "id": "Gospel/Percussion/worship",
-  "genre": "Gospel",
-  "instrument": "Percussion",
-  "style": "worship",
-  "app_id": null,
-  "also_called": [
-   "congregational percussion",
-   "soft worship shaker"
-  ],
-  "era_region": "Global, 1995 to present",
-  "tempo_bpm": [
-   60,
-   76
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   },
-   {
-    "meter": "6/8",
-    "grouping": "6+6"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none; in 6/8 the same three lanes read the bar as two groups of six with no triplet lilt",
-  "setup": "Fine shaker, a soft tambourine with taped jingles, and one low conga; often one player, recorded quietly and panned wide",
-  "skeleton": "Shaker plays 8th notes at a low level; the tambourine marks each beat with a soft shake and lifts beat 3; one conga on beat 1. Nothing runs in 16ths and the percussion is felt more than heard.",
-  "figure_length_bars": 1,
-  "repetition": "The same three lanes loop for a whole verse and the chorus adds nothing; the lift comes from the pad and the voices",
-  "variation": "The conga moves to beat 3 in the bridge; the tambourine drops out for the last verse and returns on the final tag",
-  "phrase_ends": "Bars 4 and 8 leave the last beat to the pad; the only fill is a shaker swell in the last two beats of the bridge",
-  "sections": {
-   "intro": "Shaker alone, or no percussion at all",
-   "verse": "Shaker 8ths, tambourine on the beats, conga on 1",
-   "pre_chorus": "Tambourine drops out, shaker thins",
-   "chorus": "Soft tambourine on every beat, conga on 1 and 3",
-   "bridge": "Shaker 16ths swell, tambourine returns on bar 5",
-   "breakdown": "Percussion out",
-   "solo": "No percussion under the piano line",
-   "outro": "Shaker alone, then silence before the final chord"
-  },
-  "dynamics": "Shaker 2-3, tambourine 3-4, conga 4; never above the piano and never above 5 on any lane",
-  "register": "n/a",
-  "harmony": "No fixed pitch; the conga is tuned low and played with the palm so it blends with the kick rather than reading as a note",
-  "interplay": "Locks with the kick on 1 and the side stick on 3; leaves the vocal completely free; the shaker is the only continuous voice",
-  "fake_signs": [
-   "Full percussion stack in the first verse",
-   "Tambourine 16ths in a 68 BPM ballad",
-   "Conga fills under the vocal",
-   "Percussion that gets louder in every chorus",
-   "Shaker identical in verse and bridge"
-  ],
-  "references": [
-   {
-    "artist": "Hillsong Worship",
-    "title": "What a Beautiful Name",
-    "why": "Sparse shaker and soft percussion under a slow congregational build"
-   },
-   {
-    "artist": "Bethel Music",
-    "title": "Goodness of God",
-    "why": "Percussion enters late and stays below the vocal"
-   },
-   {
-    "artist": "Chris Tomlin",
-    "title": "How Great Is Our God",
-    "why": "Soft tambourine and shaker with no fills under the congregation"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
-    "url": "",
-    "supports": "era_region, sections"
-   },
-   {
-    "source": "Horace Clarence Boyer, How Sweet the Sound: The Golden Age of Gospel, 1995",
-    "url": "",
-    "supports": "era_region, sections"
-   },
-   {
-    "source": "No dedicated gospel percussion method found; stroke placement is drawn from recordings and from the gospel chapters of the drumset method",
-    "url": "",
-    "supports": "sections, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "low",
-   "interplay": "low"
-  }
- }
 ]

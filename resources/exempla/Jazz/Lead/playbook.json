@@ -89,6 +89,35 @@
       "sections": "medium",
       "harmony": "high",
       "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "jazz",
+        "lead",
+        "swing",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -181,6 +210,36 @@
       "sections": "medium",
       "harmony": "high",
       "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "bebop",
+        "jazz",
+        "lead",
+        "swing",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -271,6 +330,36 @@
       "sections": "medium",
       "harmony": "high",
       "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "jazz",
+        "lead",
+        "swing",
+        "twofeel",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -357,6 +446,36 @@
       "sections": "medium",
       "harmony": "high",
       "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "balladbrushes",
+        "jazz",
+        "lead",
+        "slow",
+        "swing"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -442,6 +561,36 @@
       "sections": "medium",
       "harmony": "medium",
       "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "34",
+        "jazz",
+        "jazzwaltz",
+        "lead",
+        "swing",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -532,6 +681,36 @@
       "sections": "medium",
       "harmony": "high",
       "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "hardbop",
+        "jazz",
+        "lead",
+        "swing",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -622,6 +801,36 @@
       "sections": "medium",
       "harmony": "high",
       "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "jazz",
+        "lead",
+        "modal",
+        "swing",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -707,6 +916,36 @@
       "sections": "medium",
       "harmony": "medium",
       "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "jazz",
+        "lead",
+        "straight",
+        "straighteighth",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -792,6 +1031,36 @@
       "sections": "medium",
       "harmony": "medium",
       "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "jazz",
+        "lead",
+        "midtempo",
+        "neworleanssecondline",
+        "straight"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -883,6 +1152,36 @@
       "sections": "medium",
       "harmony": "high",
       "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "gypsyjazz",
+        "jazz",
+        "lead",
+        "swing",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -979,6 +1278,36 @@
       "sections": "medium",
       "harmony": "high",
       "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "bigband",
+        "jazz",
+        "lead",
+        "swing",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -1069,6 +1398,36 @@
       "sections": "medium",
       "harmony": "medium",
       "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "jazz",
+        "jazzfusion44",
+        "lead",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -1149,6 +1508,36 @@
       "sections": "low",
       "harmony": "medium",
       "interplay": "low"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "74",
+        "jazz",
+        "jazzfusion74",
+        "lead",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -1229,6 +1618,36 @@
       "sections": "low",
       "harmony": "medium",
       "interplay": "low"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "114",
+        "jazz",
+        "jazzfusion114",
+        "lead",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   }
 ]

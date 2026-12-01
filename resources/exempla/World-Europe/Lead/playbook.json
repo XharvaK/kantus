@@ -1,300 +1,694 @@
 [
- {
-  "id": "World-Europe/Lead/flamenco-buleria",
-  "genre": "World-Europe",
-  "instrument": "Lead",
-  "style": "flamenco-buleria",
-  "app_id": null,
-  "also_called": ["bulerias", "falseta", "toque"],
-  "era_region": "Andalusia, Spain (Jerez de la Frontera, Seville, Cadiz), mid 19th century to the present",
-  "tempo_bpm": [96, 132],
-  "meters": [{"meter": "12/8", "grouping": "3+3+3+3"}],
-  "feel": "aksak: a twelve-eighth cycle whose accents fall 3+3+2+2+2 eighths apart inside a 3+3+3+3 notation",
-  "swing": "none; the eighths are even and the phrasing leans across the accents rather than swinging",
-  "setup": "The falseta line on a nylon-string flamenco guitar, or a flute or soprano sax doubling it in a fusion setting; a single line only, no chords, with the thumb's compas left to the accompaniment",
-  "skeleton": "A single-line falseta phrased across the compas rather than on it: it enters on count 2, holds through count 3, lands on the tonic on count 6, touches the flat third on count 8 and falls to the fourth on count 10. The second bar of the cell descends b3-2-R and ends on the flat seventh, leaving the cycle open for the cante.",
-  "figure_length_bars": 2,
-  "repetition": "The falseta is stated once and then varied or replaced; the lead does not loop the same line under a whole letra, and it always leaves the accents to the palmas.",
-  "variation": "One or two notes per pass: the peak moves from the flat third to the fourth, the closing note moves from the flat seventh to the fifth, or the entry moves a beat later.",
-  "phrase_ends": "The phrase closes with a descent b3-2-R landing on count 8, held through the next cycle; a bigger remate adds a turn on counts 10 and 11 before the cante re-enters.",
-  "sections": {
-   "intro": "Falseta alone, entering after count 12 rather than on it",
-   "verse": "Letra: the lead rests or plays short answers between sung lines",
-   "pre_chorus": "No pre-chorus: a two-cycle subida of rising phrases lifts into the estribillo",
-   "chorus": "Estribillo: short answers to the coro, higher in the register and sparser",
-   "bridge": "The falseta returns over the compas, longer phrases, no fills between them",
-   "breakdown": "Palmas and cajon alone; the lead out",
-   "solo": "Falseta solo over the compas, the line crossing the accents instead of marking them",
-   "outro": "Cierre: a descending phrase that stops on count 10 or resolves to the tonic under the held compas"
+  {
+    "id": "World-Europe/Lead/flamenco-buleria",
+    "genre": "World-Europe",
+    "instrument": "Lead",
+    "style": "flamenco-buleria",
+    "app_id": null,
+    "also_called": [
+      "bulerias",
+      "falseta",
+      "toque"
+    ],
+    "era_region": "Andalusia, Spain (Jerez de la Frontera, Seville, Cadiz), mid 19th century to the present",
+    "tempo_bpm": [
+      96,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "12/8",
+        "grouping": "3+3+3+3"
+      }
+    ],
+    "feel": "aksak: a twelve-eighth cycle whose accents fall 3+3+2+2+2 eighths apart inside a 3+3+3+3 notation",
+    "swing": "none; the eighths are even and the phrasing leans across the accents rather than swinging",
+    "setup": "The falseta line on a nylon-string flamenco guitar, or a flute or soprano sax doubling it in a fusion setting; a single line only, no chords, with the thumb's compas left to the accompaniment",
+    "skeleton": "A single-line falseta phrased across the compas rather than on it: it enters on count 2, holds through count 3, lands on the tonic on count 6, touches the flat third on count 8 and falls to the fourth on count 10. The second bar of the cell descends b3-2-R and ends on the flat seventh, leaving the cycle open for the cante.",
+    "figure_length_bars": 2,
+    "repetition": "The falseta is stated once and then varied or replaced; the lead does not loop the same line under a whole letra, and it always leaves the accents to the palmas.",
+    "variation": "One or two notes per pass: the peak moves from the flat third to the fourth, the closing note moves from the flat seventh to the fifth, or the entry moves a beat later.",
+    "phrase_ends": "The phrase closes with a descent b3-2-R landing on count 8, held through the next cycle; a bigger remate adds a turn on counts 10 and 11 before the cante re-enters.",
+    "sections": {
+      "intro": "Falseta alone, entering after count 12 rather than on it",
+      "verse": "Letra: the lead rests or plays short answers between sung lines",
+      "pre_chorus": "No pre-chorus: a two-cycle subida of rising phrases lifts into the estribillo",
+      "chorus": "Estribillo: short answers to the coro, higher in the register and sparser",
+      "bridge": "The falseta returns over the compas, longer phrases, no fills between them",
+      "breakdown": "Palmas and cajon alone; the lead out",
+      "solo": "Falseta solo over the compas, the line crossing the accents instead of marking them",
+      "outro": "Cierre: a descending phrase that stops on count 10 or resolves to the tonic under the held compas"
+    },
+    "dynamics": "Phrase peaks at 7 to 8, entries at 5 to 6, closing notes at 4; the line must stay under the cante in the letra and can only rise in the falseta and the estribillo.",
+    "register": "MIDI 55..84 (guitar's treble line or flute, above the compas; middle C = 60 = C3)",
+    "harmony": "Key-relative degrees from A (por medio): R 2 b3 4 5 b7, with the raised seventh (7) reserved for the E chord, where it is the chord third. No chromatic passing notes beyond b2 and 7, and no blue thirds over the major chords of the cadence.",
+    "interplay": "The line sits above the guitar's compas and against the palmas' accents; it leaves counts 12, 3 and 6 to the thumb and the claps, answers the cante in its gaps and never doubles the sung melody.",
+    "fake_signs": [
+      "A line that lands on every compas accent instead of floating across them",
+      "A four-bar pop melody looped over the twelve-count",
+      "Ornaments written as even 16ths with no relation to the phrygian second",
+      "The lead doubling the cante in unison",
+      "A phrase that ends on the tonic every cycle, so the cante has nowhere to enter"
+    ],
+    "references": [
+      {
+        "artist": "Paco de Lucia",
+        "title": "El Chorruelo",
+        "why": "Falsetas phrased across the compas rather than on its accents"
+      },
+      {
+        "artist": "Camaron de la Isla",
+        "title": "Homenaje a Federico",
+        "why": "The cante and the guitar answering each other in the gaps"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Gerhard Graf-Martinez, Flamenco Guitar Method, Vol. 1, 2002",
+        "url": "",
+        "supports": "skeleton, harmony, phrase_ends"
+      },
+      {
+        "source": "Claus Schreiner (ed.), Flamenco: Gypsy Dance and Music from Andalusia, 1990",
+        "url": "",
+        "supports": "sections, interplay, era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "128",
+        "aksakatwelveeighthcyclewhoseaccentsfall33222eighthsapartinsidea3333notation",
+        "flamencobuleria",
+        "lead",
+        "midtempo",
+        "worldeurope"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Phrase peaks at 7 to 8, entries at 5 to 6, closing notes at 4; the line must stay under the cante in the letra and can only rise in the falseta and the estribillo.",
-  "register": "MIDI 55..84 (guitar's treble line or flute, above the compas; middle C = 60 = C3)",
-  "harmony": "Key-relative degrees from A (por medio): R 2 b3 4 5 b7, with the raised seventh (7) reserved for the E chord, where it is the chord third. No chromatic passing notes beyond b2 and 7, and no blue thirds over the major chords of the cadence.",
-  "interplay": "The line sits above the guitar's compas and against the palmas' accents; it leaves counts 12, 3 and 6 to the thumb and the claps, answers the cante in its gaps and never doubles the sung melody.",
-  "fake_signs": [
-   "A line that lands on every compas accent instead of floating across them",
-   "A four-bar pop melody looped over the twelve-count",
-   "Ornaments written as even 16ths with no relation to the phrygian second",
-   "The lead doubling the cante in unison",
-   "A phrase that ends on the tonic every cycle, so the cante has nowhere to enter"
-  ],
-  "references": [
-   {"artist": "Paco de Lucia", "title": "El Chorruelo", "why": "Falsetas phrased across the compas rather than on its accents"},
-   {"artist": "Camaron de la Isla", "title": "Homenaje a Federico", "why": "The cante and the guitar answering each other in the gaps"}
-  ],
-  "sources": [
-   {"source": "Gerhard Graf-Martinez, Flamenco Guitar Method, Vol. 1, 2002", "url": "", "supports": "skeleton, harmony, phrase_ends"},
-   {"source": "Claus Schreiner (ed.), Flamenco: Gypsy Dance and Music from Andalusia, 1990", "url": "", "supports": "sections, interplay, era_region"}
-  ],
-  "confidence": {"skeleton": "high", "sections": "medium", "harmony": "high", "interplay": "medium"}
- },
- {
-  "id": "World-Europe/Lead/flamenco-rumba",
-  "genre": "World-Europe",
-  "instrument": "Lead",
-  "style": "flamenco-rumba",
-  "app_id": null,
-  "also_called": ["rumba flamenca", "copla", "melodia"],
-  "era_region": "Andalusia and Catalonia, Spain, about 1950 to the present",
-  "tempo_bpm": [90, 118],
-  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
-  "feel": "straight, with a light push on the upstrokes and no triplet feel",
-  "swing": "none; straight 16ths, and the melody sits inside the groove",
-  "setup": "The copla melody on nylon-string guitar, flute or accordion, single line, soft attack; a light vibrato on the long notes and no wide tremolo",
-  "skeleton": "A single-line copla melody in 4/4. It starts on the 'and' of 1 so the strum owns the downbeat, rises to the fifth, turns through the flat third and fourth, and falls back to the tonic on the 'and' of 1 in the second bar. Long notes are held rather than repeated, and the phrase is two bars long so it fits the copla's four- and eight-bar lines.",
-  "figure_length_bars": 2,
-  "repetition": "The copla melody repeats for each verse with the same shape; the singer or soloist varies the ornaments, not the phrase.",
-  "variation": "One or two notes per pass: a 16th pickup on the second degree, a closing fifth on the last 16th, or the peak moved from the fifth to the flat seventh.",
-  "phrase_ends": "At the end of an eight-bar phrase the line descends 5-4-b3-2-R and lands on the 'and' of 4, held, so the next section starts on the guitar's strum.",
-  "sections": {
-   "intro": "Rests; the guitar's rasgueo introduces the piece",
-   "verse": "Copla: the melody in the middle register, starting after beat 1",
-   "pre_chorus": "The last two bars of the copla: a 16th pickup and a closing fifth push into the estribillo",
-   "chorus": "Estribillo: the same shape an octave up or with the coro answering each line",
-   "bridge": "Falseta or guitar solo: the melody gives way to single-line playing over the strum",
-   "breakdown": "Palmas and cajon only; the lead out",
-   "solo": "The soloist keeps the copla shape but extends each phrase by two beats",
-   "outro": "The final phrase ends on the tonic and is held while the guitar strums the last chord"
+  {
+    "id": "World-Europe/Lead/flamenco-rumba",
+    "genre": "World-Europe",
+    "instrument": "Lead",
+    "style": "flamenco-rumba",
+    "app_id": null,
+    "also_called": [
+      "rumba flamenca",
+      "copla",
+      "melodia"
+    ],
+    "era_region": "Andalusia and Catalonia, Spain, about 1950 to the present",
+    "tempo_bpm": [
+      90,
+      118
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight, with a light push on the upstrokes and no triplet feel",
+    "swing": "none; straight 16ths, and the melody sits inside the groove",
+    "setup": "The copla melody on nylon-string guitar, flute or accordion, single line, soft attack; a light vibrato on the long notes and no wide tremolo",
+    "skeleton": "A single-line copla melody in 4/4. It starts on the 'and' of 1 so the strum owns the downbeat, rises to the fifth, turns through the flat third and fourth, and falls back to the tonic on the 'and' of 1 in the second bar. Long notes are held rather than repeated, and the phrase is two bars long so it fits the copla's four- and eight-bar lines.",
+    "figure_length_bars": 2,
+    "repetition": "The copla melody repeats for each verse with the same shape; the singer or soloist varies the ornaments, not the phrase.",
+    "variation": "One or two notes per pass: a 16th pickup on the second degree, a closing fifth on the last 16th, or the peak moved from the fifth to the flat seventh.",
+    "phrase_ends": "At the end of an eight-bar phrase the line descends 5-4-b3-2-R and lands on the 'and' of 4, held, so the next section starts on the guitar's strum.",
+    "sections": {
+      "intro": "Rests; the guitar's rasgueo introduces the piece",
+      "verse": "Copla: the melody in the middle register, starting after beat 1",
+      "pre_chorus": "The last two bars of the copla: a 16th pickup and a closing fifth push into the estribillo",
+      "chorus": "Estribillo: the same shape an octave up or with the coro answering each line",
+      "bridge": "Falseta or guitar solo: the melody gives way to single-line playing over the strum",
+      "breakdown": "Palmas and cajon only; the lead out",
+      "solo": "The soloist keeps the copla shape but extends each phrase by two beats",
+      "outro": "The final phrase ends on the tonic and is held while the guitar strums the last chord"
+    },
+    "dynamics": "Phrase peaks at 7, entries at 5, closing notes at 4; the melody stays under the cante in the verse and only rises in the estribillo.",
+    "register": "MIDI 55..84 (guitar's treble line, flute or accordion; middle C = 60 = C3)",
+    "harmony": "Key-relative degrees from D minor: R 2 b3 4 5 b7, with the raised seventh (7) only on the A chord. No blue thirds over the major chord and no chromatic notes beyond b2 and 7.",
+    "interplay": "The melody sits inside the rumba groove and answers the strum's accents on the 'and' of 2 and the 'and' of 4; it leaves beat 1 to the guitar and the kick, and never doubles the cante.",
+    "fake_signs": [
+      "A melody that starts on beat 1 and fights the strum",
+      "A four-bar phrase stretched over an eight-bar copla",
+      "Ornaments as even 16ths, with no relation to the flat third",
+      "The lead doubling the cante in unison",
+      "A fixed 16th line with no long notes, so the copla has no breath"
+    ],
+    "references": [
+      {
+        "artist": "Paco de Lucia",
+        "title": "Entre dos aguas",
+        "why": "A rumba melody that sits inside the strum and leaves the downbeat to it"
+      },
+      {
+        "artist": "Camaron de la Isla",
+        "title": "Volando voy",
+        "why": "The copla melody phrased in the gaps of the groove"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Gerhard Graf-Martinez, Flamenco Guitar Method, Vol. 2, 2003",
+        "url": "",
+        "supports": "skeleton, harmony, dynamics"
+      },
+      {
+        "source": "Claus Schreiner (ed.), Flamenco: Gypsy Dance and Music from Andalusia, 1990",
+        "url": "",
+        "supports": "sections, interplay, era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "flamencorumba",
+        "lead",
+        "midtempo",
+        "straightwithalightpushontheupstrokesandnotripletfeel",
+        "worldeurope"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Phrase peaks at 7, entries at 5, closing notes at 4; the melody stays under the cante in the verse and only rises in the estribillo.",
-  "register": "MIDI 55..84 (guitar's treble line, flute or accordion; middle C = 60 = C3)",
-  "harmony": "Key-relative degrees from D minor: R 2 b3 4 5 b7, with the raised seventh (7) only on the A chord. No blue thirds over the major chord and no chromatic notes beyond b2 and 7.",
-  "interplay": "The melody sits inside the rumba groove and answers the strum's accents on the 'and' of 2 and the 'and' of 4; it leaves beat 1 to the guitar and the kick, and never doubles the cante.",
-  "fake_signs": [
-   "A melody that starts on beat 1 and fights the strum",
-   "A four-bar phrase stretched over an eight-bar copla",
-   "Ornaments as even 16ths, with no relation to the flat third",
-   "The lead doubling the cante in unison",
-   "A fixed 16th line with no long notes, so the copla has no breath"
-  ],
-  "references": [
-   {"artist": "Paco de Lucia", "title": "Entre dos aguas", "why": "A rumba melody that sits inside the strum and leaves the downbeat to it"},
-   {"artist": "Camaron de la Isla", "title": "Volando voy", "why": "The copla melody phrased in the gaps of the groove"}
-  ],
-  "sources": [
-   {"source": "Gerhard Graf-Martinez, Flamenco Guitar Method, Vol. 2, 2003", "url": "", "supports": "skeleton, harmony, dynamics"},
-   {"source": "Claus Schreiner (ed.), Flamenco: Gypsy Dance and Music from Andalusia, 1990", "url": "", "supports": "sections, interplay, era_region"}
-  ],
-  "confidence": {"skeleton": "high", "sections": "medium", "harmony": "medium", "interplay": "medium"}
- },
- {
-  "id": "World-Europe/Lead/musette-waltz",
-  "genre": "World-Europe",
-  "instrument": "Lead",
-  "style": "musette-waltz",
-  "app_id": null,
-  "also_called": ["valse musette", "musette melody", "accordion musette"],
-  "era_region": "France (Paris and Auvergne), about 1900 to the present",
-  "tempo_bpm": [168, 204],
-  "meters": [{"meter": "3/4", "grouping": "4+4+4"}],
-  "feel": "straight; three equal beats with the third as strong as the second, and no backbeat",
-  "swing": "none; the lilt belongs to the musette tuning and the grace notes, not to triplet timing",
-  "setup": "French musette accordion with the bright register and a light bellows, or a violin doubling the melody; single line, with grace notes and slides written as fast 16ths",
-  "skeleton": "A waltz melody in 3/4: a descending phrase 5-6-5-3-2-1 with the sixth as the colour note, then a second bar that touches the flat seventh before settling on the fifth. Beat 1 is the strongest, beat 3 is as strong as beat 2, and the grace notes are played as two 16ths rather than as a slide.",
-  "figure_length_bars": 2,
-  "repetition": "The strain repeats AABB and the melody comes back unchanged each time; the ornaments are what change, not the phrase.",
-  "variation": "One or two notes per strain: a passing third on beat 2, a fifth pickup into the next bar, or the flat seventh left out at a quieter repeat.",
-  "phrase_ends": "At the end of a strain the melody descends chromatically 5-4-3-b3-2-b2-R, the chute, and holds the tonic while the accordion's bellows close.",
-  "sections": {
-   "intro": "Accordion alone, stating the strain's first phrase without the accompaniment",
-   "verse": "Couplet: the melody in the middle register over the pompe",
-   "pre_chorus": "No pre-chorus; the last two bars of the couplet add the passing third and the pickup",
-   "chorus": "Refrain: the same melody an octave up or with the violin doubling it",
-   "bridge": "Accordion or banjo solo: the melody gives way to runs over the waltz",
-   "breakdown": "Accordion and banjo alone, with the melody unaccompanied",
-   "solo": "The soloist plays the strain with extra grace notes, still in three beats",
-   "outro": "Ritardando: the chute leads to the tonic and the last note is held"
+  {
+    "id": "World-Europe/Lead/musette-waltz",
+    "genre": "World-Europe",
+    "instrument": "Lead",
+    "style": "musette-waltz",
+    "app_id": null,
+    "also_called": [
+      "valse musette",
+      "musette melody",
+      "accordion musette"
+    ],
+    "era_region": "France (Paris and Auvergne), about 1900 to the present",
+    "tempo_bpm": [
+      168,
+      204
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight; three equal beats with the third as strong as the second, and no backbeat",
+    "swing": "none; the lilt belongs to the musette tuning and the grace notes, not to triplet timing",
+    "setup": "French musette accordion with the bright register and a light bellows, or a violin doubling the melody; single line, with grace notes and slides written as fast 16ths",
+    "skeleton": "A waltz melody in 3/4: a descending phrase 5-6-5-3-2-1 with the sixth as the colour note, then a second bar that touches the flat seventh before settling on the fifth. Beat 1 is the strongest, beat 3 is as strong as beat 2, and the grace notes are played as two 16ths rather than as a slide.",
+    "figure_length_bars": 2,
+    "repetition": "The strain repeats AABB and the melody comes back unchanged each time; the ornaments are what change, not the phrase.",
+    "variation": "One or two notes per strain: a passing third on beat 2, a fifth pickup into the next bar, or the flat seventh left out at a quieter repeat.",
+    "phrase_ends": "At the end of a strain the melody descends chromatically 5-4-3-b3-2-b2-R, the chute, and holds the tonic while the accordion's bellows close.",
+    "sections": {
+      "intro": "Accordion alone, stating the strain's first phrase without the accompaniment",
+      "verse": "Couplet: the melody in the middle register over the pompe",
+      "pre_chorus": "No pre-chorus; the last two bars of the couplet add the passing third and the pickup",
+      "chorus": "Refrain: the same melody an octave up or with the violin doubling it",
+      "bridge": "Accordion or banjo solo: the melody gives way to runs over the waltz",
+      "breakdown": "Accordion and banjo alone, with the melody unaccompanied",
+      "solo": "The soloist plays the strain with extra grace notes, still in three beats",
+      "outro": "Ritardando: the chute leads to the tonic and the last note is held"
+    },
+    "dynamics": "Beat-1 notes at 7, passing notes at 5, grace notes at 4 and below; the melody is the loudest thing in the band and the accompaniment stays under it.",
+    "register": "MIDI 55..84 (accordion's right hand or violin; middle C = 60 = C3)",
+    "harmony": "Key-relative degrees from G major: R 2 3 4 5 6 and b7 as the musette blue note, with b2 reserved for the chute at a cadence. No jazz extensions; the colour comes from the sixth and the chromatic slide.",
+    "interplay": "The melody leads and the pompe answers on beats 2 and 3; the bass button on beat 1 is left to the left hand; the violin doubles the melody only in the refrain, never in the couplet.",
+    "fake_signs": [
+      "A 4/4 pop melody squeezed into three beats",
+      "Grace notes played as a slow slide instead of two fast 16ths",
+      "A straight major scale with no sixth and no chromatic chute",
+      "A melody that accents beat 2 like a backbeat",
+      "A ritardando that stops before the final chute"
+    ],
+    "references": [
+      {
+        "artist": "Yvette Horner",
+        "title": "Reine de musette",
+        "why": "The musette melody with its grace notes and chromatic slides"
+      },
+      {
+        "artist": "Aimable",
+        "title": "Le denicheur",
+        "why": "A waltz tune where the melody carries all the movement"
+      },
+      {
+        "artist": "Andre Verchuren",
+        "title": "Au vieux bal musette",
+        "why": "Dance-hall musette phrasing at tempo"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Andre Astier and Joss Baselli, Methode d'accordeon, Henry Lemoine",
+        "url": "",
+        "supports": "skeleton, harmony, dynamics"
+      },
+      {
+        "source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Vol. 8: Europe, 2000",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "No dedicated study of musette melodic ornament found; the grace notes and the chute are drawn from the recordings and marked low",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "34",
+        "lead",
+        "musettewaltz",
+        "straightthreeequalbeatswiththethirdasstrongasthesecondandnobackbeat",
+        "uptempo",
+        "worldeurope"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Beat-1 notes at 7, passing notes at 5, grace notes at 4 and below; the melody is the loudest thing in the band and the accompaniment stays under it.",
-  "register": "MIDI 55..84 (accordion's right hand or violin; middle C = 60 = C3)",
-  "harmony": "Key-relative degrees from G major: R 2 3 4 5 6 and b7 as the musette blue note, with b2 reserved for the chute at a cadence. No jazz extensions; the colour comes from the sixth and the chromatic slide.",
-  "interplay": "The melody leads and the pompe answers on beats 2 and 3; the bass button on beat 1 is left to the left hand; the violin doubles the melody only in the refrain, never in the couplet.",
-  "fake_signs": [
-   "A 4/4 pop melody squeezed into three beats",
-   "Grace notes played as a slow slide instead of two fast 16ths",
-   "A straight major scale with no sixth and no chromatic chute",
-   "A melody that accents beat 2 like a backbeat",
-   "A ritardando that stops before the final chute"
-  ],
-  "references": [
-   {"artist": "Yvette Horner", "title": "Reine de musette", "why": "The musette melody with its grace notes and chromatic slides"},
-   {"artist": "Aimable", "title": "Le denicheur", "why": "A waltz tune where the melody carries all the movement"},
-   {"artist": "Andre Verchuren", "title": "Au vieux bal musette", "why": "Dance-hall musette phrasing at tempo"}
-  ],
-  "sources": [
-   {"source": "Andre Astier and Joss Baselli, Methode d'accordeon, Henry Lemoine", "url": "", "supports": "skeleton, harmony, dynamics"},
-   {"source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Vol. 8: Europe, 2000", "url": "", "supports": "sections, era_region"},
-   {"source": "No dedicated study of musette melodic ornament found; the grace notes and the chute are drawn from the recordings and marked low", "url": "", "supports": "interplay"}
-  ],
-  "confidence": {"skeleton": "medium", "sections": "medium", "harmony": "medium", "interplay": "low"}
- },
- {
-  "id": "World-Europe/Lead/klezmer-freylekhs",
-  "genre": "World-Europe",
-  "instrument": "Lead",
-  "style": "klezmer-freylekhs",
-  "app_id": null,
-  "also_called": ["freylekhs", "clarinet doina", "krekhts"],
-  "era_region": "Eastern Europe (Bessarabia, Galicia, Ukraine) and the United States, about 1850 to the present",
-  "tempo_bpm": [132, 168],
-  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
-  "feel": "straight; a two-feel march with a lift on the offbeat pushes",
-  "swing": "none; the dance spring comes from the accompaniment's offbeats, not from triplet timing",
-  "setup": "Clarinet in the chalumeau and clarion registers, with a wide dynamic range and a loose embouchure for the krekhts; a violin may double the line an octave above",
-  "skeleton": "A single-line freylekhs melody in D freygish: R b2 3 4 5 #5 b7, where #5 stands for the flat sixth of the mode. It opens on the fifth, ornaments the fourth with the flat second below it, lands on the tonic on count 6, then descends 4-3-b2-R and jumps to the fifth as a pickup. The krekhts is written as the flat-second neighbour rather than as a bend.",
-  "figure_length_bars": 2,
-  "repetition": "The A and B strains repeat in pairs and the clarinet returns to the same phrase each time; the ornaments and the octave are what change.",
-  "variation": "One or two notes per strain: the approach to the tonic comes from above or below, the flat second moves to the last 16th as a pickup, or the phrase is taken an octave up in the B strain.",
-  "phrase_ends": "At the end of a strain the line descends 4-3-b2-R and holds the tonic on beat 4; the coda accelerates instead of adding a new phrase.",
-  "sections": {
-   "intro": "A free doina on the clarinet, unmeasured, over a held chord",
-   "verse": "A strain: the melody in the clarion register over the two-feel",
-   "pre_chorus": "The last two bars of the A strain: the approach to the tonic comes from above",
-   "chorus": "B strain: the same phrase an octave up, louder, with the flat second sharper",
-   "bridge": "Clarinet solo: the strain extended with runs and krekhts",
-   "breakdown": "Clarinet and accordion alone, no accompaniment",
-   "solo": "The soloist plays the doina material over the dance rhythm",
-   "outro": "Coda: the phrase accelerates and stops on a unison hit"
+  {
+    "id": "World-Europe/Lead/klezmer-freylekhs",
+    "genre": "World-Europe",
+    "instrument": "Lead",
+    "style": "klezmer-freylekhs",
+    "app_id": null,
+    "also_called": [
+      "freylekhs",
+      "clarinet doina",
+      "krekhts"
+    ],
+    "era_region": "Eastern Europe (Bessarabia, Galicia, Ukraine) and the United States, about 1850 to the present",
+    "tempo_bpm": [
+      132,
+      168
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight; a two-feel march with a lift on the offbeat pushes",
+    "swing": "none; the dance spring comes from the accompaniment's offbeats, not from triplet timing",
+    "setup": "Clarinet in the chalumeau and clarion registers, with a wide dynamic range and a loose embouchure for the krekhts; a violin may double the line an octave above",
+    "skeleton": "A single-line freylekhs melody in D freygish: R b2 3 4 5 #5 b7, where #5 stands for the flat sixth of the mode. It opens on the fifth, ornaments the fourth with the flat second below it, lands on the tonic on count 6, then descends 4-3-b2-R and jumps to the fifth as a pickup. The krekhts is written as the flat-second neighbour rather than as a bend.",
+    "figure_length_bars": 2,
+    "repetition": "The A and B strains repeat in pairs and the clarinet returns to the same phrase each time; the ornaments and the octave are what change.",
+    "variation": "One or two notes per strain: the approach to the tonic comes from above or below, the flat second moves to the last 16th as a pickup, or the phrase is taken an octave up in the B strain.",
+    "phrase_ends": "At the end of a strain the line descends 4-3-b2-R and holds the tonic on beat 4; the coda accelerates instead of adding a new phrase.",
+    "sections": {
+      "intro": "A free doina on the clarinet, unmeasured, over a held chord",
+      "verse": "A strain: the melody in the clarion register over the two-feel",
+      "pre_chorus": "The last two bars of the A strain: the approach to the tonic comes from above",
+      "chorus": "B strain: the same phrase an octave up, louder, with the flat second sharper",
+      "bridge": "Clarinet solo: the strain extended with runs and krekhts",
+      "breakdown": "Clarinet and accordion alone, no accompaniment",
+      "solo": "The soloist plays the doina material over the dance rhythm",
+      "outro": "Coda: the phrase accelerates and stops on a unison hit"
+    },
+    "dynamics": "Strain peaks at 8, entries at 6, krekhts at 5 and below; the clarinet is the loudest voice and the accompaniment stays under it.",
+    "register": "MIDI 55..84 (clarinet chalumeau to clarion; middle C = 60 = C3)",
+    "harmony": "Key-relative degrees from D freygish: R b2 3 4 5 #5 b7, with #5 standing for the flat sixth of the mode. The flat second is the mode's colour, not a passing mistake, and it is never harmonised as a chord tone.",
+    "interplay": "The clarinet leads and ornaments; the accordion answers on the offbeats; the bass marks 1 and 3; the drum keeps the two-feel. The clarinet's register is left free and the accompaniment never doubles the melody.",
+    "fake_signs": [
+      "A major-scale melody with no flat second, so the freygish mode disappears",
+      "Krekhts written as a smooth bend instead of a sobbing neighbour",
+      "A swing or shuffle feel under a march",
+      "The clarinet doubling the accordion's offbeat chords",
+      "A written-out doina with a fixed tempo"
+    ],
+    "references": [
+      {
+        "artist": "Naftule Brandwein",
+        "title": "Der Heyser Bulgar",
+        "why": "Clarinet ornaments and the freygish mode in a dance tune"
+      },
+      {
+        "artist": "Klezmer Conservatory Band",
+        "title": "Tants a Freylekhs",
+        "why": "The A and B strains with the clarinet leading over a two-feel"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Henry Sapoznik and Pete Sokolow, The Compleat Klezmer, 1987",
+        "url": "",
+        "supports": "skeleton, harmony, sections, era_region"
+      },
+      {
+        "source": "Seth Rogovoy, Klezmer! Jewish Music from Old World to Our American Century, 2000",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "klezmerfreylekhs",
+        "lead",
+        "straightatwofeelmarchwithaliftontheoffbeatpushes",
+        "uptempo",
+        "worldeurope"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Strain peaks at 8, entries at 6, krekhts at 5 and below; the clarinet is the loudest voice and the accompaniment stays under it.",
-  "register": "MIDI 55..84 (clarinet chalumeau to clarion; middle C = 60 = C3)",
-  "harmony": "Key-relative degrees from D freygish: R b2 3 4 5 #5 b7, with #5 standing for the flat sixth of the mode. The flat second is the mode's colour, not a passing mistake, and it is never harmonised as a chord tone.",
-  "interplay": "The clarinet leads and ornaments; the accordion answers on the offbeats; the bass marks 1 and 3; the drum keeps the two-feel. The clarinet's register is left free and the accompaniment never doubles the melody.",
-  "fake_signs": [
-   "A major-scale melody with no flat second, so the freygish mode disappears",
-   "Krekhts written as a smooth bend instead of a sobbing neighbour",
-   "A swing or shuffle feel under a march",
-   "The clarinet doubling the accordion's offbeat chords",
-   "A written-out doina with a fixed tempo"
-  ],
-  "references": [
-   {"artist": "Naftule Brandwein", "title": "Der Heyser Bulgar", "why": "Clarinet ornaments and the freygish mode in a dance tune"},
-   {"artist": "Klezmer Conservatory Band", "title": "Tants a Freylekhs", "why": "The A and B strains with the clarinet leading over a two-feel"}
-  ],
-  "sources": [
-   {"source": "Henry Sapoznik and Pete Sokolow, The Compleat Klezmer, 1987", "url": "", "supports": "skeleton, harmony, sections, era_region"},
-   {"source": "Seth Rogovoy, Klezmer! Jewish Music from Old World to Our American Century, 2000", "url": "", "supports": "sections, interplay"}
-  ],
-  "confidence": {"skeleton": "medium", "sections": "medium", "harmony": "medium", "interplay": "medium"}
- },
- {
-  "id": "World-Europe/Lead/fado",
-  "genre": "World-Europe",
-  "instrument": "Lead",
-  "style": "fado",
-  "app_id": null,
-  "also_called": ["fado de Lisboa", "guitarra portuguesa", "fado menor"],
-  "era_region": "Lisbon, Portugal (Alfama, Mouraria), about 1820 to the present",
-  "tempo_bpm": [58, 84],
-  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
-  "feel": "straight and unhurried, following the singer's rubato rather than a fixed grid",
-  "swing": "none; the line sits slightly behind the beat and never swings",
-  "setup": "The guitarra portuguesa (the twelve-string Portuguese guitar) in its own register, or a violin or flute taking the same line in an arrangement; single line, no chords, with the ornaments left to the player",
-  "skeleton": "The melodic frame of a fado line: one note per beat, each held, a slow descent 5-4-b3-2-R followed by a new phrase from the fifth. The line is plain in the bank's version; the guitarra's trills and ornaments are the player's own and are not written here. The lead rests while the voice sings.",
-  "figure_length_bars": 2,
-  "repetition": "The line repeats the same descent under each verse; the voice carries the words and the lead answers only between lines.",
-  "variation": "One or two notes per verse: the phrase starts on the tonic instead of the fifth, the descent ends on the raised seventh, or a note is held through the bar line.",
-  "phrase_ends": "The cadence is the raised seventh resolving to the tonic on the 'and' of 3 (step 11), held through beat 4, with no ornament and no fill; the final tonic rings under the voice.",
-  "sections": {
-   "intro": "Guitarra alone, free of the metre, before the voice enters",
-   "verse": "Letra: the lead rests; the guitarra answers only between sung lines",
-   "pre_chorus": "No pre-chorus; the guitarra's harmonic turn marks the refrain",
-   "chorus": "Refrao: the same answers, slightly fuller, still under the voice",
-   "bridge": "Guitarra solo: the line becomes the melody for a full strain",
-   "breakdown": "Voice and viola only; the lead out",
-   "solo": "The guitarra plays the strain with its own ornaments, over the viola's chords",
-   "outro": "Final cadence: the leading tone resolves to the tonic and the line stops"
+  {
+    "id": "World-Europe/Lead/fado",
+    "genre": "World-Europe",
+    "instrument": "Lead",
+    "style": "fado",
+    "app_id": null,
+    "also_called": [
+      "fado de Lisboa",
+      "guitarra portuguesa",
+      "fado menor"
+    ],
+    "era_region": "Lisbon, Portugal (Alfama, Mouraria), about 1820 to the present",
+    "tempo_bpm": [
+      58,
+      84
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight and unhurried, following the singer's rubato rather than a fixed grid",
+    "swing": "none; the line sits slightly behind the beat and never swings",
+    "setup": "The guitarra portuguesa (the twelve-string Portuguese guitar) in its own register, or a violin or flute taking the same line in an arrangement; single line, no chords, with the ornaments left to the player",
+    "skeleton": "The melodic frame of a fado line: one note per beat, each held, a slow descent 5-4-b3-2-R followed by a new phrase from the fifth. The line is plain in the bank's version; the guitarra's trills and ornaments are the player's own and are not written here. The lead rests while the voice sings.",
+    "figure_length_bars": 2,
+    "repetition": "The line repeats the same descent under each verse; the voice carries the words and the lead answers only between lines.",
+    "variation": "One or two notes per verse: the phrase starts on the tonic instead of the fifth, the descent ends on the raised seventh, or a note is held through the bar line.",
+    "phrase_ends": "The cadence is the raised seventh resolving to the tonic on the 'and' of 3 (step 11), held through beat 4, with no ornament and no fill; the final tonic rings under the voice.",
+    "sections": {
+      "intro": "Guitarra alone, free of the metre, before the voice enters",
+      "verse": "Letra: the lead rests; the guitarra answers only between sung lines",
+      "pre_chorus": "No pre-chorus; the guitarra's harmonic turn marks the refrain",
+      "chorus": "Refrao: the same answers, slightly fuller, still under the voice",
+      "bridge": "Guitarra solo: the line becomes the melody for a full strain",
+      "breakdown": "Voice and viola only; the lead out",
+      "solo": "The guitarra plays the strain with its own ornaments, over the viola's chords",
+      "outro": "Final cadence: the leading tone resolves to the tonic and the line stops"
+    },
+    "dynamics": "Answers at 4 to 5, cadences at 5, and never above the voice; the line is quieter than the sung melody it answers.",
+    "register": "MIDI 55..84 (guitarra portuguesa's treble courses, or violin; middle C = 60 = C3)",
+    "harmony": "Key-relative degrees from D minor: R 2 b3 4 5 b7, with the raised seventh (7) at cadences only. No blue thirds over the major chord and no chromatic notes beyond 7 and b2 in an ornamental turn.",
+    "interplay": "The voice is the melody; the lead answers it in the gaps and never doubles it; the viola holds the chords; the double bass anchors the root. The lead's ornaments must not cover the singer's consonants.",
+    "fake_signs": [
+      "A lead line that doubles the voice in unison",
+      "A pop backbeat phrasing with accents on 2 and 4",
+      "Ornaments written as even 16ths with no rubato",
+      "A cadence that ends on the natural seventh, losing the harmonic-minor colour",
+      "A solo that fills every gap the singer leaves"
+    ],
+    "references": [
+      {
+        "artist": "Amalia Rodrigues",
+        "title": "Barco Negro",
+        "why": "The guitarra answering the voice between lines"
+      },
+      {
+        "artist": "Mariza",
+        "title": "O Gente da Minha Terra",
+        "why": "A modern fado where the lead stays behind the singer"
+      },
+      {
+        "artist": "Carlos do Carmo",
+        "title": "Lisboa Menina e Moca",
+        "why": "Orchestrated fado with the guitarra's line still the lead"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Paul Vernon, A History of the Portuguese Fado, 1998",
+        "url": "",
+        "supports": "skeleton, sections, era_region"
+      },
+      {
+        "source": "No dedicated guitarra portuguesa method found; the ornaments are left to the player and the line here is a frame, marked low",
+        "url": "",
+        "supports": "harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "fado",
+        "lead",
+        "slow",
+        "straightandunhurriedfollowingthesingersrubatoratherthanafixedgrid",
+        "worldeurope"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Answers at 4 to 5, cadences at 5, and never above the voice; the line is quieter than the sung melody it answers.",
-  "register": "MIDI 55..84 (guitarra portuguesa's treble courses, or violin; middle C = 60 = C3)",
-  "harmony": "Key-relative degrees from D minor: R 2 b3 4 5 b7, with the raised seventh (7) at cadences only. No blue thirds over the major chord and no chromatic notes beyond 7 and b2 in an ornamental turn.",
-  "interplay": "The voice is the melody; the lead answers it in the gaps and never doubles it; the viola holds the chords; the double bass anchors the root. The lead's ornaments must not cover the singer's consonants.",
-  "fake_signs": [
-   "A lead line that doubles the voice in unison",
-   "A pop backbeat phrasing with accents on 2 and 4",
-   "Ornaments written as even 16ths with no rubato",
-   "A cadence that ends on the natural seventh, losing the harmonic-minor colour",
-   "A solo that fills every gap the singer leaves"
-  ],
-  "references": [
-   {"artist": "Amalia Rodrigues", "title": "Barco Negro", "why": "The guitarra answering the voice between lines"},
-   {"artist": "Mariza", "title": "O Gente da Minha Terra", "why": "A modern fado where the lead stays behind the singer"},
-   {"artist": "Carlos do Carmo", "title": "Lisboa Menina e Moca", "why": "Orchestrated fado with the guitarra's line still the lead"}
-  ],
-  "sources": [
-   {"source": "Paul Vernon, A History of the Portuguese Fado, 1998", "url": "", "supports": "skeleton, sections, era_region"},
-   {"source": "No dedicated guitarra portuguesa method found; the ornaments are left to the player and the line here is a frame, marked low", "url": "", "supports": "harmony, interplay"}
-  ],
-  "confidence": {"skeleton": "medium", "sections": "medium", "harmony": "low", "interplay": "low"}
- },
- {
-  "id": "World-Europe/Lead/tarantella",
-  "genre": "World-Europe",
-  "instrument": "Lead",
-  "style": "tarantella",
-  "app_id": null,
-  "also_called": ["tarantella napoletana", "tarantella calabrese", "tarantella pizzica"],
-  "era_region": "Southern Italy (Naples, Campania, Puglia, Calabria, Sicily), 17th century to the present",
-  "tempo_bpm": [152, 184],
-  "meters": [{"meter": "6/8", "grouping": "6+6"}],
-  "feel": "straight 6/8 at a driving dance tempo that rises across a performance",
-  "swing": "none; the eighths are even and the drive comes from the accents on the first and third eighths of each group",
-  "setup": "Organetto (diatonic button accordion) or violin, single line, bright and dry; the tarantella calabrese's bellows accent the first eighth of each group and the violin doubles it an octave above",
-  "skeleton": "A 6/8 tune: it rises R-b3-4-5 through the first group, touches the flat seventh at the start of the second group and falls back 5-4, then answers with b3-2-R and a pickup on the fourth. The eighths are even; the accents fall on the first and third eighths of each group, which is where the tambourine and the dance step land.",
-  "figure_length_bars": 2,
-  "repetition": "The A and B strains repeat and the tune returns unchanged; the tempo rises across the performance rather than the phrase changing.",
-  "variation": "One or two notes per strain: a flat third on the second eighth of a group, the second degree in place of the fourth at a group's end, or the phrase taken an octave up in the B strain.",
-  "phrase_ends": "At the end of a strain the line descends 5-4-b3-2-R across the second group and holds the tonic, so the next strain starts on the dance's downbeat; the coda accelerates instead of adding notes.",
-  "sections": {
-   "intro": "Tambourine alone; the lead enters with the first strain",
-   "verse": "A strain: the tune in the middle register over the two beats",
-   "pre_chorus": "The last two bars of the A strain: the second-eighth turn and a harder accent",
-   "chorus": "B strain: the same tune an octave up or with the violin doubling",
-   "bridge": "Organetto or violin solo: the tune extended with runs over the same 6/8",
-   "breakdown": "Tambourine and claps alone, the lead out",
-   "solo": "The soloist plays the strain with extra runs, still inside the two beats",
-   "outro": "Coda: the phrase accelerates and stops on the unison hit"
-  },
-  "dynamics": "Strain peaks at 8, entries at 6, runs at 5; the lead stays above the accompaniment and the tambourine is never covered.",
-  "register": "MIDI 55..84 (tarantella calabrese's right hand or violin; middle C = 60 = C3)",
-  "harmony": "Key-relative degrees from D minor: R 2 b3 4 5 b7, with the raised seventh (7) only at the final cadence. No added notes and no chromatic turn beyond b2 in a cadence ornament.",
-  "interplay": "The lead and the tambourine share the third eighth of each group; the tarantella calabrese's bellows accent the first eighth with the bass; the violin doubles the line an octave above in the B strain; the dance step lands where the line accents.",
-  "fake_signs": [
-   "A 4/4 tune with a rock backbeat pretending to be a tarantella",
-   "Even accents on every eighth, so the 6/8 has no lift",
-   "A fixed tempo with no accelerando in the coda",
-   "A legato line with no relation to the dance step",
-   "The lead doubling the tambourine's strokes instead of the melody's accents"
-  ],
-  "references": [
-   {"artist": "Christina Pluhar and L'Arpeggiata", "title": "Tarantella napoletana, Tono hypodorico", "why": "The 6/8 tune over the two-beat accompaniment"},
-   {"artist": "Gioachino Rossini", "title": "La Danza (Tarantella napoletana)", "why": "A written tarantella where the melody accents the two dotted-quarter beats"}
-  ],
-  "sources": [
-   {"source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Vol. 8: Europe, 2000", "url": "", "supports": "skeleton, sections, era_region"},
-   {"source": "Ernesto de Martino, The Land of Remorse: A Study of Southern Italian Tarantism, 2005 (English translation)", "url": "", "supports": "interplay"},
-   {"source": "No dedicated tarantella melodic method found; the tune is an original idiom drawn from the reference recordings and marked low", "url": "", "supports": "harmony"}
-  ],
-  "confidence": {"skeleton": "medium", "sections": "medium", "harmony": "low", "interplay": "low"}
- }
+  {
+    "id": "World-Europe/Lead/tarantella",
+    "genre": "World-Europe",
+    "instrument": "Lead",
+    "style": "tarantella",
+    "app_id": null,
+    "also_called": [
+      "tarantella napoletana",
+      "tarantella calabrese",
+      "tarantella pizzica"
+    ],
+    "era_region": "Southern Italy (Naples, Campania, Puglia, Calabria, Sicily), 17th century to the present",
+    "tempo_bpm": [
+      152,
+      184
+    ],
+    "meters": [
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight 6/8 at a driving dance tempo that rises across a performance",
+    "swing": "none; the eighths are even and the drive comes from the accents on the first and third eighths of each group",
+    "setup": "Organetto (diatonic button accordion) or violin, single line, bright and dry; the tarantella calabrese's bellows accent the first eighth of each group and the violin doubles it an octave above",
+    "skeleton": "A 6/8 tune: it rises R-b3-4-5 through the first group, touches the flat seventh at the start of the second group and falls back 5-4, then answers with b3-2-R and a pickup on the fourth. The eighths are even; the accents fall on the first and third eighths of each group, which is where the tambourine and the dance step land.",
+    "figure_length_bars": 2,
+    "repetition": "The A and B strains repeat and the tune returns unchanged; the tempo rises across the performance rather than the phrase changing.",
+    "variation": "One or two notes per strain: a flat third on the second eighth of a group, the second degree in place of the fourth at a group's end, or the phrase taken an octave up in the B strain.",
+    "phrase_ends": "At the end of a strain the line descends 5-4-b3-2-R across the second group and holds the tonic, so the next strain starts on the dance's downbeat; the coda accelerates instead of adding notes.",
+    "sections": {
+      "intro": "Tambourine alone; the lead enters with the first strain",
+      "verse": "A strain: the tune in the middle register over the two beats",
+      "pre_chorus": "The last two bars of the A strain: the second-eighth turn and a harder accent",
+      "chorus": "B strain: the same tune an octave up or with the violin doubling",
+      "bridge": "Organetto or violin solo: the tune extended with runs over the same 6/8",
+      "breakdown": "Tambourine and claps alone, the lead out",
+      "solo": "The soloist plays the strain with extra runs, still inside the two beats",
+      "outro": "Coda: the phrase accelerates and stops on the unison hit"
+    },
+    "dynamics": "Strain peaks at 8, entries at 6, runs at 5; the lead stays above the accompaniment and the tambourine is never covered.",
+    "register": "MIDI 55..84 (tarantella calabrese's right hand or violin; middle C = 60 = C3)",
+    "harmony": "Key-relative degrees from D minor: R 2 b3 4 5 b7, with the raised seventh (7) only at the final cadence. No added notes and no chromatic turn beyond b2 in a cadence ornament.",
+    "interplay": "The lead and the tambourine share the third eighth of each group; the tarantella calabrese's bellows accent the first eighth with the bass; the violin doubles the line an octave above in the B strain; the dance step lands where the line accents.",
+    "fake_signs": [
+      "A 4/4 tune with a rock backbeat pretending to be a tarantella",
+      "Even accents on every eighth, so the 6/8 has no lift",
+      "A fixed tempo with no accelerando in the coda",
+      "A legato line with no relation to the dance step",
+      "The lead doubling the tambourine's strokes instead of the melody's accents"
+    ],
+    "references": [
+      {
+        "artist": "Christina Pluhar and L'Arpeggiata",
+        "title": "Tarantella napoletana, Tono hypodorico",
+        "why": "The 6/8 tune over the two-beat accompaniment"
+      },
+      {
+        "artist": "Gioachino Rossini",
+        "title": "La Danza (Tarantella napoletana)",
+        "why": "A written tarantella where the melody accents the two dotted-quarter beats"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Vol. 8: Europe, 2000",
+        "url": "",
+        "supports": "skeleton, sections, era_region"
+      },
+      {
+        "source": "Ernesto de Martino, The Land of Remorse: A Study of Southern Italian Tarantism, 2005 (English translation)",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated tarantella melodic method found; the tune is an original idiom drawn from the reference recordings and marked low",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "68",
+        "lead",
+        "straight68atadrivingdancetempothatrisesacrossaperformance",
+        "tarantella",
+        "uptempo",
+        "worldeurope"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
+  }
 ]

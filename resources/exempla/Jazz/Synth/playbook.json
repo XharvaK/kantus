@@ -5,10 +5,21 @@
     "instrument": "Synth",
     "style": "swing",
     "app_id": null,
-    "also_called": ["vibes synth", "jazz comp synth"],
+    "also_called": [
+      "vibes synth",
+      "jazz comp synth"
+    ],
     "era_region": "US, 1970 to present, as a doubling or replacement voice",
-    "tempo_bpm": [120, 260],
-    "meters": [{"meter": "4/4", "grouping": "6+6+6+6"}],
+    "tempo_bpm": [
+      120,
+      260
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
     "feel": "swing",
     "swing": "long eighth about 60-66%",
     "setup": "Vibraphone or celesta patch on an analog or sample-based synth, short decay, no chorus; a warm pad only for arrangements that want one",
@@ -38,16 +49,74 @@
       "The same patch for every style"
     ],
     "references": [
-      {"artist": "Herbie Hancock", "title": "Maiden Voyage", "why": "Synth colours in a jazz setting"},
-      {"artist": "Weather Report", "title": "Birdland", "why": "Synth doubling a written line"},
-      {"artist": "Miles Davis", "title": "Bitches Brew", "why": "Electric keyboards in a jazz texture"}
+      {
+        "artist": "Herbie Hancock",
+        "title": "Maiden Voyage",
+        "why": "Synth colours in a jazz setting"
+      },
+      {
+        "artist": "Weather Report",
+        "title": "Birdland",
+        "why": "Synth doubling a written line"
+      },
+      {
+        "artist": "Miles Davis",
+        "title": "Bitches Brew",
+        "why": "Electric keyboards in a jazz texture"
+      }
     ],
     "sources": [
-      {"source": "No dedicated jazz-synth playing method found; the role is a doubling of the piano comp", "url": "", "supports": "skeleton, sections, interplay, dynamics"},
-      {"source": "Mark Levine, The Jazz Piano Book, 1989", "url": "", "supports": "harmony"},
-      {"source": "Mark Vail, The Synthesizer, 2014", "url": "", "supports": "setup, sound"}
+      {
+        "source": "No dedicated jazz-synth playing method found; the role is a doubling of the piano comp",
+        "url": "",
+        "supports": "skeleton, sections, interplay, dynamics"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, sound"
+      }
     ],
-    "confidence": {"skeleton": "low", "sections": "low", "interplay": "low", "harmony": "medium"}
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low",
+      "harmony": "medium"
+    },
+    "v2": {
+      "track_role": "melodic_riff",
+      "semantic_tags": [
+        "44",
+        "jazz",
+        "swing",
+        "synth",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
   {
     "id": "Jazz/Synth/bebop",
@@ -55,10 +124,20 @@
     "instrument": "Synth",
     "style": "bebop",
     "app_id": null,
-    "also_called": ["bop synth pad"],
+    "also_called": [
+      "bop synth pad"
+    ],
     "era_region": "US, 1970 to present, in hybrid arrangements only",
-    "tempo_bpm": [200, 300],
-    "meters": [{"meter": "4/4", "grouping": "6+6+6+6"}],
+    "tempo_bpm": [
+      200,
+      300
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
     "feel": "swing",
     "swing": "long eighth about 60%",
     "setup": "Warm pad or Rhodes-like patch, no attack transient; used only when an arrangement adds a synth to an acoustic group",
@@ -88,15 +167,70 @@
       "A modern EDM timbre in an acoustic arrangement"
     ],
     "references": [
-      {"artist": "Bud Powell", "title": "Tempus Fugit", "why": "The acoustic comp the synth would double"},
-      {"artist": "Miles Davis", "title": "Bitches Brew", "why": "Electric keyboard colour added to a jazz group"}
+      {
+        "artist": "Bud Powell",
+        "title": "Tempus Fugit",
+        "why": "The acoustic comp the synth would double"
+      },
+      {
+        "artist": "Miles Davis",
+        "title": "Bitches Brew",
+        "why": "Electric keyboard colour added to a jazz group"
+      }
     ],
     "sources": [
-      {"source": "No dedicated bebop synth method found; the idiom has no native synth role", "url": "", "supports": "skeleton, sections, interplay, dynamics"},
-      {"source": "Mark Levine, The Jazz Piano Book, 1989", "url": "", "supports": "harmony"},
-      {"source": "Mark Vail, The Synthesizer, 2014", "url": "", "supports": "setup, sound"}
+      {
+        "source": "No dedicated bebop synth method found; the idiom has no native synth role",
+        "url": "",
+        "supports": "skeleton, sections, interplay, dynamics"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, sound"
+      }
     ],
-    "confidence": {"skeleton": "low", "sections": "low", "interplay": "low", "harmony": "medium"}
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low",
+      "harmony": "medium"
+    },
+    "v2": {
+      "track_role": "melodic_riff",
+      "semantic_tags": [
+        "44",
+        "bebop",
+        "jazz",
+        "swing",
+        "synth",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
   {
     "id": "Jazz/Synth/two-feel",
@@ -104,10 +238,20 @@
     "instrument": "Synth",
     "style": "two-feel",
     "app_id": null,
-    "also_called": ["two-beat pad"],
+    "also_called": [
+      "two-beat pad"
+    ],
     "era_region": "US, 1970 to present, in hybrid arrangements only",
-    "tempo_bpm": [100, 220],
-    "meters": [{"meter": "4/4", "grouping": "6+6+6+6"}],
+    "tempo_bpm": [
+      100,
+      220
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
     "feel": "swing",
     "swing": "long eighth about 62%",
     "setup": "Soft pad with a slow attack, or a Rhodes patch; no percussion",
@@ -137,15 +281,70 @@
       "A bright lead in a sparse arrangement"
     ],
     "references": [
-      {"artist": "Oscar Peterson Trio", "title": "C Jam Blues", "why": "The acoustic two-feel the pad would sit under"},
-      {"artist": "Miles Davis", "title": "Bitches Brew", "why": "Electric keyboard pad in a jazz group"}
+      {
+        "artist": "Oscar Peterson Trio",
+        "title": "C Jam Blues",
+        "why": "The acoustic two-feel the pad would sit under"
+      },
+      {
+        "artist": "Miles Davis",
+        "title": "Bitches Brew",
+        "why": "Electric keyboard pad in a jazz group"
+      }
     ],
     "sources": [
-      {"source": "No dedicated two-feel synth method found; the idiom has no native synth role", "url": "", "supports": "skeleton, sections, interplay, dynamics"},
-      {"source": "Mark Levine, The Jazz Piano Book, 1989", "url": "", "supports": "harmony"},
-      {"source": "Mark Vail, The Synthesizer, 2014", "url": "", "supports": "setup, sound"}
+      {
+        "source": "No dedicated two-feel synth method found; the idiom has no native synth role",
+        "url": "",
+        "supports": "skeleton, sections, interplay, dynamics"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, sound"
+      }
     ],
-    "confidence": {"skeleton": "low", "sections": "low", "interplay": "low", "harmony": "medium"}
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low",
+      "harmony": "medium"
+    },
+    "v2": {
+      "track_role": "melodic_riff",
+      "semantic_tags": [
+        "44",
+        "jazz",
+        "swing",
+        "synth",
+        "twofeel",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
   {
     "id": "Jazz/Synth/ballad-brushes",
@@ -153,10 +352,21 @@
     "instrument": "Synth",
     "style": "ballad-brushes",
     "app_id": null,
-    "also_called": ["ballad pad", "string pad"],
+    "also_called": [
+      "ballad pad",
+      "string pad"
+    ],
     "era_region": "US, 1975 to present",
-    "tempo_bpm": [50, 80],
-    "meters": [{"meter": "4/4", "grouping": "6+6+6+6"}],
+    "tempo_bpm": [
+      50,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
     "feel": "swing",
     "swing": "slow swing, long eighth about 64%",
     "setup": "Warm analog pad or a soft string patch, slow attack and long release, no chorus",
@@ -186,15 +396,70 @@
       "The same voicing under every chord"
     ],
     "references": [
-      {"artist": "Miles Davis", "title": "Blue in Green", "why": "Sustained colour under a ballad"},
-      {"artist": "Bill Evans", "title": "Waltz for Debby", "why": "Sparse ballad accompaniment"}
+      {
+        "artist": "Miles Davis",
+        "title": "Blue in Green",
+        "why": "Sustained colour under a ballad"
+      },
+      {
+        "artist": "Bill Evans",
+        "title": "Waltz for Debby",
+        "why": "Sparse ballad accompaniment"
+      }
     ],
     "sources": [
-      {"source": "No dedicated ballad-synth method found; the pad doubles the piano's harmony", "url": "", "supports": "skeleton, sections, interplay, dynamics"},
-      {"source": "Mark Levine, The Jazz Piano Book, 1989", "url": "", "supports": "harmony"},
-      {"source": "Mark Vail, The Synthesizer, 2014", "url": "", "supports": "setup, sound"}
+      {
+        "source": "No dedicated ballad-synth method found; the pad doubles the piano's harmony",
+        "url": "",
+        "supports": "skeleton, sections, interplay, dynamics"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, sound"
+      }
     ],
-    "confidence": {"skeleton": "low", "sections": "low", "interplay": "low", "harmony": "medium"}
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low",
+      "harmony": "medium"
+    },
+    "v2": {
+      "track_role": "melodic_riff",
+      "semantic_tags": [
+        "44",
+        "balladbrushes",
+        "jazz",
+        "slow",
+        "swing",
+        "synth"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
   {
     "id": "Jazz/Synth/jazz-waltz",
@@ -202,10 +467,21 @@
     "instrument": "Synth",
     "style": "jazz-waltz",
     "app_id": null,
-    "also_called": ["celesta synth", "waltz vibes"],
+    "also_called": [
+      "celesta synth",
+      "waltz vibes"
+    ],
     "era_region": "US, 1970 to present, as a doubling voice",
-    "tempo_bpm": [120, 200],
-    "meters": [{"meter": "3/4", "grouping": "6+6+6"}],
+    "tempo_bpm": [
+      120,
+      200
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "6+6+6"
+      }
+    ],
     "feel": "swing",
     "swing": "long eighth about 60-66% in 3/4",
     "setup": "Celesta or vibes patch, short decay, no sustain pedal",
@@ -235,15 +511,70 @@
       "A 4/4 figure in 3/4"
     ],
     "references": [
-      {"artist": "Bill Evans", "title": "Waltz for Debby", "why": "The waltz comp the synth doubles"},
-      {"artist": "Weather Report", "title": "Birdland", "why": "Synth doubling a written line"}
+      {
+        "artist": "Bill Evans",
+        "title": "Waltz for Debby",
+        "why": "The waltz comp the synth doubles"
+      },
+      {
+        "artist": "Weather Report",
+        "title": "Birdland",
+        "why": "Synth doubling a written line"
+      }
     ],
     "sources": [
-      {"source": "No dedicated waltz-synth method found; the role is a doubling of the piano", "url": "", "supports": "skeleton, sections, interplay, dynamics"},
-      {"source": "Mark Levine, The Jazz Piano Book, 1989", "url": "", "supports": "harmony"},
-      {"source": "Mark Vail, The Synthesizer, 2014", "url": "", "supports": "setup, sound"}
+      {
+        "source": "No dedicated waltz-synth method found; the role is a doubling of the piano",
+        "url": "",
+        "supports": "skeleton, sections, interplay, dynamics"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, sound"
+      }
     ],
-    "confidence": {"skeleton": "low", "sections": "low", "interplay": "low", "harmony": "medium"}
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low",
+      "harmony": "medium"
+    },
+    "v2": {
+      "track_role": "melodic_riff",
+      "semantic_tags": [
+        "34",
+        "jazz",
+        "jazzwaltz",
+        "swing",
+        "synth",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
   {
     "id": "Jazz/Synth/hard-bop",
@@ -251,10 +582,21 @@
     "instrument": "Synth",
     "style": "hard-bop",
     "app_id": null,
-    "also_called": ["organ synth", "soul-jazz synth"],
+    "also_called": [
+      "organ synth",
+      "soul-jazz synth"
+    ],
     "era_region": "US, 1965 to present; organ is native, synth is an adaptation",
-    "tempo_bpm": [130, 260],
-    "meters": [{"meter": "4/4", "grouping": "6+6+6+6"}],
+    "tempo_bpm": [
+      130,
+      260
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
     "feel": "swing",
     "swing": "long eighth about 60-64% with a backbeat",
     "setup": "Organ-style patch with percussion and a rotary speaker effect, or a warm mono lead doubling the piano",
@@ -284,15 +626,70 @@
       "A pad sustaining through the block chords"
     ],
     "references": [
-      {"artist": "Horace Silver", "title": "Song for My Father", "why": "The block-chord comp the synth doubles"},
-      {"artist": "Jimmy Smith", "title": "Back at the Chicken Shack", "why": "Organ tone and phrasing the patch imitates"}
+      {
+        "artist": "Horace Silver",
+        "title": "Song for My Father",
+        "why": "The block-chord comp the synth doubles"
+      },
+      {
+        "artist": "Jimmy Smith",
+        "title": "Back at the Chicken Shack",
+        "why": "Organ tone and phrasing the patch imitates"
+      }
     ],
     "sources": [
-      {"source": "No dedicated hard-bop synth method found; organ is the native keyboard and synth is a stand-in", "url": "", "supports": "skeleton, sections, interplay, dynamics"},
-      {"source": "Mark Levine, The Jazz Piano Book, 1989", "url": "", "supports": "harmony"},
-      {"source": "Mark Vail, The Synthesizer, 2014", "url": "", "supports": "setup, sound"}
+      {
+        "source": "No dedicated hard-bop synth method found; organ is the native keyboard and synth is a stand-in",
+        "url": "",
+        "supports": "skeleton, sections, interplay, dynamics"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, sound"
+      }
     ],
-    "confidence": {"skeleton": "low", "sections": "low", "interplay": "low", "harmony": "medium"}
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low",
+      "harmony": "medium"
+    },
+    "v2": {
+      "track_role": "melodic_riff",
+      "semantic_tags": [
+        "44",
+        "hardbop",
+        "jazz",
+        "swing",
+        "synth",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
   {
     "id": "Jazz/Synth/modal",
@@ -300,10 +697,21 @@
     "instrument": "Synth",
     "style": "modal",
     "app_id": null,
-    "also_called": ["analog modal lead", "quartal synth"],
+    "also_called": [
+      "analog modal lead",
+      "quartal synth"
+    ],
     "era_region": "US and Europe, 1970 to present",
-    "tempo_bpm": [100, 200],
-    "meters": [{"meter": "4/4", "grouping": "6+6+6+6"}],
+    "tempo_bpm": [
+      100,
+      200
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
     "feel": "swing",
     "swing": "light swing about 58-64%",
     "setup": "Analog mono lead with a round filter, or a warm pad; no sharp attack",
@@ -333,16 +741,75 @@
       "A pad with no movement for 16 bars"
     ],
     "references": [
-      {"artist": "Miles Davis", "title": "So What", "why": "Modal vamp colour"},
-      {"artist": "Herbie Hancock", "title": "Maiden Voyage", "why": "Sus harmony and electric colour"},
-      {"artist": "Weather Report", "title": "Birdland", "why": "Analog lead in a modal fusion setting"}
+      {
+        "artist": "Miles Davis",
+        "title": "So What",
+        "why": "Modal vamp colour"
+      },
+      {
+        "artist": "Herbie Hancock",
+        "title": "Maiden Voyage",
+        "why": "Sus harmony and electric colour"
+      },
+      {
+        "artist": "Weather Report",
+        "title": "Birdland",
+        "why": "Analog lead in a modal fusion setting"
+      }
     ],
     "sources": [
-      {"source": "No dedicated modal-synth method found; the line doubles the piano's quartal harmony", "url": "", "supports": "skeleton, sections, interplay, dynamics"},
-      {"source": "Mark Levine, The Jazz Piano Book, 1989", "url": "", "supports": "harmony"},
-      {"source": "Mark Vail, The Synthesizer, 2014", "url": "", "supports": "setup, sound"}
+      {
+        "source": "No dedicated modal-synth method found; the line doubles the piano's quartal harmony",
+        "url": "",
+        "supports": "skeleton, sections, interplay, dynamics"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, sound"
+      }
     ],
-    "confidence": {"skeleton": "low", "sections": "low", "interplay": "low", "harmony": "medium"}
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low",
+      "harmony": "medium"
+    },
+    "v2": {
+      "track_role": "melodic_riff",
+      "semantic_tags": [
+        "44",
+        "jazz",
+        "modal",
+        "swing",
+        "synth",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
   {
     "id": "Jazz/Synth/straight-eighth",
@@ -350,10 +817,21 @@
     "instrument": "Synth",
     "style": "straight-eighth",
     "app_id": null,
-    "also_called": ["ECM synth pad", "even-eighth synth"],
+    "also_called": [
+      "ECM synth pad",
+      "even-eighth synth"
+    ],
     "era_region": "Europe and US, 1970 to present",
-    "tempo_bpm": [100, 220],
-    "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+    "tempo_bpm": [
+      100,
+      220
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
     "feel": "straight",
     "swing": "none; even eighths",
     "setup": "Rhodes-like or soft pad patch, moderate attack, no chorus",
@@ -383,15 +861,70 @@
       "A pad with no chord change"
     ],
     "references": [
-      {"artist": "Herbie Hancock", "title": "Maiden Voyage", "why": "Sus harmony and electric colour"},
-      {"artist": "Wayne Shorter", "title": "Speak No Evil", "why": "Straight-eighth comping"}
+      {
+        "artist": "Herbie Hancock",
+        "title": "Maiden Voyage",
+        "why": "Sus harmony and electric colour"
+      },
+      {
+        "artist": "Wayne Shorter",
+        "title": "Speak No Evil",
+        "why": "Straight-eighth comping"
+      }
     ],
     "sources": [
-      {"source": "No dedicated straight-eighth synth method found; the role is a doubling of the piano", "url": "", "supports": "skeleton, sections, interplay, dynamics"},
-      {"source": "Mark Levine, The Jazz Piano Book, 1989", "url": "", "supports": "harmony"},
-      {"source": "Mark Vail, The Synthesizer, 2014", "url": "", "supports": "setup, sound"}
+      {
+        "source": "No dedicated straight-eighth synth method found; the role is a doubling of the piano",
+        "url": "",
+        "supports": "skeleton, sections, interplay, dynamics"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, sound"
+      }
     ],
-    "confidence": {"skeleton": "low", "sections": "low", "interplay": "low", "harmony": "medium"}
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low",
+      "harmony": "medium"
+    },
+    "v2": {
+      "track_role": "melodic_riff",
+      "semantic_tags": [
+        "44",
+        "jazz",
+        "straight",
+        "straighteighth",
+        "synth",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
   {
     "id": "Jazz/Synth/new-orleans-second-line",
@@ -399,10 +932,21 @@
     "instrument": "Synth",
     "style": "new-orleans-second-line",
     "app_id": null,
-    "also_called": ["second-line synth", "brass-band synth"],
+    "also_called": [
+      "second-line synth",
+      "brass-band synth"
+    ],
     "era_region": "New Orleans, US, 1970 to present, in hybrid arrangements only",
-    "tempo_bpm": [90, 140],
-    "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+    "tempo_bpm": [
+      90,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
     "feel": "straight",
     "swing": "none; march 16th feel",
     "setup": "Short brass-like or organ-like patch; a pad is wrong for this idiom",
@@ -432,15 +976,70 @@
       "No backbeat accent"
     ],
     "references": [
-      {"artist": "Rebirth Brass Band", "title": "Do Whatcha Wanna", "why": "Brass-band backbeat answers"},
-      {"artist": "The Meters", "title": "Cissy Strut", "why": "New Orleans offbeat comping"}
+      {
+        "artist": "Rebirth Brass Band",
+        "title": "Do Whatcha Wanna",
+        "why": "Brass-band backbeat answers"
+      },
+      {
+        "artist": "The Meters",
+        "title": "Cissy Strut",
+        "why": "New Orleans offbeat comping"
+      }
     ],
     "sources": [
-      {"source": "No dedicated second-line synth method found; the idiom has no native synth role", "url": "", "supports": "skeleton, sections, interplay, dynamics"},
-      {"source": "Stanton Moore, Groove Alchemy, 2010", "url": "", "supports": "interplay"},
-      {"source": "Mark Vail, The Synthesizer, 2014", "url": "", "supports": "setup, sound"}
+      {
+        "source": "No dedicated second-line synth method found; the idiom has no native synth role",
+        "url": "",
+        "supports": "skeleton, sections, interplay, dynamics"
+      },
+      {
+        "source": "Stanton Moore, Groove Alchemy, 2010",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, sound"
+      }
     ],
-    "confidence": {"skeleton": "low", "sections": "low", "interplay": "low", "harmony": "low"}
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low",
+      "harmony": "low"
+    },
+    "v2": {
+      "track_role": "melodic_riff",
+      "semantic_tags": [
+        "44",
+        "jazz",
+        "midtempo",
+        "neworleanssecondline",
+        "straight",
+        "synth"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
   {
     "id": "Jazz/Synth/gypsy-jazz",
@@ -448,10 +1047,21 @@
     "instrument": "Synth",
     "style": "gypsy-jazz",
     "app_id": null,
-    "also_called": ["manouche synth", "hot-club synth"],
+    "also_called": [
+      "manouche synth",
+      "hot-club synth"
+    ],
     "era_region": "Europe, 1970 to present, in hybrid arrangements only",
-    "tempo_bpm": [140, 280],
-    "meters": [{"meter": "4/4", "grouping": "6+6+6+6"}],
+    "tempo_bpm": [
+      140,
+      280
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
     "feel": "swing",
     "swing": "long eighth about 62-66%",
     "setup": "Short plucked or accordion-like patch; a pad is wrong for this idiom",
@@ -481,14 +1091,65 @@
       "The synth in the violin's register"
     ],
     "references": [
-      {"artist": "Django Reinhardt", "title": "Minor Swing", "why": "La pompe pulse"},
-      {"artist": "Django Reinhardt", "title": "Nuages", "why": "Slow gypsy swing comping"}
+      {
+        "artist": "Django Reinhardt",
+        "title": "Minor Swing",
+        "why": "La pompe pulse"
+      },
+      {
+        "artist": "Django Reinhardt",
+        "title": "Nuages",
+        "why": "Slow gypsy swing comping"
+      }
     ],
     "sources": [
-      {"source": "No dedicated gypsy-jazz synth method found; the idiom is guitar-led and has no native synth role", "url": "", "supports": "skeleton, sections, interplay, harmony"},
-      {"source": "Michael Dregni, Django: The Life and Music of a Gypsy Legend, 2004", "url": "", "supports": "era_region, references"}
+      {
+        "source": "No dedicated gypsy-jazz synth method found; the idiom is guitar-led and has no native synth role",
+        "url": "",
+        "supports": "skeleton, sections, interplay, harmony"
+      },
+      {
+        "source": "Michael Dregni, Django: The Life and Music of a Gypsy Legend, 2004",
+        "url": "",
+        "supports": "era_region, references"
+      }
     ],
-    "confidence": {"skeleton": "low", "sections": "low", "interplay": "low", "harmony": "low"}
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low",
+      "harmony": "low"
+    },
+    "v2": {
+      "track_role": "melodic_riff",
+      "semantic_tags": [
+        "44",
+        "gypsyjazz",
+        "jazz",
+        "swing",
+        "synth",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
   {
     "id": "Jazz/Synth/big-band",
@@ -496,10 +1157,21 @@
     "instrument": "Synth",
     "style": "big-band",
     "app_id": null,
-    "also_called": ["orchestra synth", "brass pad"],
+    "also_called": [
+      "orchestra synth",
+      "brass pad"
+    ],
     "era_region": "US, 1975 to present, in hybrid arrangements only",
-    "tempo_bpm": [100, 260],
-    "meters": [{"meter": "4/4", "grouping": "6+6+6+6"}],
+    "tempo_bpm": [
+      100,
+      260
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
     "feel": "swing",
     "swing": "long eighth about 60-66%",
     "setup": "Warm brass-like pad or cluster patch; a synth string pad can double a written section",
@@ -529,15 +1201,70 @@
       "An EDM timbre in a swing chart"
     ],
     "references": [
-      {"artist": "Count Basie Orchestra", "title": "Corner Pocket", "why": "The brass section the synth doubles"},
-      {"artist": "Thad Jones and Mel Lewis", "title": "Us", "why": "Modern big-band writing"}
+      {
+        "artist": "Count Basie Orchestra",
+        "title": "Corner Pocket",
+        "why": "The brass section the synth doubles"
+      },
+      {
+        "artist": "Thad Jones and Mel Lewis",
+        "title": "Us",
+        "why": "Modern big-band writing"
+      }
     ],
     "sources": [
-      {"source": "No dedicated big-band synth method found; the synth doubles written brass or string pads", "url": "", "supports": "skeleton, sections, interplay, dynamics"},
-      {"source": "Sammy Nestico, The Complete Arranger, 1993", "url": "", "supports": "sections"},
-      {"source": "Mark Vail, The Synthesizer, 2014", "url": "", "supports": "setup, sound"}
+      {
+        "source": "No dedicated big-band synth method found; the synth doubles written brass or string pads",
+        "url": "",
+        "supports": "skeleton, sections, interplay, dynamics"
+      },
+      {
+        "source": "Sammy Nestico, The Complete Arranger, 1993",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, sound"
+      }
     ],
-    "confidence": {"skeleton": "low", "sections": "low", "interplay": "low", "harmony": "low"}
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low",
+      "harmony": "low"
+    },
+    "v2": {
+      "track_role": "melodic_riff",
+      "semantic_tags": [
+        "44",
+        "bigband",
+        "jazz",
+        "swing",
+        "synth",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
   {
     "id": "Jazz/Synth/jazz-fusion-4-4",
@@ -545,10 +1272,22 @@
     "instrument": "Synth",
     "style": "jazz-fusion-4-4",
     "app_id": null,
-    "also_called": ["analog fusion lead", "sync lead", "fusion synth bass"],
+    "also_called": [
+      "analog fusion lead",
+      "sync lead",
+      "fusion synth bass"
+    ],
     "era_region": "US and UK, 1969 to 1985",
-    "tempo_bpm": [90, 160],
-    "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+    "tempo_bpm": [
+      90,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
     "feel": "straight",
     "swing": "none; straight 16ths",
     "setup": "Analog mono lead with a resonant filter and portamento, plus a poly pad; the lead is the voice, the pad is the bed",
@@ -578,16 +1317,75 @@
       "No pitch bend or portamento in a fusion lead"
     ],
     "references": [
-      {"artist": "Herbie Hancock", "title": "Chameleon", "why": "Analog synth lead and bass"},
-      {"artist": "Weather Report", "title": "Birdland", "why": "Lead synth melody over a fusion vamp"},
-      {"artist": "The Brecker Brothers", "title": "Some Skunk Funk", "why": "Fast fusion lead and comp"}
+      {
+        "artist": "Herbie Hancock",
+        "title": "Chameleon",
+        "why": "Analog synth lead and bass"
+      },
+      {
+        "artist": "Weather Report",
+        "title": "Birdland",
+        "why": "Lead synth melody over a fusion vamp"
+      },
+      {
+        "artist": "The Brecker Brothers",
+        "title": "Some Skunk Funk",
+        "why": "Fast fusion lead and comp"
+      }
     ],
     "sources": [
-      {"source": "No dedicated jazz-fusion synth method found; the lead role is learned from recordings", "url": "", "supports": "skeleton, sections, interplay, dynamics"},
-      {"source": "Mark Vail, The Synthesizer, 2014", "url": "", "supports": "setup, sound"},
-      {"source": "Mark Levine, The Jazz Piano Book, 1989", "url": "", "supports": "harmony"}
+      {
+        "source": "No dedicated jazz-fusion synth method found; the lead role is learned from recordings",
+        "url": "",
+        "supports": "skeleton, sections, interplay, dynamics"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, sound"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony"
+      }
     ],
-    "confidence": {"skeleton": "low", "sections": "low", "interplay": "low", "harmony": "medium"}
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low",
+      "harmony": "medium"
+    },
+    "v2": {
+      "track_role": "melodic_riff",
+      "semantic_tags": [
+        "44",
+        "jazz",
+        "jazzfusion44",
+        "midtempo",
+        "straight",
+        "synth"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
   {
     "id": "Jazz/Synth/jazz-fusion-7-4",
@@ -595,10 +1393,21 @@
     "instrument": "Synth",
     "style": "jazz-fusion-7-4",
     "app_id": null,
-    "also_called": ["seven-four fusion lead", "odd-meter synth"],
+    "also_called": [
+      "seven-four fusion lead",
+      "odd-meter synth"
+    ],
     "era_region": "US, 1970 to 1980",
-    "tempo_bpm": [80, 150],
-    "meters": [{"meter": "7/4", "grouping": "16+12"}],
+    "tempo_bpm": [
+      80,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "7/4",
+        "grouping": "16+12"
+      }
+    ],
     "feel": "straight",
     "swing": "none; straight 16ths",
     "setup": "Analog mono lead, resonant filter, portamento; a poly pad for the vamp",
@@ -628,14 +1437,65 @@
       "No filter or bend movement"
     ],
     "references": [
-      {"artist": "Mahavishnu Orchestra", "title": "The Dance of Maya", "why": "7/4 fusion with a 4+3 grouping"},
-      {"artist": "Dave Brubeck Quartet", "title": "Unsquare Dance", "why": "7/8 odd-meter language"}
+      {
+        "artist": "Mahavishnu Orchestra",
+        "title": "The Dance of Maya",
+        "why": "7/4 fusion with a 4+3 grouping"
+      },
+      {
+        "artist": "Dave Brubeck Quartet",
+        "title": "Unsquare Dance",
+        "why": "7/8 odd-meter language"
+      }
     ],
     "sources": [
-      {"source": "No dedicated 7/4 fusion synth method found; the grouping map and recordings are the support", "url": "", "supports": "skeleton, sections, interplay, harmony"},
-      {"source": "Mark Vail, The Synthesizer, 2014", "url": "", "supports": "setup, sound"}
+      {
+        "source": "No dedicated 7/4 fusion synth method found; the grouping map and recordings are the support",
+        "url": "",
+        "supports": "skeleton, sections, interplay, harmony"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, sound"
+      }
     ],
-    "confidence": {"skeleton": "low", "sections": "low", "interplay": "low", "harmony": "low"}
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low",
+      "harmony": "low"
+    },
+    "v2": {
+      "track_role": "melodic_riff",
+      "semantic_tags": [
+        "74",
+        "jazz",
+        "jazzfusion74",
+        "midtempo",
+        "straight",
+        "synth"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
   {
     "id": "Jazz/Synth/jazz-fusion-11-4",
@@ -643,10 +1503,21 @@
     "instrument": "Synth",
     "style": "jazz-fusion-11-4",
     "app_id": null,
-    "also_called": ["eleven-four fusion lead", "additive synth"],
+    "also_called": [
+      "eleven-four fusion lead",
+      "additive synth"
+    ],
     "era_region": "US and Europe, 1970 to present",
-    "tempo_bpm": [70, 140],
-    "meters": [{"meter": "11/4", "grouping": "12+12+12+8"}],
+    "tempo_bpm": [
+      70,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "11/4",
+        "grouping": "12+12+12+8"
+      }
+    ],
     "feel": "straight",
     "swing": "none; straight 16ths",
     "setup": "Analog mono lead or arpeggiator, resonant filter; a poly pad for the vamp",
@@ -676,13 +1547,64 @@
       "No filter movement"
     ],
     "references": [
-      {"artist": "Don Ellis Orchestra", "title": "Bulgarian Bulge", "why": "11/8 additive jazz language"},
-      {"artist": "Mahavishnu Orchestra", "title": "The Dance of Maya", "why": "Odd-meter fusion vocabulary"}
+      {
+        "artist": "Don Ellis Orchestra",
+        "title": "Bulgarian Bulge",
+        "why": "11/8 additive jazz language"
+      },
+      {
+        "artist": "Mahavishnu Orchestra",
+        "title": "The Dance of Maya",
+        "why": "Odd-meter fusion vocabulary"
+      }
     ],
     "sources": [
-      {"source": "No dedicated 11/4 fusion synth method found; the grouping map and recordings are the support", "url": "", "supports": "skeleton, sections, interplay, harmony"},
-      {"source": "Mark Vail, The Synthesizer, 2014", "url": "", "supports": "setup, sound"}
+      {
+        "source": "No dedicated 11/4 fusion synth method found; the grouping map and recordings are the support",
+        "url": "",
+        "supports": "skeleton, sections, interplay, harmony"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, sound"
+      }
     ],
-    "confidence": {"skeleton": "low", "sections": "low", "interplay": "low", "harmony": "low"}
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low",
+      "harmony": "low"
+    },
+    "v2": {
+      "track_role": "melodic_riff",
+      "semantic_tags": [
+        "114",
+        "jazz",
+        "jazzfusion114",
+        "midtempo",
+        "straight",
+        "synth"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   }
 ]

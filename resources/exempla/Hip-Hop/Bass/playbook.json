@@ -1,755 +1,995 @@
 [
- {
-  "id": "Hip-Hop/Bass/boom-bap",
-  "genre": "Hip-Hop",
-  "instrument": "Bass",
-  "style": "boom-bap",
-  "app_id": null,
-  "also_called": [
-   "east-coast-bass",
-   "sample-bass",
-   "sub-bass"
-  ],
-  "era_region": "US East Coast, about 1988-1998",
-  "tempo_bpm": [
-   85,
-   95
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "6+6+6+6"
-   }
-  ],
-  "feel": "swing",
-  "swing": "heavy, 16ths at about 55-62%",
-  "setup": "Sampled upright or electric bass from a soul or jazz record, or a simple sine sub doubling the sample; flat, dry, no fret noise in the programmed parts",
-  "skeleton": "Root on beat 1 held through the swung first half of beat 1, a second root on the '&' of 2, a short root on beat 3, and the fifth on beat 4; the line locks to the kick and leaves beat 2 and beat 4 mostly empty.",
-  "figure_length_bars": 2,
-  "repetition": "One- or two-bar cell repeated with the sample loop, not re-composed each bar",
-  "variation": "Adds a b7 or a chromatic approach at the end of a 4-bar phrase; drops out for a bar under a vocal tag",
-  "phrase_ends": "Chromatic approach in the last beat of bar 4; a 5-b7-A walk in bar 8 into the hook",
-  "sections": {
-   "intro": "Tacet, or a filtered sample low end with no separate bass",
-   "verse": "Root and fifth cell locked to the kick; wide space on beats 2 and 4",
-   "pre_chorus": "No separate pre-chorus; a two-bar filter lift or a root pedal",
-   "chorus": "Same cell with an octave pop and slightly higher velocity; the sample low end doubles it",
-   "bridge": "Drops to a root pedal or rests while the drums and DJ carry the section",
-   "breakdown": "Bass rests for one or two bars, then enters on a beat-4 approach",
-   "solo": "Root cell under a DJ break, no extra fills",
-   "outro": "Simplifies to the root and fades with the sample"
+  {
+    "id": "Hip-Hop/Bass/boom-bap",
+    "genre": "Hip-Hop",
+    "instrument": "Bass",
+    "style": "boom-bap",
+    "app_id": null,
+    "also_called": [
+      "east-coast-bass",
+      "sample-bass",
+      "sub-bass"
+    ],
+    "era_region": "US East Coast, about 1988-1998",
+    "tempo_bpm": [
+      85,
+      95
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "heavy, 16ths at about 55-62%",
+    "setup": "Sampled upright or electric bass from a soul or jazz record, or a simple sine sub doubling the sample; flat, dry, no fret noise in the programmed parts",
+    "skeleton": "Root on beat 1 held through the swung first half of beat 1, a second root on the '&' of 2, a short root on beat 3, and the fifth on beat 4; the line locks to the kick and leaves beat 2 and beat 4 mostly empty.",
+    "figure_length_bars": 2,
+    "repetition": "One- or two-bar cell repeated with the sample loop, not re-composed each bar",
+    "variation": "Adds a b7 or a chromatic approach at the end of a 4-bar phrase; drops out for a bar under a vocal tag",
+    "phrase_ends": "Chromatic approach in the last beat of bar 4; a 5-b7-A walk in bar 8 into the hook",
+    "sections": {
+      "intro": "Tacet, or a filtered sample low end with no separate bass",
+      "verse": "Root and fifth cell locked to the kick; wide space on beats 2 and 4",
+      "pre_chorus": "No separate pre-chorus; a two-bar filter lift or a root pedal",
+      "chorus": "Same cell with an octave pop and slightly higher velocity; the sample low end doubles it",
+      "bridge": "Drops to a root pedal or rests while the drums and DJ carry the section",
+      "breakdown": "Bass rests for one or two bars, then enters on a beat-4 approach",
+      "solo": "Root cell under a DJ break, no extra fills",
+      "outro": "Simplifies to the root and fades with the sample"
+    },
+    "dynamics": "Beat-1 root at 8, pickup roots at 6-7, fifth at 6, approach notes at 5; no accents on the backbeat",
+    "register": "MIDI 28..52 (E1 to E3; middle C = 60 = C3)",
+    "harmony": "Roots, fifths, occasional b7 and chromatic approach notes; no extended harmony",
+    "interplay": "Locks to the kick and the sample low end; leaves the middle open for the vocal and sample chops",
+    "fake_signs": [
+      "A busy walking line under a two-chord loop",
+      "Roots on every beat with no space",
+      "A bright modern bass with fret noise and wide stereo",
+      "Octave pops in every bar",
+      "A bass that fights the sampled low end instead of doubling it"
+    ],
+    "references": [
+      {
+        "artist": "Nas",
+        "title": "N.Y. State of Mind",
+        "why": "Sparse sub roots under a swung break"
+      },
+      {
+        "artist": "Gang Starr",
+        "title": "Mass Appeal",
+        "why": "Simple fifth and root cell that locks to the kick"
+      },
+      {
+        "artist": "Mobb Deep",
+        "title": "Shook Ones, Pt. II",
+        "why": "Filtered low end with wide space between notes"
+      },
+      {
+        "artist": "Black Moon",
+        "title": "Who Got da Props?",
+        "why": "Short roots and a chromatic approach at phrase ends"
+      }
+    ],
+    "sources": [
+      {
+        "source": "The Lucerne Groove Library (2026 Expansion), OSF",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Joseph G. Schloss, Making Beats, 2004",
+        "url": "",
+        "supports": "repetition, variation"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "harmonic_anchor",
+      "semantic_tags": [
+        "44",
+        "bass",
+        "boombap",
+        "hiphop",
+        "midtempo",
+        "swing"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 6.0,
+        "high": 2.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Beat-1 root at 8, pickup roots at 6-7, fifth at 6, approach notes at 5; no accents on the backbeat",
-  "register": "MIDI 28..52 (E1 to E3; middle C = 60 = C3)",
-  "harmony": "Roots, fifths, occasional b7 and chromatic approach notes; no extended harmony",
-  "interplay": "Locks to the kick and the sample low end; leaves the middle open for the vocal and sample chops",
-  "fake_signs": [
-   "A busy walking line under a two-chord loop",
-   "Roots on every beat with no space",
-   "A bright modern bass with fret noise and wide stereo",
-   "Octave pops in every bar",
-   "A bass that fights the sampled low end instead of doubling it"
-  ],
-  "references": [
-   {
-    "artist": "Nas",
-    "title": "N.Y. State of Mind",
-    "why": "Sparse sub roots under a swung break"
-   },
-   {
-    "artist": "Gang Starr",
-    "title": "Mass Appeal",
-    "why": "Simple fifth and root cell that locks to the kick"
-   },
-   {
-    "artist": "Mobb Deep",
-    "title": "Shook Ones, Pt. II",
-    "why": "Filtered low end with wide space between notes"
-   },
-   {
-    "artist": "Black Moon",
-    "title": "Who Got da Props?",
-    "why": "Short roots and a chromatic approach at phrase ends"
-   }
-  ],
-  "sources": [
-   {
-    "source": "The Lucerne Groove Library (2026 Expansion), OSF",
-    "url": "https://osf.io/sfwcg/",
-    "supports": "skeleton, dynamics"
-   },
-   {
-    "source": "Joseph G. Schloss, Making Beats, 2004",
-    "url": "",
-    "supports": "repetition, variation"
-   },
-   {
-    "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
-    "url": "",
-    "supports": "sections, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "high",
-   "sections": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Hip-Hop/Bass/g-funk",
-  "genre": "Hip-Hop",
-  "instrument": "Bass",
-  "style": "g-funk",
-  "app_id": null,
-  "also_called": [
-   "west-coast-808",
-   "gfunk-bass",
-   "sine-808"
-  ],
-  "era_region": "US West Coast, about 1992-1998",
-  "tempo_bpm": [
-   90,
-   100
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "light, notes sit behind the grid",
-  "setup": "Deep 808 sine sub with long decay and portamento, or a sampled funk bass with the highs rolled off; mono, no fret noise",
-  "skeleton": "A melodic 808/Moog line rather than a held root: the root lands on beat 1 and holds, the line walks up through b3, 4 and 5, and a 16th-note b7-5-b3-A pickup at the end of the second bar leads into the next chord. The written pitches are glide targets, and the 808 slides between them.",
-  "figure_length_bars": 2,
-  "repetition": "A two-bar cell repeated under the verse, with the lead answering every second bar.",
-  "variation": "Moves the fifth to the octave, adds a b7 or a chromatic approach at the end of a 4-bar phrase",
-  "phrase_ends": "The b7-5-b3-A pickup in the last beat of bar 2; a longer slide and octave lift in bar 8.",
-  "sections": {
-   "intro": "Tacet or a filtered 808 root under the lead motif",
-   "verse": "Melodic root-b3-4-5 line with slow glides; wide space for the vocal",
-   "pre_chorus": "No separate pre-chorus; a two-bar filter lift or a root pedal",
-   "chorus": "More movement between root, b3, 4 and 5; octave lift on beat 1; louder 808",
-   "bridge": "Minor-key detour with a sustained root and one slide",
-   "breakdown": "808 alone for two bars, then a slide back into the hook",
-   "solo": "Root and fifth under the lead solo, no extra notes",
-   "outro": "Sustained root and a final glide, then fade"
+  {
+    "id": "Hip-Hop/Bass/g-funk",
+    "genre": "Hip-Hop",
+    "instrument": "Bass",
+    "style": "g-funk",
+    "app_id": null,
+    "also_called": [
+      "west-coast-808",
+      "gfunk-bass",
+      "sine-808"
+    ],
+    "era_region": "US West Coast, about 1992-1998",
+    "tempo_bpm": [
+      90,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light, notes sit behind the grid",
+    "setup": "Deep 808 sine sub with long decay and portamento, or a sampled funk bass with the highs rolled off; mono, no fret noise",
+    "skeleton": "A melodic 808/Moog line rather than a held root: the root lands on beat 1 and holds, the line walks up through b3, 4 and 5, and a 16th-note b7-5-b3-A pickup at the end of the second bar leads into the next chord. The written pitches are glide targets, and the 808 slides between them.",
+    "figure_length_bars": 2,
+    "repetition": "A two-bar cell repeated under the verse, with the lead answering every second bar.",
+    "variation": "Moves the fifth to the octave, adds a b7 or a chromatic approach at the end of a 4-bar phrase",
+    "phrase_ends": "The b7-5-b3-A pickup in the last beat of bar 2; a longer slide and octave lift in bar 8.",
+    "sections": {
+      "intro": "Tacet or a filtered 808 root under the lead motif",
+      "verse": "Melodic root-b3-4-5 line with slow glides; wide space for the vocal",
+      "pre_chorus": "No separate pre-chorus; a two-bar filter lift or a root pedal",
+      "chorus": "More movement between root, b3, 4 and 5; octave lift on beat 1; louder 808",
+      "bridge": "Minor-key detour with a sustained root and one slide",
+      "breakdown": "808 alone for two bars, then a slide back into the hook",
+      "solo": "Root and fifth under the lead solo, no extra notes",
+      "outro": "Sustained root and a final glide, then fade"
+    },
+    "dynamics": "Beat-1 root at 9, b3 and 4 at 6, fifth at 7, the 16th pickup at 5 to 6; glides unaccented.",
+    "register": "MIDI 28..45 (E1 to A2; middle C = 60 = C3)",
+    "harmony": "Key-relative degrees: roots, b3, 4, fifth, b7 and chromatic approach targets; no chords.",
+    "interplay": "Locks under the kick and leaves the whiny lead its own octave; Rhodes and guitar fill the middle",
+    "fake_signs": [
+      "Short separated 808 notes with no glide",
+      "A thin, bright bass instead of a deep sine",
+      "A busy line that fights the lead",
+      "A held root with no melodic movement",
+      "A bass that plays through the vocal's rests"
+    ],
+    "references": [
+      {
+        "artist": "Dr. Dre",
+        "title": "Nuthin' but a 'G' Thang",
+        "why": "A melodic 808 line under a lazy West Coast pocket"
+      },
+      {
+        "artist": "Snoop Dogg",
+        "title": "Gin and Juice",
+        "why": "Deep 808 with a slow glide under Rhodes"
+      },
+      {
+        "artist": "2Pac",
+        "title": "California Love",
+        "why": "Wide 808 line with a simple fifth answer"
+      },
+      {
+        "artist": "Warren G",
+        "title": "Regulate",
+        "why": "Smooth 808 glide and space for the vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup, sections, dynamics"
+      },
+      {
+        "source": "Bobby Owsinski, The Mixing Engineer's Handbook, 2017",
+        "url": "",
+        "supports": "dynamics, interplay"
+      },
+      {
+        "source": "No dedicated G-funk bass method found; the 808 glide practice is reconstructed from West Coast recordings and general 808 production practice",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "harmonic_anchor",
+      "semantic_tags": [
+        "44",
+        "bass",
+        "gfunk",
+        "hiphop",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 6.0,
+        "high": 2.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Beat-1 root at 9, b3 and 4 at 6, fifth at 7, the 16th pickup at 5 to 6; glides unaccented.",
-  "register": "MIDI 28..45 (E1 to A2; middle C = 60 = C3)",
-  "harmony": "Key-relative degrees: roots, b3, 4, fifth, b7 and chromatic approach targets; no chords.",
-  "interplay": "Locks under the kick and leaves the whiny lead its own octave; Rhodes and guitar fill the middle",
-  "fake_signs": [
-   "Short separated 808 notes with no glide",
-   "A thin, bright bass instead of a deep sine",
-   "A busy line that fights the lead",
-   "A held root with no melodic movement",
-   "A bass that plays through the vocal's rests"
-  ],
-  "references": [
-   {
-    "artist": "Dr. Dre",
-    "title": "Nuthin' but a 'G' Thang",
-    "why": "A melodic 808 line under a lazy West Coast pocket"
-   },
-   {
-    "artist": "Snoop Dogg",
-    "title": "Gin and Juice",
-    "why": "Deep 808 with a slow glide under Rhodes"
-   },
-   {
-    "artist": "2Pac",
-    "title": "California Love",
-    "why": "Wide 808 line with a simple fifth answer"
-   },
-   {
-    "artist": "Warren G",
-    "title": "Regulate",
-    "why": "Smooth 808 glide and space for the vocal"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
-    "url": "",
-    "supports": "setup, sections, dynamics"
-   },
-   {
-    "source": "Bobby Owsinski, The Mixing Engineer's Handbook, 2017",
-    "url": "",
-    "supports": "dynamics, interplay"
-   },
-   {
-    "source": "No dedicated G-funk bass method found; the 808 glide practice is reconstructed from West Coast recordings and general 808 production practice",
-    "url": "",
-    "supports": "skeleton"
-   }
-  ],
-  "confidence": {
-   "skeleton": "low",
-   "sections": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Hip-Hop/Bass/southern-bounce",
-  "genre": "Hip-Hop",
-  "instrument": "Bass",
-  "style": "southern-bounce",
-  "app_id": null,
-  "also_called": [
-   "new-orleans-808",
-   "bounce-bass",
-   "nola-808"
-  ],
-  "era_region": "US New Orleans, about 1991-2005",
-  "tempo_bpm": [
-   92,
-   104
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none",
-  "setup": "808 sine sub or a sampled funk bass with a short decay; mono, slightly distorted at the top of the chorus",
-  "skeleton": "Root on beat 1, octave on the 'a' of 1, root on the '&' of 2, root on beat 3, fifth on beat 4; the line follows the kick and leaves the clap and chant to the top.",
-  "figure_length_bars": 2,
-  "repetition": "Two-bar bounce cell repeated under the verse and hook",
-  "variation": "Adds a b7 or a fifth pickup at the end of a 4-bar phrase; doubles the octave in the hook",
-  "phrase_ends": "5-b7-A walk in the last two beats of bar 4; a longer octave climb in bar 8",
-  "sections": {
-   "intro": "Tacet or a bare 808 root under the chant",
-   "verse": "Root, octave and fifth locked to the kick; wide space on the clap",
-   "pre_chorus": "No separate pre-chorus; a two-bar chant lift",
-   "chorus": "Octave pops and a louder 808; the line doubles the chant rhythm",
-   "bridge": "Root pedal under the call-and-response",
-   "breakdown": "808 rests for one bar, then a pickup on the 'a' of 4",
-   "solo": "Root and fifth under a brass or piano break",
-   "outro": "Root repeats and fades with the chant"
+  {
+    "id": "Hip-Hop/Bass/southern-bounce",
+    "genre": "Hip-Hop",
+    "instrument": "Bass",
+    "style": "southern-bounce",
+    "app_id": null,
+    "also_called": [
+      "new-orleans-808",
+      "bounce-bass",
+      "nola-808"
+    ],
+    "era_region": "US New Orleans, about 1991-2005",
+    "tempo_bpm": [
+      92,
+      104
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "808 sine sub or a sampled funk bass with a short decay; mono, slightly distorted at the top of the chorus",
+    "skeleton": "Root on beat 1, octave on the 'a' of 1, root on the '&' of 2, root on beat 3, fifth on beat 4; the line follows the kick and leaves the clap and chant to the top.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar bounce cell repeated under the verse and hook",
+    "variation": "Adds a b7 or a fifth pickup at the end of a 4-bar phrase; doubles the octave in the hook",
+    "phrase_ends": "5-b7-A walk in the last two beats of bar 4; a longer octave climb in bar 8",
+    "sections": {
+      "intro": "Tacet or a bare 808 root under the chant",
+      "verse": "Root, octave and fifth locked to the kick; wide space on the clap",
+      "pre_chorus": "No separate pre-chorus; a two-bar chant lift",
+      "chorus": "Octave pops and a louder 808; the line doubles the chant rhythm",
+      "bridge": "Root pedal under the call-and-response",
+      "breakdown": "808 rests for one bar, then a pickup on the 'a' of 4",
+      "solo": "Root and fifth under a brass or piano break",
+      "outro": "Root repeats and fades with the chant"
+    },
+    "dynamics": "Root at 9, octave at 7, fifth at 6, no accents on the clap",
+    "register": "MIDI 28..48 (E1 to C3; middle C = 60 = C3)",
+    "harmony": "Roots, octaves, fifths and occasional b7; no chords",
+    "interplay": "Locks to the 808 kick and leaves the clap, hats and chant in the top; brass samples fill the middle",
+    "fake_signs": [
+      "A busy melodic bass that fights the chant",
+      "No octave movement in the hook",
+      "A clean, thin 808 with no low-end weight",
+      "Roots on every 8th with no space",
+      "A bass that plays over the clap instead of with the kick"
+    ],
+    "references": [
+      {
+        "artist": "Juvenile",
+        "title": "Back That Azz Up",
+        "why": "Simple 808 roots under a bounce chant"
+      },
+      {
+        "artist": "Master P",
+        "title": "Make 'Em Say Uhh!",
+        "why": "808 root and octave with a wide gap for the chant"
+      },
+      {
+        "artist": "Big Tymers",
+        "title": "Still Fly",
+        "why": "Bounce 808 with a bright octave answer"
+      },
+      {
+        "artist": "Hot Boys",
+        "title": "I Need a Hot Girl",
+        "why": "Fast bounce cell with a simple root"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup, sections, dynamics"
+      },
+      {
+        "source": "Jeff Chang, Can't Stop Won't Stop, 2005",
+        "url": "",
+        "supports": "era_region"
+      },
+      {
+        "source": "No dedicated Southern-bounce bass method found; the 808 practice is reconstructed from New Orleans recordings and general 808 production practice",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "harmonic_anchor",
+      "semantic_tags": [
+        "44",
+        "bass",
+        "hiphop",
+        "midtempo",
+        "southernbounce",
+        "straight"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 6.0,
+        "high": 2.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Root at 9, octave at 7, fifth at 6, no accents on the clap",
-  "register": "MIDI 28..48 (E1 to C3; middle C = 60 = C3)",
-  "harmony": "Roots, octaves, fifths and occasional b7; no chords",
-  "interplay": "Locks to the 808 kick and leaves the clap, hats and chant in the top; brass samples fill the middle",
-  "fake_signs": [
-   "A busy melodic bass that fights the chant",
-   "No octave movement in the hook",
-   "A clean, thin 808 with no low-end weight",
-   "Roots on every 8th with no space",
-   "A bass that plays over the clap instead of with the kick"
-  ],
-  "references": [
-   {
-    "artist": "Juvenile",
-    "title": "Back That Azz Up",
-    "why": "Simple 808 roots under a bounce chant"
-   },
-   {
-    "artist": "Master P",
-    "title": "Make 'Em Say Uhh!",
-    "why": "808 root and octave with a wide gap for the chant"
-   },
-   {
-    "artist": "Big Tymers",
-    "title": "Still Fly",
-    "why": "Bounce 808 with a bright octave answer"
-   },
-   {
-    "artist": "Hot Boys",
-    "title": "I Need a Hot Girl",
-    "why": "Fast bounce cell with a simple root"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
-    "url": "",
-    "supports": "setup, sections, dynamics"
-   },
-   {
-    "source": "Jeff Chang, Can't Stop Won't Stop, 2005",
-    "url": "",
-    "supports": "era_region"
-   },
-   {
-    "source": "No dedicated Southern-bounce bass method found; the 808 practice is reconstructed from New Orleans recordings and general 808 production practice",
-    "url": "",
-    "supports": "skeleton, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "low",
-   "sections": "medium",
-   "interplay": "low"
-  }
- },
- {
-  "id": "Hip-Hop/Bass/trap",
-  "genre": "Hip-Hop",
-  "instrument": "Bass",
-  "style": "trap",
-  "app_id": "synth808",
-  "also_called": [
-   "808-bass",
-   "trap-808",
-   "sub-808"
-  ],
-  "era_region": "US Atlanta, about 2003-present",
-  "tempo_bpm": [
-   130,
-   160
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "half-time",
-  "swing": "none",
-  "setup": "808 sine sub with a long decay, portamento and slight saturation; mono, sidechained to the kick",
-  "skeleton": "Root on beat 1 held through beat 2, a slide target b3 on beat 3, fifth on the '&' of 4; the 808 follows the kick and glides between roots rather than jumping.",
-  "figure_length_bars": 2,
-  "repetition": "Two-bar cell repeated under the verse; the slide target changes every 4 bars",
-  "variation": "Moves the slide target to b7 or 4, adds an octave at the end of a phrase, or drops the fifth",
-  "phrase_ends": "b7 and octave pickup in the last group of bar 4; a longer 5-6-b7-A slide in bar 8",
-  "sections": {
-   "intro": "Tacet or a filtered 808 root under the bell loop",
-   "verse": "Root, b3 and fifth with slow glides; 808 follows the kick",
-   "pre_chorus": "No separate pre-chorus; a two-bar filter lift or a root pedal",
-   "chorus": "More movement, an octave on beat 1, and louder saturation",
-   "bridge": "808 alone or a beat switch to a half-time root",
-   "breakdown": "One bar of naked 808 slide before the drop",
-   "solo": "Root and b3 under the lead, no extra notes",
-   "outro": "Sustained root, then a cut"
+  {
+    "id": "Hip-Hop/Bass/trap",
+    "genre": "Hip-Hop",
+    "instrument": "Bass",
+    "style": "trap",
+    "app_id": "synth808",
+    "also_called": [
+      "808-bass",
+      "trap-808",
+      "sub-808"
+    ],
+    "era_region": "US Atlanta, about 2003-present",
+    "tempo_bpm": [
+      130,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none",
+    "setup": "808 sine sub with a long decay, portamento and slight saturation; mono, sidechained to the kick",
+    "skeleton": "Root on beat 1 held through beat 2, a slide target b3 on beat 3, fifth on the '&' of 4; the 808 follows the kick and glides between roots rather than jumping.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar cell repeated under the verse; the slide target changes every 4 bars",
+    "variation": "Moves the slide target to b7 or 4, adds an octave at the end of a phrase, or drops the fifth",
+    "phrase_ends": "b7 and octave pickup in the last group of bar 4; a longer 5-6-b7-A slide in bar 8",
+    "sections": {
+      "intro": "Tacet or a filtered 808 root under the bell loop",
+      "verse": "Root, b3 and fifth with slow glides; 808 follows the kick",
+      "pre_chorus": "No separate pre-chorus; a two-bar filter lift or a root pedal",
+      "chorus": "More movement, an octave on beat 1, and louder saturation",
+      "bridge": "808 alone or a beat switch to a half-time root",
+      "breakdown": "One bar of naked 808 slide before the drop",
+      "solo": "Root and b3 under the lead, no extra notes",
+      "outro": "Sustained root, then a cut"
+    },
+    "dynamics": "Root at 9, b3 at 7, fifth at 6, octave at 8; 808 sits under the kick, never on top",
+    "register": "MIDI 28..45 (E1 to A2; middle C = 60 = C3)",
+    "harmony": "Roots, b3, 4, 5, b7 and octave; no chords",
+    "interplay": "Locks to the kick and leaves the middle for the vocal; bells and pads stay high",
+    "fake_signs": [
+      "Short separated 808 notes with no glide",
+      "Every 808 note at the same pitch and length",
+      "A 808 that plays on top of the kick instead of with it",
+      "A busy line with chord tones in the low register",
+      "No saturation or click on the 808 attack"
+    ],
+    "references": [
+      {
+        "artist": "T.I.",
+        "title": "24's",
+        "why": "Sparse 808 roots under an early trap beat"
+      },
+      {
+        "artist": "Young Jeezy",
+        "title": "Soul Survivor",
+        "why": "Long 808 with a dark bell loop above"
+      },
+      {
+        "artist": "Migos",
+        "title": "Versace",
+        "why": "Repeating 808 root with triplet hat rolls"
+      },
+      {
+        "artist": "Future",
+        "title": "Mask Off",
+        "why": "808 root and fifth under a flute lead"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "skeleton, sections, setup"
+      },
+      {
+        "source": "Amir Said, The BeatTips Manual, 2008",
+        "url": "",
+        "supports": "skeleton, variation, phrase_ends"
+      },
+      {
+        "source": "Bobby Owsinski, The Mixing Engineer's Handbook, 2017",
+        "url": "",
+        "supports": "dynamics, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "harmonic_anchor",
+      "semantic_tags": [
+        "44",
+        "bass",
+        "halftime",
+        "hiphop",
+        "trap",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 6.0,
+        "high": 2.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Root at 9, b3 at 7, fifth at 6, octave at 8; 808 sits under the kick, never on top",
-  "register": "MIDI 28..45 (E1 to A2; middle C = 60 = C3)",
-  "harmony": "Roots, b3, 4, 5, b7 and octave; no chords",
-  "interplay": "Locks to the kick and leaves the middle for the vocal; bells and pads stay high",
-  "fake_signs": [
-   "Short separated 808 notes with no glide",
-   "Every 808 note at the same pitch and length",
-   "A 808 that plays on top of the kick instead of with it",
-   "A busy line with chord tones in the low register",
-   "No saturation or click on the 808 attack"
-  ],
-  "references": [
-   {
-    "artist": "T.I.",
-    "title": "24's",
-    "why": "Sparse 808 roots under an early trap beat"
-   },
-   {
-    "artist": "Young Jeezy",
-    "title": "Soul Survivor",
-    "why": "Long 808 with a dark bell loop above"
-   },
-   {
-    "artist": "Migos",
-    "title": "Versace",
-    "why": "Repeating 808 root with triplet hat rolls"
-   },
-   {
-    "artist": "Future",
-    "title": "Mask Off",
-    "why": "808 root and fifth under a flute lead"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
-    "url": "",
-    "supports": "skeleton, sections, setup"
-   },
-   {
-    "source": "Amir Said, The BeatTips Manual, 2008",
-    "url": "",
-    "supports": "skeleton, variation, phrase_ends"
-   },
-   {
-    "source": "Bobby Owsinski, The Mixing Engineer's Handbook, 2017",
-    "url": "",
-    "supports": "dynamics, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Hip-Hop/Bass/drill",
-  "genre": "Hip-Hop",
-  "instrument": "Bass",
-  "style": "drill",
-  "app_id": null,
-  "also_called": [
-   "sliding-808",
-   "uk-drill-bass",
-   "chicago-808"
-  ],
-  "era_region": "US Chicago, about 2011-2016; UK, 2016-present",
-  "tempo_bpm": [
-   135,
-   145
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "half-time",
-  "swing": "none",
-  "setup": "808 sine sub with a long portamento glide and light distortion; mono, sparse, often the only low element",
-  "skeleton": "Root on beat 1 held through beat 2, a downward slide to b7 on beat 3, back to the root on the '&' of 4; the slide is continuous and the note changes are targets, not attacks.",
-  "figure_length_bars": 2,
-  "repetition": "Two-bar cell repeated almost unchanged; the 808 slide carries the variation",
-  "variation": "Moves the slide target to 4 or b3, adds a chromatic approach, or rests for a bar",
-  "phrase_ends": "b7-A slide in the last two beats of bar 4; a longer slide and octave in bar 8",
-  "sections": {
-   "intro": "Tacet or a filtered 808 root under the piano loop",
-   "verse": "Root and b7 slide; wide space, no extra notes",
-   "pre_chorus": "No separate pre-chorus; a one-bar filter lift or rest",
-   "chorus": "More slide movement between root, 4 and b3; louder 808",
-   "bridge": "Beat switch or 808 alone",
-   "breakdown": "One bar of 808 slide and an ad-lib",
-   "solo": "Root and b3 under the bell line",
-   "outro": "Root held, then a quick cut"
+  {
+    "id": "Hip-Hop/Bass/drill",
+    "genre": "Hip-Hop",
+    "instrument": "Bass",
+    "style": "drill",
+    "app_id": null,
+    "also_called": [
+      "sliding-808",
+      "uk-drill-bass",
+      "chicago-808"
+    ],
+    "era_region": "US Chicago, about 2011-2016; UK, 2016-present",
+    "tempo_bpm": [
+      135,
+      145
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none",
+    "setup": "808 sine sub with a long portamento glide and light distortion; mono, sparse, often the only low element",
+    "skeleton": "Root on beat 1 held through beat 2, a downward slide to b7 on beat 3, back to the root on the '&' of 4; the slide is continuous and the note changes are targets, not attacks.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar cell repeated almost unchanged; the 808 slide carries the variation",
+    "variation": "Moves the slide target to 4 or b3, adds a chromatic approach, or rests for a bar",
+    "phrase_ends": "b7-A slide in the last two beats of bar 4; a longer slide and octave in bar 8",
+    "sections": {
+      "intro": "Tacet or a filtered 808 root under the piano loop",
+      "verse": "Root and b7 slide; wide space, no extra notes",
+      "pre_chorus": "No separate pre-chorus; a one-bar filter lift or rest",
+      "chorus": "More slide movement between root, 4 and b3; louder 808",
+      "bridge": "Beat switch or 808 alone",
+      "breakdown": "One bar of 808 slide and an ad-lib",
+      "solo": "Root and b3 under the bell line",
+      "outro": "Root held, then a quick cut"
+    },
+    "dynamics": "Root at 9, b7 at 7, approach at 6; no accents above the 808",
+    "register": "MIDI 28..45 (E1 to A2; middle C = 60 = C3)",
+    "harmony": "Roots, b3, 4, 5, b7 and chromatic approach targets; no chords",
+    "interplay": "Locks under the single snare on 3 and leaves the cold piano and vocal their space",
+    "fake_signs": [
+      "An 808 that jumps between pitches with no glide",
+      "A busy bass with several notes per beat",
+      "A warm, wide low end instead of a narrow distorted 808",
+      "No slide at the end of a phrase",
+      "A bass that doubles the piano loop"
+    ],
+    "references": [
+      {
+        "artist": "Chief Keef",
+        "title": "I Don't Like",
+        "why": "Sparse 808 under a blunt Chicago beat"
+      },
+      {
+        "artist": "Lil Durk",
+        "title": "Dis Ain't What U Want",
+        "why": "Cold loop over a sliding 808"
+      },
+      {
+        "artist": "Pop Smoke",
+        "title": "Dior",
+        "why": "UK drill 808 slide with a sparse snare"
+      },
+      {
+        "artist": "Headie One",
+        "title": "Know Better",
+        "why": "Dry drill 808 with gaps for the vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup, sections, dynamics"
+      },
+      {
+        "source": "No dedicated drill bass method found; the sliding 808 practice is reconstructed from Chicago and UK recordings and general 808 production practice",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "harmonic_anchor",
+      "semantic_tags": [
+        "44",
+        "bass",
+        "drill",
+        "halftime",
+        "hiphop",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 6.0,
+        "high": 2.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Root at 9, b7 at 7, approach at 6; no accents above the 808",
-  "register": "MIDI 28..45 (E1 to A2; middle C = 60 = C3)",
-  "harmony": "Roots, b3, 4, 5, b7 and chromatic approach targets; no chords",
-  "interplay": "Locks under the single snare on 3 and leaves the cold piano and vocal their space",
-  "fake_signs": [
-   "An 808 that jumps between pitches with no glide",
-   "A busy bass with several notes per beat",
-   "A warm, wide low end instead of a narrow distorted 808",
-   "No slide at the end of a phrase",
-   "A bass that doubles the piano loop"
-  ],
-  "references": [
-   {
-    "artist": "Chief Keef",
-    "title": "I Don't Like",
-    "why": "Sparse 808 under a blunt Chicago beat"
-   },
-   {
-    "artist": "Lil Durk",
-    "title": "Dis Ain't What U Want",
-    "why": "Cold loop over a sliding 808"
-   },
-   {
-    "artist": "Pop Smoke",
-    "title": "Dior",
-    "why": "UK drill 808 slide with a sparse snare"
-   },
-   {
-    "artist": "Headie One",
-    "title": "Know Better",
-    "why": "Dry drill 808 with gaps for the vocal"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
-    "url": "",
-    "supports": "setup, sections, dynamics"
-   },
-   {
-    "source": "No dedicated drill bass method found; the sliding 808 practice is reconstructed from Chicago and UK recordings and general 808 production practice",
-    "url": "",
-    "supports": "skeleton, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "low",
-   "sections": "medium",
-   "interplay": "low"
-  }
- },
- {
-  "id": "Hip-Hop/Bass/lo-fi",
-  "genre": "Hip-Hop",
-  "instrument": "Bass",
-  "style": "lo-fi",
-  "app_id": null,
-  "also_called": [
-   "lofi-bass",
-   "chillhop-bass",
-   "dusty-bass"
-  ],
-  "era_region": "Global, about 2010-present, rooted in 1990s sample-based production",
-  "tempo_bpm": [
-   70,
-   90
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "light, notes sit behind the grid",
-  "setup": "Soft electric or upright-style bass sample, or a round sine sub; low-pass filtered, mono, slightly late",
-  "skeleton": "Soft root on beat 1, a second root on the '&' of 2, a fifth on the '&' of 3, and a held tail; notes are short, quiet and behind the grid.",
-  "figure_length_bars": 2,
-  "repetition": "Two- or four-bar loop repeated for the whole track",
-  "variation": "Adds a b7 or a ghost root every 4 bars; drops out under a filtered breakdown",
-  "phrase_ends": "b7 and chromatic approach in the last two beats of bar 4; a held root or a dropout in bar 8",
-  "sections": {
-   "intro": "Tacet or a filtered root under the loop",
-   "verse": "Root and fifth cell, soft and late; wide space",
-   "pre_chorus": "No separate pre-chorus; a filter opening or dropout",
-   "chorus": "Same cell slightly louder, with one octave or b7 answer",
-   "bridge": "Bass rests while the loop runs alone",
-   "breakdown": "Root pedal or silence under the filtered loop",
-   "solo": "Root and fifth under the melodic sample",
-   "outro": "Root fades with the loop or stops with the tape"
+  {
+    "id": "Hip-Hop/Bass/lo-fi",
+    "genre": "Hip-Hop",
+    "instrument": "Bass",
+    "style": "lo-fi",
+    "app_id": null,
+    "also_called": [
+      "lofi-bass",
+      "chillhop-bass",
+      "dusty-bass"
+    ],
+    "era_region": "Global, about 2010-present, rooted in 1990s sample-based production",
+    "tempo_bpm": [
+      70,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light, notes sit behind the grid",
+    "setup": "Soft electric or upright-style bass sample, or a round sine sub; low-pass filtered, mono, slightly late",
+    "skeleton": "Soft root on beat 1, a second root on the '&' of 2, a fifth on the '&' of 3, and a held tail; notes are short, quiet and behind the grid.",
+    "figure_length_bars": 2,
+    "repetition": "Two- or four-bar loop repeated for the whole track",
+    "variation": "Adds a b7 or a ghost root every 4 bars; drops out under a filtered breakdown",
+    "phrase_ends": "b7 and chromatic approach in the last two beats of bar 4; a held root or a dropout in bar 8",
+    "sections": {
+      "intro": "Tacet or a filtered root under the loop",
+      "verse": "Root and fifth cell, soft and late; wide space",
+      "pre_chorus": "No separate pre-chorus; a filter opening or dropout",
+      "chorus": "Same cell slightly louder, with one octave or b7 answer",
+      "bridge": "Bass rests while the loop runs alone",
+      "breakdown": "Root pedal or silence under the filtered loop",
+      "solo": "Root and fifth under the melodic sample",
+      "outro": "Root fades with the loop or stops with the tape"
+    },
+    "dynamics": "Root at 6, fifth at 4, no accents, tails left to ring",
+    "register": "MIDI 28..50 (E1 to D3; middle C = 60 = C3)",
+    "harmony": "Roots, fifths, occasional b7 and chromatic approach; no chords",
+    "interplay": "Locks softly to the kick and leaves the loop and vocal on top; never masks the sample",
+    "fake_signs": [
+      "A loud busy bass that masks the sample",
+      "Bright modern bass with fret noise",
+      "Roots on every beat with no space",
+      "Perfectly quantized notes",
+      "A bass that plays a full walking line under a two-chord loop"
+    ],
+    "references": [
+      {
+        "artist": "Nujabes",
+        "title": "Feather",
+        "why": "Soft root and fifth under a warm Rhodes loop"
+      },
+      {
+        "artist": "J Dilla",
+        "title": "Time: The Donut of the Heart",
+        "why": "Late, short bass notes under a filtered chop"
+      },
+      {
+        "artist": "DJ Shadow",
+        "title": "Midnight in a Perfect World",
+        "why": "Low, simple roots under a slow loop"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "setup, sections, dynamics"
+      },
+      {
+        "source": "Joseph G. Schloss, Making Beats, 2004",
+        "url": "",
+        "supports": "repetition"
+      },
+      {
+        "source": "No dedicated lo-fi bass method found; the practice is reconstructed from lo-fi recordings and general sample-based production practice",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "harmonic_anchor",
+      "semantic_tags": [
+        "44",
+        "bass",
+        "hiphop",
+        "lofi",
+        "slow",
+        "straight"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 6.0,
+        "high": 2.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Root at 6, fifth at 4, no accents, tails left to ring",
-  "register": "MIDI 28..50 (E1 to D3; middle C = 60 = C3)",
-  "harmony": "Roots, fifths, occasional b7 and chromatic approach; no chords",
-  "interplay": "Locks softly to the kick and leaves the loop and vocal on top; never masks the sample",
-  "fake_signs": [
-   "A loud busy bass that masks the sample",
-   "Bright modern bass with fret noise",
-   "Roots on every beat with no space",
-   "Perfectly quantized notes",
-   "A bass that plays a full walking line under a two-chord loop"
-  ],
-  "references": [
-   {
-    "artist": "Nujabes",
-    "title": "Feather",
-    "why": "Soft root and fifth under a warm Rhodes loop"
-   },
-   {
-    "artist": "J Dilla",
-    "title": "Time: The Donut of the Heart",
-    "why": "Late, short bass notes under a filtered chop"
-   },
-   {
-    "artist": "DJ Shadow",
-    "title": "Midnight in a Perfect World",
-    "why": "Low, simple roots under a slow loop"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
-    "url": "",
-    "supports": "setup, sections, dynamics"
-   },
-   {
-    "source": "Joseph G. Schloss, Making Beats, 2004",
-    "url": "",
-    "supports": "repetition"
-   },
-   {
-    "source": "No dedicated lo-fi bass method found; the practice is reconstructed from lo-fi recordings and general sample-based production practice",
-    "url": "",
-    "supports": "skeleton, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "low",
-   "sections": "medium",
-   "interplay": "low"
-  }
- },
- {
-  "id": "Hip-Hop/Bass/jazz-rap",
-  "genre": "Hip-Hop",
-  "instrument": "Bass",
-  "style": "jazz-rap",
-  "app_id": null,
-  "also_called": [
-   "jazz-hip-hop-bass",
-   "upright-sample",
-   "walking-sample"
-  ],
-  "era_region": "US, about 1989-1998",
-  "tempo_bpm": [
-   85,
-   105
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "light, long 16th about 55-60%; sampled jazz swing, about 56-62%",
-  "setup": "Sampled upright bass with a woody attack and short decay, or a clean electric bass played with fingers and a flat tone",
-  "skeleton": "Root on beat 1, fifth on the 'a' of 1, root on the 'e' of 2, third on beat 3, fifth on the '&' of 3, then b7 and a chromatic approach in beat 4; a light walking motion, not a full jazz walk.",
-  "figure_length_bars": 2,
-  "repetition": "One- or two-bar cell repeated under the verse, with a new approach note every 4 bars",
-  "variation": "Changes the third to b3, adds a sixth or a chromatic approach, or walks in the last bar",
-  "phrase_ends": "5-b7-A walk in the last two beats of bar 4; a fuller walk in bar 8",
-  "sections": {
-   "intro": "Tacet or a root pedal under the break",
-   "verse": "Root, third and fifth with a light walk; space for the piano comp",
-   "pre_chorus": "No separate pre-chorus; a two-bar horn or piano lift",
-   "chorus": "More motion, a sixth and a b7, louder attack",
-   "bridge": "Walks under a horn solo or sampled breakdown",
-   "breakdown": "Root pedal for two bars",
-   "solo": "Walks under the solo, chord tones on beats 1 and 3",
-   "outro": "Root and fifth, then a final approach"
+  {
+    "id": "Hip-Hop/Bass/jazz-rap",
+    "genre": "Hip-Hop",
+    "instrument": "Bass",
+    "style": "jazz-rap",
+    "app_id": null,
+    "also_called": [
+      "jazz-hip-hop-bass",
+      "upright-sample",
+      "walking-sample"
+    ],
+    "era_region": "US, about 1989-1998",
+    "tempo_bpm": [
+      85,
+      105
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light, long 16th about 55-60%; sampled jazz swing, about 56-62%",
+    "setup": "Sampled upright bass with a woody attack and short decay, or a clean electric bass played with fingers and a flat tone",
+    "skeleton": "Root on beat 1, fifth on the 'a' of 1, root on the 'e' of 2, third on beat 3, fifth on the '&' of 3, then b7 and a chromatic approach in beat 4; a light walking motion, not a full jazz walk.",
+    "figure_length_bars": 2,
+    "repetition": "One- or two-bar cell repeated under the verse, with a new approach note every 4 bars",
+    "variation": "Changes the third to b3, adds a sixth or a chromatic approach, or walks in the last bar",
+    "phrase_ends": "5-b7-A walk in the last two beats of bar 4; a fuller walk in bar 8",
+    "sections": {
+      "intro": "Tacet or a root pedal under the break",
+      "verse": "Root, third and fifth with a light walk; space for the piano comp",
+      "pre_chorus": "No separate pre-chorus; a two-bar horn or piano lift",
+      "chorus": "More motion, a sixth and a b7, louder attack",
+      "bridge": "Walks under a horn solo or sampled breakdown",
+      "breakdown": "Root pedal for two bars",
+      "solo": "Walks under the solo, chord tones on beats 1 and 3",
+      "outro": "Root and fifth, then a final approach"
+    },
+    "dynamics": "Beat-1 root at 7, third at 5, fifth at 6, approach at 7; light and even",
+    "register": "MIDI 28..52 (E1 to E3; middle C = 60 = C3)",
+    "harmony": "Roots, thirds, fifths, sixths, b7 and chromatic approaches; occasional 9 on the top",
+    "interplay": "Locks to the kick and the sampled break; leaves the piano comp and horn samples the middle",
+    "fake_signs": [
+      "Roots only with no walking motion",
+      "A heavy rock bass tone",
+      "A bass that plays a full bebop walk under a two-chord loop",
+      "No chromatic approach at phrase ends",
+      "A bass that fights the sampled upright"
+    ],
+    "references": [
+      {
+        "artist": "A Tribe Called Quest",
+        "title": "Check the Rhime",
+        "why": "Light walking bass under a swung break"
+      },
+      {
+        "artist": "De La Soul",
+        "title": "Stakes Is High",
+        "why": "Upright sample with a simple root and fifth"
+      },
+      {
+        "artist": "Digable Planets",
+        "title": "Rebirth of Slick (Cool Like Dat)",
+        "why": "Cool upright bass under a sparse ride"
+      },
+      {
+        "artist": "Guru",
+        "title": "Jazzmatazz",
+        "why": "Live upright bass over a sampled break"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Joseph G. Schloss, Making Beats, 2004",
+        "url": "",
+        "supports": "repetition, variation"
+      },
+      {
+        "source": "Adam Krims, Rap Music and the Poetics of Identity, 2000",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated jazz-rap bass method found; the walking practice is reconstructed from sampled jazz records and general upright bass practice",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "harmonic_anchor",
+      "semantic_tags": [
+        "44",
+        "bass",
+        "hiphop",
+        "jazzrap",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 6.0,
+        "high": 2.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Beat-1 root at 7, third at 5, fifth at 6, approach at 7; light and even",
-  "register": "MIDI 28..52 (E1 to E3; middle C = 60 = C3)",
-  "harmony": "Roots, thirds, fifths, sixths, b7 and chromatic approaches; occasional 9 on the top",
-  "interplay": "Locks to the kick and the sampled break; leaves the piano comp and horn samples the middle",
-  "fake_signs": [
-   "Roots only with no walking motion",
-   "A heavy rock bass tone",
-   "A bass that plays a full bebop walk under a two-chord loop",
-   "No chromatic approach at phrase ends",
-   "A bass that fights the sampled upright"
-  ],
-  "references": [
-   {
-    "artist": "A Tribe Called Quest",
-    "title": "Check the Rhime",
-    "why": "Light walking bass under a swung break"
-   },
-   {
-    "artist": "De La Soul",
-    "title": "Stakes Is High",
-    "why": "Upright sample with a simple root and fifth"
-   },
-   {
-    "artist": "Digable Planets",
-    "title": "Rebirth of Slick (Cool Like Dat)",
-    "why": "Cool upright bass under a sparse ride"
-   },
-   {
-    "artist": "Guru",
-    "title": "Jazzmatazz",
-    "why": "Live upright bass over a sampled break"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Joseph G. Schloss, Making Beats, 2004",
-    "url": "",
-    "supports": "repetition, variation"
-   },
-   {
-    "source": "Adam Krims, Rap Music and the Poetics of Identity, 2000",
-    "url": "",
-    "supports": "sections"
-   },
-   {
-    "source": "No dedicated jazz-rap bass method found; the walking practice is reconstructed from sampled jazz records and general upright bass practice",
-    "url": "",
-    "supports": "skeleton, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "low",
-   "sections": "medium",
-   "interplay": "low"
+  {
+    "id": "Hip-Hop/Bass/phonk",
+    "genre": "Hip-Hop",
+    "instrument": "Bass",
+    "style": "phonk",
+    "app_id": null,
+    "also_called": [
+      "memphis-808",
+      "distorted-808",
+      "drift-808"
+    ],
+    "era_region": "US Memphis, about 1992-2000; global revival, 2015-present",
+    "tempo_bpm": [
+      130,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none",
+    "setup": "Distorted 808 sine sub with tape saturation and a long decay; mono, often clipping",
+    "skeleton": "Root on beat 1 held through beat 2, a second root on beat 3, b7 on beat 4; the 808 is distorted and slides between these targets, with the cowbell riff above it.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar Memphis cell repeated for the whole track",
+    "variation": "Moves b7 to b3 or 5, adds an octave, or rests for a bar under a vocal chop",
+    "phrase_ends": "5-b7-root slide in the last two beats of bar 4; a longer distorted slide in bar 8",
+    "sections": {
+      "intro": "Tacet or a filtered 808 root under the cowbell",
+      "verse": "Root and b7 with a heavy distorted tail; wide space",
+      "pre_chorus": "No separate pre-chorus; a tape stop or filter lift",
+      "chorus": "More movement and harder distortion; octave on beat 1",
+      "bridge": "808 alone for four bars",
+      "breakdown": "One bar of 808 slide and a vocal chop",
+      "solo": "Root and b3 under the cowbell",
+      "outro": "Root held, then a tape stop"
+    },
+    "dynamics": "Root at 9, b7 at 7, fifth at 6, distortion on the attack",
+    "register": "MIDI 28..45 (E1 to A2; middle C = 60 = C3)",
+    "harmony": "Roots, b3, 5, b7 and octave; no chords",
+    "interplay": "Locks to the heavy kick and leaves the cowbell and vocal chop the top; the distortion is part of the pocket",
+    "fake_signs": [
+      "A clean undistorted 808",
+      "No slide between notes",
+      "A busy melodic bass",
+      "A thin low end that disappears on small speakers",
+      "A bass that plays over the cowbell instead of under it"
+    ],
+    "references": [
+      {
+        "artist": "Three 6 Mafia",
+        "title": "Late Nite Tip",
+        "why": "Distorted Memphis 808 under a slow drum machine"
+      },
+      {
+        "artist": "Tommy Wright III",
+        "title": "Meet Yo Maker",
+        "why": "Heavy 808 root with a simple repeating riff"
+      },
+      {
+        "artist": "Freddie Dredd",
+        "title": "GTG",
+        "why": "Modern phonk 808 with hard saturation"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Jeff Chang, Can't Stop Won't Stop, 2005",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "No dedicated phonk bass method found; the distorted 808 practice is reconstructed from Memphis recordings and modern phonk production practice",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "harmonic_anchor",
+      "semantic_tags": [
+        "44",
+        "bass",
+        "halftime",
+        "hiphop",
+        "phonk",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 2.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 6.0,
+        "high": 2.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 3.5,
+        "mid": 2.5,
+        "high": 4.0
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   }
- },
- {
-  "id": "Hip-Hop/Bass/phonk",
-  "genre": "Hip-Hop",
-  "instrument": "Bass",
-  "style": "phonk",
-  "app_id": null,
-  "also_called": [
-   "memphis-808",
-   "distorted-808",
-   "drift-808"
-  ],
-  "era_region": "US Memphis, about 1992-2000; global revival, 2015-present",
-  "tempo_bpm": [
-   130,
-   150
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "half-time",
-  "swing": "none",
-  "setup": "Distorted 808 sine sub with tape saturation and a long decay; mono, often clipping",
-  "skeleton": "Root on beat 1 held through beat 2, a second root on beat 3, b7 on beat 4; the 808 is distorted and slides between these targets, with the cowbell riff above it.",
-  "figure_length_bars": 2,
-  "repetition": "Two-bar Memphis cell repeated for the whole track",
-  "variation": "Moves b7 to b3 or 5, adds an octave, or rests for a bar under a vocal chop",
-  "phrase_ends": "5-b7-root slide in the last two beats of bar 4; a longer distorted slide in bar 8",
-  "sections": {
-   "intro": "Tacet or a filtered 808 root under the cowbell",
-   "verse": "Root and b7 with a heavy distorted tail; wide space",
-   "pre_chorus": "No separate pre-chorus; a tape stop or filter lift",
-   "chorus": "More movement and harder distortion; octave on beat 1",
-   "bridge": "808 alone for four bars",
-   "breakdown": "One bar of 808 slide and a vocal chop",
-   "solo": "Root and b3 under the cowbell",
-   "outro": "Root held, then a tape stop"
-  },
-  "dynamics": "Root at 9, b7 at 7, fifth at 6, distortion on the attack",
-  "register": "MIDI 28..45 (E1 to A2; middle C = 60 = C3)",
-  "harmony": "Roots, b3, 5, b7 and octave; no chords",
-  "interplay": "Locks to the heavy kick and leaves the cowbell and vocal chop the top; the distortion is part of the pocket",
-  "fake_signs": [
-   "A clean undistorted 808",
-   "No slide between notes",
-   "A busy melodic bass",
-   "A thin low end that disappears on small speakers",
-   "A bass that plays over the cowbell instead of under it"
-  ],
-  "references": [
-   {
-    "artist": "Three 6 Mafia",
-    "title": "Late Nite Tip",
-    "why": "Distorted Memphis 808 under a slow drum machine"
-   },
-   {
-    "artist": "Tommy Wright III",
-    "title": "Meet Yo Maker",
-    "why": "Heavy 808 root with a simple repeating riff"
-   },
-   {
-    "artist": "Freddie Dredd",
-    "title": "GTG",
-    "why": "Modern phonk 808 with hard saturation"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Jeff Chang, Can't Stop Won't Stop, 2005",
-    "url": "",
-    "supports": "era_region, sections"
-   },
-   {
-    "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
-    "url": "",
-    "supports": "setup, dynamics"
-   },
-   {
-    "source": "No dedicated phonk bass method found; the distorted 808 practice is reconstructed from Memphis recordings and modern phonk production practice",
-    "url": "",
-    "supports": "skeleton, sections, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "low",
-   "sections": "low",
-   "interplay": "low"
-  }
- }
 ]

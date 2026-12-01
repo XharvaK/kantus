@@ -1,582 +1,762 @@
 [
- {
-  "id": "Gospel/Lead/traditional-gospel",
-  "genre": "Gospel",
-  "instrument": "Lead",
-  "style": "traditional-gospel",
-  "app_id": null,
-  "also_called": [
-   "gospel lead line",
-   "sanctuary melody"
-  ],
-  "era_region": "US, 1930s to present",
-  "tempo_bpm": [
-   60,
-   100
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none in the 4/4 reading; the line phrases over the organ's triplet undercurrent",
-  "setup": "A single lead voice: Hammond right hand with 888000000 and percussion, acoustic piano in octaves, or the lead vocal; the line is played or sung with heavy portamento and grace notes",
-  "skeleton": "The fifth is held for a beat, the line steps down 4-3, the second is held, and the root answers on the 'and' of 4. The line is a call; the choir or organ answers.",
-  "figure_length_bars": 1,
-  "repetition": "The same call repeats for 2 or 4 bars; the answer changes while the call stays fixed",
-  "variation": "The step down becomes 4-6, the held second is answered by the third, and the chorus moves the whole line up an octave",
-  "phrase_ends": "Bars 4 and 8 climb 4-5-6 and land on a chromatic approach to the next chord; the amen cadence ends on the tonic with no vibrato",
-  "sections": {
-   "intro": "Organ right hand states the tonic, no rhythm",
-   "verse": "Call on 1 and 3, answer on the 'a' of 4, under the lead voice",
-   "pre_chorus": "The call moves earlier, to the 'and' of 3",
-   "chorus": "An octave up, 2 levels louder, choir answers",
-   "bridge": "Out for 4 bars, returns on the new key with a single held note",
-   "breakdown": "One long note per bar over the organ pad",
-   "solo": "Short phrases between the organ's left-hand chords",
-   "outro": "Amen cadence, tonic held and cut with the organ"
+  {
+    "id": "Gospel/Lead/traditional-gospel",
+    "genre": "Gospel",
+    "instrument": "Lead",
+    "style": "traditional-gospel",
+    "app_id": null,
+    "also_called": [
+      "gospel lead line",
+      "sanctuary melody"
+    ],
+    "era_region": "US, 1930s to present",
+    "tempo_bpm": [
+      60,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none in the 4/4 reading; the line phrases over the organ's triplet undercurrent",
+    "setup": "A single lead voice: Hammond right hand with 888000000 and percussion, acoustic piano in octaves, or the lead vocal; the line is played or sung with heavy portamento and grace notes",
+    "skeleton": "The fifth is held for a beat, the line steps down 4-3, the second is held, and the root answers on the 'and' of 4. The line is a call; the choir or organ answers.",
+    "figure_length_bars": 1,
+    "repetition": "The same call repeats for 2 or 4 bars; the answer changes while the call stays fixed",
+    "variation": "The step down becomes 4-6, the held second is answered by the third, and the chorus moves the whole line up an octave",
+    "phrase_ends": "Bars 4 and 8 climb 4-5-6 and land on a chromatic approach to the next chord; the amen cadence ends on the tonic with no vibrato",
+    "sections": {
+      "intro": "Organ right hand states the tonic, no rhythm",
+      "verse": "Call on 1 and 3, answer on the 'a' of 4, under the lead voice",
+      "pre_chorus": "The call moves earlier, to the 'and' of 3",
+      "chorus": "An octave up, 2 levels louder, choir answers",
+      "bridge": "Out for 4 bars, returns on the new key with a single held note",
+      "breakdown": "One long note per bar over the organ pad",
+      "solo": "Short phrases between the organ's left-hand chords",
+      "outro": "Amen cadence, tonic held and cut with the organ"
+    },
+    "dynamics": "Verse 4-5, chorus 6-7; the pickup is softer than the note it leads to and the held note never swells",
+    "register": "MIDI 48..84 (C3 to C6; middle C = 60 = C3)",
+    "harmony": "Key-relative line in E flat major: 5-4-3-2 and R, with 6 and b7 as passing notes; the line avoids the major third over a minor chord and the minor third over a major or dominant chord",
+    "interplay": "Leaves the second beat of each bar to the choir's answer; locks with the organ's left hand on 1 and 3; never plays through the preacher",
+    "fake_signs": [
+      "A line that runs through every bar with no rest",
+      "Every phrase ending on the same note",
+      "No grace note or slide into the held note",
+      "The lead louder than the choir",
+      "A pop-style melisma in a slow devotional"
+    ],
+    "references": [
+      {
+        "artist": "Mahalia Jackson",
+        "title": "Move On Up a Little Higher",
+        "why": "Lead line with heavy portamento and space between phrases"
+      },
+      {
+        "artist": "Rev. James Cleveland",
+        "title": "Peace Be Still",
+        "why": "Lead and choir trading the call and answer"
+      },
+      {
+        "artist": "Aretha Franklin",
+        "title": "Amazing Grace",
+        "why": "Live lead line that stays inside the church idiom"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, Gospel Keyboard Styles, Hal Leonard, 2002",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "No dedicated gospel lead-line method found; phrasing and placement are drawn from keyboard methods and recordings",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "gospel",
+        "lead",
+        "slow",
+        "straight",
+        "traditionalgospel"
+      ],
+      "kick_lock_weight": 0.5,
+      "snare_duck_weight": 0.3,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.3,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Verse 4-5, chorus 6-7; the pickup is softer than the note it leads to and the held note never swells",
-  "register": "MIDI 48..84 (C3 to C6; middle C = 60 = C3)",
-  "harmony": "Key-relative line in E flat major: 5-4-3-2 and R, with 6 and b7 as passing notes; the line avoids the major third over a minor chord and the minor third over a major or dominant chord",
-  "interplay": "Leaves the second beat of each bar to the choir's answer; locks with the organ's left hand on 1 and 3; never plays through the preacher",
-  "fake_signs": [
-   "A line that runs through every bar with no rest",
-   "Every phrase ending on the same note",
-   "No grace note or slide into the held note",
-   "The lead louder than the choir",
-   "A pop-style melisma in a slow devotional"
-  ],
-  "references": [
-   {
-    "artist": "Mahalia Jackson",
-    "title": "Move On Up a Little Higher",
-    "why": "Lead line with heavy portamento and space between phrases"
-   },
-   {
-    "artist": "Rev. James Cleveland",
-    "title": "Peace Be Still",
-    "why": "Lead and choir trading the call and answer"
-   },
-   {
-    "artist": "Aretha Franklin",
-    "title": "Amazing Grace",
-    "why": "Live lead line that stays inside the church idiom"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Mark Harrison, Gospel Keyboard Styles, Hal Leonard, 2002",
-    "url": "",
-    "supports": "skeleton, harmony"
-   },
-   {
-    "source": "Mark Levine, The Jazz Theory Book, 1995",
-    "url": "",
-    "supports": "harmony"
-   },
-   {
-    "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
-    "url": "",
-    "supports": "sections, era_region"
-   },
-   {
-    "source": "No dedicated gospel lead-line method found; phrasing and placement are drawn from keyboard methods and recordings",
-    "url": "",
-    "supports": "interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "low"
-  }
- },
- {
-  "id": "Gospel/Lead/quartet",
-  "genre": "Gospel",
-  "instrument": "Lead",
-  "style": "quartet",
-  "app_id": null,
-  "also_called": [
-   "quartet lead",
-   "lead voice line"
-  ],
-  "era_region": "US, late 1940s to 1960s",
-  "tempo_bpm": [
-   76,
-   118
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none; older quartet sides rock in 12/8, which is covered by the gospel-shuffle card",
-  "setup": "Lead voice, or a tenor sax doubling the lead; the line sits in the tenor's speaking range and uses slides into the note",
-  "skeleton": "Root and second pickup, the third held a beat, the fifth on the 'and' of 3, the third held into the next line; the rests are as important as the notes.",
-  "figure_length_bars": 1,
-  "repetition": "The call repeats for 2 bars and the group answers in the gap; the lead never fills the answer",
-  "variation": "The held third is answered by the second in the verse; the chorus lifts the line to the fifth and adds a sixth at the tag",
-  "phrase_ends": "Bars 4 and 8 climb 5-6 and hold the fifth across the bar line; the tag resolves to the root and stops",
-  "sections": {
-   "intro": "Lead alone states the first line, no group",
-   "verse": "Call on 1, group answer on 3, lead rests",
-   "pre_chorus": "The call moves to the 'and' of 2",
-   "chorus": "Line up to the fifth, group answers every bar",
-   "bridge": "Drops to one call per 2 bars",
-   "breakdown": "A cappella: lead and group trade",
-   "solo": "Lead trades 2-bar phrases with the guitar",
-   "outro": "Tag twice, then a unison root"
+  {
+    "id": "Gospel/Lead/quartet",
+    "genre": "Gospel",
+    "instrument": "Lead",
+    "style": "quartet",
+    "app_id": null,
+    "also_called": [
+      "quartet lead",
+      "lead voice line"
+    ],
+    "era_region": "US, late 1940s to 1960s",
+    "tempo_bpm": [
+      76,
+      118
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; older quartet sides rock in 12/8, which is covered by the gospel-shuffle card",
+    "setup": "Lead voice, or a tenor sax doubling the lead; the line sits in the tenor's speaking range and uses slides into the note",
+    "skeleton": "Root and second pickup, the third held a beat, the fifth on the 'and' of 3, the third held into the next line; the rests are as important as the notes.",
+    "figure_length_bars": 1,
+    "repetition": "The call repeats for 2 bars and the group answers in the gap; the lead never fills the answer",
+    "variation": "The held third is answered by the second in the verse; the chorus lifts the line to the fifth and adds a sixth at the tag",
+    "phrase_ends": "Bars 4 and 8 climb 5-6 and hold the fifth across the bar line; the tag resolves to the root and stops",
+    "sections": {
+      "intro": "Lead alone states the first line, no group",
+      "verse": "Call on 1, group answer on 3, lead rests",
+      "pre_chorus": "The call moves to the 'and' of 2",
+      "chorus": "Line up to the fifth, group answers every bar",
+      "bridge": "Drops to one call per 2 bars",
+      "breakdown": "A cappella: lead and group trade",
+      "solo": "Lead trades 2-bar phrases with the guitar",
+      "outro": "Tag twice, then a unison root"
+    },
+    "dynamics": "Verse 5-6, chorus 6-7; the lead sits above the group but never shouts, and the pickup is the softest note",
+    "register": "MIDI 48..82 (C3 to A#5; middle C = 60 = C3)",
+    "harmony": "Key-relative line in E flat major: R-2-3-5 with 6 as the lift; the line follows the chord quality and avoids b3 over major or dominant chords",
+    "interplay": "Leaves the offbeats to the group's answers; locks with the guitar chop on 2 and 4; stops for the a cappella breakdown",
+    "fake_signs": [
+      "A lead that sings through the group's answer",
+      "No slide or grace note into the held note",
+      "A line that stays in one register for the whole song",
+      "The lead mixed under the group",
+      "A pop melisma in a 1950s quartet"
+    ],
+    "references": [
+      {
+        "artist": "The Soul Stirrers",
+        "title": "Touch the Hem of His Garment",
+        "why": "Lead call with the group answering in the gaps"
+      },
+      {
+        "artist": "The Golden Gate Quartet",
+        "title": "Rock My Soul",
+        "why": "Lead line that stays in the speaking range"
+      },
+      {
+        "artist": "The Mighty Clouds of Joy",
+        "title": "Mighty High",
+        "why": "Quartet lead lifting to the tag"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, Gospel Keyboard Styles, Hal Leonard, 2002",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "No dedicated gospel lead-line method found; phrasing and placement are drawn from keyboard methods and recordings",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "gospel",
+        "lead",
+        "midtempo",
+        "quartet",
+        "straight"
+      ],
+      "kick_lock_weight": 0.5,
+      "snare_duck_weight": 0.3,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.3,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Verse 5-6, chorus 6-7; the lead sits above the group but never shouts, and the pickup is the softest note",
-  "register": "MIDI 48..82 (C3 to A#5; middle C = 60 = C3)",
-  "harmony": "Key-relative line in E flat major: R-2-3-5 with 6 as the lift; the line follows the chord quality and avoids b3 over major or dominant chords",
-  "interplay": "Leaves the offbeats to the group's answers; locks with the guitar chop on 2 and 4; stops for the a cappella breakdown",
-  "fake_signs": [
-   "A lead that sings through the group's answer",
-   "No slide or grace note into the held note",
-   "A line that stays in one register for the whole song",
-   "The lead mixed under the group",
-   "A pop melisma in a 1950s quartet"
-  ],
-  "references": [
-   {
-    "artist": "The Soul Stirrers",
-    "title": "Touch the Hem of His Garment",
-    "why": "Lead call with the group answering in the gaps"
-   },
-   {
-    "artist": "The Golden Gate Quartet",
-    "title": "Rock My Soul",
-    "why": "Lead line that stays in the speaking range"
-   },
-   {
-    "artist": "The Mighty Clouds of Joy",
-    "title": "Mighty High",
-    "why": "Quartet lead lifting to the tag"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Mark Harrison, Gospel Keyboard Styles, Hal Leonard, 2002",
-    "url": "",
-    "supports": "skeleton, harmony"
-   },
-   {
-    "source": "Mark Levine, The Jazz Theory Book, 1995",
-    "url": "",
-    "supports": "harmony"
-   },
-   {
-    "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
-    "url": "",
-    "supports": "sections, era_region"
-   },
-   {
-    "source": "No dedicated gospel lead-line method found; phrasing and placement are drawn from keyboard methods and recordings",
-    "url": "",
-    "supports": "interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "low"
-  }
- },
- {
-  "id": "Gospel/Lead/contemporary-gospel",
-  "genre": "Gospel",
-  "instrument": "Lead",
-  "style": "contemporary-gospel",
-  "app_id": null,
-  "also_called": [
-   "praise lead",
-   "contemporary lead line"
-  ],
-  "era_region": "US, 1995 to present",
-  "tempo_bpm": [
-   72,
-   108
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none; straight 16ths, the line sits behind the click",
-  "setup": "Lead vocal ad-lib or a single-note guitar or synth lead; the line is doubled by the Rhodes or a vocal stack in the chorus",
-  "skeleton": "A rising root-2-3-5 pickup, the sixth held a beat, a 5-3 answer on the 'and' and 'a' of 4; the delay repeats the tail.",
-  "figure_length_bars": 1,
-  "repetition": "The phrase repeats for 4 bars; the delay makes it sound denser than it is",
-  "variation": "The pickup adds the sixth in the pre-chorus; the chorus doubles the line an octave up and adds a chromatic approach",
-  "phrase_ends": "Bars 4 and 8 descend 6-5-3-2 into the next section; the chorus ends on the octave with the delay still ringing",
-  "sections": {
-   "intro": "One soft pickup under the Rhodes hook",
-   "verse": "Rise to the sixth, answer on the 'and' of 4",
-   "pre_chorus": "Pickup adds the sixth, line moves earlier",
-   "chorus": "Octave up, doubled, 2 levels louder",
-   "bridge": "Out for 2 bars, returns with one held note",
-   "breakdown": "Silent through the choir pause",
-   "solo": "Short phrases between the organ's answers",
-   "outro": "Final octave, delay tail ringing"
+  {
+    "id": "Gospel/Lead/contemporary-gospel",
+    "genre": "Gospel",
+    "instrument": "Lead",
+    "style": "contemporary-gospel",
+    "app_id": null,
+    "also_called": [
+      "praise lead",
+      "contemporary lead line"
+    ],
+    "era_region": "US, 1995 to present",
+    "tempo_bpm": [
+      72,
+      108
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, the line sits behind the click",
+    "setup": "Lead vocal ad-lib or a single-note guitar or synth lead; the line is doubled by the Rhodes or a vocal stack in the chorus",
+    "skeleton": "A rising root-2-3-5 pickup, the sixth held a beat, a 5-3 answer on the 'and' and 'a' of 4; the delay repeats the tail.",
+    "figure_length_bars": 1,
+    "repetition": "The phrase repeats for 4 bars; the delay makes it sound denser than it is",
+    "variation": "The pickup adds the sixth in the pre-chorus; the chorus doubles the line an octave up and adds a chromatic approach",
+    "phrase_ends": "Bars 4 and 8 descend 6-5-3-2 into the next section; the chorus ends on the octave with the delay still ringing",
+    "sections": {
+      "intro": "One soft pickup under the Rhodes hook",
+      "verse": "Rise to the sixth, answer on the 'and' of 4",
+      "pre_chorus": "Pickup adds the sixth, line moves earlier",
+      "chorus": "Octave up, doubled, 2 levels louder",
+      "bridge": "Out for 2 bars, returns with one held note",
+      "breakdown": "Silent through the choir pause",
+      "solo": "Short phrases between the organ's answers",
+      "outro": "Final octave, delay tail ringing"
+    },
+    "dynamics": "Verse 4-5, chorus 6-7; the tail of the delay is part of the level, so the dry attack stays soft",
+    "register": "MIDI 50..86 (D3 to D6; middle C = 60 = C3)",
+    "harmony": "Key-relative line in E flat major: R-2-3-5-6 with A as the chromatic approach; the line follows the chord quality and avoids b3 over major or dominant chords",
+    "interplay": "Answers the vocal in the gaps, never under the line; locks with the kick on 1 and the snare on 2 and 4; leaves the choir pause empty",
+    "fake_signs": [
+      "A 16th-note run through the whole verse",
+      "No rest between phrases, so the line sounds looped",
+      "The lead doubled by the synth at the same octave only",
+      "A chromatic approach that lands late",
+      "The line mixed under the pad"
+    ],
+    "references": [
+      {
+        "artist": "Kirk Franklin",
+        "title": "Stomp",
+        "why": "Short lead phrases over a dense contemporary track"
+      },
+      {
+        "artist": "Hezekiah Walker",
+        "title": "Every Praise",
+        "why": "Lead line that answers the choir instead of covering it"
+      },
+      {
+        "artist": "Fred Hammond",
+        "title": "No Weapon",
+        "why": "Lead phrase with space before the choir entry"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, Gospel Keyboard Styles, Hal Leonard, 2002",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "No dedicated gospel lead-line method found; phrasing and placement are drawn from keyboard methods and recordings",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "contemporarygospel",
+        "gospel",
+        "lead",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.5,
+      "snare_duck_weight": 0.3,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.3,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Verse 4-5, chorus 6-7; the tail of the delay is part of the level, so the dry attack stays soft",
-  "register": "MIDI 50..86 (D3 to D6; middle C = 60 = C3)",
-  "harmony": "Key-relative line in E flat major: R-2-3-5-6 with A as the chromatic approach; the line follows the chord quality and avoids b3 over major or dominant chords",
-  "interplay": "Answers the vocal in the gaps, never under the line; locks with the kick on 1 and the snare on 2 and 4; leaves the choir pause empty",
-  "fake_signs": [
-   "A 16th-note run through the whole verse",
-   "No rest between phrases, so the line sounds looped",
-   "The lead doubled by the synth at the same octave only",
-   "A chromatic approach that lands late",
-   "The line mixed under the pad"
-  ],
-  "references": [
-   {
-    "artist": "Kirk Franklin",
-    "title": "Stomp",
-    "why": "Short lead phrases over a dense contemporary track"
-   },
-   {
-    "artist": "Hezekiah Walker",
-    "title": "Every Praise",
-    "why": "Lead line that answers the choir instead of covering it"
-   },
-   {
-    "artist": "Fred Hammond",
-    "title": "No Weapon",
-    "why": "Lead phrase with space before the choir entry"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Mark Harrison, Gospel Keyboard Styles, Hal Leonard, 2002",
-    "url": "",
-    "supports": "skeleton, harmony"
-   },
-   {
-    "source": "Mark Levine, The Jazz Theory Book, 1995",
-    "url": "",
-    "supports": "harmony"
-   },
-   {
-    "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
-    "url": "",
-    "supports": "sections, era_region"
-   },
-   {
-    "source": "No dedicated gospel lead-line method found; phrasing and placement are drawn from keyboard methods and recordings",
-    "url": "",
-    "supports": "interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "low"
-  }
- },
- {
-  "id": "Gospel/Lead/praise-break",
-  "genre": "Gospel",
-  "instrument": "Lead",
-  "style": "praise-break",
-  "app_id": null,
-  "also_called": [
-   "shout lead",
-   "praise-break lick"
-  ],
-  "era_region": "US, 1970s to present",
-  "tempo_bpm": [
-   130,
-   160
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none; hard straight 16ths, every phrase cut with the band",
-  "setup": "Organ right-hand shout or trumpet lead, bright and fast, doubled by the alto sax in the shout",
-  "skeleton": "A 16th run from root to fifth, a 6-5-4-3-2 descent, and a chromatic approach on the 'and' of 4; the lick repeats every two bars.",
-  "figure_length_bars": 1,
-  "repetition": "The lick repeats every 2 bars for 8 bars; the organ varies the ending, the trumpet keeps it fixed",
-  "variation": "Each 8-bar block adds one note to the run; after a stop the lead re-enters alone on beat 1",
-  "phrase_ends": "Every second bar ends on a chromatic approach; the stop before a key lift cuts the lead on beat 1",
-  "sections": {
-   "intro": "One pickup on beat 1, then the full lick",
-   "verse": "Full lick at 8, repeat every 2 bars",
-   "pre_chorus": "Band stops on beat 1, lead continues alone",
-   "chorus": "Lick up an octave, doubled by the sax",
-   "bridge": "Key lift: lead out for one bar, back on the new tonic",
-   "breakdown": "Lead alone with the drums",
-   "solo": "Trades 1-bar licks with the organ",
-   "outro": "Final unison hit, lead cuts with the band"
+  {
+    "id": "Gospel/Lead/praise-break",
+    "genre": "Gospel",
+    "instrument": "Lead",
+    "style": "praise-break",
+    "app_id": null,
+    "also_called": [
+      "shout lead",
+      "praise-break lick"
+    ],
+    "era_region": "US, 1970s to present",
+    "tempo_bpm": [
+      130,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; hard straight 16ths, every phrase cut with the band",
+    "setup": "Organ right-hand shout or trumpet lead, bright and fast, doubled by the alto sax in the shout",
+    "skeleton": "A 16th run from root to fifth, a 6-5-4-3-2 descent, and a chromatic approach on the 'and' of 4; the lick repeats every two bars.",
+    "figure_length_bars": 1,
+    "repetition": "The lick repeats every 2 bars for 8 bars; the organ varies the ending, the trumpet keeps it fixed",
+    "variation": "Each 8-bar block adds one note to the run; after a stop the lead re-enters alone on beat 1",
+    "phrase_ends": "Every second bar ends on a chromatic approach; the stop before a key lift cuts the lead on beat 1",
+    "sections": {
+      "intro": "One pickup on beat 1, then the full lick",
+      "verse": "Full lick at 8, repeat every 2 bars",
+      "pre_chorus": "Band stops on beat 1, lead continues alone",
+      "chorus": "Lick up an octave, doubled by the sax",
+      "bridge": "Key lift: lead out for one bar, back on the new tonic",
+      "breakdown": "Lead alone with the drums",
+      "solo": "Trades 1-bar licks with the organ",
+      "outro": "Final unison hit, lead cuts with the band"
+    },
+    "dynamics": "Lick 8-9, approach note 5; the lead is level with the organ and above the cowbell",
+    "register": "MIDI 55..91 (G3 to G6; middle C = 60 = C3)",
+    "harmony": "Key-relative line in E flat major: R-2-3-4-5-6 with A as the approach; the line follows the chord quality and avoids b3 over major or dominant chords",
+    "interplay": "Locks with the organ's right hand and the band's stops; answers between the organ's phrases; leaves the bass walk alone",
+    "fake_signs": [
+      "A shout lick played at half speed",
+      "The lead sustaining through the band's stop",
+      "No chromatic approach at the phrase end",
+      "Every repetition identical in register",
+      "A smooth legato line with no cut-off"
+    ],
+    "references": [
+      {
+        "artist": "Hezekiah Walker",
+        "title": "Every Praise",
+        "why": "Fast organ shout lead over a praise break"
+      },
+      {
+        "artist": "Israel & New Breed",
+        "title": "Again I Say Rejoice",
+        "why": "Lead and organ trading shout licks"
+      },
+      {
+        "artist": "Kurt Carr",
+        "title": "God Great God",
+        "why": "Stop-time shout with the lead locked to the cuts"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, Gospel Keyboard Styles, Hal Leonard, 2002",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "No dedicated gospel lead-line method found; phrasing and placement are drawn from keyboard methods and recordings",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "gospel",
+        "lead",
+        "praisebreak",
+        "straight",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.5,
+      "snare_duck_weight": 0.3,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.3,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Lick 8-9, approach note 5; the lead is level with the organ and above the cowbell",
-  "register": "MIDI 55..91 (G3 to G6; middle C = 60 = C3)",
-  "harmony": "Key-relative line in E flat major: R-2-3-4-5-6 with A as the approach; the line follows the chord quality and avoids b3 over major or dominant chords",
-  "interplay": "Locks with the organ's right hand and the band's stops; answers between the organ's phrases; leaves the bass walk alone",
-  "fake_signs": [
-   "A shout lick played at half speed",
-   "The lead sustaining through the band's stop",
-   "No chromatic approach at the phrase end",
-   "Every repetition identical in register",
-   "A smooth legato line with no cut-off"
-  ],
-  "references": [
-   {
-    "artist": "Hezekiah Walker",
-    "title": "Every Praise",
-    "why": "Fast organ shout lead over a praise break"
-   },
-   {
-    "artist": "Israel & New Breed",
-    "title": "Again I Say Rejoice",
-    "why": "Lead and organ trading shout licks"
-   },
-   {
-    "artist": "Kurt Carr",
-    "title": "God Great God",
-    "why": "Stop-time shout with the lead locked to the cuts"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Mark Harrison, Gospel Keyboard Styles, Hal Leonard, 2002",
-    "url": "",
-    "supports": "skeleton, harmony"
-   },
-   {
-    "source": "Mark Levine, The Jazz Theory Book, 1995",
-    "url": "",
-    "supports": "harmony"
-   },
-   {
-    "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
-    "url": "",
-    "supports": "sections, era_region"
-   },
-   {
-    "source": "No dedicated gospel lead-line method found; phrasing and placement are drawn from keyboard methods and recordings",
-    "url": "",
-    "supports": "interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "low"
-  }
- },
- {
-  "id": "Gospel/Lead/gospel-shuffle",
-  "genre": "Gospel",
-  "instrument": "Lead",
-  "style": "gospel-shuffle",
-  "app_id": null,
-  "also_called": [
-   "12/8 lead",
-   "rocking gospel line"
-  ],
-  "era_region": "US, 1950s to present",
-  "tempo_bpm": [
-   84,
-   116
-  ],
-  "meters": [
-   {
-    "meter": "12/8",
-    "grouping": "3+3+3+3"
-   }
-  ],
-  "feel": "shuffle",
-  "swing": "full triplet shuffle; the line lands on the beat and the second triplet, never on the third",
-  "setup": "Lead vocal or piano single line; the line is sung in the triplet feel and doubled by the tenor",
-  "skeleton": "12/8: the fifth held, a 4-3 step across beat 2, the second held through beat 3, the root on the second triplet of beat 4.",
-  "figure_length_bars": 1,
-  "repetition": "The phrase repeats for 4 bars; the triplet placement never straightens",
-  "variation": "The step up becomes 4-6 in the chorus; the last note moves to the second at a tag",
-  "phrase_ends": "Bars 4 and 8 climb 4-5-6 and land on a chromatic approach; the amen cadence ends on the tonic with the ride still going",
-  "sections": {
-   "intro": "Lead hums the tonic under the ride",
-   "verse": "Fifth held, 4-3 step, second held",
-   "pre_chorus": "The step becomes 4-6",
-   "chorus": "Octave up, doubled by the tenor, 1 level louder",
-   "bridge": "Drops to one note per bar on the minor detour",
-   "breakdown": "Out; the ride continues",
-   "solo": "Short triplet phrases with the piano",
-   "outro": "Tag, then the last note left to the organ"
+  {
+    "id": "Gospel/Lead/gospel-shuffle",
+    "genre": "Gospel",
+    "instrument": "Lead",
+    "style": "gospel-shuffle",
+    "app_id": null,
+    "also_called": [
+      "12/8 lead",
+      "rocking gospel line"
+    ],
+    "era_region": "US, 1950s to present",
+    "tempo_bpm": [
+      84,
+      116
+    ],
+    "meters": [
+      {
+        "meter": "12/8",
+        "grouping": "3+3+3+3"
+      }
+    ],
+    "feel": "shuffle",
+    "swing": "full triplet shuffle; the line lands on the beat and the second triplet, never on the third",
+    "setup": "Lead vocal or piano single line; the line is sung in the triplet feel and doubled by the tenor",
+    "skeleton": "12/8: the fifth held, a 4-3 step across beat 2, the second held through beat 3, the root on the second triplet of beat 4.",
+    "figure_length_bars": 1,
+    "repetition": "The phrase repeats for 4 bars; the triplet placement never straightens",
+    "variation": "The step up becomes 4-6 in the chorus; the last note moves to the second at a tag",
+    "phrase_ends": "Bars 4 and 8 climb 4-5-6 and land on a chromatic approach; the amen cadence ends on the tonic with the ride still going",
+    "sections": {
+      "intro": "Lead hums the tonic under the ride",
+      "verse": "Fifth held, 4-3 step, second held",
+      "pre_chorus": "The step becomes 4-6",
+      "chorus": "Octave up, doubled by the tenor, 1 level louder",
+      "bridge": "Drops to one note per bar on the minor detour",
+      "breakdown": "Out; the ride continues",
+      "solo": "Short triplet phrases with the piano",
+      "outro": "Tag, then the last note left to the organ"
+    },
+    "dynamics": "Verse 4-5, chorus 6; the second triplet is softer than the beat and the approach note is the quietest",
+    "register": "MIDI 48..84 (C3 to C6; middle C = 60 = C3)",
+    "harmony": "Key-relative line in E flat major: 5-4-3-2-R with 6 and b7 as passing notes; the line avoids b3 over major or dominant chords",
+    "interplay": "Floats across the bar line against the ride's triplet; leaves the third triplet to the tambourine; stays under the lead when the choir sings",
+    "fake_signs": [
+      "A straight 8th line in a 12/8 song",
+      "Every note on the beat with no second-triplet placement",
+      "A 4/4 phrase pasted over the shuffle",
+      "No register change between verse and chorus",
+      "The line ending before the bar line instead of floating"
+    ],
+    "references": [
+      {
+        "artist": "Mahalia Jackson",
+        "title": "Precious Lord, Take My Hand",
+        "why": "Slow 12/8 lead that floats over the triplet"
+      },
+      {
+        "artist": "The Swan Silvertones",
+        "title": "Mary Don't You Weep",
+        "why": "Rocking shuffle with a lead crossing the bar line"
+      },
+      {
+        "artist": "Rev. James Cleveland",
+        "title": "Peace Be Still",
+        "why": "12/8 church lead with long held notes"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, Gospel Keyboard Styles, Hal Leonard, 2002",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "No dedicated gospel lead-line method found; phrasing and placement are drawn from keyboard methods and recordings",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "128",
+        "gospel",
+        "gospelshuffle",
+        "lead",
+        "midtempo",
+        "shuffle"
+      ],
+      "kick_lock_weight": 0.5,
+      "snare_duck_weight": 0.3,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.3,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Verse 4-5, chorus 6; the second triplet is softer than the beat and the approach note is the quietest",
-  "register": "MIDI 48..84 (C3 to C6; middle C = 60 = C3)",
-  "harmony": "Key-relative line in E flat major: 5-4-3-2-R with 6 and b7 as passing notes; the line avoids b3 over major or dominant chords",
-  "interplay": "Floats across the bar line against the ride's triplet; leaves the third triplet to the tambourine; stays under the lead when the choir sings",
-  "fake_signs": [
-   "A straight 8th line in a 12/8 song",
-   "Every note on the beat with no second-triplet placement",
-   "A 4/4 phrase pasted over the shuffle",
-   "No register change between verse and chorus",
-   "The line ending before the bar line instead of floating"
-  ],
-  "references": [
-   {
-    "artist": "Mahalia Jackson",
-    "title": "Precious Lord, Take My Hand",
-    "why": "Slow 12/8 lead that floats over the triplet"
-   },
-   {
-    "artist": "The Swan Silvertones",
-    "title": "Mary Don't You Weep",
-    "why": "Rocking shuffle with a lead crossing the bar line"
-   },
-   {
-    "artist": "Rev. James Cleveland",
-    "title": "Peace Be Still",
-    "why": "12/8 church lead with long held notes"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Mark Harrison, Gospel Keyboard Styles, Hal Leonard, 2002",
-    "url": "",
-    "supports": "skeleton, harmony"
-   },
-   {
-    "source": "Mark Levine, The Jazz Theory Book, 1995",
-    "url": "",
-    "supports": "harmony"
-   },
-   {
-    "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
-    "url": "",
-    "supports": "sections, era_region"
-   },
-   {
-    "source": "No dedicated gospel lead-line method found; phrasing and placement are drawn from keyboard methods and recordings",
-    "url": "",
-    "supports": "interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "low"
+  {
+    "id": "Gospel/Lead/worship",
+    "genre": "Gospel",
+    "instrument": "Lead",
+    "style": "worship",
+    "app_id": null,
+    "also_called": [
+      "worship lead",
+      "congregational melody"
+    ],
+    "era_region": "Global, 1995 to present",
+    "tempo_bpm": [
+      60,
+      76
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      },
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; in 6/8 the two notes fall on beat 1 and beat 4 of the two groups",
+    "setup": "Lead vocal or a single-note piano line; no riffing, long notes and breath, mixed level with the congregation",
+    "skeleton": "The third on beat 1 held for half the bar, the second on beat 3 held to the bar line; the chorus moves up an octave and adds one closing note.",
+    "figure_length_bars": 1,
+    "repetition": "The two notes repeat for a whole verse; the chorus changes the octave, not the rhythm",
+    "variation": "The first note steps up to the fourth in the bridge; the lead drops out for the last verse and returns on the final tag",
+    "phrase_ends": "Bars 4 and 8 hold the second note through the bar line and leave the last 16th to the pad; no crescendo at the join",
+    "sections": {
+      "intro": "One held note under the piano, no words",
+      "verse": "Third on 1, second on 3, both held",
+      "pre_chorus": "The line thins to one note per bar",
+      "chorus": "Octave up, one closing note, 1 level louder",
+      "bridge": "Fourth added, line opens",
+      "breakdown": "Lead out; the congregation sings",
+      "solo": "No solo, only a sustained note under the piano",
+      "outro": "Last note held with the pad, fading"
+    },
+    "dynamics": "Verse 2-3, chorus 4; the crescendo is made with breath, never with a sharper attack",
+    "register": "MIDI 50..84 (D3 to C6; middle C = 60 = C3)",
+    "harmony": "Key-relative line in E flat major: 3-2 with 4 and 6 as the only movement; no extended colour and no melisma",
+    "interplay": "Breathes with the congregation and the pad, never fills under the vocal; locks with the kick on 1 only; leaves the last verse to the room",
+    "fake_signs": [
+      "A riff in the first verse",
+      "A pop melisma at the end of every line",
+      "The lead louder than the congregation",
+      "A new note on every beat",
+      "A crescendo in every chorus"
+    ],
+    "references": [
+      {
+        "artist": "Hillsong Worship",
+        "title": "What a Beautiful Name",
+        "why": "Long lead notes over a slow congregational build"
+      },
+      {
+        "artist": "Bethel Music",
+        "title": "Goodness of God",
+        "why": "Lead line that stays level with the room"
+      },
+      {
+        "artist": "Chris Tomlin",
+        "title": "How Great Is Our God",
+        "why": "Simple stepwise melody for a congregation"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, Gospel Keyboard Styles, Hal Leonard, 2002",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated gospel lead-line method found; phrasing and placement are drawn from keyboard methods and recordings",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "gospel",
+        "lead",
+        "slow",
+        "straight",
+        "worship"
+      ],
+      "kick_lock_weight": 0.5,
+      "snare_duck_weight": 0.3,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.3,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   }
- },
- {
-  "id": "Gospel/Lead/worship",
-  "genre": "Gospel",
-  "instrument": "Lead",
-  "style": "worship",
-  "app_id": null,
-  "also_called": [
-   "worship lead",
-   "congregational melody"
-  ],
-  "era_region": "Global, 1995 to present",
-  "tempo_bpm": [
-   60,
-   76
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   },
-   {
-    "meter": "6/8",
-    "grouping": "6+6"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none; in 6/8 the two notes fall on beat 1 and beat 4 of the two groups",
-  "setup": "Lead vocal or a single-note piano line; no riffing, long notes and breath, mixed level with the congregation",
-  "skeleton": "The third on beat 1 held for half the bar, the second on beat 3 held to the bar line; the chorus moves up an octave and adds one closing note.",
-  "figure_length_bars": 1,
-  "repetition": "The two notes repeat for a whole verse; the chorus changes the octave, not the rhythm",
-  "variation": "The first note steps up to the fourth in the bridge; the lead drops out for the last verse and returns on the final tag",
-  "phrase_ends": "Bars 4 and 8 hold the second note through the bar line and leave the last 16th to the pad; no crescendo at the join",
-  "sections": {
-   "intro": "One held note under the piano, no words",
-   "verse": "Third on 1, second on 3, both held",
-   "pre_chorus": "The line thins to one note per bar",
-   "chorus": "Octave up, one closing note, 1 level louder",
-   "bridge": "Fourth added, line opens",
-   "breakdown": "Lead out; the congregation sings",
-   "solo": "No solo, only a sustained note under the piano",
-   "outro": "Last note held with the pad, fading"
-  },
-  "dynamics": "Verse 2-3, chorus 4; the crescendo is made with breath, never with a sharper attack",
-  "register": "MIDI 50..84 (D3 to C6; middle C = 60 = C3)",
-  "harmony": "Key-relative line in E flat major: 3-2 with 4 and 6 as the only movement; no extended colour and no melisma",
-  "interplay": "Breathes with the congregation and the pad, never fills under the vocal; locks with the kick on 1 only; leaves the last verse to the room",
-  "fake_signs": [
-   "A riff in the first verse",
-   "A pop melisma at the end of every line",
-   "The lead louder than the congregation",
-   "A new note on every beat",
-   "A crescendo in every chorus"
-  ],
-  "references": [
-   {
-    "artist": "Hillsong Worship",
-    "title": "What a Beautiful Name",
-    "why": "Long lead notes over a slow congregational build"
-   },
-   {
-    "artist": "Bethel Music",
-    "title": "Goodness of God",
-    "why": "Lead line that stays level with the room"
-   },
-   {
-    "artist": "Chris Tomlin",
-    "title": "How Great Is Our God",
-    "why": "Simple stepwise melody for a congregation"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Mark Harrison, Gospel Keyboard Styles, Hal Leonard, 2002",
-    "url": "",
-    "supports": "skeleton, harmony"
-   },
-   {
-    "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
-    "url": "",
-    "supports": "sections, era_region"
-   },
-   {
-    "source": "Mark Levine, The Jazz Theory Book, 1995",
-    "url": "",
-    "supports": "harmony"
-   },
-   {
-    "source": "No dedicated gospel lead-line method found; phrasing and placement are drawn from keyboard methods and recordings",
-    "url": "",
-    "supports": "interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "low"
-  }
- }
 ]

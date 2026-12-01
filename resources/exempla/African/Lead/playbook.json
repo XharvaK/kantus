@@ -1,782 +1,1052 @@
 [
- {
-  "id": "African/Lead/afrobeat",
-  "genre": "African",
-  "instrument": "Lead",
-  "style": "afrobeat",
-  "app_id": null,
-  "also_called": [
-   "afrobeat sax solo",
-   "afrobeat horn lead"
-  ],
-  "era_region": "Nigeria and Ghana, late 1960s to present",
-  "tempo_bpm": [
-   100,
-   120
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none; straight 16ths, the blues inflection is in the bends",
-  "setup": "Alto or tenor sax, dry and close, with a hard reed and a wide vibrato; the line is played with bends into the flat third and flat seventh and short, speech-like phrases.",
-  "skeleton": "A sax answer in the middle of the bar: fifth on the 'a' of 1, flat third on the 'e' of 2, fourth on the 'a' of 2, root on the 'a' of 3, flat seventh on the 'e' of 4 and fifth on the 'a' of 4. Short phrases, wide rests, a bend into the flat third.",
-  "figure_length_bars": 2,
-  "repetition": "The phrase repeats for a whole chorus and is varied by the player, not by the arrangement; the solo is a conversation with the horns.",
-  "variation": "One note changes per four bars, usually the flat third rising to the fourth, and the last phrase of an eight is left open for the horn answer.",
-  "phrase_ends": "The last bar turns through the fifth, flat third, fourth and root, a cadence that hands the phrase back to the vocal.",
-  "sections": {
-   "intro": "One long note, no rhythm",
-   "verse": "Short answers between vocal lines",
-   "pre_chorus": "Phrases lengthen into the pre-chorus",
-   "chorus": "Higher register, longer lines",
-   "bridge": "Out for the organ solo",
-   "breakdown": "One held note over the percussion break",
-   "solo": "Full solo over the vamp",
-   "outro": "Solo thins to a final phrase"
+  {
+    "id": "African/Lead/afrobeat",
+    "genre": "African",
+    "instrument": "Lead",
+    "style": "afrobeat",
+    "app_id": null,
+    "also_called": [
+      "afrobeat sax solo",
+      "afrobeat horn lead"
+    ],
+    "era_region": "Nigeria and Ghana, late 1960s to present",
+    "tempo_bpm": [
+      100,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, the blues inflection is in the bends",
+    "setup": "Alto or tenor sax, dry and close, with a hard reed and a wide vibrato; the line is played with bends into the flat third and flat seventh and short, speech-like phrases.",
+    "skeleton": "A sax answer in the middle of the bar: fifth on the 'a' of 1, flat third on the 'e' of 2, fourth on the 'a' of 2, root on the 'a' of 3, flat seventh on the 'e' of 4 and fifth on the 'a' of 4. Short phrases, wide rests, a bend into the flat third.",
+    "figure_length_bars": 2,
+    "repetition": "The phrase repeats for a whole chorus and is varied by the player, not by the arrangement; the solo is a conversation with the horns.",
+    "variation": "One note changes per four bars, usually the flat third rising to the fourth, and the last phrase of an eight is left open for the horn answer.",
+    "phrase_ends": "The last bar turns through the fifth, flat third, fourth and root, a cadence that hands the phrase back to the vocal.",
+    "sections": {
+      "intro": "One long note, no rhythm",
+      "verse": "Short answers between vocal lines",
+      "pre_chorus": "Phrases lengthen into the pre-chorus",
+      "chorus": "Higher register, longer lines",
+      "bridge": "Out for the organ solo",
+      "breakdown": "One held note over the percussion break",
+      "solo": "Full solo over the vamp",
+      "outro": "Solo thins to a final phrase"
+    },
+    "dynamics": "The line sits at 5-6, the high notes at 7, the bends soft; the solo never covers the vocal or the horns.",
+    "register": "MIDI 50..76",
+    "harmony": "C minor pentatonic with a blues bend: root, flat third, fourth, fifth and flat seventh. Degrees are relative to the tonic, so the flat third is the key's minor third, not a blue note over a major chord.",
+    "interplay": "Answers the vocal and trades with the horn section; the rhythm section keeps the vamp and the solo rides above it.",
+    "fake_signs": [
+      "A solo that fills every bar",
+      "A major third in a minor-pentatonic line",
+      "No bends, so the flat third sounds fixed",
+      "A line that copies the horn riff"
+    ],
+    "references": [
+      {
+        "artist": "Fela Kuti",
+        "title": "Zombie",
+        "why": "Sax answers between the horn riffs"
+      },
+      {
+        "artist": "Fela Kuti",
+        "title": "Water No Get Enemy",
+        "why": "Long solo over a static vamp"
+      },
+      {
+        "artist": "Tony Allen",
+        "title": "No Accommodation for Lagos",
+        "why": "Sax trading with the drums"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Michael E. Veal, Fela: The Life and Times of an African Musical Icon, 2000",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      },
+      {
+        "source": "John Miller Chernoff, African Rhythm and African Sensibility, 1979",
+        "url": "",
+        "supports": "interplay, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "african",
+        "afrobeat",
+        "lead",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "The line sits at 5-6, the high notes at 7, the bends soft; the solo never covers the vocal or the horns.",
-  "register": "MIDI 50..76",
-  "harmony": "C minor pentatonic with a blues bend: root, flat third, fourth, fifth and flat seventh. Degrees are relative to the tonic, so the flat third is the key's minor third, not a blue note over a major chord.",
-  "interplay": "Answers the vocal and trades with the horn section; the rhythm section keeps the vamp and the solo rides above it.",
-  "fake_signs": [
-   "A solo that fills every bar",
-   "A major third in a minor-pentatonic line",
-   "No bends, so the flat third sounds fixed",
-   "A line that copies the horn riff"
-  ],
-  "references": [
-   {
-    "artist": "Fela Kuti",
-    "title": "Zombie",
-    "why": "Sax answers between the horn riffs"
-   },
-   {
-    "artist": "Fela Kuti",
-    "title": "Water No Get Enemy",
-    "why": "Long solo over a static vamp"
-   },
-   {
-    "artist": "Tony Allen",
-    "title": "No Accommodation for Lagos",
-    "why": "Sax trading with the drums"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Michael E. Veal, Fela: The Life and Times of an African Musical Icon, 2000",
-    "url": "",
-    "supports": "skeleton, sections, harmony, interplay"
-   },
-   {
-    "source": "John Miller Chernoff, African Rhythm and African Sensibility, 1979",
-    "url": "",
-    "supports": "interplay, dynamics"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "African/Lead/afrobeats",
-  "genre": "African",
-  "instrument": "Lead",
-  "style": "afrobeats",
-  "app_id": null,
-  "also_called": [
-   "afrobeats lead hook",
-   "lagos lead line"
-  ],
-  "era_region": "Lagos and Accra, 2010s to present",
-  "tempo_bpm": [
-   95,
-   115
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none; straight 16ths",
-  "setup": "A clean guitar, a soft synth lead or a vocal-like pluck, filtered and short; the hook is mixed level with the vocal and doubled in the chorus.",
-  "skeleton": "A pentatonic hook: fifth on the 'and' of 1, flat third on beat 2, root on the 'and' of 2, fourth on the 'and' of 3, flat third on beat 4 and root on the 'and' of 4. Short, singable and played on guitar or a soft synth lead.",
-  "figure_length_bars": 1,
-  "repetition": "The hook repeats for the whole section and is the record's second melody after the vocal.",
-  "variation": "The flat third on beat 2 becomes a fourth and the flat third on beat 4 becomes a fifth every four bars, so the hook opens at the end.",
-  "phrase_ends": "The last bar turns through the fourth, root, flat seventh and root, a short cadence into the chorus.",
-  "sections": {
-   "intro": "Filtered hook, no vocal",
-   "verse": "Hook answers the vocal",
-   "pre_chorus": "Hook doubles into the pre-chorus",
-   "chorus": "Full hook, brighter filter",
-   "bridge": "Out, pads only",
-   "breakdown": "One note and shaker",
-   "solo": "Hook under the instrumental break",
-   "outro": "Hook thins, stop on the One"
+  {
+    "id": "African/Lead/afrobeats",
+    "genre": "African",
+    "instrument": "Lead",
+    "style": "afrobeats",
+    "app_id": null,
+    "also_called": [
+      "afrobeats lead hook",
+      "lagos lead line"
+    ],
+    "era_region": "Lagos and Accra, 2010s to present",
+    "tempo_bpm": [
+      95,
+      115
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths",
+    "setup": "A clean guitar, a soft synth lead or a vocal-like pluck, filtered and short; the hook is mixed level with the vocal and doubled in the chorus.",
+    "skeleton": "A pentatonic hook: fifth on the 'and' of 1, flat third on beat 2, root on the 'and' of 2, fourth on the 'and' of 3, flat third on beat 4 and root on the 'and' of 4. Short, singable and played on guitar or a soft synth lead.",
+    "figure_length_bars": 1,
+    "repetition": "The hook repeats for the whole section and is the record's second melody after the vocal.",
+    "variation": "The flat third on beat 2 becomes a fourth and the flat third on beat 4 becomes a fifth every four bars, so the hook opens at the end.",
+    "phrase_ends": "The last bar turns through the fourth, root, flat seventh and root, a short cadence into the chorus.",
+    "sections": {
+      "intro": "Filtered hook, no vocal",
+      "verse": "Hook answers the vocal",
+      "pre_chorus": "Hook doubles into the pre-chorus",
+      "chorus": "Full hook, brighter filter",
+      "bridge": "Out, pads only",
+      "breakdown": "One note and shaker",
+      "solo": "Hook under the instrumental break",
+      "outro": "Hook thins, stop on the One"
+    },
+    "dynamics": "The hook sits at 4-5, the chorus at 6; it never covers the lead vocal.",
+    "register": "MIDI 50..76",
+    "harmony": "C minor pentatonic: root, flat third, fourth, fifth and flat seventh. Degrees are relative to the tonic, so the flat third is the key's minor third.",
+    "interplay": "Answers the vocal in the gaps and stays out of the kick cell; the shaker owns the 16ths.",
+    "fake_signs": [
+      "A busy solo under the vocal",
+      "A major third in a minor-pentatonic hook",
+      "The hook on every beat",
+      "A dry, unprocessed line in a filtered mix"
+    ],
+    "references": [
+      {
+        "artist": "Burna Boy",
+        "title": "Ye",
+        "why": "Lead hook answering the vocal"
+      },
+      {
+        "artist": "Davido",
+        "title": "Fall",
+        "why": "Short pentatonic hook"
+      },
+      {
+        "artist": "Wizkid",
+        "title": "Ojuelegba",
+        "why": "Sparse lead colour in a dense mix"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+        "url": "",
+        "supports": "era_region"
+      },
+      {
+        "source": "No dedicated afrobeats lead method or transcription found; the hook is read from released recordings and production practice",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "african",
+        "afrobeats",
+        "lead",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "The hook sits at 4-5, the chorus at 6; it never covers the lead vocal.",
-  "register": "MIDI 50..76",
-  "harmony": "C minor pentatonic: root, flat third, fourth, fifth and flat seventh. Degrees are relative to the tonic, so the flat third is the key's minor third.",
-  "interplay": "Answers the vocal in the gaps and stays out of the kick cell; the shaker owns the 16ths.",
-  "fake_signs": [
-   "A busy solo under the vocal",
-   "A major third in a minor-pentatonic hook",
-   "The hook on every beat",
-   "A dry, unprocessed line in a filtered mix"
-  ],
-  "references": [
-   {
-    "artist": "Burna Boy",
-    "title": "Ye",
-    "why": "Lead hook answering the vocal"
-   },
-   {
-    "artist": "Davido",
-    "title": "Fall",
-    "why": "Short pentatonic hook"
-   },
-   {
-    "artist": "Wizkid",
-    "title": "Ojuelegba",
-    "why": "Sparse lead colour in a dense mix"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
-    "url": "",
-    "supports": "era_region"
-   },
-   {
-    "source": "No dedicated afrobeats lead method or transcription found; the hook is read from released recordings and production practice",
-    "url": "",
-    "supports": "skeleton, sections, harmony, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "low",
-   "sections": "low",
-   "harmony": "low",
-   "interplay": "low"
-  }
- },
- {
-  "id": "African/Lead/highlife",
-  "genre": "African",
-  "instrument": "Lead",
-  "style": "highlife",
-  "app_id": null,
-  "also_called": [
-   "highlife lead guitar",
-   "palm-wine lead"
-  ],
-  "era_region": "Ghana, 1920s to 1990s",
-  "tempo_bpm": [
-   104,
-   124
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none on 4/4; the older 12/8 highlife lilts in triplets",
-  "setup": "A clean electric guitar with a bright, thin tone and a short delay, or a trumpet for the dance-band reading; the lead sits above the mainline guitar.",
-  "skeleton": "A major-pentatonic lead line: octave on the One, fifth on the 'and' of 1, sixth on the 'e' of 2, fifth on the 'and' of 2, major third on beat 3, fifth on the 'and' of 3, sixth on beat 4 and octave on the 'and' of 4.",
-  "figure_length_bars": 2,
-  "repetition": "The line repeats over the mainline and is varied at the phrase ends; the lead is a second strand over the arpeggio.",
-  "variation": "The fifth on the 'and' of 2 drops to the major third and the sixth on the 'and' of 4 drops to the fifth every four bars.",
-  "phrase_ends": "The last bar walks down through the fifth, sixth, fifth and major third.",
-  "sections": {
-   "intro": "One held octave, no vocal",
-   "verse": "Lead answers the vocal",
-   "pre_chorus": "Lead doubles the mainline",
-   "chorus": "Full lead over the chorus",
-   "bridge": "Lead solo over the vamp",
-   "breakdown": "One held octave and bell",
-   "solo": "Lead trades with the horns",
-   "outro": "Lead thins to the root"
+  {
+    "id": "African/Lead/highlife",
+    "genre": "African",
+    "instrument": "Lead",
+    "style": "highlife",
+    "app_id": null,
+    "also_called": [
+      "highlife lead guitar",
+      "palm-wine lead"
+    ],
+    "era_region": "Ghana, 1920s to 1990s",
+    "tempo_bpm": [
+      104,
+      124
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none on 4/4; the older 12/8 highlife lilts in triplets",
+    "setup": "A clean electric guitar with a bright, thin tone and a short delay, or a trumpet for the dance-band reading; the lead sits above the mainline guitar.",
+    "skeleton": "A major-pentatonic lead line: octave on the One, fifth on the 'and' of 1, sixth on the 'e' of 2, fifth on the 'and' of 2, major third on beat 3, fifth on the 'and' of 3, sixth on beat 4 and octave on the 'and' of 4.",
+    "figure_length_bars": 2,
+    "repetition": "The line repeats over the mainline and is varied at the phrase ends; the lead is a second strand over the arpeggio.",
+    "variation": "The fifth on the 'and' of 2 drops to the major third and the sixth on the 'and' of 4 drops to the fifth every four bars.",
+    "phrase_ends": "The last bar walks down through the fifth, sixth, fifth and major third.",
+    "sections": {
+      "intro": "One held octave, no vocal",
+      "verse": "Lead answers the vocal",
+      "pre_chorus": "Lead doubles the mainline",
+      "chorus": "Full lead over the chorus",
+      "bridge": "Lead solo over the vamp",
+      "breakdown": "One held octave and bell",
+      "solo": "Lead trades with the horns",
+      "outro": "Lead thins to the root"
+    },
+    "dynamics": "The lead sits at 5-6, the octave at 6, the low turns at 4; it stays above the mainline guitar.",
+    "register": "MIDI 50..76",
+    "harmony": "C major pentatonic: root, major third, fifth, sixth and octave. The major third is the highlife sound. Degrees are relative to the tonic.",
+    "interplay": "Sits above the mainline arpeggio and answers the vocal; the horns double the line in the chorus.",
+    "fake_signs": [
+      "A minor-pentatonic lead in a major-key highlife",
+      "A blues bend in a plain highlife line",
+      "The lead playing the mainline instead of over it",
+      "Every phrase ending on the octave"
+    ],
+    "references": [
+      {
+        "artist": "E.T. Mensah",
+        "title": "All for You",
+        "why": "Lead line over the mainline"
+      },
+      {
+        "artist": "Prince Nico Mbarga",
+        "title": "Sweet Mother",
+        "why": "Long lead phrases over a vamp"
+      },
+      {
+        "artist": "Osibisa",
+        "title": "Sunshine Day",
+        "why": "Highlife lead in a later band"
+      }
+    ],
+    "sources": [
+      {
+        "source": "John Collins, Highlife Time, 1994",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      },
+      {
+        "source": "J.H. Kwabena Nketia, The Music of Africa, 1974",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+        "url": "",
+        "supports": "era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "african",
+        "highlife",
+        "lead",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "The lead sits at 5-6, the octave at 6, the low turns at 4; it stays above the mainline guitar.",
-  "register": "MIDI 50..76",
-  "harmony": "C major pentatonic: root, major third, fifth, sixth and octave. The major third is the highlife sound. Degrees are relative to the tonic.",
-  "interplay": "Sits above the mainline arpeggio and answers the vocal; the horns double the line in the chorus.",
-  "fake_signs": [
-   "A minor-pentatonic lead in a major-key highlife",
-   "A blues bend in a plain highlife line",
-   "The lead playing the mainline instead of over it",
-   "Every phrase ending on the octave"
-  ],
-  "references": [
-   {
-    "artist": "E.T. Mensah",
-    "title": "All for You",
-    "why": "Lead line over the mainline"
-   },
-   {
-    "artist": "Prince Nico Mbarga",
-    "title": "Sweet Mother",
-    "why": "Long lead phrases over a vamp"
-   },
-   {
-    "artist": "Osibisa",
-    "title": "Sunshine Day",
-    "why": "Highlife lead in a later band"
-   }
-  ],
-  "sources": [
-   {
-    "source": "John Collins, Highlife Time, 1994",
-    "url": "",
-    "supports": "skeleton, sections, harmony, interplay"
-   },
-   {
-    "source": "J.H. Kwabena Nketia, The Music of Africa, 1974",
-    "url": "",
-    "supports": "interplay"
-   },
-   {
-    "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
-    "url": "",
-    "supports": "era_region"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "African/Lead/juju",
-  "genre": "African",
-  "instrument": "Lead",
-  "style": "juju",
-  "app_id": null,
-  "also_called": [
-   "juju pedal steel",
-   "juju lead guitar"
-  ],
-  "era_region": "Nigeria, 1960s to 1980s",
-  "tempo_bpm": [
-   104,
-   124
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none; straight 16ths",
-  "setup": "Pedal steel or a clean guitar with a volume pedal and a long slide; the lead is smooth, sustained and mixed above the guitar interlock.",
-  "skeleton": "A pedal-steel or guitar lead with long notes: fifth held for three steps from the One, major third held from the 'a' of 2, a sixth on beat 4 and a fifth on the 'and' of 4. The slides between the notes are the style.",
-  "figure_length_bars": 2,
-  "repetition": "The line repeats over the interlock and is varied by the slides, not by new notes.",
-  "variation": "The major third on beat 2 becomes a fourth and the sixth on the 'e' of 3 becomes a fifth every four bars.",
-  "phrase_ends": "The last bar turns through the major third, fifth, sixth and fifth, a smooth cadence over the vamp.",
-  "sections": {
-   "intro": "One held note, no vocal",
-   "verse": "Lead answers the vocal",
-   "pre_chorus": "Lead doubles the talking drum",
-   "chorus": "Full lead over the chorus",
-   "bridge": "Lead solo over the interlock",
-   "breakdown": "One held note and shekere",
-   "solo": "Lead trades with the drum",
-   "outro": "Lead thins to the root"
+  {
+    "id": "African/Lead/juju",
+    "genre": "African",
+    "instrument": "Lead",
+    "style": "juju",
+    "app_id": null,
+    "also_called": [
+      "juju pedal steel",
+      "juju lead guitar"
+    ],
+    "era_region": "Nigeria, 1960s to 1980s",
+    "tempo_bpm": [
+      104,
+      124
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths",
+    "setup": "Pedal steel or a clean guitar with a volume pedal and a long slide; the lead is smooth, sustained and mixed above the guitar interlock.",
+    "skeleton": "A pedal-steel or guitar lead with long notes: fifth held for three steps from the One, major third held from the 'a' of 2, a sixth on beat 4 and a fifth on the 'and' of 4. The slides between the notes are the style.",
+    "figure_length_bars": 2,
+    "repetition": "The line repeats over the interlock and is varied by the slides, not by new notes.",
+    "variation": "The major third on beat 2 becomes a fourth and the sixth on the 'e' of 3 becomes a fifth every four bars.",
+    "phrase_ends": "The last bar turns through the major third, fifth, sixth and fifth, a smooth cadence over the vamp.",
+    "sections": {
+      "intro": "One held note, no vocal",
+      "verse": "Lead answers the vocal",
+      "pre_chorus": "Lead doubles the talking drum",
+      "chorus": "Full lead over the chorus",
+      "bridge": "Lead solo over the interlock",
+      "breakdown": "One held note and shekere",
+      "solo": "Lead trades with the drum",
+      "outro": "Lead thins to the root"
+    },
+    "dynamics": "The lead sits at 5-6, the slides soft, the high sixth at 6; it never covers the talking drum.",
+    "register": "MIDI 50..76",
+    "harmony": "Major pentatonic with a sixth: root, major third, fifth, sixth and octave. Degrees are relative to the tonic; the sixth is the colour tone.",
+    "interplay": "Sings over the guitar interlock and answers the talking drum; the two guitars keep their own holes.",
+    "fake_signs": [
+      "A busy lead over the talking drum",
+      "No slides, so the line sounds like a keyboard",
+      "A minor third in a major-key juju line",
+      "The lead filling every bar"
+    ],
+    "references": [
+      {
+        "artist": "King Sunny Ade",
+        "title": "Synchro System",
+        "why": "Pedal steel over the interlock"
+      },
+      {
+        "artist": "King Sunny Ade",
+        "title": "Ja Funmi",
+        "why": "Long slides inside the vamp"
+      },
+      {
+        "artist": "Ebenezer Obey",
+        "title": "Aimasiko",
+        "why": "Sparser lead over a vocal group"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Christopher Alan Waterman, Juju: A Social History and Ethnography of an African Popular Music, 1990",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      },
+      {
+        "source": "J.H. Kwabena Nketia, The Music of Africa, 1974",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+        "url": "",
+        "supports": "era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "african",
+        "juju",
+        "lead",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "The lead sits at 5-6, the slides soft, the high sixth at 6; it never covers the talking drum.",
-  "register": "MIDI 50..76",
-  "harmony": "Major pentatonic with a sixth: root, major third, fifth, sixth and octave. Degrees are relative to the tonic; the sixth is the colour tone.",
-  "interplay": "Sings over the guitar interlock and answers the talking drum; the two guitars keep their own holes.",
-  "fake_signs": [
-   "A busy lead over the talking drum",
-   "No slides, so the line sounds like a keyboard",
-   "A minor third in a major-key juju line",
-   "The lead filling every bar"
-  ],
-  "references": [
-   {
-    "artist": "King Sunny Ade",
-    "title": "Synchro System",
-    "why": "Pedal steel over the interlock"
-   },
-   {
-    "artist": "King Sunny Ade",
-    "title": "Ja Funmi",
-    "why": "Long slides inside the vamp"
-   },
-   {
-    "artist": "Ebenezer Obey",
-    "title": "Aimasiko",
-    "why": "Sparser lead over a vocal group"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Christopher Alan Waterman, Juju: A Social History and Ethnography of an African Popular Music, 1990",
-    "url": "",
-    "supports": "skeleton, sections, harmony, interplay"
-   },
-   {
-    "source": "J.H. Kwabena Nketia, The Music of Africa, 1974",
-    "url": "",
-    "supports": "interplay"
-   },
-   {
-    "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
-    "url": "",
-    "supports": "era_region"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "African/Lead/soukous",
-  "genre": "African",
-  "instrument": "Lead",
-  "style": "soukous",
-  "app_id": null,
-  "also_called": [
-   "sebene lead",
-   "congolese lead guitar"
-  ],
-  "era_region": "Congo, 1970s to 1990s",
-  "tempo_bpm": [
-   118,
-   138
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none; straight 16ths with a hard forward drive",
-  "setup": "A bright electric guitar with a clean, compressed tone and a short delay; the lead is thin, fast and high above the interlock.",
-  "skeleton": "A sebene lead in continuous 16ths: octave, fifth, sixth and fifth, then octave, fifth, major third and fifth, repeated with the octave on beat 3. One note at a time, fast and even.",
-  "figure_length_bars": 2,
-  "repetition": "The line repeats for 16 or 32 bars over the sebene; the variations are rhythmic displacements, not new melodies.",
-  "variation": "The fifth on the 'a' of 1 and the 'a' of 3 rises to the sixth every four bars, and the last phrase is left open for the second guitar.",
-  "phrase_ends": "The last bar climbs through the fifth and octave to a last octave on the 'a' of 4.",
-  "sections": {
-   "intro": "One held octave, no vocal",
-   "verse": "Lead answers the vocal",
-   "pre_chorus": "Lead doubles into the break",
-   "chorus": "Full lead over the sebene",
-   "bridge": "Lead solo over the interlock",
-   "breakdown": "One note and hats",
-   "solo": "Lead trades with the second guitar",
-   "outro": "Lead thins, stop on the One"
+  {
+    "id": "African/Lead/soukous",
+    "genre": "African",
+    "instrument": "Lead",
+    "style": "soukous",
+    "app_id": null,
+    "also_called": [
+      "sebene lead",
+      "congolese lead guitar"
+    ],
+    "era_region": "Congo, 1970s to 1990s",
+    "tempo_bpm": [
+      118,
+      138
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a hard forward drive",
+    "setup": "A bright electric guitar with a clean, compressed tone and a short delay; the lead is thin, fast and high above the interlock.",
+    "skeleton": "A sebene lead in continuous 16ths: octave, fifth, sixth and fifth, then octave, fifth, major third and fifth, repeated with the octave on beat 3. One note at a time, fast and even.",
+    "figure_length_bars": 2,
+    "repetition": "The line repeats for 16 or 32 bars over the sebene; the variations are rhythmic displacements, not new melodies.",
+    "variation": "The fifth on the 'a' of 1 and the 'a' of 3 rises to the sixth every four bars, and the last phrase is left open for the second guitar.",
+    "phrase_ends": "The last bar climbs through the fifth and octave to a last octave on the 'a' of 4.",
+    "sections": {
+      "intro": "One held octave, no vocal",
+      "verse": "Lead answers the vocal",
+      "pre_chorus": "Lead doubles into the break",
+      "chorus": "Full lead over the sebene",
+      "bridge": "Lead solo over the interlock",
+      "breakdown": "One note and hats",
+      "solo": "Lead trades with the second guitar",
+      "outro": "Lead thins, stop on the One"
+    },
+    "dynamics": "The lead sits at 6, the octaves at 6, the low turns at 4; it stays above the interlock.",
+    "register": "MIDI 50..76",
+    "harmony": "Major pentatonic with a sixth: root, major third, fifth, sixth and octave. Degrees are relative to the tonic; no sevenths in the sebene line.",
+    "interplay": "Sits above the two-guitar interlock and answers the vocal; the bass repeats a cell below.",
+    "fake_signs": [
+      "A soft pop lead over the sebene",
+      "A line on 8ths when the guitars play 16ths",
+      "A blues bend in a bright sebene line",
+      "The lead playing the interlock instead of over it"
+    ],
+    "references": [
+      {
+        "artist": "Franco and le TPOK Jazz",
+        "title": "Mario",
+        "why": "Lead over the sebene interlock"
+      },
+      {
+        "artist": "Kanda Bongo Man",
+        "title": "Kwasa Kwasa",
+        "why": "Fast lead over a repeating bass cell"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Gary Stewart, Rumba on the River: A History of the Popular Music of the Two Congos, 2000",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Bob W. White, Rumba Rules: The Politics of Dance Music in Mobutu's Zaire, 2008",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Graeme Ewens, Congo Colossus: The Life and Legacy of Franco and OK Jazz, 1994",
+        "url": "",
+        "supports": "era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "african",
+        "lead",
+        "soukous",
+        "straight",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "The lead sits at 6, the octaves at 6, the low turns at 4; it stays above the interlock.",
-  "register": "MIDI 50..76",
-  "harmony": "Major pentatonic with a sixth: root, major third, fifth, sixth and octave. Degrees are relative to the tonic; no sevenths in the sebene line.",
-  "interplay": "Sits above the two-guitar interlock and answers the vocal; the bass repeats a cell below.",
-  "fake_signs": [
-   "A soft pop lead over the sebene",
-   "A line on 8ths when the guitars play 16ths",
-   "A blues bend in a bright sebene line",
-   "The lead playing the interlock instead of over it"
-  ],
-  "references": [
-   {
-    "artist": "Franco and le TPOK Jazz",
-    "title": "Mario",
-    "why": "Lead over the sebene interlock"
-   },
-   {
-    "artist": "Kanda Bongo Man",
-    "title": "Kwasa Kwasa",
-    "why": "Fast lead over a repeating bass cell"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Gary Stewart, Rumba on the River: A History of the Popular Music of the Two Congos, 2000",
-    "url": "",
-    "supports": "skeleton, sections"
-   },
-   {
-    "source": "Bob W. White, Rumba Rules: The Politics of Dance Music in Mobutu's Zaire, 2008",
-    "url": "",
-    "supports": "interplay"
-   },
-   {
-    "source": "Graeme Ewens, Congo Colossus: The Life and Legacy of Franco and OK Jazz, 1994",
-    "url": "",
-    "supports": "era_region"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "African/Lead/mbalax",
-  "genre": "African",
-  "instrument": "Lead",
-  "style": "mbalax",
-  "app_id": null,
-  "also_called": [
-   "mbalax sax lead",
-   "sabar lead line"
-  ],
-  "era_region": "Senegal, 1970s to present",
-  "tempo_bpm": [
-   112,
-   128
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none; straight 16ths with sabar phrasing implying 12/8",
-  "setup": "A tenor or alto sax, or a guitar taking the sabar line, dry and close; the phrasing follows the nder and the tama, not a Western pop melody.",
-  "skeleton": "A sabar-derived sax line: fifth on the One, flat third on the 'e' of 1, fourth on the 'a' of 1, fifth on the 'e' of 2, flat seventh on the 'a' of 2, then fifth, fourth and flat third across beats 3 and 4.",
-  "figure_length_bars": 1,
-  "repetition": "The line repeats after the vocal and is varied by the player, following the sabar's phrases.",
-  "variation": "The fourth on the 'a' of 1 becomes a flat third and the fourth on beat 4 becomes a fifth every four bars.",
-  "phrase_ends": "The last bar turns through the fifth, flat seventh, fifth and root, a cadence that hands the phrase back to the griot.",
-  "sections": {
-   "intro": "One held note, no vocal",
-   "verse": "Short answers between vocal lines",
-   "pre_chorus": "Phrases lengthen with the sabar",
-   "chorus": "Higher register over the chorus",
-   "bridge": "Out for the tama feature",
-   "breakdown": "One held note and shaker",
-   "solo": "Full solo over the sabar",
-   "outro": "Solo thins to a final phrase"
+  {
+    "id": "African/Lead/mbalax",
+    "genre": "African",
+    "instrument": "Lead",
+    "style": "mbalax",
+    "app_id": null,
+    "also_called": [
+      "mbalax sax lead",
+      "sabar lead line"
+    ],
+    "era_region": "Senegal, 1970s to present",
+    "tempo_bpm": [
+      112,
+      128
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with sabar phrasing implying 12/8",
+    "setup": "A tenor or alto sax, or a guitar taking the sabar line, dry and close; the phrasing follows the nder and the tama, not a Western pop melody.",
+    "skeleton": "A sabar-derived sax line: fifth on the One, flat third on the 'e' of 1, fourth on the 'a' of 1, fifth on the 'e' of 2, flat seventh on the 'a' of 2, then fifth, fourth and flat third across beats 3 and 4.",
+    "figure_length_bars": 1,
+    "repetition": "The line repeats after the vocal and is varied by the player, following the sabar's phrases.",
+    "variation": "The fourth on the 'a' of 1 becomes a flat third and the fourth on beat 4 becomes a fifth every four bars.",
+    "phrase_ends": "The last bar turns through the fifth, flat seventh, fifth and root, a cadence that hands the phrase back to the griot.",
+    "sections": {
+      "intro": "One held note, no vocal",
+      "verse": "Short answers between vocal lines",
+      "pre_chorus": "Phrases lengthen with the sabar",
+      "chorus": "Higher register over the chorus",
+      "bridge": "Out for the tama feature",
+      "breakdown": "One held note and shaker",
+      "solo": "Full solo over the sabar",
+      "outro": "Solo thins to a final phrase"
+    },
+    "dynamics": "The line sits at 5-6, the high notes at 7; it never covers the griot or the tama.",
+    "register": "MIDI 50..76",
+    "harmony": "C minor pentatonic with a flat seventh: root, flat third, fourth, fifth and flat seventh. Degrees are relative to the tonic, so the flat third is the key's minor third.",
+    "interplay": "Follows the nder's phrases and trades with the tama; the kit keeps a plain pulse underneath.",
+    "fake_signs": [
+      "A Western pop melody over the sabar",
+      "A line that fills every bar",
+      "A major third in a minor-pentatonic line",
+      "No rests for the griot"
+    ],
+    "references": [
+      {
+        "artist": "Youssou N'Dour",
+        "title": "Immigres",
+        "why": "Sax answers over the sabar"
+      },
+      {
+        "artist": "Youssou N'Dour",
+        "title": "Set",
+        "why": "Lead line inside the chorus"
+      },
+      {
+        "artist": "Etoile de Dakar",
+        "title": "Thiely",
+        "why": "Early mbalax lead phrasing"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "No dedicated mbalax lead method in English; the line is read from recordings and from the genre literature",
+        "url": "",
+        "supports": "skeleton, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "african",
+        "lead",
+        "mbalax",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "The line sits at 5-6, the high notes at 7; it never covers the griot or the tama.",
-  "register": "MIDI 50..76",
-  "harmony": "C minor pentatonic with a flat seventh: root, flat third, fourth, fifth and flat seventh. Degrees are relative to the tonic, so the flat third is the key's minor third.",
-  "interplay": "Follows the nder's phrases and trades with the tama; the kit keeps a plain pulse underneath.",
-  "fake_signs": [
-   "A Western pop melody over the sabar",
-   "A line that fills every bar",
-   "A major third in a minor-pentatonic line",
-   "No rests for the griot"
-  ],
-  "references": [
-   {
-    "artist": "Youssou N'Dour",
-    "title": "Immigres",
-    "why": "Sax answers over the sabar"
-   },
-   {
-    "artist": "Youssou N'Dour",
-    "title": "Set",
-    "why": "Lead line inside the chorus"
-   },
-   {
-    "artist": "Etoile de Dakar",
-    "title": "Thiely",
-    "why": "Early mbalax lead phrasing"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
-    "url": "",
-    "supports": "sections, era_region"
-   },
-   {
-    "source": "No dedicated mbalax lead method in English; the line is read from recordings and from the genre literature",
-    "url": "",
-    "supports": "skeleton, harmony, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "low",
-   "sections": "medium",
-   "harmony": "low",
-   "interplay": "low"
-  }
- },
- {
-  "id": "African/Lead/amapiano",
-  "genre": "African",
-  "instrument": "Lead",
-  "style": "amapiano",
-  "app_id": null,
-  "also_called": [
-   "amapiano flute",
-   "log-drum lead"
-  ],
-  "era_region": "South Africa, 2016 to present",
-  "tempo_bpm": [
-   110,
-   115
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none; straight 16ths, laid back",
-  "setup": "A soft flute, a filtered synth lead or a plucked patch, low-passed and mixed under the pads; the lead is a texture, not a solo.",
-  "skeleton": "A soft flute or synth lead: fifth on the 'a' of 1, held for three steps, then a fourth on the 'a' of 3 and a root on the 'e' of 4. Two long notes and one answer, filtered and laid back.",
-  "figure_length_bars": 1,
-  "repetition": "The two-note phrase loops for a whole section and is often filtered out entirely.",
-  "variation": "The first fifth becomes a flat third and the fourth becomes a fifth every four bars, so the two held notes cross.",
-  "phrase_ends": "The last bar before a drop turns the second note into a fourth and adds a flat third on the 'e' of 4 and a root on the 'a' of 4.",
-  "sections": {
-   "intro": "One filtered note",
-   "verse": "Lead answers the vocal",
-   "pre_chorus": "Lead filters open with the pads",
-   "chorus": "Full lead, brighter filter",
-   "bridge": "Out, pads only",
-   "breakdown": "One note and shaker",
-   "solo": "Lead under the log-drum solo",
-   "outro": "Lead thins, stop"
+  {
+    "id": "African/Lead/amapiano",
+    "genre": "African",
+    "instrument": "Lead",
+    "style": "amapiano",
+    "app_id": null,
+    "also_called": [
+      "amapiano flute",
+      "log-drum lead"
+    ],
+    "era_region": "South Africa, 2016 to present",
+    "tempo_bpm": [
+      110,
+      115
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, laid back",
+    "setup": "A soft flute, a filtered synth lead or a plucked patch, low-passed and mixed under the pads; the lead is a texture, not a solo.",
+    "skeleton": "A soft flute or synth lead: fifth on the 'a' of 1, held for three steps, then a fourth on the 'a' of 3 and a root on the 'e' of 4. Two long notes and one answer, filtered and laid back.",
+    "figure_length_bars": 1,
+    "repetition": "The two-note phrase loops for a whole section and is often filtered out entirely.",
+    "variation": "The first fifth becomes a flat third and the fourth becomes a fifth every four bars, so the two held notes cross.",
+    "phrase_ends": "The last bar before a drop turns the second note into a fourth and adds a flat third on the 'e' of 4 and a root on the 'a' of 4.",
+    "sections": {
+      "intro": "One filtered note",
+      "verse": "Lead answers the vocal",
+      "pre_chorus": "Lead filters open with the pads",
+      "chorus": "Full lead, brighter filter",
+      "bridge": "Out, pads only",
+      "breakdown": "One note and shaker",
+      "solo": "Lead under the log-drum solo",
+      "outro": "Lead thins, stop"
+    },
+    "dynamics": "The lead sits at 4, the chorus at 5; never above the pads or the vocal.",
+    "register": "MIDI 50..76",
+    "harmony": "C minor pentatonic: root, flat third, fourth, fifth and flat seventh. Degrees are relative to the tonic; the extended harmony belongs to the Rhodes and pads.",
+    "interplay": "Sits in the gaps between the log-drum cell and the vocal; the shaker is the only constant.",
+    "fake_signs": [
+      "A busy solo over a log-drum track",
+      "A bright, unfiltered lead in the intro",
+      "A major third in a minor-pentatonic line",
+      "Every note at the same length"
+    ],
+    "references": [
+      {
+        "artist": "Kabza De Small and DJ Maphorisa",
+        "title": "eMcimbini",
+        "why": "Soft lead under the log drum"
+      },
+      {
+        "artist": "MFR Souls",
+        "title": "Love You Tonight",
+        "why": "Filtered lead in the drop"
+      },
+      {
+        "artist": "Kabza De Small",
+        "title": "Sponono",
+        "why": "Sparse lead against the pads"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated amapiano lead method or transcription found; the line is read from released recordings and South African production practice",
+        "url": "",
+        "supports": "skeleton, harmony, interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "sections, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "44",
+        "african",
+        "amapiano",
+        "lead",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "The lead sits at 4, the chorus at 5; never above the pads or the vocal.",
-  "register": "MIDI 50..76",
-  "harmony": "C minor pentatonic: root, flat third, fourth, fifth and flat seventh. Degrees are relative to the tonic; the extended harmony belongs to the Rhodes and pads.",
-  "interplay": "Sits in the gaps between the log-drum cell and the vocal; the shaker is the only constant.",
-  "fake_signs": [
-   "A busy solo over a log-drum track",
-   "A bright, unfiltered lead in the intro",
-   "A major third in a minor-pentatonic line",
-   "Every note at the same length"
-  ],
-  "references": [
-   {
-    "artist": "Kabza De Small and DJ Maphorisa",
-    "title": "eMcimbini",
-    "why": "Soft lead under the log drum"
-   },
-   {
-    "artist": "MFR Souls",
-    "title": "Love You Tonight",
-    "why": "Filtered lead in the drop"
-   },
-   {
-    "artist": "Kabza De Small",
-    "title": "Sponono",
-    "why": "Sparse lead against the pads"
-   }
-  ],
-  "sources": [
-   {
-    "source": "No dedicated amapiano lead method or transcription found; the line is read from released recordings and South African production practice",
-    "url": "",
-    "supports": "skeleton, harmony, interplay"
-   },
-   {
-    "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
-    "url": "",
-    "supports": "sections, dynamics"
-   }
-  ],
-  "confidence": {
-   "skeleton": "low",
-   "sections": "low",
-   "harmony": "low",
-   "interplay": "low"
-  }
- },
- {
-  "id": "African/Lead/ethio-jazz",
-  "genre": "African",
-  "instrument": "Lead",
-  "style": "ethio-jazz",
-  "app_id": null,
-  "also_called": [
-   "tezeta sax",
-   "ethiopian jazz lead"
-  ],
-  "era_region": "Ethiopia, 1960s to present",
-  "tempo_bpm": [
-   84,
-   112
-  ],
-  "meters": [
-   {
-    "meter": "6/8",
-    "grouping": "6+6"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none; a genuine 6/8 on a 12-step grid, not a triplet shuffle",
-  "setup": "Tenor or alto sax, warm and roomy, with a wide vocal vibrato and a slow bend; the lead carries the tezeta melody over a static vamp.",
-  "skeleton": "A tezeta sax line: fifth on beat 1, fourth on the 3rd 16th, flat third on the 5th, fourth on the 7th, fifth on the 9th and flat seventh on the 11th. The flat third and flat seventh are the mode.",
-  "figure_length_bars": 2,
-  "repetition": "The line repeats over the vamp and is varied by ornament, not by new notes; the mode is the melody.",
-  "variation": "The flat third becomes a fourth and the flat seventh becomes a fifth every four bars, and the line drops out for the organ solo.",
-  "phrase_ends": "The last bar turns inside the second group with a fourth, flat seventh, fifth, flat third and root, the cadence the piano answers.",
-  "sections": {
-   "intro": "One long note, no rhythm",
-   "verse": "Head under the vocal",
-   "pre_chorus": "Lead doubles the horns",
-   "chorus": "Full lead over the chorus",
-   "bridge": "Out for the organ solo",
-   "breakdown": "One note and hand drums",
-   "solo": "Full solo over the vamp",
-   "outro": "Solo thins, stop on the tonic"
+  {
+    "id": "African/Lead/ethio-jazz",
+    "genre": "African",
+    "instrument": "Lead",
+    "style": "ethio-jazz",
+    "app_id": null,
+    "also_called": [
+      "tezeta sax",
+      "ethiopian jazz lead"
+    ],
+    "era_region": "Ethiopia, 1960s to present",
+    "tempo_bpm": [
+      84,
+      112
+    ],
+    "meters": [
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a genuine 6/8 on a 12-step grid, not a triplet shuffle",
+    "setup": "Tenor or alto sax, warm and roomy, with a wide vocal vibrato and a slow bend; the lead carries the tezeta melody over a static vamp.",
+    "skeleton": "A tezeta sax line: fifth on beat 1, fourth on the 3rd 16th, flat third on the 5th, fourth on the 7th, fifth on the 9th and flat seventh on the 11th. The flat third and flat seventh are the mode.",
+    "figure_length_bars": 2,
+    "repetition": "The line repeats over the vamp and is varied by ornament, not by new notes; the mode is the melody.",
+    "variation": "The flat third becomes a fourth and the flat seventh becomes a fifth every four bars, and the line drops out for the organ solo.",
+    "phrase_ends": "The last bar turns inside the second group with a fourth, flat seventh, fifth, flat third and root, the cadence the piano answers.",
+    "sections": {
+      "intro": "One long note, no rhythm",
+      "verse": "Head under the vocal",
+      "pre_chorus": "Lead doubles the horns",
+      "chorus": "Full lead over the chorus",
+      "bridge": "Out for the organ solo",
+      "breakdown": "One note and hand drums",
+      "solo": "Full solo over the vamp",
+      "outro": "Solo thins, stop on the tonic"
+    },
+    "dynamics": "The line sits at 5, the flat seventh at 5, the final root at 6; the lead never covers the vibraphone.",
+    "register": "MIDI 50..76",
+    "harmony": "Minor modal: root, flat third, fourth, fifth and flat seventh. Degrees are relative to the tonic, so the flat third is the key's minor third and the flat seventh is the mode's seventh.",
+    "interplay": "Carries the head with the horns and leaves the two dotted quarters to the bass and kebero.",
+    "fake_signs": [
+      "A 4/4 solo over a 6/8 vamp",
+      "A major third in a minor-mode line",
+      "No vibrato or bend on a tezeta melody",
+      "A solo that fills every 16th"
+    ],
+    "references": [
+      {
+        "artist": "Mulatu Astatke",
+        "title": "Yegelle Tezeta",
+        "why": "Tezeta lead over the vibraphone vamp"
+      },
+      {
+        "artist": "Mulatu Astatke",
+        "title": "Yekermo Sew",
+        "why": "Lead with the horn head"
+      },
+      {
+        "artist": "Hailu Mergia",
+        "title": "Tche Belew",
+        "why": "Lead in a later ethio-jazz group"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Francis Falceto, Ethiopiques series liner notes, Buda Musique, 1994-2013",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "No dedicated ethio-jazz lead method found; the line is read from the recordings and the liner notes",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+        "url": "",
+        "supports": "era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "68",
+        "african",
+        "ethiojazz",
+        "lead",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "The line sits at 5, the flat seventh at 5, the final root at 6; the lead never covers the vibraphone.",
-  "register": "MIDI 50..76",
-  "harmony": "Minor modal: root, flat third, fourth, fifth and flat seventh. Degrees are relative to the tonic, so the flat third is the key's minor third and the flat seventh is the mode's seventh.",
-  "interplay": "Carries the head with the horns and leaves the two dotted quarters to the bass and kebero.",
-  "fake_signs": [
-   "A 4/4 solo over a 6/8 vamp",
-   "A major third in a minor-mode line",
-   "No vibrato or bend on a tezeta melody",
-   "A solo that fills every 16th"
-  ],
-  "references": [
-   {
-    "artist": "Mulatu Astatke",
-    "title": "Yegelle Tezeta",
-    "why": "Tezeta lead over the vibraphone vamp"
-   },
-   {
-    "artist": "Mulatu Astatke",
-    "title": "Yekermo Sew",
-    "why": "Lead with the horn head"
-   },
-   {
-    "artist": "Hailu Mergia",
-    "title": "Tche Belew",
-    "why": "Lead in a later ethio-jazz group"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Francis Falceto, Ethiopiques series liner notes, Buda Musique, 1994-2013",
-    "url": "",
-    "supports": "sections, harmony"
-   },
-   {
-    "source": "No dedicated ethio-jazz lead method found; the line is read from the recordings and the liner notes",
-    "url": "",
-    "supports": "skeleton, interplay"
-   },
-   {
-    "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
-    "url": "",
-    "supports": "era_region"
-   }
-  ],
-  "confidence": {
-   "skeleton": "low",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "low"
+  {
+    "id": "African/Lead/gnawa",
+    "genre": "African",
+    "instrument": "Lead",
+    "style": "gnawa",
+    "app_id": null,
+    "also_called": [
+      "gnawa sax",
+      "guembri call"
+    ],
+    "era_region": "Morocco, 1960s fusion scene to present",
+    "tempo_bpm": [
+      92,
+      128
+    ],
+    "meters": [
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a 6/8 cycle on a 12-step grid that thickens but never swings",
+    "setup": "A tenor or soprano sax, or a voice taking the guembri's call, dry and close; the line is modal, unaccompanied by harmony, and answered by the group.",
+    "skeleton": "A guembri-like line on sax or voice: root on beat 1, fourth on the 3rd 16th, fifth on the 5th, flat seventh on the 7th, fifth on the 8th, fourth on the 9th and flat third on the 11th. The line is modal and never harmonised.",
+    "figure_length_bars": 2,
+    "repetition": "The call repeats for the whole cycle and is answered by the voices; the lead never plays a continuous solo in the classic setting.",
+    "variation": "The first fourth becomes a fifth and the second fourth becomes a flat third every four cycles, and the lead drops out for one cycle under the voices.",
+    "phrase_ends": "The cycle does not cadence; the last bar slows and stops on the root with the low drum.",
+    "sections": {
+      "intro": "Call alone, no iron",
+      "verse": "Call under the vocal response",
+      "pre_chorus": "Call thickens with the iron",
+      "chorus": "Full trance layer",
+      "bridge": "Call under the guembri solo",
+      "breakdown": "Out, voices and iron",
+      "solo": "Full solo over the cycle",
+      "outro": "Call slows, stops on the root"
+    },
+    "dynamics": "The call sits at 5, the flat seventh at 5, the final root at 6; the lead and the voices alternate, never overlap.",
+    "register": "MIDI 50..76",
+    "harmony": "Minor modal: root, flat third, fourth, fifth and flat seventh. Degrees are relative to the tonic, so the flat third is the key's minor third and the flat seventh is the mode's seventh.",
+    "interplay": "Alternates with the group response and leaves the iron's pattern untouched.",
+    "fake_signs": [
+      "A 4/4 solo under the iron",
+      "A harmonised lead in a one-line tradition",
+      "A bright, chorused sax in a dry gnawa mix",
+      "A solo that fills every 16th"
+    ],
+    "references": [
+      {
+        "artist": "Maleem Mahmoud Ghania with Pharoah Sanders",
+        "title": "The Trance of Seven Colors",
+        "why": "Sax over the guembri cycle"
+      },
+      {
+        "artist": "Randy Weston",
+        "title": "Blue Moses",
+        "why": "Gnawa material inside a jazz group"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Randy Weston with Willard Jenkins, African Rhythms: The Autobiography of Randy Weston, 2010",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated gnawa lead method found; the call is a lead reading of the guembri",
+        "url": "",
+        "supports": "skeleton, harmony, interplay"
+      },
+      {
+        "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+        "url": "",
+        "supports": "era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "lead_voice",
+      "semantic_tags": [
+        "68",
+        "african",
+        "gnawa",
+        "lead",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.85,
+      "snare_duck_weight": 0.45,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   }
- },
- {
-  "id": "African/Lead/gnawa",
-  "genre": "African",
-  "instrument": "Lead",
-  "style": "gnawa",
-  "app_id": null,
-  "also_called": [
-   "gnawa sax",
-   "guembri call"
-  ],
-  "era_region": "Morocco, 1960s fusion scene to present",
-  "tempo_bpm": [
-   92,
-   128
-  ],
-  "meters": [
-   {
-    "meter": "6/8",
-    "grouping": "6+6"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none; a 6/8 cycle on a 12-step grid that thickens but never swings",
-  "setup": "A tenor or soprano sax, or a voice taking the guembri's call, dry and close; the line is modal, unaccompanied by harmony, and answered by the group.",
-  "skeleton": "A guembri-like line on sax or voice: root on beat 1, fourth on the 3rd 16th, fifth on the 5th, flat seventh on the 7th, fifth on the 8th, fourth on the 9th and flat third on the 11th. The line is modal and never harmonised.",
-  "figure_length_bars": 2,
-  "repetition": "The call repeats for the whole cycle and is answered by the voices; the lead never plays a continuous solo in the classic setting.",
-  "variation": "The first fourth becomes a fifth and the second fourth becomes a flat third every four cycles, and the lead drops out for one cycle under the voices.",
-  "phrase_ends": "The cycle does not cadence; the last bar slows and stops on the root with the low drum.",
-  "sections": {
-   "intro": "Call alone, no iron",
-   "verse": "Call under the vocal response",
-   "pre_chorus": "Call thickens with the iron",
-   "chorus": "Full trance layer",
-   "bridge": "Call under the guembri solo",
-   "breakdown": "Out, voices and iron",
-   "solo": "Full solo over the cycle",
-   "outro": "Call slows, stops on the root"
-  },
-  "dynamics": "The call sits at 5, the flat seventh at 5, the final root at 6; the lead and the voices alternate, never overlap.",
-  "register": "MIDI 50..76",
-  "harmony": "Minor modal: root, flat third, fourth, fifth and flat seventh. Degrees are relative to the tonic, so the flat third is the key's minor third and the flat seventh is the mode's seventh.",
-  "interplay": "Alternates with the group response and leaves the iron's pattern untouched.",
-  "fake_signs": [
-   "A 4/4 solo under the iron",
-   "A harmonised lead in a one-line tradition",
-   "A bright, chorused sax in a dry gnawa mix",
-   "A solo that fills every 16th"
-  ],
-  "references": [
-   {
-    "artist": "Maleem Mahmoud Ghania with Pharoah Sanders",
-    "title": "The Trance of Seven Colors",
-    "why": "Sax over the guembri cycle"
-   },
-   {
-    "artist": "Randy Weston",
-    "title": "Blue Moses",
-    "why": "Gnawa material inside a jazz group"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Randy Weston with Willard Jenkins, African Rhythms: The Autobiography of Randy Weston, 2010",
-    "url": "",
-    "supports": "sections, interplay"
-   },
-   {
-    "source": "No dedicated gnawa lead method found; the call is a lead reading of the guembri",
-    "url": "",
-    "supports": "skeleton, harmony, interplay"
-   },
-   {
-    "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
-    "url": "",
-    "supports": "era_region"
-   }
-  ],
-  "confidence": {
-   "skeleton": "low",
-   "sections": "low",
-   "harmony": "low",
-   "interplay": "low"
-  }
- }
 ]

@@ -82,6 +82,35 @@
       "skeleton": "medium",
       "sections": "medium",
       "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "percussion_bed",
+      "semantic_tags": [
+        "44",
+        "jazz",
+        "percussion",
+        "swing",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -166,6 +195,36 @@
       "skeleton": "medium",
       "sections": "medium",
       "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "percussion_bed",
+      "semantic_tags": [
+        "44",
+        "bebop",
+        "jazz",
+        "percussion",
+        "swing",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -250,6 +309,36 @@
       "skeleton": "medium",
       "sections": "medium",
       "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "percussion_bed",
+      "semantic_tags": [
+        "44",
+        "jazz",
+        "percussion",
+        "swing",
+        "twofeel",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -334,6 +423,36 @@
       "skeleton": "medium",
       "sections": "medium",
       "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "percussion_bed",
+      "semantic_tags": [
+        "44",
+        "balladbrushes",
+        "jazz",
+        "percussion",
+        "slow",
+        "swing"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -418,6 +537,36 @@
       "skeleton": "medium",
       "sections": "medium",
       "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "percussion_bed",
+      "semantic_tags": [
+        "34",
+        "jazz",
+        "jazzwaltz",
+        "percussion",
+        "swing",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -507,6 +656,36 @@
       "skeleton": "medium",
       "sections": "medium",
       "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "percussion_bed",
+      "semantic_tags": [
+        "44",
+        "hardbop",
+        "jazz",
+        "percussion",
+        "swing",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -596,6 +775,36 @@
       "skeleton": "medium",
       "sections": "medium",
       "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "percussion_bed",
+      "semantic_tags": [
+        "44",
+        "jazz",
+        "modal",
+        "percussion",
+        "swing",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -680,6 +889,36 @@
       "skeleton": "medium",
       "sections": "medium",
       "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "percussion_bed",
+      "semantic_tags": [
+        "44",
+        "jazz",
+        "percussion",
+        "straight",
+        "straighteighth",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -769,6 +1008,36 @@
       "skeleton": "medium",
       "sections": "medium",
       "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "percussion_bed",
+      "semantic_tags": [
+        "44",
+        "jazz",
+        "midtempo",
+        "neworleanssecondline",
+        "percussion",
+        "straight"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -852,6 +1121,36 @@
       "skeleton": "low",
       "sections": "low",
       "interplay": "low"
+    },
+    "v2": {
+      "track_role": "percussion_bed",
+      "semantic_tags": [
+        "44",
+        "gypsyjazz",
+        "jazz",
+        "percussion",
+        "swing",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -941,6 +1240,36 @@
       "skeleton": "medium",
       "sections": "medium",
       "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "percussion_bed",
+      "semantic_tags": [
+        "44",
+        "bigband",
+        "jazz",
+        "percussion",
+        "swing",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -1030,6 +1359,36 @@
       "skeleton": "medium",
       "sections": "medium",
       "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "percussion_bed",
+      "semantic_tags": [
+        "44",
+        "jazz",
+        "jazzfusion44",
+        "midtempo",
+        "percussion",
+        "straight"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -1109,6 +1468,36 @@
       "skeleton": "medium",
       "sections": "low",
       "interplay": "low"
+    },
+    "v2": {
+      "track_role": "percussion_bed",
+      "semantic_tags": [
+        "74",
+        "jazz",
+        "jazzfusion74",
+        "midtempo",
+        "percussion",
+        "straight"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   },
   {
@@ -1188,6 +1577,36 @@
       "skeleton": "medium",
       "sections": "low",
       "interplay": "low"
+    },
+    "v2": {
+      "track_role": "percussion_bed",
+      "semantic_tags": [
+        "114",
+        "jazz",
+        "jazzfusion114",
+        "midtempo",
+        "percussion",
+        "straight"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 2.0,
+        "high": -2.5
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
     }
   }
 ]

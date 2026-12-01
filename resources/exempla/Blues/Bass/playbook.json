@@ -99,7 +99,37 @@
       "interplay": "high"
     },
     "register": "MIDI 33..52 (A1 to E3; middle C = 60 = C3)",
-    "harmony": "Root, fifth, sixth and flat seventh, with chromatic approach notes into the next chord; the blues scale for fills. Dominant sevenths are implied, not played."
+    "harmony": "Root, fifth, sixth and flat seventh, with chromatic approach notes into the next chord; the blues scale for fills. Dominant sevenths are implied, not played.",
+    "v2": {
+      "track_role": "harmonic_anchor",
+      "semantic_tags": [
+        "44",
+        "bass",
+        "blues",
+        "chicagoshuffle",
+        "midtempo",
+        "shuffle"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
   {
     "id": "Blues/Bass/texas-shuffle",
@@ -201,7 +231,37 @@
       "interplay": "high"
     },
     "register": "MIDI 33..52 (A1 to E3; middle C = 60 = C3)",
-    "harmony": "Chord tones on beats 1 and 3, passing tones on 2 and 4, chromatic approach into the next root. The walk outlines the harmony without playing chords."
+    "harmony": "Chord tones on beats 1 and 3, passing tones on 2 and 4, chromatic approach into the next root. The walk outlines the harmony without playing chords.",
+    "v2": {
+      "track_role": "harmonic_anchor",
+      "semantic_tags": [
+        "44",
+        "bass",
+        "blues",
+        "midtempo",
+        "shuffle",
+        "texasshuffle"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
   {
     "id": "Blues/Bass/slow-blues",
@@ -302,7 +362,37 @@
       "interplay": "high"
     },
     "register": "MIDI 33..52 (A1 to E3; middle C = 60 = C3)",
-    "harmony": "Root, third, fifth and flat seventh, with a passing sixth and a chromatic approach in the turnaround. The line outlines dominant harmony in long notes."
+    "harmony": "Root, third, fifth and flat seventh, with a passing sixth and a chromatic approach in the turnaround. The line outlines dominant harmony in long notes.",
+    "v2": {
+      "track_role": "harmonic_anchor",
+      "semantic_tags": [
+        "128",
+        "bass",
+        "blues",
+        "shuffle",
+        "slow",
+        "slowblues"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
   {
     "id": "Blues/Bass/jump-blues",
@@ -404,7 +494,37 @@
       "interplay": "medium"
     },
     "register": "MIDI 33..52 (A1 to E3; middle C = 60 = C3)",
-    "harmony": "Boogie figure on root, third, fifth and sixth, with the flat seventh as a variant and a chromatic approach at the turnaround. Dominant harmony throughout."
+    "harmony": "Boogie figure on root, third, fifth and sixth, with the flat seventh as a variant and a chromatic approach at the turnaround. Dominant harmony throughout.",
+    "v2": {
+      "track_role": "harmonic_anchor",
+      "semantic_tags": [
+        "44",
+        "bass",
+        "blues",
+        "jumpblues",
+        "shuffle",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
   {
     "id": "Blues/Bass/blues-rock",
@@ -505,7 +625,37 @@
       "interplay": "high"
     },
     "register": "MIDI 33..52 (A1 to E3; middle C = 60 = C3)",
-    "harmony": "Root, fifth, third and flat seventh, with chromatic approach notes. The line doubles the riff and outlines dominant harmony."
+    "harmony": "Root, fifth, third and flat seventh, with chromatic approach notes. The line doubles the riff and outlines dominant harmony.",
+    "v2": {
+      "track_role": "harmonic_anchor",
+      "semantic_tags": [
+        "44",
+        "bass",
+        "blues",
+        "bluesrock",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
   {
     "id": "Blues/Bass/soul-blues",
@@ -611,6 +761,36 @@
       "interplay": "low"
     },
     "register": "MIDI 33..52 (A1 to E3; middle C = 60 = C3)",
-    "harmony": "Root and fifth with a sixth or flat seventh pickup and a chromatic approach. The line stays on chord tones and avoids extensions that would crowd the horns."
+    "harmony": "Root and fifth with a sixth or flat seventh pickup and a chromatic approach. The line stays on chord tones and avoids extensions that would crowd the horns.",
+    "v2": {
+      "track_role": "harmonic_anchor",
+      "semantic_tags": [
+        "44",
+        "bass",
+        "blues",
+        "midtempo",
+        "soulblues",
+        "straight"
+      ],
+      "kick_lock_weight": 0.25,
+      "snare_duck_weight": 0.2,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "rootless_viterbi",
+      "parallel_penalty": 0.25,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   }
 ]

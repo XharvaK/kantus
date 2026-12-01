@@ -1,911 +1,1211 @@
 [
- {
-  "id": "Country/Keys/country-two-beat",
-  "genre": "Country",
-  "instrument": "Keys",
-  "style": "country-two-beat",
-  "app_id": null,
-  "also_called": [
-   "boom-chuck piano",
-   "two-beat piano",
-   "honky-tonk comping"
-  ],
-  "era_region": "US, about 1945-1965, Nashville and Bakersfield",
-  "tempo_bpm": [
-   90,
-   130
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none",
-  "setup": "Upright or a bright studio piano with a light touch and no sustain pedal; a tack piano for the barroom version",
-  "skeleton": "Left hand plays the root on 1 and the fifth on 3; right hand answers with a triad on 2 and 4. The right hand is short and dry, level with the acoustic guitar chuck.",
-  "figure_length_bars": 2,
-  "repetition": "The same boom-chuck repeats for a whole verse; the fills belong to the fiddle and steel",
-  "variation": "An add9 on the beat-4 chord, a walk-up in the left hand at phrase ends, or a third on beat 2",
-  "phrase_ends": "Bar 4 gets a left-hand 5-6 walk; bar 8 walks 5-6-b7-A into the chorus",
-  "sections": {
-   "intro": "Left-hand root and fifth only for four bars",
-   "verse": "Root-fifth left hand, offbeat triads right hand, no fills",
-   "pre_chorus": "The same pattern with a four-bar crescendo",
-   "chorus": "Left hand adds an octave, right hand plays a fuller triad on every beat",
-   "bridge": "Left hand pedal on the tonic, right hand sparse",
-   "breakdown": "Tacet or left hand only",
-   "solo": "Boom-chuck under the fiddle or steel",
-   "outro": "Turnaround, then a final tonic chord"
+  {
+    "id": "Country/Keys/country-two-beat",
+    "genre": "Country",
+    "instrument": "Keys",
+    "style": "country-two-beat",
+    "app_id": null,
+    "also_called": [
+      "boom-chuck piano",
+      "two-beat piano",
+      "honky-tonk comping"
+    ],
+    "era_region": "US, about 1945-1965, Nashville and Bakersfield",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Upright or a bright studio piano with a light touch and no sustain pedal; a tack piano for the barroom version",
+    "skeleton": "Left hand plays the root on 1 and the fifth on 3; right hand answers with a triad on 2 and 4. The right hand is short and dry, level with the acoustic guitar chuck.",
+    "figure_length_bars": 2,
+    "repetition": "The same boom-chuck repeats for a whole verse; the fills belong to the fiddle and steel",
+    "variation": "An add9 on the beat-4 chord, a walk-up in the left hand at phrase ends, or a third on beat 2",
+    "phrase_ends": "Bar 4 gets a left-hand 5-6 walk; bar 8 walks 5-6-b7-A into the chorus",
+    "sections": {
+      "intro": "Left-hand root and fifth only for four bars",
+      "verse": "Root-fifth left hand, offbeat triads right hand, no fills",
+      "pre_chorus": "The same pattern with a four-bar crescendo",
+      "chorus": "Left hand adds an octave, right hand plays a fuller triad on every beat",
+      "bridge": "Left hand pedal on the tonic, right hand sparse",
+      "breakdown": "Tacet or left hand only",
+      "solo": "Boom-chuck under the fiddle or steel",
+      "outro": "Turnaround, then a final tonic chord"
+    },
+    "dynamics": "Left-hand root 7, offbeat triads 6, chorus 8; the right hand never plays over the vocal's first syllable",
+    "register": "MIDI 36..79",
+    "harmony": "Root and fifth in the left hand, root-position triads in the right; add9 on the last chord of a phrase; no sevenths in the verse",
+    "interplay": "The left hand locks with the bass root on 1 and 3; the right hand lands with the snare and guitar chuck on 2 and 4",
+    "fake_signs": [
+      "Block chords on every beat with no root-fifth left hand",
+      "Sustained pedal wash under a dry two-beat",
+      "Right-hand voicings in the same register as the vocal",
+      "Fills during the vocal line"
+    ],
+    "references": [
+      {
+        "artist": "Hank Williams",
+        "title": "Hey Good Lookin'",
+        "why": "Boom-chuck piano under the two-beat"
+      },
+      {
+        "artist": "Buck Owens",
+        "title": "Act Naturally",
+        "why": "Dry offbeat chords with a walking left hand"
+      },
+      {
+        "artist": "George Jones",
+        "title": "White Lightning",
+        "why": "Fast two-beat with a barroom piano"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, Country Piano: The Complete Guide, Hal Leonard, 2004",
+        "url": "https://www.halleonard.com/product/311052",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Todd Lowry and Dan Geisler, 100 Country Lessons, Hal Leonard, 2014",
+        "url": "https://www.halleonard.com/product/122265",
+        "supports": "sections, dynamics"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, Hal Leonard, 1995",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "harmony": "high"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "country",
+        "countrytwobeat",
+        "keys",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Left-hand root 7, offbeat triads 6, chorus 8; the right hand never plays over the vocal's first syllable",
-  "register": "MIDI 36..79",
-  "harmony": "Root and fifth in the left hand, root-position triads in the right; add9 on the last chord of a phrase; no sevenths in the verse",
-  "interplay": "The left hand locks with the bass root on 1 and 3; the right hand lands with the snare and guitar chuck on 2 and 4",
-  "fake_signs": [
-   "Block chords on every beat with no root-fifth left hand",
-   "Sustained pedal wash under a dry two-beat",
-   "Right-hand voicings in the same register as the vocal",
-   "Fills during the vocal line"
-  ],
-  "references": [
-   {
-    "artist": "Hank Williams",
-    "title": "Hey Good Lookin'",
-    "why": "Boom-chuck piano under the two-beat"
-   },
-   {
-    "artist": "Buck Owens",
-    "title": "Act Naturally",
-    "why": "Dry offbeat chords with a walking left hand"
-   },
-   {
-    "artist": "George Jones",
-    "title": "White Lightning",
-    "why": "Fast two-beat with a barroom piano"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Mark Harrison, Country Piano: The Complete Guide, Hal Leonard, 2004",
-    "url": "https://www.halleonard.com/product/311052",
-    "supports": "skeleton, harmony, register"
-   },
-   {
-    "source": "Todd Lowry and Dan Geisler, 100 Country Lessons, Hal Leonard, 2014",
-    "url": "https://www.halleonard.com/product/122265",
-    "supports": "sections, dynamics"
-   },
-   {
-    "source": "Mark Harrison, The Pop Piano Book, Hal Leonard, 1995",
-    "url": "",
-    "supports": "harmony"
-   }
-  ],
-  "confidence": {
-   "skeleton": "high",
-   "sections": "high",
-   "harmony": "high"
-  }
- },
- {
-  "id": "Country/Keys/train-beat",
-  "genre": "Country",
-  "instrument": "Keys",
-  "style": "train-beat",
-  "app_id": null,
-  "also_called": [
-   "rolling piano",
-   "rockabilly piano",
-   "choo-choo keys"
-  ],
-  "era_region": "US, 1950s, Memphis and Nashville",
-  "tempo_bpm": [
-   120,
-   160
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none",
-  "setup": "Bright upright piano or a honky-tonk tack piano, close-miked, no pedal; the right hand is short so the snare roll stays clear",
-  "skeleton": "Left hand quarters on the roots, right hand short triads on the backbeat only. Keyboard stays out of the 16th subdivision, which the snare owns.",
-  "figure_length_bars": 2,
-  "repetition": "Quarters and backbeat chucks repeat for the verse; the piano adds no fills",
-  "variation": "An add9 on the last chuck, an A pickup in the left hand, or a tremolo in the last bar",
-  "phrase_ends": "Bar 4 gets a two-note left-hand pickup; bar 8 gets an eighth-note chord climb into the chorus",
-  "sections": {
-   "intro": "Left hand quarters alone, right hand entering on bar 3",
-   "verse": "Quarters and backbeat chucks",
-   "pre_chorus": "Repeated chords with a crescendo",
-   "chorus": "Fuller triads on every beat, left hand eighths in the last bar",
-   "bridge": "Left hand pedal, right hand tremolo",
-   "breakdown": "Tacet",
-   "solo": "Backbeat chucks under the guitar or harmonica",
-   "outro": "Chords to a beat-1 stop"
+  {
+    "id": "Country/Keys/train-beat",
+    "genre": "Country",
+    "instrument": "Keys",
+    "style": "train-beat",
+    "app_id": null,
+    "also_called": [
+      "rolling piano",
+      "rockabilly piano",
+      "choo-choo keys"
+    ],
+    "era_region": "US, 1950s, Memphis and Nashville",
+    "tempo_bpm": [
+      120,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Bright upright piano or a honky-tonk tack piano, close-miked, no pedal; the right hand is short so the snare roll stays clear",
+    "skeleton": "Left hand quarters on the roots, right hand short triads on the backbeat only. Keyboard stays out of the 16th subdivision, which the snare owns.",
+    "figure_length_bars": 2,
+    "repetition": "Quarters and backbeat chucks repeat for the verse; the piano adds no fills",
+    "variation": "An add9 on the last chuck, an A pickup in the left hand, or a tremolo in the last bar",
+    "phrase_ends": "Bar 4 gets a two-note left-hand pickup; bar 8 gets an eighth-note chord climb into the chorus",
+    "sections": {
+      "intro": "Left hand quarters alone, right hand entering on bar 3",
+      "verse": "Quarters and backbeat chucks",
+      "pre_chorus": "Repeated chords with a crescendo",
+      "chorus": "Fuller triads on every beat, left hand eighths in the last bar",
+      "bridge": "Left hand pedal, right hand tremolo",
+      "breakdown": "Tacet",
+      "solo": "Backbeat chucks under the guitar or harmonica",
+      "outro": "Chords to a beat-1 stop"
+    },
+    "dynamics": "Left hand 6 to 7, right hand 5 to 6, chorus 7; the piano sits under the snare roll",
+    "register": "MIDI 36..79",
+    "harmony": "Root, third and fifth with an add9 colour on the last chuck; no sevenths except in a bluesy turnaround",
+    "interplay": "The left hand doubles the bass quarters; the right hand lands with the snare on 2 and 4 and leaves the 16ths to the roll",
+    "fake_signs": [
+      "Right hand playing 16ths against the snare roll",
+      "Long sustained chords that blur the pulse",
+      "No dynamic difference between verse and chorus",
+      "A modern pad sound on a 1950s arrangement"
+    ],
+    "references": [
+      {
+        "artist": "Johnny Cash",
+        "title": "Folsom Prison Blues",
+        "why": "Sparse piano chucks under the roll"
+      },
+      {
+        "artist": "Carl Perkins",
+        "title": "Blue Suede Shoes",
+        "why": "Rockabilly piano with a driving left hand"
+      },
+      {
+        "artist": "Jerry Lee Lewis",
+        "title": "Great Balls of Fire",
+        "why": "Train-beat piano at its most aggressive"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, Country Piano, Hal Leonard, 2004",
+        "url": "https://www.halleonard.com/product/311052",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Todd Lowry and Dan Geisler, 100 Country Lessons, Hal Leonard, 2014",
+        "url": "https://www.halleonard.com/product/122265",
+        "supports": "sections, dynamics"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, Hal Leonard, 1995",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "high"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "country",
+        "keys",
+        "straight",
+        "trainbeat",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Left hand 6 to 7, right hand 5 to 6, chorus 7; the piano sits under the snare roll",
-  "register": "MIDI 36..79",
-  "harmony": "Root, third and fifth with an add9 colour on the last chuck; no sevenths except in a bluesy turnaround",
-  "interplay": "The left hand doubles the bass quarters; the right hand lands with the snare on 2 and 4 and leaves the 16ths to the roll",
-  "fake_signs": [
-   "Right hand playing 16ths against the snare roll",
-   "Long sustained chords that blur the pulse",
-   "No dynamic difference between verse and chorus",
-   "A modern pad sound on a 1950s arrangement"
-  ],
-  "references": [
-   {
-    "artist": "Johnny Cash",
-    "title": "Folsom Prison Blues",
-    "why": "Sparse piano chucks under the roll"
-   },
-   {
-    "artist": "Carl Perkins",
-    "title": "Blue Suede Shoes",
-    "why": "Rockabilly piano with a driving left hand"
-   },
-   {
-    "artist": "Jerry Lee Lewis",
-    "title": "Great Balls of Fire",
-    "why": "Train-beat piano at its most aggressive"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Mark Harrison, Country Piano, Hal Leonard, 2004",
-    "url": "https://www.halleonard.com/product/311052",
-    "supports": "skeleton, harmony, register"
-   },
-   {
-    "source": "Todd Lowry and Dan Geisler, 100 Country Lessons, Hal Leonard, 2014",
-    "url": "https://www.halleonard.com/product/122265",
-    "supports": "sections, dynamics"
-   },
-   {
-    "source": "Mark Harrison, The Pop Piano Book, Hal Leonard, 1995",
-    "url": "",
-    "supports": "harmony"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "high"
-  }
- },
- {
-  "id": "Country/Keys/honky-tonk",
-  "genre": "Country",
-  "instrument": "Keys",
-  "style": "honky-tonk",
-  "app_id": "brokenChords",
-  "also_called": [
-   "saloon piano",
-   "barroom piano",
-   "tack piano"
-  ],
-  "era_region": "US, about 1950-1970, Texas and Nashville",
-  "tempo_bpm": [
-   100,
-   140
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "6+6+6+6"
-   }
-  ],
-  "feel": "shuffle",
-  "swing": "long eighth about 62-66% of the beat",
-  "setup": "Tack piano or a bright upright with the lid open, close-miked, no pedal; the hammers are hard and the tuning is deliberately a little wide",
-  "skeleton": "Left hand plays root and fifth on 1 and 3 with a heavy attack; right hand rolls a broken chord in triplet eighths through the bar, accenting the first note of each beat. The left hand is the drum, the right hand is the melody.",
-  "figure_length_bars": 1,
-  "repetition": "The broken-chord pattern repeats every bar; the left hand changes with the chord",
-  "variation": "The last beat of the right hand turns 5-3-2, the left hand adds a fifth on beat 2, or a blue b3 appears in the right hand",
-  "phrase_ends": "Bar 4 gets a 5-3-2 turn; bar 8 runs 5-6-b7-A over a left-hand walk",
-  "sections": {
-   "intro": "Left hand root-fifth alone for four bars",
-   "verse": "Broken chord in triplet 8ths, left hand 1 and 3",
-   "pre_chorus": "The same pattern with a crescendo",
-   "chorus": "Left hand on every beat, right hand louder with a 16th flick",
-   "bridge": "Left hand pedal, right hand tremolo",
-   "breakdown": "Left hand only, or tacet",
-   "solo": "Broken chord under the fiddle or steel solo",
-   "outro": "Turnaround, then a rolled tonic chord"
+  {
+    "id": "Country/Keys/honky-tonk",
+    "genre": "Country",
+    "instrument": "Keys",
+    "style": "honky-tonk",
+    "app_id": "brokenChords",
+    "also_called": [
+      "saloon piano",
+      "barroom piano",
+      "tack piano"
+    ],
+    "era_region": "US, about 1950-1970, Texas and Nashville",
+    "tempo_bpm": [
+      100,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "shuffle",
+    "swing": "long eighth about 62-66% of the beat",
+    "setup": "Tack piano or a bright upright with the lid open, close-miked, no pedal; the hammers are hard and the tuning is deliberately a little wide",
+    "skeleton": "Left hand plays root and fifth on 1 and 3 with a heavy attack; right hand rolls a broken chord in triplet eighths through the bar, accenting the first note of each beat. The left hand is the drum, the right hand is the melody.",
+    "figure_length_bars": 1,
+    "repetition": "The broken-chord pattern repeats every bar; the left hand changes with the chord",
+    "variation": "The last beat of the right hand turns 5-3-2, the left hand adds a fifth on beat 2, or a blue b3 appears in the right hand",
+    "phrase_ends": "Bar 4 gets a 5-3-2 turn; bar 8 runs 5-6-b7-A over a left-hand walk",
+    "sections": {
+      "intro": "Left hand root-fifth alone for four bars",
+      "verse": "Broken chord in triplet 8ths, left hand 1 and 3",
+      "pre_chorus": "The same pattern with a crescendo",
+      "chorus": "Left hand on every beat, right hand louder with a 16th flick",
+      "bridge": "Left hand pedal, right hand tremolo",
+      "breakdown": "Left hand only, or tacet",
+      "solo": "Broken chord under the fiddle or steel solo",
+      "outro": "Turnaround, then a rolled tonic chord"
+    },
+    "dynamics": "Left hand 7, right hand 6 on the beat and 5 between, chorus 8; the accents on the beat are what make it read as saloon piano",
+    "register": "MIDI 36..84",
+    "harmony": "Root and fifth in the left hand; right hand arpeggiates root, third and fifth, with a b3 or 6 as passing colour; no extensions except on phrase ends",
+    "interplay": "The left hand bangs with the kick and the walking bass; the right hand fills the offbeats the bass leaves; the drummer's rim click sits on 2 and 4 under the roll",
+    "fake_signs": [
+      "Straight 8ths in the right hand instead of triplet eighths",
+      "Block chords on every beat with no broken-chord motion",
+      "Sustain pedal blurring the triplets",
+      "A soft, rounded piano tone where the style wants a hard attack"
+    ],
+    "references": [
+      {
+        "artist": "Ray Price",
+        "title": "Crazy Arms",
+        "why": "Shuffle piano under a walking bass"
+      },
+      {
+        "artist": "Hank Williams",
+        "title": "Your Cheatin' Heart",
+        "why": "Sparse barroom piano with a hard left hand"
+      },
+      {
+        "artist": "Webb Pierce",
+        "title": "There Stands the Glass",
+        "why": "Slow honky-tonk with a rolling right hand"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, Country Piano, Hal Leonard, 2004",
+        "url": "https://www.halleonard.com/product/311052",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Todd Lowry and Dan Geisler, 100 Country Lessons, Hal Leonard, 2014",
+        "url": "https://www.halleonard.com/product/122265",
+        "supports": "sections, dynamics"
+      },
+      {
+        "source": "Mark Harrison, Introduction to Country Styles, All About Piano, 2026",
+        "url": "",
+        "supports": "skeleton, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "harmony": "high"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "country",
+        "honkytonk",
+        "keys",
+        "midtempo",
+        "shuffle"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Left hand 7, right hand 6 on the beat and 5 between, chorus 8; the accents on the beat are what make it read as saloon piano",
-  "register": "MIDI 36..84",
-  "harmony": "Root and fifth in the left hand; right hand arpeggiates root, third and fifth, with a b3 or 6 as passing colour; no extensions except on phrase ends",
-  "interplay": "The left hand bangs with the kick and the walking bass; the right hand fills the offbeats the bass leaves; the drummer's rim click sits on 2 and 4 under the roll",
-  "fake_signs": [
-   "Straight 8ths in the right hand instead of triplet eighths",
-   "Block chords on every beat with no broken-chord motion",
-   "Sustain pedal blurring the triplets",
-   "A soft, rounded piano tone where the style wants a hard attack"
-  ],
-  "references": [
-   {
-    "artist": "Ray Price",
-    "title": "Crazy Arms",
-    "why": "Shuffle piano under a walking bass"
-   },
-   {
-    "artist": "Hank Williams",
-    "title": "Your Cheatin' Heart",
-    "why": "Sparse barroom piano with a hard left hand"
-   },
-   {
-    "artist": "Webb Pierce",
-    "title": "There Stands the Glass",
-    "why": "Slow honky-tonk with a rolling right hand"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Mark Harrison, Country Piano, Hal Leonard, 2004",
-    "url": "https://www.halleonard.com/product/311052",
-    "supports": "skeleton, harmony, register"
-   },
-   {
-    "source": "Todd Lowry and Dan Geisler, 100 Country Lessons, Hal Leonard, 2014",
-    "url": "https://www.halleonard.com/product/122265",
-    "supports": "sections, dynamics"
-   },
-   {
-    "source": "Mark Harrison, Introduction to Country Styles, All About Piano, 2026",
-    "url": "",
-    "supports": "skeleton, harmony"
-   }
-  ],
-  "confidence": {
-   "skeleton": "high",
-   "sections": "high",
-   "harmony": "high"
-  }
- },
- {
-  "id": "Country/Keys/western-swing",
-  "genre": "Country",
-  "instrument": "Keys",
-  "style": "western-swing",
-  "app_id": null,
-  "also_called": [
-   "Texas swing piano",
-   "hillbilly jazz piano",
-   "boogie comping"
-  ],
-  "era_region": "US, Texas and Oklahoma, about 1935-1955",
-  "tempo_bpm": [
-   128,
-   168
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "6+6+6+6"
-   }
-  ],
-  "feel": "swing",
-  "swing": "long eighth about 62-68% of the beat",
-  "setup": "Upright piano with a warm tone, light pedal; the player comps like a jazz pianist, not like a honky-tonk player",
-  "skeleton": "Left hand plays three-note shells (root, third, flat seventh) on 1 and 3; right hand answers on the offbeat triplets with short triads, as if it were a horn section.",
-  "figure_length_bars": 1,
-  "repetition": "The shell rhythm repeats, but the voicings change with each chord; the right hand varies its offbeat placement",
-  "variation": "A 9 in the right hand, a flat-seven push in the left, or a descending triad line at the end of an eight",
-  "phrase_ends": "Bar 4 gets a two-chord push; bar 8 gets a fifth shell and a flat-seven push under a descending right-hand line",
-  "sections": {
-   "intro": "Shells and walking bass for four bars",
-   "verse": "Shells on 1 and 3, offbeat triads",
-   "pre_chorus": "A four-bar build with the right hand climbing",
-   "chorus": "Shells on every beat, right hand louder",
-   "bridge": "Stop-time breaks, shells only",
-   "breakdown": "Tacet or shells on 1",
-   "solo": "Comping under the fiddle or steel, with fills at the solo's phrase ends",
-   "outro": "Turnaround, then a held shell"
+  {
+    "id": "Country/Keys/western-swing",
+    "genre": "Country",
+    "instrument": "Keys",
+    "style": "western-swing",
+    "app_id": null,
+    "also_called": [
+      "Texas swing piano",
+      "hillbilly jazz piano",
+      "boogie comping"
+    ],
+    "era_region": "US, Texas and Oklahoma, about 1935-1955",
+    "tempo_bpm": [
+      128,
+      168
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 62-68% of the beat",
+    "setup": "Upright piano with a warm tone, light pedal; the player comps like a jazz pianist, not like a honky-tonk player",
+    "skeleton": "Left hand plays three-note shells (root, third, flat seventh) on 1 and 3; right hand answers on the offbeat triplets with short triads, as if it were a horn section.",
+    "figure_length_bars": 1,
+    "repetition": "The shell rhythm repeats, but the voicings change with each chord; the right hand varies its offbeat placement",
+    "variation": "A 9 in the right hand, a flat-seven push in the left, or a descending triad line at the end of an eight",
+    "phrase_ends": "Bar 4 gets a two-chord push; bar 8 gets a fifth shell and a flat-seven push under a descending right-hand line",
+    "sections": {
+      "intro": "Shells and walking bass for four bars",
+      "verse": "Shells on 1 and 3, offbeat triads",
+      "pre_chorus": "A four-bar build with the right hand climbing",
+      "chorus": "Shells on every beat, right hand louder",
+      "bridge": "Stop-time breaks, shells only",
+      "breakdown": "Tacet or shells on 1",
+      "solo": "Comping under the fiddle or steel, with fills at the solo's phrase ends",
+      "outro": "Turnaround, then a held shell"
+    },
+    "dynamics": "Shells 7, offbeat triads 5 to 6, chorus 8; the comping stays behind the horns",
+    "register": "MIDI 36..84",
+    "harmony": "Root, third and flat seventh shells; right-hand triads with 9 and 13 on phrase ends; dominant sevenths throughout, ii-V motion at turnarounds",
+    "interplay": "Comps with the walking bass and the ride cymbal; leaves the melody to the fiddle and horns; the offbeat stabs answer the horn riffs",
+    "fake_signs": [
+      "Honky-tonk broken chords where the style wants jazz shells",
+      "Straight 8ths under a swing ride",
+      "Root-position triads on the downbeat with no offbeat answer",
+      "No dominant seventh colour"
+    ],
+    "references": [
+      {
+        "artist": "Bob Wills and His Texas Playboys",
+        "title": "Take Me Back to Tulsa",
+        "why": "Shell voicings and offbeat comping under horns"
+      },
+      {
+        "artist": "Bob Wills and His Texas Playboys",
+        "title": "San Antonio Rose",
+        "why": "Slow swing with a full piano comp"
+      },
+      {
+        "artist": "Asleep at the Wheel",
+        "title": "The Letter That Johnny Walker Read",
+        "why": "Modern revival with a jazz-inflected piano"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, Country Piano, Hal Leonard, 2004",
+        "url": "https://www.halleonard.com/product/311052",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, Sher Music, 1989",
+        "url": "",
+        "supports": "harmony, skeleton"
+      },
+      {
+        "source": "Todd Lowry and Dan Geisler, 100 Country Lessons, Hal Leonard, 2014",
+        "url": "https://www.halleonard.com/product/122265",
+        "supports": "sections, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "country",
+        "keys",
+        "swing",
+        "uptempo",
+        "westernswing"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0035,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Shells 7, offbeat triads 5 to 6, chorus 8; the comping stays behind the horns",
-  "register": "MIDI 36..84",
-  "harmony": "Root, third and flat seventh shells; right-hand triads with 9 and 13 on phrase ends; dominant sevenths throughout, ii-V motion at turnarounds",
-  "interplay": "Comps with the walking bass and the ride cymbal; leaves the melody to the fiddle and horns; the offbeat stabs answer the horn riffs",
-  "fake_signs": [
-   "Honky-tonk broken chords where the style wants jazz shells",
-   "Straight 8ths under a swing ride",
-   "Root-position triads on the downbeat with no offbeat answer",
-   "No dominant seventh colour"
-  ],
-  "references": [
-   {
-    "artist": "Bob Wills and His Texas Playboys",
-    "title": "Take Me Back to Tulsa",
-    "why": "Shell voicings and offbeat comping under horns"
-   },
-   {
-    "artist": "Bob Wills and His Texas Playboys",
-    "title": "San Antonio Rose",
-    "why": "Slow swing with a full piano comp"
-   },
-   {
-    "artist": "Asleep at the Wheel",
-    "title": "The Letter That Johnny Walker Read",
-    "why": "Modern revival with a jazz-inflected piano"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Mark Harrison, Country Piano, Hal Leonard, 2004",
-    "url": "https://www.halleonard.com/product/311052",
-    "supports": "skeleton, harmony, register"
-   },
-   {
-    "source": "Mark Levine, The Jazz Piano Book, Sher Music, 1989",
-    "url": "",
-    "supports": "harmony, skeleton"
-   },
-   {
-    "source": "Todd Lowry and Dan Geisler, 100 Country Lessons, Hal Leonard, 2014",
-    "url": "https://www.halleonard.com/product/122265",
-    "supports": "sections, dynamics"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium"
-  }
- },
- {
-  "id": "Country/Keys/bluegrass",
-  "genre": "Country",
-  "instrument": "Keys",
-  "style": "bluegrass",
-  "app_id": null,
-  "also_called": [
-   "string-band piano",
-   "gospel bluegrass piano",
-   "hillbilly piano"
-  ],
-  "era_region": "US, Appalachia and the Southeast, from 1945",
-  "tempo_bpm": [
-   130,
-   170
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none",
-  "setup": "Upright piano, bright and dry; in a real bluegrass band there is no piano, so this is the hired-keyboard part for a country show with a bluegrass number",
-  "skeleton": "Left hand quarters root-fifth, right hand short chucks on 2 and 4. Nothing on the downbeat, which belongs to the bass and banjo.",
-  "figure_length_bars": 1,
-  "repetition": "The quarter-fifth left hand and backbeat chucks repeat; the banjo and mandolin carry the detail",
-  "variation": "An A pickup, an add9 on the last chuck, or an octave on the fifth",
-  "phrase_ends": "Bar 4 gets a two-note left-hand pickup; bar 8 gets a G-run with the bass",
-  "sections": {
-   "intro": "Tacet or left hand only",
-   "verse": "Quarters and backbeat chucks",
-   "pre_chorus": "Not a bluegrass section",
-   "chorus": "The same pattern, louder, under the quartet vocal",
-   "bridge": "The break: tacet or chucks only",
-   "breakdown": "Tacet",
-   "solo": "Chucks under the soloist",
-   "outro": "G-run and a final chord"
+  {
+    "id": "Country/Keys/bluegrass",
+    "genre": "Country",
+    "instrument": "Keys",
+    "style": "bluegrass",
+    "app_id": null,
+    "also_called": [
+      "string-band piano",
+      "gospel bluegrass piano",
+      "hillbilly piano"
+    ],
+    "era_region": "US, Appalachia and the Southeast, from 1945",
+    "tempo_bpm": [
+      130,
+      170
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Upright piano, bright and dry; in a real bluegrass band there is no piano, so this is the hired-keyboard part for a country show with a bluegrass number",
+    "skeleton": "Left hand quarters root-fifth, right hand short chucks on 2 and 4. Nothing on the downbeat, which belongs to the bass and banjo.",
+    "figure_length_bars": 1,
+    "repetition": "The quarter-fifth left hand and backbeat chucks repeat; the banjo and mandolin carry the detail",
+    "variation": "An A pickup, an add9 on the last chuck, or an octave on the fifth",
+    "phrase_ends": "Bar 4 gets a two-note left-hand pickup; bar 8 gets a G-run with the bass",
+    "sections": {
+      "intro": "Tacet or left hand only",
+      "verse": "Quarters and backbeat chucks",
+      "pre_chorus": "Not a bluegrass section",
+      "chorus": "The same pattern, louder, under the quartet vocal",
+      "bridge": "The break: tacet or chucks only",
+      "breakdown": "Tacet",
+      "solo": "Chucks under the soloist",
+      "outro": "G-run and a final chord"
+    },
+    "dynamics": "Left hand 7 to 8, chucks 5, chorus 7; the piano must not cover the mandolin",
+    "register": "MIDI 36..79",
+    "harmony": "Root and fifth in the left hand, plain triads in the right; an add9 on phrase ends; no sevenths",
+    "interplay": "The left hand doubles the bass quarters; the right hand lands with the mandolin chop on 2 and 4; the banjo roll owns the 8ths",
+    "fake_signs": [
+      "Piano playing the melody or a solo in a bluegrass band",
+      "Block chords on every beat",
+      "Sustained pedal under a fast string band",
+      "Drums and piano both playing a full backbeat"
+    ],
+    "references": [
+      {
+        "artist": "Bill Monroe",
+        "title": "Blue Moon of Kentucky",
+        "why": "No piano; the parts show what the keyboard must stay out of"
+      },
+      {
+        "artist": "Flatt and Scruggs",
+        "title": "Foggy Mountain Breakdown",
+        "why": "Banjo and mandolin own the subdivision"
+      },
+      {
+        "artist": "Alison Krauss and Union Station",
+        "title": "The Lucky One",
+        "why": "Modern bluegrass with restrained added keys"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, Country Piano, Hal Leonard, 2004",
+        "url": "https://www.halleonard.com/product/311052",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Todd Lowry and Dan Geisler, 100 Country Lessons, Hal Leonard, 2014",
+        "url": "https://www.halleonard.com/product/122265",
+        "supports": "sections, dynamics"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, Hal Leonard, 1995",
+        "url": "",
+        "supports": "register"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "high"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "bluegrass",
+        "country",
+        "keys",
+        "straight",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Left hand 7 to 8, chucks 5, chorus 7; the piano must not cover the mandolin",
-  "register": "MIDI 36..79",
-  "harmony": "Root and fifth in the left hand, plain triads in the right; an add9 on phrase ends; no sevenths",
-  "interplay": "The left hand doubles the bass quarters; the right hand lands with the mandolin chop on 2 and 4; the banjo roll owns the 8ths",
-  "fake_signs": [
-   "Piano playing the melody or a solo in a bluegrass band",
-   "Block chords on every beat",
-   "Sustained pedal under a fast string band",
-   "Drums and piano both playing a full backbeat"
-  ],
-  "references": [
-   {
-    "artist": "Bill Monroe",
-    "title": "Blue Moon of Kentucky",
-    "why": "No piano; the parts show what the keyboard must stay out of"
-   },
-   {
-    "artist": "Flatt and Scruggs",
-    "title": "Foggy Mountain Breakdown",
-    "why": "Banjo and mandolin own the subdivision"
-   },
-   {
-    "artist": "Alison Krauss and Union Station",
-    "title": "The Lucky One",
-    "why": "Modern bluegrass with restrained added keys"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Mark Harrison, Country Piano, Hal Leonard, 2004",
-    "url": "https://www.halleonard.com/product/311052",
-    "supports": "skeleton, harmony"
-   },
-   {
-    "source": "Todd Lowry and Dan Geisler, 100 Country Lessons, Hal Leonard, 2014",
-    "url": "https://www.halleonard.com/product/122265",
-    "supports": "sections, dynamics"
-   },
-   {
-    "source": "Mark Harrison, The Pop Piano Book, Hal Leonard, 1995",
-    "url": "",
-    "supports": "register"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "high"
-  }
- },
- {
-  "id": "Country/Keys/outlaw-country",
-  "genre": "Country",
-  "instrument": "Keys",
-  "style": "outlaw-country",
-  "app_id": null,
-  "also_called": [
-   "barroom piano",
-   "Wurlitzer country",
-   "outlaw keys"
-  ],
-  "era_region": "US, Austin and Nashville, about 1972-1985",
-  "tempo_bpm": [
-   90,
-   130
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none",
-  "setup": "Wurlitzer electric piano or a dry upright with the lid closed; the sound is small and close, with no reverb and no pedal",
-  "skeleton": "One long left-hand root on 1, one open fifth in beat 3, and nothing else. The piano is a colour, not a comping instrument, in most outlaw arrangements.",
-  "figure_length_bars": 2,
-  "repetition": "The two-note cell repeats for the verse; the guitar carries the rhythm",
-  "variation": "The fifth returns in beat 4, a third appears in the left hand, or the piano drops out for a verse",
-  "phrase_ends": "Bar 4 gets a fifth in beat 3; bar 8 walks 5-b7-A with one fifth above",
-  "sections": {
-   "intro": "Tacet or one held root",
-   "verse": "Root on 1, fifth on 3",
-   "pre_chorus": "The same notes with a small crescendo",
-   "chorus": "Root on 1, fifth on 2 and 3, fuller voicing",
-   "bridge": "Tacet",
-   "breakdown": "Tacet",
-   "solo": "Root and fifth under the guitar solo",
-   "outro": "Held root, no fill"
+  {
+    "id": "Country/Keys/outlaw-country",
+    "genre": "Country",
+    "instrument": "Keys",
+    "style": "outlaw-country",
+    "app_id": null,
+    "also_called": [
+      "barroom piano",
+      "Wurlitzer country",
+      "outlaw keys"
+    ],
+    "era_region": "US, Austin and Nashville, about 1972-1985",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Wurlitzer electric piano or a dry upright with the lid closed; the sound is small and close, with no reverb and no pedal",
+    "skeleton": "One long left-hand root on 1, one open fifth in beat 3, and nothing else. The piano is a colour, not a comping instrument, in most outlaw arrangements.",
+    "figure_length_bars": 2,
+    "repetition": "The two-note cell repeats for the verse; the guitar carries the rhythm",
+    "variation": "The fifth returns in beat 4, a third appears in the left hand, or the piano drops out for a verse",
+    "phrase_ends": "Bar 4 gets a fifth in beat 3; bar 8 walks 5-b7-A with one fifth above",
+    "sections": {
+      "intro": "Tacet or one held root",
+      "verse": "Root on 1, fifth on 3",
+      "pre_chorus": "The same notes with a small crescendo",
+      "chorus": "Root on 1, fifth on 2 and 3, fuller voicing",
+      "bridge": "Tacet",
+      "breakdown": "Tacet",
+      "solo": "Root and fifth under the guitar solo",
+      "outro": "Held root, no fill"
+    },
+    "dynamics": "Root 7, fifth 6, chorus 7; the piano never rises above the Telecaster",
+    "register": "MIDI 40..79",
+    "harmony": "Root and fifth only, with a third in the turnaround; no extensions",
+    "interplay": "Follows the bass root and the dry snare; leaves the midrange to the guitar; enters only where the vocal rests",
+    "fake_signs": [
+      "Busy barroom piano under a sparse outlaw arrangement",
+      "A bright, reverberant grand piano",
+      "Block chords on every beat",
+      "Piano doubling the guitar riff"
+    ],
+    "references": [
+      {
+        "artist": "Waylon Jennings",
+        "title": "Are You Sure Hank Done It This Way",
+        "why": "Sparse keys and a dry arrangement"
+      },
+      {
+        "artist": "Willie Nelson",
+        "title": "Blue Eyes Crying in the Rain",
+        "why": "Minimal piano under a quiet vocal"
+      },
+      {
+        "artist": "Merle Haggard",
+        "title": "Mama Tried",
+        "why": "Barroom piano in the chorus only"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, Country Piano, Hal Leonard, 2004",
+        "url": "https://www.halleonard.com/product/311052",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Todd Lowry and Dan Geisler, 100 Country Lessons, Hal Leonard, 2014",
+        "url": "https://www.halleonard.com/product/122265",
+        "supports": "sections, dynamics"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, Hal Leonard, 1995",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "high"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "country",
+        "keys",
+        "midtempo",
+        "outlawcountry",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Root 7, fifth 6, chorus 7; the piano never rises above the Telecaster",
-  "register": "MIDI 40..79",
-  "harmony": "Root and fifth only, with a third in the turnaround; no extensions",
-  "interplay": "Follows the bass root and the dry snare; leaves the midrange to the guitar; enters only where the vocal rests",
-  "fake_signs": [
-   "Busy barroom piano under a sparse outlaw arrangement",
-   "A bright, reverberant grand piano",
-   "Block chords on every beat",
-   "Piano doubling the guitar riff"
-  ],
-  "references": [
-   {
-    "artist": "Waylon Jennings",
-    "title": "Are You Sure Hank Done It This Way",
-    "why": "Sparse keys and a dry arrangement"
-   },
-   {
-    "artist": "Willie Nelson",
-    "title": "Blue Eyes Crying in the Rain",
-    "why": "Minimal piano under a quiet vocal"
-   },
-   {
-    "artist": "Merle Haggard",
-    "title": "Mama Tried",
-    "why": "Barroom piano in the chorus only"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Mark Harrison, Country Piano, Hal Leonard, 2004",
-    "url": "https://www.halleonard.com/product/311052",
-    "supports": "skeleton, harmony, register"
-   },
-   {
-    "source": "Todd Lowry and Dan Geisler, 100 Country Lessons, Hal Leonard, 2014",
-    "url": "https://www.halleonard.com/product/122265",
-    "supports": "sections, dynamics"
-   },
-   {
-    "source": "Mark Harrison, The Pop Piano Book, Hal Leonard, 1995",
-    "url": "",
-    "supports": "harmony"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "high"
-  }
- },
- {
-  "id": "Country/Keys/modern-country",
-  "genre": "Country",
-  "instrument": "Keys",
-  "style": "modern-country",
-  "app_id": null,
-  "also_called": [
-   "country pop keys",
-   "Nashville pad",
-   "Wurlitzer pad"
-  ],
-  "era_region": "US, Nashville, 1995 to present",
-  "tempo_bpm": [
-   90,
-   130
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none",
-  "setup": "Wurlitzer or Rhodes through a clean amp, plus a soft pad; the piano is often doubled with a synth pad and sits behind the vocal",
-  "skeleton": "A sustained pad: left hand holds an open fifth on 1 and 3, right hand holds one add9 cluster per chord. The harmony changes only when the chord changes; rhythm comes from the guitars and loop.",
-  "figure_length_bars": 2,
-  "repetition": "One sustained voicing per chord, repeated for the section; the pad does not comp",
-  "variation": "A swell on the last beat, a higher add9 cluster, or a suspended colour in the turnaround",
-  "phrase_ends": "Bar 4 gets a suspended cluster; bar 8 opens to a wider add9 voicing over the left-hand fifth",
-  "sections": {
-   "intro": "Pad alone under the hook, filtered",
-   "verse": "Open fifth and one add9 cluster, low in the mix",
-   "pre_chorus": "The pad swells and the filter opens",
-   "chorus": "Wider voicing, higher cluster, doubled with synth",
-   "bridge": "Pad only, or tacet for two bars",
-   "breakdown": "Pad and vocal",
-   "solo": "Chorus pad under the guitar",
-   "outro": "Held tonic chord with a slow release"
+  {
+    "id": "Country/Keys/modern-country",
+    "genre": "Country",
+    "instrument": "Keys",
+    "style": "modern-country",
+    "app_id": null,
+    "also_called": [
+      "country pop keys",
+      "Nashville pad",
+      "Wurlitzer pad"
+    ],
+    "era_region": "US, Nashville, 1995 to present",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Wurlitzer or Rhodes through a clean amp, plus a soft pad; the piano is often doubled with a synth pad and sits behind the vocal",
+    "skeleton": "A sustained pad: left hand holds an open fifth on 1 and 3, right hand holds one add9 cluster per chord. The harmony changes only when the chord changes; rhythm comes from the guitars and loop.",
+    "figure_length_bars": 2,
+    "repetition": "One sustained voicing per chord, repeated for the section; the pad does not comp",
+    "variation": "A swell on the last beat, a higher add9 cluster, or a suspended colour in the turnaround",
+    "phrase_ends": "Bar 4 gets a suspended cluster; bar 8 opens to a wider add9 voicing over the left-hand fifth",
+    "sections": {
+      "intro": "Pad alone under the hook, filtered",
+      "verse": "Open fifth and one add9 cluster, low in the mix",
+      "pre_chorus": "The pad swells and the filter opens",
+      "chorus": "Wider voicing, higher cluster, doubled with synth",
+      "bridge": "Pad only, or tacet for two bars",
+      "breakdown": "Pad and vocal",
+      "solo": "Chorus pad under the guitar",
+      "outro": "Held tonic chord with a slow release"
+    },
+    "dynamics": "Pad 6 to 7, chorus 7, no accents inside the bar; the movement is in the filter and the voicing width, not the rhythm",
+    "register": "MIDI 36..84",
+    "harmony": "Open fifth in the left hand, add9 cluster in the right; suspensions at phrase ends; no thirds in the lowest voice",
+    "interplay": "Sits under the vocal and leaves the midrange to the acoustic guitar; the pad follows the bass root and never plays on the snare's beat",
+    "fake_signs": [
+      "A pad comping rhythmically against the loop",
+      "Block triads with no add9 colour",
+      "A pad as loud as the vocal",
+      "No filter or width change between verse and chorus"
+    ],
+    "references": [
+      {
+        "artist": "Keith Urban",
+        "title": "Somebody Like You",
+        "why": "Wurlitzer and pad under a pop-country chorus"
+      },
+      {
+        "artist": "Chris Stapleton",
+        "title": "Tennessee Whiskey",
+        "why": "Sparse keys and organ colour behind a slow vocal"
+      },
+      {
+        "artist": "Shania Twain",
+        "title": "Any Man of Mine",
+        "why": "Layered keys with a hard chorus lift"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, Country Piano, Hal Leonard, 2004",
+        "url": "https://www.halleonard.com/product/311052",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Todd Lowry and Dan Geisler, 100 Country Lessons, Hal Leonard, 2014",
+        "url": "https://www.halleonard.com/product/122265",
+        "supports": "sections, dynamics"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, Hal Leonard, 1995",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "harmony": "high"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "country",
+        "keys",
+        "midtempo",
+        "moderncountry",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Pad 6 to 7, chorus 7, no accents inside the bar; the movement is in the filter and the voicing width, not the rhythm",
-  "register": "MIDI 36..84",
-  "harmony": "Open fifth in the left hand, add9 cluster in the right; suspensions at phrase ends; no thirds in the lowest voice",
-  "interplay": "Sits under the vocal and leaves the midrange to the acoustic guitar; the pad follows the bass root and never plays on the snare's beat",
-  "fake_signs": [
-   "A pad comping rhythmically against the loop",
-   "Block triads with no add9 colour",
-   "A pad as loud as the vocal",
-   "No filter or width change between verse and chorus"
-  ],
-  "references": [
-   {
-    "artist": "Keith Urban",
-    "title": "Somebody Like You",
-    "why": "Wurlitzer and pad under a pop-country chorus"
-   },
-   {
-    "artist": "Chris Stapleton",
-    "title": "Tennessee Whiskey",
-    "why": "Sparse keys and organ colour behind a slow vocal"
-   },
-   {
-    "artist": "Shania Twain",
-    "title": "Any Man of Mine",
-    "why": "Layered keys with a hard chorus lift"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Mark Harrison, Country Piano, Hal Leonard, 2004",
-    "url": "https://www.halleonard.com/product/311052",
-    "supports": "skeleton, harmony, register"
-   },
-   {
-    "source": "Todd Lowry and Dan Geisler, 100 Country Lessons, Hal Leonard, 2014",
-    "url": "https://www.halleonard.com/product/122265",
-    "supports": "sections, dynamics"
-   },
-   {
-    "source": "Mark Harrison, The Pop Piano Book, Hal Leonard, 1995",
-    "url": "",
-    "supports": "harmony"
-   }
-  ],
-  "confidence": {
-   "skeleton": "high",
-   "sections": "high",
-   "harmony": "high"
-  }
- },
- {
-  "id": "Country/Keys/americana",
-  "genre": "Country",
-  "instrument": "Keys",
-  "style": "americana",
-  "app_id": null,
-  "also_called": [
-   "roots piano",
-   "parlour piano",
-   "alt-country keys"
-  ],
-  "era_region": "US, 1990s to present",
-  "tempo_bpm": [
-   80,
-   120
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none, or a light 54-56% shuffle",
-  "setup": "A slightly out-of-tune upright, or a Wurlitzer with a small amp; the sound is woody and unpolished, with the room in it",
-  "skeleton": "Root on 1, a short triad on 2, a held triad on 3, and air on 4. The part is sparse and moves with the vocal, not with a fixed pattern.",
-  "figure_length_bars": 2,
-  "repetition": "The cell repeats, but the player drops beats or adds a chord where the lyric asks",
-  "variation": "A triad on the last beat, a sixth in the left hand, or a two-bar rest",
-  "phrase_ends": "Bar 4 gets a soft triad; bar 8 walks 5-6-b7-A into the bridge",
-  "sections": {
-   "intro": "Piano alone for four bars",
-   "verse": "Root, short triad, held triad, space",
-   "pre_chorus": "The same notes with a small build",
-   "chorus": "Fuller triads on 1 and 3",
-   "bridge": "Tacet or held root",
-   "breakdown": "Piano and vocal only",
-   "solo": "Sparse chords under the solo",
-   "outro": "Last chord held, then silence"
+  {
+    "id": "Country/Keys/americana",
+    "genre": "Country",
+    "instrument": "Keys",
+    "style": "americana",
+    "app_id": null,
+    "also_called": [
+      "roots piano",
+      "parlour piano",
+      "alt-country keys"
+    ],
+    "era_region": "US, 1990s to present",
+    "tempo_bpm": [
+      80,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none, or a light 54-56% shuffle",
+    "setup": "A slightly out-of-tune upright, or a Wurlitzer with a small amp; the sound is woody and unpolished, with the room in it",
+    "skeleton": "Root on 1, a short triad on 2, a held triad on 3, and air on 4. The part is sparse and moves with the vocal, not with a fixed pattern.",
+    "figure_length_bars": 2,
+    "repetition": "The cell repeats, but the player drops beats or adds a chord where the lyric asks",
+    "variation": "A triad on the last beat, a sixth in the left hand, or a two-bar rest",
+    "phrase_ends": "Bar 4 gets a soft triad; bar 8 walks 5-6-b7-A into the bridge",
+    "sections": {
+      "intro": "Piano alone for four bars",
+      "verse": "Root, short triad, held triad, space",
+      "pre_chorus": "The same notes with a small build",
+      "chorus": "Fuller triads on 1 and 3",
+      "bridge": "Tacet or held root",
+      "breakdown": "Piano and vocal only",
+      "solo": "Sparse chords under the solo",
+      "outro": "Last chord held, then silence"
+    },
+    "dynamics": "Root 6, triads 5; the piano stays under the acoustic guitar",
+    "register": "MIDI 36..79",
+    "harmony": "Root, third and fifth with an added 9 or 6 on phrase ends; the left hand avoids the low third",
+    "interplay": "Follows the acoustic guitar and vocal; leaves the low end to the bass and the midrange to the vocal; the drummer plays around the piano's rests",
+    "fake_signs": [
+      "A polished grand piano in a rough arrangement",
+      "Comping on every beat with no rests",
+      "High-register fills that cover the vocal",
+      "Quantised chord attacks with identical velocity"
+    ],
+    "references": [
+      {
+        "artist": "Jason Isbell",
+        "title": "Cover Me Up",
+        "why": "Sparse piano under a quiet vocal"
+      },
+      {
+        "artist": "The Avett Brothers",
+        "title": "I and Love and You",
+        "why": "Parlour piano with a slow build"
+      },
+      {
+        "artist": "Gillian Welch",
+        "title": "Everything Is Free",
+        "why": "Minimal keys and a woody tone"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated americana keyboard method found; the part is described from country piano practice and listening analysis",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Mark Harrison, Country Piano, Hal Leonard, 2004",
+        "url": "https://www.halleonard.com/product/311052",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, Hal Leonard, 1995",
+        "url": "",
+        "supports": "register"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "americana",
+        "country",
+        "keys",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Root 6, triads 5; the piano stays under the acoustic guitar",
-  "register": "MIDI 36..79",
-  "harmony": "Root, third and fifth with an added 9 or 6 on phrase ends; the left hand avoids the low third",
-  "interplay": "Follows the acoustic guitar and vocal; leaves the low end to the bass and the midrange to the vocal; the drummer plays around the piano's rests",
-  "fake_signs": [
-   "A polished grand piano in a rough arrangement",
-   "Comping on every beat with no rests",
-   "High-register fills that cover the vocal",
-   "Quantised chord attacks with identical velocity"
-  ],
-  "references": [
-   {
-    "artist": "Jason Isbell",
-    "title": "Cover Me Up",
-    "why": "Sparse piano under a quiet vocal"
-   },
-   {
-    "artist": "The Avett Brothers",
-    "title": "I and Love and You",
-    "why": "Parlour piano with a slow build"
-   },
-   {
-    "artist": "Gillian Welch",
-    "title": "Everything Is Free",
-    "why": "Minimal keys and a woody tone"
-   }
-  ],
-  "sources": [
-   {
-    "source": "No dedicated americana keyboard method found; the part is described from country piano practice and listening analysis",
-    "url": "",
-    "supports": "skeleton, interplay"
-   },
-   {
-    "source": "Mark Harrison, Country Piano, Hal Leonard, 2004",
-    "url": "https://www.halleonard.com/product/311052",
-    "supports": "sections, harmony"
-   },
-   {
-    "source": "Mark Harrison, The Pop Piano Book, Hal Leonard, 1995",
-    "url": "",
-    "supports": "register"
-   }
-  ],
-  "confidence": {
-   "skeleton": "low",
-   "sections": "medium",
-   "harmony": "medium"
-  }
- },
- {
-  "id": "Country/Keys/folk-rock",
-  "genre": "Country",
-  "instrument": "Keys",
-  "style": "folk-rock",
-  "app_id": null,
-  "also_called": [
-   "country rock keys",
-   "organ folk",
-   "jangle keys"
-  ],
-  "era_region": "US and UK, about 1965-1975",
-  "tempo_bpm": [
-   95,
-   135
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none",
-  "setup": "Acoustic piano or a Vox-style organ with no distortion; the organ sits behind the 12-string and the piano doubles the guitar roots",
-  "skeleton": "Left-hand quarters on the roots, right-hand quarter triads straight through the bar. The keyboard is a bed, not a lead; no syncopation in the verse.",
-  "figure_length_bars": 2,
-  "repetition": "Quarters repeat for the verse and chorus; the chorus adds an add9 and a louder organ",
-  "variation": "An add9 on beat 3, a sixth pickup in the left hand, or a held chord in the bridge",
-  "phrase_ends": "Bar 4 gets a two-chord lift; bar 8 walks 5-6-b7-A into the chorus",
-  "sections": {
-   "intro": "Organ pad or piano quarters under the guitar",
-   "verse": "Quarters, plain triads",
-   "pre_chorus": "A four-bar build with the right hand climbing",
-   "chorus": "Add9 chords, organ louder, piano octaves",
-   "bridge": "Held chords, no rhythm",
-   "breakdown": "Tacet",
-   "solo": "Quarters under the solo",
-   "outro": "Chorus chords to a beat-1 stop"
+  {
+    "id": "Country/Keys/folk-rock",
+    "genre": "Country",
+    "instrument": "Keys",
+    "style": "folk-rock",
+    "app_id": null,
+    "also_called": [
+      "country rock keys",
+      "organ folk",
+      "jangle keys"
+    ],
+    "era_region": "US and UK, about 1965-1975",
+    "tempo_bpm": [
+      95,
+      135
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Acoustic piano or a Vox-style organ with no distortion; the organ sits behind the 12-string and the piano doubles the guitar roots",
+    "skeleton": "Left-hand quarters on the roots, right-hand quarter triads straight through the bar. The keyboard is a bed, not a lead; no syncopation in the verse.",
+    "figure_length_bars": 2,
+    "repetition": "Quarters repeat for the verse and chorus; the chorus adds an add9 and a louder organ",
+    "variation": "An add9 on beat 3, a sixth pickup in the left hand, or a held chord in the bridge",
+    "phrase_ends": "Bar 4 gets a two-chord lift; bar 8 walks 5-6-b7-A into the chorus",
+    "sections": {
+      "intro": "Organ pad or piano quarters under the guitar",
+      "verse": "Quarters, plain triads",
+      "pre_chorus": "A four-bar build with the right hand climbing",
+      "chorus": "Add9 chords, organ louder, piano octaves",
+      "bridge": "Held chords, no rhythm",
+      "breakdown": "Tacet",
+      "solo": "Quarters under the solo",
+      "outro": "Chorus chords to a beat-1 stop"
+    },
+    "dynamics": "Quarters 6 to 7, chorus 7, no accents inside the bar; the keyboard stays behind the vocal",
+    "register": "MIDI 36..81",
+    "harmony": "Root, third and fifth with add9 on phrase ends; the organ doubles the guitar; no jazz extensions",
+    "interplay": "Plays with the acoustic guitar's 8ths and the bass roots; leaves the high end to the 12-string and the vocal",
+    "fake_signs": [
+      "A lead piano line in a bed part",
+      "Modern digital piano tone",
+      "Rhythmic syncopation that fights the acoustic guitar",
+      "No organ or second keyboard layer in the chorus"
+    ],
+    "references": [
+      {
+        "artist": "The Band",
+        "title": "The Weight",
+        "why": "Organ and piano bed under a loose groove"
+      },
+      {
+        "artist": "The Byrds",
+        "title": "Mr. Tambourine Man",
+        "why": "Restrained keys behind a 12-string"
+      },
+      {
+        "artist": "Crosby, Stills and Nash",
+        "title": "Suite: Judy Blue Eyes",
+        "why": "Piano and organ supporting vocal harmony"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated folk-rock keyboard method found; the part is described from country piano practice and listening analysis",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, Hal Leonard, 1995",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "Mark Harrison, Country Piano, Hal Leonard, 2004",
+        "url": "https://www.halleonard.com/product/311052",
+        "supports": "register"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "country",
+        "folkrock",
+        "keys",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Quarters 6 to 7, chorus 7, no accents inside the bar; the keyboard stays behind the vocal",
-  "register": "MIDI 36..81",
-  "harmony": "Root, third and fifth with add9 on phrase ends; the organ doubles the guitar; no jazz extensions",
-  "interplay": "Plays with the acoustic guitar's 8ths and the bass roots; leaves the high end to the 12-string and the vocal",
-  "fake_signs": [
-   "A lead piano line in a bed part",
-   "Modern digital piano tone",
-   "Rhythmic syncopation that fights the acoustic guitar",
-   "No organ or second keyboard layer in the chorus"
-  ],
-  "references": [
-   {
-    "artist": "The Band",
-    "title": "The Weight",
-    "why": "Organ and piano bed under a loose groove"
-   },
-   {
-    "artist": "The Byrds",
-    "title": "Mr. Tambourine Man",
-    "why": "Restrained keys behind a 12-string"
-   },
-   {
-    "artist": "Crosby, Stills and Nash",
-    "title": "Suite: Judy Blue Eyes",
-    "why": "Piano and organ supporting vocal harmony"
-   }
-  ],
-  "sources": [
-   {
-    "source": "No dedicated folk-rock keyboard method found; the part is described from country piano practice and listening analysis",
-    "url": "",
-    "supports": "skeleton, interplay"
-   },
-   {
-    "source": "Mark Harrison, The Pop Piano Book, Hal Leonard, 1995",
-    "url": "",
-    "supports": "sections, harmony"
-   },
-   {
-    "source": "Mark Harrison, Country Piano, Hal Leonard, 2004",
-    "url": "https://www.halleonard.com/product/311052",
-    "supports": "register"
-   }
-  ],
-  "confidence": {
-   "skeleton": "low",
-   "sections": "medium",
-   "harmony": "medium"
+  {
+    "id": "Country/Keys/country-ballad",
+    "genre": "Country",
+    "instrument": "Keys",
+    "style": "country-ballad",
+    "app_id": null,
+    "also_called": [
+      "country waltz piano",
+      "Nashville ballad piano",
+      "slip-note piano"
+    ],
+    "era_region": "US, Nashville, 1950 to present",
+    "tempo_bpm": [
+      60,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      },
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Warm studio piano with the sustain pedal used sparingly; the ballad sound is legato and wide, with the left hand low and the right hand singing",
+    "skeleton": "In 3/4: root on 1, a triad on 2, a held triad on 3. In 4/4: root on 1, fifth on 3, right-hand triads on 2 and 4. The right hand may add a Floyd Cramer grace note before a melody note.",
+    "figure_length_bars": 2,
+    "repetition": "The waltz comp repeats; the fills grow from bar 4 to bar 8 and again in the last chorus",
+    "variation": "A third in the left hand, an add9 on beat 2, or a slip-note grace before the downbeat",
+    "phrase_ends": "Bar 4 gets an add9; bar 8 turns 5-6-A into the final chorus",
+    "sections": {
+      "intro": "Solo piano, four or eight bars, rubato",
+      "verse": "Root on 1, triad on 2 and 3, no fills",
+      "pre_chorus": "The same comp with a four-bar crescendo",
+      "chorus": "Fuller voicings, left-hand octaves, strings enter",
+      "bridge": "Held chords, pedal down, drums out",
+      "breakdown": "Piano and vocal only",
+      "solo": "Piano melody or steel over the comp",
+      "outro": "Ritardando, final arpeggio, held tonic"
+    },
+    "dynamics": "Verse 5 to 7, chorus 8, with a long crescendo across the last two choruses; the slip notes are grace notes, not accents",
+    "register": "MIDI 36..79",
+    "harmony": "Root and fifth in the left hand, triads with add9 and 6 in the right; a bVII or IV lift in the bridge; the third is always present in the final chorus",
+    "interplay": "The left hand follows the bass root on 1; the right hand leaves the vocal's register; the side-stick on 2 and 3 (in 3/4) sits with the right-hand chords",
+    "fake_signs": [
+      "A 4/4 comp under a 3/4 lyric",
+      "Pedal down for the whole track, so every chord smears",
+      "No dynamic growth between the first and last chorus",
+      "Slip notes on every beat instead of once per phrase"
+    ],
+    "references": [
+      {
+        "artist": "Patsy Cline",
+        "title": "Crazy",
+        "why": "Sparse waltz-time piano under a slow vocal"
+      },
+      {
+        "artist": "Tammy Wynette",
+        "title": "Stand by Your Man",
+        "why": "Slow build from piano to full band"
+      },
+      {
+        "artist": "Anne Murray",
+        "title": "Could I Have This Dance",
+        "why": "Country waltz with a simple root-triad comp"
+      },
+      {
+        "artist": "George Jones",
+        "title": "He Stopped Loving Her Today",
+        "why": "Ballad piano with a late, large chorus"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, Country Piano, Hal Leonard, 2004",
+        "url": "https://www.halleonard.com/product/311052",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Todd Lowry and Dan Geisler, 100 Country Lessons, Hal Leonard, 2014",
+        "url": "https://www.halleonard.com/product/122265",
+        "supports": "sections, dynamics"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, Hal Leonard, 1995",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "harmony": "high"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "34",
+        "country",
+        "countryballad",
+        "keys",
+        "slow",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   }
- },
- {
-  "id": "Country/Keys/country-ballad",
-  "genre": "Country",
-  "instrument": "Keys",
-  "style": "country-ballad",
-  "app_id": null,
-  "also_called": [
-   "country waltz piano",
-   "Nashville ballad piano",
-   "slip-note piano"
-  ],
-  "era_region": "US, Nashville, 1950 to present",
-  "tempo_bpm": [
-   60,
-   80
-  ],
-  "meters": [
-   {
-    "meter": "3/4",
-    "grouping": "4+4+4"
-   },
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none",
-  "setup": "Warm studio piano with the sustain pedal used sparingly; the ballad sound is legato and wide, with the left hand low and the right hand singing",
-  "skeleton": "In 3/4: root on 1, a triad on 2, a held triad on 3. In 4/4: root on 1, fifth on 3, right-hand triads on 2 and 4. The right hand may add a Floyd Cramer grace note before a melody note.",
-  "figure_length_bars": 2,
-  "repetition": "The waltz comp repeats; the fills grow from bar 4 to bar 8 and again in the last chorus",
-  "variation": "A third in the left hand, an add9 on beat 2, or a slip-note grace before the downbeat",
-  "phrase_ends": "Bar 4 gets an add9; bar 8 turns 5-6-A into the final chorus",
-  "sections": {
-   "intro": "Solo piano, four or eight bars, rubato",
-   "verse": "Root on 1, triad on 2 and 3, no fills",
-   "pre_chorus": "The same comp with a four-bar crescendo",
-   "chorus": "Fuller voicings, left-hand octaves, strings enter",
-   "bridge": "Held chords, pedal down, drums out",
-   "breakdown": "Piano and vocal only",
-   "solo": "Piano melody or steel over the comp",
-   "outro": "Ritardando, final arpeggio, held tonic"
-  },
-  "dynamics": "Verse 5 to 7, chorus 8, with a long crescendo across the last two choruses; the slip notes are grace notes, not accents",
-  "register": "MIDI 36..79",
-  "harmony": "Root and fifth in the left hand, triads with add9 and 6 in the right; a bVII or IV lift in the bridge; the third is always present in the final chorus",
-  "interplay": "The left hand follows the bass root on 1; the right hand leaves the vocal's register; the side-stick on 2 and 3 (in 3/4) sits with the right-hand chords",
-  "fake_signs": [
-   "A 4/4 comp under a 3/4 lyric",
-   "Pedal down for the whole track, so every chord smears",
-   "No dynamic growth between the first and last chorus",
-   "Slip notes on every beat instead of once per phrase"
-  ],
-  "references": [
-   {
-    "artist": "Patsy Cline",
-    "title": "Crazy",
-    "why": "Sparse waltz-time piano under a slow vocal"
-   },
-   {
-    "artist": "Tammy Wynette",
-    "title": "Stand by Your Man",
-    "why": "Slow build from piano to full band"
-   },
-   {
-    "artist": "Anne Murray",
-    "title": "Could I Have This Dance",
-    "why": "Country waltz with a simple root-triad comp"
-   },
-   {
-    "artist": "George Jones",
-    "title": "He Stopped Loving Her Today",
-    "why": "Ballad piano with a late, large chorus"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Mark Harrison, Country Piano, Hal Leonard, 2004",
-    "url": "https://www.halleonard.com/product/311052",
-    "supports": "skeleton, harmony, register"
-   },
-   {
-    "source": "Todd Lowry and Dan Geisler, 100 Country Lessons, Hal Leonard, 2014",
-    "url": "https://www.halleonard.com/product/122265",
-    "supports": "sections, dynamics"
-   },
-   {
-    "source": "Mark Harrison, The Pop Piano Book, Hal Leonard, 1995",
-    "url": "",
-    "supports": "harmony"
-   }
-  ],
-  "confidence": {
-   "skeleton": "high",
-   "sections": "high",
-   "harmony": "high"
-  }
- }
 ]

@@ -1,963 +1,1296 @@
 [
- {
-  "id": "Latin/Horns/salsa",
-  "genre": "Latin",
-  "instrument": "Horns",
-  "style": "salsa",
-  "app_id": null,
-  "also_called": [
-   "salsa brass",
-   "horn riff"
-  ],
-  "era_region": "Cuba and New York, about 1960 to the present",
-  "tempo_bpm": [
-   160,
-   220
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none; straight 16ths, the riffs are barred to the clave",
-  "setup": "Three-piece section: trumpet with a cup mute, open trombone and alto sax; close-miked and dry, the trumpet on top",
-  "skeleton": "Short riff answers in the gaps left by the coro: a triad on the 'and' of 2, another on the 'and' of 3 and a louder one on the 'and' of 4, each cut short. The section is barred to 2-3 clave and the riffs move their accents with the direction.",
-  "figure_length_bars": 1,
-  "repetition": "The one-bar riff repeats under the coro; the section changes the voicing, not the rhythm, as the coro repeats.",
-  "variation": "The middle stab opens to an add9, the last stab moves to the 'a' of 4, or the section drops out for a bar to let the voice answer.",
-  "phrase_ends": "The last bar of a phrase holds the beat-4 chord through the 'a' of 4 and lands with the band on the corte; the horns never turn the clave around early.",
-  "sections": {
-   "intro": "Brass riff alone, 4 to 8 bars, often over the bell",
-   "verse": "The section rests under the sung verse",
-   "pre_chorus": "A short pickup on the 'and' of 4 into the coro",
-   "chorus": "Coro: riff answers between the vocal lines, add9 in the middle",
-   "bridge": "Mambo: longer riffs and higher voicings under the soloists",
-   "breakdown": "Trumpet alone, the rest of the section out",
-   "solo": "The section trades two-bar riffs with the piano",
-   "outro": "A final riff and a unison corte on the last clave side"
+  {
+    "id": "Latin/Horns/salsa",
+    "genre": "Latin",
+    "instrument": "Horns",
+    "style": "salsa",
+    "app_id": null,
+    "also_called": [
+      "salsa brass",
+      "horn riff"
+    ],
+    "era_region": "Cuba and New York, about 1960 to the present",
+    "tempo_bpm": [
+      160,
+      220
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, the riffs are barred to the clave",
+    "setup": "Three-piece section: trumpet with a cup mute, open trombone and alto sax; close-miked and dry, the trumpet on top",
+    "skeleton": "Short riff answers in the gaps left by the coro: a triad on the 'and' of 2, another on the 'and' of 3 and a louder one on the 'and' of 4, each cut short. The section is barred to 2-3 clave and the riffs move their accents with the direction.",
+    "figure_length_bars": 1,
+    "repetition": "The one-bar riff repeats under the coro; the section changes the voicing, not the rhythm, as the coro repeats.",
+    "variation": "The middle stab opens to an add9, the last stab moves to the 'a' of 4, or the section drops out for a bar to let the voice answer.",
+    "phrase_ends": "The last bar of a phrase holds the beat-4 chord through the 'a' of 4 and lands with the band on the corte; the horns never turn the clave around early.",
+    "sections": {
+      "intro": "Brass riff alone, 4 to 8 bars, often over the bell",
+      "verse": "The section rests under the sung verse",
+      "pre_chorus": "A short pickup on the 'and' of 4 into the coro",
+      "chorus": "Coro: riff answers between the vocal lines, add9 in the middle",
+      "bridge": "Mambo: longer riffs and higher voicings under the soloists",
+      "breakdown": "Trumpet alone, the rest of the section out",
+      "solo": "The section trades two-bar riffs with the piano",
+      "outro": "A final riff and a unison corte on the last clave side"
+    },
+    "dynamics": "Verse 5 to 6, coro 7 to 8, mambo 8 to 9; the last stab of each riff is the loudest and the section never plays through a sung line.",
+    "register": "MIDI 48..79 (C3 to G5; middle C = 60 = C3)",
+    "harmony": "Triads and add9 shapes with the trumpet on top and the trombone on the root; the section avoids close intervals in the low register and keeps the sax under the trumpet.",
+    "interplay": "Answers the coro and leaves the sung line alone; locks with the piano montuno and the bell, and stays out of the bass and conga register.",
+    "fake_signs": [
+      "Horns playing through the sung verse",
+      "A riff that is not barred to the clave",
+      "All three horns on the same note",
+      "Long pads instead of short answers",
+      "A trumpet solo in the verse"
+    ],
+    "references": [
+      {
+        "artist": "Celia Cruz with La Sonora Matancera",
+        "title": "Yerbero Moderno",
+        "why": "Sparse horn answers under a son vocal"
+      },
+      {
+        "artist": "Tito Puente",
+        "title": "El Cayuco",
+        "why": "A riff that locks with the bell"
+      },
+      {
+        "artist": "Eddie Palmieri",
+        "title": "Vamonos Pa'l Monte",
+        "why": "The section opening up in the mambo"
+      },
+      {
+        "artist": "Ruben Blades and Willie Colon",
+        "title": "Pedro Navaja",
+        "why": "Horns staying out of the story until the coro"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      },
+      {
+        "source": "Sammy Nestico, The Complete Arranger, 1993",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "horns",
+        "latin",
+        "salsa",
+        "straight",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 4.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 4.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0,
+      "usul": "clave32"
+    }
   },
-  "dynamics": "Verse 5 to 6, coro 7 to 8, mambo 8 to 9; the last stab of each riff is the loudest and the section never plays through a sung line.",
-  "register": "MIDI 48..79 (C3 to G5; middle C = 60 = C3)",
-  "harmony": "Triads and add9 shapes with the trumpet on top and the trombone on the root; the section avoids close intervals in the low register and keeps the sax under the trumpet.",
-  "interplay": "Answers the coro and leaves the sung line alone; locks with the piano montuno and the bell, and stays out of the bass and conga register.",
-  "fake_signs": [
-   "Horns playing through the sung verse",
-   "A riff that is not barred to the clave",
-   "All three horns on the same note",
-   "Long pads instead of short answers",
-   "A trumpet solo in the verse"
-  ],
-  "references": [
-   {
-    "artist": "Celia Cruz with La Sonora Matancera",
-    "title": "Yerbero Moderno",
-    "why": "Sparse horn answers under a son vocal"
-   },
-   {
-    "artist": "Tito Puente",
-    "title": "El Cayuco",
-    "why": "A riff that locks with the bell"
-   },
-   {
-    "artist": "Eddie Palmieri",
-    "title": "Vamonos Pa'l Monte",
-    "why": "The section opening up in the mambo"
-   },
-   {
-    "artist": "Ruben Blades and Willie Colon",
-    "title": "Pedro Navaja",
-    "why": "Horns staying out of the story until the coro"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
-    "url": "",
-    "supports": "skeleton, sections, harmony, interplay"
-   },
-   {
-    "source": "Sammy Nestico, The Complete Arranger, 1993",
-    "url": "",
-    "supports": "harmony"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Latin/Horns/son-montuno",
-  "genre": "Latin",
-  "instrument": "Horns",
-  "style": "son-montuno",
-  "app_id": null,
-  "also_called": [
-   "son horns",
-   "trumpet and sax"
-  ],
-  "era_region": "Cuba, about 1920 to 1960, revived from the 1990s",
-  "tempo_bpm": [
-   90,
-   130
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none; straight 16ths with a relaxed feel",
-  "setup": "Two horns: open trumpet and tenor sax, recorded soft and slightly distant; the trumpet leads and the sax doubles an octave below",
-  "skeleton": "Two-bar answers: a triad on beat 2 held to the end of the half-bar and another on beat 4 held to the barline, both soft and open. The section plays only where the voice rests and leaves the guajeo to the tres and piano.",
-  "figure_length_bars": 2,
-  "repetition": "The answer repeats every two bars with the chord changes; the section drops out for a whole verse when the voice is busy.",
-  "variation": "The second chord moves to an add9, or the sax takes the melody for one phrase while the trumpet holds.",
-  "phrase_ends": "The last bar of the montuno ends on the root and the section holds the final chord through the 'a' of 4; the corte is left to the band.",
-  "sections": {
-   "intro": "Trumpet alone, a two-bar call, 4 bars",
-   "verse": "The section rests while the voice and tres carry the verse",
-   "pre_chorus": "A soft pickup on the 'and' of 4",
-   "chorus": "Montuno: two-bar answers under the coro",
-   "bridge": "Mambo: the section plays a longer riff and then drops back",
-   "breakdown": "Sax alone, the trumpet out",
-   "solo": "Trumpet solo over the montuno",
-   "outro": "The coro repeats, then a soft final chord"
+  {
+    "id": "Latin/Horns/son-montuno",
+    "genre": "Latin",
+    "instrument": "Horns",
+    "style": "son-montuno",
+    "app_id": null,
+    "also_called": [
+      "son horns",
+      "trumpet and sax"
+    ],
+    "era_region": "Cuba, about 1920 to 1960, revived from the 1990s",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a relaxed feel",
+    "setup": "Two horns: open trumpet and tenor sax, recorded soft and slightly distant; the trumpet leads and the sax doubles an octave below",
+    "skeleton": "Two-bar answers: a triad on beat 2 held to the end of the half-bar and another on beat 4 held to the barline, both soft and open. The section plays only where the voice rests and leaves the guajeo to the tres and piano.",
+    "figure_length_bars": 2,
+    "repetition": "The answer repeats every two bars with the chord changes; the section drops out for a whole verse when the voice is busy.",
+    "variation": "The second chord moves to an add9, or the sax takes the melody for one phrase while the trumpet holds.",
+    "phrase_ends": "The last bar of the montuno ends on the root and the section holds the final chord through the 'a' of 4; the corte is left to the band.",
+    "sections": {
+      "intro": "Trumpet alone, a two-bar call, 4 bars",
+      "verse": "The section rests while the voice and tres carry the verse",
+      "pre_chorus": "A soft pickup on the 'and' of 4",
+      "chorus": "Montuno: two-bar answers under the coro",
+      "bridge": "Mambo: the section plays a longer riff and then drops back",
+      "breakdown": "Sax alone, the trumpet out",
+      "solo": "Trumpet solo over the montuno",
+      "outro": "The coro repeats, then a soft final chord"
+    },
+    "dynamics": "Verse 3 to 5, montuno 5 to 6, mambo 6 to 7; the section is always under the voice and the sax never covers the trumpet.",
+    "register": "MIDI 50..77 (D3 to F5; middle C = 60 = C3)",
+    "harmony": "Triads and add9 shapes in the middle register, the trumpet on top and the sax an octave below; no close low intervals and no fourths in the bass.",
+    "interplay": "Answers the voice and leaves the guajeo to the tres; locks with the bongo martillo and the bass tumbao.",
+    "fake_signs": [
+      "Salsa density in the verse",
+      "Horns playing a full riff under the voice",
+      "The section doubling the tres line",
+      "Both horns in the same octave",
+      "A bright, loud trumpet in the verse"
+    ],
+    "references": [
+      {
+        "artist": "Compay Segundo",
+        "title": "Chan Chan",
+        "why": "Horns entering only after the verse"
+      },
+      {
+        "artist": "Beny More",
+        "title": "Bonito y Sabroso",
+        "why": "Two-horn answers under a son vocal"
+      },
+      {
+        "artist": "Buena Vista Social Club",
+        "title": "El Cuarto de Tula",
+        "why": "Sparse brass in a long coro"
+      },
+      {
+        "artist": "Arsenio Rodriguez",
+        "title": "La Vida es un Sueno",
+        "why": "Trumpet and sax trading short phrases"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      },
+      {
+        "source": "Sammy Nestico, The Complete Arranger, 1993",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "horns",
+        "latin",
+        "midtempo",
+        "sonmontuno",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 4.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 4.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0,
+      "usul": "clave32"
+    }
   },
-  "dynamics": "Verse 3 to 5, montuno 5 to 6, mambo 6 to 7; the section is always under the voice and the sax never covers the trumpet.",
-  "register": "MIDI 50..77 (D3 to F5; middle C = 60 = C3)",
-  "harmony": "Triads and add9 shapes in the middle register, the trumpet on top and the sax an octave below; no close low intervals and no fourths in the bass.",
-  "interplay": "Answers the voice and leaves the guajeo to the tres; locks with the bongo martillo and the bass tumbao.",
-  "fake_signs": [
-   "Salsa density in the verse",
-   "Horns playing a full riff under the voice",
-   "The section doubling the tres line",
-   "Both horns in the same octave",
-   "A bright, loud trumpet in the verse"
-  ],
-  "references": [
-   {
-    "artist": "Compay Segundo",
-    "title": "Chan Chan",
-    "why": "Horns entering only after the verse"
-   },
-   {
-    "artist": "Beny More",
-    "title": "Bonito y Sabroso",
-    "why": "Two-horn answers under a son vocal"
-   },
-   {
-    "artist": "Buena Vista Social Club",
-    "title": "El Cuarto de Tula",
-    "why": "Sparse brass in a long coro"
-   },
-   {
-    "artist": "Arsenio Rodriguez",
-    "title": "La Vida es un Sueno",
-    "why": "Trumpet and sax trading short phrases"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
-    "url": "",
-    "supports": "skeleton, sections, harmony, interplay"
-   },
-   {
-    "source": "Sammy Nestico, The Complete Arranger, 1993",
-    "url": "",
-    "supports": "harmony"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Latin/Horns/cha-cha-cha",
-  "genre": "Latin",
-  "instrument": "Horns",
-  "style": "cha-cha-cha",
-  "app_id": null,
-  "also_called": [
-   "charanga horns",
-   "cha-cha brass"
-  ],
-  "era_region": "Cuba, about 1950 to 1970, still current",
-  "tempo_bpm": [
-   110,
-   130
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none; straight 16ths with a light bounce",
-  "setup": "Two horns: trumpet and trombone, open and dry; the flute carries the melody and the horns answer the cell",
-  "skeleton": "The horns leave the melody to the flute and answer only at the barline: three short triads on beat 4, the 'and' of 4 and the 'a' of 4, which is the cha-cha-cha cell voiced for the section. Nothing plays on beats 1 and 2 in the verse.",
-  "figure_length_bars": 1,
-  "repetition": "The cell repeats at the end of every bar; the section changes the voicing and the last note, not the rhythm.",
-  "variation": "The last stab opens to an add9, or the trombone takes the bottom note down an octave before the coro.",
-  "phrase_ends": "The last bar of the coro leaves beat 4 to the cell; the section stops on the final 'a' of 4 and the band lands on beat 1.",
-  "sections": {
-   "intro": "Flute and guiro alone, the horns out",
-   "verse": "The section rests under the voice",
-   "pre_chorus": "A pickup on the 'and' of 4 into the coro",
-   "chorus": "Coro: the three-note cell answers the voice",
-   "bridge": "Instrumental: the horns comp under the flute",
-   "breakdown": "Trumpet alone, the cell slow",
-   "solo": "The section trades the cell with the flute",
-   "outro": "The cell repeats, then a short light corte"
+  {
+    "id": "Latin/Horns/cha-cha-cha",
+    "genre": "Latin",
+    "instrument": "Horns",
+    "style": "cha-cha-cha",
+    "app_id": null,
+    "also_called": [
+      "charanga horns",
+      "cha-cha brass"
+    ],
+    "era_region": "Cuba, about 1950 to 1970, still current",
+    "tempo_bpm": [
+      110,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a light bounce",
+    "setup": "Two horns: trumpet and trombone, open and dry; the flute carries the melody and the horns answer the cell",
+    "skeleton": "The horns leave the melody to the flute and answer only at the barline: three short triads on beat 4, the 'and' of 4 and the 'a' of 4, which is the cha-cha-cha cell voiced for the section. Nothing plays on beats 1 and 2 in the verse.",
+    "figure_length_bars": 1,
+    "repetition": "The cell repeats at the end of every bar; the section changes the voicing and the last note, not the rhythm.",
+    "variation": "The last stab opens to an add9, or the trombone takes the bottom note down an octave before the coro.",
+    "phrase_ends": "The last bar of the coro leaves beat 4 to the cell; the section stops on the final 'a' of 4 and the band lands on beat 1.",
+    "sections": {
+      "intro": "Flute and guiro alone, the horns out",
+      "verse": "The section rests under the voice",
+      "pre_chorus": "A pickup on the 'and' of 4 into the coro",
+      "chorus": "Coro: the three-note cell answers the voice",
+      "bridge": "Instrumental: the horns comp under the flute",
+      "breakdown": "Trumpet alone, the cell slow",
+      "solo": "The section trades the cell with the flute",
+      "outro": "The cell repeats, then a short light corte"
+    },
+    "dynamics": "Verse 4 to 5, coro 6 to 7; the cell is light and the section never covers the flute or the voice.",
+    "register": "MIDI 50..77 (D3 to F5; middle C = 60 = C3)",
+    "harmony": "Triads and add9 shapes; the trombone keeps the root and the trumpet the top, and the section avoids the flute's octave.",
+    "interplay": "Answers the flute and the coro; leaves beats 1 and 2 to the piano and the guiro.",
+    "fake_signs": [
+      "Salsa density at cha-cha tempo",
+      "The cell played on every beat",
+      "Horns holding pads under the voice",
+      "The section playing the flute melody",
+      "A bright trumpet on beats 1 and 2"
+    ],
+    "references": [
+      {
+        "artist": "Enrique Jorrin",
+        "title": "La Enganadora",
+        "why": "The three-note cell voiced for the section"
+      },
+      {
+        "artist": "Tito Puente",
+        "title": "Oye Como Va",
+        "why": "Horn answers around a flute line"
+      },
+      {
+        "artist": "Richard Egues y la Orquesta Aragon",
+        "title": "El Bodeguero",
+        "why": "Charanga brass and flute"
+      },
+      {
+        "artist": "Santana",
+        "title": "Oye Como Va",
+        "why": "A rock arrangement that keeps the cell"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      },
+      {
+        "source": "Sammy Nestico, The Complete Arranger, 1993",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "chachacha",
+        "horns",
+        "latin",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 4.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 4.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Verse 4 to 5, coro 6 to 7; the cell is light and the section never covers the flute or the voice.",
-  "register": "MIDI 50..77 (D3 to F5; middle C = 60 = C3)",
-  "harmony": "Triads and add9 shapes; the trombone keeps the root and the trumpet the top, and the section avoids the flute's octave.",
-  "interplay": "Answers the flute and the coro; leaves beats 1 and 2 to the piano and the guiro.",
-  "fake_signs": [
-   "Salsa density at cha-cha tempo",
-   "The cell played on every beat",
-   "Horns holding pads under the voice",
-   "The section playing the flute melody",
-   "A bright trumpet on beats 1 and 2"
-  ],
-  "references": [
-   {
-    "artist": "Enrique Jorrin",
-    "title": "La Enganadora",
-    "why": "The three-note cell voiced for the section"
-   },
-   {
-    "artist": "Tito Puente",
-    "title": "Oye Como Va",
-    "why": "Horn answers around a flute line"
-   },
-   {
-    "artist": "Richard Egues y la Orquesta Aragon",
-    "title": "El Bodeguero",
-    "why": "Charanga brass and flute"
-   },
-   {
-    "artist": "Santana",
-    "title": "Oye Como Va",
-    "why": "A rock arrangement that keeps the cell"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
-    "url": "",
-    "supports": "skeleton, sections, harmony, interplay"
-   },
-   {
-    "source": "Sammy Nestico, The Complete Arranger, 1993",
-    "url": "",
-    "supports": "harmony"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Latin/Horns/mambo",
-  "genre": "Latin",
-  "instrument": "Horns",
-  "style": "mambo",
-  "app_id": null,
-  "also_called": [
-   "mambo brass",
-   "big-band mambo"
-  ],
-  "era_region": "Cuba and New York, about 1948 to 1965",
-  "tempo_bpm": [
-   170,
-   210
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none; straight 16ths, hard-driving",
-  "setup": "Big-band section: three trumpets, two saxes and a trombone, all open and bright; the trumpets on top and the trombone on the root",
-  "skeleton": "Interlocking brass riffs: the saxes state the low root-fifth-octave triad on beat 2 of bar 1 and the 'and' of 2 in bar 2, and the trumpets answer high on beat 3, beat 1 and beat 4, so the two sections trade the clave strokes. Every note is short and phrased against the bell; the section never holds a pad.",
-  "figure_length_bars": 2,
-  "repetition": "The two-bar riff repeats for the whole mambo; the section changes the voicing and the length of the last chord.",
-  "variation": "The last trumpet answer moves to a sus4 add9, or the saxes take the top and the trumpets drop out for one riff.",
-  "phrase_ends": "The last bar of the mambo section ends with the trumpets on beat 4, held through the 'a' of 4, landing with the band on the corte.",
-  "sections": {
-   "intro": "Bell and a brass riff, 4 to 8 bars",
-   "verse": "Theme: saxes and trumpets trade riffs",
-   "pre_chorus": "The section moves up a third under the brass",
-   "chorus": "Coro: short riff answers between the vocal lines",
-   "bridge": "Mambo: longer riffs and open solos",
-   "breakdown": "Trombone alone, the rest out",
-   "solo": "The section trades riffs with the piano and congas",
-   "outro": "A final riff and a hard corte"
+  {
+    "id": "Latin/Horns/mambo",
+    "genre": "Latin",
+    "instrument": "Horns",
+    "style": "mambo",
+    "app_id": null,
+    "also_called": [
+      "mambo brass",
+      "big-band mambo"
+    ],
+    "era_region": "Cuba and New York, about 1948 to 1965",
+    "tempo_bpm": [
+      170,
+      210
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, hard-driving",
+    "setup": "Big-band section: three trumpets, two saxes and a trombone, all open and bright; the trumpets on top and the trombone on the root",
+    "skeleton": "Interlocking brass riffs: the saxes state the low root-fifth-octave triad on beat 2 of bar 1 and the 'and' of 2 in bar 2, and the trumpets answer high on beat 3, beat 1 and beat 4, so the two sections trade the clave strokes. Every note is short and phrased against the bell; the section never holds a pad.",
+    "figure_length_bars": 2,
+    "repetition": "The two-bar riff repeats for the whole mambo; the section changes the voicing and the length of the last chord.",
+    "variation": "The last trumpet answer moves to a sus4 add9, or the saxes take the top and the trumpets drop out for one riff.",
+    "phrase_ends": "The last bar of the mambo section ends with the trumpets on beat 4, held through the 'a' of 4, landing with the band on the corte.",
+    "sections": {
+      "intro": "Bell and a brass riff, 4 to 8 bars",
+      "verse": "Theme: saxes and trumpets trade riffs",
+      "pre_chorus": "The section moves up a third under the brass",
+      "chorus": "Coro: short riff answers between the vocal lines",
+      "bridge": "Mambo: longer riffs and open solos",
+      "breakdown": "Trombone alone, the rest out",
+      "solo": "The section trades riffs with the piano and congas",
+      "outro": "A final riff and a hard corte"
+    },
+    "dynamics": "Theme 7 to 8, mambo 8 to 9; the section is the loudest voice after the bell and every riff note is short.",
+    "register": "MIDI 46..82 (Bb2 to Bb5; middle C = 60 = C3)",
+    "harmony": "Cluster voicings with the trumpet on top, the saxes in the middle and the trombone on the root; the low voices stay open (root, fifth, octave) and the ninth sits in the trumpet, so the section never doubles the piano's third.",
+    "interplay": "Locks with the mambo bell and the bass drum accents; answers the coro and leaves the solo space to the congas and timbales.",
+    "fake_signs": [
+      "Brass holding pads instead of writing riff answers",
+      "Saxes and trumpets playing the same punch in unison",
+      "The section doubling the bell on every 8th",
+      "A riff that runs through the coro",
+      "Low intervals that muddy the bass"
+    ],
+    "references": [
+      {
+        "artist": "Perez Prado",
+        "title": "Mambo No. 5",
+        "why": "Interlocking sax and trumpet riffs around a bell"
+      },
+      {
+        "artist": "Tito Rodriguez",
+        "title": "Mama Guela",
+        "why": "A full section answering a live coro"
+      },
+      {
+        "artist": "Machito and his Afro-Cubans",
+        "title": "Tanga",
+        "why": "Brass riffs over a repeating vamp"
+      },
+      {
+        "artist": "Tito Puente",
+        "title": "Ran Kan Kan",
+        "why": "The section trading with the timbales"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Tito Puente and Jim Payne, Drumming with the Mambo King, 2000",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "Sammy Nestico, The Complete Arranger, 1993",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "horns",
+        "latin",
+        "mambo",
+        "straight",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 4.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 4.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0,
+      "usul": "clave32"
+    }
   },
-  "dynamics": "Theme 7 to 8, mambo 8 to 9; the section is the loudest voice after the bell and every riff note is short.",
-  "register": "MIDI 46..82 (Bb2 to Bb5; middle C = 60 = C3)",
-  "harmony": "Cluster voicings with the trumpet on top, the saxes in the middle and the trombone on the root; the low voices stay open (root, fifth, octave) and the ninth sits in the trumpet, so the section never doubles the piano's third.",
-  "interplay": "Locks with the mambo bell and the bass drum accents; answers the coro and leaves the solo space to the congas and timbales.",
-  "fake_signs": [
-   "Brass holding pads instead of writing riff answers",
-   "Saxes and trumpets playing the same punch in unison",
-   "The section doubling the bell on every 8th",
-   "A riff that runs through the coro",
-   "Low intervals that muddy the bass"
-  ],
-  "references": [
-   {
-    "artist": "Perez Prado",
-    "title": "Mambo No. 5",
-    "why": "Interlocking sax and trumpet riffs around a bell"
-   },
-   {
-    "artist": "Tito Rodriguez",
-    "title": "Mama Guela",
-    "why": "A full section answering a live coro"
-   },
-   {
-    "artist": "Machito and his Afro-Cubans",
-    "title": "Tanga",
-    "why": "Brass riffs over a repeating vamp"
-   },
-   {
-    "artist": "Tito Puente",
-    "title": "Ran Kan Kan",
-    "why": "The section trading with the timbales"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Tito Puente and Jim Payne, Drumming with the Mambo King, 2000",
-    "url": "",
-    "supports": "skeleton, sections, interplay"
-   },
-   {
-    "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
-    "url": "",
-    "supports": "sections, harmony"
-   },
-   {
-    "source": "Sammy Nestico, The Complete Arranger, 1993",
-    "url": "",
-    "supports": "harmony"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Latin/Horns/bolero",
-  "genre": "Latin",
-  "instrument": "Horns",
-  "style": "bolero",
-  "app_id": null,
-  "also_called": [
-   "bolero horns",
-   "muted trumpet"
-  ],
-  "era_region": "Cuba and Mexico, about 1930 to 1960, still sung",
-  "tempo_bpm": [
-   60,
-   80
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "6+6+6+6"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none; a triplet subdivision felt as 12/8 over 4/4, no swing",
-  "setup": "Muted trumpet and tenor sax, recorded close and soft; the trumpet plays the counter-line and the sax holds the pad",
-  "skeleton": "The section is a pad, not a riff: a soft triad under the first half of the bar and another under the second, the trumpet muted and the sax an octave below, both held through the triplet grid. The horns enter only after the voice and never fill across a sung line.",
-  "figure_length_bars": 1,
-  "repetition": "The pads repeat with the chord changes; the section drops out for a whole verse and returns at the bridge.",
-  "variation": "The second pad moves to an add9, or the trumpet takes a two-bar counter-line while the sax holds.",
-  "phrase_ends": "The last bar of a verse thins to one muted trumpet note on beat 4; the coda holds the final tonic chord through the last bar.",
-  "sections": {
-   "intro": "Muted trumpet alone, 4 bars",
-   "verse": "The section rests while the voice and guitar arpeggio carry the verse",
-   "pre_chorus": "A soft swell into the bridge",
-   "chorus": "Strings or a counter-melody, the horns low",
-   "bridge": "The section holds a pad under the instrumental",
-   "breakdown": "Muted trumpet alone, the sax out",
-   "solo": "Muted trumpet counter-line under the instrumental",
-   "outro": "The arpeggio slows or holds, final tonic chord"
+  {
+    "id": "Latin/Horns/bolero",
+    "genre": "Latin",
+    "instrument": "Horns",
+    "style": "bolero",
+    "app_id": null,
+    "also_called": [
+      "bolero horns",
+      "muted trumpet"
+    ],
+    "era_region": "Cuba and Mexico, about 1930 to 1960, still sung",
+    "tempo_bpm": [
+      60,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a triplet subdivision felt as 12/8 over 4/4, no swing",
+    "setup": "Muted trumpet and tenor sax, recorded close and soft; the trumpet plays the counter-line and the sax holds the pad",
+    "skeleton": "The section is a pad, not a riff: a soft triad under the first half of the bar and another under the second, the trumpet muted and the sax an octave below, both held through the triplet grid. The horns enter only after the voice and never fill across a sung line.",
+    "figure_length_bars": 1,
+    "repetition": "The pads repeat with the chord changes; the section drops out for a whole verse and returns at the bridge.",
+    "variation": "The second pad moves to an add9, or the trumpet takes a two-bar counter-line while the sax holds.",
+    "phrase_ends": "The last bar of a verse thins to one muted trumpet note on beat 4; the coda holds the final tonic chord through the last bar.",
+    "sections": {
+      "intro": "Muted trumpet alone, 4 bars",
+      "verse": "The section rests while the voice and guitar arpeggio carry the verse",
+      "pre_chorus": "A soft swell into the bridge",
+      "chorus": "Strings or a counter-melody, the horns low",
+      "bridge": "The section holds a pad under the instrumental",
+      "breakdown": "Muted trumpet alone, the sax out",
+      "solo": "Muted trumpet counter-line under the instrumental",
+      "outro": "The arpeggio slows or holds, final tonic chord"
+    },
+    "dynamics": "2 to 4 throughout; the muted trumpet is the strongest voice, the sax is under it, and nothing is louder than the singer.",
+    "register": "MIDI 50..77 (D3 to F5; middle C = 60 = C3)",
+    "harmony": "Triads and add9 shapes in the middle register; the trumpet keeps the top and the sax the root, and the section avoids the low register and any close interval.",
+    "interplay": "Follows the voice and the guitar arpeggio; leaves the melody to the singer and never fills across a sung line.",
+    "fake_signs": [
+      "A backbeat or any drum build",
+      "The section playing through the verse",
+      "Straight 16ths instead of triplets",
+      "Open, loud trumpets",
+      "A riff that turns the bolero into a son"
+    ],
+    "references": [
+      {
+        "artist": "Ibrahim Ferrer",
+        "title": "Dos Gardenias",
+        "why": "A muted trumpet under a close voice"
+      },
+      {
+        "artist": "Omara Portuondo",
+        "title": "Veinte Anos",
+        "why": "Soft horns entering only at the bridge"
+      },
+      {
+        "artist": "Trio Los Panchos",
+        "title": "Besame Mucho",
+        "why": "Almost no horns, just the guitar and voices"
+      },
+      {
+        "artist": "Trio Los Panchos",
+        "title": "Solamente Una Vez",
+        "why": "A quiet counter-line at the coda"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      },
+      {
+        "source": "Sammy Nestico, The Complete Arranger, 1993",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "bolero",
+        "horns",
+        "latin",
+        "slow",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 4.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 4.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "2 to 4 throughout; the muted trumpet is the strongest voice, the sax is under it, and nothing is louder than the singer.",
-  "register": "MIDI 50..77 (D3 to F5; middle C = 60 = C3)",
-  "harmony": "Triads and add9 shapes in the middle register; the trumpet keeps the top and the sax the root, and the section avoids the low register and any close interval.",
-  "interplay": "Follows the voice and the guitar arpeggio; leaves the melody to the singer and never fills across a sung line.",
-  "fake_signs": [
-   "A backbeat or any drum build",
-   "The section playing through the verse",
-   "Straight 16ths instead of triplets",
-   "Open, loud trumpets",
-   "A riff that turns the bolero into a son"
-  ],
-  "references": [
-   {
-    "artist": "Ibrahim Ferrer",
-    "title": "Dos Gardenias",
-    "why": "A muted trumpet under a close voice"
-   },
-   {
-    "artist": "Omara Portuondo",
-    "title": "Veinte Anos",
-    "why": "Soft horns entering only at the bridge"
-   },
-   {
-    "artist": "Trio Los Panchos",
-    "title": "Besame Mucho",
-    "why": "Almost no horns, just the guitar and voices"
-   },
-   {
-    "artist": "Trio Los Panchos",
-    "title": "Solamente Una Vez",
-    "why": "A quiet counter-line at the coda"
-   }
-  ],
-  "sources": [
-   {
-    "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
-    "url": "",
-    "supports": "skeleton, sections, harmony, interplay"
-   },
-   {
-    "source": "Sammy Nestico, The Complete Arranger, 1993",
-    "url": "",
-    "supports": "harmony"
-   }
-  ],
-  "confidence": {
-   "skeleton": "medium",
-   "sections": "medium",
-   "harmony": "medium",
-   "interplay": "medium"
-  }
- },
- {
-  "id": "Latin/Horns/cumbia",
-  "genre": "Latin",
-  "instrument": "Horns",
-  "style": "cumbia",
-  "app_id": null,
-  "also_called": [
-   "cumbia horns",
-   "trumpet and sax"
-  ],
-  "era_region": "Colombia, about 1950 to the present",
-  "tempo_bpm": [
-   85,
-   110
-  ],
-  "meters": [
-   {
-    "meter": "2/4",
-    "grouping": "4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none; straight 16ths with a lazy two-beat bounce",
-  "setup": "Trumpet and alto sax, open and dry; the trumpet on top and the sax an octave below",
-  "skeleton": "The section answers the vocal in the gaps: a short triad on the 'and' of 1 and another on the 'and' of 2, both over the two-beat bass. The horns double the organ or accordion riff at the montuno and never play through the sung line.",
-  "figure_length_bars": 1,
-  "repetition": "The two answers repeat under the verse; the section doubles the organ riff at the montuno.",
-  "variation": "The second answer opens to an add9, or the trumpet takes the riff an octave up at the chorus.",
-  "phrase_ends": "The last bar of the coro stops on beat 1 with the band; the horns hold the final chord and let it ring.",
-  "sections": {
-   "intro": "Guacharaca and bass riff, the horns out",
-   "verse": "Short answers under the voice",
-   "pre_chorus": "The section moves to the organ riff",
-   "chorus": "Chorus: fuller voicings, the trumpet an octave up",
-   "bridge": "Interlude or montuno: the riff repeats, the horns open",
-   "breakdown": "One horn alone, the other out",
-   "solo": "Trumpet solo over the two-beat comp",
-   "outro": "The riff repeats twice and stops on beat 1"
+  {
+    "id": "Latin/Horns/cumbia",
+    "genre": "Latin",
+    "instrument": "Horns",
+    "style": "cumbia",
+    "app_id": null,
+    "also_called": [
+      "cumbia horns",
+      "trumpet and sax"
+    ],
+    "era_region": "Colombia, about 1950 to the present",
+    "tempo_bpm": [
+      85,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a lazy two-beat bounce",
+    "setup": "Trumpet and alto sax, open and dry; the trumpet on top and the sax an octave below",
+    "skeleton": "The section answers the vocal in the gaps: a short triad on the 'and' of 1 and another on the 'and' of 2, both over the two-beat bass. The horns double the organ or accordion riff at the montuno and never play through the sung line.",
+    "figure_length_bars": 1,
+    "repetition": "The two answers repeat under the verse; the section doubles the organ riff at the montuno.",
+    "variation": "The second answer opens to an add9, or the trumpet takes the riff an octave up at the chorus.",
+    "phrase_ends": "The last bar of the coro stops on beat 1 with the band; the horns hold the final chord and let it ring.",
+    "sections": {
+      "intro": "Guacharaca and bass riff, the horns out",
+      "verse": "Short answers under the voice",
+      "pre_chorus": "The section moves to the organ riff",
+      "chorus": "Chorus: fuller voicings, the trumpet an octave up",
+      "bridge": "Interlude or montuno: the riff repeats, the horns open",
+      "breakdown": "One horn alone, the other out",
+      "solo": "Trumpet solo over the two-beat comp",
+      "outro": "The riff repeats twice and stops on beat 1"
+    },
+    "dynamics": "Verse 4 to 5, chorus 6 to 7; the answers are short and the section never covers the accordion or the voice.",
+    "register": "MIDI 50..77 (D3 to F5; middle C = 60 = C3)",
+    "harmony": "Triads and add9 shapes; the trumpet keeps the top and the sax the root, and the section stays out of the guacharaca's high register.",
+    "interplay": "Answers the voice and doubles the organ; leaves the two-beat bass and the guacharaca alone.",
+    "fake_signs": [
+      "Clave and cascara in a cumbia",
+      "Horns playing through the verse",
+      "A salsa-style riff over the two-beat bass",
+      "The sax doubling the trumpet in unison",
+      "A pad held through the guacharaca pattern"
+    ],
+    "references": [
+      {
+        "artist": "Los Angeles Azules",
+        "title": "Como Te Voy a Olvidar",
+        "why": "Short horn answers under a sung coro"
+      },
+      {
+        "artist": "Celso Pina",
+        "title": "Cumbia Sobre el Rio",
+        "why": "The accordion and horns trading the riff"
+      },
+      {
+        "artist": "Los Mirlos",
+        "title": "La Danza de los Mirlos",
+        "why": "A guitar-led cumbia with light brass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated cumbia horn method found; the card rests on the recordings listed and on Colombian band practice",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "24",
+        "cumbia",
+        "horns",
+        "latin",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 4.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 4.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Verse 4 to 5, chorus 6 to 7; the answers are short and the section never covers the accordion or the voice.",
-  "register": "MIDI 50..77 (D3 to F5; middle C = 60 = C3)",
-  "harmony": "Triads and add9 shapes; the trumpet keeps the top and the sax the root, and the section stays out of the guacharaca's high register.",
-  "interplay": "Answers the voice and doubles the organ; leaves the two-beat bass and the guacharaca alone.",
-  "fake_signs": [
-   "Clave and cascara in a cumbia",
-   "Horns playing through the verse",
-   "A salsa-style riff over the two-beat bass",
-   "The sax doubling the trumpet in unison",
-   "A pad held through the guacharaca pattern"
-  ],
-  "references": [
-   {
-    "artist": "Los Angeles Azules",
-    "title": "Como Te Voy a Olvidar",
-    "why": "Short horn answers under a sung coro"
-   },
-   {
-    "artist": "Celso Pina",
-    "title": "Cumbia Sobre el Rio",
-    "why": "The accordion and horns trading the riff"
-   },
-   {
-    "artist": "Los Mirlos",
-    "title": "La Danza de los Mirlos",
-    "why": "A guitar-led cumbia with light brass"
-   }
-  ],
-  "sources": [
-   {
-    "source": "No dedicated cumbia horn method found; the card rests on the recordings listed and on Colombian band practice",
-    "url": "",
-    "supports": "skeleton, sections, harmony, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "low",
-   "sections": "low",
-   "harmony": "low",
-   "interplay": "low"
-  }
- },
- {
-  "id": "Latin/Horns/merengue",
-  "genre": "Latin",
-  "instrument": "Horns",
-  "style": "merengue",
-  "app_id": null,
-  "also_called": [
-   "merengue brass",
-   "jaleo horns"
-  ],
-  "era_region": "Dominican Republic, about 1960 to the present",
-  "tempo_bpm": [
-   130,
-   170
-  ],
-  "meters": [
-   {
-    "meter": "2/4",
-    "grouping": "4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none; straight 16ths, fast and even",
-  "setup": "Two trumpets and an alto sax, open and bright; the trumpets in unison and the sax on the bottom of the triad",
-  "skeleton": "Four short punches on the 8th grid, the trumpets in unison and the sax on the bottom of the triad, all cut short over the tambora. The section answers in two-bar riffs and opens up at the jaleo.",
-  "figure_length_bars": 1,
-  "repetition": "The punch pattern repeats for the verse; the section changes the last punch and the voicing at the chorus.",
-  "variation": "The second punch moves from the 'and' of 1 to the 'a' of 1, or the sax takes the melody for one riff.",
-  "phrase_ends": "The last bar of the jaleo stops on beat 1 after a tambora roll; the horns hold the final chord and cut with the band.",
-  "sections": {
-   "intro": "Tambora and guira with a brass riff, 4 to 8 bars",
-   "verse": "Short punches under the voice",
-   "pre_chorus": "The section moves to a higher voicing",
-   "chorus": "Chorus: fuller brass, two-bar riffs",
-   "bridge": "Jaleo: the section trades riffs with the coro",
-   "breakdown": "One trumpet alone, the rest out",
-   "solo": "Trumpet solo over the vamp",
-   "outro": "A riff and a stop on beat 1"
+  {
+    "id": "Latin/Horns/merengue",
+    "genre": "Latin",
+    "instrument": "Horns",
+    "style": "merengue",
+    "app_id": null,
+    "also_called": [
+      "merengue brass",
+      "jaleo horns"
+    ],
+    "era_region": "Dominican Republic, about 1960 to the present",
+    "tempo_bpm": [
+      130,
+      170
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, fast and even",
+    "setup": "Two trumpets and an alto sax, open and bright; the trumpets in unison and the sax on the bottom of the triad",
+    "skeleton": "Four short punches on the 8th grid, the trumpets in unison and the sax on the bottom of the triad, all cut short over the tambora. The section answers in two-bar riffs and opens up at the jaleo.",
+    "figure_length_bars": 1,
+    "repetition": "The punch pattern repeats for the verse; the section changes the last punch and the voicing at the chorus.",
+    "variation": "The second punch moves from the 'and' of 1 to the 'a' of 1, or the sax takes the melody for one riff.",
+    "phrase_ends": "The last bar of the jaleo stops on beat 1 after a tambora roll; the horns hold the final chord and cut with the band.",
+    "sections": {
+      "intro": "Tambora and guira with a brass riff, 4 to 8 bars",
+      "verse": "Short punches under the voice",
+      "pre_chorus": "The section moves to a higher voicing",
+      "chorus": "Chorus: fuller brass, two-bar riffs",
+      "bridge": "Jaleo: the section trades riffs with the coro",
+      "breakdown": "One trumpet alone, the rest out",
+      "solo": "Trumpet solo over the vamp",
+      "outro": "A riff and a stop on beat 1"
+    },
+    "dynamics": "Verse 5 to 6, chorus 7 to 8, jaleo 8 to 9; the punches are short and even and the section never covers the guira.",
+    "register": "MIDI 50..79 (D3 to G5; middle C = 60 = C3)",
+    "harmony": "Triads and add9 shapes with the trumpets in unison and the sax on the root; the section avoids low intervals and keeps the top under the vocal.",
+    "interplay": "Answers the coro and locks with the tambora accents; leaves beat 1 to the tambora hand and the melody to the voice.",
+    "fake_signs": [
+      "A 4/4 rock horn line at half the tempo feel",
+      "Horns playing through the jaleo",
+      "All the trumpets on the same note while the sax doubles",
+      "Long pads over the guira",
+      "A salsa riff over the two-beat bass"
+    ],
+    "references": [
+      {
+        "artist": "Juan Luis Guerra",
+        "title": "La Bilirrubina",
+        "why": "Fast brass punches over a tambora"
+      },
+      {
+        "artist": "Wilfrido Vargas",
+        "title": "El Baile del Perrito",
+        "why": "The section opening up at the jaleo"
+      },
+      {
+        "artist": "Johnny Ventura",
+        "title": "Patacon Pisao",
+        "why": "Short trumpet riffs under a coro"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated merengue horn method found; the card rests on the recordings listed and on Dominican brass practice",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "24",
+        "horns",
+        "latin",
+        "merengue",
+        "straight",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 4.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 4.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Verse 5 to 6, chorus 7 to 8, jaleo 8 to 9; the punches are short and even and the section never covers the guira.",
-  "register": "MIDI 50..79 (D3 to G5; middle C = 60 = C3)",
-  "harmony": "Triads and add9 shapes with the trumpets in unison and the sax on the root; the section avoids low intervals and keeps the top under the vocal.",
-  "interplay": "Answers the coro and locks with the tambora accents; leaves beat 1 to the tambora hand and the melody to the voice.",
-  "fake_signs": [
-   "A 4/4 rock horn line at half the tempo feel",
-   "Horns playing through the jaleo",
-   "All the trumpets on the same note while the sax doubles",
-   "Long pads over the guira",
-   "A salsa riff over the two-beat bass"
-  ],
-  "references": [
-   {
-    "artist": "Juan Luis Guerra",
-    "title": "La Bilirrubina",
-    "why": "Fast brass punches over a tambora"
-   },
-   {
-    "artist": "Wilfrido Vargas",
-    "title": "El Baile del Perrito",
-    "why": "The section opening up at the jaleo"
-   },
-   {
-    "artist": "Johnny Ventura",
-    "title": "Patacon Pisao",
-    "why": "Short trumpet riffs under a coro"
-   }
-  ],
-  "sources": [
-   {
-    "source": "No dedicated merengue horn method found; the card rests on the recordings listed and on Dominican brass practice",
-    "url": "",
-    "supports": "skeleton, sections, harmony, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "low",
-   "sections": "low",
-   "harmony": "low",
-   "interplay": "low"
-  }
- },
- {
-  "id": "Latin/Horns/bachata",
-  "genre": "Latin",
-  "instrument": "Horns",
-  "style": "bachata",
-  "app_id": null,
-  "also_called": [
-   "bachata horns",
-   "synth brass"
-  ],
-  "era_region": "Dominican Republic, about 1990 to the present",
-  "tempo_bpm": [
-   120,
-   140
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none; straight 16ths with a relaxed lilt",
-  "setup": "A modern overdub: two trumpets and a trombone, or a synth brass patch, mixed under the requinto and the voice",
-  "skeleton": "A long triad under the first half of the bar and another under the second, soft enough to sit under the requinto and the voice. The section is a pad, not a riff, and it enters only in the chorus or the mambo.",
-  "figure_length_bars": 1,
-  "repetition": "The pads repeat with the chord changes; the section is out for the whole derecho and returns at the majao.",
-  "variation": "The second pad opens to an add9, or the trombone takes the bottom note down an octave at the mambo.",
-  "phrase_ends": "The last bar of the mambo holds the final chord through the 'a' of 4; the band stops on beat 1.",
-  "sections": {
-   "intro": "Requinto over guira and bass, the horns out",
-   "verse": "Derecho: no horns",
-   "pre_chorus": "A soft swell into the majao",
-   "chorus": "Majao: pads under the chorus",
-   "bridge": "Mambo: the section plays a short riff",
-   "breakdown": "Horns out, the segunda alone",
-   "solo": "Requinto solo, the horns low",
-   "outro": "A requinto tag and a stop on beat 1"
+  {
+    "id": "Latin/Horns/bachata",
+    "genre": "Latin",
+    "instrument": "Horns",
+    "style": "bachata",
+    "app_id": null,
+    "also_called": [
+      "bachata horns",
+      "synth brass"
+    ],
+    "era_region": "Dominican Republic, about 1990 to the present",
+    "tempo_bpm": [
+      120,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a relaxed lilt",
+    "setup": "A modern overdub: two trumpets and a trombone, or a synth brass patch, mixed under the requinto and the voice",
+    "skeleton": "A long triad under the first half of the bar and another under the second, soft enough to sit under the requinto and the voice. The section is a pad, not a riff, and it enters only in the chorus or the mambo.",
+    "figure_length_bars": 1,
+    "repetition": "The pads repeat with the chord changes; the section is out for the whole derecho and returns at the majao.",
+    "variation": "The second pad opens to an add9, or the trombone takes the bottom note down an octave at the mambo.",
+    "phrase_ends": "The last bar of the mambo holds the final chord through the 'a' of 4; the band stops on beat 1.",
+    "sections": {
+      "intro": "Requinto over guira and bass, the horns out",
+      "verse": "Derecho: no horns",
+      "pre_chorus": "A soft swell into the majao",
+      "chorus": "Majao: pads under the chorus",
+      "bridge": "Mambo: the section plays a short riff",
+      "breakdown": "Horns out, the segunda alone",
+      "solo": "Requinto solo, the horns low",
+      "outro": "A requinto tag and a stop on beat 1"
+    },
+    "dynamics": "Derecho 0, majao 3 to 4, mambo 5 to 6; the pads are always under the requinto and the voice.",
+    "register": "MIDI 50..77 (D3 to F5; middle C = 60 = C3)",
+    "harmony": "Triads and add9 shapes in the middle register; the section avoids the requinto's top octave and the bass's low register.",
+    "interplay": "Follows the requinto and the voice; leaves the melody to the guitar and the rhythm to the guira and bongos.",
+    "fake_signs": [
+      "A rock horn line in the derecho",
+      "The section entering in the derecho instead of the majao",
+      "Open, loud trumpets over the requinto",
+      "A riff instead of a pad",
+      "The section doubling the requinto melody"
+    ],
+    "references": [
+      {
+        "artist": "Aventura",
+        "title": "Obsesion",
+        "why": "Synth brass entering only at the majao"
+      },
+      {
+        "artist": "Romeo Santos",
+        "title": "Propuesta Indecente",
+        "why": "A soft pad under a close vocal"
+      },
+      {
+        "artist": "Juan Luis Guerra",
+        "title": "Burbujas de Amor",
+        "why": "Horns low in the mix, if at all"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated bachata horn method found; the horn line is a modern overdub and the card rests on the recordings listed",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "bachata",
+        "horns",
+        "latin",
+        "straight",
+        "uptempo"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 4.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 4.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Derecho 0, majao 3 to 4, mambo 5 to 6; the pads are always under the requinto and the voice.",
-  "register": "MIDI 50..77 (D3 to F5; middle C = 60 = C3)",
-  "harmony": "Triads and add9 shapes in the middle register; the section avoids the requinto's top octave and the bass's low register.",
-  "interplay": "Follows the requinto and the voice; leaves the melody to the guitar and the rhythm to the guira and bongos.",
-  "fake_signs": [
-   "A rock horn line in the derecho",
-   "The section entering in the derecho instead of the majao",
-   "Open, loud trumpets over the requinto",
-   "A riff instead of a pad",
-   "The section doubling the requinto melody"
-  ],
-  "references": [
-   {
-    "artist": "Aventura",
-    "title": "Obsesion",
-    "why": "Synth brass entering only at the majao"
-   },
-   {
-    "artist": "Romeo Santos",
-    "title": "Propuesta Indecente",
-    "why": "A soft pad under a close vocal"
-   },
-   {
-    "artist": "Juan Luis Guerra",
-    "title": "Burbujas de Amor",
-    "why": "Horns low in the mix, if at all"
-   }
-  ],
-  "sources": [
-   {
-    "source": "No dedicated bachata horn method found; the horn line is a modern overdub and the card rests on the recordings listed",
-    "url": "",
-    "supports": "skeleton, sections, harmony, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "low",
-   "sections": "low",
-   "harmony": "low",
-   "interplay": "low"
-  }
- },
- {
-  "id": "Latin/Horns/reggaeton",
-  "genre": "Latin",
-  "instrument": "Horns",
-  "style": "reggaeton",
-  "app_id": null,
-  "also_called": [
-   "reggaeton brass",
-   "synth horns"
-  ],
-  "era_region": "Puerto Rico and Colombia, about 2004 to the present",
-  "tempo_bpm": [
-   85,
-   100
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none; straight 16ths, machine-fixed",
-  "setup": "A synth brass patch or a sampled horn section, short and heavily compressed; the brass doubles the dembow snare, not the kick",
-  "skeleton": "Short cluster stabs on the 'a' of 1, the 'and' of 2, the 'a' of 3 and the 'and' of 4, doubling the dembow snare and never the kick. The part is a hook colour, not a real section, and it drops out for the verse.",
-  "figure_length_bars": 1,
-  "repetition": "The stab pattern repeats under the dembow; the section changes one position before the chorus.",
-  "variation": "The third stab moves from the 'a' of 3 to the 'and' of 3, or the brass drops out for the pre-chorus.",
-  "phrase_ends": "The last bar before the chorus leaves the brass silent on beat 4; the chorus returns with the stab on the crash.",
-  "sections": {
-   "intro": "Filtered hook, the brass out",
-   "verse": "Verse: no brass",
-   "pre_chorus": "Pre-chorus: the brass drops out",
-   "chorus": "Chorus: stabs double the dembow snare",
-   "bridge": "Bridge: one held chord, then the drop",
-   "breakdown": "Brass out entirely",
-   "solo": "Stabs under the synth lead",
-   "outro": "The stabs filter out with the dembow"
+  {
+    "id": "Latin/Horns/reggaeton",
+    "genre": "Latin",
+    "instrument": "Horns",
+    "style": "reggaeton",
+    "app_id": null,
+    "also_called": [
+      "reggaeton brass",
+      "synth horns"
+    ],
+    "era_region": "Puerto Rico and Colombia, about 2004 to the present",
+    "tempo_bpm": [
+      85,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, machine-fixed",
+    "setup": "A synth brass patch or a sampled horn section, short and heavily compressed; the brass doubles the dembow snare, not the kick",
+    "skeleton": "Short cluster stabs on the 'a' of 1, the 'and' of 2, the 'a' of 3 and the 'and' of 4, doubling the dembow snare and never the kick. The part is a hook colour, not a real section, and it drops out for the verse.",
+    "figure_length_bars": 1,
+    "repetition": "The stab pattern repeats under the dembow; the section changes one position before the chorus.",
+    "variation": "The third stab moves from the 'a' of 3 to the 'and' of 3, or the brass drops out for the pre-chorus.",
+    "phrase_ends": "The last bar before the chorus leaves the brass silent on beat 4; the chorus returns with the stab on the crash.",
+    "sections": {
+      "intro": "Filtered hook, the brass out",
+      "verse": "Verse: no brass",
+      "pre_chorus": "Pre-chorus: the brass drops out",
+      "chorus": "Chorus: stabs double the dembow snare",
+      "bridge": "Bridge: one held chord, then the drop",
+      "breakdown": "Brass out entirely",
+      "solo": "Stabs under the synth lead",
+      "outro": "The stabs filter out with the dembow"
+    },
+    "dynamics": "Verse 0, chorus 5 to 6; the stabs are short and never mask the vocal or the dembow snare.",
+    "register": "MIDI 50..79 (D3 to G5; middle C = 60 = C3)",
+    "harmony": "Cluster voicings with the third only in the chorus; the section stays above the sub and below the synth hook.",
+    "interplay": "Doubles the dembow snare rather than the kick; leaves the low end and the hook to the 808 and the synth.",
+    "fake_signs": [
+      "A live salsa horn line",
+      "Brass on the kick",
+      "Long pads over the dembow",
+      "The stabs playing through the pre-chorus drop",
+      "A trumpet solo"
+    ],
+    "references": [
+      {
+        "artist": "Daddy Yankee",
+        "title": "Gasolina",
+        "why": "A short brass stab under a fixed dembow"
+      },
+      {
+        "artist": "Don Omar",
+        "title": "Dale Don Dale",
+        "why": "Brass as a hook colour, not a section"
+      },
+      {
+        "artist": "J Balvin and Willy William",
+        "title": "Mi Gente",
+        "why": "A stab that lifts only in the chorus"
+      },
+      {
+        "artist": "Bad Bunny",
+        "title": "Titi Me Pregunto",
+        "why": "Sparse brass under a busy vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated reggaeton horn method found; the brass is a synth overdub and the card rests on the recordings listed",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "horns",
+        "latin",
+        "midtempo",
+        "reggaeton",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 4.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 4.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Verse 0, chorus 5 to 6; the stabs are short and never mask the vocal or the dembow snare.",
-  "register": "MIDI 50..79 (D3 to G5; middle C = 60 = C3)",
-  "harmony": "Cluster voicings with the third only in the chorus; the section stays above the sub and below the synth hook.",
-  "interplay": "Doubles the dembow snare rather than the kick; leaves the low end and the hook to the 808 and the synth.",
-  "fake_signs": [
-   "A live salsa horn line",
-   "Brass on the kick",
-   "Long pads over the dembow",
-   "The stabs playing through the pre-chorus drop",
-   "A trumpet solo"
-  ],
-  "references": [
-   {
-    "artist": "Daddy Yankee",
-    "title": "Gasolina",
-    "why": "A short brass stab under a fixed dembow"
-   },
-   {
-    "artist": "Don Omar",
-    "title": "Dale Don Dale",
-    "why": "Brass as a hook colour, not a section"
-   },
-   {
-    "artist": "J Balvin and Willy William",
-    "title": "Mi Gente",
-    "why": "A stab that lifts only in the chorus"
-   },
-   {
-    "artist": "Bad Bunny",
-    "title": "Titi Me Pregunto",
-    "why": "Sparse brass under a busy vocal"
-   }
-  ],
-  "sources": [
-   {
-    "source": "No dedicated reggaeton horn method found; the brass is a synth overdub and the card rests on the recordings listed",
-    "url": "",
-    "supports": "skeleton, sections, harmony, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "low",
-   "sections": "low",
-   "harmony": "low",
-   "interplay": "low"
-  }
- },
- {
-  "id": "Latin/Horns/tango",
-  "genre": "Latin",
-  "instrument": "Horns",
-  "style": "tango",
-  "app_id": null,
-  "also_called": [
-   "tango brass",
-   "bandoneon-style horns"
-  ],
-  "era_region": "Argentina and Uruguay, about 1920 to the present",
-  "tempo_bpm": [
-   100,
-   130
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none; straight 16ths with no swing",
-  "setup": "Trumpet and trombone voiced like the bandoneon section, or a real bandoneon on the top line; dry, short and without vibrato",
-  "skeleton": "A hard marcato on beats 1 and 3 and the chan-chan on beat 4 and the 'and' of 4, all short and dry. The horns copy the bandoneon's articulation and leave the melody to the violins or the bandoneon.",
-  "figure_length_bars": 1,
-  "repetition": "The marcato repeats every bar; the chan-chan is saved for the end of an 8-bar phrase and the coda.",
-  "variation": "The last chan-chan moves to a sus4 voicing, or the trombone takes the melody for one phrase.",
-  "phrase_ends": "Every 8-bar phrase ends with the chan-chan on beat 4 and the 'and' of 4; the coda repeats it twice and stops on beat 1.",
-  "sections": {
-   "intro": "Marcato alone, 4 bars",
-   "verse": "A section: marcato under the bandoneon melody",
-   "pre_chorus": "A breath stroke on beat 2",
-   "chorus": "B section: fuller marcato, higher voicing",
-   "bridge": "Return to A with the section louder",
-   "breakdown": "One horn alone, the rest out",
-   "solo": "The section trades the chan-chan with the bandoneon",
-   "outro": "The coda ends on the chan-chan and a final beat-1 hit"
+  {
+    "id": "Latin/Horns/tango",
+    "genre": "Latin",
+    "instrument": "Horns",
+    "style": "tango",
+    "app_id": null,
+    "also_called": [
+      "tango brass",
+      "bandoneon-style horns"
+    ],
+    "era_region": "Argentina and Uruguay, about 1920 to the present",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with no swing",
+    "setup": "Trumpet and trombone voiced like the bandoneon section, or a real bandoneon on the top line; dry, short and without vibrato",
+    "skeleton": "A hard marcato on beats 1 and 3 and the chan-chan on beat 4 and the 'and' of 4, all short and dry. The horns copy the bandoneon's articulation and leave the melody to the violins or the bandoneon.",
+    "figure_length_bars": 1,
+    "repetition": "The marcato repeats every bar; the chan-chan is saved for the end of an 8-bar phrase and the coda.",
+    "variation": "The last chan-chan moves to a sus4 voicing, or the trombone takes the melody for one phrase.",
+    "phrase_ends": "Every 8-bar phrase ends with the chan-chan on beat 4 and the 'and' of 4; the coda repeats it twice and stops on beat 1.",
+    "sections": {
+      "intro": "Marcato alone, 4 bars",
+      "verse": "A section: marcato under the bandoneon melody",
+      "pre_chorus": "A breath stroke on beat 2",
+      "chorus": "B section: fuller marcato, higher voicing",
+      "bridge": "Return to A with the section louder",
+      "breakdown": "One horn alone, the rest out",
+      "solo": "The section trades the chan-chan with the bandoneon",
+      "outro": "The coda ends on the chan-chan and a final beat-1 hit"
+    },
+    "dynamics": "A section 4 to 6, B section 6 to 7; the accents on 1 and 3 are strong and the chan-chan is the loudest gesture.",
+    "register": "MIDI 50..79 (D3 to G5; middle C = 60 = C3)",
+    "harmony": "Triads and cluster shapes with no third in the loud marcato; the section adds the minor third only in the B section and avoids the bandoneon's low register.",
+    "interplay": "Locks with the bandoneon and the piano marcato; leaves the melody to the violins and the bandoneon.",
+    "fake_signs": [
+      "A drum backbeat on 2 and 4",
+      "Marcato played evenly with no accent on 1 and 3",
+      "No chan-chan at phrase ends",
+      "Horns holding pads through the marcato",
+      "Swing or shuffle in the 16ths"
+    ],
+    "references": [
+      {
+        "artist": "Carlos Gardel",
+        "title": "Por Una Cabeza",
+        "why": "The marcato and chan-chan under a sung melody"
+      },
+      {
+        "artist": "Juan D'Arienzo",
+        "title": "La Cumparsita",
+        "why": "A hard marcato with the chan-chan at every phrase end"
+      },
+      {
+        "artist": "Astor Piazzolla",
+        "title": "Libertango",
+        "why": "A modern arrangement with a tight brass marcato"
+      },
+      {
+        "artist": "Gotan Project",
+        "title": "Santa Maria (del Buen Ayre)",
+        "why": "A dry brass layer under electronics"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated tango horn method found; the bandoneon section is the model and the card rests on tango orchestration practice",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "horns",
+        "latin",
+        "midtempo",
+        "straight",
+        "tango"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 4.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 4.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "A section 4 to 6, B section 6 to 7; the accents on 1 and 3 are strong and the chan-chan is the loudest gesture.",
-  "register": "MIDI 50..79 (D3 to G5; middle C = 60 = C3)",
-  "harmony": "Triads and cluster shapes with no third in the loud marcato; the section adds the minor third only in the B section and avoids the bandoneon's low register.",
-  "interplay": "Locks with the bandoneon and the piano marcato; leaves the melody to the violins and the bandoneon.",
-  "fake_signs": [
-   "A drum backbeat on 2 and 4",
-   "Marcato played evenly with no accent on 1 and 3",
-   "No chan-chan at phrase ends",
-   "Horns holding pads through the marcato",
-   "Swing or shuffle in the 16ths"
-  ],
-  "references": [
-   {
-    "artist": "Carlos Gardel",
-    "title": "Por Una Cabeza",
-    "why": "The marcato and chan-chan under a sung melody"
-   },
-   {
-    "artist": "Juan D'Arienzo",
-    "title": "La Cumparsita",
-    "why": "A hard marcato with the chan-chan at every phrase end"
-   },
-   {
-    "artist": "Astor Piazzolla",
-    "title": "Libertango",
-    "why": "A modern arrangement with a tight brass marcato"
-   },
-   {
-    "artist": "Gotan Project",
-    "title": "Santa Maria (del Buen Ayre)",
-    "why": "A dry brass layer under electronics"
-   }
-  ],
-  "sources": [
-   {
-    "source": "No dedicated tango horn method found; the bandoneon section is the model and the card rests on tango orchestration practice",
-    "url": "",
-    "supports": "skeleton, sections, harmony, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "low",
-   "sections": "low",
-   "harmony": "low",
-   "interplay": "low"
+  {
+    "id": "Latin/Horns/latin-pop",
+    "genre": "Latin",
+    "instrument": "Horns",
+    "style": "latin-pop",
+    "app_id": null,
+    "also_called": [
+      "pop latino horns",
+      "chorus brass"
+    ],
+    "era_region": "Global, about 1999 to the present",
+    "tempo_bpm": [
+      100,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, no swing",
+    "setup": "A three-piece pop section (trumpet, tenor sax, trombone) or a synth brass patch, mixed under the vocal and doubled by a synth",
+    "skeleton": "Short triads on the 'and' of 1, the 'and' of 2, the 'and' of 3 and the 'and' of 4, mixed under the vocal and doubled by a synth. The section plays only in the chorus and the outro; the verse is carried by the guitar hook.",
+    "figure_length_bars": 1,
+    "repetition": "The stab pattern repeats through the chorus; the section changes one position before the final chorus.",
+    "variation": "The add9 moves from the 'and' of 3 to the 'a' of 3, or the trombone drops out for the bridge.",
+    "phrase_ends": "The last bar of the chorus holds the final triad through the 'a' of 4; the outro filters the section out with the shaker.",
+    "sections": {
+      "intro": "Hook over shaker, the horns out",
+      "verse": "Verse: no horns",
+      "pre_chorus": "Pre-chorus: a soft swell, no stabs",
+      "chorus": "Chorus: short stabs under the vocal",
+      "bridge": "Bridge: voice and guitar only",
+      "breakdown": "Horns out entirely",
+      "solo": "Stabs under the guitar hook",
+      "outro": "The stabs filter out or stop on beat 1"
+    },
+    "dynamics": "Verse 0, chorus 6 to 7; the stabs are short and sit under the vocal and the guitar hook.",
+    "register": "MIDI 50..79 (D3 to G5; middle C = 60 = C3)",
+    "harmony": "Triads and add9 shapes with the trumpet on top and the trombone on the root; the section stays out of the vocal's octave.",
+    "interplay": "Answers the vocal hook and locks with the shaker; leaves the low end to the bass and 808.",
+    "fake_signs": [
+      "A salsa horn line over a pop groove",
+      "The section playing through the verse instead of the chorus",
+      "The whole section on one note with no top voice",
+      "Long pads instead of stabs",
+      "Dembow, cumbia and bachata horn layers stacked"
+    ],
+    "references": [
+      {
+        "artist": "Luis Fonsi and Daddy Yankee",
+        "title": "Despacito",
+        "why": "A light horn colour under the chorus"
+      },
+      {
+        "artist": "Karol G",
+        "title": "Provenza",
+        "why": "A pop section that never crowds the voice"
+      },
+      {
+        "artist": "Ricky Martin",
+        "title": "Livin' la Vida Loca",
+        "why": "A brass lift into the chorus"
+      },
+      {
+        "artist": "Shakira",
+        "title": "La Tortura",
+        "why": "A dry horn layer under a close voice"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Latin pop horn method found; the card rests on general pop production practice and on the recordings listed",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "horns",
+        "latin",
+        "latinpop",
+        "midtempo",
+        "straight"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 4.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 4.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   }
- },
- {
-  "id": "Latin/Horns/latin-pop",
-  "genre": "Latin",
-  "instrument": "Horns",
-  "style": "latin-pop",
-  "app_id": null,
-  "also_called": [
-   "pop latino horns",
-   "chorus brass"
-  ],
-  "era_region": "Global, about 1999 to the present",
-  "tempo_bpm": [
-   100,
-   120
-  ],
-  "meters": [
-   {
-    "meter": "4/4",
-    "grouping": "4+4+4+4"
-   }
-  ],
-  "feel": "straight",
-  "swing": "none; straight 16ths, no swing",
-  "setup": "A three-piece pop section (trumpet, tenor sax, trombone) or a synth brass patch, mixed under the vocal and doubled by a synth",
-  "skeleton": "Short triads on the 'and' of 1, the 'and' of 2, the 'and' of 3 and the 'and' of 4, mixed under the vocal and doubled by a synth. The section plays only in the chorus and the outro; the verse is carried by the guitar hook.",
-  "figure_length_bars": 1,
-  "repetition": "The stab pattern repeats through the chorus; the section changes one position before the final chorus.",
-  "variation": "The add9 moves from the 'and' of 3 to the 'a' of 3, or the trombone drops out for the bridge.",
-  "phrase_ends": "The last bar of the chorus holds the final triad through the 'a' of 4; the outro filters the section out with the shaker.",
-  "sections": {
-   "intro": "Hook over shaker, the horns out",
-   "verse": "Verse: no horns",
-   "pre_chorus": "Pre-chorus: a soft swell, no stabs",
-   "chorus": "Chorus: short stabs under the vocal",
-   "bridge": "Bridge: voice and guitar only",
-   "breakdown": "Horns out entirely",
-   "solo": "Stabs under the guitar hook",
-   "outro": "The stabs filter out or stop on beat 1"
-  },
-  "dynamics": "Verse 0, chorus 6 to 7; the stabs are short and sit under the vocal and the guitar hook.",
-  "register": "MIDI 50..79 (D3 to G5; middle C = 60 = C3)",
-  "harmony": "Triads and add9 shapes with the trumpet on top and the trombone on the root; the section stays out of the vocal's octave.",
-  "interplay": "Answers the vocal hook and locks with the shaker; leaves the low end to the bass and 808.",
-  "fake_signs": [
-   "A salsa horn line over a pop groove",
-   "The section playing through the verse instead of the chorus",
-   "The whole section on one note with no top voice",
-   "Long pads instead of stabs",
-   "Dembow, cumbia and bachata horn layers stacked"
-  ],
-  "references": [
-   {
-    "artist": "Luis Fonsi and Daddy Yankee",
-    "title": "Despacito",
-    "why": "A light horn colour under the chorus"
-   },
-   {
-    "artist": "Karol G",
-    "title": "Provenza",
-    "why": "A pop section that never crowds the voice"
-   },
-   {
-    "artist": "Ricky Martin",
-    "title": "Livin' la Vida Loca",
-    "why": "A brass lift into the chorus"
-   },
-   {
-    "artist": "Shakira",
-    "title": "La Tortura",
-    "why": "A dry horn layer under a close voice"
-   }
-  ],
-  "sources": [
-   {
-    "source": "No dedicated Latin pop horn method found; the card rests on general pop production practice and on the recordings listed",
-    "url": "",
-    "supports": "skeleton, sections, harmony, interplay"
-   }
-  ],
-  "confidence": {
-   "skeleton": "low",
-   "sections": "low",
-   "harmony": "low",
-   "interplay": "low"
-  }
- }
 ]

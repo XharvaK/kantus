@@ -1,301 +1,699 @@
 [
- {
-  "id": "World-Europe/Strings/flamenco-buleria",
-  "genre": "World-Europe",
-  "instrument": "Strings",
-  "style": "flamenco-buleria",
-  "app_id": null,
-  "also_called": ["bulerias", "cuerdas por bulerias", "orchestral flamenco"],
-  "era_region": "Andalusia, Spain, 20th century to the present (the string section belongs to arranged and orchestral flamenco, not to the traditional cuadro)",
-  "tempo_bpm": [96, 132],
-  "meters": [{"meter": "12/8", "grouping": "3+3+3+3"}],
-  "feel": "aksak: a twelve-eighth cycle whose accents fall 3+3+2+2+2 eighths apart inside a 3+3+3+3 notation",
-  "swing": "none; the eighths are even and the section holds through the displaced accents",
-  "setup": "String quartet or a small section (two violins, viola, cello) recorded close with a warm, dry sound; no vibrato on the short notes, and the cello takes the root an octave below the viola",
-  "skeleton": "There is no string part in a traditional bulerias, so the section works as a pad. It holds a four-note cluster of the bar's chord and re-bows on counts 12 and 6 (steps 1 and 7). Counts 8 and 10 are left to the guitar's rasgueo and the palmas, and nothing is played between the re-bows.",
-  "figure_length_bars": 2,
-  "repetition": "The pad repeats the same two re-bows for a whole letra; the section changes only when the guitar changes chord under it.",
-  "variation": "One or two re-bows per cycle: an extra bow on count 4 or count 10, or the count-6 re-bow dropped in a quiet passage.",
-  "phrase_ends": "At a cierre the section re-bows on counts 8 and 10 with the guitar's remate, then holds the final tonic while the compas keeps turning underneath.",
-  "sections": {
-   "intro": "Silent; the guitar's falseta introduces the piece",
-   "verse": "Letra: a soft pad on counts 12 and 6, below the cante and behind the guitar",
-   "pre_chorus": "No pre-chorus: a two-cycle subida of rising clusters under the guitar",
-   "chorus": "Estribillo: the same pad with a re-bow on count 10 added, still under the cante",
-   "bridge": "Falseta or baile solo: the section rests or holds one note per cycle",
-   "breakdown": "Palmas and cajon only, the strings out",
-   "solo": "The section holds the chord roots while the guitar solos, no counter-line",
-   "outro": "Cierre: a re-bow on counts 8 and 10, then the final tonic held while the compas continues"
+  {
+    "id": "World-Europe/Strings/flamenco-buleria",
+    "genre": "World-Europe",
+    "instrument": "Strings",
+    "style": "flamenco-buleria",
+    "app_id": null,
+    "also_called": [
+      "bulerias",
+      "cuerdas por bulerias",
+      "orchestral flamenco"
+    ],
+    "era_region": "Andalusia, Spain, 20th century to the present (the string section belongs to arranged and orchestral flamenco, not to the traditional cuadro)",
+    "tempo_bpm": [
+      96,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "12/8",
+        "grouping": "3+3+3+3"
+      }
+    ],
+    "feel": "aksak: a twelve-eighth cycle whose accents fall 3+3+2+2+2 eighths apart inside a 3+3+3+3 notation",
+    "swing": "none; the eighths are even and the section holds through the displaced accents",
+    "setup": "String quartet or a small section (two violins, viola, cello) recorded close with a warm, dry sound; no vibrato on the short notes, and the cello takes the root an octave below the viola",
+    "skeleton": "There is no string part in a traditional bulerias, so the section works as a pad. It holds a four-note cluster of the bar's chord and re-bows on counts 12 and 6 (steps 1 and 7). Counts 8 and 10 are left to the guitar's rasgueo and the palmas, and nothing is played between the re-bows.",
+    "figure_length_bars": 2,
+    "repetition": "The pad repeats the same two re-bows for a whole letra; the section changes only when the guitar changes chord under it.",
+    "variation": "One or two re-bows per cycle: an extra bow on count 4 or count 10, or the count-6 re-bow dropped in a quiet passage.",
+    "phrase_ends": "At a cierre the section re-bows on counts 8 and 10 with the guitar's remate, then holds the final tonic while the compas keeps turning underneath.",
+    "sections": {
+      "intro": "Silent; the guitar's falseta introduces the piece",
+      "verse": "Letra: a soft pad on counts 12 and 6, below the cante and behind the guitar",
+      "pre_chorus": "No pre-chorus: a two-cycle subida of rising clusters under the guitar",
+      "chorus": "Estribillo: the same pad with a re-bow on count 10 added, still under the cante",
+      "bridge": "Falseta or baile solo: the section rests or holds one note per cycle",
+      "breakdown": "Palmas and cajon only, the strings out",
+      "solo": "The section holds the chord roots while the guitar solos, no counter-line",
+      "outro": "Cierre: a re-bow on counts 8 and 10, then the final tonic held while the compas continues"
+    },
+    "dynamics": "Re-bows at 5 to 6 on count 12 and 4 to 5 on count 6; the section never rises above the guitar's rasgueo and never accents with the palmas.",
+    "register": "MIDI 48..84 (violins in first to fifth position, viola and cello below; middle C = 60 = C3)",
+    "harmony": "Four-note clusters, R+3+5+8, on the bar's chord. A por medio with the Andalusian cadence Am-G-F-E; on the E bar the chord third is G sharp, written 3, which is the leading tone. No added ninths and no counter-melody.",
+    "interplay": "The section sits under the cante and behind the guitar; it must not double the rasgueo's accents or fill the gap between counts 12 and 3 where the palmas live; the cello's root is the only low voice when there is no bass.",
+    "fake_signs": [
+      "A sustained pad that ignores the twelve-count and swells in the wrong place",
+      "Strings doubling the guitar's rasgueo accents, which muddies the compas",
+      "A counter-melody under the cante, which competes with the voice",
+      "A bright, wide string sound that belongs to film scoring rather than flamenco",
+      "A re-bow on every count, which turns the pad into a pulse"
+    ],
+    "references": [
+      {
+        "artist": "Camaron de la Isla",
+        "title": "Homenaje a Federico",
+        "why": "Listen to how little room a bulerias leaves for anything above the guitar"
+      },
+      {
+        "artist": "Paco de Lucia",
+        "title": "El Chorruelo",
+        "why": "A guitar-led bulerias where an added section would have to stay out of the compas"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Gerhard Graf-Martinez, Flamenco Guitar Method, Vol. 1, 2002",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Claus Schreiner (ed.), Flamenco: Gypsy Dance and Music from Andalusia, 1990",
+        "url": "",
+        "supports": "sections, era_region, interplay"
+      },
+      {
+        "source": "No dedicated flamenco string-section method found; the pad is an arrangement choice and every confidence key is low",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "128",
+        "aksakatwelveeighthcyclewhoseaccentsfall33222eighthsapartinsidea3333notation",
+        "flamencobuleria",
+        "midtempo",
+        "strings",
+        "worldeurope"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Re-bows at 5 to 6 on count 12 and 4 to 5 on count 6; the section never rises above the guitar's rasgueo and never accents with the palmas.",
-  "register": "MIDI 48..84 (violins in first to fifth position, viola and cello below; middle C = 60 = C3)",
-  "harmony": "Four-note clusters, R+3+5+8, on the bar's chord. A por medio with the Andalusian cadence Am-G-F-E; on the E bar the chord third is G sharp, written 3, which is the leading tone. No added ninths and no counter-melody.",
-  "interplay": "The section sits under the cante and behind the guitar; it must not double the rasgueo's accents or fill the gap between counts 12 and 3 where the palmas live; the cello's root is the only low voice when there is no bass.",
-  "fake_signs": [
-   "A sustained pad that ignores the twelve-count and swells in the wrong place",
-   "Strings doubling the guitar's rasgueo accents, which muddies the compas",
-   "A counter-melody under the cante, which competes with the voice",
-   "A bright, wide string sound that belongs to film scoring rather than flamenco",
-   "A re-bow on every count, which turns the pad into a pulse"
-  ],
-  "references": [
-   {"artist": "Camaron de la Isla", "title": "Homenaje a Federico", "why": "Listen to how little room a bulerias leaves for anything above the guitar"},
-   {"artist": "Paco de Lucia", "title": "El Chorruelo", "why": "A guitar-led bulerias where an added section would have to stay out of the compas"}
-  ],
-  "sources": [
-   {"source": "Gerhard Graf-Martinez, Flamenco Guitar Method, Vol. 1, 2002", "url": "", "supports": "skeleton, harmony"},
-   {"source": "Claus Schreiner (ed.), Flamenco: Gypsy Dance and Music from Andalusia, 1990", "url": "", "supports": "sections, era_region, interplay"},
-   {"source": "No dedicated flamenco string-section method found; the pad is an arrangement choice and every confidence key is low", "url": "", "supports": "skeleton, sections, harmony, interplay"}
-  ],
-  "confidence": {"skeleton": "low", "sections": "low", "harmony": "low", "interplay": "low"}
- },
- {
-  "id": "World-Europe/Strings/flamenco-rumba",
-  "genre": "World-Europe",
-  "instrument": "Strings",
-  "style": "flamenco-rumba",
-  "app_id": null,
-  "also_called": ["rumba flamenca", "cuerdas por rumba", "pop flamenco strings"],
-  "era_region": "Andalusia and Catalonia, Spain, about 1970 to the present (the string pad belongs to arranged pop flamenco)",
-  "tempo_bpm": [90, 118],
-  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
-  "feel": "straight, with a light push on the upstrokes and no triplet feel",
-  "swing": "none; straight 16ths, and the section holds rather than pulses",
-  "setup": "String quartet or small section with a warm, slightly narrow sound; the violins stay below the cante's top notes and the cello doubles the bass root an octave up",
-  "skeleton": "A pad in 4/4: a three-note chord on beat 1 (step 1) and re-bows with the palmas on the 'and' of 2, beat 3 and the 'and' of 4 (steps 7, 9 and 15). The section does not play the 16th strum; it holds the harmony while the guitar carries the movement.",
-  "figure_length_bars": 2,
-  "repetition": "The pad repeats the same two re-bows through a copla; only the chord changes, never the rhythm.",
-  "variation": "One or two re-bows per phrase: an answer on the 'and' of 2 or the 'and' of 4 where the guitar accents, or the beat-3 re-bow dropped in a quiet bar.",
-  "phrase_ends": "At the end of an eight-bar phrase the section re-bows on beat 3, the 'and' of 3 and the 'and' of 4 with the guitar's cadence, then holds the final tonic.",
-  "sections": {
-   "intro": "Silent, or one held chord under the guitar's first rasgueo",
-   "verse": "Copla: a soft pad on beats 1 and 3, well below the cante",
-   "pre_chorus": "The last two bars of the copla: an answer on the 'and' of 2 and the 'and' of 4",
-   "chorus": "Estribillo: the same pad with the top note of each chord doubled by the first violins",
-   "bridge": "Falseta or guitar solo: the section holds one chord per bar",
-   "breakdown": "Palmas and cajon only, the strings out",
-   "solo": "The section holds the roots while the guitar solos, no counter-line",
-   "outro": "Final tonic held after the guitar's last strum, then cut with it"
+  {
+    "id": "World-Europe/Strings/flamenco-rumba",
+    "genre": "World-Europe",
+    "instrument": "Strings",
+    "style": "flamenco-rumba",
+    "app_id": null,
+    "also_called": [
+      "rumba flamenca",
+      "cuerdas por rumba",
+      "pop flamenco strings"
+    ],
+    "era_region": "Andalusia and Catalonia, Spain, about 1970 to the present (the string pad belongs to arranged pop flamenco)",
+    "tempo_bpm": [
+      90,
+      118
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight, with a light push on the upstrokes and no triplet feel",
+    "swing": "none; straight 16ths, and the section holds rather than pulses",
+    "setup": "String quartet or small section with a warm, slightly narrow sound; the violins stay below the cante's top notes and the cello doubles the bass root an octave up",
+    "skeleton": "A pad in 4/4: a three-note chord on beat 1 (step 1) and re-bows with the palmas on the 'and' of 2, beat 3 and the 'and' of 4 (steps 7, 9 and 15). The section does not play the 16th strum; it holds the harmony while the guitar carries the movement.",
+    "figure_length_bars": 2,
+    "repetition": "The pad repeats the same two re-bows through a copla; only the chord changes, never the rhythm.",
+    "variation": "One or two re-bows per phrase: an answer on the 'and' of 2 or the 'and' of 4 where the guitar accents, or the beat-3 re-bow dropped in a quiet bar.",
+    "phrase_ends": "At the end of an eight-bar phrase the section re-bows on beat 3, the 'and' of 3 and the 'and' of 4 with the guitar's cadence, then holds the final tonic.",
+    "sections": {
+      "intro": "Silent, or one held chord under the guitar's first rasgueo",
+      "verse": "Copla: a soft pad on beats 1 and 3, well below the cante",
+      "pre_chorus": "The last two bars of the copla: an answer on the 'and' of 2 and the 'and' of 4",
+      "chorus": "Estribillo: the same pad with the top note of each chord doubled by the first violins",
+      "bridge": "Falseta or guitar solo: the section holds one chord per bar",
+      "breakdown": "Palmas and cajon only, the strings out",
+      "solo": "The section holds the roots while the guitar solos, no counter-line",
+      "outro": "Final tonic held after the guitar's last strum, then cut with it"
+    },
+    "dynamics": "Re-bows at 5 on beat 1 and 4 on beat 3; the pad stays under the guitar's strum, and the added 'and' answers are softer than the beat-1 chord.",
+    "register": "MIDI 48..84 (violins in first to fourth position, viola and cello below; middle C = 60 = C3)",
+    "harmony": "Triads, R+3+5, on the bar's chord. D minor and A major in the test chart; on the A chord the chord third is C sharp, written 3. No added ninths and no dominant seventh in the verse.",
+    "interplay": "The pad follows the chord changes and leaves the 16th movement to the guitar; the bass doubles the cello's root; the cante owns the top of the texture, so the violins stay under it.",
+    "fake_signs": [
+      "A twelve-beat bulerias accent laid over the 4/4 pad",
+      "Strings playing the guitar's 16th strum, which doubles the movement",
+      "A swelling crescendo on every re-bow, which turns a dance groove into a ballad",
+      "A high string line above the cante",
+      "A pad that never changes chord with the guitar"
+    ],
+    "references": [
+      {
+        "artist": "Paco de Lucia",
+        "title": "Entre dos aguas",
+        "why": "A rumba where the guitar carries all the movement and a section would only hold"
+      },
+      {
+        "artist": "Gipsy Kings",
+        "title": "Bamboleo",
+        "why": "Pop flamenco with a dense arrangement: listen to how little the backing holds"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Gerhard Graf-Martinez, Flamenco Guitar Method, Vol. 2, 2003",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Claus Schreiner (ed.), Flamenco: Gypsy Dance and Music from Andalusia, 1990",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "No dedicated flamenco string-section method found; the pad is an arrangement choice and every confidence key is low",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "flamencorumba",
+        "midtempo",
+        "straightwithalightpushontheupstrokesandnotripletfeel",
+        "strings",
+        "worldeurope"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Re-bows at 5 on beat 1 and 4 on beat 3; the pad stays under the guitar's strum, and the added 'and' answers are softer than the beat-1 chord.",
-  "register": "MIDI 48..84 (violins in first to fourth position, viola and cello below; middle C = 60 = C3)",
-  "harmony": "Triads, R+3+5, on the bar's chord. D minor and A major in the test chart; on the A chord the chord third is C sharp, written 3. No added ninths and no dominant seventh in the verse.",
-  "interplay": "The pad follows the chord changes and leaves the 16th movement to the guitar; the bass doubles the cello's root; the cante owns the top of the texture, so the violins stay under it.",
-  "fake_signs": [
-   "A twelve-beat bulerias accent laid over the 4/4 pad",
-   "Strings playing the guitar's 16th strum, which doubles the movement",
-   "A swelling crescendo on every re-bow, which turns a dance groove into a ballad",
-   "A high string line above the cante",
-   "A pad that never changes chord with the guitar"
-  ],
-  "references": [
-   {"artist": "Paco de Lucia", "title": "Entre dos aguas", "why": "A rumba where the guitar carries all the movement and a section would only hold"},
-   {"artist": "Gipsy Kings", "title": "Bamboleo", "why": "Pop flamenco with a dense arrangement: listen to how little the backing holds"}
-  ],
-  "sources": [
-   {"source": "Gerhard Graf-Martinez, Flamenco Guitar Method, Vol. 2, 2003", "url": "", "supports": "skeleton, harmony"},
-   {"source": "Claus Schreiner (ed.), Flamenco: Gypsy Dance and Music from Andalusia, 1990", "url": "", "supports": "sections, era_region"},
-   {"source": "No dedicated flamenco string-section method found; the pad is an arrangement choice and every confidence key is low", "url": "", "supports": "skeleton, sections, harmony, interplay"}
-  ],
-  "confidence": {"skeleton": "low", "sections": "low", "harmony": "low", "interplay": "low"}
- },
- {
-  "id": "World-Europe/Strings/musette-waltz",
-  "genre": "World-Europe",
-  "instrument": "Strings",
-  "style": "musette-waltz",
-  "app_id": null,
-  "also_called": ["valse musette", "bal musette", "violon musette"],
-  "era_region": "France (Paris and Auvergne), about 1900 to the present",
-  "tempo_bpm": [168, 204],
-  "meters": [{"meter": "3/4", "grouping": "4+4+4"}],
-  "feel": "straight; three equal beats with the third as strong as the second, and no backbeat",
-  "swing": "none; the lilt belongs to the accordion's musette tuning, not to triplet timing",
-  "setup": "String quartet or a small section with the violins in the musette register; a solo violin may double the accordion an octave above, and the cello holds the root under the accordion's left hand",
-  "skeleton": "A waltz pad: a four-note cluster of the bar's chord on beat 1, held through the bar and re-bowed on beat 3 (step 9). The section does not chop on beats 2 and 3, which is the banjo's job; it holds the harmony so the accordion's melody has a floor.",
-  "figure_length_bars": 2,
-  "repetition": "The pad repeats unchanged for a whole strain; the accordion's musette runs are what move, and the section keeps the same two bows.",
-  "variation": "One or two re-bows per strain: an extra bow on beat 2 or the 'and' of 3 where the harmony changes, or the beat-3 re-bow dropped at a quiet cadence.",
-  "phrase_ends": "At the end of a strain the section re-bows on beat 2, beat 3 and the 'and' of 3, a marcato lift into the next strain; the ritardando is led by the accordion.",
-  "sections": {
-   "intro": "Accordion alone; the section enters with the first strain",
-   "verse": "Couplet: the pad on beat 1, re-bowed on beat 3, under the melody",
-   "pre_chorus": "No pre-chorus; the last two bars of the couplet add a re-bow on beat 2",
-   "chorus": "Refrain: the same pad with the first violins doubling the melody an octave above",
-   "bridge": "Accordion or banjo solo: the section holds one chord per bar",
-   "breakdown": "Accordion and banjo alone, the strings out",
-   "solo": "The section holds the harmony under the solo and adds no counter-line",
-   "outro": "Ritardando: the final tonic is held and the section stops with the accordion"
+  {
+    "id": "World-Europe/Strings/musette-waltz",
+    "genre": "World-Europe",
+    "instrument": "Strings",
+    "style": "musette-waltz",
+    "app_id": null,
+    "also_called": [
+      "valse musette",
+      "bal musette",
+      "violon musette"
+    ],
+    "era_region": "France (Paris and Auvergne), about 1900 to the present",
+    "tempo_bpm": [
+      168,
+      204
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight; three equal beats with the third as strong as the second, and no backbeat",
+    "swing": "none; the lilt belongs to the accordion's musette tuning, not to triplet timing",
+    "setup": "String quartet or a small section with the violins in the musette register; a solo violin may double the accordion an octave above, and the cello holds the root under the accordion's left hand",
+    "skeleton": "A waltz pad: a four-note cluster of the bar's chord on beat 1, held through the bar and re-bowed on beat 3 (step 9). The section does not chop on beats 2 and 3, which is the banjo's job; it holds the harmony so the accordion's melody has a floor.",
+    "figure_length_bars": 2,
+    "repetition": "The pad repeats unchanged for a whole strain; the accordion's musette runs are what move, and the section keeps the same two bows.",
+    "variation": "One or two re-bows per strain: an extra bow on beat 2 or the 'and' of 3 where the harmony changes, or the beat-3 re-bow dropped at a quiet cadence.",
+    "phrase_ends": "At the end of a strain the section re-bows on beat 2, beat 3 and the 'and' of 3, a marcato lift into the next strain; the ritardando is led by the accordion.",
+    "sections": {
+      "intro": "Accordion alone; the section enters with the first strain",
+      "verse": "Couplet: the pad on beat 1, re-bowed on beat 3, under the melody",
+      "pre_chorus": "No pre-chorus; the last two bars of the couplet add a re-bow on beat 2",
+      "chorus": "Refrain: the same pad with the first violins doubling the melody an octave above",
+      "bridge": "Accordion or banjo solo: the section holds one chord per bar",
+      "breakdown": "Accordion and banjo alone, the strings out",
+      "solo": "The section holds the harmony under the solo and adds no counter-line",
+      "outro": "Ritardando: the final tonic is held and the section stops with the accordion"
+    },
+    "dynamics": "Beat-1 bow at 6, beat-3 re-bow at 5, marcato strain ends at 7; the section stays under the accordion's right hand and never covers the musette tuning.",
+    "register": "MIDI 48..84 (violins in first to fifth position, viola and cello below; middle C = 60 = C3)",
+    "harmony": "Four-note clusters, R+3+5+8, on the bar's chord, with the sixth (6) added in the refrain for the musette colour and a flat seventh (b7) only at a dominant cadence. No dense jazz voicings.",
+    "interplay": "The section holds what the accordion's left hand states; the banjo chops between the string bows; the double bass doubles the cello; the melody register above the musette tuning is left to the accordion and the solo violin.",
+    "fake_signs": [
+      "A 4/4 pop string pad squeezed into three beats",
+      "Strings chopping on beats 2 and 3 in place of the banjo",
+      "A slow swell on every bar, which turns a dance waltz into a film cue",
+      "A high sustained line above the accordion's musette register",
+      "No marcato lift at the strain end, so the next strain has nowhere to land"
+    ],
+    "references": [
+      {
+        "artist": "Yvette Horner",
+        "title": "Reine de musette",
+        "why": "The bal-musette waltz with the accompaniment light on beats 2 and 3"
+      },
+      {
+        "artist": "Aimable",
+        "title": "Le denicheur",
+        "why": "A musette waltz where the melody is doubled but the accompaniment stays simple"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Andre Astier and Joss Baselli, Methode d'accordeon, Henry Lemoine",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Vol. 8: Europe, 2000",
+        "url": "",
+        "supports": "skeleton, sections, era_region"
+      },
+      {
+        "source": "No dedicated musette string method found; the pad is drawn from the violin's doubling role and marked low",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "34",
+        "musettewaltz",
+        "straightthreeequalbeatswiththethirdasstrongasthesecondandnobackbeat",
+        "strings",
+        "uptempo",
+        "worldeurope"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Beat-1 bow at 6, beat-3 re-bow at 5, marcato strain ends at 7; the section stays under the accordion's right hand and never covers the musette tuning.",
-  "register": "MIDI 48..84 (violins in first to fifth position, viola and cello below; middle C = 60 = C3)",
-  "harmony": "Four-note clusters, R+3+5+8, on the bar's chord, with the sixth (6) added in the refrain for the musette colour and a flat seventh (b7) only at a dominant cadence. No dense jazz voicings.",
-  "interplay": "The section holds what the accordion's left hand states; the banjo chops between the string bows; the double bass doubles the cello; the melody register above the musette tuning is left to the accordion and the solo violin.",
-  "fake_signs": [
-   "A 4/4 pop string pad squeezed into three beats",
-   "Strings chopping on beats 2 and 3 in place of the banjo",
-   "A slow swell on every bar, which turns a dance waltz into a film cue",
-   "A high sustained line above the accordion's musette register",
-   "No marcato lift at the strain end, so the next strain has nowhere to land"
-  ],
-  "references": [
-   {"artist": "Yvette Horner", "title": "Reine de musette", "why": "The bal-musette waltz with the accompaniment light on beats 2 and 3"},
-   {"artist": "Aimable", "title": "Le denicheur", "why": "A musette waltz where the melody is doubled but the accompaniment stays simple"}
-  ],
-  "sources": [
-   {"source": "Andre Astier and Joss Baselli, Methode d'accordeon, Henry Lemoine", "url": "", "supports": "setup, dynamics"},
-   {"source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Vol. 8: Europe, 2000", "url": "", "supports": "skeleton, sections, era_region"},
-   {"source": "No dedicated musette string method found; the pad is drawn from the violin's doubling role and marked low", "url": "", "supports": "harmony"}
-  ],
-  "confidence": {"skeleton": "medium", "sections": "medium", "harmony": "low", "interplay": "medium"}
- },
- {
-  "id": "World-Europe/Strings/klezmer-freylekhs",
-  "genre": "World-Europe",
-  "instrument": "Strings",
-  "style": "klezmer-freylekhs",
-  "app_id": null,
-  "also_called": ["freylekhs", "sekund", "klezmer kapelye strings"],
-  "era_region": "Eastern Europe (Bessarabia, Galicia, Ukraine) and the United States, about 1850 to the present",
-  "tempo_bpm": [132, 168],
-  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
-  "feel": "straight; a two-feel march with a lift on the offbeat pushes",
-  "swing": "none; the dance spring comes from the offbeat chords, not from triplet timing",
-  "setup": "The kapelye string section: first violin on the melody with the clarinet, second violin and viola as the sekund, cello on the root; gut or modern strings with a light vibrato and a short, dry bow on the offbeats",
-  "skeleton": "The sekund part in 4/4: the chord on beat 1 (step 1), held, then a short offbeat chord on beats 2 and 4 (steps 5 and 13). The first violin doubles the clarinet's line above it. The downbeat rings and the offbeats are cut short, which is what gives the freylekhs its limp.",
-  "figure_length_bars": 2,
-  "repetition": "The sekund repeats the same three chords through an A or B strain; the clarinet's ornaments are what change over it.",
-  "variation": "One or two strokes per strain: an extra offbeat chord on the 'and' of 3, a re-bow on the 'a' of 3, or the beat-4 chord dropped at a strain change.",
-  "phrase_ends": "At the end of a strain the sekund answers on beat 3 and beat 4 (steps 9 and 13) with a short chord, a doubled tsum that pushes the next strain; the coda accelerates instead of adding fills.",
-  "sections": {
-   "intro": "Clarinet doina; the strings enter on the first strain with the cello's root",
-   "verse": "A strain: sekund on 1, 2 and 4, first violin doubling the clarinet",
-   "pre_chorus": "The last two bars of the A strain: offbeat chord moved to the 'and' of 3 and the 'a' of 3",
-   "chorus": "B strain: the same sekund harder, with the first violin an octave above the clarinet",
-   "bridge": "Clarinet solo: sekund only, no first-violin doubling",
-   "breakdown": "Clarinet and accordion alone, the strings out",
-   "solo": "The first violin takes a chorus of the melody while the sekund keeps the two-feel",
-   "outro": "Coda: the string section accelerates with the band and stops on the unison hit"
+  {
+    "id": "World-Europe/Strings/klezmer-freylekhs",
+    "genre": "World-Europe",
+    "instrument": "Strings",
+    "style": "klezmer-freylekhs",
+    "app_id": null,
+    "also_called": [
+      "freylekhs",
+      "sekund",
+      "klezmer kapelye strings"
+    ],
+    "era_region": "Eastern Europe (Bessarabia, Galicia, Ukraine) and the United States, about 1850 to the present",
+    "tempo_bpm": [
+      132,
+      168
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight; a two-feel march with a lift on the offbeat pushes",
+    "swing": "none; the dance spring comes from the offbeat chords, not from triplet timing",
+    "setup": "The kapelye string section: first violin on the melody with the clarinet, second violin and viola as the sekund, cello on the root; gut or modern strings with a light vibrato and a short, dry bow on the offbeats",
+    "skeleton": "The sekund part in 4/4: the chord on beat 1 (step 1), held, then a short offbeat chord on beats 2 and 4 (steps 5 and 13). The first violin doubles the clarinet's line above it. The downbeat rings and the offbeats are cut short, which is what gives the freylekhs its limp.",
+    "figure_length_bars": 2,
+    "repetition": "The sekund repeats the same three chords through an A or B strain; the clarinet's ornaments are what change over it.",
+    "variation": "One or two strokes per strain: an extra offbeat chord on the 'and' of 3, a re-bow on the 'a' of 3, or the beat-4 chord dropped at a strain change.",
+    "phrase_ends": "At the end of a strain the sekund answers on beat 3 and beat 4 (steps 9 and 13) with a short chord, a doubled tsum that pushes the next strain; the coda accelerates instead of adding fills.",
+    "sections": {
+      "intro": "Clarinet doina; the strings enter on the first strain with the cello's root",
+      "verse": "A strain: sekund on 1, 2 and 4, first violin doubling the clarinet",
+      "pre_chorus": "The last two bars of the A strain: offbeat chord moved to the 'and' of 3 and the 'a' of 3",
+      "chorus": "B strain: the same sekund harder, with the first violin an octave above the clarinet",
+      "bridge": "Clarinet solo: sekund only, no first-violin doubling",
+      "breakdown": "Clarinet and accordion alone, the strings out",
+      "solo": "The first violin takes a chorus of the melody while the sekund keeps the two-feel",
+      "outro": "Coda: the string section accelerates with the band and stops on the unison hit"
+    },
+    "dynamics": "Beat-1 chord at 7, offbeat chords at 6, phrase-end answers at 8; the offbeat is a lift, never as loud as the downbeat, and the first violin stays under the clarinet.",
+    "register": "MIDI 48..84 (first violin to fifth position, second violin and viola in the middle, cello below; middle C = 60 = C3)",
+    "harmony": "The sekund plays thirds and sixths against the melody, with the chord on the offbeat. In freygish tunes the flat seventh (b7) and the flat second (b2) belong to the mode; the sekund avoids the leading tone under a doina and adds no ninths.",
+    "interplay": "The sekund answers the accordion's tsum and supports the clarinet without doubling it; the cello locks with the bass or tuba on beats 1 and 3; the first violin doubles the clarinet only in the B strain, never in the doina.",
+    "fake_signs": [
+      "A straight rock backbeat with a loud 2 and 4 and no offbeat answer",
+      "Strings playing a sustained Romantic pad under a dance tune",
+      "The first violin doubling the clarinet in unison, which thickens the melody instead of supporting it",
+      "Every chord held through the bar, so the offbeat disappears",
+      "Vibrato wide enough to blur the freygish interval"
+    ],
+    "references": [
+      {
+        "artist": "Klezmer Conservatory Band",
+        "title": "Tants a Freylekhs",
+        "why": "The sekund's offbeat chords under the clarinet"
+      },
+      {
+        "artist": "Naftule Brandwein",
+        "title": "Der Heyser Bulgar",
+        "why": "Clarinet-led dance music with a light accompaniment that leaves the soloist room"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Henry Sapoznik and Pete Sokolow, The Compleat Klezmer, 1987",
+        "url": "",
+        "supports": "skeleton, harmony, sections, era_region"
+      },
+      {
+        "source": "Seth Rogovoy, Klezmer! Jewish Music from Old World to Our American Century, 2000",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated klezmer string-section method found; the sekund line is extrapolated from ensemble descriptions and marked low for register detail",
+        "url": "",
+        "supports": "setup, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "klezmerfreylekhs",
+        "straightatwofeelmarchwithaliftontheoffbeatpushes",
+        "strings",
+        "uptempo",
+        "worldeurope"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Beat-1 chord at 7, offbeat chords at 6, phrase-end answers at 8; the offbeat is a lift, never as loud as the downbeat, and the first violin stays under the clarinet.",
-  "register": "MIDI 48..84 (first violin to fifth position, second violin and viola in the middle, cello below; middle C = 60 = C3)",
-  "harmony": "The sekund plays thirds and sixths against the melody, with the chord on the offbeat. In freygish tunes the flat seventh (b7) and the flat second (b2) belong to the mode; the sekund avoids the leading tone under a doina and adds no ninths.",
-  "interplay": "The sekund answers the accordion's tsum and supports the clarinet without doubling it; the cello locks with the bass or tuba on beats 1 and 3; the first violin doubles the clarinet only in the B strain, never in the doina.",
-  "fake_signs": [
-   "A straight rock backbeat with a loud 2 and 4 and no offbeat answer",
-   "Strings playing a sustained Romantic pad under a dance tune",
-   "The first violin doubling the clarinet in unison, which thickens the melody instead of supporting it",
-   "Every chord held through the bar, so the offbeat disappears",
-   "Vibrato wide enough to blur the freygish interval"
-  ],
-  "references": [
-   {"artist": "Klezmer Conservatory Band", "title": "Tants a Freylekhs", "why": "The sekund's offbeat chords under the clarinet"},
-   {"artist": "Naftule Brandwein", "title": "Der Heyser Bulgar", "why": "Clarinet-led dance music with a light accompaniment that leaves the soloist room"}
-  ],
-  "sources": [
-   {"source": "Henry Sapoznik and Pete Sokolow, The Compleat Klezmer, 1987", "url": "", "supports": "skeleton, harmony, sections, era_region"},
-   {"source": "Seth Rogovoy, Klezmer! Jewish Music from Old World to Our American Century, 2000", "url": "", "supports": "sections, interplay"},
-   {"source": "No dedicated klezmer string-section method found; the sekund line is extrapolated from ensemble descriptions and marked low for register detail", "url": "", "supports": "setup, fake_signs"}
-  ],
-  "confidence": {"skeleton": "medium", "sections": "medium", "harmony": "medium", "interplay": "medium"}
- },
- {
-  "id": "World-Europe/Strings/fado",
-  "genre": "World-Europe",
-  "instrument": "Strings",
-  "style": "fado",
-  "app_id": null,
-  "also_called": ["fado de Lisboa", "orchestral fado", "quarteto de cordas"],
-  "era_region": "Lisbon, Portugal, 20th century to the present (the string section belongs to arranged and orchestral fado)",
-  "tempo_bpm": [58, 84],
-  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
-  "feel": "straight and unhurried, following the singer's rubato rather than a fixed grid",
-  "swing": "none; the section sits slightly behind the beat and never swings",
-  "setup": "String quartet recorded soft and close, with the cello on the root and the violins kept below the voice's top notes; no wide vibrato and no film-score reverb",
-  "skeleton": "Classic fado has no string section; in the orchestral recordings it is a pad. A four-note cluster of the bar's chord on beat 1 (step 1), then re-bows on the 'and' of 2 (step 7) and the 'and' of 3 (step 11), all very soft. The section holds through the bar and never fills the space between sung lines.",
-  "figure_length_bars": 2,
-  "repetition": "The pad repeats the same two bows under a whole letra; the voice and the guitarra are what move.",
-  "variation": "One or two re-bows per verse: an extra bow on beat 2 or beat 4 where the harmony changes, or the 'and' of 3 re-bow dropped when the singer holds a long note.",
-  "phrase_ends": "At a cadence the section re-bows on beat 3, the 'and' of 3 and the 'and' of 4, then holds the tonic while the voice and the guitarra finish; there is no fill.",
-  "sections": {
-   "intro": "Silent; the guitarra portuguesa introduces the piece",
-   "verse": "Letra: a very soft pad on beat 1 and beat 3, under the voice",
-   "pre_chorus": "No pre-chorus; the guitarra's harmonic turn marks the refrain",
-   "chorus": "Refrao: the same pad with the cello's root doubled an octave up by the viola",
-   "bridge": "Guitarra solo: the section holds one chord per bar",
-   "breakdown": "Voice and viola only, the section out",
-   "solo": "The section holds the harmony under the guitarra and adds no counter-line",
-   "outro": "Final cadence on the tonic, the chord left to ring; the section has already stopped"
+  {
+    "id": "World-Europe/Strings/fado",
+    "genre": "World-Europe",
+    "instrument": "Strings",
+    "style": "fado",
+    "app_id": null,
+    "also_called": [
+      "fado de Lisboa",
+      "orchestral fado",
+      "quarteto de cordas"
+    ],
+    "era_region": "Lisbon, Portugal, 20th century to the present (the string section belongs to arranged and orchestral fado)",
+    "tempo_bpm": [
+      58,
+      84
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight and unhurried, following the singer's rubato rather than a fixed grid",
+    "swing": "none; the section sits slightly behind the beat and never swings",
+    "setup": "String quartet recorded soft and close, with the cello on the root and the violins kept below the voice's top notes; no wide vibrato and no film-score reverb",
+    "skeleton": "Classic fado has no string section; in the orchestral recordings it is a pad. A four-note cluster of the bar's chord on beat 1 (step 1), then re-bows on the 'and' of 2 (step 7) and the 'and' of 3 (step 11), all very soft. The section holds through the bar and never fills the space between sung lines.",
+    "figure_length_bars": 2,
+    "repetition": "The pad repeats the same two bows under a whole letra; the voice and the guitarra are what move.",
+    "variation": "One or two re-bows per verse: an extra bow on beat 2 or beat 4 where the harmony changes, or the 'and' of 3 re-bow dropped when the singer holds a long note.",
+    "phrase_ends": "At a cadence the section re-bows on beat 3, the 'and' of 3 and the 'and' of 4, then holds the tonic while the voice and the guitarra finish; there is no fill.",
+    "sections": {
+      "intro": "Silent; the guitarra portuguesa introduces the piece",
+      "verse": "Letra: a very soft pad on beat 1 and beat 3, under the voice",
+      "pre_chorus": "No pre-chorus; the guitarra's harmonic turn marks the refrain",
+      "chorus": "Refrao: the same pad with the cello's root doubled an octave up by the viola",
+      "bridge": "Guitarra solo: the section holds one chord per bar",
+      "breakdown": "Voice and viola only, the section out",
+      "solo": "The section holds the harmony under the guitarra and adds no counter-line",
+      "outro": "Final cadence on the tonic, the chord left to ring; the section has already stopped"
+    },
+    "dynamics": "Beat-1 bow at 4, beat-3 re-bow at 3, cadence re-bows at 5; the section must never reach the level of the voice or the guitarra.",
+    "register": "MIDI 48..84 (violins in first to fourth position, viola and cello below; middle C = 60 = C3)",
+    "harmony": "Four-note clusters, R+3+5+8, with the seventh added only at a cadence. D minor in the test chart; the cadence uses the raised seventh (7) as a leading tone. No added ninths and no chromatic inner lines.",
+    "interplay": "The voice is the loudest thing in the arrangement; the guitarra ornaments around it; the section holds the harmony and leaves every gap to the singer; the double bass doubles the cello's root.",
+    "fake_signs": [
+      "A pop string pad with a slow swell on every bar",
+      "Strings louder than the voice",
+      "A counter-melody under the letra",
+      "A wide, cinematic reverb that puts the quartet in a hall instead of a room",
+      "A fill at the end of every verse"
+    ],
+    "references": [
+      {
+        "artist": "Amalia Rodrigues",
+        "title": "Barco Negro",
+        "why": "The classic trio, to hear how much space a fado leaves unfilled"
+      },
+      {
+        "artist": "Carlos do Carmo",
+        "title": "Lisboa Menina e Moca",
+        "why": "Orchestrated fado; listen to how the arrangement stays behind the voice"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Paul Vernon, A History of the Portuguese Fado, 1998",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "No dedicated fado string-arrangement method found; the pad is an arrangement choice and every confidence key is low",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "44",
+        "fado",
+        "slow",
+        "straightandunhurriedfollowingthesingersrubatoratherthanafixedgrid",
+        "strings",
+        "worldeurope"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
   },
-  "dynamics": "Beat-1 bow at 4, beat-3 re-bow at 3, cadence re-bows at 5; the section must never reach the level of the voice or the guitarra.",
-  "register": "MIDI 48..84 (violins in first to fourth position, viola and cello below; middle C = 60 = C3)",
-  "harmony": "Four-note clusters, R+3+5+8, with the seventh added only at a cadence. D minor in the test chart; the cadence uses the raised seventh (7) as a leading tone. No added ninths and no chromatic inner lines.",
-  "interplay": "The voice is the loudest thing in the arrangement; the guitarra ornaments around it; the section holds the harmony and leaves every gap to the singer; the double bass doubles the cello's root.",
-  "fake_signs": [
-   "A pop string pad with a slow swell on every bar",
-   "Strings louder than the voice",
-   "A counter-melody under the letra",
-   "A wide, cinematic reverb that puts the quartet in a hall instead of a room",
-   "A fill at the end of every verse"
-  ],
-  "references": [
-   {"artist": "Amalia Rodrigues", "title": "Barco Negro", "why": "The classic trio, to hear how much space a fado leaves unfilled"},
-   {"artist": "Carlos do Carmo", "title": "Lisboa Menina e Moca", "why": "Orchestrated fado; listen to how the arrangement stays behind the voice"}
-  ],
-  "sources": [
-   {"source": "Paul Vernon, A History of the Portuguese Fado, 1998", "url": "", "supports": "sections, era_region"},
-   {"source": "No dedicated fado string-arrangement method found; the pad is an arrangement choice and every confidence key is low", "url": "", "supports": "skeleton, sections, harmony, interplay"}
-  ],
-  "confidence": {"skeleton": "low", "sections": "low", "harmony": "low", "interplay": "low"}
- },
- {
-  "id": "World-Europe/Strings/tarantella",
-  "genre": "World-Europe",
-  "instrument": "Strings",
-  "style": "tarantella",
-  "app_id": null,
-  "also_called": ["tarantella napoletana", "tarantella pizzica", "tarentella"],
-  "era_region": "Southern Italy (Naples, Campania, Puglia, Calabria, Sicily), 17th century to the present",
-  "tempo_bpm": [152, 184],
-  "meters": [{"meter": "6/8", "grouping": "6+6"}],
-  "feel": "straight 6/8 at a driving dance tempo that rises across a performance",
-  "swing": "none; the eighths are even and the drive comes from the third eighth of each group",
-  "setup": "Two violins, viola and cello, or a single violin with the organetto; a short, dry bow on the beat and no wide vibrato, so the 6/8 stays hard and danceable",
-  "skeleton": "The section doubles the organetto's harmony in 6/8: one chord per dotted-quarter beat (steps 1 and 7), held for six steps, with the first violins on the melody an octave above and the viola and cello on the pad. The bow is short on the beat and the chord rings.",
-  "figure_length_bars": 2,
-  "repetition": "The pad repeats the same two bows per bar through a strain; the melody above it is what moves.",
-  "variation": "One or two re-bows per strain: a marcato re-bow on the second eighth of each group in the B strain, or the beat-2 pad dropped in a quiet bar.",
-  "phrase_ends": "At the end of a strain the second group becomes a three-stroke lift on steps 7, 10 and 12, landing on the next strain; the coda accelerates instead of filling.",
-  "sections": {
-   "intro": "Tambourine alone; the strings enter with the first strain",
-   "verse": "A strain: one chord per dotted-quarter beat, first violins on the melody",
-   "pre_chorus": "The last two bars of the A strain: marcato re-bows on the second eighth of each group",
-   "chorus": "B strain: the same pad harder, with the melody doubled an octave above",
-   "bridge": "Organetto or violin solo: the section drops to the pad only",
-   "breakdown": "Tambourine and claps alone, the strings out",
-   "solo": "The first violin takes the melody while the rest of the section holds the pad",
-   "outro": "Coda: a three-stroke lift through the accelerando and a unison hit"
-  },
-  "dynamics": "Beat bows at 7, second-eighth marcato at 5, phrase-end lifts at 7 to 8; the section never covers the organetto and never accents the offbeats louder than the beat.",
-  "register": "MIDI 48..84 (violins in first to fifth position, viola and cello below; middle C = 60 = C3)",
-  "harmony": "Triads, R+3+5. D minor in the test chart, with the raised seventh (7) at a final cadence; no added ninths, and the pad keeps the third in the inner voice so the melody stays clear.",
-  "interplay": "The strings double the organetto's harmony and leave the melody to the first violin or the organetto; the tambourine's third eighth and the section's pad land together; the bass marks the two dotted-quarter beats with the cello.",
-  "fake_signs": [
-   "A 4/4 string pad over a 6/8 dance",
-   "A slow Romantic swell instead of a short dance bow",
-   "Strings playing the melody in unison with the organetto at the same octave",
-   "A fixed tempo with no accelerando in the coda",
-   "A pad that holds across the bar line, so the 6/8 disappears"
-  ],
-  "references": [
-   {"artist": "Christina Pluhar and L'Arpeggiata", "title": "Tarantella napoletana, Tono hypodorico", "why": "The 6/8 drive with the accompaniment on the two beats"},
-   {"artist": "Gioachino Rossini", "title": "La Danza (Tarantella napoletana)", "why": "A written tarantella where the accompaniment states the two dotted-quarter beats"}
-  ],
-  "sources": [
-   {"source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Vol. 8: Europe, 2000", "url": "", "supports": "skeleton, sections, era_region"},
-   {"source": "Ernesto de Martino, The Land of Remorse: A Study of Southern Italian Tarantism, 2005 (English translation)", "url": "", "supports": "interplay"},
-   {"source": "No dedicated tarantella string method found; the pad is drawn from the ensemble practice in the sources and marked low", "url": "", "supports": "harmony"}
-  ],
-  "confidence": {"skeleton": "medium", "sections": "medium", "harmony": "low", "interplay": "medium"}
- }
+  {
+    "id": "World-Europe/Strings/tarantella",
+    "genre": "World-Europe",
+    "instrument": "Strings",
+    "style": "tarantella",
+    "app_id": null,
+    "also_called": [
+      "tarantella napoletana",
+      "tarantella pizzica",
+      "tarentella"
+    ],
+    "era_region": "Southern Italy (Naples, Campania, Puglia, Calabria, Sicily), 17th century to the present",
+    "tempo_bpm": [
+      152,
+      184
+    ],
+    "meters": [
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight 6/8 at a driving dance tempo that rises across a performance",
+    "swing": "none; the eighths are even and the drive comes from the third eighth of each group",
+    "setup": "Two violins, viola and cello, or a single violin with the organetto; a short, dry bow on the beat and no wide vibrato, so the 6/8 stays hard and danceable",
+    "skeleton": "The section doubles the organetto's harmony in 6/8: one chord per dotted-quarter beat (steps 1 and 7), held for six steps, with the first violins on the melody an octave above and the viola and cello on the pad. The bow is short on the beat and the chord rings.",
+    "figure_length_bars": 2,
+    "repetition": "The pad repeats the same two bows per bar through a strain; the melody above it is what moves.",
+    "variation": "One or two re-bows per strain: a marcato re-bow on the second eighth of each group in the B strain, or the beat-2 pad dropped in a quiet bar.",
+    "phrase_ends": "At the end of a strain the second group becomes a three-stroke lift on steps 7, 10 and 12, landing on the next strain; the coda accelerates instead of filling.",
+    "sections": {
+      "intro": "Tambourine alone; the strings enter with the first strain",
+      "verse": "A strain: one chord per dotted-quarter beat, first violins on the melody",
+      "pre_chorus": "The last two bars of the A strain: marcato re-bows on the second eighth of each group",
+      "chorus": "B strain: the same pad harder, with the melody doubled an octave above",
+      "bridge": "Organetto or violin solo: the section drops to the pad only",
+      "breakdown": "Tambourine and claps alone, the strings out",
+      "solo": "The first violin takes the melody while the rest of the section holds the pad",
+      "outro": "Coda: a three-stroke lift through the accelerando and a unison hit"
+    },
+    "dynamics": "Beat bows at 7, second-eighth marcato at 5, phrase-end lifts at 7 to 8; the section never covers the organetto and never accents the offbeats louder than the beat.",
+    "register": "MIDI 48..84 (violins in first to fifth position, viola and cello below; middle C = 60 = C3)",
+    "harmony": "Triads, R+3+5. D minor in the test chart, with the raised seventh (7) at a final cadence; no added ninths, and the pad keeps the third in the inner voice so the melody stays clear.",
+    "interplay": "The strings double the organetto's harmony and leave the melody to the first violin or the organetto; the tambourine's third eighth and the section's pad land together; the bass marks the two dotted-quarter beats with the cello.",
+    "fake_signs": [
+      "A 4/4 string pad over a 6/8 dance",
+      "A slow Romantic swell instead of a short dance bow",
+      "Strings playing the melody in unison with the organetto at the same octave",
+      "A fixed tempo with no accelerando in the coda",
+      "A pad that holds across the bar line, so the 6/8 disappears"
+    ],
+    "references": [
+      {
+        "artist": "Christina Pluhar and L'Arpeggiata",
+        "title": "Tarantella napoletana, Tono hypodorico",
+        "why": "The 6/8 drive with the accompaniment on the two beats"
+      },
+      {
+        "artist": "Gioachino Rossini",
+        "title": "La Danza (Tarantella napoletana)",
+        "why": "A written tarantella where the accompaniment states the two dotted-quarter beats"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Vol. 8: Europe, 2000",
+        "url": "",
+        "supports": "skeleton, sections, era_region"
+      },
+      {
+        "source": "Ernesto de Martino, The Land of Remorse: A Study of Southern Italian Tarantism, 2005 (English translation)",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated tarantella string method found; the pad is drawn from the ensemble practice in the sources and marked low",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    },
+    "v2": {
+      "track_role": "harmonic_bed",
+      "semantic_tags": [
+        "68",
+        "straight68atadrivingdancetempothatrisesacrossaperformance",
+        "strings",
+        "tarantella",
+        "uptempo",
+        "worldeurope"
+      ],
+      "kick_lock_weight": 0.65,
+      "snare_duck_weight": 0.35,
+      "bass_clearance_semitones": 4,
+      "voice_leading_mode": "viterbi",
+      "parallel_penalty": 0.15,
+      "max_snare_jitter_ms": 8.5,
+      "swing_straighten_slope": 0.0,
+      "pocket_offset_ms": {
+        "low": 0.0,
+        "mid": 0.0,
+        "high": -1.0
+      },
+      "micro_jitter_std_ms": {
+        "low": 4.0,
+        "mid": 8.5,
+        "high": 4.5
+      },
+      "is_subdivision_warp": false,
+      "pulse_beats": 1.0
+    }
+  }
 ]

@@ -5,6 +5,7 @@
 #include "engine/DrumMap.h"
 #include "engine/ExemplaLibrary.h"
 #include "engine/GrooveStats.h"
+#include "engine/PhaseWarp.h"
 
 #include <algorithm>
 #include <cmath>
@@ -3278,13 +3279,16 @@ void applyPerformanceTiming (std::vector<RawHit>& hits,
                              const BandContext& context,
                              const StyleProfile& style,
                              int family,
-                             const GrooveStats& stats)
+                             const GrooveStats& stats,
+                             const ExemplaCard* exemplaCard)
 {
     const double beatsPerBar = context.beatsPerBar();
     const double bpm = juce::jmax (20.0, request.bpm);
     const double humanize = clamp01 (request.humanize) * style.humanizeScale;
     const double feelMs = context.feelOffsetMs();
     const auto timingStream = players::stream (request.seed, players::tag ("drum.timing"));
+    const bool hasPw = exemplaCard != nullptr && exemplaCard->v2.present;
+    const PhaseWarpProfile pw = hasPw ? PhaseWarp::fromExemplaV2 (exemplaCard->v2) : PhaseWarpProfile {};
 
     // Absolute bar and slot of a hit, from its straight position (before any shift).
     auto slotKeyOf = [&context, beatsPerBar] (const RawHit& hit)
@@ -3334,8 +3338,12 @@ void applyPerformanceTiming (std::vector<RawHit>& hits,
         const auto slot = static_cast<std::uint32_t> (slotTickOf (inBar));
         const auto pieceCode = static_cast<std::uint32_t> (static_cast<int> (hit.piece));
 
-        // Swing from the shared warp, so the Bass Player swings identically.
-        const double swung = hit.swingable ? context.swungBeat (straight) : straight;
+        // Swing or non-isochronous phase-warp from Exempla v2 metadata.
+        double swung = straight;
+        if (hasPw && ! pw.lowBpmAnchors.empty() && hit.swingable)
+            swung = PhaseWarp::warpBeat (straight, beatsPerBar, bpm, pw);
+        else if (hit.swingable)
+            swung = context.swungBeat (straight);
 
         // Feel moves every piece the same way (positive is early). The snare leans a
         // little earlier still, so it never flams with the hats.
@@ -3386,9 +3394,22 @@ void applyPerformanceTiming (std::vector<RawHit>& hits,
                                            ? kLeanDepth * leanAtQ (q, hit.piece)
                                            : 0.0;
 
-        const double shiftMs = exactZeroHumanize
-                                   ? (-feelMs + leanMs + sixteenthLeanMs)
-                                   : (-feelMs + leanMs + sixteenthLeanMs + driftMs + leadMs + residual);
+        double v2PocketMs = 0.0;
+        if (hasPw) {
+            if (hit.piece == DrumPiece::kick)
+                v2PocketMs = pw.pocketLowMs;
+            else if (snareFamily (hit.piece))
+                v2PocketMs = pw.pocketMidMs;
+            else if (isHatOrRide (hit.piece))
+                v2PocketMs = pw.pocketHighMs;
+        }
+
+        const double jitterPartMs = driftMs + leadMs + residual;
+        double shiftMs = exactZeroHumanize
+                             ? (-feelMs + leanMs + sixteenthLeanMs + v2PocketMs)
+                             : (-feelMs + leanMs + sixteenthLeanMs + v2PocketMs + jitterPartMs);
+        if (hasPw && snareFamily (hit.piece) && pw.maxSnareJitterMs < 9.5)
+            shiftMs = PhaseWarp::clampSnareResidualMs (shiftMs, pw);
 
         hit.beat = juce::jmax (0.0, swung + players::msToBeats (shiftMs, bpm));
 
@@ -4150,7 +4171,7 @@ std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawReque
         applyPattern (hits, request, style, context, grooveBars, scale);
     }
 
-    applyPerformanceTiming (hits, request, context, style, family, stats);
+    applyPerformanceTiming (hits, request, context, style, family, stats, exemplaCard);
     applyFillStickingFloor (hits, bpm);
     applyReboundTaper (hits, request);
     enforceVelocityFamilies (hits, request, style);
