@@ -6,6 +6,7 @@
 #include "engine/BassGenerator.h"
 #include "engine/DrumMachineKitController.h"
 #include "engine/DrumMap.h"
+#include "engine/ExemplaLibrary.h"
 #include "engine/GrooveStats.h"
 #include "engine/KeysGenerator.h"
 #include "engine/PatchLibrary.h"
@@ -292,6 +293,7 @@ std::vector<Candidate> candidatesFor(const juce::String& type, const juce::Strin
                                         "avl"));
         } else {
             const bool redZeppelin = styleKey == "rock" || styleKey == "punk" || styleKey == "metal"
+                                     || styleKey == "doommetal" || styleKey == "deathmetal"
                                      || styleKey == "blues" || styleKey == "shuffle";
             list.push_back(sfzCandidate(firstExistingFile({
                                             drums.getChildFile(redZeppelin ? "RedZeppelin" : "BlackPearl")
@@ -684,8 +686,9 @@ juce::String SessionPlayerPatch::validateParams(const juce::String& rawType, con
     if (hasProp(params, "style")) {
         const auto style = prop(params, "style").toString();
         const auto styles = styleIdsOf(type);
+        const bool knownExempla = (type == "drummer") && ExemplaLibrary::shared().hasDrumStyle(style);
 
-        if (! styles.contains(style))
+        if (! styles.contains(style) && ! knownExempla)
             return "unknown " + type + " style '" + style + "'; styles: " + styles.joinIntoString(", ");
     }
 
@@ -756,6 +759,14 @@ const CuratedPatchRow kCuratedPatchRows[] = {
     { "drummer", "electro", "edrum.electro_crunch_kit" },
     { "drummer", "lofi", "edrum.lo_fi_dust_beat_kit" },
     { "drummer", "minimal", "edrum.minimal_deep_kit" },
+    { "drummer", "balkan", "drum.studio_tight_kit_black_pearl" },
+    { "drummer", "doomMetal", "drum.heavy_rock_kit_red_zeppelin" },
+    { "drummer", "deathMetal", "drum.heavy_rock_kit_red_zeppelin" },
+    { "drummer", "triphop", "edrum.lo_fi_dust_beat_kit" },
+    { "drummer", "idm", "edrum.electro_crunch_kit" },
+    { "drummer", "celtic", "drum.studio_tight_kit_black_pearl" },
+    { "drummer", "nordic", "drum.studio_tight_kit_black_pearl" },
+    { "drummer", "germanic", "drum.studio_tight_kit_black_pearl" },
     { "bass", "rockFinger", "bass.fingered_studio_p_bass" },
     { "bass", "indiePick", "bass.picked_indie_rock_bass" },
     { "bass", "popModern", "bass.fingered_studio_p_bass" },

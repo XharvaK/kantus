@@ -500,7 +500,7 @@ void runOddMeterSelfTests (const CheckFn& check)
 
         const auto context = oddContext (9, 8, 2);
         auto request = oddRequest (2, 5);
-        request.style = "polka";
+        request.style = "unknownStylePlaceholder";
         const auto notes = DrummerGenerator::generate (request, context);
         const auto info = DrummerGenerator::lastGenerationInfo();
 

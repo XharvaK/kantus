@@ -1,51 +1,437 @@
 #include "engine/ExemplaLibrary.h"
 
+#include <algorithm>
+#include <cctype>
+#include <map>
+
 namespace kantus {
+
+namespace {
+
+juce::String normaliseKey(const juce::String& raw)
+{
+    return raw.trim().toLowerCase().retainCharacters("abcdefghijklmnopqrstuvwxyz0123456789");
+}
+
+bool containsTurkish(const juce::String& text)
+{
+    return text.containsIgnoreCase("turkish");
+}
+
+std::pair<int, int> parseMeterPair(const juce::String& text)
+{
+    const auto trimmed = text.trim();
+    const int slash = trimmed.indexOfChar('/');
+    if (slash <= 0)
+        return { 4, 4 };
+
+    const int num = trimmed.substring(0, slash).trim().getIntValue();
+    // Handle compound meters like "3/4+2/4" gracefully by using the first meter pair.
+    const auto tail = trimmed.substring(slash + 1).trim();
+    int den = 0;
+    for (int i = 0; i < tail.length(); ++i) {
+        if (tail[i] >= '0' && tail[i] <= '9')
+            den = den * 10 + (tail[i] - '0');
+        else
+            break;
+    }
+
+    return { juce::jmax(1, num), juce::jmax(1, den) };
+}
+
+double stepBeatsForGrid(const juce::String& grid)
+{
+    const auto g = grid.trim().toLowerCase();
+    if (g == "8th")
+        return 0.5;
+    if (g == "16th-triplet")
+        return 1.0 / 6.0;
+    return 0.25;
+}
+
+bool parsePatternTrackLine(const juce::String& line, ExemplaPatternTrack& outTrack)
+{
+    const int colon = line.indexOfChar(':');
+    if (colon <= 0)
+        return false;
+
+    const auto key = line.substring(0, colon).trim();
+    const auto value = line.substring(colon + 1).trim();
+
+    if (! value.startsWithChar('|') || key == "progression" || key == "roles")
+        return false;
+
+    // Split on '|' and extract bar 1 (and optional trailing landing cell on fill1Bar).
+    juce::StringArray segments;
+    segments.addTokens(value, "|", "");
+    if (segments.size() < 2)
+        return false;
+
+    const auto barText = segments[1];
+    std::vector<int> steps;
+    steps.reserve(static_cast<std::size_t>(barText.length()));
+
+    for (int i = 0; i < barText.length(); ++i) {
+        const auto ch = barText[i];
+        if (ch == ' ' || ch == '\t' || ch == '\'')
+            continue;
+        if (ch == '.') {
+            steps.push_back(0);
+        } else if (ch >= '1' && ch <= '9') {
+            steps.push_back(static_cast<int>(ch - '0'));
+        }
+    }
+
+    if (steps.empty())
+        return false;
+
+    int landing = 0;
+    if (segments.size() >= 3) {
+        const auto tail = segments[2].trim();
+        if (tail.length() >= 1 && tail.length() <= 3 && ! tail.containsChar('\'')) {
+            for (int i = 0; i < tail.length(); ++i) {
+                if (tail[i] >= '1' && tail[i] <= '9') {
+                    landing = static_cast<int>(tail[i] - '0');
+                    break;
+                }
+            }
+        }
+    }
+
+    outTrack.piece = key;
+    outTrack.steps = std::move(steps);
+    outTrack.landingLevel = landing;
+    return true;
+}
+
+std::vector<ExemplaPattern> parsePatternsFromMarkdown(const juce::String& markdown)
+{
+    std::vector<ExemplaPattern> patterns;
+    juce::StringArray lines;
+    lines.addLines(markdown);
+
+    bool inBlock = false;
+    ExemplaPattern current;
+
+    for (const auto& rawLine : lines) {
+        const auto trimmed = rawLine.trim();
+
+        if (! inBlock) {
+            if (trimmed.startsWith("```pattern")) {
+                inBlock = true;
+                current = ExemplaPattern {};
+            }
+            continue;
+        }
+
+        if (trimmed.startsWith("```")) {
+            inBlock = false;
+            if (! current.tracks.empty()) {
+                current.totalSteps = static_cast<int>(current.tracks.front().steps.size());
+                patterns.push_back(std::move(current));
+            }
+            continue;
+        }
+
+        if (trimmed.isEmpty())
+            continue;
+
+        ExemplaPatternTrack track;
+        if (parsePatternTrackLine(trimmed, track)) {
+            current.tracks.push_back(std::move(track));
+            continue;
+        }
+
+        const int colon = trimmed.indexOfChar(':');
+        if (colon <= 0)
+            continue;
+
+        const auto key = trimmed.substring(0, colon).trim();
+        const auto val = trimmed.substring(colon + 1).trim();
+
+        if (key == "style") current.style = val;
+        else if (key == "card") current.card = val;
+        else if (key == "genre") current.genre = val;
+        else if (key == "part") current.part = val;
+        else if (key == "meter") {
+            current.meter = val;
+            const auto pair = parseMeterPair(val);
+            current.meterNumerator = pair.first;
+            current.meterDenominator = pair.second;
+        } else if (key == "grouping") current.grouping = val;
+        else if (key == "grid") {
+            current.grid = val;
+            current.stepBeats = stepBeatsForGrid(val);
+        }
+    }
+
+    return patterns;
+}
+
+void attachPatternToCard(ExemplaCard& card, const ExemplaPattern& pat)
+{
+    if (pat.part == "grooveA") {
+        card.grooveA = pat;
+        card.hasGrooveA = true;
+    } else if (pat.part == "grooveB") {
+        card.grooveB = pat;
+        card.hasGrooveB = true;
+    } else if (pat.part == "fill1Bar") {
+        card.fill1Bar = pat;
+        card.hasFill1Bar = true;
+    }
+}
+
+} // namespace
 
 const ExemplaLibrary& ExemplaLibrary::shared()
 {
-    static ExemplaLibrary instance;
+    static const ExemplaLibrary instance = [] {
+        ExemplaLibrary lib;
+        const auto dir = locateExemplaDirectory();
+        if (dir.isDirectory())
+            lib.loadFromDirectory(dir);
+        return lib;
+    }();
     return instance;
-}
-
-bool ExemplaLibrary::loadFromDirectory(const juce::File&)
-{
-    loaded = false;
-    cards.clear();
-    return false;
-}
-
-int ExemplaLibrary::cardCount(const juce::String&) const noexcept
-{
-    return 0;
-}
-
-const ExemplaCard* ExemplaLibrary::findDrumStyle(const juce::String&, int, int) const
-{
-    return nullptr;
-}
-
-bool ExemplaLibrary::hasDrumStyle(const juce::String&) const
-{
-    return false;
-}
-
-juce::StringArray ExemplaLibrary::drumGenres() const
-{
-    return {};
-}
-
-juce::var ExemplaLibrary::describeCatalog(const juce::String&) const
-{
-    auto* obj = new juce::DynamicObject();
-    obj->setProperty("count", 0);
-    obj->setProperty("genres", juce::var(juce::Array<juce::var>()));
-    return juce::var(obj);
 }
 
 juce::File ExemplaLibrary::locateExemplaDirectory()
 {
+    const auto cwdCandidate = juce::File::getCurrentWorkingDirectory().getChildFile("resources/exempla");
+    if (cwdCandidate.isDirectory() && cwdCandidate.getChildFile("index.json").existsAsFile())
+        return cwdCandidate;
+
+    auto dir = juce::File::getSpecialLocation(juce::File::currentExecutableFile).getParentDirectory();
+    while (dir.exists() && ! dir.isRoot()) {
+        const auto candidate = dir.getChildFile("resources/exempla");
+        if (candidate.isDirectory() && candidate.getChildFile("index.json").existsAsFile())
+            return candidate;
+        dir = dir.getParentDirectory();
+    }
+
     return {};
+}
+
+bool ExemplaLibrary::loadFromDirectory(const juce::File& rootDir)
+{
+    loaded = false;
+    cards.clear();
+
+    const auto indexFile = rootDir.getChildFile("index.json");
+    if (! indexFile.existsAsFile())
+        return false;
+
+    const auto indexVar = juce::JSON::parse(indexFile);
+    const auto* entries = indexVar.getArray();
+    if (entries == nullptr)
+        return false;
+
+    for (const auto& entry : *entries) {
+        if (entry.getProperty("status", "").toString() != "done")
+            continue;
+
+        const auto genre = entry.getProperty("genre", "").toString();
+        const auto instrument = entry.getProperty("instrument", "").toString();
+        const auto relPath = entry.getProperty("path", "").toString();
+
+        if (containsTurkish(genre) || containsTurkish(relPath))
+            continue;
+
+        const auto folder = rootDir.getChildFile(relPath);
+        const auto playbookFile = folder.getChildFile("playbook.json");
+        if (! playbookFile.existsAsFile())
+            continue;
+
+        const auto playbookVar = juce::JSON::parse(playbookFile);
+        const auto* cardArray = playbookVar.getArray();
+        if (cardArray == nullptr)
+            continue;
+
+        const std::size_t folderStart = cards.size();
+        for (const auto& cardVar : *cardArray) {
+            ExemplaCard card;
+            card.id = cardVar.getProperty("id", "").toString();
+            card.genre = cardVar.getProperty("genre", genre).toString();
+            card.instrument = cardVar.getProperty("instrument", instrument).toString();
+            card.style = cardVar.getProperty("style", "").toString();
+            card.appId = cardVar.getProperty("app_id", "").toString();
+            card.feel = cardVar.getProperty("feel", "straight").toString();
+            card.swingText = cardVar.getProperty("swing", "").toString();
+            card.skeleton = cardVar.getProperty("skeleton", "").toString();
+            card.dynamics = cardVar.getProperty("dynamics", "").toString();
+            card.sections = cardVar.getProperty("sections", juce::var());
+
+            if (containsTurkish(card.id) || containsTurkish(card.style))
+                continue;
+
+            if (auto* aliases = cardVar.getProperty("also_called", juce::var()).getArray())
+                for (const auto& alias : *aliases)
+                    card.alsoCalled.add(alias.toString());
+
+            if (auto* tempoArr = cardVar.getProperty("tempo_bpm", juce::var()).getArray();
+                tempoArr != nullptr && tempoArr->size() >= 2) {
+                card.tempoMin = static_cast<int>((*tempoArr)[0]);
+                card.tempoMax = static_cast<int>((*tempoArr)[1]);
+            }
+
+            if (auto* meterArr = cardVar.getProperty("meters", juce::var()).getArray()) {
+                for (const auto& m : *meterArr) {
+                    const auto meterStr = m.getProperty("meter", "").toString();
+                    if (meterStr.isNotEmpty())
+                        card.meters.push_back(parseMeterPair(meterStr));
+                }
+            }
+
+            cards.push_back(std::move(card));
+        }
+
+        const auto figuresFile = folder.getChildFile("figures.md");
+        if (figuresFile.existsAsFile()) {
+            const auto patterns = parsePatternsFromMarkdown(figuresFile.loadFileAsString());
+            for (const auto& pat : patterns) {
+                if (pat.part != "grooveA" && pat.part != "grooveB" && pat.part != "fill1Bar")
+                    continue;
+
+                bool matched = false;
+                for (std::size_t i = folderStart; i < cards.size(); ++i) {
+                    if (pat.card.isNotEmpty() && cards[i].id == pat.card) {
+                        attachPatternToCard(cards[i], pat);
+                        matched = true;
+                        break;
+                    }
+                }
+                if (! matched) {
+                    for (std::size_t i = folderStart; i < cards.size(); ++i) {
+                        if (cards[i].style == pat.style) {
+                            attachPatternToCard(cards[i], pat);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    loaded = ! cards.empty();
+    return loaded;
+}
+
+int ExemplaLibrary::cardCount(const juce::String& instrument) const noexcept
+{
+    if (instrument.isEmpty())
+        return static_cast<int>(cards.size());
+
+    int count = 0;
+    for (const auto& card : cards)
+        if (card.instrument.equalsIgnoreCase(instrument))
+            ++count;
+    return count;
+}
+
+const ExemplaCard* ExemplaLibrary::findDrumStyle(const juce::String& styleQuery,
+                                                 int meterNumerator,
+                                                 int meterDenominator) const
+{
+    if (cards.empty() || styleQuery.isEmpty() || containsTurkish(styleQuery))
+        return nullptr;
+
+    const auto qTrimmed = styleQuery.trim();
+    const auto qNorm = normaliseKey(styleQuery);
+    if (qNorm.isEmpty())
+        return nullptr;
+
+    auto isDrum = [](const ExemplaCard& c) {
+        return c.instrument.equalsIgnoreCase("Drums");
+    };
+
+    // 1. Exact card id (e.g. "Balkan/Drums/kopanitsa").
+    for (const auto& card : cards)
+        if (isDrum(card) && card.id.equalsIgnoreCase(qTrimmed))
+            return &card;
+
+    // 2. Normalised style name (e.g. "doomMetal" -> "doommetal" matches "doom-metal").
+    for (const auto& card : cards)
+        if (isDrum(card) && normaliseKey(card.style) == qNorm)
+            return &card;
+
+    // 3. Normalised also_called aliases.
+    for (const auto& card : cards) {
+        if (! isDrum(card))
+            continue;
+        for (const auto& alias : card.alsoCalled)
+            if (normaliseKey(alias) == qNorm)
+                return &card;
+    }
+
+    // 4. Normalised genre name (e.g. "balkan", "celtic", "nordic", "germanic"), meter-aware.
+    const ExemplaCard* firstGenreMatch = nullptr;
+    for (const auto& card : cards) {
+        if (! isDrum(card) || normaliseKey(card.genre) != qNorm)
+            continue;
+        if (firstGenreMatch == nullptr)
+            firstGenreMatch = &card;
+
+        if (meterNumerator > 0 && meterDenominator > 0) {
+            for (const auto& m : card.meters)
+                if (m.first == meterNumerator && m.second == meterDenominator)
+                    return &card;
+        }
+    }
+
+    if (firstGenreMatch != nullptr)
+        return firstGenreMatch;
+
+    // 5. Normalised app_id match as final fallback.
+    for (const auto& card : cards)
+        if (isDrum(card) && card.appId.isNotEmpty() && normaliseKey(card.appId) == qNorm)
+            return &card;
+
+    return nullptr;
+}
+
+bool ExemplaLibrary::hasDrumStyle(const juce::String& styleQuery) const
+{
+    return findDrumStyle(styleQuery) != nullptr;
+}
+
+juce::StringArray ExemplaLibrary::drumGenres() const
+{
+    juce::StringArray genres;
+    for (const auto& card : cards)
+        if (card.instrument.equalsIgnoreCase("Drums") && ! genres.contains(card.genre))
+            genres.add(card.genre);
+    return genres;
+}
+
+juce::var ExemplaLibrary::describeCatalog(const juce::String& instrument) const
+{
+    std::map<juce::String, juce::StringArray> byGenre;
+    int total = 0;
+
+    for (const auto& card : cards) {
+        if (instrument.isNotEmpty() && ! card.instrument.equalsIgnoreCase(instrument))
+            continue;
+        ++total;
+        byGenre[card.genre].add(card.style);
+    }
+
+    juce::Array<juce::var> genreList;
+    for (const auto& [genre, styles] : byGenre) {
+        auto* gObj = new juce::DynamicObject();
+        gObj->setProperty("genre", genre);
+        gObj->setProperty("count", styles.size());
+        juce::Array<juce::var> styleArr;
+        for (const auto& s : styles)
+            styleArr.add(s);
+        gObj->setProperty("styles", juce::var(styleArr));
+        genreList.add(juce::var(gObj));
+    }
+
+    auto* root = new juce::DynamicObject();
+    root->setProperty("count", total);
+    root->setProperty("genres", juce::var(genreList));
+    return juce::var(root);
 }
 
 } // namespace kantus

@@ -8,6 +8,7 @@
 #include "engine/DrumGrooveEngine.h"
 #include "engine/DrumMachineKitController.h"
 #include "engine/DrumMap.h"
+#include "engine/ExemplaLibrary.h"
 #include "engine/GrooveLibrary.h"
 #include "engine/GrooveStats.h"
 #include "engine/KeysGenerator.h"
@@ -58,7 +59,10 @@ const juce::StringArray kDrummerStyles { "rock", "pop", "funk", "jazz", "ballad"
                                          // A3-05: the electronic kit mapping styles. A3-07 gives them
                                          // their own rules profiles.
                                          "house", "techno", "trap", "boombap", "ukgarage",
-                                         "drumandbass", "electro", "lofi", "minimal" };
+                                         "drumandbass", "electro", "lofi", "minimal",
+                                         // Pivot Wave 2: Exempla data-driven headline profiles.
+                                         "balkan", "doomMetal", "deathMetal", "triphop", "idm",
+                                         "celtic", "nordic", "germanic" };
 
 juce::ValueTree findPlayerNode(const te::MidiClip& clip)
 {
@@ -462,8 +466,10 @@ juce::String validateParams(const juce::String& type, const juce::var& params, c
 
     if (hasKey(params, "style")) {
         const auto style = getKey(params, "style").toString();
+        const bool knownBuiltin = styleListFor(type, true).contains(style);
+        const bool knownExempla = (type == "drummer") && ExemplaLibrary::shared().hasDrumStyle(style);
         // Validation accepts hidden styles too (W0-9), so saved projects still load.
-        if (!styleListFor(type, true).contains(style))
+        if (! knownBuiltin && ! knownExempla)
             return "unknown " + type + " style '" + style + "'; styles: " + stylesFor(type).joinIntoString(", ");
     }
 
@@ -874,21 +880,25 @@ Generated generateEvents(const juce::String& type, const juce::var& recipe, cons
         if (out.choice.getDynamicObject() == nullptr)
             out.choice = makeObject();
 
-        const bool dedicated = DrummerGenerator::hasDedicatedProfile(request.style) || context.isOddMeter();
+        const auto genInfo = DrummerGenerator::lastGenerationInfo();
+        const bool exemplaUsed = genInfo.rulesProfile.startsWith("exempla:");
+        const bool dedicated = exemplaUsed || DrummerGenerator::hasDedicatedProfile(request.style) || context.isOddMeter();
         setKey(out.choice, "served", false);
-        setKey(out.choice, "rulesProfile", dedicated ? (DrummerGenerator::hasDedicatedProfile(request.style)
-                                                            ? request.style.trim().toLowerCase()
-                                                            : juce::String("oddMeter"))
-                                                     : juce::String("rock"));
+        setKey(out.choice, "rulesProfile", exemplaUsed ? genInfo.rulesProfile
+                                                       : (dedicated ? (DrummerGenerator::hasDedicatedProfile(request.style)
+                                                                           ? request.style.trim().toLowerCase()
+                                                                           : juce::String("oddMeter"))
+                                                                    : juce::String("rock")));
 
         auto reason = getKey(out.choice, "reason").toString();
         if (reason.isEmpty())
             reason = layeredRules ? "the brush layer only plays on the rules profile"
                                   : "the corpus cannot serve " + request.style;
-        reason += dedicated ? (context.isOddMeter() && ! DrummerGenerator::hasDedicatedProfile(request.style)
-                                   ? juce::String("; the odd-meter rules layer plays it")
-                                   : "; the rules profile for " + request.style + " plays it")
-                            : "; the rock rules profile plays it";
+        reason += exemplaUsed ? ("; the Exempla profile " + genInfo.rulesProfile + " plays it")
+                              : (dedicated ? (context.isOddMeter() && ! DrummerGenerator::hasDedicatedProfile(request.style)
+                                                  ? juce::String("; the odd-meter rules layer plays it")
+                                                  : "; the rules profile for " + request.style + " plays it")
+                                           : "; the rock rules profile plays it");
         setKey(out.choice, "reason", reason);
     }
 
@@ -2701,6 +2711,10 @@ juce::var PlayerController::describeStyles(const juce::String& rawType)
                                     : id == "ukgarage" ? juce::String("UK Garage")
                                     : id == "drumandbass" ? juce::String("Drum and Bass")
                                     : id == "lofi" ? juce::String("Lo-Fi")
+                                    : id == "doomMetal" ? juce::String("Doom Metal")
+                                    : id == "deathMetal" ? juce::String("Death Metal")
+                                    : id == "triphop" ? juce::String("Trip-Hop")
+                                    : id == "idm" ? juce::String("IDM")
                                               : id.substring(0, 1).toUpperCase() + id.substring(1));
             setKey(entry, "grooveFamilies", DrumGrooveEngine::familiesForStyle(id));
         }
@@ -2710,6 +2724,8 @@ juce::var PlayerController::describeStyles(const juce::String& rawType)
     auto result = makeObject();
     setKey(result, "type", type);
     setKey(result, "styles", styles);
+    if (type == "drummer")
+        setKey(result, "exempla", ExemplaLibrary::shared().describeCatalog("Drums"));
     if (type == "drummer" && GrooveLibrary::shared().isLoaded()) {
         // U-11: neutral persona names and traits, computed only from the measured pocket and
         // busyness. The thresholds are taste, not measured, so they are UNVERIFIED.

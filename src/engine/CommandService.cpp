@@ -5646,6 +5646,9 @@ CommandResult handlePlayerListStyles(CommandService&, const juce::var& args)
         if (hasArg(styles, "personas"))
             setProp(entry, "personas", argValue(styles, "personas"));
 
+        if (hasArg(styles, "exempla"))
+            setProp(entry, "exempla", argValue(styles, "exempla"));
+
         setProp(entry, "params", argValue(params, "params"));
         setProp(entry, "controlKeys", argValue(params, "controlKeys"));
         entries.add(entry);

@@ -268,13 +268,14 @@ void runExemplaSelfTests(AudioSession& session, const CheckFn& check)
         bool allOk = trackId.isNotEmpty();
         int bar = 1;
         for (const char* slug : { "djent", "synthwave", "Balkan/Drums/kopanitsa" }) {
-            const auto res = service.execute("player.insertDrummer",
-                                             objectOf({ { "trackId", trackId },
+            const auto res = service.execute("player.insert",
+                                             objectOf({ { "type", "drummer" },
+                                                        { "trackId", trackId },
                                                         { "bar", bar },
                                                         { "bars", 2 },
                                                         { "instrument", "keep" },
-                                                        { "style", slug } }));
-            const int noteCount = static_cast<int>(vget(vget(res.readback, "inspect"), "noteCount"));
+                                                        { "params", objectOf({ { "style", slug } }) } }));
+            const int noteCount = static_cast<int>(vget(res.readback, "noteCount"));
             allOk = allOk && res.status == "applied_verified" && noteCount > 0;
             bar += 4;
         }

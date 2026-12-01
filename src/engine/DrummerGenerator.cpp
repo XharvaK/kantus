@@ -3,6 +3,7 @@
 #include "engine/DrumFillPlan.h"
 #include "engine/DrumGrooveEngine.h"
 #include "engine/DrumMap.h"
+#include "engine/ExemplaLibrary.h"
 #include "engine/GrooveStats.h"
 
 #include <algorithm>
@@ -2419,6 +2420,260 @@ void appendFillNotes (std::vector<RawHit>& hits,
     }
 }
 
+struct ExemplaPieceMapping
+{
+    DrumPiece piece = DrumPiece::kick;
+    int pitch = kKickPitch;
+    double length = 0.25;
+    bool isGhost = false;
+    bool isHatOrRide = false;
+};
+
+ExemplaPieceMapping mapExemplaPiece (const juce::String& name, const DrummerRequest& request) noexcept
+{
+    if (name == "kick")        return { DrumPiece::kick, kKickPitch, 0.25, false, false };
+    if (name == "snare")       return { DrumPiece::snare, kSnarePitch, 0.25, false, false };
+    if (name == "snareGhost")  return { DrumPiece::snareGhost, kSnarePitch, 0.08, true, false };
+    if (name == "rim" || name == "sideStick")
+                               return { DrumPiece::sideStick, 37, 0.2, false, false };
+    if (name == "snareRim")    return { DrumPiece::snareRim, 40, 0.25, false, false };
+    if (name == "hatClosed")   return { DrumPiece::hatClosed, request.closedHatNote, 0.12, false, true };
+    if (name == "hatOpen")     return { DrumPiece::hatOpen, request.openHatNote, 0.75, false, true };
+    if (name == "hatPedal")    return { DrumPiece::hatPedal, request.pedalHatNote, 0.15, false, true };
+    if (name == "ride")        return { DrumPiece::ride, request.rideNote, 0.3, false, true };
+    if (name == "rideBell")    return { DrumPiece::rideBell, 53, 0.3, false, true };
+    if (name == "crash")       return { DrumPiece::crash, request.crashNote, 1.0, false, false };
+    if (name == "china")       return { DrumPiece::china, 52, 1.0, false, false };
+    if (name == "clap")        return { DrumPiece::clap, kClapPitch, 0.25, false, false };
+    if (name == "shaker")      return { DrumPiece::shaker, 70, 0.1, false, true };
+    if (name == "tambourine")  return { DrumPiece::tambourine, 54, 0.1, false, true };
+    if (name == "tomHigh")     return { DrumPiece::tomHigh, kTomHighPitch, 0.3, false, false };
+    if (name == "tomMid")      return { DrumPiece::tomMid, kTomMidPitch, 0.3, false, false };
+    if (name == "tomLow")      return { DrumPiece::tomLow, kTomLowPitch, 0.3, false, false };
+    return { DrumPiece::other, kSnarePitch, 0.2, false, false };
+}
+
+double exemplaPieceComplexity (const DrummerRequest& request, DrumPiece piece) noexcept
+{
+    switch (piece)
+    {
+        case DrumPiece::kick:
+            return pieceComplexity (request.kickComplexity, request.complexity);
+        case DrumPiece::snare:
+        case DrumPiece::snareGhost:
+        case DrumPiece::snareRim:
+        case DrumPiece::sideStick:
+        case DrumPiece::rim:
+            return pieceComplexity (request.snareComplexity, request.complexity);
+        case DrumPiece::hatClosed:
+        case DrumPiece::hatOpen:
+        case DrumPiece::hatPedal:
+        case DrumPiece::ride:
+        case DrumPiece::rideBell:
+            return pieceComplexity (request.hatComplexity, request.complexity);
+        case DrumPiece::clap:
+        case DrumPiece::shaker:
+        case DrumPiece::tambourine:
+            return pieceComplexity (request.percComplexity, request.complexity);
+        default:
+            return clamp01 (request.complexity);
+    }
+}
+
+int exemplaHitVelocity (const ExemplaPieceMapping& mapped, int level, double intensity) noexcept
+{
+    const int clamped = juce::jlimit (1, 9, level);
+    int base = 44 + clamped * 7;
+
+    if (mapped.isGhost)
+        base = 22 + clamped * 2;
+    else if (mapped.isHatOrRide)
+        base = 36 + clamped * 6;
+
+    return juce::jlimit (18, 114, base + intensityShift (intensity, 0.7));
+}
+
+void appendExemplaSkeleton (std::vector<RawHit>& hits,
+                            const DrummerRequest& request,
+                            const ExemplaCard& card,
+                            const BandContext& context,
+                            int grooveBars,
+                            double scale)
+{
+    const double barLength = juce::jmax (0.25, context.beatsPerBar());
+    const auto plan = context.phrasePlan();
+    const auto cxStream = players::stream (request.seed, players::tag ("exempla.cx"));
+    const auto ghostStream = players::stream (request.seed, players::tag ("exempla.ghost"));
+
+    for (int bar = 0; bar < grooveBars; ++bar)
+    {
+        if (barLaysOut (context, bar))
+            continue;
+
+        const double barStart = static_cast<double> (bar) * barLength;
+        const double energy = context.energyAt ((barStart + 0.5 * barLength) * scale);
+        const PhraseRole role = (static_cast<std::size_t> (bar) < plan.size())
+                                    ? plan[static_cast<std::size_t> (bar)].role
+                                    : PhraseRole::anchor;
+        const bool useB = card.hasGrooveB && (BandContext::isChorusLevel (energy) || role == PhraseRole::varied);
+        const auto& pat = useB ? card.grooveB : card.grooveA;
+        const auto drawBar = skeletonDrawKey (plan, context, bar);
+
+        auto emitPattern = [&] (const ExemplaPattern& source, bool extraOnly,
+                                const ExemplaPattern* baseForDiff)
+        {
+            const double stepBeats = source.stepBeats;
+            const int nSteps = source.totalSteps;
+
+            for (const auto& track : source.tracks)
+            {
+                const auto mapped = mapExemplaPiece (track.piece, request);
+                if (mapped.piece == DrumPiece::other)
+                    continue;
+
+                const double cx = exemplaPieceComplexity (request, mapped.piece);
+
+                for (int s = 0; s < nSteps && static_cast<std::size_t> (s) < track.steps.size(); ++s)
+                {
+                    const int level = track.steps[static_cast<std::size_t> (s)];
+                    if (level <= 0)
+                        continue;
+
+                    const double localBeat = static_cast<double> (s) * stepBeats;
+                    if (localBeat >= barLength - kEpsilon)
+                        continue;
+
+                    if (extraOnly && baseForDiff != nullptr)
+                    {
+                        bool inBase = false;
+                        for (const auto& bt : baseForDiff->tracks)
+                            if (bt.piece == track.piece
+                                && static_cast<std::size_t> (s) < bt.steps.size()
+                                && bt.steps[static_cast<std::size_t> (s)] > 0)
+                            {
+                                inBase = true;
+                                break;
+                            }
+                        if (inBase)
+                            continue;
+                    }
+
+                    const auto slot = static_cast<std::uint32_t> (slotTickOf (localBeat))
+                                      + static_cast<std::uint32_t> (static_cast<int> (mapped.piece) * 17);
+
+                    if (mapped.isGhost)
+                    {
+                        const double ghostKeep = clamp01 (request.ghostAmount * 1.6);
+                        if (players::unit (ghostStream, drawBar, slot) >= ghostKeep)
+                            continue;
+                    }
+                    else if (extraOnly)
+                    {
+                        const double addProb = clamp01 ((cx - 0.5) * 2.0);
+                        if (players::unit (cxStream, drawBar, slot, players::tag ("add")) >= addProb)
+                            continue;
+                    }
+                    else if (cx < 0.5 && s > 0 && level <= 6)
+                    {
+                        const double dropProb = clamp01 ((0.5 - cx) * 1.4);
+                        if (players::unit (cxStream, drawBar, slot, players::tag ("thin")) < dropProb)
+                            continue;
+                    }
+
+                    RawHit hit;
+                    hit.piece = mapped.piece;
+                    hit.pitch = mapped.pitch;
+                    hit.beat = (barStart + localBeat) * scale;
+                    hit.length = mapped.length * scale;
+                    hit.velocity = exemplaHitVelocity (mapped, level, request.intensity);
+                    hit.swingable = true;
+                    hit.articulation = mapped.isGhost ? "ghost"
+                                     : (mapped.piece == DrumPiece::hatOpen ? "open"
+                                     : (level >= 8 ? "accent" : "normal"));
+                    hits.push_back (hit);
+                }
+            }
+        };
+
+        emitPattern (pat, false, nullptr);
+
+        if (! useB && card.hasGrooveB && clamp01 (request.complexity) > 0.5)
+            emitPattern (card.grooveB, true, &card.grooveA);
+
+        if (bar == 0 && context.crashAllowedInBar (plan, bar))
+        {
+            const bool hasCrash = std::any_of (hits.begin(), hits.end(), [barStart, scale] (const RawHit& h)
+            {
+                return h.piece == DrumPiece::crash && std::abs (h.beat - barStart * scale) < 0.05;
+            });
+            if (! hasCrash)
+            {
+                RawHit crash;
+                crash.piece = DrumPiece::crash;
+                crash.pitch = request.crashNote;
+                crash.beat = barStart * scale;
+                crash.length = 1.0 * scale;
+                crash.velocity = 110 + juce::roundToInt (6.0 * request.intensity);
+                crash.swingable = false;
+                crash.articulation = "crash";
+                hits.push_back (crash);
+            }
+        }
+    }
+}
+
+bool appendExemplaFill (std::vector<RawHit>& hits,
+                        const DrummerRequest& request,
+                        const ExemplaCard& card,
+                        const FillSpan& span,
+                        double scale)
+{
+    if (! card.hasFill1Bar)
+        return false;
+
+    const auto& pat = card.fill1Bar;
+    const double barBeats = static_cast<double> (pat.totalSteps) * pat.stepBeats;
+    if (barBeats <= kEpsilon)
+        return false;
+
+    const double barEnd = span.startOut + span.lengthOut;
+    const double barStart = barEnd - barBeats * scale;
+    int emitted = 0;
+
+    for (const auto& track : pat.tracks)
+    {
+        const auto mapped = mapExemplaPiece (track.piece, request);
+        if (mapped.piece == DrumPiece::other || mapped.piece == DrumPiece::crash || mapped.piece == DrumPiece::china)
+            continue;
+
+        for (int s = 0; s < pat.totalSteps && static_cast<std::size_t> (s) < track.steps.size(); ++s)
+        {
+            const int level = track.steps[static_cast<std::size_t> (s)];
+            if (level <= 0)
+                continue;
+
+            const double beat = barStart + static_cast<double> (s) * pat.stepBeats * scale;
+            if (beat < span.startOut - kEpsilon || beat >= barEnd - kEpsilon)
+                continue;
+
+            const int vel = juce::jmin (120, exemplaHitVelocity (mapped, level, request.intensity) + 4);
+            RawHit hit;
+            hit.piece = mapped.piece;
+            hit.pitch = mapped.pitch;
+            hit.beat = beat;
+            hit.length = mapped.length * scale;
+            hit.velocity = vel;
+            hit.swingable = true;
+            hit.fill = true;
+            hit.articulation = "fill.exempla";
+            hits.push_back (hit);
+            ++emitted;
+        }
+    }
+
+    return emitted > 0;
+}
+
 // ---------------------------------------------------------------------------
 // R20 DR8: percussion, a second layer over the kit.
 // ---------------------------------------------------------------------------
@@ -3614,6 +3869,21 @@ std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawReque
     const bool oddMeter = context.isOddMeter();
     auto style = styleProfileFor (request.style);
 
+    const ExemplaCard* exemplaCard = nullptr;
+    if (style.fallback)
+    {
+        exemplaCard = ExemplaLibrary::shared().findDrumStyle (
+            request.style, context.pocket.beatsPerBar, context.meterDenominator());
+        if (exemplaCard != nullptr)
+        {
+            style.id = "exempla:" + exemplaCard->id;
+            style.fallback = false;
+            style.humanizeScale = exemplaCard->genre.equalsIgnoreCase ("Electronic") ? 0.22 : 1.0;
+            style.tripletFills = (exemplaCard->feel.equalsIgnoreCase ("swing")
+                                  || exemplaCard->feel.equalsIgnoreCase ("shuffle"));
+        }
+    }
+
     // K-01: an odd meter never plays the rock fallback. A style without a dedicated profile
     // gets the odd meter Turkish pop profile, marked not a fallback, so the group layer owns
     // the take and no warning claims a rock profile answered.
@@ -3655,12 +3925,25 @@ std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawReque
     const auto& stats = GrooveStats::shared();
     const int family = oddMeter ? -1 : rulesFamilyFor (request.style, stats);
 
-    if (oddMeter)
+    bool playedExempla = false;
+    if (exemplaCard != nullptr && exemplaCard->hasGrooveA)
+    {
+        const double patternBeats = static_cast<double> (exemplaCard->grooveA.totalSteps)
+                                    * exemplaCard->grooveA.stepBeats;
+        if (! oddMeter || std::abs (patternBeats - context.beatsPerBar()) < 0.05)
+        {
+            appendExemplaSkeleton (hits, request, *exemplaCard, context, grooveBars, scale);
+            info.corpusTablesUsed = false;
+            playedExempla = true;
+        }
+    }
+
+    if (! playedExempla && oddMeter)
     {
         appendGroupedSkeleton (hits, request, style, context, grooveBars);
         info.corpusTablesUsed = false;
     }
-    else
+    else if (! playedExempla)
     {
         appendSkeleton (hits, request, style, context, grooveBars);
         applyMeasuredVelocities (hits, request, style, context, family, stats);
@@ -3723,9 +4006,13 @@ std::vector<DrumNote> DrummerGenerator::generate (const DrummerRequest& rawReque
             continue;
         }
 
-        const auto shape = chooseFillShape (request, style,
-                                            static_cast<std::uint32_t> (context.regionStartBar + span.bar), span.tier);
-        appendFillNotes (hits, request, style, span, shape, scale);
+        if (! playedExempla || exemplaCard == nullptr
+            || ! appendExemplaFill (hits, request, *exemplaCard, span, scale))
+        {
+            const auto shape = chooseFillShape (request, style,
+                                                static_cast<std::uint32_t> (context.regionStartBar + span.bar), span.tier);
+            appendFillNotes (hits, request, style, span, shape, scale);
+        }
 
         // N7B4: a landing crash respects the crash rule of the bar it lands on (no crash after a drop).
         const int landingBar = static_cast<int> (std::floor (static_cast<double> (span.bar + 1) * scale + 0.5));
@@ -3960,13 +4247,16 @@ double DrummerGenerator::accentGapForStyle (const juce::String& style, double dy
 
 bool DrummerGenerator::isElectronicStyle (const juce::String& style)
 {
-    auto id = style.trim().toLowerCase();
-    id.retainCharacters ("abcdefghijklmnopqrstuvwxyz0123456789");
+    const auto id = style.trim().toLowerCase().retainCharacters ("abcdefghijklmnopqrstuvwxyz0123456789");
 
     // N7A4: electronic is a rules style, so the corpus refuses it and the rules profile plays it.
-    return id == "electronic" || id == "house" || id == "techno" || id == "trap" || id == "boombap"
-           || id == "ukgarage" || id == "drumandbass" || id == "dnb" || id == "electro"
-           || id == "lofi" || id == "minimal";
+    if (id == "electronic" || id == "house" || id == "techno" || id == "trap" || id == "boombap"
+        || id == "ukgarage" || id == "drumandbass" || id == "dnb" || id == "electro"
+        || id == "lofi" || id == "minimal" || id == "triphop" || id == "idm")
+        return true;
+
+    const auto* card = ExemplaLibrary::shared().findDrumStyle (style);
+    return card != nullptr && card->genre.equalsIgnoreCase ("Electronic");
 }
 
 std::vector<int> DrummerGenerator::hatRollVelocities (int startVelocity, int delta, int count)
@@ -4165,18 +4455,20 @@ DrumPattern DrummerGenerator::patternByName (const juce::String& family, const j
 
 bool DrummerGenerator::hasDedicatedProfile (const juce::String& style)
 {
-    auto id = style.trim().toLowerCase();
-    id.retainCharacters ("abcdefghijklmnopqrstuvwxyz0123456789");
+    const auto id = style.trim().toLowerCase().retainCharacters ("abcdefghijklmnopqrstuvwxyz0123456789");
 
-    return id == "rock" || id == "pop" || id == "funk" || id == "jazz" || id == "ballad"
-           || id == "punk" || id == "electronic" || id == "gospel" || id == "blues"
-           || id == "soul" || id == "hiphop" || id == "latin" || id == "reggae"
-           || id == "country" || id == "shuffle" || id == "halftimerock" || id == "motown"
-           || id == "neosoul" || id == "bossa" || id == "samba"
-           || id == "afrobeat" || id == "disco"
-           || id == "house" || id == "techno" || id == "trap" || id == "boombap"
-           || id == "ukgarage" || id == "drumandbass" || id == "dnb" || id == "electro"
-           || id == "lofi" || id == "minimal" || id == "turkishpop";
+    if (id == "rock" || id == "pop" || id == "funk" || id == "jazz" || id == "ballad"
+        || id == "punk" || id == "electronic" || id == "gospel" || id == "blues"
+        || id == "soul" || id == "hiphop" || id == "latin" || id == "reggae"
+        || id == "country" || id == "shuffle" || id == "halftimerock" || id == "motown"
+        || id == "neosoul" || id == "bossa" || id == "samba"
+        || id == "afrobeat" || id == "disco"
+        || id == "house" || id == "techno" || id == "trap" || id == "boombap"
+        || id == "ukgarage" || id == "drumandbass" || id == "dnb" || id == "electro"
+        || id == "lofi" || id == "minimal" || id == "turkishpop")
+        return true;
+
+    return ExemplaLibrary::shared().hasDrumStyle (style);
 }
 
 juce::var DrummerGenerator::presetToVar (const DrummerRequest& rawRequest)

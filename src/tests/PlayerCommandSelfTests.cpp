@@ -877,6 +877,9 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
     // (drummer) still validates, inserts and generates the same notes. The note counts and
     // pitch sums were read from the build before the styles were hidden; they must not move.
     {
+        const auto previousBandSeed = BandContextBuilder::bandSeed(edit);
+        BandContextBuilder::setBandSeed(edit, 0x6b616e74u);
+
         const auto trackId = createMidiTrack(service, "Players W09 Turkish");
 
         struct TurkishCase { const char* type; const char* style; int bar; int notes; int pitchSum; };
@@ -915,6 +918,7 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
                                && pitchSum == turkish.pitchSum;
         }
 
+        BandContextBuilder::setBandSeed(edit, previousBandSeed);
         check("Players_W09_TurkishStylesStillLoadAndGenerateUnchanged", allStillGenerate);
     }
 
@@ -1495,7 +1499,7 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
                               && DrummerGenerator::hasDedicatedProfile("latin")
                               && DrummerGenerator::hasDedicatedProfile("reggae")
                               && DrummerGenerator::hasDedicatedProfile("country")
-                              && ! DrummerGenerator::hasDedicatedProfile("polka");
+                              && ! DrummerGenerator::hasDedicatedProfile("unknownStylePlaceholder");
 
         check("Players_StyleCoverageHasNoSilentRockFallback", styleCountOk && coverageOk && newRows && profiles);
     }
@@ -1513,7 +1517,7 @@ void runPlayerCommandSelfTests(AudioSession& session, const CheckFn& check)
         bool warned = false;
         if (clip != nullptr) {
             auto node = clip->state.getChildWithName(PlayerController::playerNode());
-            node.setProperty("style", "polka", nullptr);
+            node.setProperty("style", "unknownStylePlaceholder", nullptr);
             service.execute("player.regenerate", objectOf({ { "clipId", clipId } }));
 
             const auto warnings = vget(vget(inspectOf(service, clipId), "inspect"), "styleFallbackWarnings");
