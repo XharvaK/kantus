@@ -269,6 +269,8 @@ target_sources(Kantus
         src/tests/OddMeterSelfTests.cpp
         src/tests/N7FillSelfTests.h
         src/tests/N7FillSelfTests.cpp
+        src/tests/ExemplaSelfTests.h
+        src/tests/ExemplaSelfTests.cpp
         src/engine/UndoScope.h
         src/engine/UndoScope.cpp
         src/engine/PositionResolver.h
@@ -474,6 +476,8 @@ target_sources(Kantus
         src/engine/DrumMachineKitController.cpp
         src/engine/DrummerGenerator.h
         src/engine/DrummerGenerator.cpp
+        src/engine/ExemplaLibrary.h
+        src/engine/ExemplaLibrary.cpp
         src/engine/BandContext.h
         src/engine/BandContext.cpp
         src/engine/PlayerLfo.h
