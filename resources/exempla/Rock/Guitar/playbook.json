@@ -1,0 +1,1041 @@
+[
+ {
+  "id": "Rock/Guitar/classic-rock",
+  "genre": "Rock",
+  "instrument": "Guitar",
+  "style": "classic-rock",
+  "app_id": null,
+  "also_called": [
+   "seventies-rock-guitar",
+   "riff-and-power-chord-rock"
+  ],
+  "era_region": "US and UK, about 1965-1979",
+  "tempo_bpm": [
+   100,
+   140
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none on straight cuts; a light 12/8 shuffle on the slow blues-based numbers",
+  "setup": "Les Paul or Stratocaster into a clean-to-edge amp, open-fifth power chords, medium action and no high-gain pedal",
+  "skeleton": "Rhythm guitar plays open-fifth power chords: a quarter on beat 1, a push on the 'and' of 2, a quarter on beat 3 and a push on the 'and' of 4. The fretting hand holds each fifth through the gap and lifts only for the next chord.",
+  "figure_length_bars": 1,
+  "repetition": "A one-bar cell repeats under the verse; a two-bar answer closes each 4-bar phrase",
+  "variation": "Moves the 'and' of 2 push to the 'a' of 2, drops beat 3 for the vocal, adds a fifth on the 'and' of 4, or doubles the last bar into 8ths",
+  "phrase_ends": "Bar 4 adds a beat-4 hit and a choke; bar 8 turns beats 3-4 into 16th-note fifths and ends on two dead notes",
+  "sections": {
+   "intro": "Riff alone or power chords with drums, no vocal; ends on a one-beat pickup",
+   "verse": "Open-fifth cell with space in beat 4 while organ or piano pads the top",
+   "pre_chorus": "Holds longer fifths while the bass walks up, then a push on the 'and' of 4",
+   "chorus": "Continuous 8th-note downstrokes, brighter voicings and a higher register, doubling the vocal hook",
+   "bridge": "Clean arpeggio or organ takes the harmony; guitar drops to held fifths",
+   "breakdown": "Riff and vocal only, guitar plays the riff without the band",
+   "solo": "The verse groove continues with fills at 4-bar seams; guitar leaves the midrange to the soloist",
+   "outro": "Vamps the riff, then a held tonic fifth or a unison stop"
+  },
+  "dynamics": "Accents 7-8 on beats 1 and 3, 5-6 on offbeats; chorus 8-9 throughout with a harder pick attack",
+  "register": "MIDI 45..79 (rhythm-guitar working range; middle C = 60 = C3)",
+  "harmony": "Open fifths (R+5) on the low strings; thirds are left to the vocal, the keys or a second guitar, and no thirds appear in the verse power chords",
+  "interplay": "Locks to the kick on 1 and the bass root, leaves beat 4 and the vocal line open, and lets the organ pad the top",
+  "fake_signs": [
+   "Block chords on every beat with no space",
+   "Open fifths replaced by full barre triads in the verse",
+   "The same strumming density in verse and chorus",
+   "A lead-style fill at the end of every 4 bars",
+   "Every strum at one velocity with no backbeat weight"
+  ],
+  "references": [
+   {
+    "artist": "Led Zeppelin",
+    "title": "Rock and Roll",
+    "why": "Open-fifth rhythm guitar under a straight rock shuffle"
+   },
+   {
+    "artist": "Free",
+    "title": "All Right Now",
+    "why": "Space between riff chords for the vocal"
+   },
+   {
+    "artist": "Creedence Clearwater Revival",
+    "title": "Proud Mary",
+    "why": "Simple open-fifth comp with a riff intro"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Ralph Denyer, The Guitar Handbook, 1982",
+    "url": "",
+    "supports": "setup, skeleton"
+   },
+   {
+    "source": "Ted Greene, Chord Chemistry, 1971",
+    "url": "",
+    "supports": "harmony"
+   },
+   {
+    "source": "Yu-Hua Chen et al., EGDB (Electric Guitar Database), 2022",
+    "url": "",
+    "supports": "skeleton"
+   },
+   {
+    "source": "Qingyang Xi et al., GuitarSet, 2018",
+    "url": "",
+    "supports": "harmony"
+   },
+   {
+    "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+    "url": "",
+    "supports": "sections"
+   },
+   {
+    "source": "Bobby Owsinski and Paul Ill, The Studio Musician's Handbook, 2009",
+    "url": "",
+    "supports": "interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "high",
+   "sections": "medium",
+   "harmony": "high",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Rock/Guitar/hard-rock",
+  "genre": "Rock",
+  "instrument": "Guitar",
+  "style": "hard-rock",
+  "app_id": null,
+  "also_called": [
+   "palm-muted-riff-guitar",
+   "high-gain-power-chords"
+  ],
+  "era_region": "UK and US, about 1970-1987",
+  "tempo_bpm": [
+   110,
+   150
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight 8ths and 16ths, palm-muted and slightly ahead of the kick",
+  "setup": "Les Paul or Superstrat into a high-gain amp, open fifths, drop-D on some riffs, heavy strings and a hard pick",
+  "skeleton": "Palm-muted open-fifth riff in 8ths: accents on 1, the 'and' of 1, beat 2, beat 3 and the 'and' of 3, with a gap before the 'and' of 4. The fretting hand keeps the fifth gripped and the palm mutes between accents.",
+  "figure_length_bars": 1,
+  "repetition": "One bar repeats as the riff; the chord changes under the same rhythm",
+  "variation": "Adds a chug on the 'and' of 2, chokes the final 'a' of 4, or doubles the last bar into 16ths at the section edge",
+  "phrase_ends": "Bar 4 chokes the last two 8ths; bar 8 drives 16ths through beats 3-4 and ends on a unison stop",
+  "sections": {
+   "intro": "Riff alone for 2-4 bars, then the full band with a crash",
+   "verse": "Palm-muted riff, accents tied to the kick, bass glued to the guitar",
+   "pre_chorus": "Guitar sustains while the bass climbs, then a 1-beat stop",
+   "chorus": "Open fifths, 8th-note drive and a doubled vocal hook",
+   "bridge": "Half-time or clean arpeggios; guitar drops out of the low midrange",
+   "breakdown": "Riff only with kick and china accents, or a full stop on beat 1",
+   "solo": "Chorus-level riffing with fills at 4-bar seams, bass pedaling the root",
+   "outro": "Riff vamps, then a unison stop or a ringing tonic fifth"
+  },
+  "dynamics": "Accents 8-9 on riff hits, 6-7 on the muted chugs; the chorus adds weight rather than more notes",
+  "register": "MIDI 45..79 (rhythm-guitar working range; middle C = 60 = C3)",
+  "harmony": "Open fifths and octaves; no thirds in the rhythm part, and the b3 appears only over a minor tonic",
+  "interplay": "Locks to the kick and the bass riff, answers the vocal with short accents, and leaves the top register to the lead",
+  "fake_signs": [
+   "Tremolo-picking a riff that should be palm-muted",
+   "No palm mute, so the riff loses its punch",
+   "The chorus only adds gain instead of changing the part",
+   "Lead-style fills in every verse bar",
+   "Guitar and bass playing the same rhythm with no lock to the kick"
+  ],
+  "references": [
+   {
+    "artist": "AC/DC",
+    "title": "Back in Black",
+    "why": "Palm-muted open fifths locked to the kick"
+   },
+   {
+    "artist": "Guns N' Roses",
+    "title": "Welcome to the Jungle",
+    "why": "Riff accents and space inside a high-gain arrangement"
+   },
+   {
+    "artist": "Deep Purple",
+    "title": "Highway Star",
+    "why": "Fast riffing with a hard, squared-off attack"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Troy Stetina, Speed Mechanics for Lead Guitar, 1992",
+    "url": "",
+    "supports": "skeleton"
+   },
+   {
+    "source": "Ralph Denyer, The Guitar Handbook, 1982",
+    "url": "",
+    "supports": "setup, skeleton"
+   },
+   {
+    "source": "Ted Greene, Chord Chemistry, 1971",
+    "url": "",
+    "supports": "harmony"
+   },
+   {
+    "source": "Yu-Hua Chen et al., EGDB (Electric Guitar Database), 2022",
+    "url": "",
+    "supports": "skeleton"
+   },
+   {
+    "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+    "url": "",
+    "supports": "sections"
+   },
+   {
+    "source": "Bobby Owsinski and Paul Ill, The Studio Musician's Handbook, 2009",
+    "url": "",
+    "supports": "interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "high",
+   "sections": "medium",
+   "harmony": "high",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Rock/Guitar/garage-rock",
+  "genre": "Rock",
+  "instrument": "Guitar",
+  "style": "garage-rock",
+  "app_id": null,
+  "also_called": [
+   "basement-guitar",
+   "one-amp-rock-guitar"
+  ],
+  "era_region": "US and UK, about 1963-1968 and revived 2001-2010",
+  "tempo_bpm": [
+   110,
+   150
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; loose straight 8ths, guitar slightly ahead of the kit",
+  "setup": "One inexpensive electric into a small combo turned up, open fifths, treble-heavy, no pedals beyond a booster",
+  "skeleton": "Loose open-fifth comp: a quarter-note fifth on 1, a short push on the 'and' of 2, a quarter on 3 and open space in beat 4. The chord is left ringing where it can.",
+  "figure_length_bars": 1,
+  "repetition": "One bar repeats with small timing slips; no two bars are identical",
+  "variation": "Adds a fifth on the 'and' of 4, drops beat 3, or lets the chord ring through the next bar",
+  "phrase_ends": "Bar 4 ends on a choked push; bar 8 stops on the last 8th and lets the room fill the gap",
+  "sections": {
+   "intro": "Riff or chord alone for 2-4 bars, no build",
+   "verse": "Loose open-fifth comp with beat 4 open for the vocal",
+   "pre_chorus": "Usually absent; if present, a 2-bar stop-time push",
+   "chorus": "Open fifths, brighter and louder, with the bass adding octaves",
+   "bridge": "Solo or a 4-bar break on the verse groove",
+   "breakdown": "Band stops, guitar alone for 2-4 bars",
+   "solo": "The verse groove, one crash at the start, no extra fills",
+   "outro": "Riff repeat with a hard stop or a short fade"
+  },
+  "dynamics": "Accents 6-7 with audible string noise; the chorus is louder but not tighter",
+  "register": "MIDI 45..79 (rhythm-guitar working range; middle C = 60 = C3)",
+  "harmony": "Open fifths only; no triads and no thirds, the vocal supplies the colour",
+  "interplay": "Follows the vocal and the tambourine rather than the kick, and leaves the bass to thump on 1 and 3",
+  "fake_signs": [
+   "Quantized strums under a live garage feel",
+   "A double-tracked, perfectly tuned guitar",
+   "Full barre triads where open fifths belong",
+   "A produced solo with no string noise",
+   "The chorus played with the same attack as the verse"
+  ],
+  "references": [
+   {
+    "artist": "The Kinks",
+    "title": "You Really Got Me",
+    "why": "Raw open-fifth riff with room noise"
+   },
+   {
+    "artist": "The Strokes",
+    "title": "Last Nite",
+    "why": "Dry, loose rhythm guitar with no polish"
+   },
+   {
+    "artist": "The White Stripes",
+    "title": "Seven Nation Army",
+    "why": "One guitar riff carrying the whole arrangement"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Ralph Denyer, The Guitar Handbook, 1982",
+    "url": "",
+    "supports": "setup, skeleton"
+   },
+   {
+    "source": "Yu-Hua Chen et al., EGDB (Electric Guitar Database), 2022",
+    "url": "",
+    "supports": "skeleton"
+   },
+   {
+    "source": "Ted Greene, Chord Chemistry, 1971",
+    "url": "",
+    "supports": "harmony"
+   },
+   {
+    "source": "Qingyang Xi et al., GuitarSet, 2018",
+    "url": "",
+    "supports": "harmony"
+   },
+   {
+    "source": "Michael Azerrad, Our Band Could Be Your Life, 2001",
+    "url": "",
+    "supports": "sections"
+   },
+   {
+    "source": "Bobby Owsinski and Paul Ill, The Studio Musician's Handbook, 2009",
+    "url": "",
+    "supports": "interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "high",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Rock/Guitar/punk",
+  "genre": "Rock",
+  "instrument": "Guitar",
+  "style": "punk",
+  "app_id": null,
+  "also_called": [
+   "downstroke-guitar",
+   "three-chord-guitar"
+  ],
+  "era_region": "US and UK, about 1976-1985",
+  "tempo_bpm": [
+   160,
+   200
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight 8ths at speed, no swing",
+  "setup": "One humbucker guitar into a mid-gain amp, open fifths, heavy strings and a hard pick, no pedals except a boost",
+  "skeleton": "Straight 8th-note downstrokes on an open fifth, every 8th attacked and held, no gaps. The right hand never alternate-picks; the left hand changes only at the chord change.",
+  "figure_length_bars": 1,
+  "repetition": "One bar repeats unbroken for the verse; the chord changes, the rhythm does not",
+  "variation": "The final 8th and the 16th after it become dead-note chokes at the end of a phrase, and the chorus lifts to the top three strings",
+  "phrase_ends": "Bar 4 chokes the last two 8ths; bar 8 stops on the last 8th and lets the drum pickup fill the gap",
+  "sections": {
+   "intro": "Four bars of the riff or a counted intro, crash on the first downbeat",
+   "verse": "Downstroke 8ths on open fifths, bass 8ths on the root",
+   "pre_chorus": "Guitar opens to a held fifth while the bass walks up, then a beat-4 stop",
+   "chorus": "Brighter fifths, 8th-note drive and a doubled gang vocal",
+   "bridge": "A 4-bar break on the verse groove or a half-time bar",
+   "breakdown": "One instrument or a stop for 2-4 bars, then a drum pickup",
+   "solo": "Short solo over the verse groove with no extra fills",
+   "outro": "Riff repeat into a stop within one bar of the last vocal"
+  },
+  "dynamics": "Every 8th at 8-9 with no soft attacks; the chorus is brighter, not faster",
+  "register": "MIDI 45..79 (rhythm-guitar working range; middle C = 60 = C3)",
+  "harmony": "Open fifths, root and fifth only; no thirds and no sevenths, the vocal and bass carry the chord quality",
+  "interplay": "Locks to the bass 8ths and the snare backbeat, and leaves the kick and the vocal to the rhythm section",
+  "fake_signs": [
+   "Alternate picking at 190 BPM",
+   "Palm-muted 16ths in a downstroke style",
+   "A blues-scale solo in the middle of a punk song",
+   "A half-time chorus",
+   "Reverb on a dry punk guitar"
+  ],
+  "references": [
+   {
+    "artist": "Ramones",
+    "title": "Blitzkrieg Bop",
+    "why": "Unbroken downstroke 8ths at speed"
+   },
+   {
+    "artist": "Sex Pistols",
+    "title": "Anarchy in the U.K.",
+    "why": "Open-fifth rhythm under a raw vocal"
+   },
+   {
+    "artist": "The Clash",
+    "title": "London Calling",
+    "why": "Riff-led guitar with a hard, dry attack"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Ralph Denyer, The Guitar Handbook, 1982",
+    "url": "",
+    "supports": "setup, skeleton"
+   },
+   {
+    "source": "Yu-Hua Chen et al., EGDB (Electric Guitar Database), 2022",
+    "url": "",
+    "supports": "skeleton"
+   },
+   {
+    "source": "Ted Greene, Chord Chemistry, 1971",
+    "url": "",
+    "supports": "harmony"
+   },
+   {
+    "source": "Michael Azerrad, Our Band Could Be Your Life, 2001",
+    "url": "",
+    "supports": "sections"
+   },
+   {
+    "source": "Bobby Owsinski and Paul Ill, The Studio Musician's Handbook, 2009",
+    "url": "",
+    "supports": "interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Rock/Guitar/pop-punk",
+  "genre": "Rock",
+  "instrument": "Guitar",
+  "style": "pop-punk",
+  "app_id": null,
+  "also_called": [
+   "palm-muted-pop-punk",
+   "octave-hook-guitar"
+  ],
+  "era_region": "US, about 1994-2007",
+  "tempo_bpm": [
+   150,
+   190
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight 8ths in the verse and 16ths in the chorus, click-tight",
+  "setup": "A humbucker guitar into a tight high-gain amp, open fifths in the verse and octave power chords in the chorus, a clean channel for the intro hook",
+  "skeleton": "Palm-muted open-fifth 8ths with light accents on 1, 3 and the 'and' of 4; the chorus opens the muting and doubles to 16ths under the vocal hook.",
+  "figure_length_bars": 1,
+  "repetition": "One bar repeats through the verse; the chorus changes the subdivision rather than the chord",
+  "variation": "Adds a 16th chug on the 'a' of 2, chokes the final 16th, or moves the hook to the top string for the last chorus",
+  "phrase_ends": "Bar 4 adds a muted 16th and a choke; bar 8 drives 16ths through beats 3-4 into the chorus",
+  "sections": {
+   "intro": "Clean or filtered guitar hook, 4 bars, crash on the downbeat",
+   "verse": "Palm-muted 8ths, open fifths, tight to the kick",
+   "pre_chorus": "Guitar opens and sustains while the snare build doubles",
+   "chorus": "Open octave fifths, 16th drive and a lead line doubling the vocal",
+   "bridge": "Half-time or clean arpeggio, drums sparse, then a tom build",
+   "breakdown": "Vocal and one guitar, then a full-band re-entry on a crash",
+   "solo": "Short melodic lead over the chorus groove",
+   "outro": "Final chorus tag, then a stop or a ringing chord"
+  },
+  "dynamics": "Verse chugs 6-7, chorus downstrokes 8-9; the lift comes from the subdivision and the open strings",
+  "register": "MIDI 45..79 (rhythm-guitar working range; middle C = 60 = C3)",
+  "harmony": "Open fifths in the verse, octave power chords in the chorus, and a single-note major-pentatonic hook on top",
+  "interplay": "Locks to the kick and the bass 8ths, doubles the vocal hook in the chorus, and leaves the pre-chorus snare build to the kit",
+  "fake_signs": [
+   "No difference between verse 8ths and chorus 16ths",
+   "No palm mute in the verse",
+   "A blues solo in a pop-punk chorus",
+   "Clean arpeggios where the chorus should open up",
+   "The same guitar part in every section"
+  ],
+  "references": [
+   {
+    "artist": "blink-182",
+    "title": "All the Small Things",
+    "why": "Palm-muted verse and open chorus under a vocal hook"
+   },
+   {
+    "artist": "Green Day",
+    "title": "Basket Case",
+    "why": "Fast downstrokes with a tight pop-punk pocket"
+   },
+   {
+    "artist": "Sum 41",
+    "title": "Fat Lip",
+    "why": "Riff and octave hook trading with the vocal"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Ralph Denyer, The Guitar Handbook, 1982",
+    "url": "",
+    "supports": "setup, skeleton"
+   },
+   {
+    "source": "Troy Stetina, Speed Mechanics for Lead Guitar, 1992",
+    "url": "",
+    "supports": "skeleton"
+   },
+   {
+    "source": "Yu-Hua Chen et al., EGDB (Electric Guitar Database), 2022",
+    "url": "",
+    "supports": "skeleton"
+   },
+   {
+    "source": "Ted Greene, Chord Chemistry, 1971",
+    "url": "",
+    "supports": "harmony"
+   },
+   {
+    "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+    "url": "",
+    "supports": "sections"
+   },
+   {
+    "source": "Bobby Owsinski and Paul Ill, The Studio Musician's Handbook, 2009",
+    "url": "",
+    "supports": "interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Rock/Guitar/grunge",
+  "genre": "Rock",
+  "instrument": "Guitar",
+  "style": "grunge",
+  "app_id": null,
+  "also_called": [
+   "slack-tuned-guitar",
+   "quiet-loud-guitar"
+  ],
+  "era_region": "US Pacific Northwest, about 1988-1996",
+  "tempo_bpm": [
+   90,
+   140
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; loose straight feel with the guitar slightly behind the snare",
+  "setup": "A detuned guitar into a loud, mid-heavy amp with fuzz or overdrive, open fifths, no high-gain precision and no noise gate",
+  "skeleton": "Slack open-fifth figure: a hit on 1 that rings, a second on the 'and' of 2, a late hit on beat 3 and the 'and' of 4, with the rests left noisy.",
+  "figure_length_bars": 1,
+  "repetition": "One bar repeats with deliberate slack; the figure is not locked to the grid",
+  "variation": "Drops beat 3, adds an extra ring on the 'e' of 4, or lets a chord ring through the next bar instead of re-attacking",
+  "phrase_ends": "Bar 4 leaves a dead-note scrape on the 'and' of 4; bar 8 lets the last chord ring into the feedback",
+  "sections": {
+   "intro": "Clean or filtered guitar first, drums entering on bar 3 or 5 with a loose fill",
+   "verse": "Quiet open fifths, long rings, lots of room",
+   "pre_chorus": "Guitar opens and sustains while the snare thickens, then a 1-bar drop",
+   "chorus": "Loud open fifths, doubled, with the vocal inside the guitar wall",
+   "bridge": "Noise, feedback or a half-time groove, guitar sparse",
+   "breakdown": "Quiet verse groove returns, then a loud re-entry",
+   "solo": "Noise lead over the chorus groove, few fills",
+   "outro": "Riff repeats, feedback rings, or a sudden stop"
+  },
+  "dynamics": "Verse 5-6 with audible fret noise, chorus 8-9; the dynamic jump is the point, not a level change",
+  "register": "MIDI 45..79 (rhythm-guitar working range; middle C = 60 = C3)",
+  "harmony": "Open fifths, sometimes tuned slightly against the bass; no thirds in the rhythm part, and the b3 appears only over a minor tonic",
+  "interplay": "Follows the snare and the vocal rather than the kick, and leaves the bass riff and the ghost notes to the kit",
+  "fake_signs": [
+   "Tight, quantized chugs under a slack grunge feel",
+   "A bright, polished chorus guitar",
+   "No feedback or noise between phrases",
+   "Double-tracked perfection in a loose arrangement",
+   "The same guitar density in the quiet verse and the loud chorus"
+  ],
+  "references": [
+   {
+    "artist": "Nirvana",
+    "title": "Smells Like Teen Spirit",
+    "why": "Quiet verse and loud open-fifth chorus"
+   },
+   {
+    "artist": "Pearl Jam",
+    "title": "Even Flow",
+    "why": "Riff-led guitar inside a dense rhythm section"
+   },
+   {
+    "artist": "Soundgarden",
+    "title": "Black Hole Sun",
+    "why": "Detuned open chords with a wide dynamic range"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Ralph Denyer, The Guitar Handbook, 1982",
+    "url": "",
+    "supports": "setup, skeleton"
+   },
+   {
+    "source": "Yu-Hua Chen et al., EGDB (Electric Guitar Database), 2022",
+    "url": "",
+    "supports": "skeleton"
+   },
+   {
+    "source": "Ted Greene, Chord Chemistry, 1971",
+    "url": "",
+    "supports": "harmony"
+   },
+   {
+    "source": "Qingyang Xi et al., GuitarSet, 2018",
+    "url": "",
+    "supports": "harmony"
+   },
+   {
+    "source": "Mark Yarm, Everybody Loves Our Town, 2011",
+    "url": "",
+    "supports": "sections"
+   },
+   {
+    "source": "Michael Azerrad, Our Band Could Be Your Life, 2001",
+    "url": "",
+    "supports": "sections"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "low",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Rock/Guitar/alt-indie-rock",
+  "genre": "Rock",
+  "instrument": "Guitar",
+  "style": "alt-indie-rock",
+  "app_id": null,
+  "also_called": [
+   "jangly-indie-guitar",
+   "clean-double-stop-guitar"
+  ],
+  "era_region": "US and UK, about 1983-2005",
+  "tempo_bpm": [
+   110,
+   160
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; even straight 8ths, dry and articulate",
+  "setup": "A clean or edge-of-breakup guitar into a small amp with a compressor, shell double stops and open fifths, no high gain",
+  "skeleton": "Clean shell comp: a two-note fifth on 1, a push on the 'and' of 2, a quarter on 3 and space in beat 4; the last hit sometimes opens to a fifth-plus-octave shell.",
+  "figure_length_bars": 1,
+  "repetition": "One bar repeats with small changes; the shaker and bass carry the constant",
+  "variation": "Opens the last hit to a fifth-plus-octave shell, drops beat 3, or trades two-bar fragments with the keys",
+  "phrase_ends": "Bar 4 adds a shell on the 'a' of 4; bar 8 rings the open shell into the crash",
+  "sections": {
+   "intro": "Guitar or bass hook for 4-8 bars, drums entering on the downbeat or after 4 bars",
+   "verse": "Clean shells and open fifths, dry and even",
+   "pre_chorus": "Guitar sustains while the bass climbs and the snare builds, then a 1-beat stop",
+   "chorus": "Brighter shells, a busier kick and a doubled vocal hook",
+   "bridge": "Sparse, often bass and vocal, guitar out for 4 bars",
+   "breakdown": "One chord or a drone, band re-enters on a crash",
+   "solo": "Rare; a short melodic lead over the verse groove",
+   "outro": "Riff or chord repeat, ending on a stop or a short fade"
+  },
+  "dynamics": "Even 5-7 with a light attack; the chorus is wider and slightly louder, never distorted",
+  "register": "MIDI 45..79 (rhythm-guitar working range; middle C = 60 = C3)",
+  "harmony": "Shell voicings (R+5, 5+8) and occasional full triads on the top strings; no thirds under the verse vocal",
+  "interplay": "Locks to the dry backbeat and the picked bass, trades short fragments with the keys, and leaves the vocal in the clear",
+  "fake_signs": [
+   "Stadium-sized distortion under a dry small-amp part",
+   "16th chugs in an even 8th style",
+   "No clean tone anywhere in the arrangement",
+   "A hook that never changes register between verse and chorus",
+   "A big produced solo in a song built on restraint"
+  ],
+  "references": [
+   {
+    "artist": "R.E.M.",
+    "title": "The One I Love",
+    "why": "Clean shell arpeggios and a dry backbeat"
+   },
+   {
+    "artist": "Pixies",
+    "title": "Debaser",
+    "why": "Quiet-loud guitar fragments with space"
+   },
+   {
+    "artist": "Sonic Youth",
+    "title": "Teen Age Riot",
+    "why": "Open tunings and layered clean guitars"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Ralph Denyer, The Guitar Handbook, 1982",
+    "url": "",
+    "supports": "setup, skeleton"
+   },
+   {
+    "source": "Ted Greene, Chord Chemistry, 1971",
+    "url": "",
+    "supports": "harmony"
+   },
+   {
+    "source": "Yu-Hua Chen et al., EGDB (Electric Guitar Database), 2022",
+    "url": "",
+    "supports": "skeleton"
+   },
+   {
+    "source": "Qingyang Xi et al., GuitarSet, 2018",
+    "url": "",
+    "supports": "skeleton, harmony"
+   },
+   {
+    "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+    "url": "",
+    "supports": "sections"
+   },
+   {
+    "source": "Bobby Owsinski and Paul Ill, The Studio Musician's Handbook, 2009",
+    "url": "",
+    "supports": "interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "high",
+   "sections": "medium",
+   "harmony": "high",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Rock/Guitar/halftime-rock",
+  "genre": "Rock",
+  "instrument": "Guitar",
+  "style": "halftime-rock",
+  "app_id": null,
+  "also_called": [
+   "slow-riff-guitar",
+   "drop-tuned-halftime"
+  ],
+  "era_region": "US and UK, about 1991-2010",
+  "tempo_bpm": [
+   70,
+   90
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; half-time feel with the guitar behind the snare",
+  "setup": "A down-tuned guitar into a thick, fuzzy amp, open fifths, long sustain and no fast picking",
+  "skeleton": "One held fifth on beat 1 and one on beat 3, each left to ring for two slow beats; a choke on the 'and' of 2 or a late muted hit is the only movement.",
+  "figure_length_bars": 1,
+  "repetition": "One bar repeats for long stretches; the space is the figure",
+  "variation": "Chokes the ring on the 'and' of 2, adds a short muted hit on the 'and' of 4, or opens the last chord into the next section",
+  "phrase_ends": "Bar 4 adds a short muted hit; bar 8 rolls the last chord into the crash and lets it ring",
+  "sections": {
+   "intro": "Riff alone or drums and bass, 4-8 bars, crash on bar 1 of the full band",
+   "verse": "Held open fifths on 1 and 3, long rings, lots of space",
+   "pre_chorus": "Guitar opens and sustains while the bass climbs, then a 1-bar drop",
+   "chorus": "Heavier fifths, a busier kick and open hats, guitar still sparse",
+   "bridge": "Drums out or a floor-tom pulse, guitar clean and held",
+   "breakdown": "Full stop, then a bar of toms into the last chorus",
+   "solo": "Sparse, over the verse groove, with long notes",
+   "outro": "Riff repeats and rings out, or a hard stop"
+  },
+  "dynamics": "5-6 in the verse, 8-9 in the chorus; the lift comes from weight and sustain, not more attacks",
+  "register": "MIDI 45..79 (rhythm-guitar working range; middle C = 60 = C3)",
+  "harmony": "Open fifths with the root doubled at the octave; no thirds, and the b3 appears only over a minor tonic",
+  "interplay": "Locks to the kick on 1 and the 'and' of 2 and to the bass root, and leaves beat 4 and the vocal line open",
+  "fake_signs": [
+   "Filling the space with 16th chugs",
+   "A busy riff under a half-time backbeat",
+   "No sustain, so the chords stop dead",
+   "The chorus doubling the note density instead of the weight",
+   "Crashes on every bar under the guitar"
+  ],
+  "references": [
+   {
+    "artist": "Led Zeppelin",
+    "title": "When the Levee Breaks",
+    "why": "Huge open riff with space between hits"
+   },
+   {
+    "artist": "Queens of the Stone Age",
+    "title": "No One Knows",
+    "why": "Drop-tuned riff in a half-time pocket"
+   },
+   {
+    "artist": "Deftones",
+    "title": "Change (In the House of Flies)",
+    "why": "Long held chords and spacious dynamics"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Ralph Denyer, The Guitar Handbook, 1982",
+    "url": "",
+    "supports": "setup, skeleton"
+   },
+   {
+    "source": "Ted Greene, Chord Chemistry, 1971",
+    "url": "",
+    "supports": "harmony"
+   },
+   {
+    "source": "Yu-Hua Chen et al., EGDB (Electric Guitar Database), 2022",
+    "url": "",
+    "supports": "skeleton"
+   },
+   {
+    "source": "No dedicated half-time rock guitar method found; the spaced riff role is drawn from recordings",
+    "url": "",
+    "supports": "sections, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "low",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Rock/Guitar/southern-rock",
+  "genre": "Rock",
+  "instrument": "Guitar",
+  "style": "southern-rock",
+  "app_id": null,
+  "also_called": [
+   "double-stop-guitar",
+   "boogie-rock-guitar"
+  ],
+  "era_region": "US South, about 1969-1979",
+  "tempo_bpm": [
+   80,
+   120
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight 8ths with a late, swampy feel and a light boogie lilt",
+  "setup": "Two guitars: one clean or edge-of-breakup for double stops, one slide or heavier for the riff; open fifths and shell double stops",
+  "skeleton": "Double-stop shell comp: a root-fifth on beat 1, a push on the 'and' of 2, a quarter on beat 3 and open space; the second guitar answers with a third or sixth above.",
+  "figure_length_bars": 1,
+  "repetition": "One bar repeats under the verse; the second guitar answers in the gaps",
+  "variation": "Adds a fifth-plus-octave shell on the 'and' of 4, moves the push to the 'a' of 2, or trades the answer with the organ",
+  "phrase_ends": "Bar 4 ends on a fifth-plus-octave shell; bar 8 climbs through double stops into the chorus",
+  "sections": {
+   "intro": "Riff or organ swell, 4-8 bars, drums enter with a simple fill",
+   "verse": "Double-stop shells with space on beat 4, organ pads underneath",
+   "pre_chorus": "Guitar sustains while the bass walks up, then a push on the 'and' of 4",
+   "chorus": "Brighter double stops, a third or sixth harmony and organ swells",
+   "bridge": "Solo section or a 4-bar organ break",
+   "breakdown": "Band drops to bass and vocal, guitar out",
+   "solo": "Two guitars trade 4-bar phrases over the verse groove",
+   "outro": "Vamp the chorus, fade or end on a unison hit"
+  },
+  "dynamics": "Accents 6-8 with a late attack; the chorus is wider and one step louder",
+  "register": "MIDI 45..79 (rhythm-guitar working range; middle C = 60 = C3)",
+  "harmony": "Root-fifth shells with major or minor thirds added on the upper strings; the second guitar harmonises in thirds and sixes",
+  "interplay": "Locks to the snare and the boogie bass, answers the vocal in the gaps, and leaves the organ and the kick to the rest of the band",
+  "fake_signs": [
+   "Only one guitar in the arrangement",
+   "Hard-rock chugs under a laid-back groove",
+   "No double stops or harmony guitar",
+   "No clean or edge-of-breakup tone",
+   "A chorus that is louder but not wider"
+  ],
+  "references": [
+   {
+    "artist": "Lynyrd Skynyrd",
+    "title": "Sweet Home Alabama",
+    "why": "Double-stop harmony under a two-guitar arrangement"
+   },
+   {
+    "artist": "The Allman Brothers Band",
+    "title": "Ramblin' Man",
+    "why": "Clean boogie comp with organ padding"
+   },
+   {
+    "artist": ".38 Special",
+    "title": "Hold On Loosely",
+    "why": "Layered guitars with a plain backbeat"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Ralph Denyer, The Guitar Handbook, 1982",
+    "url": "",
+    "supports": "setup, skeleton"
+   },
+   {
+    "source": "Ted Greene, Chord Chemistry, 1971",
+    "url": "",
+    "supports": "harmony"
+   },
+   {
+    "source": "Yu-Hua Chen et al., EGDB (Electric Guitar Database), 2022",
+    "url": "",
+    "supports": "skeleton"
+   },
+   {
+    "source": "Qingyang Xi et al., GuitarSet, 2018",
+    "url": "",
+    "supports": "harmony"
+   },
+   {
+    "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+    "url": "",
+    "supports": "sections"
+   },
+   {
+    "source": "Bobby Owsinski and Paul Ill, The Studio Musician's Handbook, 2009",
+    "url": "",
+    "supports": "interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "high",
+   "sections": "medium",
+   "harmony": "high",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Rock/Guitar/post-rock",
+  "genre": "Rock",
+  "instrument": "Guitar",
+  "style": "post-rock",
+  "app_id": null,
+  "also_called": [
+   "delay-arpeggio-guitar",
+   "build-guitar"
+  ],
+  "era_region": "US, Canada and UK, about 1994-2015",
+  "tempo_bpm": [
+   80,
+   130
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   },
+   {
+    "meter": "6/8",
+    "grouping": "6+6"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight 8ths in the arpeggio, no swing, tempo steady through the build",
+  "setup": "A clean guitar into a long delay and reverb, mono arpeggios, no distortion until the peak and no fast picking",
+  "skeleton": "Clean mono arpeggio: root, fifth and octave in 8ths, each note left ringing into the next; the figure repeats for 8 or 16 bars while the band layers.",
+  "figure_length_bars": 1,
+  "repetition": "One bar repeats for a whole 8- or 16-bar build, with the same fingering and a slowly rising velocity",
+  "variation": "Adds the ninth on the 'and' of 3, moves the octave to the top string, or lets the last note ring through the next bar",
+  "phrase_ends": "Bar 4 adds one ninth; bar 8 runs the arpeggio into the delay and lets it decay into the peak",
+  "sections": {
+   "intro": "One clean figure alone, 8-16 bars, no drums",
+   "verse": "Clean arpeggio, no distortion, bass pedal, drums entering with rim and ride",
+   "pre_chorus": "Drums enter with kick and snare, guitar layers a second figure",
+   "chorus": "Full backbeat, tremolo or distortion, octave layers and a wider arpeggio",
+   "bridge": "Strip to one instrument or a drone for 8 bars",
+   "breakdown": "Band out, single guitar or piano for 8 bars",
+   "solo": "Rare; the solo is a layered guitar melody over the peak groove",
+   "outro": "Return to the intro figure, decay or a final hit"
+  },
+  "dynamics": "3-5 in the quiet sections, 7-9 at the peak; the build adds layers and register before it adds volume",
+  "register": "MIDI 48..88 (arpeggio working range; middle C = 60 = C3)",
+  "harmony": "Open intervals (R, 5, 8, 9) with no thirds in the quiet sections; full chords only at the peak",
+  "interplay": "Locks to the kick and the bass pedal for long stretches, layers above the kit, and leaves the cymbal swells and the low end to the band",
+  "fake_signs": [
+   "A build made only by raising volume",
+   "Full distortion from bar 1 of a quiet intro",
+   "16th chugs inside a clean arpeggio",
+   "A new chord every bar instead of a repeated figure",
+   "No dynamic layering across a 16-bar build"
+  ],
+  "references": [
+   {
+    "artist": "Explosions in the Sky",
+    "title": "Your Hand in Mine",
+    "why": "Repeated clean arpeggios growing into a peak"
+   },
+   {
+    "artist": "Mogwai",
+    "title": "Take Me Somewhere Nice",
+    "why": "Layered clean guitars with long delays"
+   },
+   {
+    "artist": "Sigur Ros",
+    "title": "Svefn-g-englar",
+    "why": "Slow builds with a repeated guitar figure"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Mick Goodrick, The Advancing Guitarist, 1987",
+    "url": "",
+    "supports": "skeleton, harmony"
+   },
+   {
+    "source": "Ralph Denyer, The Guitar Handbook, 1982",
+    "url": "",
+    "supports": "setup"
+   },
+   {
+    "source": "Qingyang Xi et al., GuitarSet, 2018",
+    "url": "",
+    "supports": "skeleton, harmony"
+   },
+   {
+    "source": "No dedicated post-rock guitar method found; the layered build role is drawn from recordings",
+    "url": "",
+    "supports": "sections, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "low",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ }
+]

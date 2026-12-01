@@ -1,0 +1,918 @@
+[
+  {
+    "id": "Caribbean/Horns/ska",
+    "genre": "Caribbean",
+    "instrument": "Horns",
+    "style": "ska",
+    "app_id": null,
+    "also_called": [
+      "ska horn section",
+      "two-bar horn answer",
+      "offbeat stabs"
+    ],
+    "era_region": "Jamaica, 1962-1967; UK 2-tone revival 1979-1983",
+    "tempo_bpm": [
+      140,
+      180
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the section pushes the offbeat)",
+    "setup": "A three-piece section (trumpet, tenor sax, trombone) written close, no mutes, bright and short. The section answers the vocal in two-bar phrases and doubles the skank rhythm only at phrase ends.",
+    "skeleton": "A three-note stab (R+5+8) on the 'and' of 1 and 3, a held note on the 'and' of 2, and a rising answer on the 'and' of 4. Each note is shorter than an 8th except the held one.",
+    "figure_length_bars": 1,
+    "repetition": "The two-bar answer repeats under the verse; the section rests while the vocal speaks.",
+    "variation": "The last stab gains a 9 or the tenor moves to a 6; one or two steps.",
+    "phrase_ends": "Bars 3 and 4 double the skank rhythm in four stabs; bar 8 climbs 5-8-9 into the chorus.",
+    "sections": {
+      "intro": "The horn riff alone for four or eight bars, no vocal.",
+      "verse": "Short answers on the offbeats, long rests while the vocal speaks.",
+      "pre_chorus": "The last two bars add a 9 and repeat the rising answer.",
+      "chorus": "The section doubles the skank rhythm and plays a fuller last beat.",
+      "bridge": "One horn takes a solo over the verse form; the section drops to two parts.",
+      "breakdown": "The section rests for four bars and returns on the chorus.",
+      "solo": "The solo horn trades two-bar phrases with the rhythm section.",
+      "outro": "The riff repeats, then a unison stop on beat 1."
+    },
+    "dynamics": "8 on the first stab, 7 on the answer, 6 on the held note; the section is mixed forward but short.",
+    "register": "MIDI 55..79 (trumpet to 79, trombone to 55)",
+    "harmony": "Close three-part voicings on R, 5 and 8, with 9 and 6 as colour. No thirds in the fixed stabs because the chart changes quality.",
+    "interplay": "Answers the vocal in the gaps; doubles the guitar skank at phrase ends; leaves the verse body to the rhythm section.",
+    "fake_signs": [
+      "Horns playing through the verse instead of answering.",
+      "Long pads under a ska vocal.",
+      "A single saxophone line where the style wants a section.",
+      "Stabs on the downbeat.",
+      "A smooth jazz tone with no bite."
+    ],
+    "references": [
+      {
+        "artist": "The Skatalites",
+        "title": "Guns of Navarone",
+        "why": "two-bar horn riff over a ska rhythm"
+      },
+      {
+        "artist": "Toots and the Maytals",
+        "title": "54-46 Was My Number",
+        "why": "horn answers behind the vocal"
+      },
+      {
+        "artist": "The Specials",
+        "title": "A Message to You Rudy",
+        "why": "2-tone horn stabs"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Heather Augustyn, Ska: An Oral History (2010)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae, 3rd ed. (2004)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Lloyd Bradley, Bass Culture: When Reggae Was King (2000)",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated Caribbean horn-section method found; section size, voicing and mute choice follow the recordings named above",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Horns/rocksteady",
+    "genre": "Caribbean",
+    "instrument": "Horns",
+    "style": "rocksteady",
+    "app_id": null,
+    "also_called": [
+      "rocksteady horns",
+      "soft horn answer",
+      "two-part section"
+    ],
+    "era_region": "Jamaica, 1966-1969",
+    "tempo_bpm": [
+      80,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, played behind the beat)",
+    "setup": "A two- or three-piece section with a soft, round tone and no mutes. The horns play short melodic answers on the 'e' of 2 and 4, not stabs.",
+    "skeleton": "A two-note shell (R+5) on the 'e' of 2, held three steps, and a second answer on the 'e' of 4, held two. The line moves by step, not by leap.",
+    "figure_length_bars": 1,
+    "repetition": "The same two-bar answer for the verse; the section is a colour under the vocal.",
+    "variation": "The first answer rises to a 9 or the second falls to a 6; two steps.",
+    "phrase_ends": "The last bar adds a third answer on beat 3 and a b7 on beat 4 that resolves into the chorus.",
+    "sections": {
+      "intro": "A short organ line or the guitar alone; horns enter in the second half.",
+      "verse": "Soft answers on the 'and' of 2 and 4, long rests.",
+      "pre_chorus": "The first answer rises and the second is held longer.",
+      "chorus": "The section plays fuller two-note answers and a b7 at the end.",
+      "bridge": "Trombone takes the melody over the verse form.",
+      "breakdown": "Horns rest for four bars.",
+      "solo": "Trombone or organ solo with the section answering.",
+      "outro": "Fade on the chorus, or a stop on beat 1 with the horns holding."
+    },
+    "dynamics": "6 on both answers, 5 on the added note; the section sits under the vocal.",
+    "register": "MIDI 50..74",
+    "harmony": "Two-part shells on R and 5, with 9 and 6; the third is left to the vocal.",
+    "interplay": "Answers the vocal on the 'e' of 2 and 4; locks with the guitar skank; leaves the bass hook alone.",
+    "fake_signs": [
+      "Ska-style stabs at rocksteady tempo.",
+      "A bright, hard tone.",
+      "Horns playing the bass hook.",
+      "A full four-part shout where the style wants two notes."
+    ],
+    "references": [
+      {
+        "artist": "Alton Ellis",
+        "title": "Rock Steady",
+        "why": "soft horn answer under a soul vocal"
+      },
+      {
+        "artist": "The Paragons",
+        "title": "The Tide Is High",
+        "why": "two-part section behind the lyric"
+      },
+      {
+        "artist": "Desmond Dekker",
+        "title": "007 (Shanty Town)",
+        "why": "short horn phrase at the end of the verse"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae, 3rd ed. (2004)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Lloyd Bradley, Bass Culture: When Reggae Was King (2000)",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated Caribbean horn-section method found; section size, voicing and mute choice follow the recordings named above",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Horns/reggae-one-drop",
+    "genre": "Caribbean",
+    "instrument": "Horns",
+    "style": "reggae-one-drop",
+    "app_id": null,
+    "also_called": [
+      "one drop horns",
+      "dub horn answer",
+      "two-piece section"
+    ],
+    "era_region": "Jamaica, 1968-1980",
+    "tempo_bpm": [
+      65,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the space is the feel)",
+    "setup": "A two-piece section (trumpet and trombone) with a dark, dry tone. The horns play one short answer per bar and then rest for two.",
+    "skeleton": "A two-note shell (R+5) on the 'and' of 2, held four steps, and a single note on the 'and' of 4. Beat 1 and beat 3 are empty.",
+    "figure_length_bars": 1,
+    "repetition": "The one-bar answer repeats every four bars; the silence is part of the arrangement.",
+    "variation": "The answer moves to the 'and' of 2 or the last note falls to a b7; one or two steps.",
+    "phrase_ends": "The last bar holds the answer through beat 3 and stops before the next section.",
+    "sections": {
+      "intro": "Drums and bass, no horns; the first answer lands after eight bars.",
+      "verse": "One short answer every four bars, long rests.",
+      "pre_chorus": "The answer moves earlier and the last note is held.",
+      "chorus": "The section plays the answer twice and adds a b7 at the end.",
+      "bridge": "Horns drop out for the dub section.",
+      "breakdown": "One held note, then silence.",
+      "solo": "A single horn answers the vocal line, not a solo.",
+      "outro": "Stop on beat 3 or a fade over the delay tail."
+    },
+    "dynamics": "5 on the shell, 4 on the single note; the horns are a distant answer.",
+    "register": "MIDI 50..74",
+    "harmony": "R+5 shells with 9 and b7; no thirds.",
+    "interplay": "Answers the vocal after the beat-3 drop; leaves beat 1 to the bass; never doubles the skank.",
+    "fake_signs": [
+      "Horns playing every bar.",
+      "A bright ska stab.",
+      "A four-part pad under the vocal.",
+      "Horns doubling the bass hook."
+    ],
+    "references": [
+      {
+        "artist": "Bob Marley and the Wailers",
+        "title": "Stir It Up",
+        "why": "one short horn answer per phrase"
+      },
+      {
+        "artist": "The Abyssinians",
+        "title": "Satta Massagana",
+        "why": "dark two-part answer"
+      },
+      {
+        "artist": "Burning Spear",
+        "title": "Marcus Garvey",
+        "why": "horn fragment after the drop"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae, 3rd ed. (2004)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Lloyd Bradley, Bass Culture: When Reggae Was King (2000)",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated Caribbean horn-section method found; section size, voicing and mute choice follow the recordings named above",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Horns/rockers",
+    "genre": "Caribbean",
+    "instrument": "Horns",
+    "style": "rockers",
+    "app_id": null,
+    "also_called": [
+      "rockers horns",
+      "offbeat stabs",
+      "hard section"
+    ],
+    "era_region": "Jamaica, 1974-1979, Channel One",
+    "tempo_bpm": [
+      72,
+      88
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, heavier attack)",
+    "setup": "A three-piece section with a harder attack and a bit more air than a one-drop; the horns play rhythmic stabs on the offbeats and a sustained answer at the end of the phrase.",
+    "skeleton": "R+5+8 on the 'and' of 1, 2 and 3, short, then a held R+5+9 on beat 4. The section is denser than a one-drop but still leaves beat 1.",
+    "figure_length_bars": 1,
+    "repetition": "A two-bar pattern; the stabs repeat, the held answer changes every four bars.",
+    "variation": "One stab gains a 9 or the held answer drops to a 6; two steps.",
+    "phrase_ends": "The last bar turns the last two beats into a four-note run and lands on a b7.",
+    "sections": {
+      "intro": "Drum and bass only; horns enter on the second half.",
+      "verse": "Offbeat stabs and a held answer at the end of each two-bar phrase.",
+      "pre_chorus": "The stabs gain a 9 and the held answer is longer.",
+      "chorus": "The section plays fuller stabs and a four-note run at the end.",
+      "bridge": "Horns drop to one long note under the DJ.",
+      "breakdown": "Horns rest for four bars.",
+      "solo": "Horn solo over the verse form, with the section answering.",
+      "outro": "Stop on the beat-3 drop with a crash."
+    },
+    "dynamics": "8 on the stabs, 6 on the held note; the section pushes the chorus.",
+    "register": "MIDI 52..79",
+    "harmony": "R+5+8 with 9 and b7; no thirds.",
+    "interplay": "Pushes with the bass 8th passes; answers the vocal; leaves the 16th hats and the bubble to the keys.",
+    "fake_signs": [
+      "One-drop sparseness with rockers drums.",
+      "A smooth tone with no attack.",
+      "Horns playing through the vocal.",
+      "A single held pad."
+    ],
+    "references": [
+      {
+        "artist": "Johnny Clarke",
+        "title": "None Shall Escape the Judgement",
+        "why": "offbeat stabs over a rockers kit"
+      },
+      {
+        "artist": "Augustus Pablo",
+        "title": "King Tubby Meets Rockers Uptown",
+        "why": "horn answer under a heavy mix"
+      },
+      {
+        "artist": "The Mighty Diamonds",
+        "title": "Right Time",
+        "why": "hard section stabs"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae, 3rd ed. (2004)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Lloyd Bradley, Bass Culture: When Reggae Was King (2000)",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated Caribbean horn-section method found; section size, voicing and mute choice follow the recordings named above",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Horns/steppers",
+    "genre": "Caribbean",
+    "instrument": "Horns",
+    "style": "steppers",
+    "app_id": null,
+    "also_called": [
+      "steppers horns",
+      "clipped stabs",
+      "four on the floor section"
+    ],
+    "era_region": "Jamaica, 1975-1985",
+    "tempo_bpm": [
+      70,
+      85
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the kick supplies the drive)",
+    "setup": "A three-piece section with a tight, clipped attack, playing rhythmic stabs on the offbeats over the four-on-the-floor kick.",
+    "skeleton": "R+5+8 on steps 3, 7, 11 and 15, one step each, with equal accents on the four offbeat stabs. The section is a rhythm instrument, not a melody.",
+    "figure_length_bars": 1,
+    "repetition": "One bar, strict; the stabs repeat with the kick.",
+    "variation": "One stab gains a 9 or the last stab drops out; two steps.",
+    "phrase_ends": "The last bar plays four stabs in the last beat and lands on a b7 in the chorus.",
+    "sections": {
+      "intro": "Kick and bass; the stabs enter with the hats.",
+      "verse": "Four short offbeat stabs per bar, no melody.",
+      "pre_chorus": "One stab gains a 9 and the last is held.",
+      "chorus": "The stabs are louder and the last beat fills.",
+      "bridge": "Horns drop out while the organ carries the offbeats.",
+      "breakdown": "Horns rest for two bars.",
+      "solo": "Horn solo over the four-on-the-floor, short phrases.",
+      "outro": "Stop on beat 3, or a fade over the stabs."
+    },
+    "dynamics": "8 on every offbeat stab; short and dry, with no dynamic shape inside the bar.",
+    "register": "MIDI 52..79",
+    "harmony": "R+5+8 with 9 and 6; no thirds.",
+    "interplay": "Locks with the open hat and the offbeat snare; leaves the four-on-the-floor kick to the drums; answers the bass octave.",
+    "fake_signs": [
+      "Long horn pads over steppers.",
+      "Stabs on the downbeat.",
+      "A melody where the style wants rhythm.",
+      "Horns doubling the skank guitar."
+    ],
+    "references": [
+      {
+        "artist": "Bob Marley and the Wailers",
+        "title": "Exodus",
+        "why": "clipped horn stabs over a four-on-floor kick"
+      },
+      {
+        "artist": "Burning Spear",
+        "title": "Slavery Days",
+        "why": "rhythmic section stabs"
+      },
+      {
+        "artist": "Steel Pulse",
+        "title": "Handsworth Revolution",
+        "why": "offbeat horn figure"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae, 3rd ed. (2004)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Ed Friedland, Reggae Bass (1998)",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated Caribbean horn-section method found; section size, voicing and mute choice follow the recordings named above",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Horns/dub",
+    "genre": "Caribbean",
+    "instrument": "Horns",
+    "style": "dub",
+    "app_id": null,
+    "also_called": [
+      "dub horns",
+      "horn fragment",
+      "delay tail"
+    ],
+    "era_region": "Jamaica, 1972-1985",
+    "tempo_bpm": [
+      60,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the reverb tail supplies the feel)",
+    "setup": "A two-piece section with a dark tone and a long reverb tail; the horns play one fragment per section and then disappear.",
+    "skeleton": "A single R+5 shell on beat 3, held six steps, with a short fall on the 'a' of 4. No second phrase.",
+    "figure_length_bars": 1,
+    "repetition": "The fragment returns every eight bars; the mix decides when.",
+    "variation": "The fragment moves to beat 2 or the fall drops a fourth; one or two steps.",
+    "phrase_ends": "No fill; the last bar leaves the reverb tail and silence.",
+    "sections": {
+      "intro": "One long horn note with a delay throw.",
+      "verse": "A single fragment after the vocal, then silence.",
+      "pre_chorus": "The fragment is removed and the reverb tail remains.",
+      "chorus": "The fragment returns with the full band for two bars.",
+      "bridge": "Horns are muted; the delay carries the last note.",
+      "breakdown": "One held note, then four bars of silence.",
+      "solo": "The solo is an echo, not a played line.",
+      "outro": "One echoed fragment, then silence."
+    },
+    "dynamics": "5 on the shell, 4 on the fall; the tail is the event.",
+    "register": "MIDI 48..72",
+    "harmony": "R+5 with a b7 fall; no thirds.",
+    "interplay": "Answers the vocal once, then leaves the mix to the delay; never plays through a drop-out.",
+    "fake_signs": [
+      "A continuous horn line through the dub.",
+      "No reverb or delay on the fragment.",
+      "A bright ska stab.",
+      "Horns filling every hole."
+    ],
+    "references": [
+      {
+        "artist": "Augustus Pablo",
+        "title": "King Tubby Meets Rockers Uptown",
+        "why": "one echoed horn fragment"
+      },
+      {
+        "artist": "The Upsetters",
+        "title": "Super Ape",
+        "why": "horn dropped in and out"
+      },
+      {
+        "artist": "King Tubby",
+        "title": "Dub From the Roots",
+        "why": "silence where a phrase would be"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Michael E. Veal, Dub: Soundscapes and Shattered Songs in Jamaican Reggae (2007)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae, 3rd ed. (2004)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Caribbean horn-section method found; section size, voicing and mute choice follow the recordings named above",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Horns/dancehall",
+    "genre": "Caribbean",
+    "instrument": "Horns",
+    "style": "dancehall",
+    "app_id": null,
+    "also_called": [
+      "dancehall horns",
+      "synth brass stab",
+      "sampled horn"
+    ],
+    "era_region": "Jamaica, 1985-2005",
+    "tempo_bpm": [
+      95,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight, quantised 16ths)",
+    "setup": "A synth-brass stab or a single sampled horn, not a live section; the part is one short event per riddim, heavily processed.",
+    "skeleton": "A single R+5+8 stab on the 'and' of 3, one step. Nothing else in the bar; the fall is saved for the turnaround.",
+    "figure_length_bars": 1,
+    "repetition": "The stab repeats with the riddim; it is a sample, not a phrase.",
+    "variation": "The stab moves to the 'and' of 1 or gains a 9; one step.",
+    "phrase_ends": "The last bar drops the stab and lets the vocal tag carry the turn.",
+    "sections": {
+      "intro": "Riddim alone; the stab enters with the vocal tag.",
+      "verse": "One short stab per bar, no melody.",
+      "pre_chorus": "The stab moves to the 'and' of 1.",
+      "chorus": "A second stab layer, both short and bright.",
+      "bridge": "The stab drops out for four bars.",
+      "breakdown": "One stab, then silence.",
+      "solo": "No horn solo; the deejay is the event.",
+      "outro": "Sudden stop after the last stab."
+    },
+    "dynamics": "8 on the stab, short; the horn is a percussion event.",
+    "register": "MIDI 52..79",
+    "harmony": "R+5+8 with a 9; no thirds.",
+    "interplay": "Doubles the synth stab; leaves the low end and the 16th hats to the riddim; never plays a melody.",
+    "fake_signs": [
+      "A live horn section playing a melody.",
+      "Long pads.",
+      "A jazz tone.",
+      "Horns on the downbeat."
+    ],
+    "references": [
+      {
+        "artist": "Wayne Smith",
+        "title": "Under Me Sleng Teng",
+        "why": "synth-brass stab on a digital riddim"
+      },
+      {
+        "artist": "Barrington Levy",
+        "title": "Here I Come",
+        "why": "short horn layer under a deejay"
+      },
+      {
+        "artist": "Chaka Demus and Pliers",
+        "title": "Murder She Wrote",
+        "why": "sampled horn stab"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Norman C. Stolzoff, Wake the Town and Tell the People (2000)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Sonjah Stanley Niaah, Dancehall: From Slave Ship to Ghetto (2010)",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated Caribbean horn-section method found; section size, voicing and mute choice follow the recordings named above",
+        "url": "",
+        "supports": "skeleton, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Horns/soca",
+    "genre": "Caribbean",
+    "instrument": "Horns",
+    "style": "soca",
+    "app_id": null,
+    "also_called": [
+      "soca horns",
+      "carnival brass",
+      "call and response section"
+    ],
+    "era_region": "Trinidad and Tobago, 1975-2005",
+    "tempo_bpm": [
+      150,
+      165
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths at Carnival tempo)",
+    "setup": "A three- or four-piece section with a bright, forward tone, playing short offbeat stabs and a call-and-response riff with the vocal.",
+    "skeleton": "R+5+8+9 (cluster) on steps 3, 7, 11 and 15, one step each. The section is bright and tight, and the answer is saved for the phrase end.",
+    "figure_length_bars": 1,
+    "repetition": "A two-bar riff; the offbeat stabs repeat, the answer changes every four bars.",
+    "variation": "One stab gains a b7 or the answer rises to a 9; two steps.",
+    "phrase_ends": "The last bar plays a four-note run in the last beat and lands on beat 1 of the power chorus.",
+    "sections": {
+      "intro": "Riddim and iron; the horns enter on the repeat.",
+      "verse": "Short offbeat stabs under the vocal.",
+      "pre_chorus": "The stabs gain a b7 and the answer rises.",
+      "chorus": "The section doubles the synth brass and plays a four-note run.",
+      "bridge": "Horns answer the call-and-response chorus.",
+      "breakdown": "Horns rest for two bars.",
+      "solo": "Horn solo over the verse form.",
+      "outro": "Hard unison stop on beat 1."
+    },
+    "dynamics": "8 on the stabs, 9 on the answer; the section is one of the loudest things in the mix.",
+    "register": "MIDI 52..82",
+    "harmony": "Four-note clusters on R, 5, 8 and 9, with b7 as colour; no thirds.",
+    "interplay": "Doubles the synth-brass stab; answers the lead vocal; leaves the iron timeline and the kick to the percussion and drums.",
+    "fake_signs": [
+      "Horns on the downbeat.",
+      "A slow ballad tone.",
+      "No answer to the vocal.",
+      "A two-piece section where the style wants a bright four-part shout."
+    ],
+    "references": [
+      {
+        "artist": "Arrow",
+        "title": "Hot Hot Hot",
+        "why": "bright horn stabs over a Carnival kick"
+      },
+      {
+        "artist": "Alison Hinds",
+        "title": "Roll It Gal",
+        "why": "call-and-response horn riff"
+      },
+      {
+        "artist": "Bunji Garlin",
+        "title": "Differentology",
+        "why": "forward brass under a driving riddim"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Peter Manuel with Michael Largey, Caribbean Currents, 3rd ed. (2016)",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Mick Berry and Jason Gianni, The Drummer's Bible, 2nd ed. (2012), Caribbean chapter",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Caribbean horn-section method found; section size, voicing and mute choice follow the recordings named above",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Horns/calypso",
+    "genre": "Caribbean",
+    "instrument": "Horns",
+    "style": "calypso",
+    "app_id": null,
+    "also_called": [
+      "calypso horns",
+      "tent horn line",
+      "written tag"
+    ],
+    "era_region": "Trinidad, 1930-1975",
+    "tempo_bpm": [
+      110,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light lift on the offbeat 8ths, about 55-60%, not a triplet swing",
+    "setup": "A three-piece section with a warm, vocal tone, playing melodic answers between the lyric lines and a written tag at the end.",
+    "skeleton": "R+5+8 on beat 2, held two steps, then a stepwise answer on the 'and' of 3, held two. The line is melodic, not a stab.",
+    "figure_length_bars": 1,
+    "repetition": "A two-bar phrase; the section answers each vocal line and repeats the tag.",
+    "variation": "The answer rises a third or the tag falls to a 6; two steps.",
+    "phrase_ends": "The last bar plays a four-note tag and stops on beat 1.",
+    "sections": {
+      "intro": "Iron and bass; the horns enter with the kit.",
+      "verse": "Melodic answers between the lyric lines.",
+      "pre_chorus": "The answer rises a third and is held longer.",
+      "chorus": "The section plays the written tag and a fuller last beat.",
+      "bridge": "Steel pan takes the melody; the horns answer.",
+      "breakdown": "Horns rest for two bars.",
+      "solo": "Steel pan or horn solo over the form.",
+      "outro": "Written tag, then a stop on beat 1."
+    },
+    "dynamics": "6 on the answer, 7 on the tag; the section stays behind the lyric.",
+    "register": "MIDI 50..79",
+    "harmony": "R+5+8 with 9 and 6; the third is left to the vocal.",
+    "interplay": "Answers the vocal between lines; locks with the bass walk; leaves the iron and shaker to the percussion.",
+    "fake_signs": [
+      "Soca stabs at calypso tempo.",
+      "A loud backbeat section.",
+      "Horns playing through the lyric.",
+      "No written tag."
+    ],
+    "references": [
+      {
+        "artist": "Mighty Sparrow",
+        "title": "Jean and Dinah",
+        "why": "melodic horn answer under a lyric"
+      },
+      {
+        "artist": "Lord Kitchener",
+        "title": "Sugar Bum Bum",
+        "why": "warm section and written tag"
+      },
+      {
+        "artist": "Harry Belafonte",
+        "title": "Day-O (The Banana Boat Song)",
+        "why": "simple horn tag"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Donald R. Hill, Calypso Calaloo (1993)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Peter Manuel with Michael Largey, Caribbean Currents, 3rd ed. (2016)",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated Caribbean horn-section method found; section size, voicing and mute choice follow the recordings named above",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Horns/zouk",
+    "genre": "Caribbean",
+    "instrument": "Horns",
+    "style": "zouk",
+    "app_id": null,
+    "also_called": [
+      "zouk horns",
+      "synth brass",
+      "a of the beat push"
+    ],
+    "era_region": "Guadeloupe and Martinique, 1980-1995",
+    "tempo_bpm": [
+      130,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the pushes sit on the 'a')",
+    "setup": "A synth-brass section or a treated four-piece, playing tight pushes on the 'a' of every beat; the sound is bright, chorused and studio-made.",
+    "skeleton": "A four-note cluster (R+5+8+9) on steps 4, 8, 12 and 16, one step each, with the last push accented.",
+    "figure_length_bars": 1,
+    "repetition": "One bar, strict; the pushes repeat with the ti-bwa.",
+    "variation": "The last push gains a 6 or the second push drops out; two steps.",
+    "phrase_ends": "The last bar moves the pushes to 10, 12, 14 and 16 and lands on a b7.",
+    "sections": {
+      "intro": "Synth pad and ti-bwa; the brass enters on the repeat.",
+      "verse": "Short pushes on the 'a' of every beat.",
+      "pre_chorus": "The last two pushes gain a 6.",
+      "chorus": "The section doubles the synth stab and fills the last beat.",
+      "bridge": "The brass drops out while the synth solo runs.",
+      "breakdown": "One push per bar, then silence.",
+      "solo": "Synth or guitar solo; the brass answers at phrase ends.",
+      "outro": "Fade over the pushes, or a stop on beat 1."
+    },
+    "dynamics": "7 on the pushes, 8 on the last; the section is part of the 16th layer.",
+    "register": "MIDI 52..82",
+    "harmony": "R+5+8+9 clusters with 6 and b7; no thirds.",
+    "interplay": "Doubles the synth stab and the ti-bwa; leaves the bass octave and the pad to the rhythm section.",
+    "fake_signs": [
+      "A reggae horn line.",
+      "Long pads instead of pushes.",
+      "No 16th layer.",
+      "An acoustic section over a studio riddim."
+    ],
+    "references": [
+      {
+        "artist": "Kassav'",
+        "title": "Zouk la se sel medikaman nou ni",
+        "why": "synth-brass pushes against the ti-bwa"
+      },
+      {
+        "artist": "Zouk Machine",
+        "title": "Maldon",
+        "why": "bright cluster stabs"
+      },
+      {
+        "artist": "Jocelyne Beroard",
+        "title": "Siwo",
+        "why": "treated brass in a dense mix"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Jocelyne Guilbault, Zouk: World Music in the West Indies (1993)",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Peter Manuel with Michael Largey, Caribbean Currents, 3rd ed. (2016)",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated Caribbean horn-section method found; section size, voicing and mute choice follow the recordings named above",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  }
+]

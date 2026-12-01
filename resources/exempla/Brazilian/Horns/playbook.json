@@ -1,0 +1,742 @@
+[
+  {
+    "id": "Brazilian/Horns/bossa-nova",
+    "genre": "Brazilian",
+    "instrument": "Horns",
+    "style": "bossa-nova",
+    "app_id": null,
+    "also_called": [
+      "bossa horn pad",
+      "bossa flugel and trombone"
+    ],
+    "era_region": "Brazil, Rio de Janeiro and the international bossa scene, 1958 to the present",
+    "tempo_bpm": [
+      120,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight, with a soft attack and no vibrato",
+    "setup": "Flugelhorn and trombone, cup mute on the trombone, no vibrato. The section plays at the level of a speaking voice and is close-miked so the breath is audible.",
+    "skeleton": "Two players in close harmony hold a guide-tone pair, third and seventh, for two beats and then repeat it. The pair is attacked on beat 1 and beat 3 only; there is no rhythmic figure in between, because the guitar and the voice own the offbeats. When the phrase needs a lift, a fifth and ninth answers on the 'and' of 2 or the 'and' of 4, one short note and straight back to the pad.",
+    "figure_length_bars": 1,
+    "repetition": "The pad repeats for as long as the harmony holds; bossa horn writing is static by design and a section that moves every bar is a different style.",
+    "variation": "A short fifth and ninth answer on the 'and' of 2 and another on the 'and' of 4, once per eight bars.",
+    "phrase_ends": "The last bar of a section moves the pair to a colour voicing on beat 4 and holds it through the bar line; the horns never fill the last beat.",
+    "sections": {
+      "intro": "Silent; the guitar states the harmony alone",
+      "verse": "Silent, or a single pair held at the very end of the verse",
+      "pre_chorus": "Not part of the idiom",
+      "chorus": "The pad enters on the first chorus and holds third and seventh under the voice",
+      "bridge": "Two horns in close harmony for the whole bridge, the section's only real exposure",
+      "breakdown": "Silent",
+      "solo": "Silent, or one long note under the last phrase",
+      "outro": "A final held pair on the tonic, cut with the guitar's last chord"
+    },
+    "dynamics": "The pad sits at 4 to 5 and the short answers at 4; the section is always under the voice and never swells into the chorus.",
+    "register": "MIDI 55..77 (flugel in its middle register, trombone in the tenor octave; middle C = 60 = C3)",
+    "harmony": "Guide tones only: third and seventh, with the fifth or ninth as the colour on phrase ends. Roots are left to the bass, and no chord is voiced below middle C.",
+    "interplay": "Locks to the guitar's harmony and to the voice's phrase ends. Leaves every offbeat empty, which is the opposite of the samba horn section's job.",
+    "fake_signs": [
+      "A brass section playing rhythmic stabs under a bossa verse",
+      "Trumpets in the high register with a bright attack, where bossa wants flugel and trombone",
+      "Vibrato on held notes, which reads as lounge",
+      "Voicings that double the guitar's exact shapes instead of the guide tones"
+    ],
+    "references": [
+      {
+        "artist": "Antônio Carlos Jobim",
+        "title": "Wave",
+        "why": "Horn and flute colours held as pads under the guitar"
+      },
+      {
+        "artist": "Stan Getz and João Gilberto",
+        "title": "The Girl from Ipanema",
+        "why": "A single horn line at conversational level beside the voice"
+      },
+      {
+        "artist": "Elis Regina and Tom Jobim",
+        "title": "Águas de Março",
+        "why": "Two voices and a small section sharing one quiet dynamic"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2009",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Brazilian horn-section method or dataset found; the bossa pad is inferred from arranging practice and recordings",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Brazilian/Horns/samba",
+    "genre": "Brazilian",
+    "instrument": "Horns",
+    "style": "samba",
+    "app_id": null,
+    "also_called": [
+      "samba brass",
+      "samba section stabs"
+    ],
+    "era_region": "Brazil, Rio de Janeiro, 1950s to the present",
+    "tempo_bpm": [
+      92,
+      116
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the long-short lilt of the samba sits in the clipped note lengths, not in a triplet grid",
+    "setup": "Trumpet, trombone and tenor sax, straight mute in the trumpet. Notes are clipped with the tongue so each stab has a hard front and a short tail.",
+    "skeleton": "A three-part section playing short stabs on the 'and' of 1 and the 'and' of 2, voiced from the third up so the root stays with the bass and the cavaquinho. Each stab lasts one sixteenth and stops; the gap is the point, because the refrain's last syllable lands there. On the parada the section lands together with the bateria on beat 1.",
+    "figure_length_bars": 1,
+    "repetition": "The two stabs repeat through the verse; the section is an answering voice, not a melody, and the same pair for a whole refrain is correct.",
+    "variation": "Every second bar adds a short stab on the 'e' of 1 and another on the 'a' of 2, which thickens the answer under the response group.",
+    "phrase_ends": "The section lands a third and seventh on beat 2 of the last bar and holds it, so the parada has a chord under it instead of a hole.",
+    "sections": {
+      "intro": "Silent while the bateria states the call; the section enters with the refrain",
+      "verse": "The two offbeat stabs, clipped, under the voice",
+      "pre_chorus": "Silent through the parada, then one chord on beat 1 with the band",
+      "chorus": "The stabs double and the trumpet moves to its upper register",
+      "bridge": "One long chord per bar, held, while the bateria thins to surdo and tamborim",
+      "breakdown": "Silent; the puxador sings alone",
+      "solo": "The section answers the soloist's phrase ends with one stab",
+      "outro": "Final parada on beat 1, all three horns on the same chord"
+    },
+    "dynamics": "Stabs at 6 to 7, the held parada chord at 8; the section never plays between the stabs and never covers the cavaquinho.",
+    "register": "MIDI 50..79 (trumpet in its middle register, trombone and tenor below it; middle C = 60 = C3)",
+    "harmony": "Third-based voicings with the seventh when the chord is a dominant, and no root doubling. The trumpet takes the top voice and the trombone the bottom, so the section has a defined interval at every attack.",
+    "interplay": "Answers the response group and locks to the bateria's parada. Leaves beats 1 and 2 and every sixteenth between the stabs to the percussion, which is the whole arrangement.",
+    "fake_signs": [
+      "Long brass pads under a samba, where the style wants clipped stabs",
+      "Stabs on the beat instead of the 'and', which fight the surdo",
+      "A section voiced from the root down, doubling the bass",
+      "No parada chord, so the horns and the bateria land at different times"
+    ],
+    "references": [
+      {
+        "artist": "Clara Nunes",
+        "title": "Conto de Areia",
+        "why": "A brass answer under the refrain with the bateria in front"
+      },
+      {
+        "artist": "Beth Carvalho",
+        "title": "Andança",
+        "why": "Short section stabs that leave the voice alone"
+      },
+      {
+        "artist": "Paulinho da Viola",
+        "title": "Foi um Rio que Passou em Minha Vida",
+        "why": "A small section answering the refrain rather than leading it"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2009",
+        "url": "",
+        "supports": "skeleton, harmony, dynamics"
+      },
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Ed Uribe, The Essence of Brazilian Percussion and Drum Set, 1993",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Duduka Da Fonseca and Bob Weiner, Brazilian Rhythms for Drumset, 1991",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Brazilian/Horns/batucada",
+    "genre": "Brazilian",
+    "instrument": "Horns",
+    "style": "batucada",
+    "app_id": null,
+    "also_called": [
+      "bateria unison shout",
+      "batucada horn cue"
+    ],
+    "era_region": "Brazil, Rio de Janeiro and Salvador, 1930s to the present",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight and cut with the ensemble",
+    "setup": "One trumpet, or two in unison, no mute. The horn only sounds on the parada, so the player stands with the instrument down and reads the apito rather than the bar.",
+    "skeleton": "A bateria has no horn section, so the part is a single unison shout that exists only on the parada: one note on beat 1, held across the bar and cut with the ensemble. Everything else is silence. When the arrangement wants a two-note answer, the shout re-attacks on beat 2 an octave down.",
+    "figure_length_bars": 1,
+    "repetition": "There is nothing to repeat: the horn plays one held note per parada and then waits, often for thirty-two bars.",
+    "variation": "The shout re-attacks on beat 2 and drops an octave, which is the only variant a bateria arrangement uses.",
+    "phrase_ends": "The parada is the phrase end: the horn cuts with the surdo on beat 1 and does not decay into the next block.",
+    "sections": {
+      "intro": "Silent; the call belongs to the repinique or the apito",
+      "verse": "Silent",
+      "pre_chorus": "Silent through the cue",
+      "chorus": "One unison shout on the parada, held and cut",
+      "bridge": "Silent, or one short note on the new call's downbeat",
+      "breakdown": "Silent; the apito and one surdo",
+      "solo": "Silent",
+      "outro": "The final parada shout, cut with the last surdo stroke"
+    },
+    "dynamics": "One dynamic: 8 to 9 on the parada. A quiet horn in a bateria is inaudible, so there is no middle level.",
+    "register": "MIDI 58..79 (trumpet's shouting register; middle C = 60 = C3)",
+    "harmony": "Unison only, on the tonic or the fifth. A bateria shout is a cue, not a chord, and harmony would blur it.",
+    "interplay": "Locks to the surdo's beat 1 on the parada and to the apito that cues it. The horn never plays with the repinique's call, which is the percussion's job alone.",
+    "fake_signs": [
+      "A horn section playing through a batucada instead of only on the parada",
+      "A harmonised shout, where the style wants unison",
+      "A soft attack, which loses the cut against forty percussionists",
+      "Horns answering the repinique's call, which erases the call-and-response"
+    ],
+    "references": [
+      {
+        "artist": "Monobloco",
+        "title": "Monobloco Ao Vivo",
+        "why": "A bateria with no horns at all, the reference for the silence"
+      },
+      {
+        "artist": "Carlinhos Brown",
+        "title": "A Namorada",
+        "why": "A single shout cutting through a large percussion ensemble"
+      },
+      {
+        "artist": "Airto Moreira",
+        "title": "Fingers",
+        "why": "How a cue cuts across a percussion texture"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Uribe, The Essence of Brazilian Percussion and Drum Set, 1993",
+        "url": "",
+        "supports": ""
+      },
+      {
+        "source": "Alma Guillermoprieto, Samba, 1990",
+        "url": "",
+        "supports": ""
+      },
+      {
+        "source": "No dedicated batucada horn method or dataset found; the horn is absent from the idiom and the unison shout is a session convention",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Brazilian/Horns/partido-alto",
+    "genre": "Brazilian",
+    "instrument": "Horns",
+    "style": "partido-alto",
+    "app_id": null,
+    "also_called": [
+      "partido alto horns",
+      "roda horn answer"
+    ],
+    "era_region": "Brazil, Rio de Janeiro, 1930s to the present",
+    "tempo_bpm": [
+      96,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light; long sixteenths about 55 per cent, felt in the clipped answers",
+    "setup": "Alto sax and trombone, or trumpet and tenor, no mutes, played at the level of the response group. The pair stands behind the circle rather than in it.",
+    "skeleton": "Two horns answer the refrain in thirds: a pair held for a beat on beat 1 and beat 3, and a short answer on the last sixteenth of the bar so the response group can come in on top. The pair is a colour, not a melody; it fills the gap between the soloist's line and the circle's answer.",
+    "figure_length_bars": 1,
+    "repetition": "The two held pairs repeat for the whole refrain; the horns are a fixed answer and the soloist varies against them.",
+    "variation": "The 'and' of 2 gets a short third and fifth and the last sixteenth answers again when the response line is longer than usual.",
+    "phrase_ends": "The last bar of the refrain holds a second pair on beat 4 instead of answering, so the circle and the horns stop together.",
+    "sections": {
+      "intro": "Silent; the tamborim and pandeiro state the call",
+      "verse": "The two pairs under the soloist, very low",
+      "pre_chorus": "No pre-chorus",
+      "chorus": "The answer thickens and the last sixteenth is filled",
+      "bridge": "One pair per bar while the tamborim takes a new call",
+      "breakdown": "Silent; surdo and voice alone",
+      "solo": "The pairs continue under the soloist with no fills",
+      "outro": "The refrain repeats and the horns stop with the circle on the last chord"
+    },
+    "dynamics": "Pairs at 5, the last-sixteenth answer at 4; the horns never rise above the response group's voices.",
+    "register": "MIDI 52..79 (alto and tenor register; middle C = 60 = C3)",
+    "harmony": "Parallel thirds and sixths from the chord, with the third on top. The pair moves with the harmony and never plays the root, which stays with the guitar and bass.",
+    "interplay": "Answers the refrain line and leaves the last sixteenth open when the response group sings. Never plays against the tamborim's lean on the 'and' of 2.",
+    "fake_signs": [
+      "A horn section playing the melody instead of answering the refrain",
+      "Block harmony on every beat, which covers the soloist",
+      "Horns filling the last sixteenth when the response group needs it",
+      "A loud section in a circle arrangement, where the voices are the front"
+    ],
+    "references": [
+      {
+        "artist": "Martinho da Vila",
+        "title": "Casa de Bamba",
+        "why": "A small answer under a soloist with a response group"
+      },
+      {
+        "artist": "Candeia",
+        "title": "Dia de Graça",
+        "why": "The circle at low volume with the answer kept short"
+      },
+      {
+        "artist": "Chico Buarque",
+        "title": "Partido Alto",
+        "why": "The refrain answer used as an arrangement hook"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2009",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Duduka Da Fonseca and Bob Weiner, Brazilian Rhythms for Drumset, 1991",
+        "url": "",
+        "supports": ""
+      },
+      {
+        "source": "No dedicated partido-alto horn method or dataset found; the answer figure is inferred from circle practice and recordings",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Brazilian/Horns/baiao",
+    "genre": "Brazilian",
+    "instrument": "Horns",
+    "style": "baiao",
+    "app_id": null,
+    "also_called": [
+      "baiao brass",
+      "baiao section stabs"
+    ],
+    "era_region": "Brazil, Pernambuco and the Northeast, 1940s to the present",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight, with the forward lean carried by the offbeat stabs",
+    "setup": "Trumpet, trombone and tenor with straight mutes, voiced from the third up. The section is a guest in the trio and stands outside the zabumba's line, so the stabs read as punctuation rather than as a second rhythm section.",
+    "skeleton": "A three-part section answering the accordion: a stab on beat 1, a shorter one on the 'a' of 1 and a third on the 'e' of 2, all voiced with the third on top so the horns brighten the baião instead of thickening the low end. Every stab is one sixteenth and stops, and nothing plays under the accordion's melody.",
+    "figure_length_bars": 1,
+    "repetition": "The three stabs repeat for the whole verse; the accordion carries the melody and the section punctuates it.",
+    "variation": "The 'and' of 1 gets a stab and the 'a' of 2 answers, so the horns fill the two gaps the zabumba leaves at a faster tempo.",
+    "phrase_ends": "The last bar lands a third and seventh on beat 2 and holds it over the zabumba's pickup, the shout that turns the trio back into the refrain.",
+    "sections": {
+      "intro": "Silent while the accordion states the melody",
+      "verse": "The three stabs, muted, under the accordion",
+      "pre_chorus": "No pre-chorus; the stabs thin to beat 1 only",
+      "chorus": "The stabs double on the offbeats and the trumpet moves up a third",
+      "bridge": "Silent, or one held chord per bar",
+      "breakdown": "Silent; accordion and voice alone",
+      "solo": "The section answers the accordion solo's phrase ends",
+      "outro": "The refrain repeats and the section lands one final chord with the trio"
+    },
+    "dynamics": "Beat-1 stab at 7, the short answers at 5; the section stays under the accordion and never accents on the zabumba's ta.",
+    "register": "MIDI 50..77 (trumpet middle, trombone and tenor below; middle C = 60 = C3)",
+    "harmony": "Third-based voicings with the seventh on dominants and the sixth on the tonic, no root doubling. The top voice moves by step so the stabs sound like one section rather than three players.",
+    "interplay": "Answers the accordion and stays off the zabumba's ta stroke. The section's silence between stabs is what lets the triangle and the ganza be heard.",
+    "fake_signs": [
+      "Horns playing a continuous line under a baião, where the style wants three stabs",
+      "Voicings from the root up, doubling the bass and the zabumba",
+      "Stabs on the ta instead of between them",
+      "A loud section that covers the accordion, which is the trio's lead voice"
+    ],
+    "references": [
+      {
+        "artist": "Luiz Gonzaga",
+        "title": "Asa Branca",
+        "why": "The accordion line a brass section shadows when a baião is arranged with horns"
+      },
+      {
+        "artist": "Dominguinhos",
+        "title": "Eu Só Quero um Xodó",
+        "why": "A faster baião where the stabs have to stay out of the zabumba's way"
+      },
+      {
+        "artist": "Jackson do Pandeiro",
+        "title": "Chiclete com Banana",
+        "why": "A small arrangement where the section punctuates rather than leads"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2009",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Ed Uribe, The Essence of Brazilian Percussion and Drum Set, 1993",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated baião horn method found; the section arc and the balance with the trio are inferred from recordings",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Brazilian/Horns/forro",
+    "genre": "Brazilian",
+    "instrument": "Horns",
+    "style": "forro",
+    "app_id": null,
+    "also_called": [
+      "forro sax",
+      "forro pe-de-serra horn"
+    ],
+    "era_region": "Brazil, the Northeast, 1950s to the present",
+    "tempo_bpm": [
+      110,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 8ths phrased with the accordion",
+    "setup": "A single tenor sax, no mute, doubling the accordion an octave down. The player phrases with the accordion's breath rather than with the drum, so the two lines move as one.",
+    "skeleton": "Four 8th notes per bar in a single line, doubling the accordion's melody an octave down with no harmony. The line follows the accordion's phrasing and stops where it stops. Anything larger than one horn turns the trio into a forró eletrônico band, so the chair is deliberately a single voice.",
+    "figure_length_bars": 1,
+    "repetition": "The line repeats with the accordion's phrase, not with the bar; when the accordion varies, the sax varies with it.",
+    "variation": "The 'e' of 1 moves up to the third and the last sixteenth steps down to the second, the turn the accordion makes at the end of its phrase.",
+    "phrase_ends": "Beat 2 of the last bar lands the fifth and holds it through the bar line, so the refrain starts from a note rather than a stab.",
+    "sections": {
+      "intro": "Silent; the accordion states the melody",
+      "verse": "The sax doubles the accordion an octave down",
+      "pre_chorus": "Silent through the stop-time bar",
+      "chorus": "The doubling continues and the sax takes the last note of each phrase alone",
+      "bridge": "Silent, or one long note under the accordion's break",
+      "breakdown": "Silent",
+      "solo": "The sax takes eight bars of the solo while the accordion comps",
+      "outro": "The last phrase doubled, ending on the same note as the accordion"
+    },
+    "dynamics": "One level, 5 to 6, matched to the accordion; the sax must be audible but never louder than the lead it doubles.",
+    "register": "MIDI 55..77 (tenor sax written range, sounding an octave lower; middle C = 60 = C3)",
+    "harmony": "Unison with the accordion, no harmonisation. Where the accordion adds a third, the sax follows the melody, not the harmony.",
+    "interplay": "Locks to the accordion's phrasing and breath. Leaves the zabumba's ta and the triangle's sixteenths untouched, and never plays in the stop-time bar.",
+    "fake_signs": [
+      "A three-part brass section under a forró trio",
+      "A sax playing harmony instead of doubling the melody",
+      "A line phrased to the drums rather than to the accordion's breath",
+      "A bright close-miked sax that covers the accordion"
+    ],
+    "references": [
+      {
+        "artist": "Dominguinhos",
+        "title": "Eu Só Quero um Xodó",
+        "why": "The accordion line a single sax shadows in a bigger arrangement"
+      },
+      {
+        "artist": "Luiz Gonzaga",
+        "title": "Asa Branca",
+        "why": "A trio with no horn at all, the reference for the chair's restraint"
+      },
+      {
+        "artist": "Elba Ramalho",
+        "title": "De Volta pro Aconchego",
+        "why": "A produced forró where a single horn doubles the lead"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "John P. Murphy, Music in Brazil, 2006",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated forró horn method or dataset found; the single-sax chair is a session convention inferred from trio recordings",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Brazilian/Horns/mpb",
+    "genre": "Brazilian",
+    "instrument": "Horns",
+    "style": "mpb",
+    "app_id": null,
+    "also_called": [
+      "mpb horn pad",
+      "cancao brass"
+    ],
+    "era_region": "Brazil, 1965 to the present",
+    "tempo_bpm": [
+      62,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; rubato sections are common and the section waits for the voice",
+    "setup": "Three to five players (two trumpets, trombone, tenor, baritone) with cup mutes, long tones with a soft attack and no vibrato. The pad sits under the voice and can be replaced by a string pad without rewriting the arrangement.",
+    "skeleton": "The section is a pad: a three-note chord on beat 1 held through the bar, with one colour chord on the 'and' of 3. It moves only when the harmony moves, and it can hold a single chord for two bars if the lyric does. Attacks are soft and releases are tapered, so the section breathes with the singer.",
+    "figure_length_bars": 1,
+    "repetition": "The pad holds for as long as the harmony holds; a section that re-attacks every bar reads as a big band and not as MPB.",
+    "variation": "A second chord on beat 2 and a short answer on the 'and' of 4 under a lyric that moves faster than one chord per bar.",
+    "phrase_ends": "The last bar of a section moves to a colour voicing on beat 4 and holds it, so the bridge begins on a chord the verse never used.",
+    "sections": {
+      "intro": "Silent; piano or guitar states the harmony",
+      "verse": "Silent, or one held chord at the very end",
+      "pre_chorus": "Usually absent",
+      "chorus": "The pad enters and holds under the voice",
+      "bridge": "The section's main exposure: two chords per bar, still soft",
+      "breakdown": "Silent",
+      "solo": "One long note under the soloist's last phrase",
+      "outro": "A final held chord on the tonic, tapered with the piano"
+    },
+    "dynamics": "The pad sits at 4 to 5 and never swells; the chorus is louder through voicing, not through volume.",
+    "register": "MIDI 46..79 (baritone at the bottom, trumpet in the middle; middle C = 60 = C3)",
+    "harmony": "Extended voicings with the seventh and ninth, spread over two octaves and never doubled at the root. The baritone takes the lowest note and the trumpets the top, so the pad has a wide, soft spread.",
+    "interplay": "Follows the voice and the piano, and enters and leaves with the lyric. Leaves the middle register to the singer, which is why the pad is voiced wide rather than close.",
+    "fake_signs": [
+      "A bright brass attack under a quiet MPB verse",
+      "Block voicings in the singer's octave",
+      "A section that re-attacks every bar instead of holding",
+      "Playing through a rubato bar, where the voice is unaccompanied"
+    ],
+    "references": [
+      {
+        "artist": "Chico Buarque",
+        "title": "Construção",
+        "why": "A section that follows a through-composed form instead of a loop"
+      },
+      {
+        "artist": "Milton Nascimento",
+        "title": "Travessia",
+        "why": "Wide, soft voicings under a high voice"
+      },
+      {
+        "artist": "Elis Regina",
+        "title": "Como Nossos Pais",
+        "why": "The arrangement's dynamic scale, with the voice always on top"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2009",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "John P. Murphy, Music in Brazil, 2006",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated MPB horn method or dataset found; the pad is an arranging choice inferred from recordings",
+        "url": "",
+        "supports": ""
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Brazilian/Horns/samba-funk",
+    "genre": "Brazilian",
+    "instrument": "Horns",
+    "style": "samba-funk",
+    "app_id": null,
+    "also_called": [
+      "samba soul horns",
+      "samba-funk section"
+    ],
+    "era_region": "Brazil, Rio de Janeiro, 1970 to 1985, revived since 2000",
+    "tempo_bpm": [
+      95,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a clipped attack",
+    "setup": "Trumpet, trombone and tenor with straight mutes, stabs written tight and short. The section shares the accent map with the guitar riff and the percussion, so every player hits the same sixteenth.",
+    "skeleton": "Tight four-note stabs on beat 1 and the 'and' of 1, repeated on beat 3 and the 'and' of 3, with a third, flat seventh and ninth on the 'and' of 2 and a plain third, fifth and flat seventh on the 'and' of 4. Every stab is one sixteenth and stops, voiced from the third up and written to leave the backbeat and the vocal lane empty. The section is a rhythm instrument first and a harmony instrument second.",
+    "figure_length_bars": 1,
+    "repetition": "The stabs repeat as a two-bar loop with the riff; the section and the guitar play the same accents, so any variation has to be agreed between them.",
+    "variation": "A stab on beat 2 and a single fifth on the 'e' of 4, the short call and response the section uses against the vocal.",
+    "phrase_ends": "The last bar of the chorus lands a third, flat seventh and ninth on beat 4 and holds it while the percussion stops, the chord the whole band hits.",
+    "sections": {
+      "intro": "Silent over the drum break; the section enters on the last bar",
+      "verse": "The stabs under the vocal, short and dry",
+      "pre_chorus": "The stabs double and the trumpet moves up",
+      "chorus": "The section plays the full loop with the guitar, accents matched",
+      "bridge": "One held chord per bar while the percussion takes the front",
+      "breakdown": "Silent; bass and drums",
+      "solo": "The stabs continue under the solo at verse level",
+      "outro": "The loop stops on the unison hit with the whole band"
+    },
+    "dynamics": "Stabs at 6 to 7 and the held final chord at 8; the section and the guitar must be at the same level, or the riff disappears.",
+    "register": "MIDI 46..79 (trumpet middle, trombone and tenor below; middle C = 60 = C3)",
+    "harmony": "Four-note voicings with the third, flat seventh and ninth, no root. The top voice carries the riff's accent and the bottom voice stays off the bass's line.",
+    "interplay": "Shares the accent map with the guitar riff and the tamborim, and leaves the backbeat to the snare. The section never plays on beat 4 of a chorus bar unless the band hits together.",
+    "fake_signs": [
+      "Long brass pads where the style wants clipped stabs",
+      "Stabs on the beat instead of on the riff's sixteenths",
+      "A section louder than the guitar riff it is supposed to share accents with",
+      "Horns playing over the vocal in the verse"
+    ],
+    "references": [
+      {
+        "artist": "Banda Black Rio",
+        "title": "Maria Fumaça",
+        "why": "Horns and guitar sharing one accent map over a Brazilian groove"
+      },
+      {
+        "artist": "Tim Maia",
+        "title": "Sossego",
+        "why": "A section that stays out of the vocal lane"
+      },
+      {
+        "artist": "Jorge Ben",
+        "title": "Ponta de Lança Africano (Umbabarauma)",
+        "why": "Short horn answers against a percussion-heavy arrangement"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2009",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "John P. Murphy, Music in Brazil, 2006",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated samba-funk horn method or dataset found; the section is inferred from the records of the 1970s Rio scene",
+        "url": "",
+        "supports": ""
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  }
+]

@@ -1,0 +1,536 @@
+[
+  {
+    "id": "South-Asian/Synth/bhangra",
+    "genre": "South-Asian",
+    "instrument": "Synth",
+    "style": "bhangra",
+    "app_id": null,
+    "also_called": [
+      "tumbi-synth",
+      "dhol-pop-synth"
+    ],
+    "era_region": "Punjab and the diaspora, 1990s-present",
+    "tempo_bpm": [
+      140,
+      175
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the pluck sits on the straight 16th grid with the dhol",
+    "setup": "Analog or rompler pluck with a short decay, set to imitate the tumbi: one note at a time, bright, no long reverb tail. Or a simple mono lead for the dhol-pop hook.",
+    "skeleton": "A repeated root on the 8ths with a fifth and an octave at the bar end, one note at a time with a short decay. Doubles the tumbi loop or replaces it.",
+    "figure_length_bars": 2,
+    "repetition": "A one-bar pluck loop held through the verse; the chorus doubles the attacks",
+    "variation": "Moves the octave earlier in the bar, closes on the fifth, or descends 4-b3-2-R at the turnaround",
+    "phrase_ends": "A 5-6-8 run in the last group of bar 4; a descending 4-b3-2-R fill in bar 8",
+    "sections": {
+      "intro": "The pluck loop alone, often filtered",
+      "verse": "Repeated root with a fifth and octave at the bar end",
+      "pre_chorus": "Loop drops out or filters down for two beats",
+      "chorus": "Denser pluck, higher register, louder",
+      "bridge": "Loop out during the dhol break",
+      "breakdown": "Tacet, or a single held root",
+      "solo": "Pluck loop under the dhol break",
+      "outro": "Final note with the last dham"
+    },
+    "dynamics": "Verse 6-7, chorus 7-8; short decay keeps the line from masking the tumbi or vocal",
+    "register": "MIDI 40..88 (E1 to E5; middle C = 60 = C3)",
+    "harmony": "Root, fifth and octave only; no chords and no thirds. The line is a melodic drone, not a pad.",
+    "interplay": "Doubles or replaces the tumbi, answers the dhol in the gaps, and stays out of the vocal's octave",
+    "fake_signs": [
+      "A sustained pad instead of a short pluck",
+      "Chords and thirds in a tumbi line",
+      "A bright digital lead with a long reverb tail",
+      "The loop playing through the dhol break"
+    ],
+    "references": [
+      {
+        "artist": "Panjabi MC",
+        "title": "Mundian To Bach Ke",
+        "why": "Tumbi-like pluck loop over a dhol groove"
+      },
+      {
+        "artist": "Daler Mehndi",
+        "title": "Tunak Tunak Tun",
+        "why": "Synth lead doubling the dance hook"
+      },
+      {
+        "artist": "Diljit Dosanjh",
+        "title": "Proper Patola",
+        "why": "Modern bhangra-pop pluck and pad layering"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated bhangra synth method found; the tumbi-like line is read from records",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Gibb Schreffler, Dhol: Drummers, Identities, and Modern Punjab, 2021",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Peter Manuel, Popular Musics of the Non-Western World, 1988",
+        "url": "",
+        "supports": "sections, era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "South-Asian/Synth/bollywood-pop",
+    "genre": "South-Asian",
+    "instrument": "Synth",
+    "style": "bollywood-pop",
+    "app_id": null,
+    "also_called": [
+      "film-pad",
+      "hindi-pop-synth"
+    ],
+    "era_region": "Mumbai and the diaspora, 1990-present",
+    "tempo_bpm": [
+      96,
+      126
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the pad pulse stays on the straight grid",
+    "setup": "Warm string pad or pluck layered over the harmonium: soft attack, slow release, high-passed above the vocal. No bright digital edge.",
+    "skeleton": "Offbeat triad pulses on the 'and' of each beat, held into the next beat. The pad stays above the vocal and never doubles the dholak accents.",
+    "figure_length_bars": 2,
+    "repetition": "The same offbeat pulse through the verse; the chorus opens the voicing and raises the level",
+    "variation": "Opens the third pulse to an add9, or turns the beat-3 pulse to a first inversion",
+    "phrase_ends": "A first-inversion pulse on beat 3 of bar 4; a wider voicing and a longer hold in bar 8",
+    "sections": {
+      "intro": "Filtered pad under the hook",
+      "verse": "Offbeat triad pulses above the vocal",
+      "pre_chorus": "Pad opens and rises, then cuts on beat 4",
+      "chorus": "Wider voicing, louder pulse, full width",
+      "bridge": "Pad out for the percussion break",
+      "breakdown": "Soft sustained pad under the voice",
+      "solo": "Pulse under the dance break",
+      "outro": "Final chord with the beat-1 hit"
+    },
+    "dynamics": "Verse 6, chorus 7-8; the pad is filtered rather than played louder",
+    "register": "MIDI 52..88 (E2 to E5; middle C = 60 = C3)",
+    "harmony": "Triads and add9 colour over the song harmony; the pad doubles the harmonium or strings and adds no new chords.",
+    "interplay": "Sits above the vocal, leaves the low midrange to the harmonium and bass, and follows the dholak's section changes",
+    "fake_signs": [
+      "A full-range pad washing over the verse vocal",
+      "A static chord with no rhythmic pulse",
+      "Bright sawtooth stabs in a soft film ballad",
+      "Pad and harmonium playing the same voicing in the same octave"
+    ],
+    "references": [
+      {
+        "artist": "A. R. Rahman",
+        "title": "Chaiyya Chaiyya",
+        "why": "Pad and percussion layers in a film dance groove"
+      },
+      {
+        "artist": "Shankar-Ehsaan-Loy",
+        "title": "Kal Ho Naa Ho",
+        "why": "Wide string pad in a film-pop chorus"
+      },
+      {
+        "artist": "Pritam",
+        "title": "Tum Hi Ho",
+        "why": "Soft pad under a sparse ballad"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Bollywood synth method found; the pad role is read from records",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Gregory D. Booth, Behind the Curtain: Making Music in Mumbai's Film Studios, 2008",
+        "url": "",
+        "supports": "sections, setup"
+      },
+      {
+        "source": "Anna Morcom, Hindi Film Songs and the Cinema, 2007",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "South-Asian/Synth/filmi-classic",
+    "genre": "South-Asian",
+    "instrument": "Synth",
+    "style": "filmi-classic",
+    "app_id": null,
+    "also_called": [
+      "early-string-machine",
+      "classic-filmi-pad"
+    ],
+    "era_region": "Mumbai, about 1965-1980",
+    "tempo_bpm": [
+      72,
+      112
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a light two-feel, played straight",
+    "setup": "Early analog string machine or a soft poly pad, used as a doubling colour under the strings: no filter movement, no modern width, no bright attack.",
+    "skeleton": "One sustained triad per bar, soft attack, re-attacked at the cadence. The pad doubles the string or harmonium harmony. The era's core sound is acoustic; the synth is a late, optional colour.",
+    "figure_length_bars": 2,
+    "repetition": "A held chord per bar, following the song's harmony rather than a loop",
+    "variation": "A first inversion on beat 3, or a re-attack for the cadence",
+    "phrase_ends": "A re-attacked inversion on beat 3 of bar 4; a longer held chord under the string cadence in bar 8",
+    "sections": {
+      "intro": "Soft pad under the string prelude",
+      "verse": "One held triad per bar under the harmonium",
+      "pre_chorus": "Pad drops out or holds a single chord",
+      "chorus": "Pad doubles the string section under the antara",
+      "bridge": "Pad out for the instrumental solo",
+      "breakdown": "Tacet under the voice",
+      "solo": "Light pad under the solo instrument",
+      "outro": "Final chord with the strings"
+    },
+    "dynamics": "Soft, 3-4 throughout; the pad is felt, not heard",
+    "register": "MIDI 48..84 (C2 to C5; middle C = 60 = C3)",
+    "harmony": "Sustained triads and first inversions doubling the strings; no added extensions and no voice leading of its own.",
+    "interplay": "Doubles the strings and harmonium, leaves the voice and solo instrument the top, and never moves independently",
+    "fake_signs": [
+      "A modern wide supersaw in a 1970s film song",
+      "Filter sweeps and rhythmic sidechain in a sustained string part",
+      "The pad adding chords the strings do not play",
+      "The pad louder than the harmonium"
+    ],
+    "references": [
+      {
+        "artist": "Lata Mangeshkar",
+        "title": "Lag Jaa Gale",
+        "why": "String-led filmi texture with a soft pad"
+      },
+      {
+        "artist": "Mohammed Rafi",
+        "title": "Chaudhvin Ka Chand",
+        "why": "Sustained string harmony under the voice"
+      },
+      {
+        "artist": "Kishore Kumar",
+        "title": "Roop Tera Mastana",
+        "why": "Sparse arrangement with a held harmonic bed"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated filmi synth method found; the doubling role is read from records and from the studio history in Booth",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Gregory D. Booth, Behind the Curtain: Making Music in Mumbai's Film Studios, 2008",
+        "url": "",
+        "supports": "sections, setup"
+      },
+      {
+        "source": "Peter Manuel, Cassette Culture: Popular Music and Technology in North India, 1993",
+        "url": "",
+        "supports": "sections, era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "South-Asian/Synth/qawwali",
+    "genre": "South-Asian",
+    "instrument": "Synth",
+    "style": "qawwali",
+    "app_id": null,
+    "also_called": [
+      "qawwali-pad",
+      "sufi-drone-pad"
+    ],
+    "era_region": "South Asia (India and Pakistan) and the diaspora, 13th century to present",
+    "tempo_bpm": [
+      80,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the lilt is the kaharva theka and the clap cycle",
+    "setup": "No synth in traditional qawwali. Modern productions add a soft open-fifth pad under the harmonium; if the part is used, it stays below the harmonium and never moves independently.",
+    "skeleton": "A very soft open fifth held under the harmonium drone, re-attacked at beat 3 when the harmonium takes a breath. No melody and no rhythm.",
+    "figure_length_bars": 2,
+    "repetition": "The same held fifth for the whole cycle; the synth never becomes a second voice",
+    "variation": "A second soft fifth at beat 3, or a re-attack at the cycle turn",
+    "phrase_ends": "A re-attacked fifth at beats 3 and 4 before a new cycle; no fill and no cadence",
+    "sections": {
+      "intro": "Tacet; the harmonium alone holds the drone",
+      "verse": "Soft fifth under the harmonium",
+      "pre_chorus": "Fifth held while the claps intensify",
+      "chorus": "Fifth held, no added movement",
+      "bridge": "Tacet under the tarana",
+      "breakdown": "Tacet",
+      "solo": "Tacet under the tabla or dholak solo",
+      "outro": "Final fifth on sam, then out"
+    },
+    "dynamics": "3 throughout; the pad is below the harmonium and never accents with the clap",
+    "register": "MIDI 48..79 (C2 to G4; middle C = 60 = C3)",
+    "harmony": "The tonic and fifth only. No thirds, no chords and no modal colour; the harmonium and voice define the mode.",
+    "interplay": "Sits under the harmonium and leaves the clap cycle, dholak and voice completely clear",
+    "fake_signs": [
+      "A wide pad with thirds and sevenths over a modal drone",
+      "A rhythmic synth pulse against the clap cycle",
+      "The pad as loud as the harmonium",
+      "A synth melody answering the lead voice"
+    ],
+    "references": [
+      {
+        "artist": "Nusrat Fateh Ali Khan",
+        "title": "Allah Hoo Allah Hoo",
+        "why": "Harmonium and claps with no synth"
+      },
+      {
+        "artist": "Sabri Brothers",
+        "title": "Bhar Do Jholi Meri",
+        "why": "Acoustic frame with a clap cycle"
+      },
+      {
+        "artist": "Abida Parveen",
+        "title": "Tere Ishq Nachaya",
+        "why": "Harmonium drone as the only bed"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated qawwali synth part exists; the pad is a modern addition and the card documents it as such",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      },
+      {
+        "source": "Regula Burckhardt Qureshi, Sufi Music of India and Pakistan: Sound, Context and Meaning in Qawwali, 1986",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "Alison Arnold (ed.), The Garland Encyclopedia of World Music, Volume 5: South Asia, 2000",
+        "url": "",
+        "supports": "era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "South-Asian/Synth/indian-fusion",
+    "genre": "South-Asian",
+    "instrument": "Synth",
+    "style": "indian-fusion",
+    "app_id": null,
+    "also_called": [
+      "fusion-lead-synth",
+      "modal-synth-lead"
+    ],
+    "era_region": "India, Europe and the US, 1970s-present",
+    "tempo_bpm": [
+      92,
+      118
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths",
+    "setup": "Analog mono lead or a warm poly for the theme: short glide, no bright digital edge, no arpeggiator.",
+    "skeleton": "Root, flat third and fifth in long notes with a fourth and flat third turn at the bar end. The lead answers the theme and leaves the middle register to the keys. Odd meter is out of scope for this card.",
+    "figure_length_bars": 2,
+    "repetition": "The theme repeats with the solo; the synth answers rather than doubles",
+    "variation": "The phrase reaches the sixth and settles on the fifth, or turns through the second degree to the root",
+    "phrase_ends": "A turn through the second degree in bar 4; a longer descent to the root at bar 8",
+    "sections": {
+      "intro": "Tacet under the drone, or a single held note",
+      "verse": "Theme answers in long notes",
+      "pre_chorus": "Held note under a tihai",
+      "chorus": "Theme restated an octave up",
+      "bridge": "Tacet for the solo, or sparse answers",
+      "breakdown": "Tacet",
+      "solo": "Sparse answers to the lead",
+      "outro": "Final root on sam, then out"
+    },
+    "dynamics": "Verse 7, chorus 8; the lead is expressive through pitch and glide, not through volume",
+    "register": "MIDI 52..88 (E2 to E5; middle C = 60 = C3)",
+    "harmony": "Modal melody on the tonic, flat third, fourth, fifth and flat seventh; no chordal comp and no functional cadence.",
+    "interplay": "Answers the lead, leaves the middle to the keys, and holds the tonic against the drone",
+    "fake_signs": [
+      "An arpeggiator running through a meditative theme",
+      "A bright digital lead with no glide or bend",
+      "The synth doubling the lead note for note",
+      "Functional chord changes under a modal drone"
+    ],
+    "references": [
+      {
+        "artist": "Shakti",
+        "title": "Joy",
+        "why": "Lead lines trading with violin and tabla"
+      },
+      {
+        "artist": "Indian Ocean",
+        "title": "Kandisa",
+        "why": "Modal lead over a rock rhythm section"
+      },
+      {
+        "artist": "Talvin Singh",
+        "title": "Traveller",
+        "why": "Synth and tabla layers in a 4/4 frame"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Indian fusion synth method found; the lead is read from records and from modal practice",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Alison Arnold (ed.), The Garland Encyclopedia of World Music, Volume 5: South Asia, 2000",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Gregory D. Booth and Bradley Shope (eds.), More than Bollywood: Studies in Indian Popular Music, 2014",
+        "url": "",
+        "supports": "era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "South-Asian/Synth/desi-hip-hop",
+    "genre": "South-Asian",
+    "instrument": "Synth",
+    "style": "desi-hip-hop",
+    "app_id": null,
+    "also_called": [
+      "desi-pluck-loop",
+      "punjabi-rap-synth"
+    ],
+    "era_region": "Punjab, the South-Asian diaspora and India, 2000-present",
+    "tempo_bpm": [
+      82,
+      98
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none in this card; some tracks use a light 16th swing, stated on the card when written",
+    "setup": "Dark pluck, bell or a filtered saw loop: short decay, low-passed, one note at a time.",
+    "skeleton": "Root on the 8ths with the fifth in the second half, a two-bar loop filtered in and out. One note at a time and no chords.",
+    "figure_length_bars": 2,
+    "repetition": "A two-bar loop for the verse; the filter and the mute carry the arrangement",
+    "variation": "The octave enters on beat 4 and the loop closes on the fifth, the hook version",
+    "phrase_ends": "A 5-b3-2-R descent in the last two beats; the loop drops out at bar 8",
+    "sections": {
+      "intro": "Filtered loop or a single pluck note",
+      "verse": "Root-fifth pluck loop, low-passed",
+      "pre_chorus": "Loop filtered down or muted",
+      "chorus": "Loop open, octave added",
+      "bridge": "Loop out for the beat switch",
+      "breakdown": "Single pluck note under the vocal",
+      "solo": "Loop under the percussive break",
+      "outro": "Short tag or a hard stop"
+    },
+    "dynamics": "Verse 5-6, hook 6-7; the filter does the work",
+    "register": "MIDI 48..84 (C2 to C5; middle C = 60 = C3)",
+    "harmony": "Root, fifth and octave in a minor mode; one chord or two, no extensions.",
+    "interplay": "Leaves the low end to the 808 and kick, answers the dhol sample, and stays out of the vocal's octave",
+    "fake_signs": [
+      "A bright pop pluck over a trap frame",
+      "A pad filling the space the beat was built to leave",
+      "Chord stabs on every beat",
+      "The loop in the same octave as the vocal"
+    ],
+    "references": [
+      {
+        "artist": "Bohemia",
+        "title": "Kali Denali",
+        "why": "Dark pluck loop under a Punjabi rap"
+      },
+      {
+        "artist": "Divine",
+        "title": "Mere Gully Mein",
+        "why": "Filtered melodic loop in a boom-bap frame"
+      },
+      {
+        "artist": "Nucleya",
+        "title": "Laung Gawacha",
+        "why": "Pluck motif over a dhol club beat"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated desi hip-hop synth method found; the loop is read from released records",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Gregory D. Booth and Bradley Shope (eds.), More than Bollywood: Studies in Indian Popular Music, 2014",
+        "url": "",
+        "supports": "era_region"
+      },
+      {
+        "source": "Peter Manuel, Cassette Culture: Popular Music and Technology in North India, 1993",
+        "url": "",
+        "supports": "variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low"
+    }
+  }
+]

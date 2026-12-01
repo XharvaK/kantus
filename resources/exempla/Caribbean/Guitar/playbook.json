@@ -1,0 +1,949 @@
+[
+  {
+    "id": "Caribbean/Guitar/ska",
+    "genre": "Caribbean",
+    "instrument": "Guitar",
+    "style": "ska",
+    "app_id": null,
+    "also_called": [
+      "ska guitar",
+      "offbeat upstroke",
+      "skank guitar"
+    ],
+    "era_region": "Jamaica, 1962-1967; UK 2-tone revival 1979-1983",
+    "tempo_bpm": [
+      140,
+      180
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the forward push is the offbeat placement)",
+    "setup": "A clean single-coil or P-90 guitar into a bright amp, no reverb, tone up. Upstrokes only on the offbeat 8ths; the fretting hand mutes the strings between chords so each skank is shorter than an 8th.",
+    "skeleton": "The fretting hand holds a root-fifth-octave shape (R+5+8) and the right hand hits upstrokes on steps 3, 7, 11 and 15. The chord is released immediately and beat 1 is silent. The same shape moves with the bass root.",
+    "figure_length_bars": 1,
+    "repetition": "One bar, strict; the skank repeats for a whole verse and the guitar does not vary until a horn phrase.",
+    "variation": "One skank gains a 9 or turns to a 5-8-R inversion, and one may drop for a breath; one to three steps. The placement never moves to the downbeat.",
+    "phrase_ends": "Bars 3 and 4 turn the last two beats into four on-beat stabs; bar 8 runs 9-6-8 into the chorus.",
+    "sections": {
+      "intro": "The skank alone or with the organ, no horns; four bars.",
+      "verse": "Offbeat skank on steps 3, 7, 11 and 15, short and dry, no fills.",
+      "pre_chorus": "The last two bars add a 9 to the top of the chord.",
+      "chorus": "The chord moves up an octave, the horns double the rhythm, the skank stays on the offbeat.",
+      "bridge": "Guitar takes the melody over the verse skank; the comp drops to beats 1 and 3.",
+      "breakdown": "The guitar drops out for two bars, then returns with one offbeat chord.",
+      "solo": "The solo doubles the offbeat rhythm at phrase ends.",
+      "outro": "Riff repeated, then a unison stop on beat 1."
+    },
+    "dynamics": "7 on the first and third offbeat, 6 on the second and fourth; no swell. The guitar stays under the horn line.",
+    "register": "MIDI 52..79 (skank 60-72, chorus to 76)",
+    "harmony": "R+5+8 as the basic shape, with 9 and 6 as the only added colour. No thirds in the fixed figure because the chart moves between major and minor chords.",
+    "interplay": "Doubles the organ skank an octave below; leaves beat 1 and the low mid to the bass; answers the horn line at phrase ends.",
+    "fake_signs": [
+      "Downstroke on beat 1.",
+      "Sustained chords that ring into the next beat.",
+      "A full six-string barre chord in the low register.",
+      "A different rhythm every bar.",
+      "Reverb or delay on the skank, which smears the offbeat."
+    ],
+    "references": [
+      {
+        "artist": "The Skatalites",
+        "title": "Guns of Navarone",
+        "why": "offbeat upstroke under a horn riff"
+      },
+      {
+        "artist": "Toots and the Maytals",
+        "title": "54-46 Was My Number",
+        "why": "short chords at speed"
+      },
+      {
+        "artist": "The Wailers",
+        "title": "Simmer Down",
+        "why": "skank in the upper-mid register"
+      },
+      {
+        "artist": "The Specials",
+        "title": "A Message to You Rudy",
+        "why": "2-tone offbeat guitar"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae, 3rd ed. (2004)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Lloyd Bradley, Bass Culture: When Reggae Was King (2000)",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Ed Friedland, Reggae Bass (1998)",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated Caribbean guitar method found; the skank, soca comp and zouk push are taught by ear and on the bandstand, not in a published method",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Guitar/rocksteady",
+    "genre": "Caribbean",
+    "instrument": "Guitar",
+    "style": "rocksteady",
+    "app_id": null,
+    "also_called": [
+      "rock steady guitar",
+      "two and four skank",
+      "soul skank"
+    ],
+    "era_region": "Jamaica, 1966-1969",
+    "tempo_bpm": [
+      80,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, played slightly behind the beat)",
+    "setup": "Clean guitar, flatwound strings, tone rolled back, a touch of spring reverb. The skank is a short chord on beats 2 and 4, held for an 8th and released before the next beat.",
+    "skeleton": "R+5+8 on steps 5 and 13, each held two steps. The fretting hand keeps the shape and the right hand uses a soft down-up. Nothing on the offbeat 8ths.",
+    "figure_length_bars": 1,
+    "repetition": "The two-chord bar repeats for the verse; the guitar is a cushion for the vocal and rarely changes.",
+    "variation": "One chord gains a 9 or a 6, or the second chord is held one step longer; one or two steps.",
+    "phrase_ends": "The last bar adds a third chord on beat 3 and leans on a b7 on beat 4 before the chorus.",
+    "sections": {
+      "intro": "Guitar skank and bass alone for four bars.",
+      "verse": "Short skank on 2 and 4, warm and behind the vocal.",
+      "pre_chorus": "The second skank gains a 9 and the last chord is held longer.",
+      "chorus": "Horns enter, the guitar keeps 2 and 4 but plays fuller shapes.",
+      "bridge": "Organ takes the melody; the guitar comps on 2 and 4 only.",
+      "breakdown": "Guitar drops out for two bars.",
+      "solo": "Trombone or organ solo over the same comp.",
+      "outro": "Fade on the chorus or a stop on beat 1 with the horns holding."
+    },
+    "dynamics": "6 on both skanks, 5 on the added chord; the guitar is softer than the vocal and the bass.",
+    "register": "MIDI 48..76 (skank 55-67)",
+    "harmony": "Root-fifth-octave with a 9 or a 6 on one chord. The fixed shape avoids thirds; the bass carries the passing tones.",
+    "interplay": "Locks with the cross-stick on 2 and 4; leaves the offbeat 8ths to the organ bubble; answers the bass on the 'and' of 2.",
+    "fake_signs": [
+      "Skank on the offbeat 8ths, which is ska.",
+      "A sustained chord through the bar.",
+      "A bright, thin tone with no body.",
+      "Playing through the vocal instead of on 2 and 4."
+    ],
+    "references": [
+      {
+        "artist": "Alton Ellis",
+        "title": "Rock Steady",
+        "why": "warm skank on 2 and 4"
+      },
+      {
+        "artist": "The Paragons",
+        "title": "The Tide Is High",
+        "why": "short chords behind a soul vocal"
+      },
+      {
+        "artist": "Bob Andy",
+        "title": "I've Got to Go Back Home",
+        "why": "guitar cushion under the lyric"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae, 3rd ed. (2004)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Lloyd Bradley, Bass Culture: When Reggae Was King (2000)",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Ed Friedland, Reggae Bass (1998)",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated Caribbean guitar method found; the skank, soca comp and zouk push are taught by ear and on the bandstand, not in a published method",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Guitar/reggae-one-drop",
+    "genre": "Caribbean",
+    "instrument": "Guitar",
+    "style": "reggae-one-drop",
+    "app_id": null,
+    "also_called": [
+      "one drop guitar",
+      "two and four chop",
+      "roots skank"
+    ],
+    "era_region": "Jamaica, 1968-1980",
+    "tempo_bpm": [
+      65,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the pulse is felt in half notes)",
+    "setup": "Clean guitar with the tone down, flatwounds and a short spring reverb. The skank is a clipped chord on 2 and 4; the right hand mutes immediately after the attack.",
+    "skeleton": "R+5+8 on steps 5 and 13, one step each, with a dead note x on the 'and' of 2 or 3. Beat 1 and beat 3 are left to the bass and the drums.",
+    "figure_length_bars": 1,
+    "repetition": "One bar for the whole verse; the skank is a fixed colour, not a riff.",
+    "variation": "A 9 on the beat-4 skank, a 6 on the beat-2 skank, or one skank replaced by a dead note; one to three steps.",
+    "phrase_ends": "The last bar doubles the skank into 8ths and ends on a b7 chord that hangs into the next section.",
+    "sections": {
+      "intro": "Drums and bass alone, or the skank with a dub delay.",
+      "verse": "Clipped chords on 2 and 4, beat 1 empty, no fills.",
+      "pre_chorus": "The last two bars add a dead note before the beat-4 chord.",
+      "chorus": "The skank is louder and the last bar doubles into 8ths.",
+      "bridge": "Guitar drops out while the organ bubble carries the midrange.",
+      "breakdown": "One chord on beat 3, then silence.",
+      "solo": "Guitar solo over the verse form, sparse and dry.",
+      "outro": "Stop on beat 3 or a fade over the delay tail."
+    },
+    "dynamics": "6 on both skanks, 4 on the dead notes; the guitar never rises above the vocal.",
+    "register": "MIDI 48..76 (skank 55-67)",
+    "harmony": "R+5+8, with 9, 6 and b7 as colour. The third is left to the keys and the vocal because the chart changes quality.",
+    "interplay": "Locks with the organ's right-hand skank; leaves the bubble and beat 1 to the keys and bass; answers the vocal in the gaps.",
+    "fake_signs": [
+      "Skank on the offbeat 8ths.",
+      "A chord on beat 1.",
+      "Long ringing chords.",
+      "A busy 16th strum.",
+      "The guitar doubling the bass line."
+    ],
+    "references": [
+      {
+        "artist": "Bob Marley and the Wailers",
+        "title": "Stir It Up",
+        "why": "clipped chords on 2 and 4"
+      },
+      {
+        "artist": "The Abyssinians",
+        "title": "Satta Massagana",
+        "why": "sparse skank with a dead note"
+      },
+      {
+        "artist": "The Wailers",
+        "title": "Small Axe",
+        "why": "guitar leaving beat 1 to the bass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae, 3rd ed. (2004)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Lloyd Bradley, Bass Culture: When Reggae Was King (2000)",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Ed Friedland, Reggae Bass (1998)",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated Caribbean guitar method found; the skank, soca comp and zouk push are taught by ear and on the bandstand, not in a published method",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Guitar/rockers",
+    "genre": "Caribbean",
+    "instrument": "Guitar",
+    "style": "rockers",
+    "app_id": null,
+    "also_called": [
+      "rockers guitar",
+      "driving skank",
+      "channel one guitar"
+    ],
+    "era_region": "Jamaica, 1974-1979, Channel One",
+    "tempo_bpm": [
+      72,
+      88
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, with a heavier backbeat)",
+    "setup": "Clean guitar with a little more gain and a tighter mute than a one-drop; the skank is a clipped chord on 2 and 4 with short pushes on the 'and' of 2 and 4.",
+    "skeleton": "R+5+8 on step 5, a 5-8-R inversion on step 13, plus a short R+5+8 push on steps 7 and 15. The right hand keeps the wrist loose and the fretting hand releases after each hit.",
+    "figure_length_bars": 1,
+    "repetition": "One bar, strict; the pushes on the 'and' of 2 and 4 repeat with the skank, and the second bar of a phrase doubles the last push.",
+    "variation": "The push gains a 9 or the beat-4 skank moves to a 5-8-R; two steps.",
+    "phrase_ends": "The last bar turns the last two beats into four 16th stabs and lands on a b7 chord.",
+    "sections": {
+      "intro": "Drum and bass only; the skank enters in the second half.",
+      "verse": "Skank on 2 and 4 with the 'and' of 3 push; no offbeat 8ths.",
+      "pre_chorus": "The push gains a 9 and the last chord is held.",
+      "chorus": "The skank is louder, the horns answer, the last two beats fill.",
+      "bridge": "Guitar drops to one chord per bar under the DJ.",
+      "breakdown": "Guitar muted for two bars.",
+      "solo": "Guitar or horn solo over the verse form.",
+      "outro": "Stop on the beat-3 drop with a crash."
+    },
+    "dynamics": "7 on 2 and 4, 5 on the pushes; the guitar is louder than in a one-drop but still under the horns.",
+    "register": "MIDI 48..79 (skank 55-70)",
+    "harmony": "R+5+8 with 9 and b7; the pushes use the same shape so the harmony stays open.",
+    "interplay": "Pushes with the bass 8th passes; locks with the cross-stick on 3; leaves the 16th hats and the bubble to the keys.",
+    "fake_signs": [
+      "One-drop guitar with no push.",
+      "A rock fill at the end of every bar.",
+      "The skank on every offbeat 8th.",
+      "Too much distortion."
+    ],
+    "references": [
+      {
+        "artist": "Johnny Clarke",
+        "title": "None Shall Escape the Judgement",
+        "why": "skank with a push on the and of 3"
+      },
+      {
+        "artist": "Augustus Pablo",
+        "title": "King Tubby Meets Rockers Uptown",
+        "why": "guitar under a heavy rockers kit"
+      },
+      {
+        "artist": "The Mighty Diamonds",
+        "title": "Right Time",
+        "why": "driving two-and-four skank"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae, 3rd ed. (2004)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Lloyd Bradley, Bass Culture: When Reggae Was King (2000)",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Ed Friedland, Reggae Bass (1998)",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated Caribbean guitar method found; the skank, soca comp and zouk push are taught by ear and on the bandstand, not in a published method",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Guitar/steppers",
+    "genre": "Caribbean",
+    "instrument": "Guitar",
+    "style": "steppers",
+    "app_id": null,
+    "also_called": [
+      "steppers guitar",
+      "double skank",
+      "four on the floor guitar"
+    ],
+    "era_region": "Jamaica, 1975-1985",
+    "tempo_bpm": [
+      70,
+      85
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the four-on-the-floor supplies the drive)",
+    "setup": "Clean guitar, tight mute, a short chord on 2 and 4 and soft offbeat chops on the 'and' of every beat. The two layers make the guitar a rhythm engine.",
+    "skeleton": "R+5+8 on steps 5 and 13 (accent), and soft R+5+8 on steps 3, 7, 11 and 15 (ghost). The fretting hand never lifts the shape; the right hand controls the two levels.",
+    "figure_length_bars": 1,
+    "repetition": "One bar, strict; the double layer repeats for the whole verse.",
+    "variation": "The soft chops gain a 9 on one offbeat, or the beat-4 accent turns to a 6; two steps.",
+    "phrase_ends": "The last bar drops the soft layer and plays four on-beat stabs into the chorus.",
+    "sections": {
+      "intro": "Kick and bass alone; the skank enters with the hats.",
+      "verse": "Accents on 2 and 4, soft chops on every offbeat.",
+      "pre_chorus": "The chops gain a 9 and the last accent is held.",
+      "chorus": "The soft layer is louder, the horns stab, the last beat fills.",
+      "bridge": "Guitar plays only the accents while the organ carries the chops.",
+      "breakdown": "Guitar drops out for two bars.",
+      "solo": "Guitar solo over the four-on-the-floor.",
+      "outro": "Fade over the double layer, or a stop on beat 3."
+    },
+    "dynamics": "7 on 2 and 4, 4 on the offbeat chops; the accent difference is the style.",
+    "register": "MIDI 48..79",
+    "harmony": "R+5+8 on both layers, with 9 and 6 as colour; no thirds.",
+    "interplay": "The accents lock with the cross-stick on 3; the chops double the organ bubble; the guitar leaves the kick on every beat to the drums.",
+    "fake_signs": [
+      "Only the 2-and-4 skank with no offbeat layer.",
+      "The offbeat chops as loud as the accents.",
+      "A different chord shape in each layer.",
+      "Long chords over the four-on-the-floor."
+    ],
+    "references": [
+      {
+        "artist": "Bob Marley and the Wailers",
+        "title": "Exodus",
+        "why": "double skank over a four-on-floor kick"
+      },
+      {
+        "artist": "Steel Pulse",
+        "title": "Handsworth Revolution",
+        "why": "offbeat chops under a horn line"
+      },
+      {
+        "artist": "Black Uhuru",
+        "title": "Guess Who's Coming to Dinner",
+        "why": "tight steppers guitar"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae, 3rd ed. (2004)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Ed Friedland, Reggae Bass (1998)",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Lloyd Bradley, Bass Culture: When Reggae Was King (2000)",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated Caribbean guitar method found; the skank, soca comp and zouk push are taught by ear and on the bandstand, not in a published method",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Guitar/dub",
+    "genre": "Caribbean",
+    "instrument": "Guitar",
+    "style": "dub",
+    "app_id": null,
+    "also_called": [
+      "dub guitar",
+      "delay chord",
+      "space guitar"
+    ],
+    "era_region": "Jamaica, 1972-1985",
+    "tempo_bpm": [
+      60,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the space supplies the feel)",
+    "setup": "Clean guitar, heavy mute, long delay set to a dotted 8th, and a very short chord. The part is two or three events per bar so the desk can throw the tail.",
+    "skeleton": "One R+5+8 chord on step 9, held four steps, then silence. A second short chord may answer on the 'a' of 4. Beat 1 is empty.",
+    "figure_length_bars": 1,
+    "repetition": "The same one-bar event for the whole dub; the engineer returns it with delay.",
+    "variation": "The chord moves to step 7 or a b7 chord replaces the second answer; one or two steps.",
+    "phrase_ends": "No fill; the last bar stops after the beat-3 chord and lets the delay ring.",
+    "sections": {
+      "intro": "One chord with a long delay, no comp.",
+      "verse": "A single held chord on beat 3 and a short answer on the 'a' of 4.",
+      "pre_chorus": "The chord moves earlier and the answer is removed.",
+      "chorus": "The chord returns with the full band for two bars, then drops out.",
+      "bridge": "Guitar is muted; the delay carries the last chord.",
+      "breakdown": "One chord, then four bars of silence.",
+      "solo": "The solo is an echo, not a played line.",
+      "outro": "One echoed chord, then silence."
+    },
+    "dynamics": "5 on the long chord, 4 on the answer; the guitar is a colour, not a groove.",
+    "register": "MIDI 45..72",
+    "harmony": "R+5+8 and R+5+b7; the long chord is the event and the b7 is the tail.",
+    "interplay": "Leaves beat 1 and the 16th grid to the bass and drums; the chord lands where the mix can echo it.",
+    "fake_signs": [
+      "A continuous skank through the dub.",
+      "No space between chords.",
+      "Delay on every hit, so nothing is clear.",
+      "A busy rhythm guitar."
+    ],
+    "references": [
+      {
+        "artist": "Augustus Pablo",
+        "title": "King Tubby Meets Rockers Uptown",
+        "why": "one held chord and a delay tail"
+      },
+      {
+        "artist": "The Upsetters",
+        "title": "Super Ape",
+        "why": "guitar dropped in and out"
+      },
+      {
+        "artist": "King Tubby",
+        "title": "Dub From the Roots",
+        "why": "space where a comp would be"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Michael E. Veal, Dub: Soundscapes and Shattered Songs in Jamaican Reggae (2007)",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae, 3rd ed. (2004)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Ed Friedland, Reggae Bass (1998)",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated Caribbean guitar method found; the skank, soca comp and zouk push are taught by ear and on the bandstand, not in a published method",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Guitar/dancehall",
+    "genre": "Caribbean",
+    "instrument": "Guitar",
+    "style": "dancehall",
+    "app_id": null,
+    "also_called": [
+      "dancehall guitar",
+      "digital stab",
+      "riddim guitar"
+    ],
+    "era_region": "Jamaica, 1985-2005",
+    "tempo_bpm": [
+      95,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight, quantised 16ths)",
+    "setup": "A clean, thin guitar with a short digital-sounding stab, or no guitar at all; when it plays, it doubles the synth stab on the offbeats. No reverb, no body.",
+    "skeleton": "A clipped R+5+8 on steps 3 and 11 (the 'and' of 1 and 3), one step each. The rest of the bar is empty; the riddim carries the groove.",
+    "figure_length_bars": 1,
+    "repetition": "A one-bar loop that repeats with the riddim; the guitar is a sample, not a live comp.",
+    "variation": "One stab gains a 9 or moves to the 'a' of 2; one or two steps.",
+    "phrase_ends": "The last bar drops the guitar and lets the synth stab carry the turn.",
+    "sections": {
+      "intro": "Riddim alone; the guitar stab enters with the vocal tag.",
+      "verse": "Two short stabs on the offbeats, no comp.",
+      "pre_chorus": "The second stab gains a 9.",
+      "chorus": "A second stab layer, both short and bright.",
+      "bridge": "Guitar drops out for four bars.",
+      "breakdown": "One stab on the 'and' of 3, then silence.",
+      "solo": "No guitar solo; the deejay is the event.",
+      "outro": "Sudden stop after the last stab."
+    },
+    "dynamics": "7 on both stabs, short; the guitar sits above the bass and below the vocal tag.",
+    "register": "MIDI 52..79",
+    "harmony": "R+5+8 with a 9 on one stab; no thirds, no extensions below the ninth.",
+    "interplay": "Doubles the synth stab; leaves the low end and the 16th hats to the riddim; never plays beat 1.",
+    "fake_signs": [
+      "A live acoustic strum over a digital riddim.",
+      "Guitar skank on every offbeat 8th.",
+      "Long chords with room reverb.",
+      "A guitar solo in a dancehall verse."
+    ],
+    "references": [
+      {
+        "artist": "Wayne Smith",
+        "title": "Under Me Sleng Teng",
+        "why": "digital stab and no guitar comp"
+      },
+      {
+        "artist": "Barrington Levy",
+        "title": "Here I Come",
+        "why": "short offbeat guitar under a deejay"
+      },
+      {
+        "artist": "Sean Paul",
+        "title": "Get Busy",
+        "why": "riddim with a clipped guitar layer"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Norman C. Stolzoff, Wake the Town and Tell the People (2000)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Sonjah Stanley Niaah, Dancehall: From Slave Ship to Ghetto (2010)",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated Caribbean guitar method found; the skank, soca comp and zouk push are taught by ear and on the bandstand, not in a published method",
+        "url": "",
+        "supports": "skeleton, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Guitar/soca",
+    "genre": "Caribbean",
+    "instrument": "Guitar",
+    "style": "soca",
+    "app_id": null,
+    "also_called": [
+      "soca guitar",
+      "offbeat comp",
+      "carnival guitar"
+    ],
+    "era_region": "Trinidad and Tobago, 1975-2005",
+    "tempo_bpm": [
+      150,
+      165
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths at Carnival tempo)",
+    "setup": "A clean, bright guitar with a short chord and a hard mute; the comp doubles the synth brass on the offbeats. No reverb, no sustain.",
+    "skeleton": "R+5+8 on steps 3, 7, 11 and 15, one step each, with accents on the 'and' of 1 and 3. The right hand uses fast down-up strokes and mutes immediately.",
+    "figure_length_bars": 1,
+    "repetition": "One bar for the verse; the guitar repeats the offbeat comp under the vocal.",
+    "variation": "One offbeat gains a 9 or the last offbeat turns to a 6; two steps.",
+    "phrase_ends": "The last bar adds a push on the 'a' of 4 and lands on a b7 chord in the chorus.",
+    "sections": {
+      "intro": "Riddim and iron; the guitar enters on the repeat.",
+      "verse": "Offbeat comp, short and bright, under the vocal.",
+      "pre_chorus": "The last two bars add a 9 to the comp.",
+      "chorus": "The comp doubles the synth brass and the last bar fills.",
+      "bridge": "Guitar drops to one chord per bar under the call-and-response.",
+      "breakdown": "Guitar muted for two bars.",
+      "solo": "Guitar or synth solo over the verse form.",
+      "outro": "Hard unison stop on beat 1."
+    },
+    "dynamics": "7 on the offbeats, 8 on 1 and 3; the guitar is bright but under the horns and iron.",
+    "register": "MIDI 52..79",
+    "harmony": "R+5+8 with 9 and 6; the offbeat comp stays triadic and bright.",
+    "interplay": "Doubles the synth-brass stab; leaves the iron timeline and the four-on-the-floor kick to the percussion and drums; answers the bass octave.",
+    "fake_signs": [
+      "Stabs on the downbeat.",
+      "Sustained chords.",
+      "A reggae skank on 2 and 4.",
+      "No mute, so the chords smear."
+    ],
+    "references": [
+      {
+        "artist": "Arrow",
+        "title": "Hot Hot Hot",
+        "why": "offbeat comp under a Carnival horn line"
+      },
+      {
+        "artist": "Alison Hinds",
+        "title": "Roll It Gal",
+        "why": "bright guitar doubling synth brass"
+      },
+      {
+        "artist": "Kevin Lyttle",
+        "title": "Turn Me On",
+        "why": "short offbeat chords over a driving bass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Peter Manuel with Michael Largey, Caribbean Currents, 3rd ed. (2016)",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Ed Friedland, Reggae Bass (1998)",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated Caribbean guitar method found; the skank, soca comp and zouk push are taught by ear and on the bandstand, not in a published method",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Guitar/calypso",
+    "genre": "Caribbean",
+    "instrument": "Guitar",
+    "style": "calypso",
+    "app_id": null,
+    "also_called": [
+      "calypso guitar",
+      "two and four comp",
+      "tent guitar"
+    ],
+    "era_region": "Trinidad, 1930-1975",
+    "tempo_bpm": [
+      110,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light lift on the offbeat 8ths, about 55-60%, not a triplet swing",
+    "setup": "A warm clean guitar, flatwounds, a short chord on 2 and 4. The comp is relaxed and slightly behind the beat; no offbeat skank.",
+    "skeleton": "R+5+8 on steps 5 and 13, held two steps, with a light upstroke on the 'and' of 2. Beat 1 is left to the bass.",
+    "figure_length_bars": 1,
+    "repetition": "One bar for the verse; the guitar comps on 2 and 4 and does not double the iron.",
+    "variation": "One chord gains a 9 or the second chord takes a 6; two steps.",
+    "phrase_ends": "The last bar adds a chord on beat 3 and a b7 on beat 4, then stops on the tag.",
+    "sections": {
+      "intro": "Iron and bass for four bars; the guitar enters with the kit.",
+      "verse": "Warm comp on 2 and 4, behind the vocal.",
+      "pre_chorus": "The second chord gains a 9 and is held longer.",
+      "chorus": "Horns enter, the guitar comps fuller on 2 and 4.",
+      "bridge": "Guitar drops to one chord per bar under the steel pan.",
+      "breakdown": "Guitar muted for two bars.",
+      "solo": "Steel pan or horn solo over the comp.",
+      "outro": "Written tag, then a stop on beat 1."
+    },
+    "dynamics": "6 on 2 and 4, 4 on the upstroke; the guitar stays behind the vocal.",
+    "register": "MIDI 48..76",
+    "harmony": "R+5+8 with 9 and 6; the comp avoids thirds so the vocal can move between qualities.",
+    "interplay": "Locks with the rim on 2 and 4; leaves the iron and shaker to the percussion; answers the bass walk.",
+    "fake_signs": [
+      "Offbeat ska comping.",
+      "A heavy backbeat strum.",
+      "Long ringing chords.",
+      "The guitar doubling the iron pattern."
+    ],
+    "references": [
+      {
+        "artist": "Mighty Sparrow",
+        "title": "Jean and Dinah",
+        "why": "relaxed comp on 2 and 4"
+      },
+      {
+        "artist": "Lord Kitchener",
+        "title": "Sugar Bum Bum",
+        "why": "warm guitar under a lyric"
+      },
+      {
+        "artist": "Harry Belafonte",
+        "title": "Day-O (The Banana Boat Song)",
+        "why": "light comp with a tag"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Donald R. Hill, Calypso Calaloo (1993)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Peter Manuel with Michael Largey, Caribbean Currents, 3rd ed. (2016)",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated Caribbean guitar method found; the skank, soca comp and zouk push are taught by ear and on the bandstand, not in a published method",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Guitar/zouk",
+    "genre": "Caribbean",
+    "instrument": "Guitar",
+    "style": "zouk",
+    "app_id": null,
+    "also_called": [
+      "zouk guitar",
+      "a of the beat push",
+      "funk comp"
+    ],
+    "era_region": "Guadeloupe and Martinique, 1980-1995",
+    "tempo_bpm": [
+      130,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the 16th layer supplies the speed)",
+    "setup": "A clean, chorused guitar with a short funk comp on the 'a' of every beat; the part is tight and bright, built for a studio arrangement.",
+    "skeleton": "R+5+8 on steps 4, 8, 12 and 16, one step each. The fretting hand holds the shape and mutes between pushes while the right hand snaps the chord.",
+    "figure_length_bars": 1,
+    "repetition": "One bar, strict; the push repeats under the synth pads.",
+    "variation": "One push gains a 9 or the last push takes a 6; two steps.",
+    "phrase_ends": "The last bar moves the pushes to steps 10, 12, 14 and 16 and lands on a b7.",
+    "sections": {
+      "intro": "Synth pad and ti-bwa; the guitar enters on the repeat.",
+      "verse": "Short pushes on the 'a' of every beat, tight and even.",
+      "pre_chorus": "The last two pushes gain a 9.",
+      "chorus": "The comp doubles the synth stab and the last bar fills.",
+      "bridge": "Guitar drops out while the synth solo runs.",
+      "breakdown": "Guitar muted for two bars.",
+      "solo": "Guitar solo over the verse form, fast and syncopated.",
+      "outro": "Fade over the comp, or a stop on beat 1."
+    },
+    "dynamics": "7 on the pushes, 5 on the muted notes; the guitar is part of the 16th layer.",
+    "register": "MIDI 52..84",
+    "harmony": "R+5+8 with 9 and 6; the pushes are short and the top note is the colour.",
+    "interplay": "Locks with the ti-bwa and the synth-bass octave; leaves the pad to the keys; never plays on the beat.",
+    "fake_signs": [
+      "A reggae one-drop comp.",
+      "Chords on the beat instead of the 'a'.",
+      "Long sustained chords.",
+      "No mute between pushes."
+    ],
+    "references": [
+      {
+        "artist": "Kassav'",
+        "title": "Zouk la se sel medikaman nou ni",
+        "why": "guitar pushes against the ti-bwa"
+      },
+      {
+        "artist": "Zouk Machine",
+        "title": "Maldon",
+        "why": "tight funk comp under a synth bass"
+      },
+      {
+        "artist": "Jocelyne Beroard",
+        "title": "Siwo",
+        "why": "bright pushes in a dense mix"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Jocelyne Guilbault, Zouk: World Music in the West Indies (1993)",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Peter Manuel with Michael Largey, Caribbean Currents, 3rd ed. (2016)",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated Caribbean guitar method found; the skank, soca comp and zouk push are taught by ear and on the bandstand, not in a published method",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  }
+]

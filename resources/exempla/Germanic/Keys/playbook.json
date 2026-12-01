@@ -1,0 +1,512 @@
+[
+  {
+    "id": "Germanic/Keys/waltz",
+    "genre": "Germanic",
+    "instrument": "Keys",
+    "style": "waltz",
+    "app_id": null,
+    "also_called": [
+      "German-waltz",
+      "folk-waltz"
+    ],
+    "era_region": "Austria, Bavaria and German-speaking Europe, about 1800 to the present",
+    "tempo_bpm": [
+      132,
+      176
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the Viennese lift is a slight early beat 2 in performance, not a triplet subdivision",
+    "setup": "Piano accordion or piano. Voice: the accordion's left hand plays the bass note on beat 1 and the chord buttons on beats 2 and 3; the figure writes the bass in keysLH and the chord in keysRH so a pianist can read the same part. On piano the split is LH bass and RH chords; in a brass band the part is tuba plus tenor horn.",
+    "skeleton": "LH root on beat 1 and fifth on beats 2 and 3; RH triad on beats 2 and 3; the last beat of a phrase turns to a first inversion and a chromatic approach.",
+    "figure_length_bars": 1,
+    "repetition": "The one-bar comp repeats for four or eight bars; the phrase-end turn is the only change.",
+    "variation": "Turn the beat-3 chord to a first inversion in bar 3, add a chord on the 'and' of 3 in bar 7, and walk 6, b7, A in bar 8.",
+    "phrase_ends": "Bar 4 adds a chromatic approach and an add9 chord in its last beat; bar 8 walks 6, b7, A under three rising triads.",
+    "sections": {
+      "intro": "LH root on beat 1, RH chord on beat 2, for two or four bars.",
+      "verse": "The oom-pah-pah cell, light right hand, no extensions.",
+      "pre_chorus": "Not standard; hold the tonic chord or walk the LH up to the dominant.",
+      "chorus": "Refrain: open-fifth LH on every beat, triads on every beat, wider register, stronger velocities.",
+      "bridge": "Trio: thinner voicings, often a key change; the LH keeps the root-fifth frame.",
+      "breakdown": "Keys alone for four bars, or accordion melody with no comp.",
+      "solo": "Comp lightly under the clarinet or accordion solo; answer only at phrase ends.",
+      "outro": "Final tonic chord on beat 1, held; no added colour notes."
+    },
+    "dynamics": "LH beat 1 at 7, afterbeats at 5; RH chords at 6 and 5; the chorus at 7 and 6.",
+    "register": "MIDI 40..84",
+    "harmony": "Triads in root position; first inversion at phrase ends; open fifth in the chorus. No sevenths or ninths in the waltz.",
+    "interplay": "LH root with the bass and kick on beat 1; RH chords with the snare on beats 2 and 3; leaves the melody register to the clarinet or the accordion's right hand.",
+    "fake_signs": [
+      "Block chords on every beat, which turns the waltz into a hymn",
+      "A bass note on beat 2 instead of beat 1",
+      "Sevenths and ninths in the verse",
+      "The same voicing in verse and chorus",
+      "A right hand that doubles the melody"
+    ],
+    "references": [
+      {
+        "artist": "Johann Strauss II",
+        "title": "An der schönen blauen Donau",
+        "why": "The Viennese waltz at its most transparent: listen to how the bass marks beat 1 and the chord answers on 2 and 3."
+      },
+      {
+        "artist": "Johann Strauss II",
+        "title": "Geschichten aus dem Wienerwald",
+        "why": "A waltz with a slow introduction and a clear lift on beat 2; useful for the difference between the written triple and the performed lilt."
+      },
+      {
+        "artist": "Johann Strauss II",
+        "title": "Kaiser-Walzer",
+        "why": "A large-form waltz with a march-like introduction and a steady oom-pah under the melody."
+      }
+    ],
+    "sources": [
+      {
+        "source": "David DiGiuseppe, The Mighty Accordion, 2015",
+        "url": "",
+        "supports": "setup, harmony, dynamics"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Don Michael Randel (ed.), The Harvard Dictionary of Music (4th ed.), 2003",
+        "url": "",
+        "supports": "era_region, meters, tempo_bpm"
+      },
+      {
+        "source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Volume 8: Europe, 2000",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Germanic waltz keyboard or accordion method found; the skeleton is reconstructed from general accordion bass and chord practice and descriptions of the dance",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Germanic/Keys/landler",
+    "genre": "Germanic",
+    "instrument": "Keys",
+    "style": "landler",
+    "app_id": null,
+    "also_called": [
+      "Ländler",
+      "Laendler"
+    ],
+    "era_region": "Austria, Bavaria, Switzerland and German-speaking Europe, 18th century to the present",
+    "tempo_bpm": [
+      76,
+      104
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; beat 2 is clipped short, not swung",
+    "setup": "Piano or accordion. Voice: the accordion's left hand plays the bass note on beat 1 and a clipped chord button on beat 2; the figure writes the bass in keysLH and the chord in keysRH. The beat-3 chord is held. On piano the same split is LH bass and RH chords.",
+    "skeleton": "LH root on beat 1 held, clipped fifth on beat 2, sixth on beat 3; RH chord on beat 2 short and on beat 3 held; bar 2 turns beat 3 into a first inversion and a chromatic approach.",
+    "figure_length_bars": 2,
+    "repetition": "The two-bar comp repeats; bar 2 carries the answer and the pickup.",
+    "variation": "In bar 1, take the beat-3 chord to a first inversion; bar 2 keeps the final approach.",
+    "phrase_ends": "The second bar of each phrase ends with a first-inversion chord and a chromatic approach across beat 3; the fourth and eighth bars widen it and land on beat 1.",
+    "sections": {
+      "intro": "LH root on beat 1, RH chord on beat 2, for two bars.",
+      "verse": "The two-bar comp; beat 2 clipped, beat 3 held.",
+      "pre_chorus": "Not standard; hold the tonic or walk the LH to the dominant.",
+      "chorus": "Refrain: fuller triads, the same short beat 2, a first inversion on beat 3.",
+      "bridge": "Trio: thinner voicings, often a key change.",
+      "breakdown": "Keys alone for four bars, or accordion melody with no comp.",
+      "solo": "Comp lightly; answer the clarinet only at phrase ends.",
+      "outro": "Final tonic on beat 1, held; no added colour notes."
+    },
+    "dynamics": "LH beat 1 at 7, beat 2 at 5 and short; RH beat 2 at 6 and short, beat 3 at 5 and held.",
+    "register": "MIDI 40..84",
+    "harmony": "Triads, first inversion at the phrase end, open fifth in the refrain; no sevenths.",
+    "interplay": "LH root with the bass and kick on beat 1; RH chord with the side stick on beat 2; the held beat-3 chord supports the melody's landing.",
+    "fake_signs": [
+      "A waltz comp with even beats 2 and 3",
+      "Sevenths and ninths",
+      "A chord on beat 1 that doubles the bass",
+      "The same voicing in verse and refrain",
+      "A busy right hand over the melody"
+    ],
+    "references": [
+      {
+        "artist": "Gustav Mahler",
+        "title": "Symphony No. 1, second movement",
+        "why": "A Ländler in a concert work: listen for the heavy beat 1, the clipped beat 2 and the two-bar answering phrase."
+      },
+      {
+        "artist": "Franz Schubert",
+        "title": "Landler from 36 Originaltänze, D. 365",
+        "why": "Short piano Ländler with a clear two-bar phrase and a pickup across beat 3."
+      }
+    ],
+    "sources": [
+      {
+        "source": "David DiGiuseppe, The Mighty Accordion, 2015",
+        "url": "",
+        "supports": "setup, harmony, dynamics"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Don Michael Randel (ed.), The Harvard Dictionary of Music (4th ed.), 2003",
+        "url": "",
+        "supports": "era_region, meters, tempo_bpm"
+      },
+      {
+        "source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Volume 8: Europe, 2000",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Germanic landler keyboard or accordion method found; the skeleton is reconstructed from general accordion bass and chord practice and descriptions of the dance",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Germanic/Keys/polka",
+    "genre": "Germanic",
+    "instrument": "Keys",
+    "style": "polka",
+    "app_id": null,
+    "also_called": [
+      "folk-polka",
+      "Bavarian-polka"
+    ],
+    "era_region": "Bohemia, Bavaria, Austria and German-speaking communities, about 1830 to the present",
+    "tempo_bpm": [
+      116,
+      152
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Piano accordion or piano. Voice: the accordion's left hand plays the bass note on beat 1 and the chord button on beat 2; the figure writes the bass in keysLH and the chord in keysRH. On piano the same split is LH bass and RH chord; in a brass band the part is tuba and tenor horn.",
+    "skeleton": "LH root on beat 1, RH triad on beat 2; the last bar of a phrase adds a chord on the 'and' of 2 and a walk in the LH.",
+    "figure_length_bars": 1,
+    "repetition": "The one-bar cell repeats strictly for four bars; the refrain takes the second chord.",
+    "variation": "Add the chord on the 'and' of 2 in bar 3, the first-inversion chord on beat 2 in bar 7, and the 5, 6, A turn in bar 8.",
+    "phrase_ends": "Bar 4 adds a chord on the 'and' of 2 in its last beat; bar 8 turns 5, 6, A across beat 2 into the refrain.",
+    "sections": {
+      "intro": "LH root on beat 1, RH chord on beat 2, for two bars.",
+      "verse": "The oom-pah cell; short right-hand chord.",
+      "pre_chorus": "Not standard; hold the tonic or walk the LH to the dominant.",
+      "chorus": "Refrain: fuller triads, a second chord on the 'and' of 2, stronger velocities.",
+      "bridge": "Trio: thinner voicings, often a key change.",
+      "breakdown": "Keys alone for two bars, or accordion melody with no comp.",
+      "solo": "Comp lightly; answer the clarinet at phrase ends.",
+      "outro": "Final tonic on beat 1, short; no added colour notes."
+    },
+    "dynamics": "LH beat 1 at 8; RH beat 2 at 7; the added chord at 5.",
+    "register": "MIDI 40..84",
+    "harmony": "Triads in root position; first inversion at phrase ends; no sevenths.",
+    "interplay": "LH root with the bass and kick on beat 1; RH chord with the snare on beat 2; the offbeat chord answers the brass.",
+    "fake_signs": [
+      "Chords on every beat, which flattens the two-beat",
+      "A chord on beat 1 over the bass root",
+      "Sevenths and ninths",
+      "The same voicing in verse and refrain",
+      "A busy right hand that covers the melody"
+    ],
+    "references": [
+      {
+        "artist": "Johann Strauss II",
+        "title": "Tritsch-Tratsch-Polka",
+        "why": "A fast concert polka; the two-beat frame and the offbeat answers are easy to hear."
+      },
+      {
+        "artist": "Jaromír Vejvoda",
+        "title": "Beer Barrel Polka (Škoda lásky)",
+        "why": "The best-known polka tune; listen to the bass on 1 and the chord on 2 under the melody."
+      },
+      {
+        "artist": "Bedřich Smetana",
+        "title": "Polka from The Bartered Bride",
+        "why": "A stage polka with a clear two-beat accompaniment and a four-bar phrase."
+      }
+    ],
+    "sources": [
+      {
+        "source": "David DiGiuseppe, The Mighty Accordion, 2015",
+        "url": "",
+        "supports": "setup, harmony, dynamics"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Charles Keil and Angeliki V. Keil, Polka Happiness, 1992",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Don Michael Randel (ed.), The Harvard Dictionary of Music (4th ed.), 2003",
+        "url": "",
+        "supports": "era_region, meters, tempo_bpm"
+      },
+      {
+        "source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Volume 8: Europe, 2000",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Germanic polka keyboard or accordion method found; the skeleton is reconstructed from general accordion bass and chord practice and descriptions of the dance",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Germanic/Keys/zwiefacher",
+    "genre": "Germanic",
+    "instrument": "Keys",
+    "style": "zwiefacher",
+    "app_id": null,
+    "also_called": [
+      "Zwiefach",
+      "Zwiefache"
+    ],
+    "era_region": "Bavaria, especially Lower Bavaria, the Hallertau and the Upper Palatinate, 18th century to the present",
+    "tempo_bpm": [
+      116,
+      144
+    ],
+    "meters": [
+      {
+        "meter": "3/4+2/4",
+        "grouping": "4+4+4+4+4"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none; the only irregularity is the 3/4 to 2/4 switch",
+    "setup": "Piano or piano accordion. Voice: the left hand plays the 3/4 oom-pah-pah and the 2/4 oom-pah; the figure writes the bass in keysLH and the chords in keysRH.",
+    "skeleton": "3/4 bar: LH root, fifth, fifth; RH chords on 2 and 3. 2/4 bar: LH root, fifth; RH chord on 2.",
+    "figure_length_bars": 1,
+    "repetition": "The 20-step cycle repeats; the chord placement makes the switch audible on every pass.",
+    "variation": "In the 3/4 bar, take beat 3 to the sixth; in the 2/4 bar, add a chord on the 'and' of 2.",
+    "phrase_ends": "Every fourth or eighth cycle ends with a chord on the 'and' of 2 in the 2/4 bar; the final cycle lands on the 3/4 tonic.",
+    "sections": {
+      "intro": "LH root on both downbeats, RH chord on beat 2, for one cycle.",
+      "verse": "The full cycle; the switch is clear in the right hand.",
+      "pre_chorus": "Not standard; hold the tonic through one cycle.",
+      "chorus": "Refrain: fuller triads, a sixth on the 3/4 beat 3, a chord on the 'and' of 2 in the 2/4 bar.",
+      "bridge": "Trio: thinner voicings, often a key change.",
+      "breakdown": "Keys alone for one cycle, or accordion melody with no comp.",
+      "solo": "Comp lightly; answer at the end of the 2/4 bar.",
+      "outro": "Final 3/4 tonic on beat 1, held."
+    },
+    "dynamics": "LH downbeats at 7; inner fifths at 5; RH chords at 6 and 5 in the 3/4 bar and 7 in the 2/4 bar.",
+    "register": "MIDI 40..84",
+    "harmony": "Triads; first inversion at phrase ends; no sevenths.",
+    "interplay": "LH root with the bass and kick on both downbeats; RH chord with the snare inside each bar; the switch is marked by the chord placement.",
+    "fake_signs": [
+      "A waltz comp that continues through the 2/4 bar",
+      "A polka comp that ignores the 3/4 bar",
+      "A chord on every beat",
+      "Sevenths and ninths",
+      "The same voicing in both bars"
+    ],
+    "references": [
+      {
+        "artist": "Kapelle Hallertau",
+        "title": "Eisenkeilnest",
+        "why": "A 1953 recording of an Altbayrischer Zwiefacher; listen for the 3/4 and 2/4 pair and the step change."
+      },
+      {
+        "artist": "Dachauer Bauernkapelle",
+        "title": "Die neun Dörfer",
+        "why": "A 1929 recording of a zwiefacher; the pair repeats without a tempo change."
+      },
+      {
+        "artist": "Dellnhauser Musikanten",
+        "title": "Suserl",
+        "why": "A well-known sung and played zwiefacher from Lower Bavaria; the melody marks the switch."
+      }
+    ],
+    "sources": [
+      {
+        "source": "David DiGiuseppe, The Mighty Accordion, 2015",
+        "url": "",
+        "supports": "setup, harmony, dynamics"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Felix Hoerburger, Die Zwiefachen: Gestaltung und Umgestaltung der Tanzmelodien im nördlichen Altbayern, 1956",
+        "url": "",
+        "supports": "meters, sections"
+      },
+      {
+        "source": "Don Michael Randel (ed.), The Harvard Dictionary of Music (4th ed.), 2003",
+        "url": "",
+        "supports": "era_region, meters, tempo_bpm"
+      },
+      {
+        "source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Volume 8: Europe, 2000",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Germanic zwiefacher keyboard or accordion method found; the skeleton is reconstructed from general accordion bass and chord practice and descriptions of the dance",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Germanic/Keys/marsch",
+    "genre": "Germanic",
+    "instrument": "Keys",
+    "style": "marsch",
+    "app_id": null,
+    "also_called": [
+      "German-march",
+      "parade-march"
+    ],
+    "era_region": "Germany, Austria and German-speaking Europe, 18th century to the present",
+    "tempo_bpm": [
+      96,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Piano or accordion in brass-band style. Voice: the left hand plays the root on both beats, the right hand the block triad; the figure writes the bass in keysLH and the chord in keysRH and is a tuba and tenor-horn reduction.",
+    "skeleton": "LH root on beat 1 and root or fifth on beat 2; RH block triad on both beats, even and unsyncopated; the last bar turns inside beat 2.",
+    "figure_length_bars": 1,
+    "repetition": "Strict block chords for four or eight bars; the trio may thin the voicing.",
+    "variation": "In bar 3, return the second bass note to the fifth; in bar 7, walk 5, b7, A into the trio.",
+    "phrase_ends": "Bar 4 holds both downbeats; bar 8 walks 5, b7, A under two rising triads and lands on beat 1.",
+    "sections": {
+      "intro": "Block chords on both beats for four bars.",
+      "verse": "The strict block-chord cell; no syncopation.",
+      "pre_chorus": "Not standard; hold the tonic or repeat the chord under a roll.",
+      "chorus": "Refrain: fuller triads, stronger bass, a first inversion on beat 2.",
+      "bridge": "Trio: thinner voicings, often a key change.",
+      "breakdown": "Keys alone or tacet.",
+      "solo": "Comp lightly on both beats; no fills.",
+      "outro": "Final tonic on beat 1, held; the last beat 2 is strong."
+    },
+    "dynamics": "First beat at 7, second at 6; the trio at 5.",
+    "register": "MIDI 40..84",
+    "harmony": "Triads in root position; first inversion at the trio; no sevenths.",
+    "interplay": "LH root with the bass and bass drum on both beats; RH chord with the snare's beat 2; the block chords stay out of the melody's way.",
+    "fake_signs": [
+      "Chords on the offbeats",
+      "A polka oom-pah with a chord only on beat 2",
+      "Sevenths and ninths",
+      "The same voicing in verse and trio",
+      "A busy right hand that covers the fanfare"
+    ],
+    "references": [
+      {
+        "artist": "Johann Gottfried Piefke",
+        "title": "Preußens Gloria",
+        "why": "A parade march with even downbeats and a decorated snare; the bass drum is the floor."
+      },
+      {
+        "artist": "Carl Teike",
+        "title": "Alte Kameraden",
+        "why": "A concert march with a clear trio and a snare that carries the 16th-note detail."
+      },
+      {
+        "artist": "Ludwig van Beethoven",
+        "title": "Yorckscher Marsch",
+        "why": "A short march with a strict two-beat and a simple harmonic frame."
+      }
+    ],
+    "sources": [
+      {
+        "source": "David DiGiuseppe, The Mighty Accordion, 2015",
+        "url": "",
+        "supports": "setup, harmony, dynamics"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Don Michael Randel (ed.), The Harvard Dictionary of Music (4th ed.), 2003",
+        "url": "",
+        "supports": "era_region, meters, tempo_bpm"
+      },
+      {
+        "source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Volume 8: Europe, 2000",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Germanic marsch keyboard or accordion method found; the skeleton is reconstructed from general accordion bass and chord practice and descriptions of the dance",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low",
+      "harmony": "medium"
+    }
+  }
+]

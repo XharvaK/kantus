@@ -1,0 +1,1073 @@
+[
+  {
+    "id": "Balkan/Drums/kopanitsa",
+    "genre": "Balkan",
+    "instrument": "Drums",
+    "style": "kopanitsa",
+    "app_id": null,
+    "also_called": [
+      "kopanica",
+      "kopanitza",
+      "gankino horo"
+    ],
+    "era_region": "Bulgaria, 20th century to present",
+    "tempo_bpm": [
+      120,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "11/8",
+        "grouping": "4+4+6+4+4"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight sixteenths; the lift comes from the grouping, not from swing)",
+    "setup": "Tapan-style kit: 22 inch kick tuned low for the dum, dry snare with the wires off for the tek, 14 inch closed hats for the eighth pulse, a low tom for the extra dum inside the 3-group, one crash for section landings.",
+    "skeleton": "Kick plays the dum on the five group heads (1, 5, 9, 15, 19); snare plays the tek on the second eighth of each group (3, 7, 11, 17, 21); the low tom answers inside the 3-group at 13; closed hats keep the eighth pulse; the 3-group runs dum-tek-dum.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar cell repeated for the whole strain, with the same five dum accents every bar.",
+    "variation": "Adds an open hat or a soft snare ghost in one group, or moves the extra dum from tom to kick; never more than three steps.",
+    "phrase_ends": "A short tom answer in the last group of bar 4; a longer tom and snare fill through the last two groups of bar 8.",
+    "sections": {
+      "intro": "Tapan alone for 2 bars, then the dum pattern under a clarinet or accordion pickup.",
+      "verse": "Group heads only, with closed hats and no fills; the snare plays tek but stays under the clarinet.",
+      "pre_chorus": "Last 2 bars of the strain: the tapan doubles the tek and adds a short roll into the long 3-group.",
+      "chorus": "Full pattern with the low tom inside the 3-group and an open hat on the fourth group.",
+      "bridge": "Clarinet solo over the A strain; the tapan keeps the dum-tek skeleton and adds no fills.",
+      "breakdown": "Tapan solo of 4 or 8 bars, band out, the five group heads alone.",
+      "solo": "Same pattern under the clarinet solo, with the kick heavier on 1 and the snare lighter on 17.",
+      "outro": "A strain twice, accelerando in the last 4 bars, final dum and crash on 1."
+    },
+    "dynamics": "Dum 8-9, tek 6-7, ka and hat 3-5; the long 3-group is the loudest part of the bar.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and bass share the dum, snare and accordion share the tek, and the clarinet is left alone between the group heads.",
+    "fake_signs": [
+      "Snare on 2 and 4 of a 4/4 bar instead of the 11/8 tek pattern",
+      "Even sixteenth hats with no accent on the five group heads",
+      "Bass drum on every eighth, erasing the dum-tek contrast",
+      "A rock fill at every 4-bar line instead of the strain",
+      "Crash on every bar"
+    ],
+    "references": [
+      {
+        "artist": "Ivo Papasov",
+        "title": "Kopanitsa (Orpheus Ascending, 1989)",
+        "why": "Wedding-band drive and clarinet phrasing over the 11/8, with the drum set marking the five group heads."
+      },
+      {
+        "artist": "Ivo Papasov",
+        "title": "Balkanology (1991)",
+        "why": "Electric bass and accordion locking to the tapan under fast dance tempos."
+      },
+      {
+        "artist": "Kočani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "Asymmetric-meter brass playing with a heavy low end and a busy tapan."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "skeleton, variation, phrase_ends"
+      },
+      {
+        "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Borislav Petrov, Bulgarian Rhythms: Past, Present and Future, Dutch Journal of Music Theory 17(3), 2012",
+        "url": "",
+        "supports": "meters, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Balkan/Drums/ruchenitsa",
+    "genre": "Balkan",
+    "instrument": "Drums",
+    "style": "ruchenitsa",
+    "app_id": null,
+    "also_called": [
+      "rachenitsa",
+      "ruchenica",
+      "handkerchief dance"
+    ],
+    "era_region": "Bulgaria, 20th century to present",
+    "tempo_bpm": [
+      140,
+      180
+    ],
+    "meters": [
+      {
+        "meter": "7/8",
+        "grouping": "4+4+6"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight sixteenths; the lift comes from the grouping, not from swing)",
+    "setup": "Tapan-style kit: low kick for the dum, tight snare for the tek, closed hats for the eighth pulse, one rack tom for the long 3-group.",
+    "skeleton": "Kick dum on 1, 5 and 9; snare tek on 3, 7, 11 and 13; closed hats on every eighth; the long 3-group runs dum-tek-tek (9, 11, 13).",
+    "figure_length_bars": 1,
+    "repetition": "One-bar cell, strict through the strain; the dance needs the same 2+2+3 every bar.",
+    "variation": "Opens the hat on the last sixteenth or adds a soft ghost on 4; the group heads never move.",
+    "phrase_ends": "A tom run through the 3-group at bar 4; a longer snare and tom fill through the 3-group at bar 8.",
+    "sections": {
+      "intro": "Tapan pattern alone for 1 or 2 bars; the clarinet enters on the second eighth.",
+      "verse": "Kick and snare only, soft hats, no fills through the 2-groups.",
+      "pre_chorus": "Last 2 bars of A: the snare doubles the tek and the accordion holds the dominant.",
+      "chorus": "Full cell with an open hat on 14 and harder teks on 11 and 13.",
+      "bridge": "Clarinet solo over A; the tapan keeps the cell and drops the ghosts.",
+      "breakdown": "Tapan 4 bars, band out.",
+      "solo": "Same cell under the solo, kick heavier on 1 and 9.",
+      "outro": "A strain twice, accelerando, final dum on 1."
+    },
+    "dynamics": "Dum 7-8, tek 5-7, hats 3-5; the 3-group is louder than the 2-groups.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick locks with the bass root on 1 and 9, snare and accordion answer each other on 3 and 7, and the clarinet owns the 3-group.",
+    "fake_signs": [
+      "Snare on 2 and 4 of a 4/4 bar",
+      "Equal eighth-note hats with no group accent",
+      "Bass drum on every eighth",
+      "Crash at every 8-bar line",
+      "Filling through the 2-groups instead of the 3-group"
+    ],
+    "references": [
+      {
+        "artist": "Ivo Papasov",
+        "title": "Bulchenska Ratchenitsa (Orpheus Ascending, 1989)",
+        "why": "A full wedding-band ruchenitsa: clarinet lead, accordion answers, bass and drum locked to 2+2+3."
+      },
+      {
+        "artist": "Ivo Papasov",
+        "title": "Balkanology (1991)",
+        "why": "Fast Bulgarian dance playing with the long 3-group clearly articulated."
+      },
+      {
+        "artist": "Kočani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "Macedonian brass reading of the same 7/8 dance family."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Global Grooves Rhythm Dataset v1.0 (Nuremberg University of Music), 2026",
+        "url": "https://zenodo.org/records/22058189",
+        "supports": "skeleton, repetition"
+      },
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "variation, phrase_ends"
+      },
+      {
+        "source": "Borislav Petrov, Bulgarian Rhythms: Past, Present and Future, Dutch Journal of Music Theory 17(3), 2012",
+        "url": "",
+        "supports": "meters"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Balkan/Drums/lesnoto",
+    "genre": "Balkan",
+    "instrument": "Drums",
+    "style": "lesnoto",
+    "app_id": null,
+    "also_called": [
+      "lesno",
+      "lesnoto horo",
+      "easy dance"
+    ],
+    "era_region": "North Macedonia and Bulgarian Pirin, 20th century to present",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "7/8",
+        "grouping": "6+4+4"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight sixteenths; the lift comes from the grouping, not from swing)",
+    "setup": "Tapan-style kit with a deep kick, a dry snare, closed hats and a low tom; brushes on the snare for the slow tempos.",
+    "skeleton": "Kick dum on 1, 7 and 11; snare tek on 3, 5, 9 and 13; hats on the eighth pulse; the long first group (1-6) stays open and the two short groups answer it.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar cell repeated; the slow tempo allows small ornaments but not a new pattern.",
+    "variation": "A soft snare ghost in the long group or an open hat on the last sixteenth; 1-2 steps.",
+    "phrase_ends": "A snare and tom lift in the last two groups of bar 4; a slightly longer lift at bar 8.",
+    "sections": {
+      "intro": "Accordion drone and one dum per bar for 4 bars.",
+      "verse": "Kick on 1, 7 and 11, snare on 3 and 9 only, soft hats.",
+      "pre_chorus": "Last bar of the verse: snare on 13, accordion holds the dominant.",
+      "chorus": "Full cell with the extra teks on 5 and 13.",
+      "bridge": "Clarinet solo over the verse harmony, tapan bare.",
+      "breakdown": "Tapan and voice only for 4 bars.",
+      "solo": "Clarinet 8 bars over the verse harmony.",
+      "outro": "Last refrain slows in the final 2 bars and stops on the tonic dum."
+    },
+    "dynamics": "Dum 7-8, tek 4-5, hats 3; the long group is heavy but not loud.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Bass roots on 1, 7 and 11, snare and accordion fill the short groups, and the voice floats over the bar line.",
+    "fake_signs": [
+      "Playing the 7/8 as 2+2+3",
+      "A 4/4 backbeat under the 3+2+2",
+      "Equal hats with no long-group weight",
+      "Loud cymbal wash over a slow line dance"
+    ],
+    "references": [
+      {
+        "artist": "Kočani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "Slow Macedonian oro and cocek material with a weighted long group."
+      },
+      {
+        "artist": "Various artists",
+        "title": "Dances of the World's Peoples, Vol. 1 (1957)",
+        "why": "Field-style dance band recordings from Macedonia and the Balkans, useful for the slow 3+2+2 feel."
+      },
+      {
+        "artist": "Taraf de Haïdouks",
+        "title": "Honourable Brigands, Magic Horses and Evil Eye (1994)",
+        "why": "Village band texture and rubato lead phrasing that suit the slow line dance."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Borislav Petrov, Bulgarian Rhythms: Past, Present and Future, Dutch Journal of Music Theory 17(3), 2012",
+        "url": "",
+        "supports": "meters"
+      },
+      {
+        "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated tapan-to-drum-kit method found; the kit mapping in this folder is the bank's own adaptation of tapan dum and tek strokes",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Balkan/Drums/daichovo",
+    "genre": "Balkan",
+    "instrument": "Drums",
+    "style": "daichovo",
+    "app_id": null,
+    "also_called": [
+      "daichovo horo",
+      "dajcovo"
+    ],
+    "era_region": "Bulgaria, 20th century to present",
+    "tempo_bpm": [
+      120,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "9/8",
+        "grouping": "4+4+4+6"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight sixteenths; the lift comes from the grouping, not from swing)",
+    "setup": "Tapan-style kit: low kick, tight snare, closed hats, low tom for 17.",
+    "skeleton": "Kick dum on 1, 5, 9 and 13; snare tek on 3, 7, 11 and 15; the low tom on 17 closes the long 3-group; hats on the eighth pulse.",
+    "figure_length_bars": 1,
+    "repetition": "Strict one-bar cell; the four short groups and the long group are the dance.",
+    "variation": "Open hat on 12 or a ghost on 18; 1-2 steps.",
+    "phrase_ends": "A six-step fill through the long group at bar 4; a longer tom and snare fill at bar 8.",
+    "sections": {
+      "intro": "Tapan alone for 2 bars, then the clarinet enters on 3.",
+      "verse": "Kick and snare on the heads, hats soft, no tom.",
+      "pre_chorus": "Last 2 bars: the snare doubles the tek in the long group.",
+      "chorus": "Full cell with the low tom on 17 and an open hat on 12.",
+      "bridge": "Clarinet solo over A, tapan bare.",
+      "breakdown": "Tapan 4 bars, band out.",
+      "solo": "Same cell under the solo, kick heavier on 1.",
+      "outro": "A strain twice, accelerando, final dum on 1."
+    },
+    "dynamics": "Dum 7-9, tek 5-7, hats 3-4; 17 is the heaviest tek.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Bass roots on 1 and 9, snare and accordion on 3, 7 and 11, and the clarinet fills the long group.",
+    "fake_signs": [
+      "Treating the 9/8 as three equal beats",
+      "Snare backbeat on groups 1 and 3",
+      "Bass through the long group with even notes",
+      "Crash at every strain"
+    ],
+    "references": [
+      {
+        "artist": "Ivo Papasov",
+        "title": "Balkanology (1991)",
+        "why": "Wedding-band sets that move through the Bulgarian dance meters at speed."
+      },
+      {
+        "artist": "Kočani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "Brass and tapan handling of additive meters with a long final group."
+      },
+      {
+        "artist": "Fanfare Ciocărlia",
+        "title": "Iag Bari (2001)",
+        "why": "Fast Balkan dance tempos and tight brass punctuation."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "skeleton, variation"
+      },
+      {
+        "source": "Borislav Petrov, Bulgarian Rhythms: Past, Present and Future, Dutch Journal of Music Theory 17(3), 2012",
+        "url": "",
+        "supports": "meters"
+      },
+      {
+        "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Balkan/Drums/elenino-horo",
+    "genre": "Balkan",
+    "instrument": "Drums",
+    "style": "elenino-horo",
+    "app_id": null,
+    "also_called": [
+      "elenino",
+      "elenino horo"
+    ],
+    "era_region": "Bulgaria, Elena region, 20th century to present",
+    "tempo_bpm": [
+      130,
+      170
+    ],
+    "meters": [
+      {
+        "meter": "13/8",
+        "grouping": "4+4+4+4+4+6"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight sixteenths; the lift comes from the grouping, not from swing)",
+    "setup": "Tapan-style kit with a low kick, tight snare, closed hats and two toms for the long last group.",
+    "skeleton": "Kick dum on 1, 5, 9, 13, 17 and 21; snare tek on 3, 7, 11, 15, 19, 23 and 25; hats on the eighth pulse; the long group 21-26 carries the fill.",
+    "figure_length_bars": 1,
+    "repetition": "Strict cell; the six group heads are the dance.",
+    "variation": "Open hat on 20 or a ghost on 26; 1-2 steps.",
+    "phrase_ends": "A six-step fill through the long group at bar 4; a longer fill at bar 8.",
+    "sections": {
+      "intro": "Tapan alone for 2 bars or a short clarinet cadenza.",
+      "verse": "Heads and hats only, no toms.",
+      "pre_chorus": "Last 2 bars: snare doubles the tek, accordion holds the dominant.",
+      "chorus": "Full cell with an open hat on 20 and harder teks in the long group.",
+      "bridge": "Clarinet or accordion solo over A.",
+      "breakdown": "Tapan solo for 8 bars.",
+      "solo": "Same cell under the solo.",
+      "outro": "A strain twice, accelerando, final dum on 21."
+    },
+    "dynamics": "Dum 7-9, tek 5-7, hats 3-4; 21 is the heaviest.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Bass roots on 1, 9 and 17 with the fifth on 5 and 13; snare and accordion share the tek; the clarinet crosses the group lines.",
+    "fake_signs": [
+      "Counting 13/8 as four beats plus a pickup",
+      "Backbeat on 2 and 4",
+      "Hats with no accent on the six heads",
+      "Walking bass through the long group"
+    ],
+    "references": [
+      {
+        "artist": "Ivo Papasov",
+        "title": "Orpheus Ascending (1989)",
+        "why": "Clarinet-led Bulgarian dance music with a virtuosic, fast pulse."
+      },
+      {
+        "artist": "Kočani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "Brass-band energy across asymmetric meters."
+      },
+      {
+        "artist": "Fanfare Ciocărlia",
+        "title": "Iag Bari (2001)",
+        "why": "Fast dance tempos with a heavy low end."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Daniel Goldberg, What's the Meter of Elenino Horo? Rhythm and Timing in Drumming for a Bulgarian Folk Dance, Analytical Approaches to World Music 7(2), 2019",
+        "url": "",
+        "supports": "skeleton, dynamics, repetition"
+      },
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Balkan/Drums/paidushko",
+    "genre": "Balkan",
+    "instrument": "Drums",
+    "style": "paidushko",
+    "app_id": null,
+    "also_called": [
+      "pajdusko",
+      "paidushka",
+      "limp dance"
+    ],
+    "era_region": "Bulgaria, 20th century to present",
+    "tempo_bpm": [
+      140,
+      180
+    ],
+    "meters": [
+      {
+        "meter": "5/8",
+        "grouping": "4+6"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight sixteenths; the lift comes from the grouping, not from swing)",
+    "setup": "Tapan-style kit: low kick, dry snare, closed hats, no toms except for the fill.",
+    "skeleton": "Kick dum on 1 and 5; snare tek on 3, 7 and 9; hats on the eighth pulse; the 2+3 limp is the whole figure.",
+    "figure_length_bars": 1,
+    "repetition": "Strict one-bar cell; the dance is short and fast.",
+    "variation": "Open hat on 4 or a ghost on 10; 1-2 steps.",
+    "phrase_ends": "A six-step fill through the long second group at bar 4; a longer fill at bar 8.",
+    "sections": {
+      "intro": "Tapan 2 bars, then a clarinet pickup.",
+      "verse": "Kick on 1 and 5, snare on 3 and 7, hats soft.",
+      "pre_chorus": "Last bar: snare on 9, accordion holds the dominant.",
+      "chorus": "Full cell with a ghost on 9.",
+      "bridge": "Clarinet solo over A.",
+      "breakdown": "Tapan 4 bars, band out.",
+      "solo": "Same cell under the solo.",
+      "outro": "A strain twice, final dum on 5."
+    },
+    "dynamics": "Dum 7-8, tek 5-6, hats 3; 5 is the second heavy.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Bass root on 1 and fifth on 5, snare and accordion answer on 3 and 7, and the clarinet lands on 5.",
+    "fake_signs": [
+      "Playing 5/8 as a fast 2/4 with equal beats",
+      "Snare on every group head",
+      "Continuous eighth-note bass",
+      "Crash on every bar"
+    ],
+    "references": [
+      {
+        "artist": "Ivo Papasov",
+        "title": "Orpheus Ascending (1989)",
+        "why": "Wedding-band phrasing over the short Bulgarian dances."
+      },
+      {
+        "artist": "Ivo Papasov",
+        "title": "Balkanology (1991)",
+        "why": "Clarinet and accordion trading phrases over a fast 5/8."
+      },
+      {
+        "artist": "Kočani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "The 5/8 limp inside a brass-band set."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Global Grooves Rhythm Dataset v1.0 (Nuremberg University of Music), 2026",
+        "url": "https://zenodo.org/records/22058189",
+        "supports": "skeleton, repetition"
+      },
+      {
+        "source": "Borislav Petrov, Bulgarian Rhythms: Past, Present and Future, Dutch Journal of Music Theory 17(3), 2012",
+        "url": "",
+        "supports": "meters"
+      },
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Balkan/Drums/pravo-horo",
+    "genre": "Balkan",
+    "instrument": "Drums",
+    "style": "pravo-horo",
+    "app_id": null,
+    "also_called": [
+      "pravo",
+      "straight dance"
+    ],
+    "era_region": "Bulgaria, 20th century to present",
+    "tempo_bpm": [
+      100,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight sixteenths)",
+    "setup": "Tapan-style kit: low kick, snare, closed hats; a small kit is enough.",
+    "skeleton": "Kick dum on 1 and 5; snare tek on 3 and 7; ghost on 8; hats on the two beats with a lift on the offbeat.",
+    "figure_length_bars": 1,
+    "repetition": "Strict two-beat cell; the dance is open-ended, so the cell repeats for minutes.",
+    "variation": "Open hat on 4 or a ghost on 6; 1-2 steps.",
+    "phrase_ends": "A two-beat snare and tom fill at bar 4; a longer fill at bar 8.",
+    "sections": {
+      "intro": "Clarinet or accordion alone for 4 bars.",
+      "verse": "Kick and snare on the two beats, hats soft.",
+      "pre_chorus": "Last 2 bars: accordion holds the dominant.",
+      "chorus": "Full cell with an open hat on 4.",
+      "bridge": "Clarinet solo, accordion out.",
+      "breakdown": "Tapan 4 bars.",
+      "solo": "Same cell under the solo.",
+      "outro": "A strain twice, accelerando, final dum on 1."
+    },
+    "dynamics": "Dum 7-8, tek 5-6, ghost 2-3, hats 3-5.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Bass root on 1 and fifth on 2, snare and accordion on the second eighth, clarinet lifts beat 2.",
+    "fake_signs": [
+      "A rock 4/4 with a backbeat",
+      "Bass on equal quarters with no fifth",
+      "Accordion chords on every sixteenth",
+      "Crash at every 4-bar line"
+    ],
+    "references": [
+      {
+        "artist": "Ivo Papasov",
+        "title": "Orpheus Ascending (1989)",
+        "why": "The basic Bulgarian wedding-band dance pulse, with clarinet on top."
+      },
+      {
+        "artist": "Ivo Papasov",
+        "title": "Balkanology (1991)",
+        "why": "Electric bass and accordion holding down a long open dance."
+      },
+      {
+        "artist": "Kočani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "A brass-band reading of the straight 2/4 dance."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "skeleton, variation"
+      },
+      {
+        "source": "Borislav Petrov, Bulgarian Rhythms: Past, Present and Future, Dutch Journal of Music Theory 17(3), 2012",
+        "url": "",
+        "supports": "meters"
+      },
+      {
+        "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Balkan/Drums/cocek",
+    "genre": "Balkan",
+    "instrument": "Drums",
+    "style": "cocek",
+    "app_id": null,
+    "also_called": [
+      "chochek",
+      "kyuchek",
+      "cocek dance"
+    ],
+    "era_region": "Balkans (Roma), 19th century to present",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight sixteenths)",
+    "setup": "Tapan-style kit or a compact jazz kit: low kick, snare with the wires on, closed hats, one crash.",
+    "skeleton": "Kick on 1, the and of 2 and 3; snare on the and of 1, beat 3 and the tek-tek on beat 4; ghost on 8; hats on the eighth pulse; no plain backbeat.",
+    "figure_length_bars": 1,
+    "repetition": "Two-bar cell with the tek-tek on beat 4 of every second bar.",
+    "variation": "Adds a kick on the and of 2 or a ghost on 16; 1-2 steps.",
+    "phrase_ends": "A four-step fill on beat 4 at bar 4; a longer fill at bar 8.",
+    "sections": {
+      "intro": "Tuba and tapan alone for 4 bars.",
+      "verse": "Kick on 1, snare on the displaced accents, soft hats.",
+      "pre_chorus": "Last 2 bars: the snare doubles the tek-tek on beat 4.",
+      "chorus": "Full cell with the extra kick on the and of 2.",
+      "bridge": "Clarinet or trumpet solo over the verse harmony.",
+      "breakdown": "Tapan solo, or a band stop on 1.",
+      "solo": "Same cell with the bass riff repeated.",
+      "outro": "Refrain twice, final dum and crash."
+    },
+    "dynamics": "Dum 7-9, tek 5-7, ghost 2-3, hats 3-5; beat 4 is the signature.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Bass root on 1, fifth on the and of 2, octave on 4; accordion or brass answers on the offbeats; clarinet leads.",
+    "fake_signs": [
+      "Plain rock backbeat on 2 and 4",
+      "Straight eighth-note bass root line",
+      "Accordion chords only on downbeats",
+      "No tek-tek on beat 4"
+    ],
+    "references": [
+      {
+        "artist": "Kočani Orkestar",
+        "title": "Burkan Cocek (L'Orient Est Rouge, 1997)",
+        "why": "A Roma brass cocek with a displaced accent and a heavy beat 4."
+      },
+      {
+        "artist": "Goran Bregović",
+        "title": "Kalašnjikov (Underground, 1995)",
+        "why": "The classic cocek groove at a mid tempo, with brass and drum set."
+      },
+      {
+        "artist": "Kočani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "Brass-band cocek and oro playing with a tapan."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
+        "url": "",
+        "supports": "skeleton, variation"
+      },
+      {
+        "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Balkan/Drums/serbian-brass",
+    "genre": "Balkan",
+    "instrument": "Drums",
+    "style": "serbian-brass",
+    "app_id": null,
+    "also_called": [
+      "trubaci",
+      "trubacki orkestar",
+      "brass band"
+    ],
+    "era_region": "Serbia, 19th century to present",
+    "tempo_bpm": [
+      110,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight sixteenths)",
+    "setup": "Marching snare, bass drum or tapan, tuba; the drum set version keeps the snare rudiments and puts the tuba line on bass.",
+    "skeleton": "Kick dum on 1 and 5; snare on 3, 7 and the tek-tek on 7-8; ghost on 4; hats on the two beats; a march, not a backbeat.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar march cell, strict; the tune changes every 16 bars, not the beat.",
+    "variation": "Ghost on 2 or open hat on 6; 1-2 steps.",
+    "phrase_ends": "A two-beat snare and tom fill at bar 4; a longer roll at bar 8.",
+    "sections": {
+      "intro": "Snare roll and tuba dum for 4 bars.",
+      "verse": "Tune A, march cell, tuba root-fifth.",
+      "pre_chorus": "Last 4 bars: tenor horns hold the dominant, the snare doubles.",
+      "chorus": "Tune B, trumpets up an octave, full cell.",
+      "bridge": "Trumpet solo over A, tuba pedal.",
+      "breakdown": "Snare solo for 4 bars.",
+      "solo": "Trumpet or tenor horn 16 bars.",
+      "outro": "Final chase, accelerando, last dum and crash."
+    },
+    "dynamics": "Dum 7-8, snare 5-7, ghost 3, hats 4-5.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Tuba and kick share the dum, snare and tenor horns answer on beat 2, trumpets own the melody.",
+    "fake_signs": [
+      "Rock backbeat instead of the march tek-tek",
+      "Tuba sustaining instead of root-fifth",
+      "Trumpets behind the beat",
+      "No accelerando in the final chase"
+    ],
+    "references": [
+      {
+        "artist": "Fanfare Ciocărlia and Boban Marković Orkestar",
+        "title": "Balkan Brass Battle (2011)",
+        "why": "Serbian and Romanian brass bands trading fast kolo and cocek material."
+      },
+      {
+        "artist": "Goran Bregović",
+        "title": "Underground (1995)",
+        "why": "The Boban Markovic Orkestar in a soundtrack setting, with a tight tuba and snare."
+      },
+      {
+        "artist": "Kočani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "Macedonian brass band with a tapan driving the march pulse."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Borislav Petrov, Bulgarian Rhythms: Past, Present and Future, Dutch Journal of Music Theory 17(3), 2012",
+        "url": "",
+        "supports": "meters"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Balkan/Drums/romanian-hora",
+    "genre": "Balkan",
+    "instrument": "Drums",
+    "style": "romanian-hora",
+    "app_id": null,
+    "also_called": [
+      "hora",
+      "hora mare"
+    ],
+    "era_region": "Romania, 19th century to present",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight sixteenths)",
+    "setup": "Tapan-style kit or snare and bass drum: low kick, snare with the wires off, closed hats.",
+    "skeleton": "Kick dum on 1, 5 and 9; snare on the and of each beat (3, 7, 11); hats on the beat; the 3/4 rolls, it does not waltz.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar cell; the hora repeats for a long time, so the cell must breathe.",
+    "variation": "Ghost on 2 or open hat on 12; 1-2 steps.",
+    "phrase_ends": "A four-step fill on beat 3 at bar 4; a longer fill at bar 8.",
+    "sections": {
+      "intro": "Violin or clarinet alone for 4 bars.",
+      "verse": "Kick on 1, snare on 3 and 7, hats soft.",
+      "pre_chorus": "Last 2 bars: accordion holds the dominant.",
+      "chorus": "Full cell with the snare on 11.",
+      "bridge": "Instrumental 16 bars with cimbalom or clarinet.",
+      "breakdown": "Tapan 4 bars, band out.",
+      "solo": "Violin or clarinet 16 bars.",
+      "outro": "A strain, then a fast sirba or a final slow chord."
+    },
+    "dynamics": "Dum 7-8, snare 4-5, hats 3; beat 1 is heavy, beats 2 and 3 light.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Bass root on 1 with the fifth on 2 and 3, accordion chords on 2 and 3, violin or clarinet leads.",
+    "fake_signs": [
+      "Playing the hora as a waltz with a heavy 2 and 3",
+      "Bass roots only, no fifth",
+      "Accordion on beat 1 covering the bass",
+      "A fill at every 4-bar line"
+    ],
+    "references": [
+      {
+        "artist": "Fanfare Ciocărlia",
+        "title": "Hora din Petrosnitza (Iag Bari, 2001)",
+        "why": "A village hora in three, with tuba, accordion and brass."
+      },
+      {
+        "artist": "Taraf de Haïdouks",
+        "title": "Hora din Caval (1994)",
+        "why": "A lautari hora with violin lead and a rolling accompaniment."
+      },
+      {
+        "artist": "Fanfare Ciocărlia",
+        "title": "Iag Bari (2001)",
+        "why": "Romanian brass dance playing at speed."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Béla Bartók, Rumanian Folk Music, 1967",
+        "url": "",
+        "supports": "skeleton, phrase_ends"
+      },
+      {
+        "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated tapan-to-drum-kit method found; the kit mapping in this folder is the bank's own adaptation of tapan dum and tek strokes",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Balkan/Drums/sirba",
+    "genre": "Balkan",
+    "instrument": "Drums",
+    "style": "sirba",
+    "app_id": null,
+    "also_called": [
+      "sarba",
+      "sirba batuta"
+    ],
+    "era_region": "Romania, 19th century to present",
+    "tempo_bpm": [
+      130,
+      180
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight sixteenths)",
+    "setup": "Tapan-style kit or snare and bass drum: low kick, tight snare, closed hats.",
+    "skeleton": "Kick dum on 1 and 5; snare on 3 and the tek-tek on 7-8; ghost on 8; hats on the eighth pulse.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar cell at fast tempo; the dance is short and repeated.",
+    "variation": "Ghost on 2 or open hat on 4; 1-2 steps.",
+    "phrase_ends": "A two-beat snare and tom fill at bar 4; a longer fill at bar 8.",
+    "sections": {
+      "intro": "Four bars of tapan and bass.",
+      "verse": "Tune A, kick and snare, root-fifth bass.",
+      "pre_chorus": "Last 2 bars: accordion holds the dominant.",
+      "chorus": "Full cell, cimbalom doubles the melody.",
+      "bridge": "Violin or clarinet solo over A.",
+      "breakdown": "Tapan 4 bars, band out.",
+      "solo": "Lead instrument 16 bars.",
+      "outro": "A strain twice, accelerando, final dum."
+    },
+    "dynamics": "Dum 7-8, snare 5-6, ghost 2, hats 3-4.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Bass root on 1, fifth on 3, octave on 7; snare and cimbalom answer; violin leads.",
+    "fake_signs": [
+      "Playing the sirba at hora tempo",
+      "Rock backbeat instead of the running root-fifth",
+      "Bass long notes through the fast dance",
+      "No tek-tek on beat 2"
+    ],
+    "references": [
+      {
+        "artist": "Taraf de Haïdouks",
+        "title": "Sirba (Honourable Brigands, Magic Horses and Evil Eye, 1994)",
+        "why": "A lautari sirba with a fast root-fifth accompaniment and violin lead."
+      },
+      {
+        "artist": "Fanfare Ciocărlia",
+        "title": "Iag Bari (2001)",
+        "why": "Romanian brass dance sets that include hora and sirba."
+      },
+      {
+        "artist": "Taraf de Haïdouks",
+        "title": "Honourable Brigands, Magic Horses and Evil Eye (1994)",
+        "why": "Village band energy and ornamented lead playing."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Béla Bartók, Rumanian Folk Music, 1967",
+        "url": "",
+        "supports": "skeleton, phrase_ends"
+      },
+      {
+        "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated tapan-to-drum-kit method found; the kit mapping in this folder is the bank's own adaptation of tapan dum and tek strokes",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Balkan/Drums/kalamatianos",
+    "genre": "Balkan",
+    "instrument": "Drums",
+    "style": "kalamatianos",
+    "app_id": null,
+    "also_called": [
+      "kalamatianos syrtos",
+      "syrtos kalamatianos"
+    ],
+    "era_region": "Greece, 19th century to present",
+    "tempo_bpm": [
+      100,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "7/8",
+        "grouping": "6+4+4"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight sixteenths; the lift comes from the grouping, not from swing)",
+    "setup": "Daouli-style kit: low kick, snare, tambourine; no hi-hat, so the sixteenth shimmer comes from the tambourine.",
+    "skeleton": "Kick dum on 1, 7 and 11; snare tek on 3, 9 and 13; tambourine on sixteenths with soft offbeats; the long 3-group carries the first step.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar cell, strict; the line dance repeats it for the whole tune.",
+    "variation": "A snare ghost in the long group or a rim click on 14; 1-2 steps.",
+    "phrase_ends": "A four-step fill in the last group at bar 4; a longer fill at bar 8.",
+    "sections": {
+      "intro": "Clarinet or violin alone for 4 bars.",
+      "verse": "Kick on 1 and 7, snare on 3 and 9, tambourine soft.",
+      "pre_chorus": "Last bar of the verse: laouto holds the dominant.",
+      "chorus": "Full cell with tambourine accents on the group heads.",
+      "bridge": "Instrumental 8 bars with clarinet solo.",
+      "breakdown": "Daouli 4 bars, band out.",
+      "solo": "Clarinet or violin 16 bars.",
+      "outro": "Refrain, then a slow final phrase on the tonic."
+    },
+    "dynamics": "Dum 7-8, tek 5-6, tambourine 2-4; the group heads are the only loud tambourine strokes.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Bass root on 1 and 7 with the fifth on 11, laouto or accordion on the heads, clarinet ornaments between groups.",
+    "fake_signs": [
+      "Playing the 7/8 as 2+2+3",
+      "A 4/4 backbeat under the line dance",
+      "Bass changing harmony in the long group",
+      "Straight sixteenth tambourine with no group accents"
+    ],
+    "references": [
+      {
+        "artist": "Lela Oikonomidou with Folk Orchestra cond. Spyros Peristeris",
+        "title": "Kalamatianos (1957)",
+        "why": "A mid-century Greek dance band reading of the 7/8 line dance."
+      },
+      {
+        "artist": "Tassos Chalkias",
+        "title": "Two Kalamatianos Dances of Epirus (1960s)",
+        "why": "Clarinet-led kalamatianos with ornamentation between the group heads."
+      },
+      {
+        "artist": "Various artists",
+        "title": "Dances of the World's Peoples, Vol. 1 (1957)",
+        "why": "Greek and Balkan dance band recordings with clear 3+2+2 phrasing."
+      }
+    ],
+    "sources": [
+      {
+        "source": "National Inventory of Intangible Cultural Heritage of Greece, Kalamatianos Dance, 2025",
+        "url": "",
+        "supports": "meters, skeleton"
+      },
+      {
+        "source": "No dedicated tapan-to-drum-kit method found; the kit mapping in this folder is the bank's own adaptation of tapan dum and tek strokes",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "interplay": "low"
+    }
+  }
+]

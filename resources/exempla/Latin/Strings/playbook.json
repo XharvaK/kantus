@@ -1,0 +1,963 @@
+[
+  {
+    "id": "Latin/Strings/salsa",
+    "genre": "Latin",
+    "instrument": "Strings",
+    "style": "salsa",
+    "app_id": null,
+    "also_called": [
+      "salsa strings",
+      "charanga violins"
+    ],
+    "era_region": "Cuba and New York, about 1960 to the present",
+    "tempo_bpm": [
+      160,
+      220
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, the pad is barred to the clave",
+    "setup": "A small violin section or a synth-string pad, close and soft; the violins sit above the piano and below the trumpet",
+    "skeleton": "The section holds cluster pads: a chord on beat 1 held through the half-bar and a second on beat 3 held to the barline. In the montuno the violins answer the coro with short unison lines; in the mambo they drop to a pad under the brass.",
+    "figure_length_bars": 1,
+    "repetition": "The pad repeats with the chord changes; the section changes the voicing, not the rhythm, as the coro repeats.",
+    "variation": "The second pad moves to a sus4 cluster, or the violins take a two-bar unison line under the coro.",
+    "phrase_ends": "The last bar of a phrase holds the beat-4 cluster through the 'a' of 4 and lands with the band; the strings never turn the clave around early.",
+    "sections": {
+      "intro": "Violins alone, a soft pad, 4 to 8 bars",
+      "verse": "A low pad under the voice, no counter-line",
+      "pre_chorus": "The section moves up a third and the bowing shortens",
+      "chorus": "Coro: fuller pads under the voice and the brass",
+      "bridge": "Mambo: the strings hold a pad under the brass",
+      "breakdown": "Violins out, the piano alone",
+      "solo": "A violin counter-line under the piano solo",
+      "outro": "A final pad and a corte on the last clave side"
+    },
+    "dynamics": "Verse 3 to 4, coro 5 to 6, mambo 4 to 5; the pad is always under the voice and the brass, and the strings never cover the trumpet.",
+    "register": "MIDI 55..84 (G3 to C6; middle C = 60 = C3)",
+    "harmony": "Cluster pads with no third in the loud sections; the violins keep the top and the viola the root, and the section avoids the piano's middle octave.",
+    "interplay": "Locks with the piano montuno and the trumpet; leaves the low register to the bass and the melody to the voice.",
+    "fake_signs": [
+      "A string pad that plays through the sung verse at full volume",
+      "A one-bar loop that ignores the clave",
+      "The strings doubling the trumpet line",
+      "Low clusters that muddy the piano",
+      "A slow attack on every chord in the mambo"
+    ],
+    "references": [
+      {
+        "artist": "Celia Cruz with La Sonora Matancera",
+        "title": "Yerbero Moderno",
+        "why": "A soft string pad under a son vocal"
+      },
+      {
+        "artist": "Tito Puente",
+        "title": "El Cayuco",
+        "why": "Strings sitting under the brass"
+      },
+      {
+        "artist": "Eddie Palmieri",
+        "title": "Vamonos Pa'l Monte",
+        "why": "The section opening up in the mambo"
+      },
+      {
+        "artist": "Ruben Blades and Willie Colon",
+        "title": "Pedro Navaja",
+        "why": "Strings entering only at the coro"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Latin/Strings/son-montuno",
+    "genre": "Latin",
+    "instrument": "Strings",
+    "style": "son-montuno",
+    "app_id": null,
+    "also_called": [
+      "son strings",
+      "violin counter-line"
+    ],
+    "era_region": "Cuba, about 1920 to 1960, revived from the 1990s",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a relaxed feel",
+    "setup": "Violin or a small string section, recorded soft; the violin plays the counter-line and the section holds a pad only at the bridge",
+    "skeleton": "The violin plays a counter-line in 8ths, root, fifth and octave, under the voice and above the tres; the bowing is light and the line leaves the guajeo to the guitar. The full section enters only at the bridge or the mambo.",
+    "figure_length_bars": 1,
+    "repetition": "The counter-line repeats with the chord changes; the section drops out for a whole verse when the voice is busy.",
+    "variation": "The last 8th of the bar moves from the octave to the ninth, or the violin doubles the tres for one phrase.",
+    "phrase_ends": "The last bar of the montuno ends on the root and the violin holds the final note through the 'a' of 4.",
+    "sections": {
+      "intro": "Violin alone, a two-bar call, 4 bars",
+      "verse": "A soft counter-line under the voice",
+      "pre_chorus": "The section enters with a pad",
+      "chorus": "Montuno: the violin answers the coro",
+      "bridge": "Mambo: the section plays a longer line and drops back",
+      "breakdown": "Violin out, the tres alone",
+      "solo": "Violin solo over the montuno",
+      "outro": "The coro repeats, then a soft final chord"
+    },
+    "dynamics": "Verse 3 to 4, montuno 4 to 5, mambo 5 to 6; the violin is always under the voice and never covers the tres.",
+    "register": "MIDI 55..84 (G3 to C6; middle C = 60 = C3)",
+    "harmony": "The counter-line uses root, fifth, octave and ninth; the pad at the bridge adds the third, and the section avoids the tres's low register.",
+    "interplay": "Answers the voice and leaves the guajeo to the tres; locks with the bongo martillo and the bass tumbao.",
+    "fake_signs": [
+      "Salsa density in the verse",
+      "The violin doubling the vocal melody",
+      "A full string pad under the verse",
+      "The section playing through the guajeo",
+      "A bright, loud violin in the verse"
+    ],
+    "references": [
+      {
+        "artist": "Compay Segundo",
+        "title": "Chan Chan",
+        "why": "A violin counter-line over a son"
+      },
+      {
+        "artist": "Beny More",
+        "title": "Bonito y Sabroso",
+        "why": "Strings entering only after the verse"
+      },
+      {
+        "artist": "Buena Vista Social Club",
+        "title": "El Cuarto de Tula",
+        "why": "A soft pad in a long coro"
+      },
+      {
+        "artist": "Arsenio Rodriguez",
+        "title": "La Vida es un Sueno",
+        "why": "Violin and tres trading phrases"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Latin/Strings/cha-cha-cha",
+    "genre": "Latin",
+    "instrument": "Strings",
+    "style": "cha-cha-cha",
+    "app_id": null,
+    "also_called": [
+      "charanga violins",
+      "cha-cha strings"
+    ],
+    "era_region": "Cuba, about 1950 to 1970, still current",
+    "tempo_bpm": [
+      110,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a light bounce",
+    "setup": "Charanga violin section in unison with the flute, recorded bright and dry; the violins carry the melody and the cell",
+    "skeleton": "The violins play in unison with the flute: a light 8th-note line that states the three-note cell at the end of the bar and answers the voice in the gaps. The section is the melody, not a pad.",
+    "figure_length_bars": 1,
+    "repetition": "The line repeats with the chord changes; the violins and flute alternate the lead every eight bars.",
+    "variation": "The last note moves from the root to the fifth, or the section takes the cell an octave up at the coro.",
+    "phrase_ends": "The last bar of the coro leaves beat 4 to the cell; the violins stop on the final 'a' of 4 and the band lands on beat 1.",
+    "sections": {
+      "intro": "Violins and flute, 4 to 8 bars",
+      "verse": "The violins answer the voice in the gaps",
+      "pre_chorus": "The section moves to a higher octave",
+      "chorus": "Coro: the violins and flute trade the cell",
+      "bridge": "Instrumental: the violins take the melody",
+      "breakdown": "Violins alone, the cell slow",
+      "solo": "Violin solo over the guajira",
+      "outro": "The cell repeats, then a short light corte"
+    },
+    "dynamics": "Verse 4 to 5, coro 6 to 7; the violins are bright but never louder than the flute or the voice.",
+    "register": "MIDI 55..84 (G3 to C6; middle C = 60 = C3)",
+    "harmony": "Unison lines with the third and sixth as colour; the violins avoid the flute's top octave and the piano's middle register.",
+    "interplay": "Locks with the flute and the piano guajira; leaves beats 1 and 2 to the piano and the guiro.",
+    "fake_signs": [
+      "Salsa density at cha-cha tempo",
+      "The violins holding a pad under the voice",
+      "The section doubling the piano montuno",
+      "A wide vibrato on the cell",
+      "A bright violin on beats 1 and 2"
+    ],
+    "references": [
+      {
+        "artist": "Enrique Jorrin",
+        "title": "La Enganadora",
+        "why": "The cell in the violins and flute"
+      },
+      {
+        "artist": "Tito Puente",
+        "title": "Oye Como Va",
+        "why": "Charanga strings around a flute line"
+      },
+      {
+        "artist": "Richard Egues y la Orquesta Aragon",
+        "title": "El Bodeguero",
+        "why": "Violins and flute in unison"
+      },
+      {
+        "artist": "Santana",
+        "title": "Oye Como Va",
+        "why": "A rock arrangement that keeps the cell"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Latin/Strings/mambo",
+    "genre": "Latin",
+    "instrument": "Strings",
+    "style": "mambo",
+    "app_id": null,
+    "also_called": [
+      "mambo strings",
+      "big-band strings"
+    ],
+    "era_region": "Cuba and New York, about 1948 to 1965",
+    "tempo_bpm": [
+      170,
+      210
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, hard-driving",
+    "setup": "A string section or synth-string pad under the brass, recorded wide and soft; the strings are a pad, not a counter-line",
+    "skeleton": "One cluster chord per beat, bowed short and even, with no counter-line while the brass riffs. The pad fills the middle of the arrangement under the trumpets and above the piano.",
+    "figure_length_bars": 1,
+    "repetition": "The pad repeats with the chord changes for the whole mambo; the section changes the voicing at the coro.",
+    "variation": "The beat-4 chord moves to a sus4 cluster, or the section drops out for the first bar of a brass riff.",
+    "phrase_ends": "The last bar of the mambo section holds the final cluster through the 'a' of 4 and stops with the band on the corte.",
+    "sections": {
+      "intro": "Brass riff, the strings out",
+      "verse": "Theme: a short cluster per beat under the brass",
+      "pre_chorus": "The section moves to a higher voicing under the brass",
+      "chorus": "Coro: fuller pads under the voice",
+      "bridge": "Mambo: the pad continues under the solos",
+      "breakdown": "Strings out, the brass alone",
+      "solo": "Pad under the timbale solo",
+      "outro": "A final cluster and a hard corte"
+    },
+    "dynamics": "Theme 4 to 5, mambo 5 to 6; the pad is always under the brass and never competes with the bell.",
+    "register": "MIDI 55..84 (G3 to C6; middle C = 60 = C3)",
+    "harmony": "Cluster voicings with no third in the loud sections; the violins keep the top and the viola the root, and the section avoids the trumpet's top octave.",
+    "interplay": "Locks with the piano montuno; leaves the top to the brass and the bottom to the bass.",
+    "fake_signs": [
+      "A counter-line through the brass riffs",
+      "Clusters below the piano's left hand",
+      "The pad doubling the trumpet section note for note",
+      "A slow attack on every chord",
+      "A pad that is louder than the bell"
+    ],
+    "references": [
+      {
+        "artist": "Perez Prado",
+        "title": "Mambo No. 5",
+        "why": "A string pad under a brass riff"
+      },
+      {
+        "artist": "Tito Rodriguez",
+        "title": "Mama Guela",
+        "why": "Strings filling the middle of a big band"
+      },
+      {
+        "artist": "Machito and his Afro-Cubans",
+        "title": "Tanga",
+        "why": "A pad under a repeating vamp"
+      },
+      {
+        "artist": "Tito Puente",
+        "title": "Ran Kan Kan",
+        "why": "Strings out of the way of the timbales"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Latin/Strings/bolero",
+    "genre": "Latin",
+    "instrument": "Strings",
+    "style": "bolero",
+    "app_id": null,
+    "also_called": [
+      "bolero strings",
+      "string swell"
+    ],
+    "era_region": "Cuba and Mexico, about 1930 to 1960, still sung",
+    "tempo_bpm": [
+      60,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a triplet subdivision felt as 12/8 over 4/4, no swing",
+    "setup": "A small string section, recorded close and soft; the strings swell under the voice and never play a rhythm",
+    "skeleton": "A soft triad on beat 1 held through the first half and another on beat 3 held through the second, both bowed with a slow attack and no vibrato on the low notes. The section is a swell, not a line.",
+    "figure_length_bars": 1,
+    "repetition": "The pads repeat with the chord changes; the section drops out for a verse and returns at the bridge or the final verse.",
+    "variation": "The second pad opens to an add9, or the cello takes the root an octave down at the bridge.",
+    "phrase_ends": "The last bar of a verse thins to one held note; the coda holds the final tonic chord through the last bar.",
+    "sections": {
+      "intro": "Violins alone, a soft swell, 4 bars",
+      "verse": "A low pad under the voice",
+      "pre_chorus": "The section enters with a swell",
+      "chorus": "Strings under the final verse, no counter-line",
+      "bridge": "The section holds a pad under the instrumental",
+      "breakdown": "Strings out, the guitar alone",
+      "solo": "A violin counter-line under the instrumental",
+      "outro": "The arpeggio slows or holds, final tonic chord"
+    },
+    "dynamics": "2 to 4 throughout; the strings are always under the voice and the swell is the only movement.",
+    "register": "MIDI 48..84 (C3 to C6; middle C = 60 = C3)",
+    "harmony": "Triads and add9 shapes in the middle register; the cello holds the root and the violins the top, and the section avoids the guitar's middle octave.",
+    "interplay": "Follows the voice and the guitar arpeggio; leaves the melody to the singer and never fills across a sung line.",
+    "fake_signs": [
+      "A backbeat or any drum build",
+      "The strings playing a rhythm under the voice",
+      "Straight 16ths instead of triplets",
+      "A loud, bright section",
+      "A counter-line that turns the bolero into a son"
+    ],
+    "references": [
+      {
+        "artist": "Ibrahim Ferrer",
+        "title": "Dos Gardenias",
+        "why": "A soft string swell under a close voice"
+      },
+      {
+        "artist": "Omara Portuondo",
+        "title": "Veinte Anos",
+        "why": "Strings entering only at the bridge"
+      },
+      {
+        "artist": "Trio Los Panchos",
+        "title": "Besame Mucho",
+        "why": "Almost no strings, just guitars and voices"
+      },
+      {
+        "artist": "Trio Los Panchos",
+        "title": "Solamente Una Vez",
+        "why": "A quiet pad at the coda"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Latin/Strings/cumbia",
+    "genre": "Latin",
+    "instrument": "Strings",
+    "style": "cumbia",
+    "app_id": null,
+    "also_called": [
+      "cumbia strings",
+      "synth strings"
+    ],
+    "era_region": "Colombia, about 1950 to the present",
+    "tempo_bpm": [
+      85,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a lazy two-beat bounce",
+    "setup": "A synth-string pad or a small section, mixed under the accordion; the strings hold chords, not lines",
+    "skeleton": "One triad on beat 1 held through the beat and another on beat 2, both soft over the two-beat bass. The pad doubles the organ or accordion at the montuno and never plays the riff.",
+    "figure_length_bars": 1,
+    "repetition": "The pad repeats with the chord changes; the section doubles the organ at the montuno.",
+    "variation": "The second pad opens to an add9, or the section takes the riff in unison for one bar.",
+    "phrase_ends": "The last bar of the coro stops on beat 1 with the band; the strings hold the final chord and let it ring.",
+    "sections": {
+      "intro": "Guacharaca and bass riff, the strings out",
+      "verse": "A soft pad under the voice",
+      "pre_chorus": "The section doubles the organ",
+      "chorus": "Chorus: fuller pads, the accordion on top",
+      "bridge": "Interlude or montuno: the pad continues under the riff",
+      "breakdown": "Strings out, the organ alone",
+      "solo": "Pad under the accordion solo",
+      "outro": "The riff repeats twice and stops on beat 1"
+    },
+    "dynamics": "Verse 3 to 4, chorus 5 to 6; the pad is under the accordion and the voice and never covers the guacharaca.",
+    "register": "MIDI 48..79 (C3 to G5; middle C = 60 = C3)",
+    "harmony": "Triads and add9 shapes with the third in the middle; the strings avoid the accordion's top octave and the bass's low register.",
+    "interplay": "Follows the accordion and the voice; leaves the two-beat bass and the guacharaca alone.",
+    "fake_signs": [
+      "Clave and cascara in a cumbia",
+      "Strings playing a riff over the two-beat bass",
+      "A pad that covers the accordion",
+      "Long pads with no chord change",
+      "A salsa string line"
+    ],
+    "references": [
+      {
+        "artist": "Los Angeles Azules",
+        "title": "Como Te Voy a Olvidar",
+        "why": "A synth pad under a sung coro"
+      },
+      {
+        "artist": "Celso Pina",
+        "title": "Cumbia Sobre el Rio",
+        "why": "Strings doubling the accordion"
+      },
+      {
+        "artist": "Los Mirlos",
+        "title": "La Danza de los Mirlos",
+        "why": "A guitar-led cumbia with light strings"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated cumbia string method found; the card rests on the recordings listed and on Colombian band practice",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Latin/Strings/merengue",
+    "genre": "Latin",
+    "instrument": "Strings",
+    "style": "merengue",
+    "app_id": null,
+    "also_called": [
+      "merengue strings",
+      "orchestral merengue"
+    ],
+    "era_region": "Dominican Republic, about 1960 to the present",
+    "tempo_bpm": [
+      130,
+      170
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, fast and even",
+    "setup": "A small string section or synth pad under the brass, recorded bright and short; the bow stops between strokes",
+    "skeleton": "Short bowed chords on the 8th grid, on the offbeat and on beat 2, under the brass and over the guira, with the bow stopping between strokes. The section holds a pad only in the chorus and never plays the riff.",
+    "figure_length_bars": 1,
+    "repetition": "The offbeat chords repeat through the verse; the section changes the voicing and the last chord at the chorus.",
+    "variation": "The first chord moves from the 'and' of 1 to the 'a' of 1, or the section takes the brass riff in unison.",
+    "phrase_ends": "The last bar of the jaleo stops on beat 1 after a tambora roll; the strings hold the final chord and cut with the band.",
+    "sections": {
+      "intro": "Tambora and guira with a brass riff, the strings out",
+      "verse": "Short offbeat chords under the voice",
+      "pre_chorus": "The section moves to a higher voicing over the guira",
+      "chorus": "Chorus: fuller pads under the brass",
+      "bridge": "Jaleo: the section trades chords with the coro",
+      "breakdown": "Strings out, the guira alone",
+      "solo": "Pad under the trumpet solo",
+      "outro": "A riff and a stop on beat 1"
+    },
+    "dynamics": "Verse 4 to 5, chorus 6 to 7, jaleo 7 to 8; the chords are short and even and never cover the guira.",
+    "register": "MIDI 55..84 (G3 to C6; middle C = 60 = C3)",
+    "harmony": "Triads and add9 shapes with the third in the middle; the section avoids the brass's top octave and the bass's low register.",
+    "interplay": "Locks with the brass and the tambora accents; leaves beat 1 to the tambora hand and the melody to the voice.",
+    "fake_signs": [
+      "A 4/4 rock string pad at half the tempo feel",
+      "Strings playing through the jaleo",
+      "Long pads over the guira",
+      "A salsa-style line under the tambora",
+      "A slow bow on every offbeat chord"
+    ],
+    "references": [
+      {
+        "artist": "Juan Luis Guerra",
+        "title": "La Bilirrubina",
+        "why": "Short string chords under a fast brass line"
+      },
+      {
+        "artist": "Wilfrido Vargas",
+        "title": "El Baile del Perrito",
+        "why": "The section opening up at the jaleo"
+      },
+      {
+        "artist": "Johnny Ventura",
+        "title": "Patacon Pisao",
+        "why": "Strings under a coro"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated merengue string method found; the card rests on the recordings listed and on Dominican orchestral practice",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Latin/Strings/bachata",
+    "genre": "Latin",
+    "instrument": "Strings",
+    "style": "bachata",
+    "app_id": null,
+    "also_called": [
+      "bachata strings",
+      "synth strings"
+    ],
+    "era_region": "Dominican Republic, about 1990 to the present",
+    "tempo_bpm": [
+      120,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a relaxed lilt",
+    "setup": "A synth-string pad or a small section, mixed under the requinto and the voice; the strings hold chords",
+    "skeleton": "A long triad under the first half of the bar and an add9 under the second, soft under the requinto and the voice. The pad is out for the whole derecho and returns at the majao.",
+    "figure_length_bars": 1,
+    "repetition": "The pads repeat with the chord changes; the section is out for the verse and returns at the chorus.",
+    "variation": "The second pad drops the ninth for a plain triad, or the cello takes the root an octave down at the mambo.",
+    "phrase_ends": "The last bar of the mambo holds the final chord through the 'a' of 4; the band stops on beat 1.",
+    "sections": {
+      "intro": "Requinto over guira and bass, the strings out",
+      "verse": "Derecho: no strings",
+      "pre_chorus": "A soft swell into the majao",
+      "chorus": "Majao: a pad under the chorus",
+      "bridge": "Mambo: the section plays a short chordal riff",
+      "breakdown": "Strings out, the segunda alone",
+      "solo": "Requinto solo, the strings low",
+      "outro": "A requinto tag and a stop on beat 1"
+    },
+    "dynamics": "Derecho 0, majao 3 to 4, mambo 4 to 5; the pad is always under the requinto and the voice.",
+    "register": "MIDI 48..79 (C3 to G5; middle C = 60 = C3)",
+    "harmony": "Triads and add9 shapes in the middle register; the strings avoid the requinto's top octave and the bass's low register.",
+    "interplay": "Follows the requinto and the voice; leaves the melody to the guitar and the rhythm to the guira and bongos.",
+    "fake_signs": [
+      "A rock string pad in the derecho",
+      "Strings playing through the sung verse",
+      "A loud section over the requinto",
+      "A riff instead of a pad",
+      "The strings doubling the requinto melody"
+    ],
+    "references": [
+      {
+        "artist": "Aventura",
+        "title": "Obsesion",
+        "why": "Synth strings entering only at the majao"
+      },
+      {
+        "artist": "Romeo Santos",
+        "title": "Propuesta Indecente",
+        "why": "A soft pad under a close vocal"
+      },
+      {
+        "artist": "Juan Luis Guerra",
+        "title": "Burbujas de Amor",
+        "why": "Strings low in the mix, if at all"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated bachata string method found; the string pad is a modern overdub and the card rests on the recordings listed",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Latin/Strings/reggaeton",
+    "genre": "Latin",
+    "instrument": "Strings",
+    "style": "reggaeton",
+    "app_id": null,
+    "also_called": [
+      "reggaeton strings",
+      "synth strings"
+    ],
+    "era_region": "Puerto Rico and Colombia, about 2004 to the present",
+    "tempo_bpm": [
+      85,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, machine-fixed",
+    "setup": "A synth-string patch, short and compressed; the strings double the synth hook, not the kick",
+    "skeleton": "Short cluster stabs on each beat, doubling the synth hook. The part is a colour, and it drops out for the verse.",
+    "figure_length_bars": 1,
+    "repetition": "The stab pattern repeats under the dembow; the section changes one position before the chorus.",
+    "variation": "The third stab drops to a plain add9 cluster, or the strings drop out for the pre-chorus.",
+    "phrase_ends": "The last bar before the chorus leaves the strings silent on beat 4; the chorus returns with the stab on the crash.",
+    "sections": {
+      "intro": "Filtered hook, the strings out",
+      "verse": "Verse: no strings, the sub and vocal carry it",
+      "pre_chorus": "Pre-chorus: the strings drop out",
+      "chorus": "Chorus: stabs double the synth hook",
+      "bridge": "Bridge: one held chord, then the drop",
+      "breakdown": "Strings out entirely, the synth hook alone",
+      "solo": "Stabs under the synth lead",
+      "outro": "The stabs filter out with the dembow"
+    },
+    "dynamics": "Verse 0, chorus 5 to 6; the stabs are short and never mask the vocal or the dembow snare.",
+    "register": "MIDI 55..84 (G3 to C6; middle C = 60 = C3)",
+    "harmony": "Cluster voicings with the third only in the chorus; the strings stay above the sub and below the synth hook.",
+    "interplay": "Doubles the synth hook rather than the kick; leaves the low end to the 808.",
+    "fake_signs": [
+      "A live salsa string line",
+      "Strings on the kick",
+      "Long pads over the dembow",
+      "The section playing through the verse",
+      "A violin solo"
+    ],
+    "references": [
+      {
+        "artist": "Daddy Yankee",
+        "title": "Gasolina",
+        "why": "A short string stab under a fixed dembow"
+      },
+      {
+        "artist": "Don Omar",
+        "title": "Dale Don Dale",
+        "why": "Strings as a hook colour"
+      },
+      {
+        "artist": "J Balvin and Willy William",
+        "title": "Mi Gente",
+        "why": "A stab that lifts only in the chorus"
+      },
+      {
+        "artist": "Bad Bunny",
+        "title": "Titi Me Pregunto",
+        "why": "Sparse strings under a busy vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated reggaeton string method found; the string pad is a synth overdub and the card rests on the recordings listed",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Latin/Strings/tango",
+    "genre": "Latin",
+    "instrument": "Strings",
+    "style": "tango",
+    "app_id": null,
+    "also_called": [
+      "tango violins",
+      "orquesta tipica strings"
+    ],
+    "era_region": "Argentina and Uruguay, about 1920 to the present",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with no swing",
+    "setup": "A violin section, several players in unison or two parts, recorded dry; the strings play the marcato with the bandoneon",
+    "skeleton": "Hard chords on beats 1 and 3 and the chan-chan on beat 4 and the 'and' of 4, with a short down-bow on each stroke and no vibrato. Between the marcato the first violins play a counter-line to the bandoneon.",
+    "figure_length_bars": 1,
+    "repetition": "The marcato repeats every bar; the counter-line changes with the melody and the chan-chan is saved for phrase ends.",
+    "variation": "The last chan-chan moves to a sus4 voicing, or the first violins take the counter-line an octave up in the B section.",
+    "phrase_ends": "Every 8-bar phrase ends with the chan-chan on beat 4 and the 'and' of 4; the coda repeats it twice and stops on beat 1.",
+    "sections": {
+      "intro": "Marcato alone, 4 bars",
+      "verse": "A section: marcato under the bandoneon melody",
+      "pre_chorus": "The first violins enter with a counter-line",
+      "chorus": "B section: fuller marcato, the counter-line higher",
+      "bridge": "Return to A with the section louder",
+      "breakdown": "One violin alone, the rest out",
+      "solo": "The section trades the chan-chan with the bandoneon",
+      "outro": "The coda ends on the chan-chan and a final beat-1 hit"
+    },
+    "dynamics": "A section 4 to 6, B section 6 to 7; the accents on 1 and 3 are strong and the chan-chan is the loudest string gesture.",
+    "register": "MIDI 55..84 (G3 to C6; middle C = 60 = C3)",
+    "harmony": "Cluster marcato with no third in the loud sections; the first violins add the minor third only in the B section and the section avoids the bandoneon's low register.",
+    "interplay": "Locks with the bandoneon and the piano marcato; leaves the melody to the bandoneon and the low register to the cello.",
+    "fake_signs": [
+      "A drum backbeat on 2 and 4",
+      "Marcato played evenly with no accent on 1 and 3",
+      "No chan-chan at phrase ends",
+      "A wide vibrato on every marcato",
+      "Swing or shuffle in the 16ths"
+    ],
+    "references": [
+      {
+        "artist": "Carlos Gardel",
+        "title": "Por Una Cabeza",
+        "why": "The marcato and chan-chan under a sung melody"
+      },
+      {
+        "artist": "Juan D'Arienzo",
+        "title": "La Cumparsita",
+        "why": "A hard violin marcato with the chan-chan at every phrase end"
+      },
+      {
+        "artist": "Astor Piazzolla",
+        "title": "Libertango",
+        "why": "A modern arrangement with a tight string marcato"
+      },
+      {
+        "artist": "Gotan Project",
+        "title": "Santa Maria (del Buen Ayre)",
+        "why": "A dry string layer under electronics"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Robert Farris Thompson, Tango: The Art History of Love, 2005",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated tango string method found; the bowing and voicing rest on the recordings listed and on orchestration practice",
+        "url": "",
+        "supports": "skeleton, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Latin/Strings/latin-pop",
+    "genre": "Latin",
+    "instrument": "Strings",
+    "style": "latin-pop",
+    "app_id": null,
+    "also_called": [
+      "pop latino strings",
+      "chorus strings"
+    ],
+    "era_region": "Global, about 1999 to the present",
+    "tempo_bpm": [
+      100,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, no swing",
+    "setup": "A synth-string pad or a small section, mixed under the vocal and the guitar hook; the strings hold chords",
+    "skeleton": "A long cluster under the first half of the bar and an add9 under the second, mixed under the vocal and the synth. The pad plays only in the chorus and the outro; the verse is carried by the guitar hook.",
+    "figure_length_bars": 1,
+    "repetition": "The pad repeats with the chord changes through the chorus; the section is out for the verse and the bridge.",
+    "variation": "The second pad widens from an add9 to a full cluster, or the section takes the hook in unison for the final chorus.",
+    "phrase_ends": "The last bar of the chorus holds the final chord through the 'a' of 4; the outro filters the pad out with the shaker.",
+    "sections": {
+      "intro": "Hook over shaker, the strings out",
+      "verse": "Verse: no strings, the guitar hook carries it",
+      "pre_chorus": "Pre-chorus: a soft swell, no chords",
+      "chorus": "Chorus: a pad under the vocal and the hook",
+      "bridge": "Bridge: voice and guitar only",
+      "breakdown": "Strings out entirely, the vocal and guitar alone",
+      "solo": "Pad under the synth lead",
+      "outro": "The pad filters out or stops on beat 1"
+    },
+    "dynamics": "Verse 0, chorus 5 to 6; the pad is short and sits under the vocal and the guitar hook.",
+    "register": "MIDI 50..84 (D3 to C6; middle C = 60 = C3)",
+    "harmony": "Cluster pads with no third in the verse-sized voicing; the section adds the third in the chorus and stays out of the vocal's octave.",
+    "interplay": "Follows the vocal hook and the shaker; leaves the low end to the bass and 808.",
+    "fake_signs": [
+      "A salsa string line over a pop groove",
+      "Strings playing through the verse",
+      "A pad louder than the vocal",
+      "A pad that swells through the vocal",
+      "Dembow, cumbia and bachata string layers stacked"
+    ],
+    "references": [
+      {
+        "artist": "Luis Fonsi and Daddy Yankee",
+        "title": "Despacito",
+        "why": "A light string pad under the chorus"
+      },
+      {
+        "artist": "Karol G",
+        "title": "Provenza",
+        "why": "A pop pad that never crowds the voice"
+      },
+      {
+        "artist": "Ricky Martin",
+        "title": "Livin' la Vida Loca",
+        "why": "A string lift into the chorus"
+      },
+      {
+        "artist": "Shakira",
+        "title": "La Tortura",
+        "why": "A dry string layer under a close voice"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Latin pop string method found; the card rests on general pop production practice and on the recordings listed",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  }
+]

@@ -1,0 +1,942 @@
+[
+  {
+    "id": "Pop/Voices/modern-pop",
+    "genre": "Pop",
+    "instrument": "Voices",
+    "style": "modern-pop",
+    "app_id": null,
+    "also_called": [
+      "pop-backing-stack",
+      "ooh-pad-vocals"
+    ],
+    "era_region": "Global, 2012-present",
+    "tempo_bpm": [
+      90,
+      125
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight, tuned and aligned to the lead",
+    "setup": "Three to five doubled voices, one vowel per stack, tuned and edited to the grid, low-passed and panned wide behind the lead",
+    "skeleton": "A root-fifth-octave \"ooh\" stack held for two beats, re-voiced at beat 3 and held to the bar line. Entries are on the beat, cut-offs are on the bar line, and the stack never sings a word the lead is singing.",
+    "figure_length_bars": 2,
+    "repetition": "The stack repeats bar for bar; the backing is a texture, and the lead carries every syllable",
+    "variation": "The stack opens to a ninth on beat 3 once every 4 bars, and the last bar before a chorus adds an extra attack",
+    "phrase_ends": "Stacks are cut on the bar line, not faded, so the lead's next line starts in space",
+    "sections": {
+      "intro": "One voice humming the root, no stack",
+      "verse": "Two-beat \"ooh\" stack, low",
+      "pre_chorus": "Stack moves to 8th pulses and rises",
+      "chorus": "8th \"ah\" pulses, full stack, wide",
+      "bridge": "Stack out; one voice holds a note",
+      "breakdown": "No backing, lead alone",
+      "solo": "Stack returns on the last 4 bars",
+      "outro": "Stack cut on the final chord"
+    },
+    "dynamics": "Verse stack at 4-5, chorus at 6-7; the top voice of the stack is the loudest and the bottom is almost inaudible",
+    "register": "MIDI 52..79 (alto and tenor stack; middle C = 60 = C3)",
+    "harmony": "Root, fifth and octave, with the third only where the chord quality is known; the ninth is the usual colour",
+    "interplay": "Sits behind the lead and leaves every syllable of the lyric to it; doubles the pad rather than the melody",
+    "fake_signs": [
+      "Backing stack singing the same words as the lead, so the lyric doubles",
+      "Stack in the same octave as the lead, masking it",
+      "Hard tuning artifacts on a vowel that should sound natural",
+      "Stack at chorus level through the verse"
+    ],
+    "references": [
+      {
+        "artist": "Dua Lipa",
+        "title": "Don't Start Now",
+        "why": "Low \"ooh\" stack behind a lead"
+      },
+      {
+        "artist": "The Weeknd",
+        "title": "Blinding Lights",
+        "why": "Wide backing stack in a chorus"
+      },
+      {
+        "artist": "Harry Styles",
+        "title": "As It Was",
+        "why": "Sparse harmony above the lead"
+      },
+      {
+        "artist": "Taylor Swift",
+        "title": "Cruel Summer",
+        "why": "Stacked backing lift in the chorus"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Anne Peckham, The Contemporary Singer, 2000",
+        "url": "",
+        "supports": "skeleton, dynamics, register"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "setup, sections"
+      },
+      {
+        "source": "No dedicated method for pop backing-vocal stacking found; the texture is drawn from production practice, so interplay is low",
+        "url": "",
+        "supports": "interplay (low only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Voices/80s-pop",
+    "genre": "Pop",
+    "instrument": "Voices",
+    "style": "80s-pop",
+    "app_id": null,
+    "also_called": [
+      "eighties-backing-stack",
+      "big-ah-chorus"
+    ],
+    "era_region": "UK and US, 1982-1989",
+    "tempo_bpm": [
+      105,
+      125
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; everything to the click",
+    "setup": "Large doubled chorus of voices, big reverb, hard-tuned, panned wide and gated with the snare on the chorus",
+    "skeleton": "A big stacked \"ah\" on 8th notes, accented on beats 1 and 3, sung straight with no vibrato so the stack reads as one voice rather than a choir.",
+    "figure_length_bars": 2,
+    "repetition": "The 8th stack repeats for 8 or 16 bars; only the level lifts between sections",
+    "variation": "Every 4 bars the 'and' of 3 opens to a ninth, and the final chorus doubles the octave above",
+    "phrase_ends": "Stacks are cut with the gated snare, so the reverb tail is the only decay",
+    "sections": {
+      "intro": "No backing, lead alone",
+      "verse": "One sustained \"ooh\" per bar",
+      "pre_chorus": "Stack moves to 8ths, wider",
+      "chorus": "Full 8th \"ah\" stack, doubled octave",
+      "bridge": "Stack out for 4 bars",
+      "breakdown": "One voice holds a note",
+      "solo": "Stack returns on the last chorus",
+      "outro": "Stack continues into the fade"
+    },
+    "dynamics": "Verse 4, chorus 7-8; the stack is the loudest thing after the lead",
+    "register": "MIDI 52..81 (mixed alto and tenor stack; middle C = 60 = C3)",
+    "harmony": "Root, fifth and octave stacks, with a ninth for colour; thirds only on major chords",
+    "interplay": "Doubles the synth pad and the gated snare's size, leaving the lead's octave clear",
+    "fake_signs": [
+      "Thin single-voice backing under a gated 80s chorus",
+      "Vibrato wide enough to sound like a solo",
+      "Stack with no reverb in a mix that is drenched in it",
+      "No level lift between verse and chorus"
+    ],
+    "references": [
+      {
+        "artist": "Whitney Houston",
+        "title": "I Wanna Dance with Somebody",
+        "why": "Big stacked chorus vocals"
+      },
+      {
+        "artist": "Madonna",
+        "title": "Like a Prayer",
+        "why": "Choir backing in the final section"
+      },
+      {
+        "artist": "a-ha",
+        "title": "Take On Me",
+        "why": "High stacked backing under a lead"
+      },
+      {
+        "artist": "Tears for Fears",
+        "title": "Everybody Wants to Rule the World",
+        "why": "Wide \"ah\" stack in the chorus"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Anne Peckham, The Contemporary Singer, 2000",
+        "url": "",
+        "supports": "skeleton, register"
+      },
+      {
+        "source": "Bobby Owsinski, The Mixing Engineer's Handbook, 2017",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "No dedicated method for 1980s backing-vocal stacks found; the texture is drawn from production practice, so interplay is low",
+        "url": "",
+        "supports": "interplay (low only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Voices/dance-pop",
+    "genre": "Pop",
+    "instrument": "Voices",
+    "style": "dance-pop",
+    "app_id": null,
+    "also_called": [
+      "hey-stabs",
+      "club-backing-vocals"
+    ],
+    "era_region": "US and Europe, 1998-present",
+    "tempo_bpm": [
+      115,
+      128
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; strict grid, all cuts on the 16th",
+    "setup": "Small group of voices or a sampled chant, one syllable, tuned and cut hard, high-passed so the low end stays with the kick",
+    "skeleton": "Short \"hey\" stabs on the 'and' of 2 and the 'and' of 4, one syllable each, cut with the snare. The backing is percussion as much as harmony.",
+    "figure_length_bars": 2,
+    "repetition": "The two stabs repeat for the whole section; the chant is a hook, not a pad",
+    "variation": "Every 4 bars a third stab lands on beat 1, and the last bar before the drop adds a rising pair of stabs",
+    "phrase_ends": "Phrases end on the 'and' of 4, cut hard before the drop",
+    "sections": {
+      "intro": "One stab under the filtered kick",
+      "verse": "Stabs on the 'and' of 2 only",
+      "pre_chorus": "Second stab enters, thinner stack",
+      "chorus": "Full stabs, doubled octave, wider",
+      "bridge": "Backing out, one held note",
+      "breakdown": "Single stab before the drop",
+      "solo": "Stabs continue under the vocal ad-libs",
+      "outro": "Stabs stop on the final downbeat"
+    },
+    "dynamics": "Stabs at 7-8, one syllable and no tail; the second stab is slightly softer than the first",
+    "register": "MIDI 52..79 (mixed group chant; middle C = 60 = C3)",
+    "harmony": "Root, fifth and octave; no thirds in the low register, which is left to the kick and bass",
+    "interplay": "Locks with the claps and the offbeat hats; leaves the four-on-the-floor downbeat to the kick",
+    "fake_signs": [
+      "Chant singing a full phrase instead of one syllable",
+      "Backing sustaining through a four-on-the-floor chorus",
+      "Stabs on the downbeat with the kick",
+      "Long reverb on a part that needs a hard cut"
+    ],
+    "references": [
+      {
+        "artist": "Lady Gaga",
+        "title": "Bad Romance",
+        "why": "Short chant hooks in a club chorus"
+      },
+      {
+        "artist": "Katy Perry",
+        "title": "Teenage Dream",
+        "why": "Stacked stabs under a pop chorus"
+      },
+      {
+        "artist": "Kylie Minogue",
+        "title": "Can't Get You Out of My Head",
+        "why": "Sparse vocal hook over a club beat"
+      },
+      {
+        "artist": "Robyn",
+        "title": "Dancing On My Own",
+        "why": "Backing answers under a dry lead"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Anne Peckham, The Contemporary Singer, 2000",
+        "url": "",
+        "supports": "skeleton, register"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "dynamics, interplay"
+      },
+      {
+        "source": "No dedicated method for club chant stacking found; the stabs are drawn from production practice, so interplay is low",
+        "url": "",
+        "supports": "interplay (low only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Voices/synth-pop",
+    "genre": "Pop",
+    "instrument": "Voices",
+    "style": "synth-pop",
+    "app_id": null,
+    "also_called": [
+      "breathy-backing-pad",
+      "machine-choir"
+    ],
+    "era_region": "UK and Germany, 1980-1990 and 2006-present",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; machine-even, tuned flat and dry",
+    "setup": "One or two voices, heavily tuned, or a sampled choir patch, long attack and release, low in the mix behind the lead",
+    "skeleton": "A root-fifth-octave \"ahh\" pad held for two beats and re-voiced at beat 3, even and breathy. The voice is treated as a synth pad, not as a second singer.",
+    "figure_length_bars": 2,
+    "repetition": "The pad repeats for whole sections and changes only with the chord",
+    "variation": "The second half of the bar opens to a ninth once every 4 bars",
+    "phrase_ends": "The pad holds through the join; the attack and release are the only articulation",
+    "sections": {
+      "intro": "Pad alone under the sequence",
+      "verse": "Two-beat pad, narrow",
+      "pre_chorus": "Pad opens wide",
+      "chorus": "Full pad, doubled octave",
+      "bridge": "Pad alone, sequence out",
+      "breakdown": "No pad under the lead",
+      "solo": "Pad under the lead line",
+      "outro": "Final chord left to release"
+    },
+    "dynamics": "Pad at 5 throughout; the level changes only at section joins",
+    "register": "MIDI 48..76 (low breathy pad; middle C = 60 = C3)",
+    "harmony": "Root, fifth and octave, with the ninth as the only colour; the pad must fit any chord quality",
+    "interplay": "Sits under the sequence and above the bass, doubling the string machine rather than the lead",
+    "fake_signs": [
+      "Human vibrato on a machine-tuned pad",
+      "Pad in the same register as the lead",
+      "Hard attacks on a part that should swell",
+      "Pad louder than the lead in the verse"
+    ],
+    "references": [
+      {
+        "artist": "Depeche Mode",
+        "title": "Enjoy the Silence",
+        "why": "Breathy machine backing under a lead"
+      },
+      {
+        "artist": "Pet Shop Boys",
+        "title": "West End Girls",
+        "why": "Dry spoken lead over a vocal pad"
+      },
+      {
+        "artist": "CHVRCHES",
+        "title": "The Mother We Share",
+        "why": "Tuned backing pad in a synth-pop chorus"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, skeleton"
+      },
+      {
+        "source": "Anne Peckham, The Contemporary Singer, 2000",
+        "url": "",
+        "supports": "register, dynamics"
+      },
+      {
+        "source": "No dedicated source for synth-pop backing vocals found; the pad role is drawn from production practice, so interplay is low",
+        "url": "",
+        "supports": "interplay (low only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Voices/indie-pop",
+    "genre": "Pop",
+    "instrument": "Voices",
+    "style": "indie-pop",
+    "app_id": null,
+    "also_called": [
+      "gang-vocals",
+      "band-shout"
+    ],
+    "era_region": "US and UK, 2004-present",
+    "tempo_bpm": [
+      100,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; loose, sung by the band in one room",
+    "setup": "Everyone in the band on one microphone, one vowel or one word, dry and loud, no tuning, printed with the room",
+    "skeleton": "A unison plus octave gang line on beat 1 and beat 3, one vowel, sung by the whole band and left dry. The shout is a rhythmic event, not a harmony.",
+    "figure_length_bars": 2,
+    "repetition": "The shout repeats for the whole chorus; nobody sings a different note",
+    "variation": "The last shout of a phrase drops the octave, or the whole line moves up a tone for the final chorus",
+    "phrase_ends": "Phrases end on a single dead shout on the 'and' of 4, cut with the band",
+    "sections": {
+      "intro": "No backing",
+      "verse": "One low shout per bar",
+      "pre_chorus": "Shout moves to every beat",
+      "chorus": "Full gang shout on beats 1 and 3",
+      "bridge": "Backing out, one voice hums",
+      "breakdown": "No backing under the lead",
+      "solo": "Shout returns on the last 4 bars",
+      "outro": "One final shout on the last downbeat"
+    },
+    "dynamics": "Shout at 6-7, dry and unpolished; it is never louder than the lead",
+    "register": "MIDI 50..79 (mixed band unison; middle C = 60 = C3)",
+    "harmony": "Unison and octave only; no thirds, because the band is shouting, not harmonising",
+    "interplay": "Locks with the tambourine and the snare, filling the top of the arrangement without covering the guitar",
+    "fake_signs": [
+      "Gang vocals tuned to a grid, losing the room sound",
+      "Shout with a full triad, which stops sounding like a band",
+      "Backing louder than the lead",
+      "Shout on every beat of the verse"
+    ],
+    "references": [
+      {
+        "artist": "Phoenix",
+        "title": "1901",
+        "why": "Band gang vocals in the chorus"
+      },
+      {
+        "artist": "Vampire Weekend",
+        "title": "A-Punk",
+        "why": "Dry group shout under a guitar riff"
+      },
+      {
+        "artist": "Two Door Cinema Club",
+        "title": "What You Know",
+        "why": "Backing shouts lifting the chorus"
+      },
+      {
+        "artist": "Alvvays",
+        "title": "Archie, Marry Me",
+        "why": "Sparse backing above a dry lead"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Anne Peckham, The Contemporary Singer, 2000",
+        "url": "",
+        "supports": "skeleton, register"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "No dedicated method for gang-vocal recording found; the shout is drawn from recorded practice, so interplay is low",
+        "url": "",
+        "supports": "interplay (low only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Voices/acoustic-pop",
+    "genre": "Pop",
+    "instrument": "Voices",
+    "style": "acoustic-pop",
+    "app_id": null,
+    "also_called": [
+      "single-harmony-voice",
+      "songwriter-harmony"
+    ],
+    "era_region": "US and UK, 2000-present",
+    "tempo_bpm": [
+      80,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; free phrasing with the lead",
+    "setup": "One harmony voice, close-miked, no tuning, sung an octave below or a third above depending on the gender of the lead",
+    "skeleton": "One harmony voice holding the root for two beats and the fifth for two, an octave below the lead. It sings only where the lead leaves a gap and never doubles the melody.",
+    "figure_length_bars": 2,
+    "repetition": "The two holds repeat, but the singer follows the lead's phrasing by ear",
+    "variation": "One phrase in four ends on the sixth instead of the fifth",
+    "phrase_ends": "Phrases end on a long fifth that fades under the lead",
+    "sections": {
+      "intro": "No harmony",
+      "verse": "One root hold per bar",
+      "pre_chorus": "Fifth added, slightly louder",
+      "chorus": "Harmony on the long notes only",
+      "bridge": "Harmony out",
+      "breakdown": "No harmony",
+      "solo": "Harmony returns for the last chorus",
+      "outro": "One last fifth, left to fade"
+    },
+    "dynamics": "Holds at 4-5 with a soft attack; the harmony never rises above the lead",
+    "register": "MIDI 50..76 (single harmony voice; middle C = 60 = C3)",
+    "harmony": "Root and fifth, with the sixth as the only colour; thirds left to the lead",
+    "interplay": "Fills the gaps between lead lines and doubles the guitar's bass note at phrase ends",
+    "fake_signs": [
+      "Harmony singing every word with the lead",
+      "Tuned harmony with no breath in an intimate mix",
+      "Harmony louder than the lead",
+      "Full stack where one voice is wanted"
+    ],
+    "references": [
+      {
+        "artist": "Ed Sheeran",
+        "title": "Thinking Out Loud",
+        "why": "Single harmony under a close lead"
+      },
+      {
+        "artist": "Jason Mraz",
+        "title": "I'm Yours",
+        "why": "Light harmony in a small arrangement"
+      },
+      {
+        "artist": "Sara Bareilles",
+        "title": "Love Song",
+        "why": "Backing entering as the arrangement grows"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Anne Peckham, The Contemporary Singer, 2000",
+        "url": "",
+        "supports": "skeleton, register"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "dynamics, setup"
+      },
+      {
+        "source": "No dedicated source for acoustic pop harmony singing found; the role is drawn from recorded practice, so interplay is low",
+        "url": "",
+        "supports": "interplay (low only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Voices/power-ballad",
+    "genre": "Pop",
+    "instrument": "Voices",
+    "style": "power-ballad",
+    "app_id": null,
+    "also_called": [
+      "ballad-choir",
+      "gospel-lift-backing"
+    ],
+    "era_region": "US and UK, 1984-present",
+    "tempo_bpm": [
+      65,
+      85
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; slow and sustained, no vibrato on the stack",
+    "setup": "Large choir or a doubled stack of eight or more voices, wide and slow, big room, tuned but not flattened",
+    "skeleton": "A large stack holding root, fifth and octave for two beats, re-voiced to R+5+9 at beat 3 with a slow swell. The choir enters late, usually the second chorus, and never sings the verse melody.",
+    "figure_length_bars": 2,
+    "repetition": "The stack repeats bar for bar; the section is a harmonic bed under the lead",
+    "variation": "The second half of the bar opens to a ninth in the pre-chorus, and the final chorus doubles the top octave",
+    "phrase_ends": "Phrases hold through the bar line; the swell into the chorus is the only articulation",
+    "sections": {
+      "intro": "No choir",
+      "verse": "No choir, or one voice on the last bar",
+      "pre_chorus": "Choir enters quietly on the second half",
+      "chorus": "Full choir, doubled octave up",
+      "bridge": "Choir out, then a single held chord",
+      "breakdown": "Choir down to one voice",
+      "solo": "Long chords under the guitar solo",
+      "outro": "Final chord held to silence"
+    },
+    "dynamics": "Verse 4, chorus 7-8; the choir swells into the chorus and pulls back at every verse return",
+    "register": "MIDI 48..81 (mixed choir stack; middle C = 60 = C3)",
+    "harmony": "Root, fifth and octave, with the third on major chords and the ninth in the pre-chorus; no clusters",
+    "interplay": "Sits under the lead and doubles the string pad rather than the melody",
+    "fake_signs": [
+      "Choir singing the verse melody with the lead",
+      "Stack with fast attacks in a slow ballad",
+      "No dynamic swell between verse and final chorus",
+      "Tuning so flat the choir loses its human edge"
+    ],
+    "references": [
+      {
+        "artist": "Adele",
+        "title": "Set Fire to the Rain",
+        "why": "Backing lift in the final chorus"
+      },
+      {
+        "artist": "Celine Dion",
+        "title": "It's All Coming Back to Me Now",
+        "why": "Wide choir under a large lead"
+      },
+      {
+        "artist": "Whitney Houston",
+        "title": "I Will Always Love You",
+        "why": "Choir entering late and sparingly"
+      },
+      {
+        "artist": "Bon Jovi",
+        "title": "Always",
+        "why": "Backing stack adding weight in the chorus"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Anne Peckham, The Contemporary Singer, 2000",
+        "url": "",
+        "supports": "skeleton, register"
+      },
+      {
+        "source": "Bobby Owsinski, The Mixing Engineer's Handbook, 2017",
+        "url": "",
+        "supports": "dynamics, setup"
+      },
+      {
+        "source": "No dedicated method for ballad choir backing found; the stack is drawn from production practice, so interplay is low",
+        "url": "",
+        "supports": "interplay (low only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Voices/k-pop",
+    "genre": "Pop",
+    "instrument": "Voices",
+    "style": "k-pop",
+    "app_id": null,
+    "also_called": [
+      "idol-group-chant",
+      "kpop-backing-hits"
+    ],
+    "era_region": "South Korea, 2010-present",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; hard quantised, every syllable edited",
+    "setup": "Group of voices or a doubled stack, tuned and aligned, cut hard, panned wide against the lead",
+    "skeleton": "A unison plus octave group chant on beat 1, the 'and' of 2, beat 3 and the 'and' of 4, cut hard with the band. The chant is part of the percussion, and the group sings one vowel.",
+    "figure_length_bars": 2,
+    "repetition": "The four-hit chant is copied across sections; the arrangement changes around it",
+    "variation": "One bar in four drops the octave on beat 3, and the 8-bar boundary adds a rising pair of chants",
+    "phrase_ends": "Every 8 bars ends with a rising pair of chants timed with the band's stop",
+    "sections": {
+      "intro": "One chant on the hook motif",
+      "verse": "Chants on beat 1 and the 'and' of 2",
+      "pre_chorus": "All four chants, thinner stack",
+      "chorus": "Full four chants, doubled octave",
+      "bridge": "Backing out for 4 bars",
+      "breakdown": "Single chant before the drop",
+      "solo": "Dance break: chants trade with the lead",
+      "outro": "Hard stop on beat 1 after the last chant"
+    },
+    "dynamics": "Chants at 7-9, all short; the first of the bar is the loudest",
+    "register": "MIDI 52..81 (mixed group chant; middle C = 60 = C3)",
+    "harmony": "Unison and octave, with the fifth on the bigger hits; thirds from the lead",
+    "interplay": "Locks with the claps and the band's stops; leaves the lead's midrange open between chants",
+    "fake_signs": [
+      "Chant sustaining behind a dance break",
+      "One static four-hit loop with no 8-bar rise",
+      "Chants that ignore the band's choreographed stops",
+      "Backing buried under synths in the chorus"
+    ],
+    "references": [
+      {
+        "artist": "BTS",
+        "title": "Dynamite",
+        "why": "Group chants locked to a pop arrangement"
+      },
+      {
+        "artist": "NewJeans",
+        "title": "Super Shy",
+        "why": "Sparse group backing around a lead"
+      },
+      {
+        "artist": "TWICE",
+        "title": "Fancy",
+        "why": "Short chants under a dance chorus"
+      },
+      {
+        "artist": "Red Velvet",
+        "title": "Psycho",
+        "why": "Backing entering where the arrangement lifts"
+      }
+    ],
+    "sources": [
+      {
+        "source": "John Seabrook, The Song Machine, 2015",
+        "url": "",
+        "supports": "sections, interplay (medium only)"
+      },
+      {
+        "source": "Anne Peckham, The Contemporary Singer, 2000",
+        "url": "",
+        "supports": "register, skeleton"
+      },
+      {
+        "source": "No dedicated English-language method for K-pop backing vocals found",
+        "url": "",
+        "supports": "sections, interplay (low only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Voices/j-pop",
+    "genre": "Pop",
+    "instrument": "Voices",
+    "style": "j-pop",
+    "app_id": null,
+    "also_called": [
+      "kayokyoku-choir",
+      "bright-pop-backing"
+    ],
+    "era_region": "Japan, 1995-present",
+    "tempo_bpm": [
+      120,
+      180
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; bright and slightly ahead of the beat",
+    "setup": "Choir stack of six or more voices, bright and tight, tuned but not flattened, close enough to read through a busy mix",
+    "skeleton": "A choir stack on root, fifth and octave held for two beats, with a ninth added on the 'and' of 2. The stack doubles the piano hook rather than the lead.",
+    "figure_length_bars": 2,
+    "repetition": "The stack repeats every 2 bars; it doubles the arrangement rather than improvising",
+    "variation": "A new stack attack lands on beat 4 once every 4 bars, and the last bar of a section doubles in octaves",
+    "phrase_ends": "Phrases end on the octave in the last beat, cut with the band",
+    "sections": {
+      "intro": "Stack alone with the piano hook",
+      "verse": "Stack at low level, first two beats only",
+      "pre_chorus": "Full stack, brighter",
+      "chorus": "Stack doubled octave up",
+      "bridge": "Stack out, one held note",
+      "breakdown": "Single note under the piano",
+      "solo": "Stack answers the lead melody",
+      "outro": "Stack lands on the final unison hit"
+    },
+    "dynamics": "Stack at 6-7 with an even attack; it stays under the lead's top voice",
+    "register": "MIDI 52..84 (bright choir stack; middle C = 60 = C3)",
+    "harmony": "Root, fifth, octave and ninth; thirds only where the chord is known",
+    "interplay": "Doubles the piano's right hand and answers the lead at phrase ends",
+    "fake_signs": [
+      "Slow sustained backing in a fast J-pop chorus",
+      "Stack singing the lead melody instead of the piano hook",
+      "Dull, dark tone beside a bright piano",
+      "No octave doubling in the final chorus"
+    ],
+    "references": [
+      {
+        "artist": "YOASOBI",
+        "title": "Yoru ni Kakeru",
+        "why": "Dense backing under a fast lead"
+      },
+      {
+        "artist": "Official HIGE DANdism",
+        "title": "Pretender",
+        "why": "Choir doubling a piano hook"
+      },
+      {
+        "artist": "Kenshi Yonezu",
+        "title": "Lemon",
+        "why": "Bright backing lift in the chorus"
+      },
+      {
+        "artist": "Perfume",
+        "title": "Polyrhythm",
+        "why": "Tight group backing in an electronic mix"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Anne Peckham, The Contemporary Singer, 2000",
+        "url": "",
+        "supports": "skeleton, register"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "sections (medium only, arrangement context)"
+      },
+      {
+        "source": "No dedicated English-language method for J-pop backing vocals found",
+        "url": "",
+        "supports": "sections, interplay (low only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Voices/city-pop",
+    "genre": "Pop",
+    "instrument": "Voices",
+    "style": "city-pop",
+    "app_id": null,
+    "also_called": [
+      "aor-backing-stack",
+      "tokyo-ooh-vocals"
+    ],
+    "era_region": "Japan, 1978-1990",
+    "tempo_bpm": [
+      95,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none to very light; the stack sits inside the studio pocket",
+    "setup": "Small stack of four to six voices, close-miked and dry, tuned lightly, panned wide against the Rhodes",
+    "skeleton": "A stacked \"ooh\" on root, fifth and octave held for two beats, with a ninth answer on the 'and' of 2 and the 'and' of 4. The stack adds gloss to the chords without taking the melody.",
+    "figure_length_bars": 2,
+    "repetition": "The stack repeats for 8 bars; it answers the Rhodes comping",
+    "variation": "A new stack attack lands on beat 4 once every 2 bars, and the last phrase doubles the top line",
+    "phrase_ends": "Phrases end with a ninth on the 'and' of 4, held through the join",
+    "sections": {
+      "intro": "Stack under the Rhodes hook",
+      "verse": "Two-beat stack, narrow",
+      "pre_chorus": "Stack opens to the ninth",
+      "chorus": "Full stack with 8th-note motion",
+      "bridge": "Stack out, one held chord",
+      "breakdown": "Single chord per bar",
+      "solo": "Stack under the synth or sax solo",
+      "outro": "Stack continues into the fade"
+    },
+    "dynamics": "Stack at 5-6, even and glossy; the ninth answers are the only accents",
+    "register": "MIDI 50..79 (mixed stack; middle C = 60 = C3)",
+    "harmony": "Root, fifth, octave and ninth; the seventh comes from the Rhodes, not the voices",
+    "interplay": "Sits above the Rhodes and below the lead, answering the keys on the offbeats",
+    "fake_signs": [
+      "Dry stack with no gloss in an 80s city-pop mix",
+      "Stack in the same register as the lead",
+      "Backing singing the lead melody",
+      "Every bar re-attacked instead of held"
+    ],
+    "references": [
+      {
+        "artist": "Tatsuro Yamashita",
+        "title": "Ride on Time",
+        "why": "Backing gloss over a boogie groove"
+      },
+      {
+        "artist": "Mariya Takeuchi",
+        "title": "Plastic Love",
+        "why": "Stacked backing answering a Rhodes hook"
+      },
+      {
+        "artist": "Anri",
+        "title": "Remember Summer Days",
+        "why": "Bright backing in an 80s mix"
+      },
+      {
+        "artist": "Toshiki Kadomatsu",
+        "title": "If You...",
+        "why": "Layered voices over extended chords"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Anne Peckham, The Contemporary Singer, 2000",
+        "url": "",
+        "supports": "skeleton, register"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony (medium only, voicing context)"
+      },
+      {
+        "source": "No dedicated English-language method for city pop backing vocals found",
+        "url": "",
+        "supports": "sections, interplay (low only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  }
+]

@@ -1,0 +1,586 @@
+[
+  {
+    "id": "Ballad-Songwriter/Keys/piano-ballad",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Keys",
+    "style": "piano-ballad",
+    "app_id": "balladPiano",
+    "also_called": [
+      "piano ballad",
+      "slow ballad",
+      "ballad piano"
+    ],
+    "era_region": "US and UK, 1968-present",
+    "tempo_bpm": [
+      60,
+      76
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; rubato in the intro and outro, steady once the band enters",
+    "setup": "Concert grand or a close-miked upright, pedal changed at every chord, no chorus or delay; a felt strip on the hammers for the quietest verses",
+    "skeleton": "Left-hand octave on beat 1 and beat 3; right-hand triad on the same two beats with an add9 colour on the last 16th; the right hand stays above the vocal, the left hand below it; no arpeggio in the verse",
+    "figure_length_bars": 2,
+    "repetition": "The two-beat comp repeats for a whole verse; the voicing only changes at the 4-bar line",
+    "variation": "An inner-voice add9 on the 'and' of 3, a 9th on beat 4, or a left-hand octave added under the last beat",
+    "phrase_ends": "A 9th-to-add9 cadence in the last beat of bar 4, and a rising two-beat cadence in bar 8 under the chorus entry",
+    "sections": {
+      "intro": "Solo piano, rubato, chorus hook or the first four bars of the verse",
+      "verse": "Left-hand octaves on 1 and 3, right-hand triads, no fills",
+      "pre_chorus": "Right hand opens to four-note voicings, left hand to octaves on every beat",
+      "chorus": "Quarter-note chord pulses, fuller clusters, left-hand octaves through the bar",
+      "bridge": "Thins to single notes and one sustained chord, or moves to the relative minor",
+      "breakdown": "Voice and piano only; no left-hand octaves",
+      "solo": "Chorus voicings at verse volume, one colour tone per bar",
+      "outro": "Returns to the intro figure, ritardando, final tonic with the pedal down"
+    },
+    "dynamics": "The right hand carries the accent; the left hand stays even; the chorus is one dynamic step above the verse, never two",
+    "register": "MIDI 40 to 84 in the verse, 36 to 88 in the chorus",
+    "harmony": "Triads with an add9 or a 9th on top, left-hand octaves or a root and 7th shell; voice-led so the top note moves by step; no root-fifth doubling in the left hand",
+    "interplay": "The left-hand octave lands with the bass root and the kick; the right hand answers the vocal at phrase ends; both hands leave the octave around middle C to the voice",
+    "fake_signs": [
+      "Continuous 16th arpeggios under the sung line",
+      "Root-fifth left hand on every beat",
+      "Voicings in the same octave as the vocal",
+      "The same density in verse and chorus",
+      "A fill at every 4-bar line"
+    ],
+    "references": [
+      {
+        "artist": "Elton John",
+        "title": "Your Song",
+        "why": "Left-hand octaves and right-hand triads with the vocal in the middle"
+      },
+      {
+        "artist": "Carole King",
+        "title": "So Far Away",
+        "why": "A two-beat comp that never crowds the lyric"
+      },
+      {
+        "artist": "John Legend",
+        "title": "All of Me",
+        "why": "Sparse ballad voicings that grow only at the chorus"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1998",
+        "url": "",
+        "supports": "skeleton, harmony, variation"
+      },
+      {
+        "source": "Jimmy Kachulis, The Songwriter's Workshop: Harmony, 2004",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "ASAP (Aligned Scores and Performances), 2020: played live on a Disklavier, unquantised timing and real velocities",
+        "url": "https://github.com/fosfrancesco/asap-dataset",
+        "supports": "dynamics, register"
+      },
+      {
+        "source": "MedleyDB 1.0 and 2.0, 2016: real studio multitrack stems with piano and vocal, no symbolic MIDI",
+        "url": "https://medleydb.weebly.com/description.html",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "harmony": "high",
+      "sections": "medium",
+      "interplay": "medium",
+      "variation": "medium"
+    }
+  },
+  {
+    "id": "Ballad-Songwriter/Keys/acoustic-ballad",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Keys",
+    "style": "acoustic-ballad",
+    "app_id": "balladArpeggios",
+    "also_called": [
+      "acoustic ballad",
+      "unplugged ballad",
+      "broken-chord ballad"
+    ],
+    "era_region": "US and UK, 1970-present",
+    "tempo_bpm": [
+      68,
+      84
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the arpeggio is even and the pedal holds through the bar",
+    "setup": "Upright piano or a warm Rhodes; pedal down for the whole bar, no reverb added at the desk",
+    "skeleton": "Right-hand broken chord in 8ths: root, 3rd, 5th, octave up, then back down; left-hand root on beat 1 and beat 3, held; the top note of the figure is the melody of the accompaniment",
+    "figure_length_bars": 2,
+    "repetition": "The same eight-note figure for a whole verse; only the top note changes at the 4-bar line",
+    "variation": "The top of the figure touches the 9th on the 'and' of 3, or the last beat finishes 9-8",
+    "phrase_ends": "A 9-8 cadence in the last beat of bar 4, and a full 8th-note climb 5-8-9-8 in bar 8",
+    "sections": {
+      "intro": "The arpeggio alone for 4 bars",
+      "verse": "Rolling 8ths, left-hand roots on 1 and 3",
+      "pre_chorus": "The arpeggio moves up an octave in the last 2 bars",
+      "chorus": "Left-hand octaves, wider right-hand figure with the 9th in the loop",
+      "bridge": "Broken chords stop; block chords or single notes",
+      "breakdown": "Voice and the bare arpeggio",
+      "solo": "Chorus figure at verse volume",
+      "outro": "The arpeggio slows and stops on the tonic"
+    },
+    "dynamics": "Soft, velocity 4 to 6 in the verse and 6 to 8 in the chorus; the top note of each group is the loudest",
+    "register": "MIDI 40 to 80 in the verse, 36 to 88 in the chorus",
+    "harmony": "Root, 3rd, 5th and octave, with the 9th as the only colour tone; the figure never skips more than a third except to the octave",
+    "interplay": "The left-hand root lands with the bass and the kick; the top note answers the vocal at the phrase end; the middle of the figure stays out of the vocal's octave",
+    "fake_signs": [
+      "Identical velocity on every note of the arpeggio",
+      "Continuous 16ths instead of 8ths",
+      "A left hand that plays root-fifth on every beat",
+      "No pedal, so the figure sounds dry and typed",
+      "The same top note for a whole verse"
+    ],
+    "references": [
+      {
+        "artist": "James Taylor",
+        "title": "Fire and Rain",
+        "why": "A rolling piano figure that stays under the voice"
+      },
+      {
+        "artist": "Norah Jones",
+        "title": "Don't Know Why",
+        "why": "Broken chords with a singing top note"
+      },
+      {
+        "artist": "Adele",
+        "title": "Make You Feel My Love",
+        "why": "An 8th-note arpeggio that carries a whole ballad"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1998",
+        "url": "",
+        "supports": "skeleton, harmony, variation"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "ASAP (Aligned Scores and Performances), 2020: played live on a Disklavier, unquantised timing and real velocities",
+        "url": "https://github.com/fosfrancesco/asap-dataset",
+        "supports": "dynamics, register"
+      },
+      {
+        "source": "Aria-MIDI, 2025: algorithmically transcribed from real solo-piano audio, unquantised timing, velocities estimated rather than played",
+        "url": "https://github.com/loubbrad/aria-midi",
+        "supports": "register"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "harmony": "high",
+      "sections": "medium",
+      "interplay": "medium",
+      "variation": "medium"
+    }
+  },
+  {
+    "id": "Ballad-Songwriter/Keys/ballad-6-8",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Keys",
+    "style": "ballad-6-8",
+    "app_id": null,
+    "also_called": [
+      "six-eight ballad",
+      "slow six",
+      "soul ballad"
+    ],
+    "era_region": "US, 1955-present",
+    "tempo_bpm": [
+      60,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; two dotted-quarter pulses per bar",
+    "setup": "Grand or upright piano, or a Hammond with the leslie slow; pedal held through each 3+3 group",
+    "skeleton": "Right-hand broken chord in six: root, 3rd, 5th, octave, 5th, 3rd; left-hand root at the start of each 3+3 group; the 4th eighth is the top of the arch",
+    "figure_length_bars": 2,
+    "repetition": "The six-note figure repeats for a whole verse; the arch is the identity of the style",
+    "variation": "The 5th eighth becomes a 9th, or the second group turns 3-5-8",
+    "phrase_ends": "A 3-5-8 turn in the second group of bar 4, and a wider arch in bar 8",
+    "sections": {
+      "intro": "The six-note figure alone",
+      "verse": "Rolling six, left-hand roots",
+      "pre_chorus": "The figure rises an octave, left hand to dotted-quarter pulses",
+      "chorus": "Block chords on the two dotted-quarter beats, fuller voicings",
+      "bridge": "Single sustained chord per bar",
+      "breakdown": "Voice and one chord",
+      "solo": "Chorus chords at verse volume",
+      "outro": "The figure slows and resolves on the 1st eighth"
+    },
+    "dynamics": "Soft to medium, velocity 4 to 7; the 4th eighth is the loudest note in the bar",
+    "register": "MIDI 40 to 80",
+    "harmony": "Root, 3rd, 5th and octave, with the 9th as the colour; no seventh unless the chart calls for it; the left hand stays on the root",
+    "interplay": "The left-hand root lands with the kick on the 1st and 5th eighths; the arch answers the vocal on the 4th eighth; the bass holds the floor while the piano rolls",
+    "fake_signs": [
+      "Six equal notes with no arch",
+      "A 4/4 arpeggio squeezed into 6/8",
+      "Two chords per bar in a one-chord-per-bar ballad",
+      "The left hand playing on every eighth"
+    ],
+    "references": [
+      {
+        "artist": "Jeff Buckley",
+        "title": "Hallelujah",
+        "why": "A 6/8 arpeggio that carries the whole arrangement"
+      },
+      {
+        "artist": "Percy Sledge",
+        "title": "When a Man Loves a Woman",
+        "why": "A 6/8 keyboard part that stays under the vocal"
+      },
+      {
+        "artist": "Etta James",
+        "title": "At Last",
+        "why": "Slow triplets and long chords under a soul ballad voice"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1998",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Jimmy Kachulis, The Songwriter's Workshop: Harmony, 2004",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "ATEPP (Automatically Transcribed Expressive Piano Performance), 2022: transcribed by an algorithm from real piano audio, unquantised timing, no real velocities",
+        "url": "https://zenodo.org/records/6927429",
+        "supports": "register, dynamics"
+      },
+      {
+        "source": "No dedicated 6/8 ballad keyboard method or open dataset found; variation and repetition are inferred from the recordings above",
+        "url": "",
+        "supports": "variation, repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "harmony": "medium",
+      "sections": "medium",
+      "interplay": "medium",
+      "variation": "low"
+    }
+  },
+  {
+    "id": "Ballad-Songwriter/Keys/waltz-3-4",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Keys",
+    "style": "waltz-3-4",
+    "app_id": null,
+    "also_called": [
+      "slow waltz",
+      "three-four ballad",
+      "folk waltz"
+    ],
+    "era_region": "UK and US, 1965-present",
+    "tempo_bpm": [
+      72,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; three even beats",
+    "setup": "Grand or upright piano, pedal changed once per bar; no arpeggio, no fills",
+    "skeleton": "Left-hand root on beat 1 only; right-hand triad on beats 2 and 3; the two chords are light and short, the bass note is long; one chord per bar",
+    "figure_length_bars": 2,
+    "repetition": "The oom-pah-pah repeats for the whole verse without change",
+    "variation": "The beat-3 chord inverts to lead into the next bar, or lifts to an add9 on the last 16th",
+    "phrase_ends": "An add9 lift on the last 16th of bar 4, and a 3-5-8 answer across beat 3 of bar 8",
+    "sections": {
+      "intro": "The waltz figure alone",
+      "verse": "Root on 1, triads on 2 and 3",
+      "pre_chorus": "The chords move up an octave",
+      "chorus": "Fuller triads, a left-hand octave on beat 1",
+      "bridge": "One chord per two bars, or a pedal",
+      "breakdown": "Voice and a single chord",
+      "solo": "Verse figure with one inversion",
+      "outro": "Final chord on beat 1 with the pedal down"
+    },
+    "dynamics": "Soft, velocity 5 to 7; beat 1 is the longest note, beats 2 and 3 are short and even",
+    "register": "MIDI 40 to 84",
+    "harmony": "Triads, first or second inversion on beat 3 to voice-lead the next bar; add9 only at phrase ends; no seventh in the verse",
+    "interplay": "The left-hand root locks with the bass and the kick on beat 1; the two right-hand chords answer each other; nothing plays between beats 2 and 3",
+    "fake_signs": [
+      "A root-fifth left hand on every beat",
+      "Four beats' worth of chords in a three-beat bar",
+      "An arpeggio instead of an oom-pah",
+      "Two chords per bar"
+    ],
+    "references": [
+      {
+        "artist": "Leonard Cohen",
+        "title": "Famous Blue Raincoat",
+        "why": "A waltz piano part with one chord per bar"
+      },
+      {
+        "artist": "Elliott Smith",
+        "title": "Waltz #2 (XO)",
+        "why": "Three-four chords that step into the next bar"
+      },
+      {
+        "artist": "The Beatles",
+        "title": "Norwegian Wood (This Bird Has Flown)",
+        "why": "A pop waltz with a light two-chord answer"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1998",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Jimmy Kachulis, The Songwriter's Workshop: Harmony, 2004",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "ASAP (Aligned Scores and Performances), 2020: played live on a Disklavier, unquantised timing and real velocities",
+        "url": "https://github.com/fosfrancesco/asap-dataset",
+        "supports": "dynamics"
+      },
+      {
+        "source": "No dedicated waltz-ballad keyboard method found; variation and repetition are inferred from the recordings above",
+        "url": "",
+        "supports": "variation, repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "harmony": "medium",
+      "sections": "medium",
+      "interplay": "medium",
+      "variation": "low"
+    }
+  },
+  {
+    "id": "Ballad-Songwriter/Keys/folk-singer-songwriter",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Keys",
+    "style": "folk-singer-songwriter",
+    "app_id": null,
+    "also_called": [
+      "folk ballad",
+      "singer-songwriter folk",
+      "acoustic folk"
+    ],
+    "era_region": "US and UK, 1962-present",
+    "tempo_bpm": [
+      72,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; played without a click",
+    "setup": "Upright piano or a Wurlitzer with the tremolo off; dry, no reverb, one room microphone",
+    "skeleton": "Left-hand roots on beats 1 and 3; right-hand triad pushes on beats 1, the 'and' of 2 and the 'and' of 3; no colour tones except one add9 at the phrase end",
+    "figure_length_bars": 2,
+    "repetition": "The three-chord push repeats for a whole verse; nothing changes until the chord does",
+    "variation": "An add9 answer on the last 16th, and an upward 3-5 answer in the turnaround bar",
+    "phrase_ends": "An add9 on the last 16th of bar 4, and a 3-5 answer across beats 3 and 4 of bar 8",
+    "sections": {
+      "intro": "The three-chord pattern alone",
+      "verse": "Roots on 1 and 3, triads on 1, the 'and' of 2 and the 'and' of 3",
+      "pre_chorus": "Usually none; the last bar of the verse carries the lift",
+      "chorus": "Fuller triads, a left-hand octave on beat 1",
+      "bridge": "Block chords, or tacet",
+      "breakdown": "Voice and one chord",
+      "solo": "Verse pattern, no fills",
+      "outro": "Pattern continues under the last line and stops with the voice"
+    },
+    "dynamics": "Even, velocity 5 to 7; no accent inside the bar; the chorus is louder as a whole rather than through accents",
+    "register": "MIDI 40 to 84",
+    "harmony": "Plain triads, one add9 at the phrase end; no sevenths, no suspensions except a written one; the left hand stays on the root",
+    "interplay": "The left hand doubles the bass's half notes; the right hand answers the strumming hand; the piano never plays on the vocal's last syllable",
+    "fake_signs": [
+      "A jazz voicing in a plain folk song",
+      "A fill at every 4-bar line",
+      "The piano doubling the vocal melody",
+      "A quantised, click-tight pattern under an acoustic guitar"
+    ],
+    "references": [
+      {
+        "artist": "Carole King",
+        "title": "You've Got a Friend",
+        "why": "Plain triads and a left hand that stays on the root"
+      },
+      {
+        "artist": "Joni Mitchell",
+        "title": "A Case of You",
+        "why": "A sparse keyboard part that leaves the words alone"
+      },
+      {
+        "artist": "Gillian Welch",
+        "title": "Everything Is Free",
+        "why": "Chords that mark the bar and nothing more"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1998",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Jimmy Kachulis, The Songwriter's Workshop: Harmony, 2004",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "ASAP (Aligned Scores and Performances), 2020: played live on a Disklavier, unquantised timing and real velocities",
+        "url": "https://github.com/fosfrancesco/asap-dataset",
+        "supports": "dynamics, register"
+      },
+      {
+        "source": "No dedicated folk-singer-songwriter keyboard method found; variation and repetition are inferred from the recordings above",
+        "url": "",
+        "supports": "variation, repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "harmony": "medium",
+      "sections": "medium",
+      "interplay": "medium",
+      "variation": "low"
+    }
+  },
+  {
+    "id": "Ballad-Songwriter/Keys/chamber-pop",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Keys",
+    "style": "chamber-pop",
+    "app_id": null,
+    "also_called": [
+      "orchestral pop",
+      "baroque pop",
+      "chamber ballad"
+    ],
+    "era_region": "US and UK, 1995-present",
+    "tempo_bpm": [
+      65,
+      88
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; written parts, played straight",
+    "setup": "Grand piano with a close pair and a room pair; the piano shares the midrange with strings, so the voicings are spread wide and the middle is left open",
+    "skeleton": "Left-hand shell (root and 7th) on beats 1 and 3; right-hand three- or four-note colour voicing on the same beats; a written counter-line in the last beat, not a fill",
+    "figure_length_bars": 2,
+    "repetition": "The written cell repeats for a section and then changes with the arrangement",
+    "variation": "A four-note add9 stack on the 'and' of 3, and a written 9-13-9 answer in the turnaround",
+    "phrase_ends": "A 9-13-9 right-hand figure in the last two beats of bar 8, over a shell that moves to the flat 7th",
+    "sections": {
+      "intro": "The written intro figure with a string pad",
+      "verse": "Shells and three-note voicings, one colour tone per bar",
+      "pre_chorus": "Four-note stacks, the left hand to half notes",
+      "chorus": "Wider voicings, the counter-line doubled by strings",
+      "bridge": "Thins to one hand, or moves to a new key",
+      "breakdown": "A written 4-bar interlude for piano alone",
+      "solo": "Written accompaniment under the solo instrument",
+      "outro": "The intro figure returns with the full ensemble"
+    },
+    "dynamics": "Controlled, velocity 4 to 7; the arrangement writes the swell, so the player keeps the touch even",
+    "register": "MIDI 40 to 84",
+    "harmony": "Root and 7th shells, add9 and 13 colour tones, wide spacing with the middle open for the voice; voice-led top line; no doubled thirds in the low register",
+    "interplay": "The shell lands with the bass and the cello; the right hand answers the string counter-line rather than the voice; the middle of the keyboard stays clear for the vocal",
+    "fake_signs": [
+      "Close-position triads in the same octave as the strings",
+      "Improvised fills where the arrangement is written",
+      "A rock backbeat under a chamber arrangement",
+      "Dynamics that never leave mezzo-forte"
+    ],
+    "references": [
+      {
+        "artist": "Sufjan Stevens",
+        "title": "Casimir Pulaski Day",
+        "why": "Wide piano voicings with a written counter-line"
+      },
+      {
+        "artist": "Belle and Sebastian",
+        "title": "Get Me Away from Here, I'm Dying",
+        "why": "A piano part that leaves the middle for the voice"
+      },
+      {
+        "artist": "Antony and the Johnsons",
+        "title": "Hope There's Someone",
+        "why": "Sparse, wide chords under an exposed voice"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1998",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Aria-MIDI, 2025: algorithmically transcribed from real solo-piano audio, unquantised timing, velocities estimated rather than played",
+        "url": "https://github.com/loubbrad/aria-midi",
+        "supports": "register"
+      },
+      {
+        "source": "No dedicated chamber-pop keyboard method found; variation is inferred from the recordings above",
+        "url": "",
+        "supports": "variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "harmony": "medium",
+      "sections": "medium",
+      "interplay": "medium",
+      "variation": "low"
+    }
+  }
+]

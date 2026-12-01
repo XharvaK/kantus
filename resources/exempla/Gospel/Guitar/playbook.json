@@ -1,0 +1,563 @@
+[
+ {
+  "id": "Gospel/Guitar/traditional-gospel",
+  "genre": "Gospel",
+  "instrument": "Guitar",
+  "style": "traditional-gospel",
+  "app_id": null,
+  "also_called": [
+   "church guitar",
+   "sacred steel guitar",
+   "gospel comp guitar"
+  ],
+  "era_region": "US, 1930s to present",
+  "tempo_bpm": [
+   60,
+   100
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none in the 4/4 reading; the triplet undercurrent belongs to the organ and ride, not the guitar",
+  "setup": "Clean single-coil guitar through a small tube amp with spring reverb, or a lap steel in the Sacred Steel tradition; light strings, no distortion, volume low enough to sit under the organ",
+  "skeleton": "Comp on beats 1 and 3 with a three- or four-note add9 shape, hold the chord for a beat, leave beat 2 silent, and answer on the 'and' of 4 with an 11-13-9 stack. The guitar is colour under the organ in the verse and doubles the piano rhythm in the chorus.",
+  "figure_length_bars": 1,
+  "repetition": "The same two-chord comp repeats for 4 or 8 bars; the guitar does not restate the chord in every bar unless the harmony moves",
+  "variation": "The beat-3 chord opens to a major add9 on major chords and a minor add9 on minor chords; the answer moves from 11-13-9 to 13-9-3 at a section lift",
+  "phrase_ends": "Bars 4 and 8 answer in the last beat with a short 11-13-9 shape and leave the 'a' of 4 silent so the organ walk-up is heard",
+  "sections": {
+   "intro": "Lap steel or clean guitar plays one sustained tonic under the organ swell",
+   "verse": "Sparse comp on 1 and 3, answer on the 'and' of 4, beat 2 silent",
+   "pre_chorus": "The answer moves earlier, to the 'and' of 3, and the chord opens to the ninth",
+   "chorus": "8th-note pushes on the same shapes, doubled with the piano",
+   "bridge": "Guitar out for 2 bars, returns with one sustained chord on the new key",
+   "breakdown": "One chord per bar, no answer",
+   "solo": "Short fills between the organ's phrases, never under the preacher",
+   "outro": "Amen cadence: IV chord then tonic held with the Leslie fast"
+  },
+  "dynamics": "Attacks at 4-5 in the verse and 6-7 in the chorus; the answer sits one level below the chord; no accent on the 'e' or 'a' of any beat except the final answer",
+  "register": "MIDI 45..72 (A2 to C5; middle C = 60 = C3)",
+  "harmony": "Add9, 6/9 and 11-13-9 shapes; the third follows the chord quality, so major chords take 3 and minor chords take b3; dominant bars take b7 in the top voice",
+  "interplay": "Leaves beat 2 and the 'a' of 4 to the organ and piano; locks with the bass root on 1 and 3; stays out of the choir's register",
+  "fake_signs": [
+   "Full six-string strums on every beat with no space for the organ",
+   "A distorted guitar in a traditional devotional",
+   "Major-third shapes over every minor chord",
+   "The same add9 voicing in every bar regardless of the chord",
+   "16th-note chicken picking under a slow choir line"
+  ],
+  "references": [
+   {
+    "artist": "Sister Rosetta Tharpe",
+    "title": "Up Above My Head",
+    "why": "Clean gospel guitar answering a vocal line"
+   },
+   {
+    "artist": "Mahalia Jackson",
+    "title": "Move On Up a Little Higher",
+    "why": "Guitar and organ colour under a slow devotional"
+   },
+   {
+    "artist": "Robert Randolph and the Family Band",
+    "title": "Ain't Nothing Wrong with That",
+    "why": "Sacred-steel phrasing carried into a modern band"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Robert L. Stone, Sacred Steel: Inside an African American Steel Guitar Tradition, 2010",
+    "url": "",
+    "supports": "setup, skeleton, era_region"
+   },
+   {
+    "source": "Ted Greene, Chord Chemistry, 1971",
+    "url": "",
+    "supports": "harmony, register"
+   },
+   {
+    "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
+    "url": "",
+    "supports": "sections, era_region"
+   },
+   {
+    "source": "No dedicated gospel guitar method found; comping placement is drawn from the Sacred Steel study, arranging practice and recordings",
+    "url": "",
+    "supports": "interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Gospel/Guitar/quartet",
+  "genre": "Gospel",
+  "instrument": "Guitar",
+  "style": "quartet",
+  "app_id": null,
+  "also_called": [
+   "quartet chops",
+   "backbeat guitar"
+  ],
+  "era_region": "US, late 1940s to 1960s",
+  "tempo_bpm": [
+   76,
+   118
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; older quartet sides rock in 12/8, which is covered by the gospel-shuffle card",
+  "setup": "Clean electric with a bright single-coil or P-90, short slapback and an amp just breaking up; a capo puts the chops in a bright register above the voices",
+  "skeleton": "Two short triad chops on beats 2 and 4, each held for a beat and cut; beats 1 and 3 are silent so the bass and the four voices own the downbeat. The chop is the backbeat, not a strum pattern.",
+  "figure_length_bars": 1,
+  "repetition": "The two chops repeat for the whole song; the guitar never adds a third chop inside a verse",
+  "variation": "The beat-2 chop adds the sixth at a chorus; the 'a' of 4 answers with an 11-13-9 stack once per 8 bars",
+  "phrase_ends": "The last bar of a chorus doubles the beat-4 chop and cuts it short so the group's tag lands alone; the final hit is unison with the bass",
+  "sections": {
+   "intro": "Guitar figure alone for 2 bars, the tambourine sets the tempo",
+   "verse": "Chops on 2 and 4 only, no chop on 1 or 3",
+   "pre_chorus": "The beat-4 chop doubles into the chorus",
+   "chorus": "Sixth added to the beat-2 chop, answer on the 'a' of 4",
+   "bridge": "Drops to one chop per bar under the repeated line",
+   "breakdown": "Silent for the a cappella passage",
+   "solo": "Answers the lead voice between phrases, 2 bars at a time",
+   "outro": "Tag twice, then one unison chord with the group"
+  },
+  "dynamics": "Chops at 6 on 2 and 4 and 4 on the answer; the guitar sits under the lead voice and level with the tambourine",
+  "register": "MIDI 45..76 (A2 to E5; middle C = 60 = C3)",
+  "harmony": "Three-note triads with the third following the chord; the sixth and the 11-13-9 answer are the only colour, and the third is never major over a minor chord",
+  "interplay": "Locks with the tambourine and snare on 2 and 4; leaves beat 1 to the bass and the voices; stops for the a cappella breakdown",
+  "fake_signs": [
+   "Strumming on every beat",
+   "Distorted power chords",
+   "Chops on 1 and 3 instead of 2 and 4",
+   "No cut-off, so the chords ring into the voices",
+   "A modern 16th scratch in a 1950s arrangement"
+  ],
+  "references": [
+   {
+    "artist": "The Soul Stirrers",
+    "title": "Touch the Hem of His Garment",
+    "why": "Sparse guitar under a close vocal group"
+   },
+   {
+    "artist": "The Golden Gate Quartet",
+    "title": "Rock My Soul",
+    "why": "Guitar and hand claps sharing the backbeat"
+   },
+   {
+    "artist": "The Mighty Clouds of Joy",
+    "title": "Mighty High",
+    "why": "Quartet guitar chops with a hard cut-off"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Ted Greene, Chord Chemistry, 1971",
+    "url": "",
+    "supports": "harmony, register"
+   },
+   {
+    "source": "Horace Clarence Boyer, How Sweet the Sound: The Golden Age of Gospel, 1995",
+    "url": "",
+    "supports": "sections, era_region"
+   },
+   {
+    "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
+    "url": "",
+    "supports": "sections, era_region"
+   },
+   {
+    "source": "No dedicated gospel guitar method found; comping placement is drawn from the Sacred Steel study, arranging practice and recordings",
+    "url": "",
+    "supports": "interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Gospel/Guitar/contemporary-gospel",
+  "genre": "Gospel",
+  "instrument": "Guitar",
+  "style": "contemporary-gospel",
+  "app_id": null,
+  "also_called": [
+   "ambient gospel guitar",
+   "praise-team guitar"
+  ],
+  "era_region": "US, 1995 to present",
+  "tempo_bpm": [
+   72,
+   108
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; the delay is set to a dotted 8th and the guitar plays behind the click",
+  "setup": "Clean or edge-of-breakup guitar with dotted-8th delay and wide reverb; a Gretsch or Strat in the middle position, volume pedal for swells",
+  "skeleton": "A sustained add9 chord on beat 1, a short 4-6-9 answer on the 'and' of 2, the chord again on beat 3, and a second answer on the 'and' of 4. The delay repeats the answers but the part itself is sparse.",
+  "figure_length_bars": 1,
+  "repetition": "The comp repeats for 4 bars and changes only when the chord changes; the delay makes it sound busier than it is",
+  "variation": "The beat-3 chord opens to a four-note add9 in the chorus; the answer moves from 4-6-9 to 6-9-3 on major bars, and the whole part drops out for the choir pause",
+  "phrase_ends": "Bars 4 and 8 leave the last 16th empty so the pad and the vocal tail ring; the guitar re-enters on the next downbeat with the delay already wet",
+  "sections": {
+   "intro": "One sustained add9 under the Rhodes hook",
+   "verse": "Sustained chord on 1 and 3, one answer on the 'and' of 4",
+   "pre_chorus": "Answers double and the chord opens to the ninth",
+   "chorus": "Fuller add9 on 1 and 3, answers on the 'and' of 2 and 4",
+   "bridge": "Out for 2 bars, returns with a volume swell",
+   "breakdown": "Silent through the choir pause",
+   "solo": "Short answers between the organ's phrases",
+   "outro": "Final sustained tonic, delay tail ringing"
+  },
+  "dynamics": "3-4 in the verse and 5-6 in the chorus; the delay tail is part of the level, so the dry attack stays soft",
+  "register": "MIDI 50..79 (D3 to G5; middle C = 60 = C3)",
+  "harmony": "Add9 and 6/9 shapes, thirds following the chord quality, b7 only on dominant bars; no cluster below MIDI 50 so the part stays out of the Rhodes",
+  "interplay": "Answers the vocal in the gaps, never under the line; locks with the pad swell and the kick on 1; leaves the choir pause completely empty",
+  "fake_signs": [
+   "A rhythmic 16th strum through the whole verse",
+   "Delay set to a plain 8th so the answers smear",
+   "Full barre chords in the low register under the Rhodes",
+   "Guitar filling the choir pause",
+   "The same add9 shape on major and minor chords"
+  ],
+  "references": [
+   {
+    "artist": "Kirk Franklin",
+    "title": "Stomp",
+    "why": "Sparse clean guitar under a dense contemporary arrangement"
+   },
+   {
+    "artist": "Hezekiah Walker",
+    "title": "Every Praise",
+    "why": "Ambient guitar answering a praise-team vocal"
+   },
+   {
+    "artist": "Fred Hammond",
+    "title": "No Weapon",
+    "why": "Guitar colour that stays out of the choir's way"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Ted Greene, Chord Chemistry, 1971",
+    "url": "",
+    "supports": "harmony, register"
+   },
+   {
+    "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
+    "url": "",
+    "supports": "sections, era_region"
+   },
+   {
+    "source": "No dedicated gospel guitar method found; comping placement is drawn from the Sacred Steel study, arranging practice and recordings",
+    "url": "",
+    "supports": "interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Gospel/Guitar/praise-break",
+  "genre": "Gospel",
+  "instrument": "Guitar",
+  "style": "praise-break",
+  "app_id": null,
+  "also_called": [
+   "shout guitar",
+   "gospel scratch guitar"
+  ],
+  "era_region": "US, 1970s to present",
+  "tempo_bpm": [
+   130,
+   160
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; hard straight 16ths with the right hand muting every scratch",
+  "setup": "Bright clean guitar with a compressor and a short delay, single-coil, right hand muting 16ths; the amp is set clean so the scratches stay percussive",
+  "skeleton": "Muted root-and-fifth 8th scratches with accents on 1, the 'and' of 2, 3 and the 'and' of 4; a two-note 11-13 answer closes the 'a' of 4. Never a full strum.",
+  "figure_length_bars": 1,
+  "repetition": "The scratch repeats for 8 bars; the break's arrangement is in the band's stops, not in the guitar",
+  "variation": "Each 8-bar block adds one double-stop answer; after a stop the guitar re-enters alone on beat 1 with the organ",
+  "phrase_ends": "Every second bar ends with a 4-6 then a 5-b7 stop on beat 4; the stop before a key lift cuts the guitar on beat 1",
+  "sections": {
+   "intro": "One muted scratch on beat 1, then the full pattern",
+   "verse": "Full scratch at 6-8 with accents on 1 and 3",
+   "pre_chorus": "Band stops on beat 1, guitar continues alone",
+   "chorus": "Full scratch, double-stop answers every second bar",
+   "bridge": "Key lift: guitar out for one bar, then back on the new tonic",
+   "breakdown": "Guitar alone with the drums",
+   "solo": "Trades 1-bar answers with the organ",
+   "outro": "Final unison hit, guitar cuts with the band"
+  },
+  "dynamics": "Scratches 6-8, accents 8, answers 5; the guitar is level with the cowbell and below the organ",
+  "register": "MIDI 48..84 (C3 to C6; middle C = 60 = C3)",
+  "harmony": "Root and fifth with a major third only as a passing double stop; answers use 11-13 and 4-6, and dominant bars take b7",
+  "interplay": "Locks with the cowbell and the organ's right hand; leaves the bass walk and the kick stops alone; answers between the organ's phrases, never during them",
+  "fake_signs": [
+   "A full strum on every 8th instead of muted scratches",
+   "No accents, so the scratch sounds like a loop",
+   "Guitar playing through the band's stop",
+   "Distortion, which blurs the 16ths",
+   "Answers landing on top of the organ's lick"
+  ],
+  "references": [
+   {
+    "artist": "Hezekiah Walker",
+    "title": "Every Praise",
+    "why": "Fast shout with a bright rhythm guitar"
+   },
+   {
+    "artist": "Israel & New Breed",
+    "title": "Again I Say Rejoice",
+    "why": "Praise-break guitar answering organ phrases"
+   },
+   {
+    "artist": "Kurt Carr",
+    "title": "God Great God",
+    "why": "Stop-time shout with guitar locking to the cuts"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Ted Greene, Chord Chemistry, 1971",
+    "url": "",
+    "supports": "harmony, register"
+   },
+   {
+    "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
+    "url": "",
+    "supports": "sections, era_region"
+   },
+   {
+    "source": "No dedicated gospel guitar method found; comping placement is drawn from the Sacred Steel study, arranging practice and recordings",
+    "url": "",
+    "supports": "interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Gospel/Guitar/gospel-shuffle",
+  "genre": "Gospel",
+  "instrument": "Guitar",
+  "style": "gospel-shuffle",
+  "app_id": null,
+  "also_called": [
+   "12/8 guitar chop",
+   "rocking gospel guitar"
+  ],
+  "era_region": "US, 1950s to present",
+  "tempo_bpm": [
+   84,
+   116
+  ],
+  "meters": [
+   {
+    "meter": "12/8",
+    "grouping": "3+3+3+3"
+   }
+  ],
+  "feel": "shuffle",
+  "swing": "full triplet shuffle; the chord lands on the beat and holds through the third triplet",
+  "setup": "Clean electric with light strings, or a flat-top acoustic; the chop lands on the second and third triplet of beats 2 and 4, and the amp stays clean enough to hear the triplet",
+  "skeleton": "On 12/8 the guitar chops beat 2 and beat 4 as triplet figures: the chord lands on the beat and holds through the third triplet, while beats 1 and 3 stay silent. The right hand keeps a triplet pendulum.",
+  "figure_length_bars": 1,
+  "repetition": "The two chops repeat for the whole song; the triplet placement never straightens",
+  "variation": "The beat-2 chord adds the sixth in the chorus; the third triplet of beat 4 becomes a pickup every 4 bars",
+  "phrase_ends": "Bars 4 and 8 answer on the third triplet of beat 4 with an 11-13-9 stack; the amen cadence leaves the last triplet to the organ",
+  "sections": {
+   "intro": "Ride and hi-hat alone, guitar enters on bar 3 with one chop",
+   "verse": "Chops on beats 2 and 4, triplet hold",
+   "pre_chorus": "Beat-4 chop becomes a triplet pickup",
+   "chorus": "Sixth added, both chops fuller, tambourine on top",
+   "bridge": "Drops to one chop per bar on the minor detour",
+   "breakdown": "Guitar out, organ and ride continue",
+   "solo": "Short triplet answers to the piano solo",
+   "outro": "Tag, then the last triplet left to the organ"
+  },
+  "dynamics": "Chops at 5-6 and the pickup at 4; the third triplet is softer than the beat it follows",
+  "register": "MIDI 45..74 (A2 to D5; middle C = 60 = C3)",
+  "harmony": "Triads with 6 and b7 colour; the third follows the chord quality and the b7 appears only on dominant bars",
+  "interplay": "Locks with the ride's triplet and the tambourine's third triplet; leaves the second triplet to the piano comp; stays out of the choir's range",
+  "fake_signs": [
+   "Straight 8th chops in a 12/8 song",
+   "A chop on every beat, which crowds the piano",
+   "Chords ringing through the third triplet with no cut",
+   "A 4/4 backbeat guitar part pasted over the shuffle",
+   "No difference between verse and chorus chops"
+  ],
+  "references": [
+   {
+    "artist": "Mahalia Jackson",
+    "title": "Precious Lord, Take My Hand",
+    "why": "Slow 12/8 with the guitar riding the triplet"
+   },
+   {
+    "artist": "The Swan Silvertones",
+    "title": "Mary Don't You Weep",
+    "why": "Rocking gospel shuffle with a light guitar chop"
+   },
+   {
+    "artist": "Rev. James Cleveland",
+    "title": "Peace Be Still",
+    "why": "12/8 church feel with the guitar under the choir"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Ted Greene, Chord Chemistry, 1971",
+    "url": "",
+    "supports": "harmony, register"
+   },
+   {
+    "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
+    "url": "",
+    "supports": "sections, era_region"
+   },
+   {
+    "source": "No dedicated gospel guitar method found; comping placement is drawn from the Sacred Steel study, arranging practice and recordings",
+    "url": "",
+    "supports": "interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Gospel/Guitar/worship",
+  "genre": "Gospel",
+  "instrument": "Guitar",
+  "style": "worship",
+  "app_id": null,
+  "also_called": [
+   "ambient worship guitar",
+   "swell guitar"
+  ],
+  "era_region": "Global, 1995 to present",
+  "tempo_bpm": [
+   60,
+   76
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   },
+   {
+    "meter": "6/8",
+    "grouping": "6+6"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; in 6/8 the same two swells fall on beat 1 and beat 4 of the two groups",
+  "setup": "Ambient clean guitar with a volume pedal, long reverb and dotted-8th delay; often a second guitar capoed high to widen the chord",
+  "skeleton": "A sustained add9 chord on beat 1 held for half the bar, then a higher add9 on beat 3 held to the bar line; one short 4-6-9 answer in the chorus and nothing else. The guitar swells rather than strums.",
+  "figure_length_bars": 1,
+  "repetition": "Two swells per bar for a whole verse; the chorus adds one answer and no new chord rhythm",
+  "variation": "The second swell adds the sixth in the bridge; the guitar drops out entirely for the last verse",
+  "phrase_ends": "Bars 4 and 8 hold the second chord through the bar line and leave the last 16th to the pad; no fill, no crash",
+  "sections": {
+   "intro": "One swell under the piano, no answer",
+   "verse": "Two swells per bar, both held",
+   "pre_chorus": "First swell thins out, second stays",
+   "chorus": "Two swells plus one 4-6-9 answer",
+   "bridge": "Sixth added, swells wider, second guitar enters",
+   "breakdown": "Guitar out for the a cappella section",
+   "solo": "No lead playing, only swells under the piano line",
+   "outro": "Last swell held with the pad, fading"
+  },
+  "dynamics": "2-3 in the verse and 4 in the chorus; the volume pedal moves within the note, so the attack is always soft",
+  "register": "MIDI 50..76 (D3 to E5; middle C = 60 = C3)",
+  "harmony": "Add9 and 6/9 shapes with the third following the chord; no low cluster and no distortion, so the guitar blends with the pad",
+  "interplay": "Breathes with the pad and the piano, never fills under the vocal; locks with the kick on 1 only; leaves the last verse to voice and piano",
+  "fake_signs": [
+   "Strumming 8ths under a congregational verse",
+   "A bright attack with no volume swell",
+   "Guitar filling the space after every vocal line",
+   "Distortion or a wah in a worship pad",
+   "A crash of reverb that washes out the choir"
+  ],
+  "references": [
+   {
+    "artist": "Hillsong Worship",
+    "title": "What a Beautiful Name",
+    "why": "Ambient swells under a slow congregational build"
+   },
+   {
+    "artist": "Bethel Music",
+    "title": "Goodness of God",
+    "why": "Guitar that stays below the vocal and swells between lines"
+   },
+   {
+    "artist": "Chris Tomlin",
+    "title": "How Great Is Our God",
+    "why": "Simple sustained guitar under a congregation"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Ted Greene, Chord Chemistry, 1971",
+    "url": "",
+    "supports": "harmony, register"
+   },
+   {
+    "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
+    "url": "",
+    "supports": "sections, era_region"
+   },
+   {
+    "source": "No dedicated gospel guitar method found; comping placement is drawn from the Sacred Steel study, arranging practice and recordings",
+    "url": "",
+    "supports": "interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ }
+]

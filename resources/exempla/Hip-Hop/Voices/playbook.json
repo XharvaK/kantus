@@ -1,0 +1,790 @@
+[
+  {
+    "id": "Hip-Hop/Voices/boom-bap",
+    "genre": "Hip-Hop",
+    "instrument": "Voices",
+    "style": "boom-bap",
+    "app_id": null,
+    "also_called": [
+      "vocal-chop",
+      "unison-answer",
+      "sampled-hook"
+    ],
+    "era_region": "US East Coast, about 1988-1998",
+    "tempo_bpm": [
+      85,
+      95
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "swung 16ths at about 55-62%; the answer lands on the same triplet grid as the sampled break",
+    "setup": "Two or three male voices, close and dry, doubled in unison or an octave; sampled vocal chops can replace the live answer. No reverb, no choir",
+    "skeleton": "A single root note held for one beat, then silence for one beat, then a b3 answer held for one beat; the answer lands after the rapper's line, not on the downbeat. The stack is one note or root plus octave.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar answer repeated at the end of every vocal phrase",
+    "variation": "Every 4 bars the answer moves from b3 to 5 or drops out for a bar",
+    "phrase_ends": "Bar 4 sings a single root and stops; bar 8 holds the root through the join",
+    "sections": {
+      "intro": "A sampled vocal chop alone",
+      "verse": "One held root and one b3 answer, wide space",
+      "pre_chorus": "No separate pre-chorus; the voices drop for two bars",
+      "chorus": "Root and octave doubled, answer on every bar",
+      "bridge": "Voices out or one filtered chop",
+      "breakdown": "One bar of naked vocal",
+      "solo": "Chop answers the DJ scratch",
+      "outro": "Voices thin to one root and cut"
+    },
+    "dynamics": "Verse 4-5, chorus 6-7; the answer is softer than the lead rapper, never accented on the downbeat",
+    "register": "MIDI 48..72 (C3 to C5; middle C = 60 = C3)",
+    "harmony": "Unison and octave doubling in the verse; root, b3 and 5 in the chorus; no dense stacks, the rapper owns the middle",
+    "interplay": "Answers the rapper at phrase ends, doubles the sample hook in the chorus, and leaves the downbeat to the drums",
+    "fake_signs": [
+      "A full choir singing through the verse",
+      "Voices on the downbeat of every bar",
+      "Bright reverb on a dry boom-bap mix",
+      "Harmony stacks that cover the rapper's consonants"
+    ],
+    "references": [
+      {
+        "artist": "Nas",
+        "title": "N.Y. State of Mind",
+        "why": "A sampled vocal answer at the end of the verse"
+      },
+      {
+        "artist": "Gang Starr",
+        "title": "Mass Appeal",
+        "why": "Short unison hook with wide space"
+      },
+      {
+        "artist": "Black Moon",
+        "title": "Who Got da Props?",
+        "why": "Dusty vocal chop on the downbeat"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Joseph G. Schloss, Making Beats: The Art of Sample-Based Hip-Hop, 2004",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Mark Katz, Groove Music: The Art and Culture of the Hip-Hop DJ, 2012",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Adam Krims, Rap Music and the Poetics of Identity, 2000",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated boom-bap vocal method or dataset found; the answer is reconstructed from sample-based recordings and vocal-chop practice",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Hip-Hop/Voices/g-funk",
+    "genre": "Hip-Hop",
+    "instrument": "Voices",
+    "style": "g-funk",
+    "app_id": null,
+    "also_called": [
+      "smooth-harmony",
+      "ooh-stack",
+      "west-coast-backing"
+    ],
+    "era_region": "US West Coast, about 1992-1998",
+    "tempo_bpm": [
+      90,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light, long 16th about 55-60%; the group sits behind the grid and swells into the hook",
+    "setup": "A small mixed group or a multitracked solo voice, smooth and close, doubled in thirds and fifths; a touch of chorus, no gospel-scale choir",
+    "skeleton": "A root, b3 and fifth 'ooh' held for two beats, then silence; the second stack in the turnaround sits on beat 3. The voices move in parallel and never take the lead. The vowel stays 'oo' or 'ah'.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar pad repeated under the verse",
+    "variation": "Every 4 bars the second stack opens to a ninth or the group drops out for a bar",
+    "phrase_ends": "Bar 4 holds the ninth through the join; bar 8 returns to the plain octave stack",
+    "sections": {
+      "intro": "A single 'ooh' under the lead motif",
+      "verse": "Two soft stacks, wide space",
+      "pre_chorus": "No separate pre-chorus; the group drops for two bars",
+      "chorus": "Fuller stack, root-fifth-octave-ninth",
+      "bridge": "One held chord under the 808",
+      "breakdown": "One bar of voice and Rhodes",
+      "solo": "Soft 'ooh' under the lead solo",
+      "outro": "Stack fades with the groove"
+    },
+    "dynamics": "Verse 3-4, chorus 5-6; no accents, the group is a pad",
+    "register": "MIDI 43..79 (G2 to G5; middle C = 60 = C3)",
+    "harmony": "Root, fifth, octave and ninth; minor thirds only where the chord is minor; parallel motion, no jazz extensions",
+    "interplay": "Sits under the whiny lead and above the 808, leaves the rapper the middle, and swells only in the hook",
+    "fake_signs": [
+      "A gospel choir belting in a smooth G-funk mix",
+      "Voices in the same octave as the lead",
+      "Hard consonants on a legato pad",
+      "A new harmony on every beat"
+    ],
+    "references": [
+      {
+        "artist": "Dr. Dre",
+        "title": "Nuthin' but a 'G' Thang",
+        "why": "Smooth 'ooh' stack under a lazy groove"
+      },
+      {
+        "artist": "Snoop Dogg",
+        "title": "Gin and Juice",
+        "why": "Soft backing vocals behind a dry lead"
+      },
+      {
+        "artist": "2Pac",
+        "title": "California Love",
+        "why": "Wide vocal pad under a talk-box lead"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Joseph G. Schloss, Making Beats: The Art of Sample-Based Hip-Hop, 2004",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Mark Katz, Groove Music: The Art and Culture of the Hip-Hop DJ, 2012",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated G-funk vocal method or dataset found; the 'ooh' stack is reconstructed from West Coast recordings and vocal-arranging practice",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Hip-Hop/Voices/southern-bounce",
+    "genre": "Hip-Hop",
+    "instrument": "Voices",
+    "style": "southern-bounce",
+    "app_id": null,
+    "also_called": [
+      "shouted-chant",
+      "bounce-hook",
+      "call-and-response"
+    ],
+    "era_region": "US New Orleans, about 1991-2005",
+    "tempo_bpm": [
+      92,
+      104
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, the chant is shouted on the front of the beat",
+    "setup": "A shouted male chant, three to six voices, close and dry, doubled in unison; handclaps on the chant, no reverb",
+    "skeleton": "A one-word chant on the bounce cell: root on the '&' of 1, root on the 'e' of 2 and a 5 on the 'a' of 2, repeated on the '&' of 3 and the 'e' of 4 with a 5 on the 'a' of 4. The chant answers the lead in the same register.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar chant repeated through the hook; the verse chant is the same figure at lower volume",
+    "variation": "Every 4 bars the last shout moves from 5 to b7 or the chant stops for a bar",
+    "phrase_ends": "Bar 4 ends with a shouted root on the 'a' of 4; bar 8 repeats it twice",
+    "sections": {
+      "intro": "A single shouted phrase",
+      "verse": "Chant on the bounce cell, low in the mix",
+      "pre_chorus": "No separate pre-chorus; the chant doubles for two bars",
+      "chorus": "Full chant, claps, brighter",
+      "bridge": "Call-and-response with the lead",
+      "breakdown": "One bar of chant",
+      "solo": "Chant answers the brass",
+      "outro": "Chant repeats and cuts"
+    },
+    "dynamics": "Verse 5, chorus 8; the last 16th of each phrase is the loudest",
+    "register": "MIDI 48..72 (C3 to C5; middle C = 60 = C3)",
+    "harmony": "Unison chant in the verse; root, 3 and 5 in the hook; no seventh chords, no harmony stack beyond a third",
+    "interplay": "Locks to the clap and the bounce bell, answers the lead on the offbeats, and leaves the downbeat to the kick",
+    "fake_signs": [
+      "A polite sung chorus instead of a shouted chant",
+      "Chant in a different register from the lead",
+      "Reverb on a dry New Orleans vocal",
+      "Harmony stacks on every word"
+    ],
+    "references": [
+      {
+        "artist": "Juvenile",
+        "title": "Back That Azz Up",
+        "why": "Shouted chant answering the lead"
+      },
+      {
+        "artist": "Master P",
+        "title": "Make 'Em Say Uhh!",
+        "why": "Call-and-response hook with claps"
+      },
+      {
+        "artist": "Hot Boys",
+        "title": "I Need a Hot Girl",
+        "why": "Fast unison chant over a bounce beat"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Joseph G. Schloss, Making Beats: The Art of Sample-Based Hip-Hop, 2004",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Mark Katz, Groove Music: The Art and Culture of the Hip-Hop DJ, 2012",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "No dedicated Southern-bounce vocal method or dataset found; the chant is reconstructed from New Orleans recordings and call-and-response practice",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Hip-Hop/Voices/trap",
+    "genre": "Hip-Hop",
+    "instrument": "Voices",
+    "style": "trap",
+    "app_id": null,
+    "also_called": [
+      "ad-lib-stack",
+      "trap-hook",
+      "octave-double"
+    ],
+    "era_region": "US Atlanta, about 2003-present",
+    "tempo_bpm": [
+      130,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, felt half at 65-80 BPM, no swing",
+    "setup": "A single close voice or a small stack, heavily tuned and dry; ad-libs panned wide, no reverb, no choir",
+    "skeleton": "A short root note on beat 1, held one beat, then a 5 on beat 3; the rest is space. The hook is a repeated word, not a melody.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar ad-lib repeated; the main hook is two bars",
+    "variation": "Every 4 bars the answer moves from 5 to b3 or the ad-lib drops out",
+    "phrase_ends": "Bar 8 leaves the last beat empty for the lead vocal",
+    "sections": {
+      "intro": "A single ad-lib under the bell",
+      "verse": "Short root and 5 answers, wide gaps",
+      "pre_chorus": "No separate pre-chorus; voices drop for a bar",
+      "chorus": "Ad-lib doubles, one octave up",
+      "bridge": "Voices out; one held note",
+      "breakdown": "One bar of ad-lib",
+      "solo": "Ad-lib under the bell line",
+      "outro": "Ad-lib cuts with the beat"
+    },
+    "dynamics": "Verse 4, chorus 6; the ad-lib is always behind the lead, never on the downbeat",
+    "register": "MIDI 45..74 (A2 to D5; middle C = 60 = C3)",
+    "harmony": "Root and fifth, occasional b3; no stacks beyond an octave double, the lead owns the melody",
+    "interplay": "Answers the lead in the gaps, doubles the hook an octave up, leaves the 808 and the middle alone",
+    "fake_signs": [
+      "A sung choir hook in a trap song",
+      "Ad-libs on every beat",
+      "Voices in the same octave as the lead",
+      "Long reverb tails on a dry vocal"
+    ],
+    "references": [
+      {
+        "artist": "T.I.",
+        "title": "24's",
+        "why": "Short ad-lib answers under a sparse beat"
+      },
+      {
+        "artist": "Young Jeezy",
+        "title": "Soul Survivor",
+        "why": "Dry ad-libs around a cold hook"
+      },
+      {
+        "artist": "Future",
+        "title": "Mask Off",
+        "why": "Repeated word hook with wide space"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Joseph G. Schloss, Making Beats: The Art of Sample-Based Hip-Hop, 2004",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Mark Katz, Groove Music: The Art and Culture of the Hip-Hop DJ, 2012",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "No dedicated trap vocal method or dataset found; the ad-lib practice is reconstructed from Atlanta recordings and vocal production practice",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Hip-Hop/Voices/drill",
+    "genre": "Hip-Hop",
+    "instrument": "Voices",
+    "style": "drill",
+    "app_id": null,
+    "also_called": [
+      "cold-ad-lib",
+      "drill-hook",
+      "spoken-answer"
+    ],
+    "era_region": "US Chicago, about 2011-2016; UK, 2016-present",
+    "tempo_bpm": [
+      135,
+      145
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, felt half at 67-73 BPM, no swing",
+    "setup": "One cold, close voice or a two-voice stack, dry and narrow; ad-libs left in, no reverb, no harmony",
+    "skeleton": "A single root on beat 1, held half a beat, then one b3 or 4 on beat 3; the voice stops before the bar ends. The answer is spoken more than sung.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar answer repeated at the end of each line",
+    "variation": "Every 4 bars the answer drops out or moves from b3 to 5",
+    "phrase_ends": "Bar 8 stops after the first word, leaving the ad-lib alone",
+    "sections": {
+      "intro": "One voice under the piano cell",
+      "verse": "Single root and one answer, wide gaps",
+      "pre_chorus": "No separate pre-chorus; voices rest for a bar",
+      "chorus": "Two voices in unison, still dry",
+      "bridge": "Voices out",
+      "breakdown": "One bar of voice and ad-lib",
+      "solo": "Single answer under the bell",
+      "outro": "Voice cuts with the beat"
+    },
+    "dynamics": "One note at 5, no accents; the gaps carry the menace",
+    "register": "MIDI 45..72 (A2 to C5; middle C = 60 = C3)",
+    "harmony": "Root and b3, occasional 4; no stacks, no octave double in the verse",
+    "interplay": "Leaves the sliding 808 and the dry lead alone, answers only at the end of a line",
+    "fake_signs": [
+      "A sung chorus with wide vibrato",
+      "Voices on every beat",
+      "Reverb on a close drill vocal",
+      "Harmony stacks in the verse"
+    ],
+    "references": [
+      {
+        "artist": "Chief Keef",
+        "title": "I Don't Like",
+        "why": "Cold spoken answer under a blunt beat"
+      },
+      {
+        "artist": "Pop Smoke",
+        "title": "Dior",
+        "why": "Dry ad-lib around a cold hook"
+      },
+      {
+        "artist": "Headie One",
+        "title": "Know Better",
+        "why": "Sparse vocal answer with wide gaps"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Joseph G. Schloss, Making Beats: The Art of Sample-Based Hip-Hop, 2004",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Mark Katz, Groove Music: The Art and Culture of the Hip-Hop DJ, 2012",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "No dedicated drill vocal method or dataset found; the spoken answer is reconstructed from Chicago and UK recordings",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Hip-Hop/Voices/lo-fi",
+    "genre": "Hip-Hop",
+    "instrument": "Voices",
+    "style": "lo-fi",
+    "app_id": null,
+    "also_called": [
+      "ooh-pad",
+      "dusty-backing",
+      "chillhop-vocal"
+    ],
+    "era_region": "Global, about 2010-present, rooted in 1990s sample-based production",
+    "tempo_bpm": [
+      70,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light, long 16th about 55-60%; the stack sits late and the tape tail is uneven",
+    "setup": "A soft solo voice or a small stack, low-pass filtered and tape-saturated; breathy, close, no reverb, no choir",
+    "skeleton": "A root-b3-fifth-b7 'ooh' stack held for two beats, then a second soft stack on beat 3; the voice is another sample layer, not a lead.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar pad repeated for the whole track",
+    "variation": "Every 4 bars the second stack opens to a ninth or the voice drops out for a bar",
+    "phrase_ends": "The loop ends on a soft ninth with a tape tail",
+    "sections": {
+      "intro": "A single 'ooh' with crackle",
+      "verse": "Soft stack, wide space",
+      "pre_chorus": "No separate pre-chorus; the voice drops for two bars",
+      "chorus": "Second layer joins, slightly brighter",
+      "bridge": "Voice holds one note while the drums drop",
+      "breakdown": "One bar of filtered voice",
+      "solo": "Soft 'ooh' under the melody",
+      "outro": "Voice fades with the tape"
+    },
+    "dynamics": "Verse 2-3, chorus 3-4; no accents, the voice is a texture",
+    "register": "MIDI 48..76 (C3 to E5; middle C = 60 = C3)",
+    "harmony": "Minor seventh and ninth stacks, close and warm; root, b3, 5 and b7",
+    "interplay": "Sits under the Rhodes and above the bass, leaves the vocal the middle, never competes with the vinyl noise",
+    "fake_signs": [
+      "Bright, loud backing vocals",
+      "A full choir in a dusty loop",
+      "Hard consonants on a soft pad",
+      "A new harmony every bar"
+    ],
+    "references": [
+      {
+        "artist": "Nujabes",
+        "title": "Feather",
+        "why": "Soft vocal pad under a warm loop"
+      },
+      {
+        "artist": "J Dilla",
+        "title": "Time: The Donut of the Heart",
+        "why": "Dusty filtered vocal texture"
+      },
+      {
+        "artist": "DJ Shadow",
+        "title": "Midnight in a Perfect World",
+        "why": "Soft vocal layer under vinyl noise"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Joseph G. Schloss, Making Beats: The Art of Sample-Based Hip-Hop, 2004",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated lo-fi vocal method or dataset found; the soft pad is reconstructed from lo-fi recordings and sample-based production practice",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Hip-Hop/Voices/jazz-rap",
+    "genre": "Hip-Hop",
+    "instrument": "Voices",
+    "style": "jazz-rap",
+    "app_id": null,
+    "also_called": [
+      "doo-stack",
+      "jazz-vocal-group",
+      "sampled-vocal-comp"
+    ],
+    "era_region": "US, about 1989-1998",
+    "tempo_bpm": [
+      85,
+      105
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light, long 16th about 56-62%, taken from the sampled jazz break",
+    "setup": "A small jazz vocal group or a sampled 'doo' stack, close and dry; rootless jazz voicings, no vibrato, no gospel choir",
+    "skeleton": "A four-note minor seventh stack on beat 1, a second on the 'e' of 2, and a third on beat 4; the group comps like a horn section and leaves the lead rapper the middle.",
+    "figure_length_bars": 1,
+    "repetition": "One- or two-bar comp repeated under the verse",
+    "variation": "Every 4 bars a ninth replaces the seventh or one comp is dropped",
+    "phrase_ends": "Bar 4 ends with a ninth stack on the '&' of 4; bar 8 leaves one shell to ring",
+    "sections": {
+      "intro": "A single 'doo' under the break",
+      "verse": "Light offbeat stacks, space for the vocal",
+      "pre_chorus": "No separate pre-chorus; the group drops for two bars",
+      "chorus": "Fuller voicings, one more comp per bar",
+      "bridge": "Group under the horn solo",
+      "breakdown": "One bar of voice and bass",
+      "solo": "Comping under the solo",
+      "outro": "One chord rings out"
+    },
+    "dynamics": "Beat-1 stack at 5, offbeat at 4; no hard accents, the swing comes from the sample",
+    "register": "MIDI 43..79 (G2 to G5; middle C = 60 = C3)",
+    "harmony": "Minor seventh, major seventh, ninth and sixth; rootless jazz voicings, close harmony",
+    "interplay": "Locks to the walking bass and the ride, answers the horn sample, leaves the vocal the middle",
+    "fake_signs": [
+      "Block triads instead of seventh chords",
+      "Stiff straight comping under a swung break",
+      "A gospel choir in a jazz-rap pocket",
+      "Voices in the same register as the rapper"
+    ],
+    "references": [
+      {
+        "artist": "A Tribe Called Quest",
+        "title": "Check the Rhime",
+        "why": "Light vocal comp under a swung break"
+      },
+      {
+        "artist": "De La Soul",
+        "title": "Stakes Is High",
+        "why": "Sampled vocal chords with space for the lead"
+      },
+      {
+        "artist": "Digable Planets",
+        "title": "Rebirth of Slick (Cool Like Dat)",
+        "why": "Cool vocal group under upright bass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Joseph G. Schloss, Making Beats: The Art of Sample-Based Hip-Hop, 2004",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Mark Katz, Groove Music: The Art and Culture of the Hip-Hop DJ, 2012",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Adam Krims, Rap Music and the Poetics of Identity, 2000",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated jazz-rap vocal method or dataset found; the comp is reconstructed from sampled jazz records and jazz vocal practice",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Hip-Hop/Voices/phonk",
+    "genre": "Hip-Hop",
+    "instrument": "Voices",
+    "style": "phonk",
+    "app_id": null,
+    "also_called": [
+      "vocal-chop",
+      "memphis-chant",
+      "pitched-chop"
+    ],
+    "era_region": "US Memphis, about 1992-2000; global revival, 2015-present",
+    "tempo_bpm": [
+      130,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, felt half at 65-75 BPM, the drag comes from tape saturation",
+    "setup": "A chopped and pitched vocal sample or a single shouted voice, distorted and mono; no reverb, no choir, tape hiss left in",
+    "skeleton": "A one- or two-word chop on beats 1, 2 and 3 and their '&'s, with the last beat empty; the voice is a rhythm element, not a melody.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar chop repeated for the whole track",
+    "variation": "Every 4 bars the chop is pitched down a tone or one hit is dropped",
+    "phrase_ends": "Bar 8 ends with the chop and a tape stop",
+    "sections": {
+      "intro": "A single chopped word with hiss",
+      "verse": "Chop on 1 and 3, low answer on the '&' of 2",
+      "pre_chorus": "No separate pre-chorus; the voice drops for a bar",
+      "chorus": "Chop doubles with the cowbell, harder distortion",
+      "bridge": "Voice out; 808 alone",
+      "breakdown": "One bar of chop and tape stop",
+      "solo": "Chop under the cowbell riff",
+      "outro": "Chop slows to a stop"
+    },
+    "dynamics": "Chop at 7, low answer at 4; the voice is always the loudest midrange element",
+    "register": "MIDI 45..74 (A2 to D5; middle C = 60 = C3)",
+    "harmony": "Root and b7, no thirds; the chop is pitched to the 808 root",
+    "interplay": "Locks to the cowbell riff and the distorted 808, leaves the snare and hiss alone",
+    "fake_signs": [
+      "A clean sung hook in a Memphis chop style",
+      "The same chop at the same pitch every bar",
+      "Reverb on a dry mono vocal",
+      "Harmony stacks instead of a single chop"
+    ],
+    "references": [
+      {
+        "artist": "Three 6 Mafia",
+        "title": "Late Nite Tip",
+        "why": "Chopped vocal under a Memphis beat"
+      },
+      {
+        "artist": "Tommy Wright III",
+        "title": "Meet Yo Maker",
+        "why": "Low pitched chant under a simple riff"
+      },
+      {
+        "artist": "Freddie Dredd",
+        "title": "GTG",
+        "why": "Distorted vocal chop under a cowbell hook"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Joseph G. Schloss, Making Beats: The Art of Sample-Based Hip-Hop, 2004",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Mark Katz, Groove Music: The Art and Culture of the Hip-Hop DJ, 2012",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "No dedicated phonk vocal method or dataset found; the chop is reconstructed from Memphis recordings and modern phonk production",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  }
+]

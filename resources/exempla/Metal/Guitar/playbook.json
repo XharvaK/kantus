@@ -1,0 +1,1125 @@
+[
+  {
+    "id": "Metal/Guitar/doom-metal",
+    "genre": "Metal",
+    "instrument": "Guitar",
+    "style": "doom-metal",
+    "app_id": null,
+    "also_called": [
+      "doom",
+      "traditional-doom",
+      "epic-doom"
+    ],
+    "era_region": "UK and US, 1970 to present; the modern scene is global",
+    "tempo_bpm": [
+      50,
+      75
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none; deliberately behind the beat",
+    "setup": "Down-tuned Les Paul or SG through a fuzz and a loud valve amp, 11-52 strings, low action, no gate; C standard or drop C for the heaviest bands and the tone knob rolled back.",
+    "skeleton": "Beat 1 is a root-fifth power chord on the low string, held through beat 2 and left to ring; beat 3 is the same chord restruck and held to the bar line. The fretting hand keeps the shape while the right hand lets the chord decay, and the only movement is a hammered minor third or a slide into the octave every fourth bar.",
+    "figure_length_bars": 2,
+    "repetition": "One bar repeats for 8 or 16 bars; the riff rings rather than develops and the chord change is carried by the root moving under the shape.",
+    "variation": "A re-strike a 16th early, a slow bend on the last chord, or a wah sweep; the shape moves no more than once per phrase.",
+    "phrase_ends": "At an 8- or 16-bar boundary the riff stops on beat 4 and a single low chord rings into the next section; there is no fast fill.",
+    "sections": {
+      "intro": "Feedback and one naked power chord, or the riff alone for 4 to 8 bars; the guitar enters before the drums.",
+      "verse": "The riff at half-time, root-fifth on beats 1 and 3, palm muting only on the re-strike; the chord rings under the dry vocal.",
+      "pre_chorus": "Usually absent; if the band uses one, the same shape opens to the octave and the wah stays on.",
+      "chorus": "The riff moves to a higher register, the chord is held longer and the last bar of the phrase opens to a full barre.",
+      "bridge": "Clean arpeggio, a feedback drone, or the riff at half volume with the tone rolled off.",
+      "breakdown": "Full-band stop on beat 1, one chord rings with feedback, then the riff returns at the same tempo.",
+      "solo": "The rhythm guitar keeps the verse riff under the solo, with no extra chords and no double-time.",
+      "outro": "The main riff repeated to a fade, or a final unison low chord with a long feedback ring."
+    },
+    "dynamics": "The beat-1 chord is the loudest event, the beat-3 restrike is softer and the 16th grid is left empty; a slow swell marks the chorus.",
+    "register": "MIDI 40..64 (low E to E4)",
+    "harmony": "Root and fifth only; the minor third appears as a hammer-on at phrase ends, never as a strummed triad; bVI and bVII are implied by the root movement rather than by full chords.",
+    "interplay": "Locks with the bass on the root and with the kick on beats 1 and 3; leaves the midrange to the vocal and lets the organ pad fill the sustain the guitar gives up.",
+    "fake_signs": [
+      "A 16th-note chug pattern under a whole-note riff",
+      "Strummed full chords instead of held power chords",
+      "A bright, scooped modern tone where the style wants fuzz and low mids",
+      "A fill every four bars instead of a long ring-out",
+      "Palm muting every note and killing the sustain"
+    ],
+    "references": [
+      {
+        "artist": "Black Sabbath",
+        "title": "Black Sabbath",
+        "why": "Iommi's root-fifth riff and the long ring between hits"
+      },
+      {
+        "artist": "Candlemass",
+        "title": "Solitude",
+        "why": "The minor-third hammer and the funeral-march chord changes"
+      },
+      {
+        "artist": "Electric Wizard",
+        "title": "Funeralopolis",
+        "why": "Fuzz-saturated power chords held past the bar line"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Yu-Hua Chen et al., EGDB (Electric Guitar Database), 2022: 240 performed electric-guitar tablatures with per-string onset annotation, metal included",
+        "url": "https://ss12f32v.github.io/Guitar-Transcription/",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Robert Walser, Running with the Devil: Power, Gender, and Madness in Heavy Metal Music, 1993",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "Ian Christe, Sound of the Beast: The Complete Headbanging History of Heavy Metal, 2003",
+        "url": "",
+        "supports": "sections, fake_signs"
+      },
+      {
+        "source": "Troy Stetina, Speed Mechanics for Lead Guitar, 1992",
+        "url": "",
+        "supports": "setup, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Metal/Guitar/sludge",
+    "genre": "Metal",
+    "instrument": "Guitar",
+    "style": "sludge",
+    "app_id": null,
+    "also_called": [
+      "sludge-metal",
+      "sludgecore"
+    ],
+    "era_region": "US South and Midwest, late 1980s to present",
+    "tempo_bpm": [
+      60,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none; loose and dragging",
+    "setup": "Down-tuned guitar in C or B standard through a distortion pedal and a dirty valve amp, with a wah and a delay for noise; heavy strings, high action and no gate.",
+    "skeleton": "A ring-and-scrape pattern: a root-fifth on the beat rings for an 8th, the right hand releases into a dead-note scrape on the 'and', and the pair repeats on every beat. The fretting hand keeps one shape and slides it a fret or two instead of changing position.",
+    "figure_length_bars": 2,
+    "repetition": "High: the same one-bar cell loops for long stretches while the band vamps and the tempo drags.",
+    "variation": "A scrape becomes a ringing fifth, a chord is held for a whole beat, or a feedback harmonic replaces the last chug.",
+    "phrase_ends": "The last bar of a phrase ends on a ringing chord with feedback rather than a fill; the band may stop for a bar and let the amp hum.",
+    "sections": {
+      "intro": "Feedback, a lone drum hit, or the riff with no vocal for 4 to 8 bars.",
+      "verse": "Chug-scrape on every beat with a 2 and 4 backbeat; the guitar is dirty enough to blur with the bass.",
+      "pre_chorus": "A 2- or 4-bar tag, usually the same riff with the scrapes doubled.",
+      "chorus": "The same riff played harder, with the chords left to ring and a wah on the long notes.",
+      "bridge": "A noise break, half-tempo, or bass and drums only while the guitar feeds back.",
+      "breakdown": "A single held chord with feedback, then the riff restarts without a count.",
+      "solo": "A noise solo over a one-chord vamp; the rhythm guitar keeps the chug-scrape.",
+      "outro": "The riff repeated to feedback, ending on a held chord or a hard stop."
+    },
+    "dynamics": "Everything is loud; the only dynamic is the amount of muting, with an accent on the first chug of each beat and a swell on held chords.",
+    "register": "MIDI 40..67 (low E to G4)",
+    "harmony": "Root-fifth only, with b5 and b7 as passing tones; no thirds; the shape is a movable power chord.",
+    "interplay": "Kick and bass lock on the chugs; the guitar leaves the midrange to the shout and uses feedback to fill the gaps.",
+    "fake_signs": [
+      "Clean, click-tight guitar under a riff that should drag",
+      "A mid-scooped modern tone with no grit",
+      "Every gap filled with a chug",
+      "A double-kick pattern under a slow sludge vamp",
+      "No feedback or noise between phrases"
+    ],
+    "references": [
+      {
+        "artist": "Melvins",
+        "title": "Night Goat",
+        "why": "The dragging chug and the gaps that let the amp speak"
+      },
+      {
+        "artist": "Eyehategod",
+        "title": "Take as Needed for Pain",
+        "why": "Dead-note scrapes and a riff that leans behind the beat"
+      },
+      {
+        "artist": "Crowbar",
+        "title": "Planets Collide",
+        "why": "A held low chord with feedback under the vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Yu-Hua Chen et al., EGDB (Electric Guitar Database), 2022: 240 performed electric-guitar tablatures with per-string onset annotation, metal included",
+        "url": "https://ss12f32v.github.io/Guitar-Transcription/",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Albert Mudrian, Choosing Death: The Improbable History of Death Metal and Grindcore, 2004",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "dynamics"
+      },
+      {
+        "source": "Troy Stetina, Speed Mechanics for Lead Guitar, 1992",
+        "url": "",
+        "supports": "setup, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Metal/Guitar/thrash",
+    "genre": "Metal",
+    "instrument": "Guitar",
+    "style": "thrash",
+    "app_id": null,
+    "also_called": [
+      "thrash-metal",
+      "speed-metal"
+    ],
+    "era_region": "US, Germany and Brazil, 1981 to present",
+    "tempo_bpm": [
+      160,
+      220
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; click-tight",
+    "setup": "Bolt-on superstrat with humbuckers, 9-42 strings in E standard or Eb, through a tight high-gain amp with a boost; no reverb and no gate on the riff.",
+    "skeleton": "An alternate-picked 16th gallop on every beat: an 8th on the beat, a 16th rest, then two 16ths. The left hand holds the power chord and moves only at the chord change; the downstroke lands on the beat and the second 16th is lighter.",
+    "figure_length_bars": 2,
+    "repetition": "The gallop repeats for 4 or 8 bars while the chord changes under it; the right hand never stops.",
+    "variation": "One beat of straight 16ths, a pinch harmonic on the last chug, or the last bar dropped to half-time.",
+    "phrase_ends": "The last beat of bar 8 is a unison stop or a fast descending run; there is no long ring-out.",
+    "sections": {
+      "intro": "A riff statement with the drums entering on bar 3, or a drum roll into the verse.",
+      "verse": "The gallop at full pick speed, the chord changing under it; the guitar sits level with the bass.",
+      "pre_chorus": "A repeated tag with a snare build and a bass walk up to the chorus.",
+      "chorus": "The gallop opens to 8th-note chords on the beat, with a crash on bar 1 and a higher register.",
+      "bridge": "Half-time breakdown with a chant, or a bass-only bar, then a tom fill back.",
+      "breakdown": "Full stop, one bar of drums, then the riff returns at the same tempo.",
+      "solo": "The riff continues under the solo; the rhythm guitar does not change.",
+      "outro": "The riff repeated with a final unison stop or a fast fade."
+    },
+    "dynamics": "Downstrokes on the beat are loudest, the second 16th of each pair is softer and the chord change gets an accent.",
+    "register": "MIDI 40..76 (low E to E5)",
+    "harmony": "Power chords (R+5) with b5 and b7 as passing tones; the minor third is left to the vocal or the bass; no full triads.",
+    "interplay": "Locks with the kick on every gallop; the bass doubles the same 16ths; the guitar leaves the top for the vocal.",
+    "fake_signs": [
+      "Kick not following the gallop",
+      "Even 16ths with no 8th-note stress",
+      "Bass playing long roots while the guitar chugs",
+      "A chorus with no ride or crash lift",
+      "Fills every two bars instead of at 8-bar boundaries"
+    ],
+    "references": [
+      {
+        "artist": "Metallica",
+        "title": "Battery",
+        "why": "The downstroke gallop and the tight right hand"
+      },
+      {
+        "artist": "Slayer",
+        "title": "Raining Blood",
+        "why": "A tremolo riff that keeps its accents at speed"
+      },
+      {
+        "artist": "Megadeth",
+        "title": "Holy Wars... The Punishment Due",
+        "why": "The gallop changing chords without losing the pick attack"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Yu-Hua Chen et al., EGDB (Electric Guitar Database), 2022: 240 performed electric-guitar tablatures with per-string onset annotation, metal included",
+        "url": "https://ss12f32v.github.io/Guitar-Transcription/",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Troy Stetina, Speed Mechanics for Lead Guitar, 1992",
+        "url": "",
+        "supports": "setup, skeleton"
+      },
+      {
+        "source": "Robert Walser, Running with the Devil: Power, Gender, and Madness in Heavy Metal Music, 1993",
+        "url": "",
+        "supports": "harmony, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Metal/Guitar/death-metal",
+    "genre": "Metal",
+    "instrument": "Guitar",
+    "style": "death-metal",
+    "app_id": null,
+    "also_called": [
+      "death",
+      "old-school-death-metal"
+    ],
+    "era_region": "US (Florida, New York), Sweden and the UK, late 1980s to present",
+    "tempo_bpm": [
+      180,
+      260
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Down-tuned guitar in C or B standard, sometimes drop A, active pickups, heavy strings, a noise gate and a high-gain amp scooped in the mids.",
+    "skeleton": "Tremolo-picked 16ths on the root-fifth with an even attack, while the left hand changes shape at the bar line; the right hand alternates continuously and the kick and bass lock to every 16th. In the half-time sections the same shape becomes quarter-note chugs.",
+    "figure_length_bars": 2,
+    "repetition": "The tremolo figure repeats for 4 or 8 bars; the chord change is the only break in the picking.",
+    "variation": "The tremolo moves to the b5 or the octave for two beats, or the last group breaks into a chromatic descent.",
+    "phrase_ends": "A unison stop on the last 16th of bar 8, or a slow half-time chord that rings into the next section.",
+    "sections": {
+      "intro": "A slow doom-ish riff, a drum roll, or a sample, then a blast into the verse.",
+      "verse": "Tremolo 16ths over the blast or double-kick, the chord changing every bar.",
+      "pre_chorus": "A 2- or 4-bar half-time tag or a chromatic climb.",
+      "chorus": "A slower, wider riff at half-time, with the tremolo replaced by long power chords.",
+      "bridge": "A groove section with a 2 and 4 backbeat, or a bass-only break.",
+      "breakdown": "Half-time chugs with a snare on 3 and a china wash.",
+      "solo": "The tremolo or double-kick continues under the solo; the rhythm guitar keeps the riff.",
+      "outro": "A final riff with a unison stop, or a fade over a slow riff."
+    },
+    "dynamics": "Every 16th is accented evenly, with a slight lift on the first of each beat; the tremolo is a wall, not a pattern.",
+    "register": "MIDI 40..76 (low E to E5)",
+    "harmony": "Root-fifth plus b5 and b7; chromatic passing tones; no thirds.",
+    "interplay": "Kick and bass lock on every 16th; the guitar leaves the low midrange to the bass and the vocal.",
+    "fake_signs": [
+      "Programmed 16ths at one velocity",
+      "Bass playing whole notes under the tremolo",
+      "Snare and kick landing together on every blast",
+      "No half-time contrast",
+      "A rock backbeat in a tremolo section"
+    ],
+    "references": [
+      {
+        "artist": "Death",
+        "title": "Pull the Plug",
+        "why": "Tremolo riffing with a half-time chorus"
+      },
+      {
+        "artist": "Morbid Angel",
+        "title": "Immortal Rites",
+        "why": "Chromatic tremolo lines and a tight kick"
+      },
+      {
+        "artist": "Obituary",
+        "title": "Slowly We Rot",
+        "why": "A dragging half-time riff with a tremolo finish"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Yu-Hua Chen et al., EGDB (Electric Guitar Database), 2022: 240 performed electric-guitar tablatures with per-string onset annotation, metal included",
+        "url": "https://ss12f32v.github.io/Guitar-Transcription/",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Daniel Ekeroth, Swedish Death Metal, 2008",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "Albert Mudrian, Choosing Death: The Improbable History of Death Metal and Grindcore, 2004",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Troy Stetina, Speed Mechanics for Lead Guitar, 1992",
+        "url": "",
+        "supports": "setup, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Metal/Guitar/black-metal",
+    "genre": "Metal",
+    "instrument": "Guitar",
+    "style": "black-metal",
+    "app_id": null,
+    "also_called": [
+      "black",
+      "second-wave-black-metal"
+    ],
+    "era_region": "Norway, Sweden and France, early 1990s to present",
+    "tempo_bpm": [
+      160,
+      220
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; relentless",
+    "setup": "A thin, trebly guitar, often a single-coil or a bright humbucker, in E or D standard through a raw distortion with the mids pushed; no gate and a cold room reverb.",
+    "skeleton": "Continuous tremolo-picked 16ths on a high root-fifth, with the chord changing every bar; the right hand stays relaxed and the left hand holds the shape while the upper voice moves. The strings are allowed to wash together.",
+    "figure_length_bars": 2,
+    "repetition": "The tremolo repeats for 8 or 16 bars; the wash matters more than the individual notes.",
+    "variation": "The tremolo drops to an open string for a bar, or the last group moves to the bVII.",
+    "phrase_ends": "A held chord with a slow fade, or a final blast with a hard stop.",
+    "sections": {
+      "intro": "Ambient keyboard, a clean arpeggio, or a drum pattern alone before the tremolo enters.",
+      "verse": "Tremolo 16ths over a one-foot blast, the chord changing every bar; the guitar is thin and high.",
+      "pre_chorus": "Usually absent; a 4-bar ride change or a tom build at most.",
+      "chorus": "A slower, anthemic tremolo riff with a crash on bar 1 and a wider bass.",
+      "bridge": "Half-time or ambient drop with keys or clean guitar.",
+      "breakdown": "A single tremolo chord held while the drums stop, then the blast returns.",
+      "solo": "Rare; a tremolo lead over the same riff.",
+      "outro": "An ambient fade or a final blast with a hard stop."
+    },
+    "dynamics": "Even, cold tremolo with no strong accents; the cymbal wash and the room carry the dynamic.",
+    "register": "MIDI 45..79 (A2 to G5)",
+    "harmony": "Open fifths with b7 and b3 in the upper voice; no major thirds; the minor third is implied.",
+    "interplay": "Bass tremolo-picks the same line an octave down; the guitar leaves the low end thin so the shriek sits alone.",
+    "fake_signs": [
+      "Clean, wide production",
+      "Rock toms and crashes instead of ride wash",
+      "A rock backbeat under the tremolo",
+      "Bass playing a root whole note",
+      "A warm, mid-heavy guitar tone"
+    ],
+    "references": [
+      {
+        "artist": "Mayhem",
+        "title": "Freezing Moon",
+        "why": "A cold tremolo riff with a clean, sparse middle section"
+      },
+      {
+        "artist": "Emperor",
+        "title": "I Am the Black Wizards",
+        "why": "Layered tremolo and a high, thin guitar"
+      },
+      {
+        "artist": "Darkthrone",
+        "title": "Transilvanian Hunger",
+        "why": "A two-chord tremolo wash with no low-end weight"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Yu-Hua Chen et al., EGDB (Electric Guitar Database), 2022: 240 performed electric-guitar tablatures with per-string onset annotation, metal included",
+        "url": "https://ss12f32v.github.io/Guitar-Transcription/",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Daniel Ekeroth, Swedish Death Metal, 2008",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "Keith Kahn-Harris, Extreme Metal: Music and Culture on the Edge, 2007",
+        "url": "",
+        "supports": "sections, fake_signs"
+      },
+      {
+        "source": "Troy Stetina, Speed Mechanics for Lead Guitar, 1992",
+        "url": "",
+        "supports": "setup, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Metal/Guitar/power-metal",
+    "genre": "Metal",
+    "instrument": "Guitar",
+    "style": "power-metal",
+    "app_id": null,
+    "also_called": [
+      "power",
+      "melodic-power-metal"
+    ],
+    "era_region": "Germany, Finland and Japan, mid 1980s to present",
+    "tempo_bpm": [
+      140,
+      200
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; bright and driving",
+    "setup": "A bright, high-output superstrat in E standard through a mid-forward high-gain amp with a delay for solos; the rhythm tone is tight but not scooped.",
+    "skeleton": "The gallop is the engine: an 8th on the beat plus two 16ths, repeated on every beat. The left hand holds the power chord and lifts at the chord change; in the chorus the same shape becomes 8th-note rings, and the last bar of a phrase climbs a scale run.",
+    "figure_length_bars": 2,
+    "repetition": "The gallop repeats for 4 or 8 bars; the chorus swaps to ringing chords but keeps the same left-hand shape.",
+    "variation": "The gallop doubles to straight 16ths for one bar, or the last beat becomes a harmonised run.",
+    "phrase_ends": "A fast ascending run in the last beat of bar 8, landing on a held major chord.",
+    "sections": {
+      "intro": "A synth fanfare, a classical quote, or a fast riff with the drums entering on bar 5.",
+      "verse": "The gallop at a driving tempo, the chord changing every bar under the narrative vocal.",
+      "pre_chorus": "A climb with a snare build and a synth pad swell.",
+      "chorus": "8th-note rings, a crash on bar 1, a ride bell and a higher register.",
+      "bridge": "A key change or a half-time epic section with toms and a choir pad.",
+      "breakdown": "A stop, a drum fill, then the final chorus.",
+      "solo": "The riff continues under a neoclassical lead; the rhythm guitar pedals on the root.",
+      "outro": "A fast unison run into a final major chord with a crash."
+    },
+    "dynamics": "The gallop is even with a strong downstroke; the chorus chords ring louder and longer.",
+    "register": "MIDI 45..79 (A2 to G5)",
+    "harmony": "Power chords with the third added only at cadences (R+3+5 over major chords); harmonic minor for the runs; the rhythm guitar stays on fifths so the keys and vocal carry the third.",
+    "interplay": "Bass gallops in unison; the kick doubles the gallop; the guitar leaves the high register to the vocal and keys.",
+    "fake_signs": [
+      "Double-kick wall with no gallop accent",
+      "Bass playing plain 8ths",
+      "Keys doubling the vocal in the verse",
+      "A chorus with no key lift or ride-bell change",
+      "Fills every four bars"
+    ],
+    "references": [
+      {
+        "artist": "Helloween",
+        "title": "Eagle Fly Free",
+        "why": "A major-key gallop with a harmonised lead"
+      },
+      {
+        "artist": "Stratovarius",
+        "title": "Black Diamond",
+        "why": "A fast gallop under a high tenor"
+      },
+      {
+        "artist": "Blind Guardian",
+        "title": "Mirror Mirror",
+        "why": "Rhythm guitar doubling the vocal melody at the cadence"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Yu-Hua Chen et al., EGDB (Electric Guitar Database), 2022: 240 performed electric-guitar tablatures with per-string onset annotation, metal included",
+        "url": "https://ss12f32v.github.io/Guitar-Transcription/",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Troy Stetina, Speed Mechanics for Lead Guitar, 1992",
+        "url": "",
+        "supports": "setup, skeleton"
+      },
+      {
+        "source": "Ian Christe, Sound of the Beast: The Complete Headbanging History of Heavy Metal, 2003",
+        "url": "",
+        "supports": "sections, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Metal/Guitar/metalcore",
+    "genre": "Metal",
+    "instrument": "Guitar",
+    "style": "metalcore",
+    "app_id": null,
+    "also_called": [
+      "metalcore",
+      "metallic-hardcore"
+    ],
+    "era_region": "US and Australia, 1990s to present",
+    "tempo_bpm": [
+      140,
+      200
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Drop-tuned guitar (drop C or drop D) with a tight high-gain tone, a gate and a boost; the low string is the hook and the top strings are for octave chords in the chorus.",
+    "skeleton": "Three palm-muted 16ths and a rest on every beat, all on the dropped root-fifth; the left hand keeps one shape and the right hand gates every note. The chorus opens to ringing power chords on the beat.",
+    "figure_length_bars": 2,
+    "repetition": "The chug cell repeats for 4 or 8 bars; the chorus is the only place the right hand opens.",
+    "variation": "The rest after a beat becomes a dead note, or the chorus riff adds an octave chord.",
+    "phrase_ends": "A breakdown hit on the last beat of bar 8, with the band stopping together.",
+    "sections": {
+      "intro": "A chug riff or a single clean line with a pad, then a drum fill.",
+      "verse": "16th chugs on the dropped root, double-kick behind them, the vocal shouted.",
+      "pre_chorus": "A clean or half-time 4-bar lift with a pad and a snare build.",
+      "chorus": "Ringing power chords on the beat, open hats and a sung vocal.",
+      "bridge": "A clean arpeggio or a synth pad with a spoken part.",
+      "breakdown": "Half-time, open hat on 2, china on 1, the guitar and kick on the same syncopation.",
+      "solo": "Rare; a melodic lead over the chorus riff.",
+      "outro": "A final breakdown riff or a clean outro with a pad."
+    },
+    "dynamics": "The chugs are even and tight, with the first of each group accented; the chorus rings at full volume.",
+    "register": "MIDI 40..72 (low E to C5)",
+    "harmony": "Root-fifth and octave; the minor third is implied by the vocal; no thirds in the rhythm.",
+    "interplay": "Kick and bass lock on every chug; the guitar leaves the midrange to the shout and the chorus vocal.",
+    "fake_signs": [
+      "Breakdown at verse density",
+      "Bass playing sustained roots under the chugs",
+      "Clean chorus with verse drums",
+      "No dynamic drop before the breakdown",
+      "The breakdown filled with the same chug as the verse"
+    ],
+    "references": [
+      {
+        "artist": "Killswitch Engage",
+        "title": "My Last Serenade",
+        "why": "A chug verse opening into a sung chorus"
+      },
+      {
+        "artist": "As I Lay Dying",
+        "title": "94 Hours",
+        "why": "Tight drop-tuned chugs with a melodic lead"
+      },
+      {
+        "artist": "Parkway Drive",
+        "title": "Carrion",
+        "why": "A half-time breakdown with open hats and china"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Yu-Hua Chen et al., EGDB (Electric Guitar Database), 2022: 240 performed electric-guitar tablatures with per-string onset annotation, metal included",
+        "url": "https://ss12f32v.github.io/Guitar-Transcription/",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Keith Kahn-Harris, Extreme Metal: Music and Culture on the Edge, 2007",
+        "url": "",
+        "supports": "sections, fake_signs"
+      },
+      {
+        "source": "Troy Stetina, Speed Mechanics for Lead Guitar, 1992",
+        "url": "",
+        "supports": "setup, skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Metal/Guitar/djent",
+    "genre": "Metal",
+    "instrument": "Guitar",
+    "style": "djent",
+    "app_id": null,
+    "also_called": [
+      "djent",
+      "progressive-metalcore"
+    ],
+    "era_region": "Sweden, the UK and the US, mid 2000s to present",
+    "tempo_bpm": [
+      100,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; machine-tight",
+    "setup": "An extended-range guitar (7 or 8 string) in drop tuning through a tight high-gain amp with a gate; the low string is muted and the accents are short, so silence is part of the tone.",
+    "skeleton": "A displaced 16th pattern: three accents with two-16th gaps, so the hits land at 1, the 'a' of 1, the 'and' of 2, beat 3, the 'a' of 3 and the 'and' of 4, implying 3+3+3+3+4 against the bar. The left hand holds the shape and the right hand palm-mutes every note.",
+    "figure_length_bars": 2,
+    "repetition": "The cell repeats for 4 bars before a one-16th displacement; the gaps are kept exactly.",
+    "variation": "One group shifts a 16th, or the last group adds a higher octave chord.",
+    "phrase_ends": "A single low chug on the last 16th, then silence before the next section.",
+    "sections": {
+      "intro": "A single displaced riff with the drums entering after 4 bars.",
+      "verse": "The displaced riff with tight kick, snare on 3 and a dry mid vocal.",
+      "pre_chorus": "A 4-bar pad lift with the riff dropping out.",
+      "chorus": "A simpler, wider riff at half density with a crash on bar 1 and a pad.",
+      "bridge": "An ambient break with clean guitar, pads and no drums.",
+      "breakdown": "A low chug pattern with long gaps and a china accent.",
+      "solo": "Rare; a clean or synth lead over the ambient break.",
+      "outro": "The intro riff with a hard stop."
+    },
+    "dynamics": "Short, hard accents with silence between them; the gaps are as loud as the hits in the mix.",
+    "register": "MIDI 40..72 (low E to C5)",
+    "harmony": "Root-fifth and octave, with b5 as a passing tone; no thirds; the harmony is implied by the bass and the pad.",
+    "interplay": "Kick locks to the same displaced accents; bass plays the same muted pattern an octave down; the guitar leaves the midrange to the dry vocal.",
+    "fake_signs": [
+      "Every 16th filled",
+      "Snare on 2 and 4 in every section",
+      "Bass playing sustained notes instead of the muted pattern",
+      "Riff accents that do not line up with the kick",
+      "No silence between hits"
+    ],
+    "references": [
+      {
+        "artist": "Meshuggah",
+        "title": "Bleed",
+        "why": "A displaced accent pattern against a straight pulse"
+      },
+      {
+        "artist": "Periphery",
+        "title": "Icarus Lives!",
+        "why": "A tight, gated low-string riff with a wider chorus"
+      },
+      {
+        "artist": "TesseracT",
+        "title": "Concealing Fate, Part 1",
+        "why": "A riff built on gaps and a sustained pad"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Yu-Hua Chen et al., EGDB (Electric Guitar Database), 2022: 240 performed electric-guitar tablatures with per-string onset annotation, metal included",
+        "url": "https://ss12f32v.github.io/Guitar-Transcription/",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Jeff Wagner, Mean Deviation: Four Decades of Progressive Heavy Metal, 2010",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "dynamics"
+      },
+      {
+        "source": "Troy Stetina, Speed Mechanics for Lead Guitar, 1992",
+        "url": "",
+        "supports": "setup, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Metal/Guitar/nu-metal",
+    "genre": "Metal",
+    "instrument": "Guitar",
+    "style": "nu-metal",
+    "app_id": null,
+    "also_called": [
+      "nu",
+      "nu-metal"
+    ],
+    "era_region": "US, mid 1990s to present",
+    "tempo_bpm": [
+      85,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none; heavy half-time",
+    "setup": "A 7-string or drop-tuned guitar through a scooped high-gain amp with a wah and a flanger; the low string is the hook and the tone is mid-scooped but not thin.",
+    "skeleton": "A syncopated drop-tuned riff: two short chugs, a gap, a displaced chug, then the same shape twice more, leaving holes for the vocal and the scratch. The left hand stays in one shape and the right hand mutes hard.",
+    "figure_length_bars": 2,
+    "repetition": "The riff loops for 4 or 8 bars; the gaps are part of the hook.",
+    "variation": "A scratch or a dead note fills the gap, or the last bar drops to a single low chug.",
+    "phrase_ends": "A single low hit on the last beat, or a scratch that leads into the chorus.",
+    "sections": {
+      "intro": "A scratch, a single riff, or a drum loop.",
+      "verse": "A sparse syncopated riff with rim clicks or a half-time snare; the guitar sits under the rhythmic vocal.",
+      "pre_chorus": "A 4-bar build with a pad or a scratch and a snare roll.",
+      "chorus": "A bigger riff with open chords, a crash on bar 1 and a doubled vocal.",
+      "bridge": "A DJ break, a bass-only bar, or a clean section with a pad.",
+      "breakdown": "A slow half-time riff with a china and a single low note.",
+      "solo": "Rare; a scratch or a short lead.",
+      "outro": "A riff with a hard stop or a fade."
+    },
+    "dynamics": "Hard accents on the low string, soft dead notes in the gaps, and a bigger chorus with open chords.",
+    "register": "MIDI 40..69 (low E to A4)",
+    "harmony": "Root-fifth and octave, with b7 and b5; no thirds; the minor quality comes from the vocal.",
+    "interplay": "Kick mirrors the riff; bass doubles the drop-tuned root; the guitar leaves the midrange to the vocal and the DJ.",
+    "fake_signs": [
+      "Standard-tuned roots",
+      "Straight rock drums with no half-time or rim-click contrast",
+      "Every gap filled with a note",
+      "No sample, scratch or pad texture",
+      "A clean, mid-heavy guitar tone"
+    ],
+    "references": [
+      {
+        "artist": "Korn",
+        "title": "Blind",
+        "why": "A drop-tuned syncopated riff with clicky low-string chugs"
+      },
+      {
+        "artist": "Deftones",
+        "title": "My Own Summer (Shove It)",
+        "why": "A sparse, displaced riff with a big chorus"
+      },
+      {
+        "artist": "Slipknot",
+        "title": "Wait and Bleed",
+        "why": "A half-time verse riff opening into a melodic chorus"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Yu-Hua Chen et al., EGDB (Electric Guitar Database), 2022: 240 performed electric-guitar tablatures with per-string onset annotation, metal included",
+        "url": "https://ss12f32v.github.io/Guitar-Transcription/",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Ian Christe, Sound of the Beast: The Complete Headbanging History of Heavy Metal, 2003",
+        "url": "",
+        "supports": "sections, fake_signs"
+      },
+      {
+        "source": "Robert Walser, Running with the Devil: Power, Gender, and Madness in Heavy Metal Music, 1993",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "Troy Stetina, Speed Mechanics for Lead Guitar, 1992",
+        "url": "",
+        "supports": "setup, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Metal/Guitar/prog-metal-7-8",
+    "genre": "Metal",
+    "instrument": "Guitar",
+    "style": "prog-metal-7-8",
+    "app_id": null,
+    "also_called": [
+      "prog-metal-7-8",
+      "septuple-metal"
+    ],
+    "era_region": "US and Europe, 1990s to present",
+    "tempo_bpm": [
+      100,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "7/8",
+        "grouping": "4+4+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "A 7-string or baritone in B standard through a tight high-gain amp with a clean channel for the arpeggios; the guitar must articulate the 2+2+3 grouping without a drum cue.",
+    "skeleton": "The 7/8 riff groups as 4+4+6 sixteenths: a long root-fifth in each 4-group and a three-hit turn inside the 6-group. The left hand holds the shape; the right hand accents every group start so the bar is audible.",
+    "figure_length_bars": 2,
+    "repetition": "The 7/8 cell repeats for 4 or 8 bars; the grouping is never blurred by a 4/4 fill.",
+    "variation": "The 6-group turns to the bVII or adds a 16th displacement.",
+    "phrase_ends": "A unison 7/8 hit on the last group, then silence.",
+    "sections": {
+      "intro": "The 7/8 riff alone, with the drums entering on the second pass.",
+      "verse": "The riff, bass in unison and kick on the grouping; the guitar stays on the fifths.",
+      "pre_chorus": "A 4-bar 4/4 lift or a metric modulation to a faster pulse.",
+      "chorus": "4/4 or a half-time 7/8 with a crash on bar 1, ride and a wider bass.",
+      "bridge": "A clean 7/8 arpeggio with keys and no drums.",
+      "breakdown": "A single 7/8 bar repeated with stops.",
+      "solo": "The riff continues; the bass pedals on the group downbeats.",
+      "outro": "A final 7/8 bar with a unison stop."
+    },
+    "dynamics": "Group starts are louder than the turn inside the 6-group; the last group is the release.",
+    "register": "MIDI 40..76 (low E to E5)",
+    "harmony": "Power chords with b7 and 9; the third is left to the keys or vocal; the clean arpeggio may outline a minor triad.",
+    "interplay": "Bass and kick mark the 2+2+3; the snare lands on the third and sixth eighths; the guitar leaves the top to the keys.",
+    "fake_signs": [
+      "7/8 over a 4/4 drum loop",
+      "Snare on 2 and 4 inside 7/8",
+      "Bass accenting every eighth",
+      "Fills that ignore the 6-step last group",
+      "A 4/4 chorus with no metric plan"
+    ],
+    "references": [
+      {
+        "artist": "Dream Theater",
+        "title": "The Dance of Eternity",
+        "why": "Odd-meter riffs that keep a audible group shape"
+      },
+      {
+        "artist": "Tool",
+        "title": "Schism",
+        "why": "A riff that shifts grouping under a steady vocal"
+      },
+      {
+        "artist": "Opeth",
+        "title": "Bleak",
+        "why": "A 7/8 riff with a clean arpeggio bridge"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Yu-Hua Chen et al., EGDB (Electric Guitar Database), 2022: 240 performed electric-guitar tablatures with per-string onset annotation, metal included",
+        "url": "https://ss12f32v.github.io/Guitar-Transcription/",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Jeff Wagner, Mean Deviation: Four Decades of Progressive Heavy Metal, 2010",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "Troy Stetina, Speed Mechanics for Lead Guitar, 1992",
+        "url": "",
+        "supports": "setup, skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Metal/Guitar/prog-metal-11-8",
+    "genre": "Metal",
+    "instrument": "Guitar",
+    "style": "prog-metal-11-8",
+    "app_id": null,
+    "also_called": [
+      "prog-metal-11-8",
+      "hendecuple-metal"
+    ],
+    "era_region": "US and Europe, 1990s to present",
+    "tempo_bpm": [
+      90,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "11/8",
+        "grouping": "4+4+6+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "A 7-string or baritone in B standard through a tight high-gain amp; the guitar has to make the five groups audible without a count.",
+    "skeleton": "The 11/8 bar breathes as 4+4+6+4+4: a long root-fifth in each 4-group, a three-hit turn inside the 6-group, and the same long pair to close. The right hand accents the group starts and the 6-group is where the riff turns.",
+    "figure_length_bars": 2,
+    "repetition": "The 11/8 cycle repeats for 4 or 8 bars; the five groups are kept distinct.",
+    "variation": "The 6-group turns to the bVII, or the fifth group starts a 16th late.",
+    "phrase_ends": "A final 11/8 cycle and a unison stop on the last group's downbeat.",
+    "sections": {
+      "intro": "The 11/8 riff with the drums entering on the second cycle.",
+      "verse": "The riff and bass in unison; the snare sits on the turn of the middle group.",
+      "pre_chorus": "A 4-bar 4/4 build or a 3+3+3+2 grouping over 11/8.",
+      "chorus": "A 4/4 open feel with crash and ride, then back to 11/8.",
+      "bridge": "A clean 11/8 arpeggio or a free-time pad.",
+      "breakdown": "Stops on the group downbeats.",
+      "solo": "The riff continues; the bass pedals.",
+      "outro": "A final 11/8 cycle and a unison stop."
+    },
+    "dynamics": "The two long pairs are heavier than the 6-group turn; the last group lands with a crash.",
+    "register": "MIDI 40..76 (low E to E5)",
+    "harmony": "Power chords with b7, 9 and 11; the third is left to the keys; the middle 6-group is where the harmony turns.",
+    "interplay": "Bass and kick mark the five groups; the snare lands on the third or ninth eighth; the guitar leaves the top to the keys.",
+    "fake_signs": [
+      "11/8 split as 8+3 in the drums",
+      "Bass hitting every eighth with equal weight",
+      "A 4/4 fill inserted without a metric plan",
+      "Pads changing on the barline, not the riff",
+      "No distinction between the 6-group and the 4-groups"
+    ],
+    "references": [
+      {
+        "artist": "Dream Theater",
+        "title": "The Mirror",
+        "why": "An 11/8 riff with a clear long-short-long shape"
+      },
+      {
+        "artist": "Tool",
+        "title": "The Grudge",
+        "why": "A slow odd-meter riff that opens into a wide chorus"
+      },
+      {
+        "artist": "Opeth",
+        "title": "The Drapery Falls",
+        "why": "An 11/8 passage with a clean arpeggio and a heavy return"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Yu-Hua Chen et al., EGDB (Electric Guitar Database), 2022: 240 performed electric-guitar tablatures with per-string onset annotation, metal included",
+        "url": "https://ss12f32v.github.io/Guitar-Transcription/",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Jeff Wagner, Mean Deviation: Four Decades of Progressive Heavy Metal, 2010",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "Troy Stetina, Speed Mechanics for Lead Guitar, 1992",
+        "url": "",
+        "supports": "setup, skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Metal/Guitar/prog-metal-13-8",
+    "genre": "Metal",
+    "instrument": "Guitar",
+    "style": "prog-metal-13-8",
+    "app_id": null,
+    "also_called": [
+      "prog-metal-13-8",
+      "tridecaple-metal"
+    ],
+    "era_region": "US and Europe, 1990s to present",
+    "tempo_bpm": [
+      90,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "13/8",
+        "grouping": "6+6+6+8"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "A 7-string or baritone in B standard through a tight high-gain amp with a clean channel; the guitar has to carry the three 3s and the final 4 without a count.",
+    "skeleton": "The 13/8 bar is three even 3s and a long 4: a long root-fifth in each 6-group and two shorter chords inside the closing 8-group, with the last group carrying the release. The right hand accents every group start.",
+    "figure_length_bars": 2,
+    "repetition": "The 13/8 cycle repeats for 4 or 8 bars; the closing 8-group is the release and is not rushed.",
+    "variation": "The last group is repeated, or the second group moves to the bVII.",
+    "phrase_ends": "A final 13/8 cycle and a unison hit on the last group's downbeat.",
+    "sections": {
+      "intro": "The 13/8 riff alone or with a ride pattern.",
+      "verse": "The riff and bass in unison; the snare lands on the group turn and the hats are sparse.",
+      "pre_chorus": "A 4-bar 4/4 lift or a 3+3+3+4 acceleration.",
+      "chorus": "A 4/4 open feel with crash and ride, then back to 13/8.",
+      "bridge": "A clean 13/8 arpeggio with keys and no drums.",
+      "breakdown": "A repeated last group of four eighths with stops.",
+      "solo": "The riff continues; the bass pedals on the 3s.",
+      "outro": "A final 13/8 cycle and a unison hit."
+    },
+    "dynamics": "The three 6-groups are even and the closing 8-group is the loudest release; the last chord rings.",
+    "register": "MIDI 40..76 (low E to E5)",
+    "harmony": "Power chords with b7 and 9; the last group is the release; the third is left to the keys.",
+    "interplay": "Bass and kick mark the three 3s and the final 4; the snare lands on the fourth eighth or the start of the last group; the guitar leaves the top to the keys.",
+    "fake_signs": [
+      "13/8 played as 12/8 plus a stray eighth",
+      "Snare on 2 and 4",
+      "Bass playing a straight 8th pulse",
+      "Pads changing every bar",
+      "A 4/4 chorus that never returns"
+    ],
+    "references": [
+      {
+        "artist": "Dream Theater",
+        "title": "The Dance of Eternity",
+        "why": "A 13/8 passage with a clear closing group"
+      },
+      {
+        "artist": "Opeth",
+        "title": "The Grand Conjuration",
+        "why": "A long 13/8 riff that opens into a wide section"
+      },
+      {
+        "artist": "Between the Buried and Me",
+        "title": "Ants of the Sky",
+        "why": "A closing group used as the release"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Yu-Hua Chen et al., EGDB (Electric Guitar Database), 2022: 240 performed electric-guitar tablatures with per-string onset annotation, metal included",
+        "url": "https://ss12f32v.github.io/Guitar-Transcription/",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Jeff Wagner, Mean Deviation: Four Decades of Progressive Heavy Metal, 2010",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "Troy Stetina, Speed Mechanics for Lead Guitar, 1992",
+        "url": "",
+        "supports": "setup, skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  }
+]

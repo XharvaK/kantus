@@ -1,0 +1,757 @@
+[
+  {
+    "id": "Brazilian/Percussion/bossa-nova",
+    "genre": "Brazilian",
+    "instrument": "Percussion",
+    "style": "bossa-nova",
+    "app_id": null,
+    "also_called": [
+      "bossa",
+      "bossa-jazz percussion"
+    ],
+    "era_region": "Brazil, Rio de Janeiro and the international bossa scene, 1958 to the present",
+    "tempo_bpm": [
+      120,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a long-short lilt of about 52 to 54 per cent in the shaker and the pandeiro",
+    "setup": "Ganza shaker in the right hand, a 10-inch pandeiro with a plastic head, and a two-bell agogo. The shaker is close-miked and the pandeiro is left to ring rather than damped, because bossa wants the jingle tail, not a crack.",
+    "skeleton": "The shaker plays straight 8ths and marks the beat a shade above the offbeat. The pandeiro ticks the rim on 2 and 4 and adds a rim on the 'and' of 4 in the last bar of a group. The agogo rings once on beat 1 and once on the 'and' of 3 and stays out of the rest of the bar. Every stroke sits between 3 and 5, so the guitar's batida stays the loudest syncopation in the arrangement.",
+    "figure_length_bars": 1,
+    "repetition": "The same bar repeats for a whole verse and through the guitar solo; bossa percussion is a colour layer, and a bar that changes every time reads as a fill.",
+    "variation": "One bar in four takes the two anticipations, pandeiro on the 'and' of 4 and agogo on the 'a' of 2; the rest return to the plain bar unchanged.",
+    "phrase_ends": "The fourth bar of each group carries the only movement, and the final bar of a section thins to shaker alone so the guitar tag can be heard.",
+    "sections": {
+      "intro": "Shaker alone from the third bar of the guitar intro, one stroke per 8th, no accents",
+      "verse": "Shaker, pandeiro on 2 and 4, agogo on 1 and the 'and' of 3, all at conversational level",
+      "pre_chorus": "Not part of the idiom; if an arrangement adds one, the pandeiro drops out and the shaker continues alone",
+      "chorus": "Agogo moves to the 'a' of 1 and the 'and' of 2, pandeiro adds the 'and' of 1 and the 'and' of 3, shaker up one dynamic step",
+      "bridge": "Percussion out for the first two bars of the harmonic detour, then shaker only, then the full layer on the last bar",
+      "breakdown": "Nothing but the shaker, or nothing at all under guitar and voice",
+      "solo": "The same bed, held back so the soloist's phrases sit above it, and no fills",
+      "outro": "Shaker continues under the guitar tag and stops on the last chord with the agogo left ringing"
+    },
+    "dynamics": "Ghost strokes at 2 to 3, normal at 4 to 5, and one accent on beat 1 when a section starts; the shaker never swells under a sung phrase.",
+    "register": "n/a",
+    "harmony": "No fixed pitch; the pandeiro head is tuned low enough to stay under the guitar's upper voice, and the agogo bells are picked to ring a fourth or a fifth apart.",
+    "interplay": "Locks to the guitar's thumb on 1 and 3 and to the cross-stick on 2 and 4. Leaves the 'and' of 2 and the 'a' of 4 free whenever the vocal phrase lands there, which is the rule that separates bossa from smooth jazz.",
+    "fake_signs": [
+      "A shaker pumping 16ths at a fixed volume, which turns the quiet surface into a dance track",
+      "Pandeiro playing a full samba teleco-teco under a bossa, so the syncopation doubles the guitar",
+      "Agogo marking every beat like a cowbell instead of two sparse bells per bar",
+      "Any fill longer than one beat, which breaks the chamber scale of the style",
+      "Percussion that jumps a whole dynamic in the chorus, where bossa rises by a step"
+    ],
+    "references": [
+      {
+        "artist": "João Gilberto",
+        "title": "Chega de Saudade",
+        "why": "The shaker and rim work sit under the guitar batida and never lead"
+      },
+      {
+        "artist": "Stan Getz and João Gilberto",
+        "title": "The Girl from Ipanema",
+        "why": "How little percussion the style needs: rim, shaker and one bell"
+      },
+      {
+        "artist": "Antônio Carlos Jobim",
+        "title": "Wave",
+        "why": "Percussion as colour, with the agogo marking only the section turns"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Brazilian Rhythmic Instruments Dataset (BRID), Maia et al., 2018",
+        "url": "https://zenodo.org/records/14051323",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Duduka Da Fonseca and Bob Weiner, Brazilian Rhythms for Drumset, 1991",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Ruy Castro, Bossa Nova: The Story of the Brazilian Music That Seduced the World, 2000",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Brazilian/Percussion/samba",
+    "genre": "Brazilian",
+    "instrument": "Percussion",
+    "style": "samba",
+    "app_id": null,
+    "also_called": [
+      "bateria de samba",
+      "samba carioca"
+    ],
+    "era_region": "Brazil, Rio de Janeiro, 1920s to the present",
+    "tempo_bpm": [
+      92,
+      116
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none on the grid; caixa and tamborim play a long sixteenth of about 55 to 58 per cent, felt rather than tripletted",
+    "setup": "Surdo 22 inch with a felt mallet and a damped hand stroke, tamborim with a nylon stick and a tight head, pandeiro with a plastic head, and a cuica with a bamboo stick. The surdo is tuned low, the tamborim high and dry.",
+    "skeleton": "The surdo plays a short damped stroke on beat 1 and the open accent on beat 2, and the bar turns on that pair. The tamborim answers with the teleco-teco: a normal stroke on beat 1, ghosts between, an accent on the 'a' of 1 and a second answer on the 'and' of 2. The pandeiro keeps 8ths with a lilt, and the cuica marks the 'and' of 2. Beat 1 stays damped so the tamborim's accents read.",
+    "figure_length_bars": 1,
+    "repetition": "The four lanes repeat as a unit for the whole verse; the interlock is the point, so a lane that improvises alone breaks the groove.",
+    "variation": "The tamborim is the only lane that varies inside a verse: it moves its answer from the 'and' of 2 to the 'e' of 2 and back, one bar at a time.",
+    "phrase_ends": "Every second bar the surdo adds a damped pickup on the 'a' of 2; at the end of a section the whole bateria stops on beat 1 and the surdo is left ringing.",
+    "sections": {
+      "intro": "Tamborim and pandeiro alone for two bars as a call, then the surdo enters on beat 1 of the third",
+      "verse": "The full four-lane bed at medium volume, cuica only on the 'and' of 2",
+      "pre_chorus": "No pre-chorus; the parada before the chorus is a single unison hit on beat 1",
+      "chorus": "Tamborim accents thicken, the pandeiro doubles its ghosts, the surdo plays 6 and 9, the cuica adds the 'and' of 1",
+      "bridge": "Surdo and tamborim only for the ponte, then a two-bar build back",
+      "breakdown": "A parada: everything stops on one hit, the puxador sings alone, the cuica answers him",
+      "solo": "The bed continues at verse level with the tamborim taking the soloist's accents",
+      "outro": "Repeated refrain, final parada on beat 1 with the surdo left ringing"
+    },
+    "dynamics": "Damped surdo at 4 to 5, open surdo at 7 to 8, tamborim ghosts at 3 and accents at 6 to 7; the cuica stays under 5 so it colours rather than leads.",
+    "register": "n/a",
+    "harmony": "No fixed pitch; surdo heads are tuned by the player to the tonic and the fifth of the song's key, and the cuica's pitch is bent by hand pressure rather than tuned.",
+    "interplay": "The surdo and the bass share beats 1 and 2. The tamborim and the caixa hand accents back and forth so they never double. The pandeiro fills the 8ths the tamborim leaves, and the cuica answers the vocal, never the surdo.",
+    "fake_signs": [
+      "Surdo playing every sixteenth like a kick drum instead of the damped 1 and open 2",
+      "Tamborim and pandeiro on identical accents, so the interlock disappears",
+      "Cuica played as a fixed-pitch honk with no hand pressure, which reads as a synth",
+      "A triplet shuffle applied to the whole bateria instead of the sixteenth lilt",
+      "No parada at the section change, so the ensemble never lands together"
+    ],
+    "references": [
+      {
+        "artist": "Cartola",
+        "title": "As Rosas Não Falam",
+        "why": "The surdo's damped 1 and open 2 under a slow samba"
+      },
+      {
+        "artist": "Paulinho da Viola",
+        "title": "Foi um Rio que Passou em Minha Vida",
+        "why": "Tamborim and pandeiro interlocking without doubling"
+      },
+      {
+        "artist": "Clara Nunes",
+        "title": "Conto de Areia",
+        "why": "A full bateria with the cuica answering the voice"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Brazilian Rhythmic Instruments Dataset (BRID), Maia et al., 2018",
+        "url": "https://zenodo.org/records/14051323",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Ed Uribe, The Essence of Brazilian Percussion and Drum Set, 1993",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Duduka Da Fonseca and Bob Weiner, Brazilian Rhythms for Drumset, 1991",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Brazilian/Percussion/batucada",
+    "genre": "Brazilian",
+    "instrument": "Percussion",
+    "style": "batucada",
+    "app_id": null,
+    "also_called": [
+      "bateria de escola",
+      "samba de bateria"
+    ],
+    "era_region": "Brazil, Rio de Janeiro and Salvador, 1930s to the present",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the ensemble is straight and the drive comes from the two-bar call and the parada",
+    "setup": "A full bateria: three surdos on straps, repinique with a nylon stick, tamborim, a two or three-bell agogo, and a cuica. The surdos are played with a mallet, the repinique is the cue drum, and the apito hangs on the leader's neck.",
+    "skeleton": "The first surdo marks the open 2 and the second answers on 1, so the two-bar block rocks rather than marches. The repinique calls on the 'and' of 1 and the 'e' of 2 and then leaves the next block to the tamborim, which answers on the off sixteenths. The agogo keeps 8ths as the common reference, and the cuica lands on the 'a' of 2. Every voice has a call and a rest.",
+    "figure_length_bars": 2,
+    "repetition": "A two-bar call-and-response block repeats until the apito cues a parada; the block is repeated and the answers inside it change.",
+    "variation": "The repinique and the tamborim swap the answer every two blocks, and the agogo adds the 'e' of 2 when the block is about to turn.",
+    "phrase_ends": "A phrase ends with a parada: every voice lands on beat 1 together at the end of a 4- or 8-bar block, and the next block starts from silence.",
+    "sections": {
+      "intro": "One instrument alone, tamborim or repinique, states the call for two bars, then the surdos enter",
+      "verse": "Full bateria at medium volume with repinique and tamborim trading answers",
+      "pre_chorus": "A two-bar repinique cue and a stop, which is the batucada equivalent of a build",
+      "chorus": "Everyone plays the parada figure together, accents louder, agogo and repinique on top",
+      "bridge": "A new call, often a 3+3+2 figure, with the surdos dropping to beat 2 only",
+      "breakdown": "One surdo and the apito, then a full stop",
+      "solo": "The soloist answers the repinique's call while the bateria drops to half density",
+      "outro": "Final parada on beat 1, or the surdo pulse alone as the bateria walks off"
+    },
+    "dynamics": "The parada is the only accent above 7; inside the block the tamborim sits at 5 to 6, the surdos at 5 to 8, and the cuica never goes above 5.",
+    "register": "n/a",
+    "harmony": "No fixed pitch; surdos are tuned by ear to the tonic and the fifth, and the agogo bells are chosen for a bright penetrating tone rather than a pitch.",
+    "interplay": "The repinique cues and the tamborim answers. The surdo family is the floor and never follows the cue. The agogo is the common reference that keeps forty players together, and the apito, not an instrument, marks the breaks.",
+    "fake_signs": [
+      "Every voice playing continuously with no call and no rest",
+      "A drum-kit backbeat under the bateria, which turns it into samba-rock",
+      "The same tamborim answer in every two-bar block",
+      "Surdo accents on every beat instead of the 2-strong, 1-damped pair",
+      "No parada, so the ensemble never stops together"
+    ],
+    "references": [
+      {
+        "artist": "Carlinhos Brown",
+        "title": "A Namorada",
+        "why": "Layered bateria with call and response and a hard parada"
+      },
+      {
+        "artist": "Airto Moreira",
+        "title": "Fingers",
+        "why": "Percussion calls answered by the ensemble"
+      },
+      {
+        "artist": "Monobloco",
+        "title": "Monobloco Ao Vivo",
+        "why": "A large bateria keeping the block form live"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Uribe, The Essence of Brazilian Percussion and Drum Set, 1993",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Brazilian Rhythmic Instruments Dataset (BRID), Maia et al., 2018",
+        "url": "https://zenodo.org/records/14051323",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Alma Guillermoprieto, Samba, 1990",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Brazilian/Percussion/partido-alto",
+    "genre": "Brazilian",
+    "instrument": "Percussion",
+    "style": "partido-alto",
+    "app_id": null,
+    "also_called": [
+      "partido alto",
+      "roda de partido-alto"
+    ],
+    "era_region": "Brazil, Rio de Janeiro, 1930s to the present",
+    "tempo_bpm": [
+      96,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light; long sixteenths about 55 to 58 per cent, carried by the tamborim and the pandeiro, never written as a triplet grid",
+    "setup": "Surdo, tamborim, pandeiro and cuica in a circle. The tamborim is played on the rim with a nylon stick, the pandeiro is held loose so the jingles lag the stroke, and the circle is acoustic and unamplified.",
+    "skeleton": "The surdo marks 1 and 3, with the 3 open and the 1 damped. The tamborim plays the partido cell on the 'and' of every beat and leans on the 'and' of 2, which is where the swing lives. The pandeiro keeps 8ths with a lilt, and the cuica answers on the 'a' of 2 and the 'e' of 4. The last sixteenth of the bar is left to the singer's pickup.",
+    "figure_length_bars": 1,
+    "repetition": "The cell repeats for the whole refrain; the soloist's verses ride on top of exactly the same bar.",
+    "variation": "The tamborim moves its lean from the 'and' of 2 to the 'and' of 4 across a verse, and the cuica answers one sixteenth earlier when the soloist takes a breath.",
+    "phrase_ends": "The fourth bar of the refrain leaves the last sixteenth empty for the response group's entry, and the circle stops after the last line instead of filling it.",
+    "sections": {
+      "intro": "Tamborim and pandeiro alone for two to four bars, then the surdo enters",
+      "verse": "The circle at low volume under the soloist, cuica sparse",
+      "pre_chorus": "No pre-chorus; the response group entering on the last sixteenth is the lift",
+      "chorus": "Tamborim and pandeiro accents thicken, the surdo's 3 opens wider, the cuica answers every line",
+      "bridge": "A new tamborim call over the same harmony, or a hand-percussion break",
+      "breakdown": "Surdo and voice alone for two bars",
+      "solo": "The soloist's verses over the plain cell, with no fills from the circle",
+      "outro": "The refrain repeats and stops on a unison hit, or the circle keeps going under a fade"
+    },
+    "dynamics": "Everything sits between 3 and 6; the tamborim's lean on the 'and' of 2 is the only stroke that reaches 7, and the surdo's open 3 sits at 7 to 8.",
+    "register": "n/a",
+    "harmony": "No fixed pitch; the surdo is tuned to the tonic and the cuica's pitch is bent by hand, so neither lane carries harmony.",
+    "interplay": "The tamborim leads and the surdo follows its lean rather than the reverse. The pandeiro fills the 8ths, the cuica answers the voice, and the last sixteenth belongs to the singer.",
+    "fake_signs": [
+      "A straight rock backbeat with no tamborim cell, which removes the swing",
+      "Swing written as triplet sixteenths and played mechanically",
+      "Pandeiro filling the last sixteenth where the singer's pickup goes",
+      "Tamborim and pandeiro locked to the same accents",
+      "A cuica with no hand pressure, so the answer has no pitch bend"
+    ],
+    "references": [
+      {
+        "artist": "Martinho da Vila",
+        "title": "Casa de Bamba",
+        "why": "The tamborim cell under a soloist with a response group"
+      },
+      {
+        "artist": "Candeia",
+        "title": "Dia de Graça",
+        "why": "The circle at low volume with the cuica answering each line"
+      },
+      {
+        "artist": "Chico Buarque",
+        "title": "Partido Alto",
+        "why": "The cell used as the hook of a produced song"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Duduka Da Fonseca and Bob Weiner, Brazilian Rhythms for Drumset, 1991",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Ed Uribe, The Essence of Brazilian Percussion and Drum Set, 1993",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "John P. Murphy, Music in Brazil, 2006",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated method or dataset for partido-alto percussion sections found; the section arc is inferred from circle practice and recordings",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Brazilian/Percussion/baiao",
+    "genre": "Brazilian",
+    "instrument": "Percussion",
+    "style": "baiao",
+    "app_id": null,
+    "also_called": [
+      "baiao nordestino",
+      "baiao de viola"
+    ],
+    "era_region": "Brazil, Pernambuco and the Northeast, 1940s to the present",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight sixteenths with a forward lean that comes from the stick ta on the offbeat",
+    "setup": "Zabumba with a felt mallet for the bom and a thin stick for the ta, a triangle with a loose clapper, and a ganza shaker. The mallet head is taped for a dry bom and the triangle is struck on the closed side for the mute.",
+    "skeleton": "The zabumba's bom lands on both beats and the stick ta on the 'and' of each beat, so the bar alternates low and high without a gap. The triangle marks 8ths with a mute on the beat and rings on the offbeat. The ganza keeps 16ths and never accents with the zabumba. The ta gives the baião its forward lean; the bom keeps the floor.",
+    "figure_length_bars": 1,
+    "repetition": "The bom-ta pair repeats unchanged through a verse; the trio is a machine and the accordion carries the variety.",
+    "variation": "Once every four bars the zabumba adds a light bom on the 'a' of 2 with the ta doubling it, and the triangle opens its mute for the same bar.",
+    "phrase_ends": "The refrain ends with the ta doubling the bom on the 'a' of 2 into a stop on beat 1, and the triangle is left ringing.",
+    "sections": {
+      "intro": "Triangle alone for two bars, then the zabumba enters with the bom-ta",
+      "verse": "Bom on both beats, ta on both offbeats, triangle in 8ths, ganza in 16ths",
+      "pre_chorus": "No pre-chorus; the accordion's triplet turn is the lift",
+      "chorus": "The ta doubles on the 'a' of 2, the triangle moves to 16ths, the ganza opens",
+      "bridge": "The zabumba drops to the bom only and the triangle keeps the bar alive",
+      "breakdown": "Accordion and voice alone, then a two-bar zabumba call back",
+      "solo": "The bed continues and the zabumba answers the soloist's phrase ends",
+      "outro": "The refrain repeats and the trio stops on beat 1 with the zabumba ringing"
+    },
+    "dynamics": "Bom at 7 to 8, ta at 5 to 6, triangle 5 on the beat and 3 on the ring, ganza 3 to 4; only the bom is allowed above 7.",
+    "register": "n/a",
+    "harmony": "No fixed pitch; the zabumba's two heads are tuned a fourth apart so bom and ta read as two voices, and the triangle carries no pitch.",
+    "interplay": "The zabumba owns the floor, the triangle the shimmer and the ganza the sixteenths. The bass doubles the bom on 1 and takes the fifth on 2, so the ta is left to the drum alone.",
+    "fake_signs": [
+      "Zabumba played as a straight rock kick and snare with no bom-ta alternation",
+      "Triangle accenting with the zabumba instead of a steady shimmer",
+      "A programmed zabumba with no stick noise and no mallet thump",
+      "Ganza playing the same accents as the bom, which thickens the low end into mud",
+      "A 4/4 pop backbeat under a 2/4 baião"
+    ],
+    "references": [
+      {
+        "artist": "Luiz Gonzaga",
+        "title": "Asa Branca",
+        "why": "The bom-ta pair under the accordion melody"
+      },
+      {
+        "artist": "Dominguinhos",
+        "title": "Eu Só Quero um Xodó",
+        "why": "A faster baião with the zabumba pushing the trio"
+      },
+      {
+        "artist": "Jackson do Pandeiro",
+        "title": "Chiclete com Banana",
+        "why": "Pandeiro and zabumba sharing the groove"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Uribe, The Essence of Brazilian Percussion and Drum Set, 1993",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Duduka Da Fonseca and Bob Weiner, Brazilian Rhythms for Drumset, 1991",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "David P. Appleby, The Music of Brazil, 1983",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Brazilian/Percussion/forro",
+    "genre": "Brazilian",
+    "instrument": "Percussion",
+    "style": "forro",
+    "app_id": null,
+    "also_called": [
+      "forro pe-de-serra",
+      "forro nordestino"
+    ],
+    "era_region": "Brazil, the Northeast, 1950s to the present; the electronic forró of the 1990s keeps the same skeleton",
+    "tempo_bpm": [
+      110,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the push comes from the late second ta, not from a swung grid",
+    "setup": "Zabumba with a taped mallet and a thin stick, a triangle with a loose clapper, and a ganza. The zabumba is played harder than in baião, and the triangle is close-miked because it carries the sixteenth shimmer.",
+    "skeleton": "The zabumba's bom hits both beats and the ta fills the space between them: the 'and' of 1, the 'e' of 2 and a pushed ta on the 'a' of 2. The triangle runs 16ths with the beat accented, and the ganza marks the offbeats. The late second ta is the engine of the style; without it the bar reads as baião played fast.",
+    "figure_length_bars": 1,
+    "repetition": "The bom-ta push repeats bar for bar; forró is a dance engine and repetition is the point.",
+    "variation": "The ta moves from the 'a' of 2 to the 'and' of 2 every second bar and the bom answers it, so the two hands cross instead of landing together.",
+    "phrase_ends": "The refrain ends on a hard beat 1 with the zabumba left ringing, and the triangle stops one stroke before the band so the stop reads clean.",
+    "sections": {
+      "intro": "Zabumba and triangle alone for two to four bars, then the accordion enters",
+      "verse": "The full push under the voice, ganza on the offbeats",
+      "pre_chorus": "A stop-time bar, which is the trio's only build",
+      "chorus": "The ta doubles, the triangle stays in 16ths, the ganza opens and the bass walks to the fifth",
+      "bridge": "A minor or subdominant detour with a zabumba break",
+      "breakdown": "Zabumba alone for four bars, then the triangle re-enters",
+      "solo": "The push continues and the zabumba answers the accordion's phrase ends",
+      "outro": "The refrain repeats and the trio stops on beat 1 with the zabumba ringing"
+    },
+    "dynamics": "Bom at 8 to 9, ta at 5 to 7, triangle 5 on the beat and 3 to 4 between, ganza 3 to 4; forró is louder than baião across the whole trio.",
+    "register": "n/a",
+    "harmony": "No fixed pitch; the zabumba is tuned for a dry thump with little sustain, and the triangle is chosen for a bright, slightly detuned ring.",
+    "interplay": "The zabumba and the triangle are the engine and the clock. The accordion answers the voice around them, and the bass locks to the bom and leaves every ta to the drum.",
+    "fake_signs": [
+      "A soft or programmed zabumba with no stick sound and no late second ta",
+      "Triangle playing only on beats, with no sixteenth shimmer",
+      "Accordion holding pads instead of answering the voice",
+      "A funk or rock bass line under a 2/4 forró",
+      "A pop kit with a backbeat and closed hats, which turns forró into generic dance pop"
+    ],
+    "references": [
+      {
+        "artist": "Luiz Gonzaga",
+        "title": "Asa Branca",
+        "why": "The trio at its plainest, zabumba and triangle only"
+      },
+      {
+        "artist": "Dominguinhos",
+        "title": "Eu Só Quero um Xodó",
+        "why": "The late second ta driving a faster forró"
+      },
+      {
+        "artist": "Elba Ramalho",
+        "title": "De Volta pro Aconchego",
+        "why": "A produced forró that keeps the acoustic engine"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Duduka Da Fonseca and Bob Weiner, Brazilian Rhythms for Drumset, 1991",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Ed Uribe, The Essence of Brazilian Percussion and Drum Set, 1993",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated forró percussion method or dataset found; section arc and ensemble balance are inferred from trio practice and recordings",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Brazilian/Percussion/mpb",
+    "genre": "Brazilian",
+    "instrument": "Percussion",
+    "style": "mpb",
+    "app_id": null,
+    "also_called": [
+      "musica popular brasileira",
+      "cancao mpb"
+    ],
+    "era_region": "Brazil, 1965 to the present",
+    "tempo_bpm": [
+      62,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; sections may move to rubato, and the percussion waits rather than keeping a grid",
+    "setup": "A single percussionist with a shaker, a pandeiro and one conga, or none of them: MPB percussion is an arrangement decision, and many classic recordings use no percussion at all.",
+    "skeleton": "The shaker keeps 8ths, low. The pandeiro touches beats 2 and 4. The conga marks 1 and 3 under the piano's left hand. Nothing plays in the middle of the beat while the voice is singing, and the layer can drop out for a whole section without the arrangement collapsing.",
+    "figure_length_bars": 1,
+    "repetition": "The layer repeats while the lyric allows it and disappears when it does not; unlike the dance styles, repetition here is a choice, not a rule.",
+    "variation": "The conga's second stroke moves from beat 3 to the 'and' of 3 and the pandeiro answers on the 'e' of 4, usually once per verse rather than once per bar.",
+    "phrase_ends": "Phrases end when the vocal phrase ends, not on a bar line; the last bar of a verse thins to the shaker or to nothing.",
+    "sections": {
+      "intro": "Often no percussion at all under the solo piano or guitar",
+      "verse": "Shaker and one rim touch, or nothing",
+      "pre_chorus": "Usually absent; if present, the shaker alone",
+      "chorus": "Conga enters on 1 and 3, pandeiro on 2 and 4, still under the vocal",
+      "bridge": "Percussion out, or a single conga pulse in a half-time feel",
+      "breakdown": "Nothing but voice and one instrument",
+      "solo": "The layer returns at the level of the verse",
+      "outro": "One conga stroke on the last chord, or a fade on the shaker"
+    },
+    "dynamics": "Everything between 2 and 5; MPB percussion has no accent above 6, because the loudest event in the arrangement is the voice.",
+    "register": "n/a",
+    "harmony": "No fixed pitch; the conga is tuned to sit between the piano's left hand and the vocal.",
+    "interplay": "Follows the piano and the voice rather than the drums. The percussion enters and leaves with the lyric, and in many arrangements the bass is the only fixed pulse.",
+    "fake_signs": [
+      "A fixed percussion loop running under every section of a through-composed song",
+      "Shaker and conga at dance-track levels under a quiet verse",
+      "Pandeiro playing a full samba pattern where the arrangement wants one touch per bar",
+      "Percussion that keeps playing through a rubato bar",
+      "Conga fills at the end of every four bars, which turns MPB into lounge"
+    ],
+    "references": [
+      {
+        "artist": "Chico Buarque",
+        "title": "Construção",
+        "why": "Percussion follows the arrangement, not a loop"
+      },
+      {
+        "artist": "Milton Nascimento",
+        "title": "Travessia",
+        "why": "Sparse colour under a wide vocal"
+      },
+      {
+        "artist": "Elis Regina",
+        "title": "Como Nossos Pais",
+        "why": "The layer enters and leaves with the lyric"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "John P. Murphy, Music in Brazil, 2006",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated MPB percussion method or dataset found; the layer is an arranging choice and every field here is inferred",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Brazilian/Percussion/samba-funk",
+    "genre": "Brazilian",
+    "instrument": "Percussion",
+    "style": "samba-funk",
+    "app_id": null,
+    "also_called": [
+      "samba soul",
+      "samba-funk carioca"
+    ],
+    "era_region": "Brazil, Rio de Janeiro, 1970 to 1985, revived since 2000",
+    "tempo_bpm": [
+      95,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a light samba lilt on the ghost strokes only",
+    "setup": "Tamborim, pandeiro, agogo and cuica over an electric band. The tamborim is close-miked and the cuica is compressed so its bend cuts through electric guitars and horns.",
+    "skeleton": "The tamborim runs 16ths with the beat accented and a ghost on the 'a' of every beat. The pandeiro adds ghosts on the 'a' too, one dynamic under. The agogo marks the 'a' of 1 and the 'and' of 2, and the cuica answers on the same offbeats. The kit keeps the backbeat; the percussion supplies the samba ghosting that makes the funk Brazilian.",
+    "figure_length_bars": 2,
+    "repetition": "The four lanes repeat as a two-bar loop under the verse and the chorus; the tamborim is the only lane that varies.",
+    "variation": "The tamborim opens the 'a' of 2 once per four bars and the pandeiro adds the 'and' of 1, which is the turnaround into the next phrase.",
+    "phrase_ends": "The loop breaks on the last beat of a chorus and the band lands on a unison hit; the percussion re-enters on the next bar 1 with the tamborim alone.",
+    "sections": {
+      "intro": "Tamborim alone over the bass riff, then the pandeiro, then the full layer",
+      "verse": "Tamborim 16ths, pandeiro ghosts, agogo and cuica sparse",
+      "pre_chorus": "The agogo doubles and the cuica answers every beat",
+      "chorus": "All four lanes up one step, tamborim accents harder, cuica on the 'and' of every beat",
+      "bridge": "A samba break: tamborim and pandeiro take the front and the kit drops out",
+      "breakdown": "Percussion out for two bars, then the tamborim alone",
+      "solo": "The layer continues at verse level under the solo",
+      "outro": "The loop stops on a unison hit with the tamborim left ringing"
+    },
+    "dynamics": "Tamborim 6 to 7 on the beat and 3 to 4 on ghosts, pandeiro 4 to 5, agogo 5 to 6, cuica 4 to 6; the kit's backbeat stays louder than all of them.",
+    "register": "n/a",
+    "harmony": "No fixed pitch; the tamborim and the agogo carry no harmony, and the cuica's bend is tuned by hand to the key at the start of a take.",
+    "interplay": "Locks to the kick's sixteenth syncopation and to the guitar riff, leaves the backbeat to the snare, and never doubles the horn stabs.",
+    "fake_signs": [
+      "A straight rock or disco beat with a samba sample pasted on top",
+      "Percussion playing through the unison hits instead of stopping",
+      "Cuica with no bend, so the answer reads as a synth blip",
+      "Tamborim on the same accents as the snare, which erases the Brazilian ghosting",
+      "Agogo marking every beat like a cowbell"
+    ],
+    "references": [
+      {
+        "artist": "Banda Black Rio",
+        "title": "Maria Fumaça",
+        "why": "Percussion and horns sharing one accent map"
+      },
+      {
+        "artist": "Jorge Ben",
+        "title": "Ponta de Lança Africano (Umbabarauma)",
+        "why": "Tamborim and pandeiro over an electric groove"
+      },
+      {
+        "artist": "Tim Maia",
+        "title": "Sossego",
+        "why": "Samba ghosting under a funk backbeat"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Uribe, The Essence of Brazilian Percussion and Drum Set, 1993",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "John P. Murphy, Music in Brazil, 2006",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated samba-funk percussion method or dataset found; the section arc is inferred from records of the 1970s Rio scene",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "interplay": "medium"
+    }
+  }
+]

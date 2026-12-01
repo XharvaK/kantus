@@ -1,0 +1,727 @@
+[
+  {
+    "id": "Cinematic/Synth/trailer-hybrid",
+    "genre": "Cinematic",
+    "instrument": "Synth",
+    "style": "trailer-hybrid",
+    "app_id": null,
+    "also_called": [
+      "braam-synth",
+      "trailer-hybrid-synth"
+    ],
+    "era_region": "US and Europe, about 2000-present",
+    "tempo_bpm": [
+      90,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight grid, hit-driven)",
+    "setup": "Hybrid analog/digital synth: a detuned saw stack for the wide cluster, a sub oscillator on the root, and a pitch-drop envelope for the braam. Long release, no arpeggiator.",
+    "skeleton": "One wide cluster on beat 1 held through the bar, a smaller cluster on beat 3, and a sub octave under the first hit. The cluster widens by a semitone between the two hits. Everything clears on beat 4 so the percussion and the braam land alone.",
+    "figure_length_bars": 2,
+    "repetition": "The two-hit bar repeats for 4 or 8 bars; the cue changes by opening the filter and adding octaves above, not by changing the harmony.",
+    "variation": "The second cluster widens to include the ninth, or the sub drops out for one bar to thin the low end.",
+    "phrase_ends": "Bar 4 shortens the second cluster; bar 8 clears the last beat and lands the full cluster with the drums on the braam.",
+    "sections": {
+      "intro": "Filtered sub drone with no hits, or a single low note",
+      "verse": "Cluster on 1 and 3, sub under the first, silence on beat 4",
+      "pre_chorus": "Filter opens, the second cluster widens, the sub moves to the octave",
+      "chorus": "Full cluster on every hit with the low strings, highest velocity, crash above",
+      "bridge": "Synth drops to a filtered drone under the percussion break",
+      "breakdown": "Tacet, or one long sub note",
+      "solo": "Clusters on the hit points only, no sustained pad",
+      "outro": "Final cluster on beat 1 with a long release, left to decay"
+    },
+    "dynamics": "Hits at 8-9, held clusters at 6-7, sub at 8. The filter opening across an 8-bar block does most of the build; velocity changes only at section starts.",
+    "register": "MIDI 40..84 (sub and wide cluster; middle C = 60 = C3)",
+    "harmony": "Open fifths in the sub and a four-note cluster above (root, minor third, fifth, octave). The cluster is fixed colour, not a functional chord, and can sit still while the bass moves.",
+    "interplay": "Doubles the braam and the low strings on the hit points and leaves the midrange empty between them. The release must be long enough to cover the tail of the hit and short enough to clear before the next one.",
+    "fake_signs": [
+      "The pad sustaining through the percussion fill and blurring the braam",
+      "A chord change on every beat instead of a hit",
+      "The cluster in the same octave as the strings, so the hit has no width",
+      "Every hit at the same velocity and filter position",
+      "A riser or noise sweep on every bar, which turns the build into wallpaper"
+    ],
+    "references": [
+      {
+        "artist": "Hans Zimmer",
+        "title": "Dream Is Collapsing",
+        "why": "Wide low cluster on the hit with a long release"
+      },
+      {
+        "artist": "Zack Hemsey",
+        "title": "Mind Heist",
+        "why": "Filtered synth layers building by opening rather than by new notes"
+      },
+      {
+        "artist": "Two Steps from Hell",
+        "title": "Heart of Courage",
+        "why": "Hybrid cluster and sub landing with the percussion"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer (2nd ed.), 2017",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "No dedicated Cinematic trailer-hybrid synth method or real-player dataset found; the figure is reconstructed from scoring practice and hybrid sound design",
+        "url": "",
+        "supports": "skeleton, repetition, variation, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "Cinematic/Synth/epic-ostinato",
+    "genre": "Cinematic",
+    "instrument": "Synth",
+    "style": "epic-ostinato",
+    "app_id": null,
+    "also_called": [
+      "ostinato-sequence",
+      "epic-synth-ostinato"
+    ],
+    "era_region": "US and Europe, about 1990-present",
+    "tempo_bpm": [
+      100,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16th sequence)",
+    "setup": "Plucked or short-envelope synth, tight and dry, often doubling the low strings an octave up. No long release; the sequence is quantised to the grid and the filter is set once.",
+    "skeleton": "A 16th-note cell on the tonic (tonic, tonic, fifth, tonic) that repeats unchanged through the bar, with the accent on beats 1 and 3. The cell is the hook, so the synth states it and the arrangement layers around it.",
+    "figure_length_bars": 1,
+    "repetition": "Strict for 8 or 16 bars. Repetition and layer entry carry the cue; the cell does not develop.",
+    "variation": "One cell note moves to the fourth or the minor third at a layer boundary, or the synth drops out for one 4-bar block and returns.",
+    "phrase_ends": "Bar 4 keeps the cell and accents the last 16th; bar 8 climbs b3-4-5-b7 and stops on the downbeat with the full section.",
+    "sections": {
+      "intro": "Cell alone, filtered dark, no low end",
+      "verse": "Cell at full tone, no octave above",
+      "pre_chorus": "Cell doubles an octave up; filter opens",
+      "chorus": "Cell plus octave, wide stereo, doubling the low strings",
+      "bridge": "Cell drops out for 4 bars; a sustained tonic pad takes over",
+      "breakdown": "One long tonic note, no rhythm",
+      "solo": "Cell continues under the percussion feature, unaltered",
+      "outro": "Cell thins to quarter notes and stops on the tonic"
+    },
+    "dynamics": "Even 16ths at 5-6 with accents at 7 on beats 1 and 3. The build comes from the filter and the added octave, not from velocity wandering.",
+    "register": "MIDI 40..88 (cell in the middle, octave doubling above; middle C = 60 = C3)",
+    "harmony": "Tonic, fifth and minor third, relative to the key, so the cell stays fixed under moving harmony (marked `degrees: key` in the figures). Modal, not functional.",
+    "interplay": "Locks to the string ostinato and the low drum accent for accent. It must not play the melody's register, and it must not change when the harmony moves.",
+    "fake_signs": [
+      "The cell rewritten every bar, so it stops being a hook",
+      "Long release smearing the 16th rhythm",
+      "The synth and the strings playing different accents",
+      "The cell transposed with every chord instead of staying modal",
+      "A new fill or variation at every 4-bar line"
+    ],
+    "references": [
+      {
+        "artist": "Hans Zimmer",
+        "title": "Time",
+        "why": "A fixed cell repeated while layers enter"
+      },
+      {
+        "artist": "Hans Zimmer",
+        "title": "Like a Dog Chasing Cars",
+        "why": "Short synth doubling of a low string ostinato"
+      },
+      {
+        "artist": "Two Steps from Hell",
+        "title": "Heart of Courage",
+        "why": "Sequenced ostinato under a broad theme"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "skeleton, setup, dynamics"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer (2nd ed.), 2017",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated Cinematic epic-ostinato synth method or real-player dataset found; the figure is reconstructed from orchestral ostinato practice and synth sequencing",
+        "url": "",
+        "supports": "repetition, variation, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "Cinematic/Synth/emotional-piano",
+    "genre": "Cinematic",
+    "instrument": "Synth",
+    "style": "emotional-piano",
+    "app_id": null,
+    "also_called": [
+      "score-pad",
+      "warm-string-pad"
+    ],
+    "era_region": "US and Europe, about 1980-present",
+    "tempo_bpm": [
+      60,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight grid, pad sustains)",
+    "setup": "Warm analog pad or a sampled string pad with a slow attack, low-pass filtered and placed behind the piano. No attack transient and no rhythmic gating.",
+    "skeleton": "One triad or open fifth per bar, struck on beat 1 and held for the whole bar with a slow swell. The pad changes only when the harmony changes, and it never re-articulates under the melody.",
+    "figure_length_bars": 2,
+    "repetition": "Static for 8 or 16 bars; the pad holds while the piano moves.",
+    "variation": "The top voice moves to the ninth, or a fourth voice is added, at the string entry.",
+    "phrase_ends": "No fill. The pad holds through the cadence and releases after the piano's last chord.",
+    "sections": {
+      "intro": "Tacet, or a single low pad note under the piano",
+      "verse": "Quiet triad per bar, filtered",
+      "pre_chorus": "Pad opens in filter and adds the fifth above",
+      "chorus": "Fuller voicing under the string entry, still one chord per bar",
+      "bridge": "Pad alone for 4 bars while the piano rests",
+      "breakdown": "Tacet",
+      "solo": "Pad holds under the piano theme",
+      "outro": "Final chord left to fade with the piano"
+    },
+    "dynamics": "Very soft: 3-4. The pad should be felt rather than heard; if it is audible as a separate part it is too loud.",
+    "register": "MIDI 48..84 (behind the piano, above the bass; middle C = 60 = C3)",
+    "harmony": "Triads and open fifths with added ninths; voice-led inversions so the top note moves by step. Modal colour under a tonal melody.",
+    "interplay": "Sits behind the piano and never doubles its melody. It fills the octave the piano leaves empty and gets out of the way when the solo string enters.",
+    "fake_signs": [
+      "A pad with a hard attack doubling the piano's rhythm",
+      "The pad in the same octave as the piano's right hand",
+      "The pad changing chords under a held melody note",
+      "Filter and velocity static across the whole cue",
+      "The pad louder than the piano"
+    ],
+    "references": [
+      {
+        "artist": "Thomas Newman",
+        "title": "Any Other Name",
+        "why": "Warm pad behind a sparse piano theme"
+      },
+      {
+        "artist": "Michael Nyman",
+        "title": "The Heart Asks Pleasure First",
+        "why": "Piano-led texture where any pad stays subordinate"
+      },
+      {
+        "artist": "Yann Tiersen",
+        "title": "Comptine d'un autre ete",
+        "why": "Sustained harmony under a repeating piano figure"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, harmony, dynamics"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer (2nd ed.), 2017",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated Cinematic emotional-piano synth method or real-player dataset found; the figure is reconstructed from scoring practice and pad programming",
+        "url": "",
+        "supports": "skeleton, repetition, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Cinematic/Synth/suspense-pulse",
+    "genre": "Cinematic",
+    "instrument": "Synth",
+    "style": "suspense-pulse",
+    "app_id": null,
+    "also_called": [
+      "ticker-synth",
+      "tension-pad-pulse"
+    ],
+    "era_region": "US and Europe, about 1970-present",
+    "tempo_bpm": [
+      70,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (metronomic gate)",
+    "setup": "A gated pad or a short synth tick with the tone rolled off. The gate is clocked, not played; the envelope is short so every pulse is clean.",
+    "skeleton": "An open fifth gated on every quarter note, short and even, with no accent. The gate is the clock; the pitch stays fixed and the filter moves only across a section.",
+    "figure_length_bars": 2,
+    "repetition": "Rigid for 8 or 16 bars. The pulse is the suspense and does not develop.",
+    "variation": "The gate doubles to 8ths, or the fifth moves a semitone, at the harmony change.",
+    "phrase_ends": "No fill: the gate stops, or the last bar clears on beat 4 before the silence.",
+    "sections": {
+      "intro": "A sustained fifth with no gate",
+      "verse": "Quarter-note gate on the fifth, even velocity",
+      "pre_chorus": "Gate doubles to 8ths; filter opens slightly",
+      "chorus": "8th gate with the fifth plus octave, still unaccented",
+      "bridge": "Gate stops; sustained drone only",
+      "breakdown": "Silence",
+      "solo": "Gate under the percussion feature, pitch static",
+      "outro": "Gate stops on a single hit and the drone releases"
+    },
+    "dynamics": "Narrow: 3-5, no accent anywhere. A crescendo is done with the filter over 8 bars, not with velocity on individual pulses.",
+    "register": "MIDI 48..80 (gated fifth above the sub; middle C = 60 = C3)",
+    "harmony": "An open fifth on the tonic, or tonic and minor second for the tightest cues. No progression inside the bar.",
+    "interplay": "Locks to the bass pulse and stops with the drums. It sits above the sub and below the high held tone, so the three layers never overlap.",
+    "fake_signs": [
+      "The gate changing rhythm or velocity every bar",
+      "Accents that turn the tick into a groove",
+      "Long release smearing the pulse",
+      "A chord progression under a static scene",
+      "The pad and the bass pulse on the same octave"
+    ],
+    "references": [
+      {
+        "artist": "Bernard Herrmann",
+        "title": "Prelude (Psycho)",
+        "why": "A fixed rhythmic drive that tightens without changing shape"
+      },
+      {
+        "artist": "Trent Reznor and Atticus Ross",
+        "title": "Hand Covers Bruise",
+        "why": "Clock-like pulse and texture instead of a theme"
+      },
+      {
+        "artist": "Clint Mansell",
+        "title": "Lux Aeterna",
+        "why": "A gated pulse that builds by density"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Michel Chion, Audio-Vision: Sound on Screen, 1994",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated Cinematic suspense-pulse synth method or real-player dataset found; the figure is reconstructed from thriller scoring practice and gated pad programming",
+        "url": "",
+        "supports": "skeleton, repetition, variation, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "Cinematic/Synth/action-percussion",
+    "genre": "Cinematic",
+    "instrument": "Synth",
+    "style": "action-percussion",
+    "app_id": null,
+    "also_called": [
+      "action-sequence",
+      "chase-pulse"
+    ],
+    "era_region": "US and Europe, about 1995-present",
+    "tempo_bpm": [
+      120,
+      170
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16th sequence)",
+    "setup": "Short-envelope synth sequence, tight and dry, with a resonant filter and no reverb tail. It doubles the percussion accents and is cut on the picture cuts.",
+    "skeleton": "A 16th pulse on the root with an octave on the last 16th of each half bar, accents on the kick map. The pattern is short and percussive; it stops dead on the cuts.",
+    "figure_length_bars": 2,
+    "repetition": "The 2-bar sequence repeats, with its accents displaced at each cut.",
+    "variation": "The last 16th moves to b7 or the octave appears on a different beat, at a 4-bar cut.",
+    "phrase_ends": "Bar 4 ends with a 16th climb in its last group; bar 8 cuts on the final accent with one beat of silence.",
+    "sections": {
+      "intro": "One low pulse, no sequence",
+      "verse": "16th pulse with octave on the last 16th",
+      "pre_chorus": "Pulse doubles in density; filter opens",
+      "chorus": "Full sequence with octave and b7, cut on the hits",
+      "bridge": "Break: one held note, then the sequence returns displaced",
+      "breakdown": "Tacet except the final hit",
+      "solo": "Sequence accents the percussion feature",
+      "outro": "Final note cut on the picture cut"
+    },
+    "dynamics": "Hard and even: 7-8 on accents, 4-5 on the inner 16ths. The rests at the cuts are the loudest thing in the cue.",
+    "register": "MIDI 40..88 (sequence across the middle; middle C = 60 = C3)",
+    "harmony": "Root and octave, with b7 as the colour on the last 16th. No chord progression; the sequence is an accent layer.",
+    "interplay": "Shares the accent map with kick, snare and low strings. Every note is a hit, and the sequence must stop exactly where the picture cuts.",
+    "fake_signs": [
+      "A continuous sequence running through the cuts",
+      "Long release or reverb blurring the accents",
+      "The sequence soloing over the action",
+      "A chord progression changing every bar",
+      "The synth and the drums on different accent maps"
+    ],
+    "references": [
+      {
+        "artist": "Hans Zimmer",
+        "title": "Molossus",
+        "why": "Short synth pulse doubling the percussion accents"
+      },
+      {
+        "artist": "Junkie XL",
+        "title": "Brothers in Arms",
+        "why": "Cut-driven sequence with hard stops"
+      },
+      {
+        "artist": "Steve Jablonsky",
+        "title": "Arrival to Earth",
+        "why": "Layered synth pulse under a large ensemble"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "skeleton, setup, dynamics"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer (2nd ed.), 2017",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated Cinematic action-percussion synth method or real-player dataset found; the figure is reconstructed from action scoring practice",
+        "url": "",
+        "supports": "repetition, variation, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "Cinematic/Synth/fantasy-orchestral",
+    "genre": "Cinematic",
+    "instrument": "Synth",
+    "style": "fantasy-orchestral",
+    "app_id": null,
+    "also_called": [
+      "celesta-synth",
+      "shimmer-pad"
+    ],
+    "era_region": "US and Europe, about 1930-present",
+    "tempo_bpm": [
+      90,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 3/4 waltz)",
+    "setup": "Celesta or bell synth with a bright, short attack and a long shimmer tail, plus an optional slow string pad behind it. No filter movement and no gate.",
+    "skeleton": "In 3/4, a bell arpeggio in even 8ths (tonic, third, fifth, octave, fifth, third) that outlines the chord once per bar, with the top note on beat 3. The pad, when used, holds one chord under the whole bar.",
+    "figure_length_bars": 2,
+    "repetition": "The arpeggio repeats for 8 or 16 bars; the melody above it carries the variation.",
+    "variation": "The top note moves to the ninth, or the arpeggio starts on the fifth, at the B section.",
+    "phrase_ends": "Bar 4 lifts the top note to the ninth; bar 8 runs up to the octave and stops on beat 1 with the full chord.",
+    "sections": {
+      "intro": "Bell arpeggio alone, no pad",
+      "verse": "Arpeggio in even 8ths, pad off",
+      "pre_chorus": "Pad enters under the arpeggio; top note rises",
+      "chorus": "Arpeggio plus pad, an octave higher, with the strings doubling",
+      "bridge": "Pad alone, no arpeggio",
+      "breakdown": "Tacet under the solo wind",
+      "solo": "Arpeggio under the solo, lighter",
+      "outro": "Final arpeggio stops on beat 1 and the shimmer decays"
+    },
+    "dynamics": "Bell at 4-5, pad at 3-4. The arpeggio is even; the accent falls on the top note of the bar, not on every note.",
+    "register": "MIDI 60..96 (bell arpeggio, pad below; middle C = 60 = C3)",
+    "harmony": "Triads with added sixths and ninths; the arpeggio outlines the chord once per bar. Modal shifts at the B section, not chromatic ones.",
+    "interplay": "Sits above the waltz frame and below the melody, or doubles the melody at the octave at the peak. It never plays in the same octave as the inner strings.",
+    "fake_signs": [
+      "The arpeggio running through every bar at the same velocity",
+      "The pad and the arpeggio in the same octave",
+      "A 4/4 arpeggio under a 3/4",
+      "A filter sweep or gate in a period waltz",
+      "The bell in the melody's octave, so the tune disappears"
+    ],
+    "references": [
+      {
+        "artist": "John Williams",
+        "title": "Hedwig's Theme",
+        "why": "Celesta arpeggio and waltz accompaniment"
+      },
+      {
+        "artist": "Howard Shore",
+        "title": "The Shire",
+        "why": "Light bell and harp colour in 3/4"
+      },
+      {
+        "artist": "Joe Hisaishi",
+        "title": "The Path of the Wind",
+        "why": "Waltz-like shimmer under a broad melody"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, harmony"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration (4th ed.), 2016",
+        "url": "",
+        "supports": "skeleton, register, sections"
+      },
+      {
+        "source": "No dedicated Cinematic fantasy-orchestral synth method or real-player dataset found; the figure is reconstructed from orchestral celesta and harp practice",
+        "url": "",
+        "supports": "repetition, variation, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Cinematic/Synth/ambient-score",
+    "genre": "Cinematic",
+    "instrument": "Synth",
+    "style": "ambient-score",
+    "app_id": null,
+    "also_called": [
+      "evolving-pad",
+      "drone-synth"
+    ],
+    "era_region": "US and Europe, about 1975-present",
+    "tempo_bpm": [
+      50,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (no countable pulse)",
+    "setup": "Slow analog or granular pad with a long attack and a long release, filtered dark, with a slowly modulated chorus. No gate, no arpeggiator and no percussion.",
+    "skeleton": "One triad or open fifth per 4 or 8 bars, faded in rather than struck, with the top voice moving by step. The pad never re-articulates inside a phrase and the filter opens across the whole section.",
+    "figure_length_bars": 2,
+    "repetition": "Static. The chord holds for 8 or 16 bars; the change of voicing is the event.",
+    "variation": "One voice moves by step, or a second pad a fifth above enters, at a texture change.",
+    "phrase_ends": "No fill. The pad releases into the next texture, or fades to silence under the picture.",
+    "sections": {
+      "intro": "One sustained tone, slowly filtered",
+      "verse": "A single triad per 4 bars, very low velocity",
+      "pre_chorus": "Filter opens; a fifth above enters",
+      "chorus": "Wider voicing across two octaves, still sustained",
+      "bridge": "Pad drops out; one high tone remains",
+      "breakdown": "Silence",
+      "solo": "Slow filter sweep on a single chord",
+      "outro": "Final chord releases over 8 bars"
+    },
+    "dynamics": "2-3 throughout, with the only shape coming from the filter and the attack time. No accents.",
+    "register": "MIDI 40..88 (wide pad, low root to high fifth; middle C = 60 = C3)",
+    "harmony": "Open fifths and triads without a third, or added seconds. Modal and static; the pad holds the tonic through the section.",
+    "interplay": "Sits under everything and never marks a pulse. It leaves the middle to the piano or the solo voice and uses silence and long releases as part of the arrangement.",
+    "fake_signs": [
+      "A rhythmic gate or arpeggio in a static texture",
+      "A chord change every bar",
+      "Short notes and fast attacks, so the pad sounds like an organ stab",
+      "Every layer at full brightness with no distance",
+      "A melodic line in the pad, competing with the solo voice"
+    ],
+    "references": [
+      {
+        "artist": "Brian Eno",
+        "title": "1/1 (Music for Airports)",
+        "why": "Slow, static harmonic fields with long releases"
+      },
+      {
+        "artist": "Vangelis",
+        "title": "Blade Runner Blues",
+        "why": "A dark sustained pad with slow movement"
+      },
+      {
+        "artist": "Hans Zimmer",
+        "title": "Cornfield Chase",
+        "why": "A repeating upper figure over a static harmonic floor"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Brian Eno, liner notes to Ambient 1: Music for Airports, 1978",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, harmony"
+      },
+      {
+        "source": "David Toop, Ocean of Sound, 1995",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated Cinematic ambient-score synth method or real-player dataset found; the figure is reconstructed from ambient practice",
+        "url": "",
+        "supports": "repetition, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "Cinematic/Synth/western-score",
+    "genre": "Cinematic",
+    "instrument": "Synth",
+    "style": "western-score",
+    "app_id": null,
+    "also_called": [
+      "harmonium-drone",
+      "reed-organ-western"
+    ],
+    "era_region": "US, about 1939-present",
+    "tempo_bpm": [
+      80,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (6/8 lope)",
+    "setup": "Reed organ, harmonium or a thin analog drone with a slow attack and a slight detune. Dry, no modulation, no gate. It doubles the bass or holds a tonic pedal.",
+    "skeleton": "A single sustained line on the tonic for the heavy beat, moving to the fifth on the light beat only at the phrase end. It doubles the bass drum and the bass root rather than playing a separate part.",
+    "figure_length_bars": 2,
+    "repetition": "Static for 8 or 16 bars; the melody above carries the variation.",
+    "variation": "A sixth replaces the fifth, or the drone drops out for one bar at the B section.",
+    "phrase_ends": "Bar 4 holds the root through the light beat; bar 8 walks 5-6-b7 into the final chord with the ensemble.",
+    "sections": {
+      "intro": "Tacet under the solo guitar or harmonica",
+      "verse": "Tonic drone on the heavy beat, fifth at the bar end",
+      "pre_chorus": "Drone adds the octave; the light beat moves to the sixth",
+      "chorus": "Full drone with the organ doubling the low strings",
+      "bridge": "Minor or modal B section, drone on the tonic only",
+      "breakdown": "Tacet",
+      "solo": "Drone under the solo, no rhythm",
+      "outro": "Final tonic held with the full chord and released"
+    },
+    "dynamics": "Even and low: 3-4. The drone is a colour under the lope, not a lead; it should not accent the light beat.",
+    "register": "MIDI 48..72 (organ drone in the tenor; middle C = 60 = C3)",
+    "harmony": "Tonic and fifth, with the sixth as the only colour. Modal and open; no thirds unless the melody supplies them.",
+    "interplay": "Doubles the bass root and the bass drum on the heavy beat and leaves the light beat to the upper strings and guitar. It never plays the melody's octave.",
+    "fake_signs": [
+      "A rhythmic organ comp in a period western cue",
+      "The drone accenting the light beat with the strings",
+      "Bright modulation or chorus that makes it sound like a modern pad",
+      "A 4/4 figure under a 6/8 lope",
+      "The drone in the melody's octave"
+    ],
+    "references": [
+      {
+        "artist": "Ennio Morricone",
+        "title": "The Good, the Bad and the Ugly (Main Title)",
+        "why": "A thin sustained organ and guitar colour over the lope"
+      },
+      {
+        "artist": "Elmer Bernstein",
+        "title": "The Magnificent Seven",
+        "why": "Sustained harmonic support under a march-like western theme"
+      },
+      {
+        "artist": "Jerome Moross",
+        "title": "The Big Country",
+        "why": "Open-interval western harmony with a sustained floor"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Kathryn Kalinak, Film Music: A Very Short Introduction, 2010",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, register, dynamics"
+      },
+      {
+        "source": "No dedicated Cinematic western-score synth method or real-player dataset found; the figure is reconstructed from period scoring practice",
+        "url": "",
+        "supports": "repetition, variation, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low"
+    }
+  }
+]

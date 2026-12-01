@@ -1,0 +1,727 @@
+[
+  {
+    "id": "Cinematic/Keys/trailer-hybrid",
+    "genre": "Cinematic",
+    "instrument": "Keys",
+    "style": "trailer-hybrid",
+    "app_id": null,
+    "also_called": [
+      "trailer-piano",
+      "hybrid-score-keys"
+    ],
+    "era_region": "US and Europe, about 2000-present",
+    "tempo_bpm": [
+      90,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight grid; the keys are hit-driven, not groove-driven)",
+    "setup": "Low grand piano or a low string pad with a hard attack, plus a wide string or brass cluster layer. The left hand plays open fifths; the right hand plays four-note clusters that sit a semitone apart between hits.",
+    "skeleton": "Left hand strikes an open fifth on beat 1 and holds it through the bar. Right hand plays a four-note cluster on beat 1 and a second cluster on beat 3, then both hands clear the last beat before the braam. The cluster is the event; the left hand is the floor.",
+    "figure_length_bars": 2,
+    "repetition": "The two-hit bar repeats for 4 or 8 bars. The cue changes by adding a string layer above, not by changing the voicing.",
+    "variation": "The second cluster moves up a semitone, or the left hand drops to the root alone for one bar to thin the texture.",
+    "phrase_ends": "Bar 4 keeps both hits but shortens the second; bar 8 clears beat 4 and lands the cluster with the percussion on the braam.",
+    "sections": {
+      "intro": "Left-hand fifth alone, or a single low piano note with the pedal down",
+      "verse": "Open fifth on 1, cluster on 1 and 3, silence on beat 4",
+      "pre_chorus": "Clusters shorten and stack tighter; the left hand moves to the octave",
+      "chorus": "Full cluster on every beat-1 hit with the low strings, wider voicing, crash above",
+      "bridge": "Keys drop to a single held fifth under the percussion break",
+      "breakdown": "Tacet, or one low piano note",
+      "solo": "Clusters on the hit points only, no sustained pads",
+      "outro": "Final cluster on beat 1 with the full ensemble, left to ring"
+    },
+    "dynamics": "Hits at 8-9, held fifths at 6-7. The bar has two dynamic events only: the downbeat and the beat-3 hit. The last beat is silent so the braam lands clean.",
+    "register": "MIDI 36..84 (low piano and string pad; middle C = 60 = C3)",
+    "harmony": "Open fifths in the left hand and a four-note cluster in the right (root, minor third, fifth and octave, or root, fourth, fifth and octave). The cluster is a colour, not a functional chord; it can stay fixed while the bass moves.",
+    "interplay": "Doubles the low strings and the braam on the hit points and leaves the midrange empty between them. The right hand must not sustain across the percussion fill.",
+    "fake_signs": [
+      "Both hands playing triads in the same octave, so the hit has no width",
+      "Clusters sustaining through the percussion fill and muddying the braam",
+      "A chord change on every beat, which turns a hit into a progression",
+      "The left hand playing a walking line under a static cluster",
+      "Every hit at the same velocity, so the second cluster does not lift"
+    ],
+    "references": [
+      {
+        "artist": "Hans Zimmer",
+        "title": "Dream Is Collapsing",
+        "why": "Low fifth and wide cluster on the hit, silence between"
+      },
+      {
+        "artist": "Zack Hemsey",
+        "title": "Mind Heist",
+        "why": "Keyboard and string clusters landing with the percussion"
+      },
+      {
+        "artist": "Two Steps from Hell",
+        "title": "Heart of Courage",
+        "why": "Big low-register hits with a wide upper cluster"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Fred Karlin and Rayburn Wright, On the Track: A Guide to Contemporary Film Scoring (2nd ed.), 2004",
+        "url": "",
+        "supports": "sections, phrase_ends"
+      },
+      {
+        "source": "Bobby Owsinski, The Mixing Engineer's Handbook (4th ed.), 2017",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "No dedicated Cinematic trailer-hybrid keyboard method or real-player dataset found; the figure is reconstructed from scoring practice and hybrid mockup programming",
+        "url": "",
+        "supports": "skeleton, repetition, variation, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "Cinematic/Keys/epic-ostinato",
+    "genre": "Cinematic",
+    "instrument": "Keys",
+    "style": "epic-ostinato",
+    "app_id": null,
+    "also_called": [
+      "ostinato-piano-reduction",
+      "epic-keys"
+    ],
+    "era_region": "US and Europe, about 1990-present",
+    "tempo_bpm": [
+      100,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 8th or 16th ostinato)",
+    "setup": "Orchestral reduction on piano or a plucked synth: the string ostinato voiced in octaves across both hands, with a sustained tonic fifth above it as a drone. If a pad is used it is a low string pad, not a bright synth.",
+    "skeleton": "Left hand plays the ostinato cell in octaves on the 8ths (tonic, fifth, minor third, fifth), right hand holds an open fifth on the tonic as a drone. The cell repeats unchanged; the right hand re-attacks only when the layer changes.",
+    "figure_length_bars": 1,
+    "repetition": "Strict for 8 or 16 bars. The ostinato is the hook, so the keys repeat it exactly and the arrangement changes around it.",
+    "variation": "One note of the cell moves (the fifth becomes the fourth, or the third becomes the fourth) at a layer boundary; the drone stays.",
+    "phrase_ends": "Bar 4 keeps the cell and adds a fifth on the last 8th; bar 8 climbs to b7 and stops on the downbeat with the full section.",
+    "sections": {
+      "intro": "Cell alone in the left hand, one octave down, no drone",
+      "verse": "Cell in octaves plus the sustained tonic fifth above",
+      "pre_chorus": "Drone opens to a fifth plus octave, cell accents widen",
+      "chorus": "Full reduction: cell in octaves, wide drone, low brass doubling the cell",
+      "bridge": "Cell drops out; drone alone for 4 bars",
+      "breakdown": "One held tonic fifth, no rhythm",
+      "solo": "Cell continues under the percussion feature, unaltered",
+      "outro": "Cell thins to half notes and stops on the tonic with the drone ringing"
+    },
+    "dynamics": "Even 8ths at 6-7, accents on beats 1 and 3 at 8. The cell is a machine: velocity should not wander, or the ostinato stops sounding like a hook.",
+    "register": "MIDI 40..84 (ostinato in octaves, drone above; middle C = 60 = C3)",
+    "harmony": "Minor tonic with the fifth and minor third, or a modal cell on the tonic and fifth. The drone stays on the tonic under moving harmony, which is what makes the style modal rather than functional.",
+    "interplay": "Doubles the low strings' cell an octave up and leaves the melody register free. The drone must not sit in the same octave as the melody, and the cell must not change when the harmony moves.",
+    "fake_signs": [
+      "The ostinato rewritten every bar, so it stops being a hook",
+      "The drone moving with every chord, which removes the modal pedal",
+      "Both hands playing the cell in the same octave, so it sounds thin",
+      "Rubato or heavy sustain blurring the 8th rhythm",
+      "A fill or cadence at every 4-bar line instead of at a layer boundary"
+    ],
+    "references": [
+      {
+        "artist": "Hans Zimmer",
+        "title": "Time",
+        "why": "A single cell repeated while layers enter above it"
+      },
+      {
+        "artist": "Hans Zimmer",
+        "title": "Like a Dog Chasing Cars",
+        "why": "Low ostinato with a held tonal pedal above"
+      },
+      {
+        "artist": "Two Steps from Hell",
+        "title": "Heart of Courage",
+        "why": "Ostinato in octaves under a broad theme"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Samuel Adler, The Study of Orchestration (4th ed.), 2016",
+        "url": "",
+        "supports": "skeleton, register, harmony"
+      },
+      {
+        "source": "Fred Karlin and Rayburn Wright, On the Track: A Guide to Contemporary Film Scoring (2nd ed.), 2004",
+        "url": "",
+        "supports": "sections, phrase_ends"
+      },
+      {
+        "source": "No dedicated Cinematic epic-ostinato keyboard method or real-player dataset found; the figure is reconstructed from orchestral ostinato practice",
+        "url": "",
+        "supports": "repetition, variation, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Cinematic/Keys/emotional-piano",
+    "genre": "Cinematic",
+    "instrument": "Keys",
+    "style": "emotional-piano",
+    "app_id": null,
+    "also_called": [
+      "piano-theme",
+      "score-piano"
+    ],
+    "era_region": "US and Europe, about 1980-present",
+    "tempo_bpm": [
+      60,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (even written values, played with rubato)",
+    "setup": "Solo grand piano, felted if the cue is intimate, with the sustain pedal changed at each harmony. No pad and no doubling unless a solo string enters at the peak.",
+    "skeleton": "Left hand holds a root or a root and fifth for two beats; right hand plays a broken chord in even 16ths from the root up to the octave and back. The broken chord is one note at a time, so the figure is a single line in each hand, and the pedal carries the harmony.",
+    "figure_length_bars": 2,
+    "repetition": "The broken-chord cell repeats with small melodic changes; the left hand changes only when the harmony changes.",
+    "variation": "One note of the arpeggio moves to the ninth, or the top note is repeated, at a phrase end.",
+    "phrase_ends": "Bar 4 turns the arpeggio upward and holds the top note; bar 8 descends by step and lands on the tonic with the pedal down.",
+    "sections": {
+      "intro": "Right-hand melody alone, or a two-bar broken chord with no left hand",
+      "verse": "Root-fifth left hand, even 16th broken chords in the right",
+      "pre_chorus": "Left hand moves to octaves, right hand thins to quarter-note chord tones",
+      "chorus": "Fuller voicing, left-hand octaves, right-hand broken chord an octave higher",
+      "bridge": "Single line in the right hand over a sustained left-hand fifth",
+      "breakdown": "One note at a time, no pedal change, near silence",
+      "solo": "Theme in the right hand with the left hand holding the root",
+      "outro": "Final tonic chord left to ring, pedal released after the picture cuts"
+    },
+    "dynamics": "Soft to medium: 3-6, with the top note of each arpeggio slightly stronger than the thumb. The phrase shape follows the melody, not the bar.",
+    "register": "MIDI 36..84 (left hand 36..55, right hand 60..84; middle C = 60 = C3)",
+    "harmony": "Triads with added ninths and suspended fourths; the left hand plays root and fifth, the right hand outlines the triad. Modal colour is common, and a pedal tonic can hold under a moving upper line.",
+    "interplay": "Carries both the theme and the harmony, so everything else must stay out of its register. When a solo string doubles the melody it takes the lower octave, and the piano thins rather than doubles.",
+    "fake_signs": [
+      "Both hands playing block chords in the same octave, so the theme disappears",
+      "Uniform velocity across the arpeggio, which flattens the phrase",
+      "The pedal changed mid-chord, smearing the harmony",
+      "A drum kit or bass entering before the theme is stated",
+      "The arpeggio rewritten every bar so it never becomes a recognisable figure"
+    ],
+    "references": [
+      {
+        "artist": "Michael Nyman",
+        "title": "The Heart Asks Pleasure First",
+        "why": "Broken-chord piano theme with a simple root-fifth left hand"
+      },
+      {
+        "artist": "Yann Tiersen",
+        "title": "Comptine d'un autre ete",
+        "why": "Even 16th arpeggios with pedal-held harmony"
+      },
+      {
+        "artist": "Thomas Newman",
+        "title": "Any Other Name",
+        "why": "Sparse piano figures with a wide dynamic shape"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1998",
+        "url": "",
+        "supports": "skeleton, harmony, register, dynamics"
+      },
+      {
+        "source": "ATEPP (Automatically Transcribed Expressive Piano Performance), 2022",
+        "url": "https://zenodo.org/records/6927429",
+        "supports": "register, dynamics (classical piano performance, not film scoring)"
+      },
+      {
+        "source": "ASAP (Aligned Scores and Performances), 2020",
+        "url": "https://github.com/fosfrancesco/asap-dataset",
+        "supports": "register, dynamics (classical piano performance, not film scoring)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Cinematic/Keys/suspense-pulse",
+    "genre": "Cinematic",
+    "instrument": "Keys",
+    "style": "suspense-pulse",
+    "app_id": null,
+    "also_called": [
+      "tension-piano",
+      "pulse-keys"
+    ],
+    "era_region": "US and Europe, about 1970-present",
+    "tempo_bpm": [
+      70,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (metronomic pulse)",
+    "setup": "Muted upright piano, prepared piano, or a soft electric piano with the tone rolled off. The right hand plays a two-note minor-second dyad that is held and re-struck, not moved.",
+    "skeleton": "Left hand pulses the root on 8ths at even velocity, no accent. Right hand strikes a two-note dyad (root and minor second, or root and tritone) on beat 1 and lets it ring, then re-strikes on beat 4. The dyad does not move until the harmony changes.",
+    "figure_length_bars": 2,
+    "repetition": "Fixed for 8 or 16 bars. The pulse is the clock and the dyad is the colour; neither develops.",
+    "variation": "The dyad moves up a semitone, or the left hand drops out for a bar, at the harmony change.",
+    "phrase_ends": "No fill: the last bar either holds the dyad or stops. A stop on beat 4 is the usual phrase end.",
+    "sections": {
+      "intro": "Single low root, no pulse",
+      "verse": "Root 8ths in the left hand, dyad on beat 1 and 4",
+      "pre_chorus": "Pulse doubles to 16ths; the dyad is re-struck on every beat",
+      "chorus": "Dyad on every beat, left hand in octaves, both at low velocity",
+      "bridge": "Left hand drops out; the dyad alone, held",
+      "breakdown": "Silence, or one struck dyad left to ring",
+      "solo": "Dyad re-struck under the percussion feature, pitch static",
+      "outro": "Final dyad on beat 1, held until the reverb ends"
+    },
+    "dynamics": "Narrow: 2-4, with beat 1 marginally stronger. Any accent turns the pulse into a groove and breaks the tension.",
+    "register": "MIDI 36..80 (low pulse, dyad in the middle; middle C = 60 = C3)",
+    "harmony": "Root with a minor second or tritone above. The interval is the harmony; there is no chord progression inside the bar.",
+    "interplay": "Locks to the bass pulse and stops with the drums. The dyad sits above the pulse and below the high held tone, so all three layers stay separate.",
+    "fake_signs": [
+      "A chord progression moving every bar",
+      "Accents or ghost notes in the pulse",
+      "The dyad resolving to a consonant interval, which releases the tension",
+      "Heavy sustain blurring the pulse",
+      "A melodic right-hand line instead of a static interval"
+    ],
+    "references": [
+      {
+        "artist": "Bernard Herrmann",
+        "title": "Prelude (Psycho)",
+        "why": "Static harmony with a relentless rhythmic pulse"
+      },
+      {
+        "artist": "Trent Reznor and Atticus Ross",
+        "title": "Hand Covers Bruise",
+        "why": "Minimal piano and texture instead of a theme"
+      },
+      {
+        "artist": "Clint Mansell",
+        "title": "Lux Aeterna",
+        "why": "A repeated figure that builds without changing shape"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Fred Karlin and Rayburn Wright, On the Track: A Guide to Contemporary Film Scoring (2nd ed.), 2004",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Michel Chion, Audio-Vision: Sound on Screen, 1994",
+        "url": "",
+        "supports": "dynamics, harmony"
+      },
+      {
+        "source": "No dedicated Cinematic suspense-pulse keyboard method or real-player dataset found; the figure is reconstructed from thriller scoring practice",
+        "url": "",
+        "supports": "repetition, variation, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "Cinematic/Keys/action-percussion",
+    "genre": "Cinematic",
+    "instrument": "Keys",
+    "style": "action-percussion",
+    "app_id": null,
+    "also_called": [
+      "action-stabs",
+      "chase-keys"
+    ],
+    "era_region": "US and Europe, about 1995-present",
+    "tempo_bpm": [
+      120,
+      170
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16th grid)",
+    "setup": "Bright grand piano or a staccato string patch, close and dry. Left hand plays open-fifth stabs, right hand plays three-note triads; every note is short and lands on a drum accent.",
+    "skeleton": "Left-hand open fifth on the kick accents (beat 1 and the 'a' of 2), right-hand triad on the snare accents (2 and 4), with a 16th pickup into the next accent. Notes are cut short; the rests are as important as the hits.",
+    "figure_length_bars": 2,
+    "repetition": "The 2-bar stab cell repeats, and its accents displace with the drums at each cut.",
+    "variation": "The right-hand triad moves to an inversion, or the left-hand fifth drops to the root alone, at a 4-bar cut.",
+    "phrase_ends": "Bar 4 ends with a 16th stab run in its last group; bar 8 ends on a unison stab with the full ensemble and one beat of silence.",
+    "sections": {
+      "intro": "One low fifth on beat 1, nothing else",
+      "verse": "Fifth stabs on the kick, triads on the snare, 16th pickup",
+      "pre_chorus": "Stabs double to 16ths; the last beat clears",
+      "chorus": "Full stabs with the low strings, wider voicing, crash above",
+      "bridge": "Break: one held fifth, then the cell returns displaced",
+      "breakdown": "Tacet except the final stab",
+      "solo": "Stabs accent the percussion feature",
+      "outro": "Final stab on the cut, short, no ring"
+    },
+    "dynamics": "Hard and even: 8-9 on every stab, 3-4 on the pickup. There is no soft verse; the contrast comes from density, not volume.",
+    "register": "MIDI 40..88 (stabs across the middle and upper register; middle C = 60 = C3)",
+    "harmony": "Open fifths and triads, often with an added fourth or flat seventh. The voicing stays close and the chord does not develop; it marks the hit.",
+    "interplay": "Shares the accent map with kick, snare and low strings. If a stab is not on a drum hit it is wrong, and the keys must not sustain across a cut.",
+    "fake_signs": [
+      "Sustained chords under a cut-driven percussion track",
+      "Stabs that do not line up with the kick or snare",
+      "A chord progression instead of an accent map",
+      "Long reverb tails blurring the cut",
+      "A right-hand melody competing with the brass"
+    ],
+    "references": [
+      {
+        "artist": "Hans Zimmer",
+        "title": "Molossus",
+        "why": "Short keyboard and string stabs on the percussion accents"
+      },
+      {
+        "artist": "Junkie XL",
+        "title": "Brothers in Arms",
+        "why": "Cut-driven stabs with silence between"
+      },
+      {
+        "artist": "Steve Jablonsky",
+        "title": "Arrival to Earth",
+        "why": "Wide ensemble stabs on the hits"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Fred Karlin and Rayburn Wright, On the Track: A Guide to Contemporary Film Scoring (2nd ed.), 2004",
+        "url": "",
+        "supports": "skeleton, sections, phrase_ends"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer (2nd ed.), 2017",
+        "url": "",
+        "supports": "setup, interplay"
+      },
+      {
+        "source": "No dedicated Cinematic action-percussion keyboard method or real-player dataset found; the figure is reconstructed from action scoring practice",
+        "url": "",
+        "supports": "repetition, variation, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Cinematic/Keys/fantasy-orchestral",
+    "genre": "Cinematic",
+    "instrument": "Keys",
+    "style": "fantasy-orchestral",
+    "app_id": null,
+    "also_called": [
+      "waltz-keys",
+      "harp-piano-waltz"
+    ],
+    "era_region": "US and Europe, about 1930-present",
+    "tempo_bpm": [
+      90,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 3/4 waltz)",
+    "setup": "Harp or grand piano, sometimes celesta. Left hand plays the root on beat 1, right hand plays a close triad on beats 2 and 3 as the 'pah-pah' above the waltz bass.",
+    "skeleton": "Root on beat 1 in the left hand (single note, light), a close triad on beat 2 and beat 3 in the right hand, both short. The pattern holds for 8 or 16 bars; the only change is an inversion or an added ninth at the B section.",
+    "figure_length_bars": 2,
+    "repetition": "Steady through a whole waltz section, with the melody above carrying the variation.",
+    "variation": "The right-hand chord inverts on beat 3, or the left hand drops to the fifth, at the B section.",
+    "phrase_ends": "Bar 4 ends with the right-hand chord on beat 3 held a little longer; bar 8 rolls upward through two chords into the return.",
+    "sections": {
+      "intro": "Harp or celesta figure alone, one note at a time",
+      "verse": "Root on 1, triad on 2 and 3, light",
+      "pre_chorus": "Left hand moves to the fifth on beat 3; right hand adds a ninth",
+      "chorus": "Fuller voicing, right-hand chords on both beats with the strings doubling",
+      "bridge": "Relative key, thinner, right hand in a higher inversion",
+      "breakdown": "Tacet under the solo wind",
+      "solo": "Harp-like arpeggios instead of block chords",
+      "outro": "Final tonic chord on beat 1, rolled and left to ring"
+    },
+    "dynamics": "Beat 1 at 6, beats 2 and 3 at 4-5. The 'pah-pah' must stay lighter than the bass, or the waltz turns into a march.",
+    "register": "MIDI 40..90 (left hand 40..55, right hand 60..90; middle C = 60 = C3)",
+    "harmony": "Close triads, with added ninths and sixths for the fantasy colour; inversions rather than root-position jumps. The left hand plays root or fifth, never a full chord.",
+    "interplay": "Frames the waltz for the melody and leaves the inner strings room on beats 2 and 3. The right hand sits below the melody and above the bass, and never doubles the melody line.",
+    "fake_signs": [
+      "Block chords on all three beats, which removes the waltz frame",
+      "The right hand in the same octave as the melody",
+      "Heavy sustain blurring beats 2 and 3",
+      "A pop backbeat or 4/4 figure under a 3/4",
+      "Root-position chords jumping by leap instead of inverting"
+    ],
+    "references": [
+      {
+        "artist": "Howard Shore",
+        "title": "The Shire",
+        "why": "Light 3/4 harp and piano colour"
+      },
+      {
+        "artist": "John Williams",
+        "title": "Hedwig's Theme",
+        "why": "Celesta melody over a waltz accompaniment"
+      },
+      {
+        "artist": "Joe Hisaishi",
+        "title": "The Path of the Wind",
+        "why": "Waltz-like piano and strings with a clear beat-1 root"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Samuel Adler, The Study of Orchestration (4th ed.), 2016",
+        "url": "",
+        "supports": "skeleton, register, harmony"
+      },
+      {
+        "source": "Nikolai Rimsky-Korsakov, Principles of Orchestration, 1922",
+        "url": "",
+        "supports": "sections, dynamics"
+      },
+      {
+        "source": "No dedicated Cinematic fantasy-orchestral keyboard method or real-player dataset found; the figure is reconstructed from orchestral waltz practice",
+        "url": "",
+        "supports": "repetition, variation, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Cinematic/Keys/ambient-score",
+    "genre": "Cinematic",
+    "instrument": "Keys",
+    "style": "ambient-score",
+    "app_id": null,
+    "also_called": [
+      "drone-keys",
+      "texture-piano"
+    ],
+    "era_region": "US and Europe, about 1975-present",
+    "tempo_bpm": [
+      50,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (no countable pulse)",
+    "setup": "Felt piano with the sustain pedal held across bars, or a warm analog pad. One chord can last 4 or 8 bars; a single high note may be the only event in the phrase.",
+    "skeleton": "A sustained open fifth or triad on beat 1, held for the whole bar with the pedal down. The right hand adds one high note every 4 or 8 bars. Nothing is re-articulated, and the chord changes only when the texture changes.",
+    "figure_length_bars": 2,
+    "repetition": "Static. The same chord repeats for 8 or 16 bars; the interest is in the voicing and the pedal, not in the rhythm.",
+    "variation": "One voice is added or removed, or the top note moves by step, at a texture change every 8 bars.",
+    "phrase_ends": "No fill. The chord is left to ring and the next texture enters over it, or the pedal releases into silence.",
+    "sections": {
+      "intro": "One sustained note, no harmony",
+      "verse": "Open fifth or triad held for the bar",
+      "pre_chorus": "A second voice enters a fifth above",
+      "chorus": "Wider voicing, both hands, pedal held",
+      "bridge": "Chord drops out; one high note remains",
+      "breakdown": "Silence",
+      "solo": "Felt piano with a slow repeated note",
+      "outro": "Final chord left to ring until the picture cuts"
+    },
+    "dynamics": "Very soft: 2-4. The shape comes from the pedal and the voicing, not from accents.",
+    "register": "MIDI 36..88 (low drone and high single notes; middle C = 60 = C3)",
+    "harmony": "Open fifths and triads without a third, or added seconds for colour. Modal and static; the chord does not progress inside a phrase.",
+    "interplay": "Sits under everything and never marks a pulse. It leaves the midrange to the pad or the solo voice and uses silence and release as part of the arrangement.",
+    "fake_signs": [
+      "A rhythmic comping pattern under a static texture",
+      "The chord changing every bar",
+      "Short notes with no pedal or release",
+      "Every chord at full brightness, so there is no distance",
+      "A melodic fill at the texture change"
+    ],
+    "references": [
+      {
+        "artist": "Brian Eno",
+        "title": "1/1 (Music for Airports)",
+        "why": "Sustained piano events inside a static texture"
+      },
+      {
+        "artist": "Vangelis",
+        "title": "Blade Runner Blues",
+        "why": "Slow harmonic change under a sustained pad"
+      },
+      {
+        "artist": "Hans Zimmer",
+        "title": "Cornfield Chase",
+        "why": "Repeated upper figure over a minimal harmonic floor"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Brian Eno, liner notes to Ambient 1: Music for Airports, 1978",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "David Toop, Ocean of Sound, 1995",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "Aria-MIDI, 2025",
+        "url": "https://github.com/loubbrad/aria-midi",
+        "supports": "register (solo piano across genres, not film scoring)"
+      },
+      {
+        "source": "No dedicated Cinematic ambient-score keyboard method or real-player dataset found; the figure is reconstructed from ambient practice",
+        "url": "",
+        "supports": "repetition, variation, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "Cinematic/Keys/western-score",
+    "genre": "Cinematic",
+    "instrument": "Keys",
+    "style": "western-score",
+    "app_id": null,
+    "also_called": [
+      "saloon-piano",
+      "harmonium-western"
+    ],
+    "era_region": "US, about 1939-present",
+    "tempo_bpm": [
+      80,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (6/8 lope)",
+    "setup": "Tack piano, upright piano or harmonium, slightly detuned and dry. Left hand plays root and fifth on the heavy beat, right hand answers on the light beat with a close triad.",
+    "skeleton": "Root on the first dotted quarter, fifth on the second, right-hand triad on the light beat answering the melody. The figure holds for 8 or 16 bars; the only change is a passing sixth or a walk to the next chord at the phrase end.",
+    "figure_length_bars": 2,
+    "repetition": "Steady for a whole section; the melody and the guitar carry the variation.",
+    "variation": "The right-hand triad inverts, or the left hand adds the octave, at the B section.",
+    "phrase_ends": "Bar 4 adds a passing sixth on the light beat; bar 8 walks 5-6-b7 into the final chord.",
+    "sections": {
+      "intro": "Tacet under the solo guitar or harmonica",
+      "verse": "Root and fifth on the heavy beat, triad answer on the light beat",
+      "pre_chorus": "Left hand doubles the octave; right hand moves to the sixth",
+      "chorus": "Fuller voicing with the strings doubling the answer",
+      "bridge": "Minor or modal B section, thinner, left hand root only",
+      "breakdown": "Tacet, or the harmonium holds a single fifth",
+      "solo": "Lope under the solo with a light right-hand answer",
+      "outro": "Final tonic chord on the downbeat, rolled, with the full ensemble"
+    },
+    "dynamics": "Heavy beat 7, light beat 4-5. The answer must stay under the melody, and the heavy beat must be the only accent in the bar.",
+    "register": "MIDI 40..84 (left hand 40..55, right hand 60..84; middle C = 60 = C3)",
+    "harmony": "Root, fifth and a close triad on the light beat; sixths and flat sevenths as passing colour. Diatonic and modal, no jazz extensions.",
+    "interplay": "Shares the lope with the bass and the low strings: the left hand lands with the bass root, the right hand answers with the upper strings. It leaves the melody octave free and never fills the light beat with a run.",
+    "fake_signs": [
+      "A straight 4/4 vamp under a 6/8 lope",
+      "Both dotted quarters accented equally",
+      "Jazz voicings and extensions in a period cue",
+      "The right hand playing in the melody's octave",
+      "A piano run in every bar instead of an answer"
+    ],
+    "references": [
+      {
+        "artist": "Ennio Morricone",
+        "title": "The Good, the Bad and the Ugly (Main Title)",
+        "why": "Sparse period keyboard and guitar colour over a lope"
+      },
+      {
+        "artist": "Elmer Bernstein",
+        "title": "The Magnificent Seven",
+        "why": "March-like western harmony with a light answer"
+      },
+      {
+        "artist": "Jerome Moross",
+        "title": "The Big Country",
+        "why": "Open-interval western harmony with wide spacing"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Kathryn Kalinak, Film Music: A Very Short Introduction, 2010",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1998",
+        "url": "",
+        "supports": "harmony, register, dynamics"
+      },
+      {
+        "source": "No dedicated Cinematic western-score keyboard method or real-player dataset found; the figure is reconstructed from period scoring practice",
+        "url": "",
+        "supports": "repetition, variation, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  }
+]

@@ -1,0 +1,534 @@
+[
+  {
+    "id": "World-Europe/Drums/flamenco-buleria",
+    "genre": "World-Europe",
+    "instrument": "Drums",
+    "style": "flamenco-buleria",
+    "app_id": null,
+    "also_called": [
+      "bulerias",
+      "buleria",
+      "compas de bulerias",
+      "bulerias por medio"
+    ],
+    "era_region": "Andalusia, Spain (Jerez, Seville, Cadiz), 19th century to present",
+    "tempo_bpm": [
+      96,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "12/8",
+        "grouping": "3+3+3+3"
+      }
+    ],
+    "feel": "aksak: 12-beat compas written as 12/8, accents on the sung counts 12, 3, 6, 8 and 10 (steps 1, 4, 7, 9 and 11), 3+3+2+2+2 eighths apart against the 3+3+3+3 notation",
+    "swing": "none (even eighths; the lift comes from the displaced accents, not from swing)",
+    "setup": "Kit set up as a cajon and palmas section: low dry kick for the cajon bass tone, snare rim played side-stick for the palmas, closed hats for the guitar's thumb stroke, two low toms for cajon slaps; no ride, crash only at section joins",
+    "skeleton": "Twelve-beat compas written as one 12/8 bar of 12 eighths in four groups of three. Step 1 is count 12, step 4 is count 3, step 7 is count 6, step 9 is count 8, step 11 is count 10. Side-stick marks those five accents; kick under counts 12 and 6 with a pickup on count 11; closed hats tick the eighths between the claps. The accents fall 3+3+2+2+2 eighths apart against the 3+3+3+3 notation, which is why the cycle leans forward instead of settling like a waltz.",
+    "figure_length_bars": 1,
+    "repetition": "The compas repeats unchanged for long stretches; the guitar or the cante changes, the accent map does not",
+    "variation": "1 to 3 steps per pass: a kick on count 8, a palmas ghost on count 5, a shifted hat, a cajon slap in the last count",
+    "phrase_ends": "Llamada across the last two counts: a three or four note cajon or tom figure over steps 10 to 12, then the cycle restarts on count 12",
+    "sections": {
+      "intro": "Guitar falseta or palmas alone; the kit enters on a llamada at the top of a cycle and never on a counting-in bar",
+      "verse": "Cante enters; side-stick and kick keep the compas at medium density while the hats thin to the eighths that matter",
+      "pre_chorus": "No pop-style pre-chorus: a rising falseta or a two-cycle subida lifts into the estribillo",
+      "chorus": "Estribillo: claps instead of side-stick, denser hats, kicks on counts 12, 6 and 8, jaleo over the top",
+      "bridge": "Falseta or baile solo: compas only, kick and palmas, no fills",
+      "breakdown": "Palmas and cajon alone; the kit drops to rim and kick while the dancer's foot carries the accents",
+      "solo": "Baile or guitar solo: the compas stays fixed while the soloist plays across it",
+      "outro": "Cierre: the last two cycles push slightly and end on a three-chord descent or an abrupt stop on count 10"
+    },
+    "dynamics": "Accents 7 to 9 on the five claps, 5 to 6 on the cajon counts, 2 to 3 on the ghost ticks; the accents must stay louder than every fill",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks to the guitar's thumb and to the palmas; the bass doubles the thumb; the cante keeps the middle register free; the dancer's foot marks the same five accents",
+    "fake_signs": [
+      "A straight 4/4 rock beat with a 3-3-2 backbeat pretending to be bulerias",
+      "A crash or open hat on every cycle instead of only at section joins",
+      "Hats on every eighth at one velocity, which flattens the 3+3+2+2+2 accent map",
+      "Kick on all four dotted-quarter pulses, which turns the compas into a waltz",
+      "Fills that erase the compas instead of landing back on count 12"
+    ],
+    "references": [
+      {
+        "artist": "Camarón de la Isla",
+        "title": "Homenaje a Federico",
+        "why": "Bulerías from La leyenda del tiempo (1979); palmas and cajon hold the 12-count while the voice floats over it"
+      },
+      {
+        "artist": "Paco de Lucía",
+        "title": "El Chorruelo",
+        "why": "Guitar-led bulerías; listen to the thumb marking the compas and the rasgueo filling the gaps between counts"
+      },
+      {
+        "artist": "Camarón de la Isla",
+        "title": "Viejo mundo",
+        "why": "Late-1970s bulerías with a relaxed compas and very sparse percussion"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Gerhard Graf-Martinez, Flamenco Guitar Method, Vol. 1, 2002",
+        "url": "",
+        "supports": "skeleton, phrase_ends, dynamics, interplay"
+      },
+      {
+        "source": "Claus Schreiner (ed.), Flamenco: Gypsy Dance and Music from Andalusia, 1990",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "No dedicated English-language flamenco drum-kit method found; the kit orchestration is adapted from palmas and cajon practice",
+        "url": "",
+        "supports": "setup, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "World-Europe/Drums/flamenco-rumba",
+    "genre": "World-Europe",
+    "instrument": "Drums",
+    "style": "flamenco-rumba",
+    "app_id": null,
+    "also_called": [
+      "rumba flamenca",
+      "rumba catalana",
+      "rumba gitana"
+    ],
+    "era_region": "Andalusia and Catalonia, Spain, 20th century to present",
+    "tempo_bpm": [
+      90,
+      118
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; a light push on the upstrokes is optional and is not swing)",
+    "setup": "Tight kit or cajon plus kit: dry kick, side-stick or clap on 2 and 4, closed hats on eighths, open hat on the 'and' of 4, shaker optional",
+    "skeleton": "4/4, 16 steps. Kick on 1, the 'and' of 2 (step 7), 3 (step 9) and the 'and' of 4 (step 15); side-stick on 2 and 4; closed hats on the eighths; an open hat lifts the 'and' of 4. There is no 12-count compas and no displaced accent map: this is a straight rumba groove that the guitar's strum rides.",
+    "figure_length_bars": 1,
+    "repetition": "Two-bar groove repeated for the whole copla; the guitar changes chords over it, the drums do not change",
+    "variation": "1 to 3 steps: a kick on the 'and' of 3, a closed hat on the last 16th, a light snare ghost before beat 3",
+    "phrase_ends": "The last beat turns: two toms and a snare, or the open hat plus a kick, landing on beat 1 of the next section",
+    "sections": {
+      "intro": "Guitar and palmas alone for 4 or 8 bars; the kit enters on the second cycle with the open-hat lift",
+      "verse": "Cante over the light rumba pocket; hats stay on eighths and the kick leaves beats 2 and 4 clear",
+      "pre_chorus": "No separate pre-chorus; the guitar's subida marks the lift and the drums add the open hat on every 'and' of 4",
+      "chorus": "Estribillo: claps on 2 and 4 instead of side-stick, a busier kick, brighter hats, the open hat on the 'and' of 4",
+      "bridge": "Falseta or guitar solo over the same groove, with the kit dropping to kick and side-stick",
+      "breakdown": "Palmas and cajon only; the kit rests or plays shaker",
+      "solo": "Guitar solo over the full groove, fills kept to the last beat",
+      "outro": "Final cadence on the tonic with a single crash on the last downbeat, no fade"
+    },
+    "dynamics": "Kick 6 to 8, side-stick 6 to 7, hats 4 to 5, open hat 5; the groove stays even because the guitar's strum, not the kit, carries the energy",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and bass share the 1, 'and' of 2, 3, 'and' of 4 map; the side-stick leaves the guitar's strum and the voice clear; palmas can replace the side-stick without changing the groove",
+    "fake_signs": [
+      "Playing it as a 12-beat bulerias with accents on 12, 3, 6, 8 and 10",
+      "Four-on-the-floor kick, which turns rumba into disco",
+      "A dense ghost-note snare under the cante",
+      "No open-hat lift on the 'and' of 4, which removes the rumba's lift",
+      "A crash every four bars instead of only at the end"
+    ],
+    "references": [
+      {
+        "artist": "Paco de Lucía",
+        "title": "Entre dos aguas",
+        "why": "The reference rumba flamenca: guitar strum over a light, even 4/4 with an open-hat lift at the end of each phrase"
+      },
+      {
+        "artist": "Camarón de la Isla",
+        "title": "Volando voy",
+        "why": "Rumba with a relaxed kit and palmas; the voice sits inside the groove rather than on top of it"
+      },
+      {
+        "artist": "Gipsy Kings",
+        "title": "Bamboléo",
+        "why": "Large-venue rumba: claps on 2 and 4, kick on 1 and 3, straight eighths on the hats"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Gerhard Graf-Martinez, Flamenco Guitar Method, Vol. 2, 2003",
+        "url": "",
+        "supports": "skeleton, dynamics, phrase_ends"
+      },
+      {
+        "source": "Claus Schreiner (ed.), Flamenco: Gypsy Dance and Music from Andalusia, 1990",
+        "url": "",
+        "supports": "sections, era_region, interplay"
+      },
+      {
+        "source": "No dedicated English-language rumba flamenca drum-kit method found; the kit part is adapted from cajon and palmas practice",
+        "url": "",
+        "supports": "setup, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "World-Europe/Drums/musette-waltz",
+    "genre": "World-Europe",
+    "instrument": "Drums",
+    "style": "musette-waltz",
+    "app_id": null,
+    "also_called": [
+      "valse musette",
+      "bal musette",
+      "java musette"
+    ],
+    "era_region": "France (Paris and Auvergne), about 1900 to present",
+    "tempo_bpm": [
+      168,
+      204
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (even eighths; the lilt comes from the one-beat-per-bar accordion 'pompe', not from triplet swing)",
+    "setup": "Light kit or brushes: soft kick, side-stick or brush on beats 2 and 3, closed hats on eighths; the accordion owns the midrange, so the kit stays thin and low",
+    "skeleton": "3/4, 12 steps in three groups of four. Kick on beat 1 (the 'oom'), side-stick on beats 2 and 3 (the 'pah-pah'), closed hats on the eighths. There is no backbeat on 2 and 4 because the bar has only three beats, and the third beat is as strong as the second.",
+    "figure_length_bars": 1,
+    "repetition": "The oom-pah-pah repeats for the whole strain, usually 8 or 16 bars, with no fills inside the strain",
+    "variation": "1 to 3 steps: a light kick on the 'and' of 3, a closed hat on the last 16th, a brush swirl at a phrase end",
+    "phrase_ends": "The last bar of an 8-bar strain gets a small snare-and-tom turn or a single brush sweep; the final bar of the tune gets a ritardando and a held chord",
+    "sections": {
+      "intro": "Accordion alone for 4 bars, or 4 bars of oom-pah-pah with the melody entering on bar 5",
+      "verse": "Couplet: kick on 1, side-stick on 2 and 3, hats on eighths, nothing else",
+      "pre_chorus": "No pre-chorus; the accordion's register change or a two-bar banjo break marks the lift",
+      "chorus": "Refrain: same waltz with a slightly louder kick, brushes on the snare and a light crash on the first beat of the strain",
+      "bridge": "Accordion or banjo solo over the oom-pah-pah, kit unchanged",
+      "breakdown": "Accordion and banjo alone, or accordion and double bass, for 4 or 8 bars",
+      "solo": "Accordion solo; the kit marks beats 1, 2 and 3 and adds nothing",
+      "outro": "Ritardando over the last two bars, a final beat-1 chord and a long accordion ring-out"
+    },
+    "dynamics": "Kick 6 to 7, side-stick 6 to 7, hats 4 to 5; the third beat is never weaker than the second, and the kit never swells into the accordion's register",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The kick locks with the accordion's left-hand bass button on beat 1; the side-stick doubles the left-hand chord on 2 and 3; the kit leaves the melody and the banjo's offbeats alone",
+    "fake_signs": [
+      "A 4/4 pop backbeat squeezed into a 3/4 bar",
+      "A heavy rock kick and snare under a light accordion",
+      "Straight 8th hats at one velocity with no accent on beat 1",
+      "No ritardando on the final bar",
+      "A crash on every strain instead of only at the top of the refrain"
+    ],
+    "references": [
+      {
+        "artist": "Yvette Horner",
+        "title": "Reine de musette",
+        "why": "The valse musette reference: one strong beat, two light 'pah' chords, melody on top"
+      },
+      {
+        "artist": "Aimable",
+        "title": "Le dénicheur",
+        "why": "Bal musette accordion with a dry, even waltz accompaniment and no drum-kit clutter"
+      },
+      {
+        "artist": "André Verchuren",
+        "title": "Au vieux bal musette",
+        "why": "Dance-hall musette; listen to how the accompaniment marks beat 1 and lets beats 2 and 3 bounce"
+      }
+    ],
+    "sources": [
+      {
+        "source": "André Astier and Joss Baselli, Méthode d'accordéon, Henry Lemoine",
+        "url": "",
+        "supports": "setup, skeleton, dynamics"
+      },
+      {
+        "source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Vol. 8: Europe, 2000",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "No dedicated English-language musette drum-kit method found; the kit part is adapted from the accordion's left-hand oom-pah-pah",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "World-Europe/Drums/klezmer-freylekhs",
+    "genre": "World-Europe",
+    "instrument": "Drums",
+    "style": "klezmer-freylekhs",
+    "app_id": null,
+    "also_called": [
+      "freylekhs",
+      "freilach",
+      "freilechs"
+    ],
+    "era_region": "Eastern Europe (Bessarabia, Galicia, Ukraine) and North America, 19th century to present",
+    "tempo_bpm": [
+      132,
+      168
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (even 8ths with a slight lift on the offbeat pushes; not triplet swing)",
+    "setup": "Marching-band kit: kick, snare, closed hats, no ride; the snare is the 'tsum' and the kick the 'boom' of the accompaniment, with the clarinet out in front",
+    "skeleton": "4/4, 16 steps, two-feel. Kick on 1 and 3 with offbeat pushes on the 'and' of 2 (step 7) and the 'and' of 4 (step 15); snare on 2 and 4; closed hats on the eighths; a 16th snare ghost just before each backbeat. The pulse is a dance march, not a rock backbeat: beats 1 and 3 carry the same weight as 2 and 4.",
+    "figure_length_bars": 2,
+    "repetition": "The two-bar two-feel repeats under the A and B strains; the tune changes every 8 bars, the groove does not",
+    "variation": "1 to 3 steps: an extra kick on the 'and' of 3, a second ghost on the 'a' of 2, a snare pickup at a strain end",
+    "phrase_ends": "The last bar of a strain gets a two-beat snare and tom turnaround, often with a kick on the 'and' of 4; the final coda accelerates",
+    "sections": {
+      "intro": "Clarinet doina or a 4-bar kick-and-snare march; the kit starts on beat 1 with no count-in",
+      "verse": "A strain: two-feel, clarinet melody, accordion or tsimbl chords on the offbeats",
+      "pre_chorus": "No pre-chorus; the last two bars of the A strain push the offbeat and the drums add a snare pickup",
+      "chorus": "B strain: louder snare, kick on every beat, hats on eighths, the whole band on the offbeat 'tsum'",
+      "bridge": "Clarinet or accordion solo over the same two-feel, kit dropping to kick and side-stick",
+      "breakdown": "Clarinet and accordion alone, or a drum break of kick and snare for 2 bars",
+      "solo": "Clarinet solo; the kit keeps the two-feel and answers only at phrase ends",
+      "outro": "Coda: the tune accelerates, the kit moves to a marching snare figure and ends on a unison hit"
+    },
+    "dynamics": "Kick 7 to 8, snare 7 to 8 on 2 and 4, hats 4 to 5, ghosts 2 to 3; the offbeat chords are lighter than the backbeat and the clarinet is never covered",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and bass share beats 1 and 3; the snare's 2 and 4 answer the accordion's offbeat 'tsum'; the kit leaves the clarinet's ornaments and the tsimbl's counterline uncovered",
+    "fake_signs": [
+      "A straight rock backbeat with a loud 2 and 4 and no offbeat push",
+      "Ride cymbal wash over the clarinet",
+      "No accelerando in the coda",
+      "A funk or shuffle feel where the dance wants a march",
+      "Fills on every four bars instead of at strain ends"
+    ],
+    "references": [
+      {
+        "artist": "Klezmer Conservatory Band",
+        "title": "Tants a Freylekhs",
+        "why": "A freylekhs played as a dance: two-feel kick, offbeat chords, clarinet out front"
+      },
+      {
+        "artist": "Naftule Brandwein",
+        "title": "Der Heyser Bulgar",
+        "why": "The clarinet's krekhts and the driving offbeat accompaniment of the same repertoire, one dance step away from freylekhs"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Henry Sapoznik and Pete Sokolow, The Compleat Klezmer, 1987",
+        "url": "",
+        "supports": "sections, phrase_ends, era_region"
+      },
+      {
+        "source": "Seth Rogovoy, Klezmer! Jewish Music from Old World to Our American Century, 2000",
+        "url": "",
+        "supports": "interplay, era_region"
+      },
+      {
+        "source": "No dedicated klezmer drum-kit method found; the kit part is adapted from the march two-feel of the repertoire",
+        "url": "",
+        "supports": "skeleton, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "World-Europe/Drums/fado",
+    "genre": "World-Europe",
+    "instrument": "Drums",
+    "style": "fado",
+    "app_id": null,
+    "also_called": [
+      "fado de Lisboa",
+      "fado corrido",
+      "fado canção"
+    ],
+    "era_region": "Portugal (Lisbon, Coimbra), about 1820 to present",
+    "tempo_bpm": [
+      58,
+      84
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight, unhurried; rubato belongs to the singer, not to the drums)",
+    "setup": "No kit in classic fado: a shaker, a soft kick and a side-stick, or brushes only. The guitarra portuguesa and the viola carry the rhythm, so the kit is an optional whisper",
+    "skeleton": "4/4, 16 steps, almost nothing. Soft kick on 1 and 3, side-stick on 2 and 4, shaker on the eighths at low velocity. The part marks time for a singer who phrases across it; it never drives and never fills inside a verse.",
+    "figure_length_bars": 2,
+    "repetition": "The same two-bar marking repeats under the whole strophe; the guitar changes, the drums do not",
+    "variation": "1 to 3 steps: the shaker doubles into 16ths in the last beat, a soft kick marks the 'and' of 4, a single brush sweep at the end of a strophe",
+    "phrase_ends": "The last bar gets two or three soft snare notes or a brush sweep, then the kick alone; there is no crash",
+    "sections": {
+      "intro": "Guitarra portuguesa alone for 4 or 8 bars; no drums",
+      "verse": "Strophic letra: kick on 1 and 3, side-stick on 2 and 4, shaker on eighths, all at low velocity",
+      "pre_chorus": "No pre-chorus; the guitar's harmonic turn marks the refrain",
+      "chorus": "Refrão: the same marking with slightly louder shaker and a light snare instead of side-stick",
+      "bridge": "Guitarra solo or a guitarra and viola interlude; drums out",
+      "breakdown": "Voice and viola alone, or voice and guitarra; drums out",
+      "solo": "Guitarra solo over brushes only",
+      "outro": "Final cadence on the tonic, no fill, no crash; the last chord rings"
+    },
+    "dynamics": "Everything 3 to 6; the loudest note in the arrangement is the voice, and the kit must stay under it",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Follows the singer's breath rather than a fixed backbeat; the shaker aligns with the viola's chord changes; nothing in the kit competes with the guitarra's treble strings",
+    "fake_signs": [
+      "A pop or rock backbeat with a loud snare on 2 and 4",
+      "Fills at the end of every verse",
+      "A crash or an open hat anywhere",
+      "Drums louder than the voice",
+      "A fixed groove that ignores the singer's rubato"
+    ],
+    "references": [
+      {
+        "artist": "Amália Rodrigues",
+        "title": "Barco Negro",
+        "why": "Voice-led fado; the accompaniment marks time and leaves the phrasing to the singer"
+      },
+      {
+        "artist": "Mariza",
+        "title": "Ó Gente da Minha Terra",
+        "why": "Modern fado with a very light rhythm section and the guitarra portuguesa in front"
+      },
+      {
+        "artist": "Carlos do Carmo",
+        "title": "Lisboa Menina e Moça",
+        "why": "Orchestral fado where the pulse stays implicit rather than drummed"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Paul Vernon, A History of the Portuguese Fado, 1998",
+        "url": "",
+        "supports": "sections, era_region, interplay"
+      },
+      {
+        "source": "No dedicated fado drum-kit method found, because classic fado uses no drum kit; the part is a modern session adaptation",
+        "url": "",
+        "supports": "skeleton, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "World-Europe/Drums/tarantella",
+    "genre": "World-Europe",
+    "instrument": "Drums",
+    "style": "tarantella",
+    "app_id": null,
+    "also_called": [
+      "tarantella napoletana",
+      "pizzica tarantata",
+      "taranta"
+    ],
+    "era_region": "Southern Italy (Naples, Puglia, Sicily), 17th century to present",
+    "tempo_bpm": [
+      152,
+      184
+    ],
+    "meters": [
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (even eighths in 6/8; the dance lift comes from the tambourine accents)",
+    "setup": "Tambourine is the lead voice, with kick, snare and toms behind it; a tamburello or frame drum if one is available",
+    "skeleton": "6/8, 12 steps in two groups of six. Kick on the two dotted-quarter beats (steps 1 and 7), snare on the last eighth of each group (steps 3 and 9), tambourine on every eighth. The tambourine is not decoration: it states the 6/8 and drives the accelerando.",
+    "figure_length_bars": 1,
+    "repetition": "One or two bars repeated for the whole dance; the tempo rises across the performance, the pattern does not change",
+    "variation": "1 to 3 steps: a kick push on the fourth eighth, a snare pickup on the fifth, a tambourine accent on the last eighth",
+    "phrase_ends": "The last bar of an 8-bar strain gets three toms or a snare roll into the next strain; the coda accelerates and ends on a unison hit",
+    "sections": {
+      "intro": "Tambourine alone for 4 or 8 bars, setting the 6/8 before the melody enters",
+      "verse": "Dance tune A: kick on 1 and 7, snare on 3 and 9, tambourine on every eighth",
+      "pre_chorus": "No pre-chorus; the tune's B section arrives with a louder tambourine and a kick on every dotted-quarter",
+      "chorus": "B strain: fuller tambourine, snare on 3 and 9, toms at phrase ends, the tempo already rising",
+      "bridge": "Organetto or mandolin solo over the same 6/8, kit at dance density",
+      "breakdown": "Tambourine and claps alone, or a drum break of kick and snare",
+      "solo": "Organetto or violin solo; the tambourine keeps the eighth pulse",
+      "outro": "Coda: the tempo accelerates, the tambourine shakes continuously and the band ends on a unison hit"
+    },
+    "dynamics": "Tambourine 5 to 8 with accents on the last eighth of each group, kick 6 to 8, snare 7; the tambourine is the loudest thing in the kit",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The tambourine's eighths are the spine; kick and bass mark the two dotted-quarter beats; the snare answers the dance step on the last eighth of each group",
+    "fake_signs": [
+      "Playing it in 4/4 with a rock backbeat",
+      "No tambourine, or a tambourine that only plays on 2 and 4",
+      "A fixed tempo with no accelerando",
+      "Heavy cymbal wash over the organetto or violin",
+      "Fills that break the 6/8 instead of landing inside it"
+    ],
+    "references": [
+      {
+        "artist": "Christina Pluhar and L'Arpeggiata",
+        "title": "Tarantella napoletana, Tono hypodorico",
+        "why": "A recorded tarantella with the 6/8 patter and the tambourine pulse clearly audible"
+      },
+      {
+        "artist": "Gioachino Rossini",
+        "title": "La Danza (Tarantella napoletana)",
+        "why": "The concert-hall tarantella: listen to the 6/8 eighth-note drive and the accelerating coda"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Vol. 8: Europe, 2000",
+        "url": "",
+        "supports": "sections, era_region, setup"
+      },
+      {
+        "source": "Ernesto de Martino, The Land of Remorse: A Study of Southern Italian Tarantism, 2005 (English translation)",
+        "url": "",
+        "supports": "era_region"
+      },
+      {
+        "source": "No dedicated tarantella drum-kit method found; the kit part is adapted from tambourine practice",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  }
+]

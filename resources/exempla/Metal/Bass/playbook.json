@@ -1,0 +1,1070 @@
+[
+  {
+    "id": "Metal/Bass/doom-metal",
+    "genre": "Metal",
+    "instrument": "Bass",
+    "style": "doom-metal",
+    "app_id": null,
+    "also_called": [
+      "doom-bass",
+      "traditional-doom-bass"
+    ],
+    "era_region": "UK and US, 1970 to present",
+    "tempo_bpm": [
+      50,
+      75
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none (straight, behind the beat)",
+    "setup": "Precision or Rickenbacker bass in C standard or drop C, heavy flats or worn rounds, fuzz or a driven tube amp, pick or heavy fingers.",
+    "skeleton": "The bass covers the riff by doubling it an octave below the guitar and holding the root through the guitar's power-chord changes: root on beat 1, root again on beat 2, fifth on beat 3, flat seventh on beat 4, with a chromatic approach into the next bar. It moves in whole and half notes, never in 16ths, and lets the fuzz carry the sustain.",
+    "figure_length_bars": 2,
+    "repetition": "Very high: one 2-bar line runs for 8 or 16 bars while the guitar changes chords above it.",
+    "variation": "Lifts the beat-2 root to the octave, or turns the beat-4 flat seventh into a sixth, once every four bars.",
+    "phrase_ends": "A fifth, octave and flat seventh in the last two beats of bar 4; a chromatic approach in bar 8 into the next section.",
+    "sections": {
+      "intro": "Tacet or a single sustained root under feedback for 4 to 8 bars.",
+      "verse": "Root-fifth line in half notes, fuzz on, locked to the kick's three accents.",
+      "pre_chorus": "Usually absent; if present, the same line with the fifth doubled and a 4-bar climb.",
+      "chorus": "Adds octave doubling on every root and a higher fifth; still no 16ths.",
+      "bridge": "Holds a single root or drops out for 4 to 8 bars under organ or clean guitar.",
+      "breakdown": "One low root per bar with a slide, then the riff returns.",
+      "solo": "Pedals the root and fifth under the solo.",
+      "outro": "The main line to a fade, or a final low root with a long ring-out."
+    },
+    "dynamics": "Beat-1 root is the loudest note; the fifth and flat seventh are softer; no ghost notes; slides are audible and deliberate.",
+    "register": "MIDI 28..48 (E1 to C3; middle C = 60 = C3)",
+    "harmony": "Roots and fifths with a flat seventh and a chromatic approach; the bass stays on the chord root while the guitar moves through inversions.",
+    "interplay": "Locks to the kick on beat 1 and beat 3; holds the low end while the guitar takes the power chords; leaves the midrange to the vocal and organ.",
+    "fake_signs": [
+      "Following every guitar chord change instead of holding the root",
+      "16th-note busy work under a whole-note riff",
+      "A clean, mid-scooped tone that disappears under the fuzz",
+      "No slide or approach into the next section"
+    ],
+    "references": [
+      {
+        "artist": "Black Sabbath",
+        "title": "Black Sabbath",
+        "why": "Root-fifth doom line under a slow riff"
+      },
+      {
+        "artist": "Candlemass",
+        "title": "Solitude",
+        "why": "Heavy sustained bass with chromatic approaches"
+      },
+      {
+        "artist": "Electric Wizard",
+        "title": "Funeralopolis",
+        "why": "Fuzz bass doubling the riff an octave down"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Toni Bechtold et al., The Lucerne Groove Library, Behavior Research Methods, 2026",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "repetition, interplay"
+      },
+      {
+        "source": "Robert Walser, Running with the Devil: Power, Gender, and Madness in Heavy Metal Music, 1993",
+        "url": "",
+        "supports": "harmony, skeleton"
+      },
+      {
+        "source": "No dedicated doom-metal bass method found; the sustained root-fifth approach is drawn from recordings and genre histories",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Metal/Bass/sludge",
+    "genre": "Metal",
+    "instrument": "Bass",
+    "style": "sludge",
+    "app_id": null,
+    "also_called": [
+      "sludge-bass",
+      "sludge-metal-bass"
+    ],
+    "era_region": "US South and Midwest, late 1980s to present",
+    "tempo_bpm": [
+      60,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none, loose",
+    "setup": "Heavily distorted bass, often through a guitar or fuzz head, in C or B standard; thick strings, pick, amp gain high enough to blur the note.",
+    "skeleton": "The bass covers the riff by playing it in unison with the guitar: 8th-note roots with a dead note in every gap, fifth on beat 3, flat seventh on beat 4. The dead notes are the point; they keep the riff churning instead of sustaining.",
+    "figure_length_bars": 2,
+    "repetition": "High: a 1-bar chug figure repeats for 8 bars or more.",
+    "variation": "Moves the flat seventh to a sixth or the closing fifth to the octave, and adds a bend before the section change.",
+    "phrase_ends": "A fifth, flat seventh, fifth and chromatic approach in the last two beats of bar 8.",
+    "sections": {
+      "intro": "Feedback or a single root; the bass may enter alone before the drums.",
+      "verse": "8th-note chugs with dead notes, unison with the guitar.",
+      "pre_chorus": "A 2- or 4-bar tag on the same riff, usually louder rather than different.",
+      "chorus": "Same riff, more gain and more dead notes; no new harmonic movement.",
+      "bridge": "A noise break or a single held root with feedback.",
+      "breakdown": "One low note per bar with a slide.",
+      "solo": "Pedals the root while the guitar or noise solo happens.",
+      "outro": "The riff to a feedback fade."
+    },
+    "dynamics": "Hard, even 8ths; dead notes are quieter than the roots but still audible; no ghost notes in the funk sense.",
+    "register": "MIDI 28..48",
+    "harmony": "Roots and fifths, flat seventh, chromatic approaches; the bass doubles the guitar rather than harmonising it.",
+    "interplay": "Locked to the guitar and kick chugs; the distorted bass and guitar share the same midrange; the vocal has to fight through, which is part of the sound.",
+    "fake_signs": [
+      "Clean, polite bass under a distorted riff",
+      "Long sustained roots where the riff needs dead notes",
+      "Following the chord changes instead of the riff",
+      "No bend or slide into the next section"
+    ],
+    "references": [
+      {
+        "artist": "Melvins",
+        "title": "Night Goat",
+        "why": "Distorted unison riff with dead-note gaps"
+      },
+      {
+        "artist": "Eyehategod",
+        "title": "Take as Needed for Pain",
+        "why": "Loose, feedback-heavy bass doubling"
+      },
+      {
+        "artist": "Crowbar",
+        "title": "Planets Collide",
+        "why": "Slow, heavy chug with sustained distortion"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated sludge bass method or dataset found; the distorted chug approach is documented in recordings and interviews",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Robert Walser, Running with the Devil: Power, Gender, and Madness in Heavy Metal Music, 1993",
+        "url": "",
+        "supports": "harmony, skeleton"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "dynamics, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Metal/Bass/thrash",
+    "genre": "Metal",
+    "instrument": "Bass",
+    "style": "thrash",
+    "app_id": null,
+    "also_called": [
+      "thrash-bass",
+      "bay-area-bass"
+    ],
+    "era_region": "US and Germany, 1981 to present",
+    "tempo_bpm": [
+      160,
+      220
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "P-bass or J-bass with roundwounds, a pick, a bright amp and a slight overdrive; standard or Eb tuning.",
+    "skeleton": "The bass covers the riff by playing it in unison with the guitar an octave down: a picked gallop on the root in beats 1 and 2, fifth in beat 3, root and flat seventh in beat 4, with a chromatic approach on the last 16th. It doubles the guitar's palm-mute pattern note for note.",
+    "figure_length_bars": 2,
+    "repetition": "High within a verse, but the line changes with each riff.",
+    "variation": "Takes the beat-3 fifth up an octave, or turns the flat seventh into a sixth for the run back to the root.",
+    "phrase_ends": "An 8th-note root pulse with a fifth, flat seventh, sixth and approach in the last two beats of bar 8.",
+    "sections": {
+      "intro": "Tacet for 4 bars or a single root under the riff.",
+      "verse": "Picked gallop in unison with the guitar, chromatic approach at the end of the phrase.",
+      "pre_chorus": "A stepwise climb with the guitar, usually 5-6-b7-A.",
+      "chorus": "Adds octaves on the downbeats and a busier approach figure.",
+      "bridge": "Half-time breakdown on a pedal root.",
+      "breakdown": "One root per bar with a slide.",
+      "solo": "Pedals the root under the solo.",
+      "outro": "Unison riff to a hard stop."
+    },
+    "dynamics": "Hard pick attack, even 16ths, accent on the first note of each group; no ghost notes.",
+    "register": "MIDI 28..52",
+    "harmony": "Roots, fifths, octaves and chromatic approaches; no extended chords.",
+    "interplay": "Locks to the kick's chug pattern and to the guitar's pick attack; leaves the high midrange to the vocal and guitar.",
+    "fake_signs": [
+      "Long roots under a palm-muted 16th riff",
+      "Fingers instead of a pick where the attack needs to cut",
+      "A walking line in a thrash verse",
+      "No chromatic approach into the next riff"
+    ],
+    "references": [
+      {
+        "artist": "Metallica",
+        "title": "Battery",
+        "why": "Picked unison riff with a chromatic run"
+      },
+      {
+        "artist": "Slayer",
+        "title": "Raining Blood",
+        "why": "Fast unison tremolo riffing"
+      },
+      {
+        "artist": "Megadeth",
+        "title": "Holy Wars... The Punishment Due",
+        "why": "Riff changes tracked note for note"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Alex Webster, Extreme Metal Bass: Essential Techniques, Concepts, and Applications for Metal Bassists, 2011",
+        "url": "",
+        "supports": "skeleton, harmony, dynamics"
+      },
+      {
+        "source": "Toni Bechtold et al., The Lucerne Groove Library, Behavior Research Methods, 2026",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "repetition, interplay"
+      },
+      {
+        "source": "Robert Walser, Running with the Devil: Power, Gender, and Madness in Heavy Metal Music, 1993",
+        "url": "",
+        "supports": "harmony, skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Metal/Bass/death-metal",
+    "genre": "Metal",
+    "instrument": "Bass",
+    "style": "death-metal",
+    "app_id": null,
+    "also_called": [
+      "death-bass",
+      "brutal-death-bass"
+    ],
+    "era_region": "US, Sweden and the UK, 1984 to present",
+    "tempo_bpm": [
+      180,
+      260
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "double-time",
+    "swing": "none",
+    "setup": "Bright, clicky bass with new roundwounds, a pick and heavy compression; often tuned to C or B standard.",
+    "skeleton": "The bass covers the riff with tremolo picking: straight 16ths on the root, a tritone shift in the second half of the bar, back to the root and a flat seventh at the end, in unison with the guitar and locked to the kick. In blast sections it plays the same 16ths as the double kick.",
+    "figure_length_bars": 2,
+    "repetition": "Each riff section repeats for 4 to 8 bars; the line changes when the riff changes.",
+    "variation": "Moves the tritone one 16th early and closes on the tritone instead of the flat seventh.",
+    "phrase_ends": "Tremolo 16ths on the root, then a tritone, fifth, flat seventh and approach in the last two beats of bar 8.",
+    "sections": {
+      "intro": "Tacet or a low root under a slow intro riff.",
+      "verse": "Tremolo 16ths in unison with the guitar, locked to the double kick.",
+      "pre_chorus": "A half-time tag or a chromatic climb.",
+      "chorus": "A slower, wider riff with sustained roots and octaves.",
+      "bridge": "A groove section with a 2 and 4 feel, or a bass-only break.",
+      "breakdown": "Half-time chugs with dead notes.",
+      "solo": "Pedals the root under the solo.",
+      "outro": "Final riff and a hard stop."
+    },
+    "dynamics": "Even 16ths, hard accent on the first note of each beat; no dynamics per note, the phrasing is in the riff.",
+    "register": "MIDI 28..50",
+    "harmony": "Roots, tritones, flat sevenths and fifths; the bass follows the guitar's dissonant intervals instead of filling in chord tones.",
+    "interplay": "Shares every 16th with the kick; doubles the guitar's tremolo; leaves the vocal alone in the midrange.",
+    "fake_signs": [
+      "Long notes under a tremolo riff",
+      "A clean tone that cannot be heard under the guitars",
+      "Following a chord progression instead of the riff",
+      "No tritone or flat seventh in the line"
+    ],
+    "references": [
+      {
+        "artist": "Death",
+        "title": "Pull the Plug",
+        "why": "Tremolo unison bass under a blast"
+      },
+      {
+        "artist": "Morbid Angel",
+        "title": "Immortal Rites",
+        "why": "Dissonant riff doubled an octave down"
+      },
+      {
+        "artist": "Cannibal Corpse",
+        "title": "Hammer Smashed Face",
+        "why": "Clicky bass locked to double kick"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Alex Webster, Extreme Metal Bass: Essential Techniques, Concepts, and Applications for Metal Bassists, 2011",
+        "url": "",
+        "supports": "skeleton, harmony, dynamics"
+      },
+      {
+        "source": "Igor Pereira et al., MoisesDB, ISMIR 2023",
+        "url": "https://github.com/moises-ai/moises-db",
+        "supports": "interplay, dynamics"
+      },
+      {
+        "source": "Toni Bechtold et al., The Lucerne Groove Library, Behavior Research Methods, 2026",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "repetition, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Metal/Bass/black-metal",
+    "genre": "Metal",
+    "instrument": "Bass",
+    "style": "black-metal",
+    "app_id": null,
+    "also_called": [
+      "black-bass",
+      "raw-black-bass"
+    ],
+    "era_region": "Norway, Sweden and the global underground, 1984 to present",
+    "tempo_bpm": [
+      160,
+      220
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "double-time",
+    "swing": "none",
+    "setup": "Thin, distorted bass with old strings, a pick and a trebly amp; often in E standard or drop D, mixed low so it blends with the guitars.",
+    "skeleton": "The bass covers the riff with tremolo picking in the upper register: 16ths alternating the tonic and the tritone, then the octave and the tritone again, droning across the chord changes. Degrees are relative to the key tonic, so the line does not follow the guitar's chords.",
+    "figure_length_bars": 2,
+    "repetition": "Very high: one tremolo figure runs for 8 or 16 bars under the blast.",
+    "variation": "Drops the octave back to the tonic and turns the last tritone into a fifth.",
+    "phrase_ends": "A tremolo drone for two beats, then fifth, flat seventh and a chromatic approach in the last two beats of bar 8.",
+    "sections": {
+      "intro": "Tacet, or a low drone under ambient keys.",
+      "verse": "Tremolo 16ths on tonic and tritone, drone across the changes.",
+      "pre_chorus": "Usually absent.",
+      "chorus": "A slower tremolo line with the octave doubled.",
+      "bridge": "A held root or a clean bass line under the ambience.",
+      "breakdown": "A single tremolo chord held while the drums stop.",
+      "solo": "Tremolo drone under the lead.",
+      "outro": "Fade on the drone, or a final unison hit."
+    },
+    "dynamics": "Even, thin and cold; the bass is not meant to be loud, only present; no ghost notes.",
+    "register": "MIDI 33..50",
+    "harmony": "Tonic, tritone, fifth and octave; key-relative rather than chord-relative, which is what makes the drone work.",
+    "interplay": "Blends with the guitar's tremolo rather than doubling its articulation; locks to the kick's 8ths; leaves the high midrange to the vocal.",
+    "fake_signs": [
+      "A fat, modern bass tone in a thin, cold mix",
+      "Following the chord changes under a tremolo riff",
+      "Long sustained roots through a blast",
+      "A bass solo or fill in a black metal verse"
+    ],
+    "references": [
+      {
+        "artist": "Mayhem",
+        "title": "Freezing Moon",
+        "why": "Tremolo drone under a blast"
+      },
+      {
+        "artist": "Darkthrone",
+        "title": "Transilvanian Hunger",
+        "why": "Thin, cold bass blending into the guitars"
+      },
+      {
+        "artist": "Emperor",
+        "title": "I Am the Black Wizards",
+        "why": "Tremolo riffing with keyboard ambience"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Alex Webster, Extreme Metal Bass: Essential Techniques, Concepts, and Applications for Metal Bassists, 2011",
+        "url": "",
+        "supports": "skeleton, harmony, dynamics"
+      },
+      {
+        "source": "Toni Bechtold et al., The Lucerne Groove Library, Behavior Research Methods, 2026",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "repetition, interplay"
+      },
+      {
+        "source": "No dedicated black-metal bass method found beyond general extreme-metal tremolo technique; the thin mix comes from recordings",
+        "url": "",
+        "supports": "dynamics, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Metal/Bass/power-metal",
+    "genre": "Metal",
+    "instrument": "Bass",
+    "style": "power-metal",
+    "app_id": null,
+    "also_called": [
+      "power-bass",
+      "euro-power-bass"
+    ],
+    "era_region": "Germany, Scandinavia and Japan, 1983 to present",
+    "tempo_bpm": [
+      140,
+      200
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Bright bass with roundwounds, a pick and a compressed, clean-ish tone; standard tuning, sometimes down a half step.",
+    "skeleton": "The bass covers the riff with a gallop: three 16ths on the root, a rest, the same gallop again, an octave gallop on beat 3, then the fifth, flat seventh and approach in beat 4, in unison with the guitar's alternate-picked riff.",
+    "figure_length_bars": 2,
+    "repetition": "High in the verse; the chorus doubles the octaves and the gallop density.",
+    "variation": "Drops the beat-3 octave gallop to the fifth, or takes the approach note up an octave.",
+    "phrase_ends": "Two root gallops, then the fifth, flat seventh and approach in the last two beats of bar 8.",
+    "sections": {
+      "intro": "Tacet or a low root under the fanfare.",
+      "verse": "Gallop in unison with the guitar, octaves on the chorus lift.",
+      "pre_chorus": "A stepwise climb with the guitar and a rising octave figure.",
+      "chorus": "Adds octave gallops on every beat and a busier approach.",
+      "bridge": "Half-time epic section with sustained roots.",
+      "breakdown": "A stop and a unison run back to the final chorus.",
+      "solo": "Pedals the root under the neoclassical lead.",
+      "outro": "A fast unison scalar run to a final chord."
+    },
+    "dynamics": "Even, bright attack; the gallop accent is on the first of the three 16ths; no ghost notes.",
+    "register": "MIDI 28..52",
+    "harmony": "Roots, octaves, fifths and flat sevenths; scalar runs follow the guitar's harmonic minor lines.",
+    "interplay": "Locks to the kick gallop and the guitar's alternate picking; the bass fills the low octave so the guitars can stay high.",
+    "fake_signs": [
+      "Plain 8ths where the guitar gallops",
+      "A dull tone that cannot cut through the double kick",
+      "No octave lift in the chorus",
+      "Following the chord roots instead of the riff"
+    ],
+    "references": [
+      {
+        "artist": "Helloween",
+        "title": "Eagle Fly Free",
+        "why": "Gallop bass in unison with the guitar"
+      },
+      {
+        "artist": "Stratovarius",
+        "title": "Black Diamond",
+        "why": "Fast octave runs under a neoclassical riff"
+      },
+      {
+        "artist": "Blind Guardian",
+        "title": "Mirror Mirror",
+        "why": "Gallop and scalar runs in the chorus"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Alex Webster, Extreme Metal Bass: Essential Techniques, Concepts, and Applications for Metal Bassists, 2011",
+        "url": "",
+        "supports": "skeleton, harmony, dynamics"
+      },
+      {
+        "source": "Troy Stetina, Speed Mechanics for Lead Guitar, 1991",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "No dedicated power-metal bass method or dataset found; the gallop is covered by general metal bass methods",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Metal/Bass/metalcore",
+    "genre": "Metal",
+    "instrument": "Bass",
+    "style": "metalcore",
+    "app_id": null,
+    "also_called": [
+      "metalcore-bass",
+      "modern-metalcore-bass"
+    ],
+    "era_region": "US and UK, 1990s to present",
+    "tempo_bpm": [
+      140,
+      200
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (half-time in breakdowns)",
+    "setup": "Active or precision bass in drop C or drop B, new rounds, a pick and a compressed, distorted tone.",
+    "skeleton": "The bass covers the riff by playing drop-tuned open-string chugs in unison with the guitar: root with a dead note in every gap, fifth on beat 3, root and flat seventh on beat 4, all palm-muted. In the breakdown it plays one low note per gap, matching the kick.",
+    "figure_length_bars": 2,
+    "repetition": "High in the verse; the breakdown repeats a 1-bar figure for 4 to 8 bars.",
+    "variation": "Takes the beat-4 root up an octave, or the flat seventh down to the fifth.",
+    "phrase_ends": "Dead-note chugs for two beats, then fifth, flat seventh and approach in the last two beats of bar 8.",
+    "sections": {
+      "intro": "Tacet or a single low chug under the clean guitar.",
+      "verse": "Drop-tuned chugs with dead notes, unison with the guitar.",
+      "pre_chorus": "A sustained root or a clean bass line under the pad.",
+      "chorus": "Adds octaves on the downbeats and a fuller tone.",
+      "bridge": "A clean or sub-bass line under the arpeggio.",
+      "breakdown": "One low note per gap, sample-tight with the kick.",
+      "solo": "Pedals the root under the lead.",
+      "outro": "Final breakdown chug and a hard stop."
+    },
+    "dynamics": "Hard, even chugs; dead notes quieter but audible; the breakdown is louder and sparser.",
+    "register": "MIDI 28..50",
+    "harmony": "Roots, fifths and flat sevenths; no extended chords; the dead notes are percussion as much as pitch.",
+    "interplay": "Sample-tight with the kick on the chugs; leaves the midrange to the vocal; locks with the guitar's palm mute.",
+    "fake_signs": [
+      "Sustained roots under a 16th chug riff",
+      "Standard tuning where the riff needs the low open string",
+      "A busy fill in the breakdown",
+      "A clean tone that disappears under the guitars"
+    ],
+    "references": [
+      {
+        "artist": "Killswitch Engage",
+        "title": "My Last Serenade",
+        "why": "Drop-tuned chugs under a clean chorus"
+      },
+      {
+        "artist": "As I Lay Dying",
+        "title": "94 Hours",
+        "why": "Tight unison chugs with the kick"
+      },
+      {
+        "artist": "Parkway Drive",
+        "title": "Carrion",
+        "why": "Breakdown built on a single low chug"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Troy Stetina, Speed Mechanics for Lead Guitar, 1991",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Toni Bechtold et al., The Lucerne Groove Library, Behavior Research Methods, 2026",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "repetition, interplay"
+      },
+      {
+        "source": "No dedicated metalcore bass method or dataset found; the drop-tuned chug approach is documented in recordings",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Metal/Bass/djent",
+    "genre": "Metal",
+    "instrument": "Bass",
+    "style": "djent",
+    "app_id": null,
+    "also_called": [
+      "djent-bass",
+      "progressive-metalcore-bass"
+    ],
+    "era_region": "Sweden, US and UK, mid 2000s to present",
+    "tempo_bpm": [
+      100,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (machine-tight)",
+    "setup": "Extended-range or 4-string bass in drop C or lower, new rounds, a pick, heavy compression and a gated, mid-forward tone.",
+    "skeleton": "The bass covers the riff with the same syncopated 16th pattern as the guitar: root and dead note at each displaced group start (3+3+3+3+4), silence inside the groups, then a dead-note pair in the last four 16ths. It is muted, percussive and sample-tight with the kick.",
+    "figure_length_bars": 2,
+    "repetition": "A 1- or 2-bar pattern repeats for 4 bars, then displaces by one 16th or one group.",
+    "variation": "Adds dead notes inside the first and third groups, or moves the answer to the fifth.",
+    "phrase_ends": "Displaced chugs for two beats, then fifth, flat seventh and approach in the last two beats of bar 8.",
+    "sections": {
+      "intro": "Tacet or a low drone under the clean guitar.",
+      "verse": "Displaced 16th chugs, unison with the kick.",
+      "pre_chorus": "A sustained low root under the pad.",
+      "chorus": "A simpler, wider riff at half density with octaves.",
+      "bridge": "A sub drone or no bass under the ambient break.",
+      "breakdown": "Low chugs with long gaps, one note per group.",
+      "solo": "Pedals the root under the lead.",
+      "outro": "The intro riff and a hard stop."
+    },
+    "dynamics": "Everything tight and even; the dynamic comes from gaps and group accents, not from soft notes.",
+    "register": "MIDI 28..52",
+    "harmony": "Roots, fifths, flat sevenths and octaves; key-relative pedal tones over the displaced groups.",
+    "interplay": "Shares the displaced 16th map with the kick; leaves the riff's gaps empty; the guitar and bass are effectively one instrument.",
+    "fake_signs": [
+      "Roots sustained through the gaps",
+      "A straight 8th pulse under a displaced 16th riff",
+      "Human swing on a machine-tight figure",
+      "No dead notes, so the chug loses its attack"
+    ],
+    "references": [
+      {
+        "artist": "Meshuggah",
+        "title": "Bleed",
+        "why": "Displaced 16th chugs locked to the kick"
+      },
+      {
+        "artist": "Periphery",
+        "title": "Icarus Lives!",
+        "why": "3+3+2 riff accents doubled on bass"
+      },
+      {
+        "artist": "TesseracT",
+        "title": "Concealing Fate, Part 1",
+        "why": "Syncopated bass under an ambient chorus"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated djent bass method or dataset found; the grouping practice is documented in interviews and recordings",
+        "url": "",
+        "supports": "skeleton, sections, interplay, fake_signs"
+      },
+      {
+        "source": "Robert Walser, Running with the Devil: Power, Gender, and Madness in Heavy Metal Music, 1993",
+        "url": "",
+        "supports": "harmony, skeleton"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "dynamics, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Metal/Bass/nu-metal",
+    "genre": "Metal",
+    "instrument": "Bass",
+    "style": "nu-metal",
+    "app_id": null,
+    "also_called": [
+      "nu-metal-bass",
+      "rap-metal-bass"
+    ],
+    "era_region": "US, mid 1990s to mid 2000s",
+    "tempo_bpm": [
+      85,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none",
+    "setup": "4- or 5-string bass in drop D or drop C, a pick and a clicky, compressed tone with some distortion.",
+    "skeleton": "The bass covers the riff with a drop-tuned syncopated line: doubled root on beat 1, a 16th push into beat 2, a flat seventh pair on the 'and' of 2, then syncopated roots and a fifth with a dead note at the end. The low open string is the hook.",
+    "figure_length_bars": 2,
+    "repetition": "High: a 1-bar figure repeats for 8 bars while the vocal changes.",
+    "variation": "The second flat seventh becomes a root, or the closing fifth jumps to the octave.",
+    "phrase_ends": "The syncopated riff for two beats, then fifth, flat seventh and approach in the last two beats of bar 8.",
+    "sections": {
+      "intro": "Tacet or a single low note under the scratch.",
+      "verse": "Sparse syncopated riff with dead notes, rim clicks on the drums.",
+      "pre_chorus": "A sustained root or a short climb under the pad.",
+      "chorus": "Adds octaves on the downbeats and a fuller tone.",
+      "bridge": "A bass-only bar or a clean line under the DJ break.",
+      "breakdown": "One low note per bar with a slide.",
+      "solo": "Pedals the root under the scratch or lead.",
+      "outro": "The riff and a hard stop."
+    },
+    "dynamics": "Fat, even attack; dead notes quiet; the drop-tuned low string is the loudest note in the bar.",
+    "register": "MIDI 28..50",
+    "harmony": "Roots, flat sevenths, fifths and octaves; modal minor with no chord extensions.",
+    "interplay": "Locks to the syncopated kick; leaves gaps for the vocal and the DJ; the bass and guitar are one riff.",
+    "fake_signs": [
+      "Standard tuning and plain roots under a drop-tuned riff",
+      "A busy walking line in a nu-metal verse",
+      "No dead notes or gaps",
+      "A clean tone with no compression"
+    ],
+    "references": [
+      {
+        "artist": "Korn",
+        "title": "Blind",
+        "why": "Drop-tuned syncopated bass hook"
+      },
+      {
+        "artist": "Deftones",
+        "title": "My Own Summer (Shove It)",
+        "why": "Sparse verse riff with a huge chorus"
+      },
+      {
+        "artist": "Limp Bizkit",
+        "title": "Break Stuff",
+        "why": "Drop-tuned riff with DJ textures"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated nu-metal bass method or dataset found; the drop-tuned syncopation is documented in recordings",
+        "url": "",
+        "supports": "skeleton, sections, interplay, fake_signs"
+      },
+      {
+        "source": "Robert Walser, Running with the Devil: Power, Gender, and Madness in Heavy Metal Music, 1993",
+        "url": "",
+        "supports": "harmony, skeleton"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "dynamics, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Metal/Bass/prog-metal-7-8",
+    "genre": "Metal",
+    "instrument": "Bass",
+    "style": "prog-metal-7-8",
+    "app_id": null,
+    "also_called": [
+      "progressive-metal-7/8-bass",
+      "odd-meter-bass"
+    ],
+    "era_region": "US and Europe, 1985 to present",
+    "tempo_bpm": [
+      100,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "7/8",
+        "grouping": "4+4+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "5- or 6-string bass or a 4-string in standard, clean-ish with compression and a pick; the tone leaves room for the keys.",
+    "skeleton": "7/8 in 4+4+6: the bass covers the riff in unison with the guitar, marking the first two groups with root and fifth and turning on the flat seventh in the 6-group, then a root, fifth and approach. It accents the grouping, not every eighth.",
+    "figure_length_bars": 2,
+    "repetition": "The 7/8 riff repeats for 4 or 8 bars; the chorus often moves to 4/4.",
+    "variation": "Takes the 6-group fifth up an octave, or the flat seventh down to a sixth.",
+    "phrase_ends": "The 4+4 opening holds, then fifth, flat seventh, sixth and approach turn the 6-group around.",
+    "sections": {
+      "intro": "Tacet or a low root under the 7/8 riff.",
+      "verse": "Unison riff marking 4+4+6, with the snare on the group turns.",
+      "pre_chorus": "A 4-bar 4/4 climb or a metric modulation.",
+      "chorus": "4/4 open feel with octaves and a wider tone.",
+      "bridge": "A clean 7/8 line under the keys.",
+      "breakdown": "A single 7/8 bar repeated with stops.",
+      "solo": "Pedals the group downbeats under the lead.",
+      "outro": "A final 7/8 bar and a unison stop."
+    },
+    "dynamics": "Group downbeats are loudest; the 6-group is the release; no ghost notes.",
+    "register": "MIDI 28..52",
+    "harmony": "Roots, fifths, flat sevenths and chromatic approaches; the line follows the riff's modal centre rather than the chord changes.",
+    "interplay": "Locks to the kick's group accents and the guitar's riff; leaves the sustained notes to the keys and the vocal.",
+    "fake_signs": [
+      "A 7/8 riff played over a 4/4 bass pulse",
+      "Accenting every eighth with equal weight",
+      "Following the chord roots and losing the grouping",
+      "A 4/4 fill that crosses the barline without a plan"
+    ],
+    "references": [
+      {
+        "artist": "Dream Theater",
+        "title": "The Dance of Eternity",
+        "why": "Odd-meter riffing with a busy bass"
+      },
+      {
+        "artist": "Tool",
+        "title": "Schism",
+        "why": "5/8 and 7/8 bass riffs"
+      },
+      {
+        "artist": "Opeth",
+        "title": "Bleak",
+        "why": "Odd-meter riff doubled on bass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Alex Webster, Extreme Metal Bass: Essential Techniques, Concepts, and Applications for Metal Bassists, 2011",
+        "url": "",
+        "supports": "skeleton, harmony, dynamics"
+      },
+      {
+        "source": "Jeff Wagner, Mean Deviation: Four Decades of Progressive Heavy Metal, 2010",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated prog-metal bass method for 7/8 found; the grouping is drawn from the brief and from recordings",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Metal/Bass/prog-metal-11-8",
+    "genre": "Metal",
+    "instrument": "Bass",
+    "style": "prog-metal-11-8",
+    "app_id": null,
+    "also_called": [
+      "progressive-metal-11/8-bass",
+      "odd-meter-bass"
+    ],
+    "era_region": "US and Europe, 1990 to present",
+    "tempo_bpm": [
+      90,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "11/8",
+        "grouping": "4+4+6+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "5- or 6-string bass, clean with compression, pick or fingers; a tone that can hold long notes under the keys.",
+    "skeleton": "11/8 in 4+4+6+4+4: the bass covers the riff in unison, marking each group with root or fifth, turning on the flat seventh inside the 6-group, then root, fifth and approach across the last two groups. The five groups are audible in the bass line.",
+    "figure_length_bars": 2,
+    "repetition": "The 11/8 cycle repeats for 4 or 8 bars; the chorus usually resolves to 4/4.",
+    "variation": "Opens the 6-group fifth to the octave, or drops the last flat seventh to a sixth.",
+    "phrase_ends": "The first three groups hold, then the last two 4-groups turn around on fifth, flat seventh, sixth and approach.",
+    "sections": {
+      "intro": "Tacet or a low root under the 11/8 riff.",
+      "verse": "Unison riff marking all five groups.",
+      "pre_chorus": "A 4-bar 4/4 build or a 3+3+3+2 grouping.",
+      "chorus": "4/4 open feel with octaves.",
+      "bridge": "A clean 11/8 line under the keys.",
+      "breakdown": "Stops on the group downbeats.",
+      "solo": "Pedals the group downbeats under the lead.",
+      "outro": "A final 11/8 cycle and a unison stop."
+    },
+    "dynamics": "First and last 4-groups heavy, 6-group accented; even 8ths otherwise.",
+    "register": "MIDI 28..55",
+    "harmony": "Roots, fifths, flat sevenths and chromatic approaches; modal, with the 6-group carrying the harmonic turn.",
+    "interplay": "Locks to the kick's five groups and the guitar riff; leaves the long notes to the keys.",
+    "fake_signs": [
+      "The 11/8 bar split as 8+3 in the bass",
+      "Every eighth accented equally",
+      "A 4/4 fill inserted without a metric plan",
+      "Chord-following that erases the groups"
+    ],
+    "references": [
+      {
+        "artist": "Dream Theater",
+        "title": "The Mirror",
+        "why": "Odd-meter riff with a heavy bass"
+      },
+      {
+        "artist": "Tool",
+        "title": "The Grudge",
+        "why": "Long odd cycles with a locked bass"
+      },
+      {
+        "artist": "Opeth",
+        "title": "The Drapery Falls",
+        "why": "Mixed meter with a melodic bass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Alex Webster, Extreme Metal Bass: Essential Techniques, Concepts, and Applications for Metal Bassists, 2011",
+        "url": "",
+        "supports": "skeleton, harmony, dynamics"
+      },
+      {
+        "source": "Jeff Wagner, Mean Deviation: Four Decades of Progressive Heavy Metal, 2010",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated prog-metal bass method for 11/8 found; the grouping is drawn from the brief and from recordings",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Metal/Bass/prog-metal-13-8",
+    "genre": "Metal",
+    "instrument": "Bass",
+    "style": "prog-metal-13-8",
+    "app_id": null,
+    "also_called": [
+      "progressive-metal-13/8-bass",
+      "odd-meter-bass"
+    ],
+    "era_region": "US and Europe, 1990 to present",
+    "tempo_bpm": [
+      90,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "13/8",
+        "grouping": "6+6+6+8"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "5- or 6-string bass, clean with compression and a pick; enough sustain for the long last group.",
+    "skeleton": "13/8 in 6+6+6+8: the bass covers the riff in unison, marking each 6-group with root and fifth and turning on the flat seventh, then climbing root, fifth, flat seventh and approach through the last 8-group. The last group is where the line opens up.",
+    "figure_length_bars": 2,
+    "repetition": "The 13/8 cycle repeats for 4 or 8 bars; the chorus usually moves to 4/4.",
+    "variation": "Takes the second-group fifth up an octave, or the flat seventh before the close down to a sixth.",
+    "phrase_ends": "The first three 6-groups hold, then the last 8-group turns around on fifth, flat seventh, sixth and approach.",
+    "sections": {
+      "intro": "Tacet or a low root under the 13/8 riff.",
+      "verse": "Unison riff marking the 3+3+3+4.",
+      "pre_chorus": "A 4-bar 4/4 lift or a 3+3+3+4 acceleration.",
+      "chorus": "4/4 open feel with octaves.",
+      "bridge": "A clean 13/8 line under the keys.",
+      "breakdown": "A repeated 8-step last group with stops.",
+      "solo": "Pedals the 3s under the lead.",
+      "outro": "A final 13/8 cycle and a unison hit."
+    },
+    "dynamics": "The three 3s even, the last 8 loud and open; no ghost notes.",
+    "register": "MIDI 28..55",
+    "harmony": "Roots, fifths, flat sevenths and chromatic approaches; the long last group carries the harmonic release.",
+    "interplay": "Locks to the kick's four groups and the guitar riff; the keys move on the last group with the bass.",
+    "fake_signs": [
+      "The 13/8 played as 12/8 plus a stray eighth",
+      "A straight 8th pulse instead of 3+3+3+4",
+      "Every bar accented the same",
+      "Chord-following that loses the last group"
+    ],
+    "references": [
+      {
+        "artist": "Dream Theater",
+        "title": "The Dance of Eternity",
+        "why": "13/8 cycles inside a long odd-meter piece"
+      },
+      {
+        "artist": "Opeth",
+        "title": "The Grand Conjuration",
+        "why": "Long odd riff cycles with a melodic bass"
+      },
+      {
+        "artist": "Between the Buried and Me",
+        "title": "Ants of the Sky",
+        "why": "Meter changes tracked by the bass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Alex Webster, Extreme Metal Bass: Essential Techniques, Concepts, and Applications for Metal Bassists, 2011",
+        "url": "",
+        "supports": "skeleton, harmony, dynamics"
+      },
+      {
+        "source": "Jeff Wagner, Mean Deviation: Four Decades of Progressive Heavy Metal, 2010",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated prog-metal bass method for 13/8 found; the grouping is drawn from the brief and from recordings",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "high"
+    }
+  }
+]

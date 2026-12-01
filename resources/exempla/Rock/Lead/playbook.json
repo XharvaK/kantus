@@ -1,0 +1,926 @@
+[
+  {
+    "id": "Rock/Lead/classic-rock",
+    "genre": "Rock",
+    "instrument": "Lead",
+    "style": "classic-rock",
+    "app_id": null,
+    "also_called": [
+      "blues-rock-lead",
+      "pentatonic-lead"
+    ],
+    "era_region": "US and UK, about 1965-1979",
+    "tempo_bpm": [
+      100,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight phrasing with a behind-the-beat pull on held notes",
+    "setup": "Stratocaster or Les Paul into an edge-of-breakup amp, neck pickup, medium strings, a wah or fuzz used sparingly",
+    "skeleton": "Minor-pentatonic call: the tonic held across beat 1, a bent b3 on the 'e' of 2, a fourth on beat 3 and a fifth on the 'e' of 4. The rests between phrases are as written; bends are slow and vibrato waits until the note has settled.",
+    "figure_length_bars": 1,
+    "repetition": "A one-bar call repeats, then answers itself with a two-bar variant at the phrase end",
+    "variation": "Walks the fourth to the fifth, drops the b3 for the major third over a major chord, or repeats the call an octave lower",
+    "phrase_ends": "Bar 4 bends into the fourth and holds; bar 8 plays a descending run from the octave to the tonic",
+    "sections": {
+      "intro": "Riff or a single held note; no lead until the verse",
+      "verse": "Short calls between vocal lines with long rests",
+      "pre_chorus": "Climbs through the pentatonic to a held fifth, then a 1-beat stop",
+      "chorus": "Higher register, longer phrases, doubled by the rhythm guitar",
+      "bridge": "Cleaner tone, slower phrases and more space",
+      "breakdown": "One held note or silence",
+      "solo": "The main solo, 8 or 16 bars, built from the same call with bends and a repeated motif",
+      "outro": "Vamps the motif and ends on a held tonic with vibrato"
+    },
+    "dynamics": "6-7 in the verse, 8-9 in the solo; long notes carry the expression, not note count",
+    "register": "MIDI 55..86 (lead working range; middle C = 60 = C3)",
+    "harmony": "E minor pentatonic with the b3 only over minor chords; over B7 the line uses 3, 5 and b7, never b3; major chords take the major third or the fifth",
+    "interplay": "Answers the vocal, leaves the verse middle open, and locks to the bass root and the kick on beat 1",
+    "fake_signs": [
+      "16th-note shredding in a blues-based solo",
+      "No bends or vibrato on held notes",
+      "Constant motion with no rests",
+      "A major scale run over a minor blues",
+      "The same phrase in every section"
+    ],
+    "references": [
+      {
+        "artist": "Led Zeppelin",
+        "title": "Rock and Roll",
+        "why": "Pentatonic solo built from short calls and bends"
+      },
+      {
+        "artist": "Free",
+        "title": "All Right Now",
+        "why": "Space and vibrato in a classic rock lead"
+      },
+      {
+        "artist": "Bad Company",
+        "title": "Can't Get Enough",
+        "why": "Repeated motif with a behind-the-beat pull"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ralph Denyer, The Guitar Handbook, 1982",
+        "url": "",
+        "supports": "setup, skeleton"
+      },
+      {
+        "source": "Mick Goodrick, The Advancing Guitarist, 1987",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Steve Vai, Vaideology, 2019",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Bobby Owsinski and Paul Ill, The Studio Musician's Handbook, 2009",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Rock/Lead/hard-rock",
+    "genre": "Rock",
+    "instrument": "Lead",
+    "style": "hard-rock",
+    "app_id": null,
+    "also_called": [
+      "shred-lead",
+      "aeolian-lead"
+    ],
+    "era_region": "UK and US, about 1970-1987",
+    "tempo_bpm": [
+      110,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths and wide bends, slightly ahead of the beat",
+    "setup": "Superstrat into a high-gain amp, bridge pickup, light strings, a whammy bar and a boost",
+    "skeleton": "Aeolian minor-pentatonic riff lead: tonic and b3 traded in 8ths, a fourth on beat 3 and a fifth-b3 pair on beat 4, with wide vibrato on every held note and pinch harmonics at phrase ends.",
+    "figure_length_bars": 1,
+    "repetition": "A two-bar phrase repeats with the second bar varied by one or two notes",
+    "variation": "Adds a fast run at the end of the phrase, dives the whammy on the last note, or repeats the phrase an octave higher",
+    "phrase_ends": "Bar 4 ends on a pinch harmonic; bar 8 climbs a three-octave run and lands on a held tonic",
+    "sections": {
+      "intro": "Riff only; the lead enters with the first chorus",
+      "verse": "Short fills between vocal lines, no long solos",
+      "pre_chorus": "A fast climb to a held high note, then a 1-beat stop",
+      "chorus": "Sustained notes, octave leaps and a harmonised line",
+      "bridge": "Clean arpeggio or half-time, slower phrasing",
+      "breakdown": "Silence or one held note",
+      "solo": "Fast runs, dive bombs and 16-bar phrases over the chorus groove",
+      "outro": "A final held note with wide vibrato and feedback"
+    },
+    "dynamics": "7-8 in the verse, 9 in the solo; the fastest passage is saved for the solo",
+    "register": "MIDI 55..88 (high lead working range; middle C = 60 = C3)",
+    "harmony": "E minor pentatonic and Aeolian; b3 over the minor tonic, 3 over the dominant; no major-scale runs over a minor riff",
+    "interplay": "Locks to the guitar riff and the kick, answers the vocal in the gaps, and leaves the low midrange to the rhythm guitar",
+    "fake_signs": [
+      "No bends or vibrato in a melodic hard-rock lead",
+      "Pentatonic-only runs with no aeolian colour",
+      "Constant 16ths with no rests",
+      "A major-scale run over a minor riff",
+      "The verse fill and the solo built from the same phrase"
+    ],
+    "references": [
+      {
+        "artist": "AC/DC",
+        "title": "Back in Black",
+        "why": "Short bends and space inside a hard-rock solo"
+      },
+      {
+        "artist": "Deep Purple",
+        "title": "Highway Star",
+        "why": "Fast harmonic-minor runs over a driving riff"
+      },
+      {
+        "artist": "Van Halen",
+        "title": "Ain't Talkin' 'Bout Love",
+        "why": "Whammy dives and wide vibrato in a riff-led solo"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Troy Stetina, Speed Mechanics for Lead Guitar, 1992",
+        "url": "",
+        "supports": "skeleton, setup"
+      },
+      {
+        "source": "Ralph Denyer, The Guitar Handbook, 1982",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Steve Vai, Vaideology, 2019",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Mick Goodrick, The Advancing Guitarist, 1987",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Bobby Owsinski and Paul Ill, The Studio Musician's Handbook, 2009",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Rock/Lead/garage-rock",
+    "genre": "Rock",
+    "instrument": "Lead",
+    "style": "garage-rock",
+    "app_id": null,
+    "also_called": [
+      "fuzz-lead",
+      "primitive-lead"
+    ],
+    "era_region": "US and UK, about 1963-1968",
+    "tempo_bpm": [
+      110,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; loose, slightly out of tune, no vibrato",
+    "setup": "One guitar into a fuzz or small amp, bridge pickup, no pedals and approximate tuning",
+    "skeleton": "Loose fuzz lead: a held tonic, a flat b3 on the 'and' of 2, a fourth on beat 3 and a tonic on beat 4, with uneven note lengths and no vibrato.",
+    "figure_length_bars": 1,
+    "repetition": "One bar repeats with small pitch and timing slips; no two passes match",
+    "variation": "Walks up to the fifth, drops the b3, or lets the last note crack and die",
+    "phrase_ends": "Bar 4 ends on a bent fourth; bar 8 stops on the tonic and lets the amp hum",
+    "sections": {
+      "intro": "Riff or a single chord; no lead",
+      "verse": "Short fuzz answers between vocal lines",
+      "pre_chorus": "Usually absent; if present, a 2-bar climb to a held note",
+      "chorus": "A simple repeated motif, louder and more distorted",
+      "bridge": "Solo break on the verse groove, no arrangement change",
+      "breakdown": "One held note or silence",
+      "solo": "The solo is the verse groove with fuzz, few notes and no polish",
+      "outro": "Riff repeat, a stray open string, then a hard stop"
+    },
+    "dynamics": "6-7 with audible amp noise; the chorus is louder, not cleaner",
+    "register": "MIDI 52..79 (garage lead range; middle C = 60 = C3)",
+    "harmony": "Minor pentatonic with the b3 over the minor tonic only; no scale runs over the major chords",
+    "interplay": "Follows the vocal and the guitar riff rather than the kick, and leaves the bass and drums to carry the pulse",
+    "fake_signs": [
+      "Perfect intonation and tuning in a garage solo",
+      "A 16th-note shred passage",
+      "No fuzz or amp noise anywhere",
+      "Studio-clean bends with wide vibrato",
+      "A produced harmony lead in a one-guitar band"
+    ],
+    "references": [
+      {
+        "artist": "The Kinks",
+        "title": "You Really Got Me",
+        "why": "Primitive fuzz lead over a garage riff"
+      },
+      {
+        "artist": "The White Stripes",
+        "title": "Seven Nation Army",
+        "why": "One-guitar riff and solo with no polish"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ralph Denyer, The Guitar Handbook, 1982",
+        "url": "",
+        "supports": "setup, skeleton"
+      },
+      {
+        "source": "No dedicated garage-rock lead method found; the fuzz-and-fragment approach is drawn from 1960s singles",
+        "url": "",
+        "supports": "sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Rock/Lead/punk",
+    "genre": "Rock",
+    "instrument": "Lead",
+    "style": "punk",
+    "app_id": null,
+    "also_called": [
+      "downstroke-lead",
+      "short-burst-lead"
+    ],
+    "era_region": "US and UK, about 1976-1985",
+    "tempo_bpm": [
+      160,
+      200
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight, fast, no bends held long",
+    "setup": "One humbucker guitar into a mid-gain amp, bridge pickup, no pedals",
+    "skeleton": "Short pentatonic burst: tonic and b3 hammered in 8ths, a fourth on beat 3 and a tonic on the 'and' of 3; beat 4 is left empty.",
+    "figure_length_bars": 1,
+    "repetition": "One bar repeats; the lead answers the vocal and then gets out of the way",
+    "variation": "Climbs to the fifth on the 'and' of 3, adds a muted scrape on the 'and' of 4, or stops a bar early",
+    "phrase_ends": "Bar 4 ends on a muted scrape; bar 8 stops on the tonic and leaves the drum pickup alone",
+    "sections": {
+      "intro": "Four bars of riff or a drum count; no lead",
+      "verse": "Short bursts between vocal lines, beat 4 empty",
+      "pre_chorus": "A fast climb to a held fifth, then a beat-4 stop",
+      "chorus": "A simple repeated motif at full distortion, one octave up",
+      "bridge": "Break on the verse groove, lead out",
+      "breakdown": "One instrument or a stop",
+      "solo": "A short 8-bar solo over the verse groove, no extra fills",
+      "outro": "Riff repeat into a stop within one bar of the last vocal"
+    },
+    "dynamics": "8-9, no soft notes; the chorus is louder, not more technical",
+    "register": "MIDI 52..84 (punk lead range; middle C = 60 = C3)",
+    "harmony": "Minor pentatonic fragments, b3 only over the minor tonic; no long held bends and no major-scale runs",
+    "interplay": "Locks to the guitar downstrokes and the snare, answers the vocal in the gaps, and leaves the bass 8ths and kick to the rhythm section",
+    "fake_signs": [
+      "A long sustained bend in a punk solo",
+      "Slow vibrato on a fast song",
+      "An 8-bar progressive solo",
+      "A clean tone in a distorted arrangement",
+      "Lead fills in every verse bar"
+    ],
+    "references": [
+      {
+        "artist": "Ramones",
+        "title": "Blitzkrieg Bop",
+        "why": "Short pentatonic bursts at speed"
+      },
+      {
+        "artist": "Sex Pistols",
+        "title": "Anarchy in the U.K.",
+        "why": "Raw lead fragments over a downstroke riff"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ralph Denyer, The Guitar Handbook, 1982",
+        "url": "",
+        "supports": "setup, skeleton"
+      },
+      {
+        "source": "No dedicated punk lead method found; the short-burst role is drawn from recordings",
+        "url": "",
+        "supports": "sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Rock/Lead/pop-punk",
+    "genre": "Rock",
+    "instrument": "Lead",
+    "style": "pop-punk",
+    "app_id": null,
+    "also_called": [
+      "melodic-hook-lead",
+      "octave-hook"
+    ],
+    "era_region": "US, about 1994-2007",
+    "tempo_bpm": [
+      150,
+      190
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight, click-tight, no blues bends",
+    "setup": "Humbucker into a tight high-gain amp, bridge pickup, a clean channel for the intro hook",
+    "skeleton": "Major-pentatonic hook: tonic, third and fifth traded in 8ths, a second on the 'and' of 3 in the variant and a fifth on the 'e' of 4; the hook repeats at the octave in the last chorus.",
+    "figure_length_bars": 1,
+    "repetition": "The hook repeats every 2 bars; the verse is the hook without the octave",
+    "variation": "Inserts the second on the 'and' of 3, moves to the sixth, or doubles the hook at the octave in the final chorus",
+    "phrase_ends": "Bar 4 ends on the fifth; bar 8 climbs through the sixth to a held octave",
+    "sections": {
+      "intro": "The clean guitar hook, 4 bars, no distortion",
+      "verse": "The hook at low gain between vocal lines",
+      "pre_chorus": "A climb through the pentatonic to a held fifth, then a stop",
+      "chorus": "The hook at full gain, doubled at the octave",
+      "bridge": "Half-time or clean, the hook slowed down",
+      "breakdown": "Vocal and one guitar, then the hook returns on the crash",
+      "solo": "A short melodic lead over the chorus groove, built from the hook",
+      "outro": "Final tag on the octave, then a stop"
+    },
+    "dynamics": "6-7 in the verse, 8-9 in the chorus; the hook is always singable, never a shred",
+    "register": "MIDI 55..88 (high lead working range; middle C = 60 = C3)",
+    "harmony": "Major pentatonic; thirds and fifths on the chord, no b3 over major or dominant, and the second only as a passing tone",
+    "interplay": "Locks to the vocal hook and the palm-muted guitar, doubles the lead in the chorus, and leaves the snare build to the kit",
+    "fake_signs": [
+      "Blues bends in a major-pentatonic hook",
+      "A slow solo in a fast pop-punk song",
+      "No hook, only scale runs",
+      "No octave doubling in the final chorus",
+      "A clean arpeggio where the hook should be"
+    ],
+    "references": [
+      {
+        "artist": "blink-182",
+        "title": "All the Small Things",
+        "why": "Melodic major-pentatonic hook under the vocal"
+      },
+      {
+        "artist": "Green Day",
+        "title": "Basket Case",
+        "why": "Short hook and fast bursts in a pop-punk arrangement"
+      },
+      {
+        "artist": "Sum 41",
+        "title": "Fat Lip",
+        "why": "Octave hook trading with the vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ralph Denyer, The Guitar Handbook, 1982",
+        "url": "",
+        "supports": "setup, skeleton"
+      },
+      {
+        "source": "Troy Stetina, Speed Mechanics for Lead Guitar, 1992",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Steve Vai, Vaideology, 2019",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Bobby Owsinski and Paul Ill, The Studio Musician's Handbook, 2009",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Rock/Lead/grunge",
+    "genre": "Rock",
+    "instrument": "Lead",
+    "style": "grunge",
+    "app_id": null,
+    "also_called": [
+      "noise-lead",
+      "feedback-lead"
+    ],
+    "era_region": "US Pacific Northwest, about 1988-1996",
+    "tempo_bpm": [
+      90,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; loose, behind the beat, no metronomic runs",
+    "setup": "Detuned guitar into a loud fuzz amp, neck or bridge pickup, no noise gate, feedback used as part of the line",
+    "skeleton": "Sparse minor-pentatonic fragment: a held tonic, a late b3 on the 'and' of 2 and a fourth on beat 3, with long gaps left for feedback.",
+    "figure_length_bars": 1,
+    "repetition": "One bar repeats with deliberate slack; the same fragment returns at three dynamic levels",
+    "variation": "Turns the fourth back to b3, adds a noise scrape at the phrase end, or lets the last note feedback instead of stopping",
+    "phrase_ends": "Bar 4 ends on a b3 and a noise scrape; bar 8 lets the tonic ring into the feedback",
+    "sections": {
+      "intro": "Clean guitar first; no lead",
+      "verse": "Short fragments between vocal lines, lots of noise",
+      "pre_chorus": "The fragment gets louder as the snare thickens",
+      "chorus": "The same fragment at full distortion, doubled",
+      "bridge": "Noise, feedback or a half-time groove, lead sparse",
+      "breakdown": "One held note or silence",
+      "solo": "The noise solo: few notes, wide bends and feedback",
+      "outro": "The fragment repeats and decays with the amp"
+    },
+    "dynamics": "5-6 in the verse, 8-9 in the solo; noise and silence are part of the line",
+    "register": "MIDI 50..82 (grunge lead range; middle C = 60 = C3)",
+    "harmony": "Minor pentatonic with the b3 over the minor tonic; no major-scale runs and no thirds over the major chords",
+    "interplay": "Follows the guitar wall and the snare rather than the kick, and leaves the bass riff and the ghost notes to the kit",
+    "fake_signs": [
+      "A polished 16th-note run in a grunge solo",
+      "No noise or feedback between phrases",
+      "A major-scale solo over a minor riff",
+      "A metronomic vibrato on every note",
+      "A lead that fills every gap"
+    ],
+    "references": [
+      {
+        "artist": "Nirvana",
+        "title": "Smells Like Teen Spirit",
+        "why": "Sparse pentatonic solo with noise around it"
+      },
+      {
+        "artist": "Pearl Jam",
+        "title": "Even Flow",
+        "why": "Lead fragments inside a dense guitar arrangement"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ralph Denyer, The Guitar Handbook, 1982",
+        "url": "",
+        "supports": "setup, skeleton"
+      },
+      {
+        "source": "No dedicated grunge lead method found; the noise-and-fragment role is drawn from recordings",
+        "url": "",
+        "supports": "sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Rock/Lead/alt-indie-rock",
+    "genre": "Rock",
+    "instrument": "Lead",
+    "style": "alt-indie-rock",
+    "app_id": null,
+    "also_called": [
+      "modal-lead",
+      "clean-hook-lead"
+    ],
+    "era_region": "US and UK, about 1983-2005",
+    "tempo_bpm": [
+      110,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; even, dry, no wide vibrato",
+    "setup": "Clean or edge-of-breakup guitar into a delay, neck pickup, no high gain",
+    "skeleton": "Modal hook built from tonic, fifth and octave: long notes, no blues bends and the fifth left ringing into beat 4; the same motif returns at three dynamic levels.",
+    "figure_length_bars": 1,
+    "repetition": "A two-bar motif repeats; the second bar is the same shape a step lower",
+    "variation": "Adds the ninth on the 'and' of 3, moves to the sixth, or drops the motif an octave for the quiet return",
+    "phrase_ends": "Bar 4 closes octave to fifth; bar 8 returns to the tonic and lets it ring",
+    "sections": {
+      "intro": "The clean motif alone, 4-8 bars",
+      "verse": "The motif at low volume between vocal lines",
+      "pre_chorus": "The motif climbs with the snare build, still clean",
+      "chorus": "The motif at full volume, doubled by a second guitar",
+      "bridge": "One low note or silence for 4 bars",
+      "breakdown": "One chord or a drone",
+      "solo": "A short melodic lead over the verse groove, built from the motif",
+      "outro": "The motif repeats and fades with the delay"
+    },
+    "dynamics": "4-6 in the verse, 7-8 in the chorus; the same notes at different levels",
+    "register": "MIDI 55..84 (lead working range; middle C = 60 = C3)",
+    "harmony": "Dorian or Aeolian colour with open intervals; thirds only where the chord is major, and no b3 over a major or dominant chord",
+    "interplay": "Locks to the dry backbeat and the picked bass, trades the motif with the keys, and leaves the vocal in the clear",
+    "fake_signs": [
+      "A shred solo in a dry indie arrangement",
+      "Blues bends and cliches",
+      "Constant bends with no open-string notes",
+      "No repeated motif",
+      "A stadium distortion lead in a small-amp song"
+    ],
+    "references": [
+      {
+        "artist": "R.E.M.",
+        "title": "The One I Love",
+        "why": "Clean modal motif under a dry vocal"
+      },
+      {
+        "artist": "Sonic Youth",
+        "title": "Teen Age Riot",
+        "why": "Layered clean lead fragments with open tunings"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mick Goodrick, The Advancing Guitarist, 1987",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Ralph Denyer, The Guitar Handbook, 1982",
+        "url": "",
+        "supports": "setup"
+      },
+      {
+        "source": "Steve Vai, Vaideology, 2019",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated alt-indie lead method found; the dry motif role is drawn from recordings",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Rock/Lead/halftime-rock",
+    "genre": "Rock",
+    "instrument": "Lead",
+    "style": "halftime-rock",
+    "app_id": null,
+    "also_called": [
+      "slow-bend-lead",
+      "spacious-lead"
+    ],
+    "era_region": "US and UK, about 1991-2010",
+    "tempo_bpm": [
+      70,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; half-time feel, very behind the beat",
+    "setup": "Down-tuned guitar into a thick fuzz amp, neck pickup, long sustain and no fast picking",
+    "skeleton": "Slow half-time line: the tonic held two beats and the b3 held two beats, with a wide slow bend into the b3 and space after it.",
+    "figure_length_bars": 1,
+    "repetition": "One bar repeats for long stretches; the space is the figure",
+    "variation": "Adds a fourth on the 'and' of 4, lets the bend overshoot and settle, or drops the line for a bar",
+    "phrase_ends": "Bar 4 ends on a fourth; bar 8 holds the tonic under the crash",
+    "sections": {
+      "intro": "Riff alone; no lead",
+      "verse": "Two long notes per bar, wide bends",
+      "pre_chorus": "A slow climb to a held fifth, then a 1-bar drop",
+      "chorus": "Longer notes and a higher register, still sparse",
+      "bridge": "One held note under the floor tom",
+      "breakdown": "Silence",
+      "solo": "Sparse solo with long notes and slow bends over the verse groove",
+      "outro": "The last note rings out with the chord"
+    },
+    "dynamics": "4-6 in the verse, 7-8 in the solo; the bend carries the expression",
+    "register": "MIDI 48..81 (half-time lead range; middle C = 60 = C3)",
+    "harmony": "Minor pentatonic, b3 over the minor tonic only; no runs and no thirds over the major chords",
+    "interplay": "Locks to the half-time snare on 3 and the bass root, and leaves the kick's 'and' of 2 push and the riff to the rhythm section",
+    "fake_signs": [
+      "16th-note runs over a half-time groove",
+      "A busy line with no space",
+      "No sustain on held notes",
+      "A high-register lead through the whole verse",
+      "Fast vibrato on a slow bend"
+    ],
+    "references": [
+      {
+        "artist": "Led Zeppelin",
+        "title": "When the Levee Breaks",
+        "why": "Slow, spacious lead over a half-time groove"
+      },
+      {
+        "artist": "Queens of the Stone Age",
+        "title": "No One Knows",
+        "why": "Sparse lead fragments in a slow, heavy pocket"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ralph Denyer, The Guitar Handbook, 1982",
+        "url": "",
+        "supports": "setup, skeleton"
+      },
+      {
+        "source": "Mick Goodrick, The Advancing Guitarist, 1987",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated half-time rock lead method found; the spacious bend role is drawn from recordings",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Rock/Lead/southern-rock",
+    "genre": "Rock",
+    "instrument": "Lead",
+    "style": "southern-rock",
+    "app_id": null,
+    "also_called": [
+      "slide-lead",
+      "major-pentatonic-lead"
+    ],
+    "era_region": "US South, about 1969-1979",
+    "tempo_bpm": [
+      80,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight with a relaxed, behind-the-beat pull",
+    "setup": "Stratocaster into a clean amp with a slide on the ring finger, or a Les Paul for bends; bright, mid-forward tone",
+    "skeleton": "Major-pentatonic southern line: a held tonic, the third on the 'e' of 2, the fifth on beat 3 and the sixth on the 'e' of 4, played with slide-like phrasing and slow vibrato.",
+    "figure_length_bars": 1,
+    "repetition": "A two-bar phrase repeats, then answers with a lower octave at the phrase end",
+    "variation": "Turns the sixth down to the fifth, adds a slide into the third, or repeats the phrase on the upper strings",
+    "phrase_ends": "Bar 4 bends into the sixth and holds; bar 8 slides down to the tonic",
+    "sections": {
+      "intro": "Riff or organ swell; no lead",
+      "verse": "Short major-pentatonic answers between vocal lines",
+      "pre_chorus": "A climb to a held sixth, then a 1-beat stop",
+      "chorus": "A higher phrase, doubled by the second guitar",
+      "bridge": "A clean slide phrase over the organ break",
+      "breakdown": "One held note or silence",
+      "solo": "Two guitars trade 4-bar phrases built from the same motif",
+      "outro": "The motif repeats and ends on a held tonic"
+    },
+    "dynamics": "6-7 in the verse, 8-9 in the solo; the slide and the bend carry the expression",
+    "register": "MIDI 55..84 (lead working range; middle C = 60 = C3)",
+    "harmony": "Major pentatonic with the third and sixth; minor pentatonic only over the minor chords; no b3 over major or dominant",
+    "interplay": "Answers the vocal and the organ, locks to the boogie bass, and leaves the rhythm guitar and snare to the band",
+    "fake_signs": [
+      "No major-pentatonic colour, only minor blues",
+      "A metal shred solo over a southern groove",
+      "No slide or bend phrasing",
+      "A single guitar where the style wants a harmony answer",
+      "A b3 over a major or dominant chord"
+    ],
+    "references": [
+      {
+        "artist": "The Allman Brothers Band",
+        "title": "Ramblin' Man",
+        "why": "Major-pentatonic slide lead over a boogie"
+      },
+      {
+        "artist": "ZZ Top",
+        "title": "La Grange",
+        "why": "Sparse blues phrasing with a hard groove"
+      },
+      {
+        "artist": "Lynyrd Skynyrd",
+        "title": "Sweet Home Alabama",
+        "why": "Lead answers trading with a second guitar"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ralph Denyer, The Guitar Handbook, 1982",
+        "url": "",
+        "supports": "setup, skeleton"
+      },
+      {
+        "source": "Mick Goodrick, The Advancing Guitarist, 1987",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Steve Vai, Vaideology, 2019",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Bobby Owsinski and Paul Ill, The Studio Musician's Handbook, 2009",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Rock/Lead/post-rock",
+    "genre": "Rock",
+    "instrument": "Lead",
+    "style": "post-rock",
+    "app_id": null,
+    "also_called": [
+      "delay-motif-lead",
+      "crescendo-lead"
+    ],
+    "era_region": "US, Canada and UK, about 1994-2015",
+    "tempo_bpm": [
+      80,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      },
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight, no swing, tempo steady through the build",
+    "setup": "Clean guitar into a long delay and reverb, neck pickup, an EBow or volume swell for the peak",
+    "skeleton": "One motif, one note per beat: tonic, fifth, octave and fifth again, each held long and left to the delay; the motif repeats for 8 or 16 bars while the band layers.",
+    "figure_length_bars": 1,
+    "repetition": "The motif repeats unchanged for a whole build, then returns at the peak an octave higher",
+    "variation": "Adds the ninth on the 'and' of 3, moves the octave to the top string, or lets the last note ring through the next bar",
+    "phrase_ends": "Bar 4 adds the ninth; bar 8 runs the motif into the delay and lets it decay",
+    "sections": {
+      "intro": "The motif alone, 8-16 bars, no drums",
+      "verse": "The motif at low volume with delay",
+      "pre_chorus": "The motif climbs with the kick and snare, still clean",
+      "chorus": "The motif at full volume, doubled and an octave up",
+      "bridge": "One held note or silence for 8 bars",
+      "breakdown": "Silent; single guitar or piano",
+      "solo": "A layered guitar melody over the peak groove, built from the motif",
+      "outro": "The motif returns to the intro figure and decays"
+    },
+    "dynamics": "3-5 in the quiet sections, 7-9 at the peak; the build adds layers and register before volume",
+    "register": "MIDI 55..88 (high lead working range; middle C = 60 = C3)",
+    "harmony": "Open intervals (root, fifth, octave, ninth) with no thirds in the quiet sections; full triads only at the peak",
+    "interplay": "Locks to the kick and the bass pedal for long stretches, layers above the guitars, and leaves the cymbal swells and the low end to the band",
+    "fake_signs": [
+      "A shred solo in a post-rock build",
+      "No repetition of the motif",
+      "No dynamic arc across 16 bars",
+      "A busy line with no long notes",
+      "Full distortion from bar 1 of the quiet intro"
+    ],
+    "references": [
+      {
+        "artist": "Explosions in the Sky",
+        "title": "Your Hand in Mine",
+        "why": "Repeated delay motif growing into a peak"
+      },
+      {
+        "artist": "Sigur Ros",
+        "title": "Svefn-g-englar",
+        "why": "Long tones and a slow crescendo"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mick Goodrick, The Advancing Guitarist, 1987",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Ralph Denyer, The Guitar Handbook, 1982",
+        "url": "",
+        "supports": "setup"
+      },
+      {
+        "source": "Steve Vai, Vaideology, 2019",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated post-rock lead method found; the layered motif role is drawn from recordings",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  }
+]

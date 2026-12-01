@@ -1,0 +1,513 @@
+[
+ {
+  "id": "MENA/Lead/maqsum",
+  "genre": "MENA",
+  "instrument": "Lead",
+  "style": "maqsum",
+  "app_id": null,
+  "also_called": ["taqsim lead", "kamanja lead"],
+  "era_region": "Egypt and the eastern Arab world, 1900s to present",
+  "tempo_bpm": [90, 130],
+  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+  "feel": "straight",
+  "swing": "none; the line is on the grid and the expression comes from slides and vibrato on the held notes",
+  "setup": "Nay or violin, close and bright, with the voice in front of it. The lead answers the vocal line and takes the taqsim in the instrumental sections; the nay uses its natural breath and the violin a narrow, slow vibrato.",
+  "skeleton": "A descent from the fifth: the fifth held over the first dum, then fourth, minor third and tonic across the bar, ending with an open rest on beat 4. In the chorus the same shape starts an octave higher and touches the flat seventh.",
+  "figure_length_bars": 1,
+  "repetition": "The cell repeats after each vocal line; the lead varies the ending, never the opening shape.",
+  "variation": "The flat seventh appears on the 'and' of 3, the minor third is replaced by the second, or the line stops on the fourth and leaves the tonic to the voice.",
+  "phrase_ends": "The last bar runs fifth, fourth, minor third and second across beat 3 and lands on the raised seventh over the dominant chord, the cadence that turns back to the tonic.",
+  "sections": {
+   "intro": "A free taqsim on the maqam, no drum, then the first dum under the final phrase.",
+   "verse": "Short answers after the vocal line, fifth to tonic, with rests.",
+   "pre_chorus": "The line climbs to the octave and the phrases shorten.",
+   "chorus": "An octave higher, louder, with the flat seventh as colour.",
+   "bridge": "A full taqsim over the cycle, then the band re-enters.",
+   "breakdown": "Tacet for the drum solo, one long note on the re-entry.",
+   "solo": "The lead trades two-bar phrases with the darbuka.",
+   "outro": "The descent repeats and ends on the tonic with the final dum."
+  },
+  "dynamics": "Verse 5 to 6, chorus 7 to 8; the held notes are the loudest points and the passing notes stay light.",
+  "register": "MIDI 62..86 (D3 to D5; middle C = 60 = C3)",
+  "harmony": "D natural minor, close to maqam Nahawand, with the seventh raised to C sharp only at cadences over the A chord. The figures use 12-tone degrees and do not claim exact intonation of the maqam's third or seventh.",
+  "interplay": "Answers the voice and leaves the first half of each vocal line alone; locks with the darbuka's phrase ends and never plays through the qafla.",
+  "fake_signs": [
+   "A continuous scale run instead of a phrase with rests",
+   "A raised seventh on every tonic chord",
+   "Wide vibrato on every note",
+   "The lead doubling the voice in the same octave",
+   "A cadence that ignores the dominant chord"
+  ],
+  "references": [
+   {"artist": "Umm Kulthum", "title": "Darit el-Ayyam", "why": "The violin answers the voice and takes a long taqsim between verses"},
+   {"artist": "Abdel Halim Hafez", "title": "Qari'at al-Fingan", "why": "A nay-like lead that leaves the vocal line open"},
+   {"artist": "Fairuz", "title": "Waraqu al-Asfar", "why": "A close lead doubling the voice an octave above"}
+  ],
+  "sources": [
+   {"source": "Johnny Farraj, MaqamWorld, maqam and iqa' pages, 2001-2018", "url": "https://www.maqamworld.com/en/iqaa.php", "supports": "harmony, skeleton"},
+   {"source": "Johnny Farraj and Sami Abu Shumays, Inside Arabic Music, 2019", "url": "", "supports": "sections, interplay"},
+   {"source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996", "url": "", "supports": "harmony, sections"},
+   {"source": "Ali Jihad Racy, Making Music in the Arab World: The Culture and Artistry of Tarab, 2003", "url": "", "supports": "dynamics, sections"}
+  ],
+  "confidence": {"skeleton": "medium", "sections": "medium", "harmony": "medium", "interplay": "medium"}
+ },
+ {
+  "id": "MENA/Lead/baladi",
+  "genre": "MENA",
+  "instrument": "Lead",
+  "style": "baladi",
+  "app_id": null,
+  "also_called": ["baladi taqsim"],
+  "era_region": "Egypt, 1900s to present",
+  "tempo_bpm": [80, 120],
+  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+  "feel": "straight",
+  "swing": "none; the line sits behind the beat, riding the doubled dum",
+  "setup": "A low violin or oud, close and dark, with little vibrato. The lead plays short phrases that lean on held notes, not runs, and the instrument sits under the voice's register.",
+  "skeleton": "The line starts after the first dum: tonic on the 'and' of 1, the minor third held through beat 2, the fourth and third in beat 3, then the second and tonic in beat 4. The held third is the centre of the phrase.",
+  "figure_length_bars": 1,
+  "repetition": "The phrase repeats under the verse and the lead changes only the last two notes; the held third stays.",
+  "variation": "The 'and' of 3 stays on the fourth, the line ends on the second instead of the tonic, or the whole phrase moves down an octave for one pass.",
+  "phrase_ends": "The last bar walks down fourth, second, minor third and tonic, a low close that meets the doubled dum.",
+  "sections": {
+   "intro": "A short unaccompanied phrase on the minor third, then the darbuka enters.",
+   "verse": "One phrase a bar, low, with the third held.",
+   "pre_chorus": "The line climbs to the fifth and the phrases lengthen.",
+   "chorus": "An octave higher, with the fourth and third alternating.",
+   "bridge": "A taqsim over the cycle while the melody rests.",
+   "breakdown": "Tacet behind the drum solo.",
+   "solo": "The lead answers the darbuka's qafla with a two-note phrase.",
+   "outro": "The held third resolves to the tonic with the final dum."
+  },
+  "dynamics": "Verse 4 to 5, chorus 6 to 7; the held third is the peak and the passing notes stay soft, so the line sounds sung rather than played.",
+  "register": "MIDI 55..79 (G2 to G4; middle C = 60 = C3)",
+  "harmony": "D natural minor with the third and flat seventh as the main colours and the raised seventh only in the final cadence. The figures approximate the maqam with 12-tone degrees.",
+  "interplay": "Locks with the bass on the dums and the voice at phrase ends; leaves the teks to the riq and never runs under the vocal line.",
+  "fake_signs": [
+   "A fast run over a slow doubled dum",
+   "A bright, wide vibrato on a low phrase",
+   "A line that starts on beat 1 and covers the first dum",
+   "A major third in a minor cadence",
+   "A phrase that ends on the fifth every time"
+  ],
+  "references": [
+   {"artist": "Muhammad Abdel Wahab", "title": "'Aziza", "why": "A low lead riding the doubled dum"},
+   {"artist": "Hassan al-Haffar", "title": "Talumuni Wa Lam Tarthu Li Hali", "why": "A slow baladi with a held third at the centre"},
+   {"artist": "Muhammad Khayri", "title": "Qadd Malik Ya Hilwa", "why": "A folk lead that answers the drum qafla"}
+  ],
+  "sources": [
+   {"source": "Johnny Farraj, MaqamWorld, maqam and iqa' pages, 2001-2018", "url": "https://www.maqamworld.com/en/iqaa.php", "supports": "harmony, skeleton"},
+   {"source": "Johnny Farraj and Sami Abu Shumays, Inside Arabic Music, 2019", "url": "", "supports": "sections, interplay"},
+   {"source": "Ali Jihad Racy, Making Music in the Arab World: The Culture and Artistry of Tarab, 2003", "url": "", "supports": "dynamics, sections"}
+  ],
+  "confidence": {"skeleton": "medium", "sections": "medium", "harmony": "medium", "interplay": "medium"}
+ },
+ {
+  "id": "MENA/Lead/saidi",
+  "genre": "MENA",
+  "instrument": "Lead",
+  "style": "saidi",
+  "app_id": null,
+  "also_called": ["mizmar lead"],
+  "era_region": "Upper Egypt, 1900s to present",
+  "tempo_bpm": [100, 140],
+  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+  "feel": "straight",
+  "swing": "none; the reed holds long notes across the grid, and the rhythm comes from the drum and claps",
+  "setup": "Mizmar, a loud double-reed with a narrow, piercing tone, played with circular breathing so the long notes never break. The lead is recorded in front of the drum and claps, not blended into them.",
+  "skeleton": "A cry on the fifth held across the first dum and most of the first half, a short fourth, another held fifth, then the flat seventh falling back to the fifth. The long holds are the style; the line does not fill the 16ths.",
+  "figure_length_bars": 1,
+  "repetition": "The cry repeats over the cycle and the reed varies the last note, not the held opening.",
+  "variation": "The last note becomes the raised seventh, the fourth is held instead of the fifth, or the whole cry drops a fourth for the tahtib break.",
+  "phrase_ends": "The last bar falls from the minor third through the second to the tonic, meeting the middle dum pair with the claps.",
+  "sections": {
+   "intro": "A solo mizmar cry, no drum, then the cycle enters under the held note.",
+   "verse": "The cry and its answer, with long holds.",
+   "pre_chorus": "The reed climbs and holds the fifth across the bar.",
+   "chorus": "The cry an octave higher with the claps.",
+   "bridge": "Tahtib break: the reed drops out, the claps and drum continue.",
+   "breakdown": "A single held note over the drum solo.",
+   "solo": "The mizmar trades phrases with the darbuka.",
+   "outro": "The cry falls to the tonic with the final pair."
+  },
+  "dynamics": "One level, loud: 8 to 9 throughout, with the long notes swelling slightly and the short answers at 6. The mizmar is never background.",
+  "register": "MIDI 67..88 (G3 to E5; middle C = 60 = C3)",
+  "harmony": "D natural minor with the fifth and flat seventh as the cry's frame and the raised seventh in the cadence. The figures are 12-tone approximations and make no claim about the reed's exact intonation.",
+  "interplay": "Answers the drum's middle dum pair and the claps; leaves the 16th space to the riq and never plays under the vocal line in the verse.",
+  "fake_signs": [
+   "A soft, blended mizmar behind the drum",
+   "A continuous run instead of long held notes",
+   "Breath breaks in the middle of a cry",
+   "A raised seventh on a tonic phrase",
+   "A short staccato answer on every dum"
+  ],
+  "references": [
+   {"artist": "Abdel Halim Hafez", "title": "Sawwah", "why": "A mizmar cry over the saidi cycle"},
+   {"artist": "Abdel Halim Hafez", "title": "Zayy el-Hawa", "why": "The reed answers the middle dum pair"},
+   {"artist": "Hossam Ramzy", "title": "Saaidi", "why": "A percussion feature with the cry on top"}
+  ],
+  "sources": [
+   {"source": "Johnny Farraj, MaqamWorld, maqam and iqa' pages, 2001-2018", "url": "https://www.maqamworld.com/en/iqaa.php", "supports": "harmony, skeleton"},
+   {"source": "Scott L. Marcus, Music in Egypt: Experiencing Music, Expressing Culture, 2007", "url": "", "supports": "sections, interplay"},
+   {"source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996", "url": "", "supports": "harmony, sections"}
+  ],
+  "confidence": {"skeleton": "medium", "sections": "medium", "harmony": "medium", "interplay": "medium"}
+ },
+ {
+  "id": "MENA/Lead/malfuf",
+  "genre": "MENA",
+  "instrument": "Lead",
+  "style": "malfuf",
+  "app_id": null,
+  "also_called": ["malfouf lead"],
+  "era_region": "Egypt and the Levant, 1900s to present",
+  "tempo_bpm": [110, 150],
+  "meters": [{"meter": "2/4", "grouping": "3+3+2"}],
+  "feel": "straight",
+  "swing": "none; short strokes on the grid, with the last sixteenth left open",
+  "setup": "A single violin or oud, close and dry, playing short strokes with no sustain. The lead answers the drum's three strokes and never fills the rest at the end of the cycle.",
+  "skeleton": "Three notes in 3+3+2: fifth and fourth in the first group, minor third in the second and the tonic on the last stroke, with the final sixteenth a rest. The line mirrors the dum, tek, tek.",
+  "figure_length_bars": 1,
+  "repetition": "The cell repeats at two bars to a 4/4 phrase; the lead changes one note per pass at most.",
+  "variation": "A passing second on the last sixteenth, the fourth left out, or the cell answered an octave lower for one pass.",
+  "phrase_ends": "The last bar turns up through the minor third and fourth to fifth and tonic, a short tag before the loop restarts.",
+  "sections": {
+   "intro": "The lead states the cell alone with the drum for 2 bars.",
+   "verse": "Three notes a bar, short, under the voice.",
+   "pre_chorus": "A passing note is added and the strokes shorten.",
+   "chorus": "The cell an octave higher with the drum accents.",
+   "bridge": "A switch to a 4/4 line for 4 bars, then back.",
+   "breakdown": "Tacet behind the drum and clap break.",
+   "solo": "The lead trades two-bar phrases with the darbuka.",
+   "outro": "The cell slows and stops on the tonic."
+  },
+  "dynamics": "Fifth 6, fourth 5, third 5, tonic 6; the strokes are even and the silence at the end of the cycle is part of the figure.",
+  "register": "MIDI 62..84 (D3 to C5; middle C = 60 = C3)",
+  "harmony": "D natural minor, with fifth, fourth, minor third and tonic as the cell. No seventh and no chord; the line is single notes only.",
+  "interplay": "Locks with the darbuka's three strokes and with the bass on the dum; leaves the last two sixteenths to the drum.",
+  "fake_signs": [
+   "A sustained line in a cycle that needs short strokes",
+   "A note on every sixteenth",
+   "A scale run each bar",
+   "A wide vibrato on a stroke that should stop dead",
+   "A 4+4 grouping that puts a note on the last sixteenth"
+  ],
+  "references": [
+   {"artist": "Fairuz", "title": "Ya Dara Duri Fina", "why": "A short lead answer inside the malfuf cell"},
+   {"artist": "Umm Kulthum", "title": "Amal Hayati", "why": "Malfuf in a longer form with the lead answering the voice"},
+   {"artist": "El-Funoun Ensemble", "title": "Tulbah", "why": "A folk lead over the three-stroke cycle"}
+  ],
+  "sources": [
+   {"source": "Johnny Farraj, MaqamWorld, maqam and iqa' pages, 2001-2018", "url": "https://www.maqamworld.com/en/iqaa.php", "supports": "harmony, skeleton"},
+   {"source": "Johnny Farraj and Sami Abu Shumays, Inside Arabic Music, 2019", "url": "", "supports": "sections, interplay"},
+   {"source": "No dedicated lead transcription for malfuf found; the three-note cell follows the iqa' and the recordings above", "url": "", "supports": "skeleton, variation, dynamics"}
+  ],
+  "confidence": {"skeleton": "low", "sections": "medium", "harmony": "medium", "interplay": "medium"}
+ },
+ {
+  "id": "MENA/Lead/ayoub",
+  "genre": "MENA",
+  "instrument": "Lead",
+  "style": "ayoub",
+  "app_id": null,
+  "also_called": ["zar lead"],
+  "era_region": "Egypt and North Africa, 1900s to present",
+  "tempo_bpm": [100, 150],
+  "meters": [{"meter": "2/4", "grouping": "4+4"}],
+  "feel": "straight",
+  "swing": "none; the line holds across the loop and never hurries the 16ths",
+  "setup": "Nay or a voice-like reed, close and dry, with a narrow vibrato. The lead plays a short chant cell and holds the last note through the second dum.",
+  "skeleton": "Tonic, a second, then the minor third held through the second dum. The leader repeats the cell and lets the group answer on the dums; the line never fills both beats.",
+  "figure_length_bars": 1,
+  "repetition": "The cell repeats for 16 or 32 bars while the chant text changes; the lead varies the held note, not the rhythm.",
+  "variation": "The held note becomes the second, the cell starts on the minor third, or the lead rests for a bar and lets the group answer alone.",
+  "phrase_ends": "The turnaround is the whole second beat: minor third and second, two short notes back to the tonic.",
+  "sections": {
+   "intro": "The lead states the cell alone over the frame drum.",
+   "verse": "The cell repeats, tonic to minor third, with the group on the dums.",
+   "pre_chorus": "The held note rises to the fourth and the phrases lengthen.",
+   "chorus": "The cell an octave higher with the claps.",
+   "bridge": "A long taqsim-like line over the loop.",
+   "breakdown": "Drums and claps only, the lead silent.",
+   "solo": "The lead answers the group's response at the end of each phrase.",
+   "outro": "The cell slows and holds the tonic under the fading loop."
+  },
+  "dynamics": "A flat 5 to 6 with no accents inside the cell; the swell comes from the group joining, not from the lead getting louder.",
+  "register": "MIDI 55..79 (G2 to G4; middle C = 60 = C3)",
+  "harmony": "D natural minor, with the second and minor third as the chant's frame and the flat seventh as an occasional colour. No raised seventh and no chord.",
+  "interplay": "Locks with the def and claps on the dums by holding across them; leaves every tek to the darbuka and every ornament to the group.",
+  "fake_signs": [
+   "A rhythmic lead that fills the teks",
+   "A new note on every bar of the chant",
+   "A wide vibrato on a trance cell",
+   "The lead singing over the group's response",
+   "A lead crescendo at the end of every four bars"
+  ],
+  "references": [
+   {"artist": "Noureddine Khourshid", "title": "Atani Zamani", "why": "A chant leader over a fixed loop"},
+   {"artist": "Sheikh Hamza Shakkur", "title": "Tajallat Wa-njalat Laylan", "why": "A long trance where the lead holds the cell"},
+   {"artist": "Hossam Ramzy", "title": "Zaar", "why": "The loop the lead sits on"}
+  ],
+  "sources": [
+   {"source": "Johnny Farraj, MaqamWorld, maqam and iqa' pages, 2001-2018", "url": "https://www.maqamworld.com/en/iqaa.php", "supports": "harmony, skeleton"},
+   {"source": "Ali Jihad Racy, Making Music in the Arab World: The Culture and Artistry of Tarab, 2003", "url": "", "supports": "sections, dynamics"},
+   {"source": "Johnny Farraj and Sami Abu Shumays, Inside Arabic Music, 2019", "url": "", "supports": "interplay, sections"}
+  ],
+  "confidence": {"skeleton": "medium", "sections": "medium", "harmony": "medium", "interplay": "medium"}
+ },
+ {
+  "id": "MENA/Lead/masmoudi",
+  "genre": "MENA",
+  "instrument": "Lead",
+  "style": "masmoudi",
+  "app_id": null,
+  "also_called": ["masmoudi saghir lead"],
+  "era_region": "Egypt and the eastern Arab world, 1900s to present",
+  "tempo_bpm": [70, 110],
+  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+  "feel": "straight",
+  "swing": "none; long bows and slow slides, the line phrased across the bar",
+  "setup": "Violin or nay, close and warm, with a slow, wide vibrato on the long notes. The lead doubles the voice an octave above in the chorus and takes the taqsim in the instrumental sections.",
+  "skeleton": "The 4/4 masmoudi saghir, not the 8-beat kebir: four notes a bar, each given its full length: minor third on beat 1, fourth on the 'and' of 2, fifth on beat 3 and fourth on the 'and' of 4. The line breathes slowly and never plays 16ths.",
+  "figure_length_bars": 2,
+  "repetition": "The two-bar line repeats through the verse and follows the voice; the lead changes the cadence, not the shape.",
+  "variation": "The 'and' of 2 rises to the fifth, the fourth is held instead of the fifth on beat 3, or the line drops an octave for one phrase.",
+  "phrase_ends": "The last bar descends minor third, second, tonic and leaps to the fifth on the 'and' of 4, the long turn into the next section.",
+  "sections": {
+   "intro": "An unaccompanied taqsim on the maqam, then the orchestra enters under a held tonic.",
+   "verse": "Four long notes a bar under the voice.",
+   "pre_chorus": "The line climbs to the fifth and the vibrato widens.",
+   "chorus": "An octave higher, louder, doubling the voice.",
+   "bridge": "A taqsim over the percussion, no vocal.",
+   "breakdown": "Tacet through the drum solo.",
+   "solo": "The lead and the voice trade long phrases.",
+   "outro": "The tonic is held through the last three dums and released."
+  },
+  "dynamics": "A long swell from 4 to 7 inside each phrase, peaking on beat 3 and dropping on the 'and' of 4; the chorus is one step louder throughout.",
+  "register": "MIDI 57..81 (A2 to A4; middle C = 60 = C3)",
+  "harmony": "D natural minor with the fifth as the phrase's high point and the flat seventh as a passing colour. The raised seventh appears only at the final cadence; the figures are 12-tone approximations.",
+  "interplay": "Locks with the voice's phrase shape and with the strings an octave below; leaves the drum ornaments and the riq's 16ths alone.",
+  "fake_signs": [
+   "A busy 16th line over a slow masmoudi",
+   "A short staccato bow where the style needs long ones",
+   "A cadence on the fifth every time",
+   "Vibrato that starts on the attack",
+   "A lead crescendo at every bar line"
+  ],
+  "references": [
+   {"artist": "Muhammad Abdel Wahab", "title": "Bint el-Balad", "why": "A long lead line over the slow cycle"},
+   {"artist": "Umm Kulthum", "title": "Ruba'iyyat al-Khayam", "why": "The lead phrases across the bar under a tarab voice"},
+   {"artist": "Sabah Fakhri", "title": "Zarani al-Mahbub", "why": "A heavy masmoudi with the lead at full voice"}
+  ],
+  "sources": [
+   {"source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996", "url": "", "supports": "harmony, sections"},
+   {"source": "Ali Jihad Racy, Making Music in the Arab World: The Culture and Artistry of Tarab, 2003", "url": "", "supports": "sections, dynamics"},
+   {"source": "Johnny Farraj, MaqamWorld, maqam pages, 2001-2018", "url": "https://www.maqamworld.com/en/iqaa.php", "supports": "harmony, skeleton"}
+  ],
+  "confidence": {"skeleton": "medium", "sections": "medium", "harmony": "medium", "interplay": "medium"}
+ },
+ {
+  "id": "MENA/Lead/chaabi",
+  "genre": "MENA",
+  "instrument": "Lead",
+  "style": "chaabi",
+  "app_id": null,
+  "also_called": ["moroccan violin lead"],
+  "era_region": "Morocco, 1960s to present",
+  "tempo_bpm": [90, 130],
+  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+  "feel": "straight",
+  "swing": "none; the lead sits behind the percussion and pushes the ornaments into the gaps",
+  "setup": "Violin or qanun, close and slightly nasal, with fast turns between the phrases. The lead answers the voice and trades with the oud, and it never plays a sustained pad.",
+  "skeleton": "A phrase that opens with a fast turn (fifth, minor third, second inside beat 1), then a held third, a fourth and a fifth, and a descent to the tonic. The turn is an ornament on one beat, not a scale run.",
+  "figure_length_bars": 1,
+  "repetition": "The answer repeats after each vocal line and is varied by ornament; the start of the phrase stays the same.",
+  "variation": "The last two notes fall to the second and minor third, the turn is doubled, or the lead drops out and leaves the gap to the qanun.",
+  "phrase_ends": "The last bar touches the flat seventh before the fifth and the tonic, the violin's turn back into the refrain.",
+  "sections": {
+   "intro": "A solo phrase with the turn, then the oud answers.",
+   "verse": "Answers in the gaps, nothing under the voice.",
+   "pre_chorus": "The phrases lengthen and the ornaments double.",
+   "chorus": "The lead doubles the voice an octave above and the qanun takes the answers.",
+   "bridge": "The lead trades two-bar phrases with the oud and qanun.",
+   "breakdown": "Tacet behind an a cappella vocal line.",
+   "solo": "A full solo over the shifted percussion accents.",
+   "outro": "The last refrain phrase and a cadence on the tonic."
+  },
+  "dynamics": "Answers 5 to 6, chorus 6 to 7, ornaments lighter than the main note; the lead never matches the voice's volume.",
+  "register": "MIDI 62..86 (D3 to D5; middle C = 60 = C3)",
+  "harmony": "D natural minor with the sixth and flat seventh as passing notes and the third as the maqam's third. The turn uses only chord-scale degrees, and the figures are 12-tone approximations.",
+  "interplay": "Locks with the voice's phrase ends and the qanun's answers; leaves the middle of each vocal line empty and never doubles the oud.",
+  "fake_signs": [
+   "Continuous lead runs with no space for the voice",
+   "A sustained lead under an ornamented vocal",
+   "The turn written as an even scale run",
+   "A major third forced over a minor phrase",
+   "The lead and qanun playing the same answer at once"
+  ],
+  "references": [
+   {"artist": "Nass El Ghiwane", "title": "Essiniya", "why": "A violin answer that pushes against the vocal"},
+   {"artist": "Hajja El Hamdaouia", "title": "Mahmouma", "why": "A springy chaabi with short violin turns"},
+   {"artist": "Najat Aatabou", "title": "J'en ai marre", "why": "A modern chaabi with the violin doubling the refrain"}
+  ],
+  "sources": [
+   {"source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006", "url": "", "supports": "era_region"},
+   {"source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996", "url": "", "supports": "harmony, sections"},
+   {"source": "No dedicated lead transcription for Moroccan chaabi found; the turn and answer phrases are inferred from the recordings above", "url": "", "supports": "skeleton, variation, dynamics"}
+  ],
+  "confidence": {"skeleton": "low", "sections": "medium", "harmony": "medium", "interplay": "medium"}
+ },
+ {
+  "id": "MENA/Lead/khaleeji",
+  "genre": "MENA",
+  "instrument": "Lead",
+  "style": "khaleeji",
+  "app_id": null,
+  "also_called": ["oud lead", "gulf violin lead"],
+  "era_region": "The Arabian Gulf, mid 1900s to present",
+  "tempo_bpm": [75, 130],
+  "meters": [{"meter": "6/8", "grouping": "6+6"}],
+  "feel": "straight",
+  "swing": "none; one note per group boundary, the sway carried by the 6/8 and the claps",
+  "setup": "Oud or violin, close and warm, with a short, dry ornament. The lead doubles the voice in the chorus and answers between the lines; in a sawt it opens with a taqsim.",
+  "skeleton": "Fifth held over the first 6/16 group, a fourth at its end, then the minor third and tonic in the second group. One note per group boundary, so the line sits inside the sway instead of across it.",
+  "figure_length_bars": 1,
+  "repetition": "The phrase repeats through the sawt verse and the lead changes the ending with the voice.",
+  "variation": "The second group holds the fourth instead of the minor third, the octave is added at the top, or the lead rests for a group and lets the oud answer.",
+  "phrase_ends": "The tawshih close falls minor third, fourth, tonic, lining up with the last clap before the final dum.",
+  "sections": {
+   "intro": "A solo oud taqsim, then the lead enters on the first dum.",
+   "verse": "One phrase a bar, under the voice.",
+   "pre_chorus": "The lead climbs to the octave and the ornaments shorten.",
+   "chorus": "The lead doubles the voice and the claps.",
+   "bridge": "A new cycle with the lead on a single held note.",
+   "breakdown": "Tacet behind the claps and mirwas.",
+   "solo": "A full oud or violin solo over the cycle.",
+   "outro": "The tawshih phrase holds the tonic through the last dum."
+  },
+  "dynamics": "Verse 4 to 5, chorus 6 to 7; the first note of each group is the strongest and the second is a soft answer.",
+  "register": "MIDI 60..84 (C3 to C5; middle C = 60 = C3)",
+  "harmony": "D natural minor with the fourth and flat seventh as passing colours; the octave is the phrase's high point in the chorus. The figures are 12-tone approximations of the maqam.",
+  "interplay": "Locks with the oud and the first dum of each group; leaves the sixteenth between the eighths to the claps and the voice's ornaments.",
+  "fake_signs": [
+   "A 4/4 line that ignores the 6/8 groups",
+   "A triplet shuffle imposed on the lead phrase",
+   "The lead playing through every clap",
+   "A major third forced into the oud line over a minor sawt",
+   "A tawshih close played with no lift"
+  ],
+  "references": [
+   {"artist": "Mohammed Abdu", "title": "Al Amaken", "why": "The lead and the group share one phrase under the voice"},
+   {"artist": "Talal Maddah", "title": "Maqadir", "why": "A sawt with a soft lead in the verse"},
+   {"artist": "Miami Band", "title": "Shiloha Sheila", "why": "A modern dance arrangement with a bright lead in the chorus"}
+  ],
+  "sources": [
+   {"source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006", "url": "", "supports": "era_region, sections"},
+   {"source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996", "url": "", "supports": "harmony, sections"},
+   {"source": "Johnny Farraj, MaqamWorld, maqam pages, 2001-2018", "url": "https://www.maqamworld.com/en/iqaa.php", "supports": "harmony, skeleton"}
+  ],
+  "confidence": {"skeleton": "medium", "sections": "medium", "harmony": "medium", "interplay": "medium"}
+ },
+ {
+  "id": "MENA/Lead/rai",
+  "genre": "MENA",
+  "instrument": "Lead",
+  "style": "rai",
+  "app_id": null,
+  "also_called": ["accordion hook", "rai synth lead"],
+  "era_region": "Western Algeria, 1970s to present",
+  "tempo_bpm": [95, 140],
+  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+  "feel": "straight",
+  "swing": "none; straight 16ths with the hook syncopated against the bendir's 2 and 4",
+  "setup": "Accordion or a bright synth lead, close and dry, with a short attack and no long vibrato. The hook is repeated and varied by small turns, and it sits above the vocal in the instrumental sections.",
+  "skeleton": "A short cell of tonic, minor third, fourth and fifth on the offbeats, repeated a step higher, then the fifth held. The phrase is syncopated against the bendir and never lands on every beat.",
+  "figure_length_bars": 1,
+  "repetition": "The hook repeats through the intro, chorus and instrumental sections; the lead varies the last two notes.",
+  "variation": "The repeat starts on the fifth and falls to the minor third, the last note moves to the flat seventh, or the hook drops out for the rap verse.",
+  "phrase_ends": "The last bar touches the flat seventh, then falls through the fifth and fourth to the tonic, the cadence before the chorus.",
+  "sections": {
+   "intro": "The hook alone over the drum cell, then the voice enters.",
+   "verse": "Short answers between the vocal lines.",
+   "pre_chorus": "The hook climbs and the phrases shorten.",
+   "chorus": "The hook at full voice with the bendir and claps.",
+   "bridge": "The lead drops out for the rap verse and returns on the last bar.",
+   "breakdown": "Tacet behind voice and synth pad.",
+   "solo": "A full accordion or synth solo over the cell.",
+   "outro": "The hook repeats and ends on the tonic with the band."
+  },
+  "dynamics": "Verse 5, chorus 7, with the short offbeat notes lighter than the held fifth; the hook never covers the voice's first line.",
+  "register": "MIDI 64..88 (E3 to E5; middle C = 60 = C3)",
+  "harmony": "D natural minor with the minor third and flat seventh as the hook's colours; the raised seventh appears only if the cadence needs it. The figures are 12-tone approximations and make no microtonal claim.",
+  "interplay": "Locks with the bass cell and the bendir's backbeat; leaves the midrange to the voice and never doubles the synth pad's chord.",
+  "fake_signs": [
+   "A long sustained lead where the style needs a short hook",
+   "A hook on every beat with no syncopation",
+   "A wide vibrato on a dry accordion",
+   "A major third in a minor hook",
+   "The lead doubling the vocal melody in the same octave"
+  ],
+  "references": [
+   {"artist": "Khaled", "title": "Didi", "why": "A short accordion hook over a dance cell"},
+   {"artist": "Rachid Taha", "title": "Ya Rayah", "why": "A modern arrangement with the hook in the instrumental sections"},
+   {"artist": "Cheb Mami", "title": "Parisien du Nord", "why": "A production where the synth lead trades with the voice"}
+  ],
+  "sources": [
+   {"source": "Marc Schade-Poulsen, Men and Popular Music in Algeria: The Social Significance of Rai, 1999", "url": "", "supports": "sections, interplay"},
+   {"source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006", "url": "", "supports": "era_region"},
+   {"source": "No dedicated lead transcription for rai found; the hook is inferred from the recordings above", "url": "", "supports": "skeleton, harmony, dynamics, variation"}
+  ],
+  "confidence": {"skeleton": "low", "sections": "medium", "harmony": "low", "interplay": "medium"}
+ },
+ {
+  "id": "MENA/Lead/dabke",
+  "genre": "MENA",
+  "instrument": "Lead",
+  "style": "dabke",
+  "app_id": null,
+  "also_called": ["mijwiz lead"],
+  "era_region": "The Levant, 1900s to present",
+  "tempo_bpm": [110, 150],
+  "meters": [{"meter": "6/8", "grouping": "6+6"}],
+  "feel": "straight",
+  "swing": "none; straight 6/8 with short repeated strokes, the tempo set by the dancers",
+  "setup": "Mijwiz, a double clarinet with a buzzing, nasal tone, or a synth patch imitating it. The lead is loud and close, and the phrases repeat until the line of dancers changes step.",
+  "skeleton": "Fifth and fourth repeated inside the first group, then an answer on fifth, fourth and minor third in the second. Short strokes, one per eighth, and the line never sustains across a group.",
+  "figure_length_bars": 1,
+  "repetition": "The call repeats for the whole dance break, sometimes for minutes; the lead varies one note per pass at most.",
+  "variation": "The last stroke rises from the minor third to the fifth, the fourth is held across a group, or the lead drops out and leaves the call to the voice.",
+  "phrase_ends": "The last bar turns down through the fifth, fourth and minor third to the tonic, the short close before the next line.",
+  "sections": {
+   "intro": "A solo mijwiz cry, then the stomp and claps enter.",
+   "verse": "Short repeated strokes under the voice.",
+   "pre_chorus": "The call climbs and the phrases shorten.",
+   "chorus": "The lead doubles the voice and the strings at full volume.",
+   "bridge": "Dance break: the lead drops out for the claps and drum.",
+   "breakdown": "Tacet, then a two-bar call on the return.",
+   "solo": "The lead trades the call with the darbuka.",
+   "outro": "The call repeats and stops on the tonic with the stomp."
+  },
+  "dynamics": "One level, loud: 7 to 9, with the first stroke of each group the strongest; the lead follows the dancers' accents, not the drum fill.",
+  "register": "MIDI 67..88 (G3 to E5; middle C = 60 = C3)",
+  "harmony": "D natural minor with the fourth and minor third as the call's frame; no seventh and no raised seventh. The figures are 12-tone approximations of the reed's tuning.",
+  "interplay": "Locks with the stomp, the claps and the mijwiz's own repeats; leaves the teks and the last group to the percussion and never plays a sustained counterline.",
+  "fake_signs": [
+   "A smooth sustained lead where the style needs short strokes",
+   "A slow, soft reed on a dance that needs a hard call",
+   "The lead playing through the clap break",
+   "A raised seventh on a dance cadence",
+   "A lead that drags the tempo away from the dancers"
+  ],
+  "references": [
+   {"artist": "Fairuz", "title": "Dal'ouna", "why": "A mijwiz-like call over a Levantine stomp"},
+   {"artist": "Fares Karam", "title": "El Tannoura", "why": "A modern dabke with a loud short lead"},
+   {"artist": "Omar Souleyman", "title": "Warni Warni", "why": "A fast dance where the lead repeats the call"}
+  ],
+  "sources": [
+   {"source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006", "url": "", "supports": "era_region, sections"},
+   {"source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996", "url": "", "supports": "harmony, sections"},
+   {"source": "Johnny Farraj, MaqamWorld, maqam pages, 2001-2018", "url": "https://www.maqamworld.com/en/iqaa.php", "supports": "harmony, skeleton"}
+  ],
+  "confidence": {"skeleton": "medium", "sections": "medium", "harmony": "medium", "interplay": "medium"}
+ }
+]

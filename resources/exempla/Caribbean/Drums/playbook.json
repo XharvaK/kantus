@@ -1,0 +1,982 @@
+[
+  {
+    "id": "Caribbean/Drums/ska",
+    "genre": "Caribbean",
+    "instrument": "Drums",
+    "style": "ska",
+    "app_id": null,
+    "also_called": [
+      "first-wave ska",
+      "Jamaican ska",
+      "2-tone ska"
+    ],
+    "era_region": "Jamaica, 1962-1967; UK 2-tone revival 1979-1983",
+    "tempo_bpm": [
+      140,
+      180
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the lilt comes from the offbeat chord, not from swung drums)",
+    "setup": "20 or 22 inch kick, crisp 5x14 snare, 14 inch hats, one crash, one high tom. Dry and tight, no room sound.",
+    "skeleton": "Kick on 1 and 3; snare on 2 and 4; closed hats in 8ths with the offbeat slightly louder; a ghost 16th on the 'a' of 1 and the 'a' of 3. The chordal skank sits on the offbeat 8ths above the kit, so the drums must not also accent them. Fills are one beat of snare and high tom at the end of an 8-bar phrase.",
+    "figure_length_bars": 1,
+    "repetition": "Very strict: the same two-bar figure runs through a verse and a chorus; the horns and the vocal change, the kit does not.",
+    "variation": "Adds a kick pickup on the 'a' of 4, opens the hat on the 'and' of 4, or moves the ghost to the 'a' of 2. One to three steps, never more.",
+    "phrase_ends": "Bar 4 gets a one-beat snare and high-tom pickup; bar 8 gets a two-beat version into the chorus crash.",
+    "sections": {
+      "intro": "Horn riff or a four-beat drum pickup; bass enters in the second half.",
+      "verse": "Kick 1 and 3, snare 2 and 4, 8th hats, one ghost; no crash.",
+      "pre_chorus": "The last two bars add a snare push on the 'a' of 4 and open the hat.",
+      "chorus": "Harder backbeat, crash on bar 1 only, hats accent the offbeat, bass walks in 8ths.",
+      "bridge": "Horn or organ solo over the verse figure; the kit stays level.",
+      "breakdown": "Drums drop to kick, snare and hat; one bar of snare build back in.",
+      "solo": "Organ or guitar solo over the verse form; the kit adds a tom on the 'and' of 3.",
+      "outro": "Riff repeated, then a unison stop on beat 1 with a crash."
+    },
+    "dynamics": "Kick 7-9 on 1 and 3, 5-7 on pickups; snare 7-8 on 2 and 4; hats 4-6 with the offbeat at 5-6; ghosts 2-3. No dynamic swell inside a verse.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks with the walking bass on beat 1 and 3 only; leaves the offbeat 8ths to the guitar and keys and the high end to the horns. The snare backbeat frames the vocal, so it stays dry and short.",
+    "fake_signs": [
+      "Skank on the downbeat because the drums also accent it.",
+      "Long sustained crash on every bar.",
+      "Kick on all four beats, which turns ska into soca.",
+      "Busy 16th-note hats that fill the space the skank needs.",
+      "Fills at the end of every 4 bars instead of every 8."
+    ],
+    "references": [
+      {
+        "artist": "The Skatalites",
+        "title": "Guns of Navarone",
+        "why": "fast first-wave ska with a horn riff over a walking bass"
+      },
+      {
+        "artist": "Toots and the Maytals",
+        "title": "54-46 Was My Number",
+        "why": "hard backbeat and a dry kit under a shout vocal"
+      },
+      {
+        "artist": "The Wailers",
+        "title": "Simmer Down",
+        "why": "early Wailers ska with a rim-heavy backbeat"
+      },
+      {
+        "artist": "The Specials",
+        "title": "A Message to You Rudy",
+        "why": "2-tone revival tempo and offbeat skank"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mick Berry and Jason Gianni, The Drummer's Bible (2nd ed.), 2012, Caribbean chapter, ska section",
+        "url": "",
+        "supports": "skeleton, variation, dynamics"
+      },
+      {
+        "source": "Heather Augustyn, Ska: An Oral History, 2010",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Ed Friedland, Reggae Bass, 1998",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Peter Manuel with Michael Largey, Caribbean Currents: Caribbean Music from Rumba to Reggae (3rd ed.), 2016",
+        "url": "",
+        "supports": "sections, era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Caribbean/Drums/rocksteady",
+    "genre": "Caribbean",
+    "instrument": "Drums",
+    "style": "rocksteady",
+    "app_id": null,
+    "also_called": [
+      "rock steady",
+      "slow ska",
+      "early reggae"
+    ],
+    "era_region": "Jamaica, 1966-1969",
+    "tempo_bpm": [
+      80,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, played slightly behind the beat)",
+    "setup": "20 inch kick, 5x14 snare, cross-stick, 14 inch hats, no crash in the verse. Warm and soft, vocal-forward.",
+    "skeleton": "Kick on 1 and 3; cross-stick on 3 as the backbeat; closed hats in 8ths at low volume; a ghost 16th on the 'a' of 2. The skank moves to 2 and 4, and the bass carries the melody, so the kit plays less than in ska and almost never fills.",
+    "figure_length_bars": 1,
+    "repetition": "Strict: the same bar repeats through a verse; the variation is a soft open hat or a single ghost.",
+    "variation": "Adds a soft kick on the 'and' of 2, opens the hat on the 'and' of 4, or moves the ghost; one to three steps.",
+    "phrase_ends": "A one-beat snare pickup in bar 4 of an 8-bar phrase; a crash only when the chorus enters.",
+    "sections": {
+      "intro": "Guitar skank and bass alone, or a four-bar drum pickup with cross-stick.",
+      "verse": "Cross-stick on 3, kick 1 and 3, 8th hats at low volume, one ghost.",
+      "pre_chorus": "The cross-stick moves to 2 and 4 for two bars, or the snare replaces it.",
+      "chorus": "Snare replaces cross-stick, crash on bar 1, hats slightly louder.",
+      "bridge": "Organ or trombone solo over the verse figure; the kit stays soft.",
+      "breakdown": "Kick and cross-stick only, no hats, for two bars.",
+      "solo": "The kit keeps the verse feel; one fill at the end of the solo.",
+      "outro": "Fade on the chorus, or a stop on beat 1 with the horns holding."
+    },
+    "dynamics": "Soft: kick 5-6, cross-stick 4-5, hats 3-4, snare 6-7 in the chorus. The chorus is louder by two velocity steps, not by density.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks with the bass on 1 and 3 and leaves 2 and 4 to the skank. The vocal is the loudest element, so the kit stays under it and the fill rate is almost zero.",
+    "fake_signs": [
+      "A loud snare backbeat under a soul vocal.",
+      "Skank on the offbeat 8ths, which is ska at the wrong tempo.",
+      "Fills at the end of every 4 bars.",
+      "16th-note hats, which make the slow tempo sound busy.",
+      "A crash on every section start."
+    ],
+    "references": [
+      {
+        "artist": "Alton Ellis",
+        "title": "Rock Steady",
+        "why": "the record that names the style, with a soft cross-stick"
+      },
+      {
+        "artist": "The Paragons",
+        "title": "The Tide Is High",
+        "why": "rocksteady vocal over a light kit and a melodic bass"
+      },
+      {
+        "artist": "Desmond Dekker",
+        "title": "007 (Shanty Town)",
+        "why": "cross-stick backbeat and a horn answer"
+      },
+      {
+        "artist": "Bob Andy",
+        "title": "I've Got to Go Back Home",
+        "why": "slow soulful rocksteady with a quiet kit"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mick Berry and Jason Gianni, The Drummer's Bible (2nd ed.), 2012, Caribbean chapter, reggae and rocksteady",
+        "url": "",
+        "supports": "skeleton, variation, dynamics"
+      },
+      {
+        "source": "Ed Friedland, Reggae Bass, 1998, rock steady chapter",
+        "url": "",
+        "supports": "interplay, sections"
+      },
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae (3rd ed.), 2004",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Lloyd Bradley, Bass Culture: When Reggae Was King, 2000",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Caribbean/Drums/reggae-one-drop",
+    "genre": "Caribbean",
+    "instrument": "Drums",
+    "style": "reggae-one-drop",
+    "app_id": "reggae",
+    "also_called": [
+      "one drop",
+      "roots reggae",
+      "one-drop reggae"
+    ],
+    "era_region": "Jamaica, 1968-1985",
+    "tempo_bpm": [
+      65,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, heavy and laid back; the pulse is felt in half notes)",
+    "setup": "22 inch kick tuned low, 5.5x14 snare or a cross-stick, 14 inch hats, 20 inch crash used once per section. Dark, wet room, deep low end.",
+    "skeleton": "Kick and cross-stick hit together on beat 3 only. Beat 1 is empty. Closed hats in 8ths, no open hat in the verse, no fill at the end of a verse. The kit plays one accent per bar and the bass fills the hole on beat 1.",
+    "figure_length_bars": 1,
+    "repetition": "Extremely strict: the same bar for a whole verse; the arrangement changes by dropping parts, not by adding drum events.",
+    "variation": "Adds a kick pickup on the 'a' of 3, an open-hat bubble on the 'and' of 2 or 4, or a soft snare on the last beat of an 8-bar phrase. One to three steps.",
+    "phrase_ends": "A cross-stick or snare pickup in the last beat of bar 4; a two-beat snare and tom fill only in bar 8 into a chorus or a dub section.",
+    "sections": {
+      "intro": "Drums and bass alone, or a dub drop-out with only the skank and delay.",
+      "verse": "One-drop on 3, 8th hats, empty beat 1, no crash, no fill.",
+      "pre_chorus": "The last two bars add a cross-stick pickup and an open hat; the bass climbs.",
+      "chorus": "Louder beat-3 drop, 16th hats, one crash on bar 1, the bubble doubles.",
+      "bridge": "Dub section: the kit holds the same figure while the mix removes the skank and the horns.",
+      "breakdown": "Drums out for two bars, then the kick and cross-stick return alone.",
+      "solo": "Melodica or horn solo over the one-drop; the kit adds a tom on the 'a' of 3.",
+      "outro": "Repeat the chorus, stop on beat 3, or fade over the dub with the delay tail."
+    },
+    "dynamics": "Kick 8-9, cross-stick 7-8, hats 4-6. The drop on 3 is the loudest event in the bar; beat 1 is silence, not a soft kick.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The kick and cross-stick are one event, so the bass and the kit arrive on 3 together. The skank on 2 and 4 and the bubble on the offbeat 8ths sit above; the kit leaves beat 1 to the bass hook and the horns.",
+    "fake_signs": [
+      "A kick on beat 1, which removes the drop.",
+      "A snare backbeat on 2 and 4 instead of the beat-3 drop.",
+      "A fill at the end of every 4 bars.",
+      "A crash on every chorus bar.",
+      "16th-note ghost clutter under a slow vocal."
+    ],
+    "references": [
+      {
+        "artist": "Bob Marley and the Wailers",
+        "title": "Stir It Up",
+        "why": "the one-drop with an empty beat 1 and a bass hook"
+      },
+      {
+        "artist": "The Abyssinians",
+        "title": "Satta Massagana",
+        "why": "slow roots one-drop with vocal harmony"
+      },
+      {
+        "artist": "Burning Spear",
+        "title": "Marcus Garvey",
+        "why": "heavy beat-3 drop and a sparse kit"
+      },
+      {
+        "artist": "The Wailers",
+        "title": "Small Axe",
+        "why": "early one-drop with a rim backbeat"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mick Berry and Jason Gianni, The Drummer's Bible (2nd ed.), 2012, Caribbean chapter, reggae one-drop",
+        "url": "",
+        "supports": "skeleton, variation, dynamics"
+      },
+      {
+        "source": "Ed Friedland, Reggae Bass, 1998, roots reggae chapter",
+        "url": "",
+        "supports": "interplay, sections"
+      },
+      {
+        "source": "MDB Drums (Southall, Wu, Lerch, Hockman, 2017), Caribbean drum transcriptions",
+        "url": "",
+        "supports": "skeleton, era_region"
+      },
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae (3rd ed.), 2004",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "Lloyd Bradley, Bass Culture: When Reggae Was King, 2000",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Caribbean/Drums/rockers",
+    "genre": "Caribbean",
+    "instrument": "Drums",
+    "style": "rockers",
+    "app_id": null,
+    "also_called": [
+      "rockers reggae",
+      "Channel One rockers",
+      "heavy roots"
+    ],
+    "era_region": "Jamaica, 1975-1982",
+    "tempo_bpm": [
+      72,
+      88
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, heavier and busier than a one-drop)",
+    "setup": "22 inch kick, 5.5x14 snare, cross-stick, 14 inch hats, two toms, 20 inch crash. Big low end, short room, toms in the groove.",
+    "skeleton": "Kick on 1 and 3 with a pickup on the 'a' of 3 and a push on the 'a' of 4; snare or cross-stick on 3; hats in 8ths that move to 16ths in the chorus; toms answer the bass at the end of a 4-bar phrase. The beat-3 drop is still the centre of the bar.",
+    "figure_length_bars": 2,
+    "repetition": "Strict over 4 bars, then one tom answer or one extra kick in bar 4 of the phrase.",
+    "variation": "Adds a kick on the 'and' of 2, moves the hats to 16ths, adds a tom on the 'a' of 3, or opens the hat on the 'and' of 4. One to three steps.",
+    "phrase_ends": "A tom answer in the last beat of bar 4; a two-beat snare and tom fill in bar 8, then a crash on the next downbeat.",
+    "sections": {
+      "intro": "Drum and bass only, the guitar skank entering in the second half.",
+      "verse": "One-drop with 16th hats, a kick pickup before 3, and a tom answer every 4 bars.",
+      "pre_chorus": "The last two bars double the hats and add a snare push; the bass climbs.",
+      "chorus": "Heavier kick, open hat, toms in the fill, crash on bar 1 only.",
+      "bridge": "DJ or horn section over the same rhythm; the kit adds a open hat on the 'and' of 2.",
+      "breakdown": "Kick, cross-stick and hats only for two bars, then toms back in.",
+      "solo": "Horn or guitar solo over the verse figure; one tom fill at the end.",
+      "outro": "Stop on the last beat-3 drop with a crash, or a long fade."
+    },
+    "dynamics": "Kick 7-9, snare 7-9 on 3, hats 4-6 with the offbeat louder, toms 5-7. The chorus is denser and louder, not faster.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks with the bass on 1 and 3 and answers it with toms at phrase ends. Leaves 2 and 4 to the skank and the offbeat 8ths to the bubble; the vocal sits above the toms.",
+    "fake_signs": [
+      "Rockers played at one-drop density, with no lift into the chorus.",
+      "16th hats with identical velocity, which sound programmed.",
+      "Rock tom fills that ignore the bass.",
+      "A kick on beat 1 only, which turns the style back into a plain one-drop.",
+      "Crash on every bar."
+    ],
+    "references": [
+      {
+        "artist": "Johnny Clarke",
+        "title": "None Shall Escape the Judgement",
+        "why": "rockers-era kick and tom movement"
+      },
+      {
+        "artist": "Augustus Pablo",
+        "title": "King Tubby Meets Rockers Uptown",
+        "why": "the rockers rhythm under a melodica"
+      },
+      {
+        "artist": "Jacob Miller",
+        "title": "Tenement Yard",
+        "why": "heavy beat-3 drop with a busy kit"
+      },
+      {
+        "artist": "The Mighty Diamonds",
+        "title": "Right Time",
+        "why": "Channel One rockers with vocal harmony"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mick Berry and Jason Gianni, The Drummer's Bible (2nd ed.), 2012, Caribbean chapter, rockers",
+        "url": "",
+        "supports": "skeleton, variation, dynamics"
+      },
+      {
+        "source": "Ed Friedland, Reggae Bass, 1998",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae (3rd ed.), 2004",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "Lloyd Bradley, Bass Culture: When Reggae Was King, 2000",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Drums/steppers",
+    "genre": "Caribbean",
+    "instrument": "Drums",
+    "style": "steppers",
+    "app_id": null,
+    "also_called": [
+      "steppers reggae",
+      "four-on-the-floor reggae",
+      "disco reggae"
+    ],
+    "era_region": "Jamaica, 1976-1985",
+    "tempo_bpm": [
+      70,
+      85
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths over a four-on-the-floor kick)",
+    "setup": "22 inch kick, 5.5x14 snare, cross-stick, 14 inch hats, 20 inch crash. Deep and even, with the kick loud enough to carry the dance floor.",
+    "skeleton": "Kick on all four beats, with 1 and 3 slightly louder; cross-stick on 3 so the reggae backbeat survives; closed hats in 8ths with an open-hat bark on the 'and' of 4; the skank stays on 2 and 4. The four-on-the-floor is constant and the kit does not fill.",
+    "figure_length_bars": 1,
+    "repetition": "Very strict: the four-on-the-floor loops for a whole section; variation comes from the open hat and the bass.",
+    "variation": "Adds a kick pickup on the 'a' of 2, a light snare on 4, an open hat on the 'and' of 4, or a 16th on the last hat. One to three steps.",
+    "phrase_ends": "A one-beat snare fill in bar 4; a two-beat snare and tom fill in bar 8 into the chorus crash.",
+    "sections": {
+      "intro": "Kick and bass alone for 4 bars, then the skank and hats.",
+      "verse": "Four-on-the-floor, cross-stick on 3, 8th hats, one open hat at the end of the phrase.",
+      "pre_chorus": "The hats move to 16ths and the open hat barks every beat.",
+      "chorus": "Open hats, horn stabs on the offbeat, crash on bar 1, bass octave.",
+      "bridge": "Dub section with the kick and bass only; the skank drops out.",
+      "breakdown": "Kick and cross-stick, no hats, for two bars.",
+      "solo": "Horn or synth solo over the four-on-the-floor; the kit stays even.",
+      "outro": "Fade over the four-on-the-floor, or a stop on beat 3."
+    },
+    "dynamics": "Kick 8-9 on 1 and 3, 7 on 2 and 4; cross-stick 7-8; hats 4-6 with the offbeat louder; open hat 5-6.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks with the bass on every beat, or on 1 and 3 when the bass plays 8th-note passes. The cross-stick keeps the reggae backbeat while the kick carries the dance pulse; the skank stays on 2 and 4.",
+    "fake_signs": [
+      "Four-on-the-floor with a snare on 2 and 4, which is disco.",
+      "Kick on every beat with no cross-stick on 3, so the reggae backbeat is lost.",
+      "The one-drop bass hook left unchanged under a four-on-the-floor kick.",
+      "16th hats with no offbeat accent.",
+      "A crash on every bar of the chorus."
+    ],
+    "references": [
+      {
+        "artist": "Bob Marley and the Wailers",
+        "title": "Exodus",
+        "why": "four-on-the-floor reggae with a cross-stick on 3"
+      },
+      {
+        "artist": "Burning Spear",
+        "title": "Slavery Days",
+        "why": "steppers pulse under a roots vocal"
+      },
+      {
+        "artist": "Steel Pulse",
+        "title": "Handsworth Revolution",
+        "why": "UK steppers with a heavy kick"
+      },
+      {
+        "artist": "Black Uhuru",
+        "title": "Guess Who's Coming to Dinner",
+        "why": "Sly and Robbie steppers with a deep low end"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mick Berry and Jason Gianni, The Drummer's Bible (2nd ed.), 2012, Caribbean chapter, steppers",
+        "url": "",
+        "supports": "skeleton, variation, dynamics"
+      },
+      {
+        "source": "Ed Friedland, Reggae Bass, 1998",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae (3rd ed.), 2004",
+        "url": "",
+        "supports": "sections, era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Drums/dub",
+    "genre": "Caribbean",
+    "instrument": "Drums",
+    "style": "dub",
+    "app_id": null,
+    "also_called": [
+      "dub version",
+      "dub mix",
+      "version"
+    ],
+    "era_region": "Jamaica, 1972-1985",
+    "tempo_bpm": [
+      60,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, extremely sparse; the space is the feel)",
+    "setup": "The same kit as the parent one-drop or steppers, but the close mics and the room are part of the sound: deep kick, rim with delay, hats low in the mix.",
+    "skeleton": "Kick and cross-stick on 1 and 3, or the one-drop on 3; quarter-note hats; one tom event per phrase; almost no fills. The drummer plays less than in roots reggae and leaves holes wide enough for the engineer to drop parts in and out.",
+    "figure_length_bars": 1,
+    "repetition": "Strict to the point of repetition: the figure is a loop and the arrangement is the mix.",
+    "variation": "A rim on the 'and' of 2, a kick on the 'a' of 3, or one low tom at the end of a phrase. One to three steps.",
+    "phrase_ends": "A single low tom in the last beat of bar 4; no fill in bar 8, because the mix, not the drummer, marks the section.",
+    "sections": {
+      "intro": "Drums and bass, no skank, delay on the rim.",
+      "verse": "Sparse one-drop, bass long notes, the skank drops in and out.",
+      "pre_chorus": "The mix removes the bass for two bars; the kit holds the figure.",
+      "chorus": "A horn fragment and a crash, then the bass returns.",
+      "bridge": "Dub section: solos are echoes, not played lines.",
+      "breakdown": "Drums out, delay tail only.",
+      "solo": "Melodica or guitar fragment with a long delay; the kit plays one event per bar.",
+      "outro": "Delay tail, no final chord."
+    },
+    "dynamics": "Kick 8-9, cross-stick 7-8, hats 3-4, toms 5-6. Every event is loud enough to survive a delay throw; nothing is busy.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks with the bass as one voice and leaves the rest to the mix. The drummer must not fill the holes the engineer needs; the skank and the horns appear as fragments, not as a continuous layer.",
+    "fake_signs": [
+      "A busy arrangement with reverb added on top, which is not dub.",
+      "Continuous 8th-note bass and drums with no rests.",
+      "A fill at every section end.",
+      "Delay on everything, so no single event is clear.",
+      "A crash on the first beat of every chorus."
+    ],
+    "references": [
+      {
+        "artist": "Augustus Pablo",
+        "title": "King Tubby Meets Rockers Uptown",
+        "why": "a rockers rhythm reduced to bass, drums and melodica"
+      },
+      {
+        "artist": "The Upsetters",
+        "title": "Super Ape",
+        "why": "dub mixes built by removing parts"
+      },
+      {
+        "artist": "King Tubby",
+        "title": "Dub From the Roots",
+        "why": "the one-drop with extreme delay and drop-outs"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Michael E. Veal, Dub: Soundscapes and Shattered Songs in Jamaican Reggae, 2007",
+        "url": "",
+        "supports": "sections, interplay, era_region"
+      },
+      {
+        "source": "Ed Friedland, Reggae Bass, 1998, dub chapter",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Mick Berry and Jason Gianni, The Drummer's Bible (2nd ed.), 2012, Caribbean chapter, reggae one-drop",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "No dedicated dub drum method found; the kit follows the one-drop and steppers chapters and the dub mixes cited",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Drums/dancehall",
+    "genre": "Caribbean",
+    "instrument": "Drums",
+    "style": "dancehall",
+    "app_id": null,
+    "also_called": [
+      "ragga",
+      "digital dancehall",
+      "bashment"
+    ],
+    "era_region": "Jamaica, 1985-present",
+    "tempo_bpm": [
+      95,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (quantised 16ths; the grid is the point)",
+    "setup": "Drum machine or a sampled kit: hard digital kick, tight snare or clap, quantised hats, no room. The low end is the arrangement.",
+    "skeleton": "Hard kick on 1 and 3 with a pickup on the 'and' of 2; snare or clap on 3; 16th hats with skips and occasional rolls; no acoustic room. The riddim is a loop, so variation is a drop-out or a second clap layer, not a drum fill.",
+    "figure_length_bars": 1,
+    "repetition": "Loop-based: one bar repeated for a whole section, with the arrangement changed by muting layers.",
+    "variation": "Adds a kick on the 'a' of 3, a clap on 4, a hat roll in the last beat, or removes the hats for two bars. One to three steps.",
+    "phrase_ends": "No acoustic fill; a one-beat snare or clap roll in bar 4, and a drop-out rather than a fill in bar 8.",
+    "sections": {
+      "intro": "Riddim alone for 4 to 8 bars, often with a vocal tag.",
+      "verse": "Kick, snare on 3, 16th hats, one stab; no crash.",
+      "pre_chorus": "The hats drop for two bars, then a clap roll.",
+      "chorus": "A second clap layer, bass octave, crash on bar 1.",
+      "bridge": "A different riddim or a half-time version for 8 bars.",
+      "breakdown": "Drums out except the kick and a vocal shout.",
+      "solo": "DJ section over the loop; the kit does not change.",
+      "outro": "Sudden stop or a one-bar delay tail."
+    },
+    "dynamics": "Kick 9 on 1 and 3, 7 on pickups; snare or clap 7-8 on 3; hats 3-5 with accents on the skips. Everything is even; the vocal is the dynamic.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks with the synth bass on the same 16th grid. The skank is a synth stab on the offbeats, so the kit leaves that register alone; the vocal and the riddim are the only events.",
+    "fake_signs": [
+      "An acoustic kit with room sound and human fills over a digital riddim.",
+      "A roots reggae bass hook instead of a short repeating figure.",
+      "A guitar skank where the style wants a synth stab.",
+      "Swing or shuffle on a quantised grid.",
+      "No low-end weight, so the riddim sounds like pop."
+    ],
+    "references": [
+      {
+        "artist": "Wayne Smith",
+        "title": "Under Me Sleng Teng",
+        "why": "the digital riddim that defines the era"
+      },
+      {
+        "artist": "Barrington Levy",
+        "title": "Here I Come",
+        "why": "early dancehall over a heavy digital kick"
+      },
+      {
+        "artist": "Chaka Demus and Pliers",
+        "title": "Murder She Wrote",
+        "why": "a riddim loop with a clap on 3"
+      },
+      {
+        "artist": "Sean Paul",
+        "title": "Get Busy",
+        "why": "2000s dancehall with a hard kick and 16th hats"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Norman C. Stolzoff, Wake the Town and Tell the People: Dancehall Culture in Jamaica, 2000",
+        "url": "",
+        "supports": "era_region, sections, interplay"
+      },
+      {
+        "source": "Sonjah Stanley Niaah, Dancehall: From Slave Ship to Ghetto, 2010",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "Ed Friedland, Reggae Bass, 1998, dance hall chapter",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated dancehall drum method found; the digital riddim pattern rests on the reggae chapter and on the dancehall recordings cited",
+        "url": "",
+        "supports": "skeleton, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Drums/soca",
+    "genre": "Caribbean",
+    "instrument": "Drums",
+    "style": "soca",
+    "app_id": null,
+    "also_called": [
+      "sokah",
+      "Trinidad soca",
+      "power soca"
+    ],
+    "era_region": "Trinidad and Tobago, 1970s-present",
+    "tempo_bpm": [
+      150,
+      165
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths with a driving four-on-the-floor)",
+    "setup": "22 inch kick, 5x14 snare, 14 inch hats, one crash, one high tom. Bright and loud, with the kick and the iron carrying the low and high ends.",
+    "skeleton": "Kick on all four beats with 1 and 3 louder; snare on 2 and 4 plus an offbeat push on the 'a' of 4; continuous 16th hats; the iron or cowbell carries the timeline, so the kit stays off that pattern. Fills are one beat of snare and high tom.",
+    "figure_length_bars": 1,
+    "repetition": "Strict: the same bar for a whole verse; the chorus changes the hats and the snare velocity, not the pattern.",
+    "variation": "Adds a kick pickup on the 'a' of 4, an offbeat snare push, or drops the last two hats. One to three steps.",
+    "phrase_ends": "A one-beat snare and high-tom fill in bar 4; a two-beat version in bar 8 into the chorus crash.",
+    "sections": {
+      "intro": "Riddim and iron for 4 to 8 bars, then the vocal.",
+      "verse": "Four-on-the-floor, snare on 2 and 4, 16th hats, no crash.",
+      "pre_chorus": "The last two bars add the offbeat snare push and a hat roll.",
+      "chorus": "Louder kick, open hats, horn stabs on the offbeat, crash on bar 1.",
+      "bridge": "A repeated one-bar tag or a call-and-response break.",
+      "breakdown": "Kick and iron only for two bars, then the full kit.",
+      "solo": "Horn or synth solo over the verse form; the kit stays driving.",
+      "outro": "Hard unison stop on beat 1, or a repeated one-bar tag."
+    },
+    "dynamics": "Kick 9 on 1 and 3, 8 on 2 and 4; snare 7-8; hats 5 with accents on the offbeat. The chorus adds two velocity steps, not more notes.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks with the bass on all four beats; the snare push answers the bass pickup. The iron owns the timeline, so the kit leaves the cowbell pattern alone and the keys stab on the offbeats.",
+    "fake_signs": [
+      "Kick on 1 and 3 only, which is calypso tempo.",
+      "Snare only on 2 and 4 with no offbeat push, which sounds like disco.",
+      "A tempo under 140 BPM, which loses the Carnival drive.",
+      "Stabs or accents on the downbeat instead of the offbeat.",
+      "A busy rock fill under a Carnival chorus."
+    ],
+    "references": [
+      {
+        "artist": "Arrow",
+        "title": "Hot Hot Hot",
+        "why": "soca four-on-the-floor with a horn riff"
+      },
+      {
+        "artist": "Alison Hinds",
+        "title": "Roll It Gal",
+        "why": "power soca with an offbeat snare push"
+      },
+      {
+        "artist": "Kevin Lyttle",
+        "title": "Turn Me On",
+        "why": "soca at the slower end with a driving kick"
+      },
+      {
+        "artist": "Bunji Garlin",
+        "title": "Differentology",
+        "why": "modern soca with a 16th hat layer"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mick Berry and Jason Gianni, The Drummer's Bible (2nd ed.), 2012, Caribbean chapter, soca",
+        "url": "",
+        "supports": "skeleton, variation, dynamics"
+      },
+      {
+        "source": "Peter Manuel with Michael Largey, Caribbean Currents: Caribbean Music from Rumba to Reggae (3rd ed.), 2016",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "Ed Friedland, Reggae Bass, 1998",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Drums/calypso",
+    "genre": "Caribbean",
+    "instrument": "Drums",
+    "style": "calypso",
+    "app_id": null,
+    "also_called": [
+      "kaiso",
+      "Trinidad calypso",
+      "road march"
+    ],
+    "era_region": "Trinidad and Tobago, 1930s-present",
+    "tempo_bpm": [
+      110,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths with a relaxed two-beat lilt in the kit)",
+    "setup": "20 inch kick, 5x14 snare, cross-stick, 14 inch hats. Light and dry; the iron and shaker carry the top end.",
+    "skeleton": "Kick on 1 and 3; cross-stick on 2 and 4; light 8th hats; a ghost 16th on the 'a' of 1 and 3. No four-on-the-floor; the bass walks and the comp lands on 2 and 4. Fills are one beat at the end of an 8-bar phrase.",
+    "figure_length_bars": 1,
+    "repetition": "Strict: the same bar through a verse; the bridge may move the cross-stick to 3.",
+    "variation": "Adds a soft kick on the 'and' of 2, opens the hat on the 'and' of 4, or moves the ghost. One to three steps.",
+    "phrase_ends": "A soft snare pickup in bar 4; a light crash and tom in bar 8 into the chorus.",
+    "sections": {
+      "intro": "Iron and bass for 4 bars, then the kit with cross-stick.",
+      "verse": "Kick 1 and 3, cross-stick 2 and 4, 8th hats, one ghost.",
+      "pre_chorus": "The cross-stick moves to 3 and the hats open for two bars.",
+      "chorus": "Snare replaces cross-stick, horns enter, crash on bar 1.",
+      "bridge": "Steel pan or horn solo over the verse figure.",
+      "breakdown": "Kick and iron only for two bars.",
+      "solo": "Pan solo; the kit keeps the light two-beat feel.",
+      "outro": "Tag on the last line, then a unison stop on beat 1."
+    },
+    "dynamics": "Light: kick 5-7, cross-stick 4-6, hats 3-4, snare 6-7 in the chorus. The vocal is the loudest element.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks with the walking bass on 1 and 3 and leaves 2 and 4 to the comp. The iron and shaker own the high end, so the kit stays dry and the fills stay short.",
+    "fake_signs": [
+      "Soca's four-on-the-floor kick at calypso tempo.",
+      "A heavy rock backbeat and busy fills under a lyric.",
+      "Bass playing 16th-note funk instead of a relaxed walk.",
+      "Comping on the offbeat 8ths, which is the ska placement.",
+      "No iron or shaker, so the high end is empty."
+    ],
+    "references": [
+      {
+        "artist": "Mighty Sparrow",
+        "title": "Jean and Dinah",
+        "why": "classic calypso with a light kit and a walking bass"
+      },
+      {
+        "artist": "Lord Kitchener",
+        "title": "Sugar Bum Bum",
+        "why": "road-march calypso with a two-beat feel"
+      },
+      {
+        "artist": "Harry Belafonte",
+        "title": "Day-O (The Banana Boat Song)",
+        "why": "calypso-influenced arrangement with a cross-stick"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mick Berry and Jason Gianni, The Drummer's Bible (2nd ed.), 2012, Caribbean chapter, calypso",
+        "url": "",
+        "supports": "skeleton, variation, dynamics"
+      },
+      {
+        "source": "Donald R. Hill, Calypso Calaloo: Early Carnival Music in Trinidad, 1993",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Peter Manuel with Michael Largey, Caribbean Currents: Caribbean Music from Rumba to Reggae (3rd ed.), 2016",
+        "url": "",
+        "supports": "sections, era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Drums/zouk",
+    "genre": "Caribbean",
+    "instrument": "Drums",
+    "style": "zouk",
+    "app_id": null,
+    "also_called": [
+      "zouk beton",
+      "Carnival zouk",
+      "Antillean zouk"
+    ],
+    "era_region": "Guadeloupe and Martinique, 1980s-present",
+    "tempo_bpm": [
+      130,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the ti-bwa grid supplies the lift)",
+    "setup": "Hybrid or programmed kit: tight kick, snare, 16th hats or shaker, two toms, one crash. Bright and dense, with synth pads filling the midrange.",
+    "skeleton": "Fast 16th hat or shaker layer on the ti-bwa grid; kick on 1 and 3 with an 'and' of 2 pickup; snare on 2 and 4; toms answer the bass at phrase ends. The kit is even and relentless; the density comes from the 16th layer, not from fills.",
+    "figure_length_bars": 1,
+    "repetition": "Strict over 4 bars; the chorus adds the open hat and the tom answer.",
+    "variation": "Adds a snare on 3, a high tom on the 'and' of 4, a kick on the 'a' of 4, or doubles the hats. One to three steps.",
+    "phrase_ends": "A snare and high-tom push in bar 4; a two-beat fill in bar 8 into the chorus crash.",
+    "sections": {
+      "intro": "Synth pad and ti-bwa for 4 to 8 bars, then the kit.",
+      "verse": "16th hat layer, kick 1 and 3, snare 2 and 4, sparse stabs.",
+      "pre_chorus": "The last two bars add a tom answer and a hat roll.",
+      "chorus": "Full synth brass, open hats, bass octave, crash on bar 1.",
+      "bridge": "Synth or guitar solo over the verse form.",
+      "breakdown": "Kick, ti-bwa and pad only for two bars.",
+      "solo": "Solo over the verse; the kit adds one tom fill at the end.",
+      "outro": "Fade over the chorus, or a unison stop on beat 1."
+    },
+    "dynamics": "Even and bright: kick 7-9, snare 7-8, hats 4-6 with the 16th layer at 3-4. The chorus lifts by adding the open hat, not by playing louder.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks with the fast bass line on 1 and 3 and answers it with toms. The ti-bwa pattern is the timeline, so the kit avoids it; synth pads and stabs own the midrange.",
+    "fake_signs": [
+      "A reggae one-drop under zouk harmony, which removes the Carnival drive.",
+      "Long roots in the bass with no octave movement.",
+      "No ti-bwa or 16th layer, so the groove feels half speed.",
+      "Acoustic room sound over an arrangement built with drum machines.",
+      "Fills every 4 bars instead of at the end of the phrase."
+    ],
+    "references": [
+      {
+        "artist": "Kassav'",
+        "title": "Zouk la se sel medikaman nou ni",
+        "why": "the defining zouk rhythm with a synth-led arrangement"
+      },
+      {
+        "artist": "Zouk Machine",
+        "title": "Maldon",
+        "why": "fast Carnival zouk with a 16th layer"
+      },
+      {
+        "artist": "Jocelyne Beroard",
+        "title": "Siwo",
+        "why": "zouk with a dense midrange and a driving bass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Jocelyne Guilbault, Zouk: World Music in the West Indies, 1993",
+        "url": "",
+        "supports": "era_region, sections, interplay"
+      },
+      {
+        "source": "Peter Manuel with Michael Largey, Caribbean Currents: Caribbean Music from Rumba to Reggae (3rd ed.), 2016",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "No dedicated zouk drum method found; the kit pattern rests on the recordings cited and on the Caribbean chapter of The Drummer's Bible",
+        "url": "",
+        "supports": "skeleton, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "medium"
+    }
+  }
+]

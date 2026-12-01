@@ -1,0 +1,582 @@
+[
+ {
+  "id": "Gospel/Voices/traditional-gospel",
+  "genre": "Gospel",
+  "instrument": "Voices",
+  "style": "traditional-gospel",
+  "app_id": null,
+  "also_called": [
+   "church choir",
+   "SATB gospel choir"
+  ],
+  "era_region": "US, 1930s to present",
+  "tempo_bpm": [
+   60,
+   100
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none in the 4/4 reading; the choir sings straight over the organ's triplet undercurrent",
+  "setup": "SATB choir, 16 to 40 voices, section leaders close-miked, no vibrato wider than the ensemble; altos on the third, sopranos on the top colour, tenors and basses on root and fifth",
+  "skeleton": "The choir enters on beat 1 with an 'ooh' chord held through beat 2, breathes on beat 3, and answers the lead with a short 'amen' on the last beat. The chorus opens to four parts and moves to repeated 8th-note answers.",
+  "figure_length_bars": 1,
+  "repetition": "The pad holds for a whole verse and changes only with the chord; the answer is the only rhythmic event",
+  "variation": "The answer moves from a third-and-fifth to a fourth-and-sixth stack; the chorus adds a beat-3 entry and doubles the soprano an octave up",
+  "phrase_ends": "Bars 4 and 8 answer on the 'a' of 4 and cut together so the lead's breath is audible; the amen cadence ends on a sustained tonic with no crescendo",
+  "sections": {
+   "intro": "Choir hums a tonic pad under the organ swell",
+   "verse": "Held 'ooh' chord on 1 and 2, answer on the 'a' of 4",
+   "pre_chorus": "The answer moves earlier, to the 'and' of 3",
+   "chorus": "Four-part answers on 1, beat 3 and the 'a' of 4, 2 levels louder",
+   "bridge": "Choir out for 4 bars on the key lift, returns on the new tonic",
+   "breakdown": "Choir out; the lead ad-libs alone",
+   "solo": "Choir answers the organ solo in 2-bar phrases",
+   "outro": "Amen cadence, tonic held and cut with the organ"
+  },
+  "dynamics": "Verse 3-4, chorus 5-6; the choir never covers the lead and the inner parts stay under the soprano",
+  "register": "MIDI 40..82 (E2 to A#5; middle C = 60 = C3)",
+  "harmony": "Four-part close harmony; thirds follow the chord quality; 9 and 6 are the only colour; the final amen is unison",
+  "interplay": "Breathes with the lead, answers only after the line; locks with the organ pad; the choir pause is a real rest",
+  "fake_signs": [
+   "A choir pad that sustains through the lead's line",
+   "Every chord with the same four-part spread regardless of the chord",
+   "A crescendo on the final amen instead of a cut",
+   "Sopranos louder than the lead voice",
+   "No breath before the answer"
+  ],
+  "references": [
+   {
+    "artist": "Mahalia Jackson",
+    "title": "Move On Up a Little Higher",
+    "why": "Choir and lead trading lines in a slow devotional"
+   },
+   {
+    "artist": "Rev. James Cleveland",
+    "title": "Peace Be Still",
+    "why": "Large choir with a real breath before each answer"
+   },
+   {
+    "artist": "Aretha Franklin",
+    "title": "Amazing Grace",
+    "why": "Live choir that answers the lead without covering it"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Horace Clarence Boyer, How Sweet the Sound: The Golden Age of Gospel, 1995",
+    "url": "",
+    "supports": "sections, harmony, era_region"
+   },
+   {
+    "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
+    "url": "",
+    "supports": "sections, era_region"
+   },
+   {
+    "source": "Ysaye M. Barnwell, Singing in the African American Tradition, Musical Source",
+    "url": "",
+    "supports": "skeleton, dynamics"
+   },
+   {
+    "source": "No dedicated gospel choir method found; entry, cut-off and call-and-response placement are drawn from ensemble practice and recordings",
+    "url": "",
+    "supports": "interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Gospel/Voices/quartet",
+  "genre": "Gospel",
+  "instrument": "Voices",
+  "style": "quartet",
+  "app_id": null,
+  "also_called": [
+   "quartet harmony",
+   "backing voices"
+  ],
+  "era_region": "US, late 1940s to 1960s",
+  "tempo_bpm": [
+   76,
+   118
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; older quartet sides rock in 12/8, which is covered by the gospel-shuffle card",
+  "setup": "Three or four backing voices around one microphone, no reverb, the lead voice set apart; close harmony with the tenor on top",
+  "skeleton": "Short 'yeah' answers on the 'and' of 2 and the 'and' of 4, each a three-note triad held for an 8th; the group never sings on the downbeat while the lead has the line.",
+  "figure_length_bars": 1,
+  "repetition": "The two answers repeat for the whole song; the group does not add a third answer inside a verse",
+  "variation": "The first answer adds the third in the chorus; the second moves to a fourth-and-sixth stack at a tag",
+  "phrase_ends": "The last bar of a chorus holds the second answer through the bar line and cuts with the lead; the final tag is unison and very short",
+  "sections": {
+   "intro": "Voices alone for 2 bars, the lead states the first line",
+   "verse": "Two answers on the offbeats, no downbeat",
+   "pre_chorus": "The first answer adds the third",
+   "chorus": "Both answers fuller, 1 level louder, lead on top",
+   "bridge": "Drops to one answer per bar under the repeated line",
+   "breakdown": "A cappella: the group becomes the band",
+   "solo": "Answers the lead in the gaps, 2 bars at a time",
+   "outro": "Tag twice, then one short unison chord"
+  },
+  "dynamics": "Answers 5-6, never above the lead; the top voice is 1 level above the bottom",
+  "register": "MIDI 40..79 (E2 to G5; middle C = 60 = C3)",
+  "harmony": "Three-note close harmony, thirds following the chord quality; the sixth is the only colour; the tag ends on a unison or an open fifth",
+  "interplay": "Answers after the lead's phrase, never under it; locks with the guitar chop on 2 and 4; carries the a cappella breakdown alone",
+  "fake_signs": [
+   "Four-part block harmony with no lead voice",
+   "The group singing through the lead's line",
+   "A modern reverb tail on a 1950s quartet",
+   "Every answer with the same voicing",
+   "No cut-off at the tag"
+  ],
+  "references": [
+   {
+    "artist": "The Soul Stirrers",
+    "title": "Touch the Hem of His Garment",
+    "why": "Close backing harmony under a lead voice"
+   },
+   {
+    "artist": "The Golden Gate Quartet",
+    "title": "Rock My Soul",
+    "why": "Tight quartet answers with a short cut-off"
+   },
+   {
+    "artist": "The Mighty Clouds of Joy",
+    "title": "Mighty High",
+    "why": "Quartet harmony with a hard final tag"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Horace Clarence Boyer, How Sweet the Sound: The Golden Age of Gospel, 1995",
+    "url": "",
+    "supports": "sections, harmony, era_region"
+   },
+   {
+    "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
+    "url": "",
+    "supports": "sections, era_region"
+   },
+   {
+    "source": "Ysaye M. Barnwell, Singing in the African American Tradition, Musical Source",
+    "url": "",
+    "supports": "skeleton, dynamics"
+   },
+   {
+    "source": "No dedicated gospel choir method found; entry, cut-off and call-and-response placement are drawn from ensemble practice and recordings",
+    "url": "",
+    "supports": "interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Gospel/Voices/contemporary-gospel",
+  "genre": "Gospel",
+  "instrument": "Voices",
+  "style": "contemporary-gospel",
+  "app_id": null,
+  "also_called": [
+   "praise team stack",
+   "contemporary choir"
+  ],
+  "era_region": "US, 1995 to present",
+  "tempo_bpm": [
+   72,
+   108
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight 16ths, the stack sits just behind the click",
+  "setup": "Praise team of 4 to 8 voices, individual mics, tight doubles; three-part harmony doubled at the octave, with the soprano line doubled by a synth pad",
+  "skeleton": "A four-note 'ooh' chord on beat 1, a short 5-8-9-11 answer on the 'and' of 2, the chord on beat 3 and the answer again on the 'and' of 4; the chorus moves to 8th-note stabs.",
+  "figure_length_bars": 1,
+  "repetition": "The chord and two answers repeat for 4 bars; the team changes only when the chord changes",
+  "variation": "The first answer opens to 6-9-3 in the pre-chorus; the chorus doubles the answers and adds the octave above the soprano",
+  "phrase_ends": "Bars 4 and 8 answer on the 'a' of 4 and cut before the choir pause; the team re-enters with the drums on the next downbeat",
+  "sections": {
+   "intro": "One soft 'ooh' chord under the Rhodes hook",
+   "verse": "Chord on 1 and 3, answers on the 'and' of 2 and 4",
+   "pre_chorus": "Answers open to 6-9-3",
+   "chorus": "8th-note stabs, doubled soprano, 2 levels louder",
+   "bridge": "Out for 2 bars, returns with a sustained chord",
+   "breakdown": "Silent through the choir pause",
+   "solo": "Short answers between the lead's phrases",
+   "outro": "Final unison stab, cut with the band"
+  },
+  "dynamics": "Verse 4-5, chorus 6-7; the team stays level with the snare and under the lead",
+  "register": "MIDI 41..82 (F2 to A#5; middle C = 60 = C3)",
+  "harmony": "Three- and four-note stacks with 6, 9 and 11; thirds follow the chord quality; the octave double is the only doubling",
+  "interplay": "Answers the lead in the gaps, never under the line; locks with the kick on 1 and the snare on 2 and 4; leaves the choir pause empty",
+  "fake_signs": [
+   "A block chord on every beat with no answer",
+   "The stack mixed louder than the lead",
+   "Every chord with the same voicing regardless of quality",
+   "No cut-off before the choir pause",
+   "A single voice pretending to be a section"
+  ],
+  "references": [
+   {
+    "artist": "Kirk Franklin",
+    "title": "Stomp",
+    "why": "Tight praise-team stack in a dense mix"
+   },
+   {
+    "artist": "Hezekiah Walker",
+    "title": "Every Praise",
+    "why": "Choir answers that lift the chorus without filling"
+   },
+   {
+    "artist": "Fred Hammond",
+    "title": "No Weapon",
+    "why": "Stacked harmony that leaves the pause open"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Horace Clarence Boyer, How Sweet the Sound: The Golden Age of Gospel, 1995",
+    "url": "",
+    "supports": "sections, harmony, era_region"
+   },
+   {
+    "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
+    "url": "",
+    "supports": "sections, era_region"
+   },
+   {
+    "source": "Ysaye M. Barnwell, Singing in the African American Tradition, Musical Source",
+    "url": "",
+    "supports": "skeleton, dynamics"
+   },
+   {
+    "source": "No dedicated gospel choir method found; entry, cut-off and call-and-response placement are drawn from ensemble practice and recordings",
+    "url": "",
+    "supports": "interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Gospel/Voices/praise-break",
+  "genre": "Gospel",
+  "instrument": "Voices",
+  "style": "praise-break",
+  "app_id": null,
+  "also_called": [
+   "shout choir",
+   "praise-break vocals"
+  ],
+  "era_region": "US, 1970s to present",
+  "tempo_bpm": [
+   130,
+   160
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; hard straight 16ths, every chord cut on the consonant",
+  "setup": "Choir or praise team, bright and forward, hand claps between phrases; the shout is sung, not sustained, and the mics are set for high level",
+  "skeleton": "Short shouted 'hey' chords on 1, the 'and' of 1, 3 and the 'and' of 3, with a 4-6-8 answer on the 'a' of 4; every chord is cut together and the consonants do the accent.",
+  "figure_length_bars": 1,
+  "repetition": "The four chords repeat for 8 bars; the form of the break is in the band's stops, not in the choir pattern",
+  "variation": "Each 8-bar block adds one answer; after a stop the choir re-enters alone on beat 1 with the organ",
+  "phrase_ends": "Every second bar ends with a sixth-ninth chord on the 'a' of 4; the stop before a key lift cuts the choir on beat 1",
+  "sections": {
+   "intro": "One shouted chord on beat 1, then the full pattern",
+   "verse": "Four chords per bar at 7-8",
+   "pre_chorus": "Band stops on beat 1, choir continues alone",
+   "chorus": "Full pattern, answers every second bar",
+   "bridge": "Key lift: choir out for one bar, back on the new tonic",
+   "breakdown": "Choir and claps alone",
+   "solo": "Trades 1-bar answers with the organ",
+   "outro": "Final unison shout, cut with the band"
+  },
+  "dynamics": "Chords 7-9, answers 6; the choir is level with the organ and above the cowbell",
+  "register": "MIDI 41..84 (F2 to C6; middle C = 60 = C3)",
+  "harmony": "Root, third and fifth with a sixth or ninth on the answer; thirds follow the chord quality; the final shout is unison",
+  "interplay": "Locks with the organ's right hand and the band's stops; answers between the organ's phrases; leaves the bass walk alone",
+  "fake_signs": [
+   "A sustained choir pad in a shout",
+   "Chords sung with no consonants, so the cut is soft",
+   "The choir singing through the band's stop",
+   "Every chord on the downbeat only",
+   "A relaxed choir at 110 BPM"
+  ],
+  "references": [
+   {
+    "artist": "Hezekiah Walker",
+    "title": "Every Praise",
+    "why": "Fast shout with a choir cutting on the consonant"
+   },
+   {
+    "artist": "Israel & New Breed",
+    "title": "Again I Say Rejoice",
+    "why": "Praise-break vocals trading with the organ"
+   },
+   {
+    "artist": "Kurt Carr",
+    "title": "God Great God",
+    "why": "Stop-time shout with the choir locked to the cuts"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Horace Clarence Boyer, How Sweet the Sound: The Golden Age of Gospel, 1995",
+    "url": "",
+    "supports": "sections, harmony, era_region"
+   },
+   {
+    "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
+    "url": "",
+    "supports": "sections, era_region"
+   },
+   {
+    "source": "Ysaye M. Barnwell, Singing in the African American Tradition, Musical Source",
+    "url": "",
+    "supports": "skeleton, dynamics"
+   },
+   {
+    "source": "No dedicated gospel choir method found; entry, cut-off and call-and-response placement are drawn from ensemble practice and recordings",
+    "url": "",
+    "supports": "interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Gospel/Voices/gospel-shuffle",
+  "genre": "Gospel",
+  "instrument": "Voices",
+  "style": "gospel-shuffle",
+  "app_id": null,
+  "also_called": [
+   "12/8 choir",
+   "rocking gospel voices"
+  ],
+  "era_region": "US, 1950s to present",
+  "tempo_bpm": [
+   84,
+   116
+  ],
+  "meters": [
+   {
+    "meter": "12/8",
+    "grouping": "3+3+3+3"
+   }
+  ],
+  "feel": "shuffle",
+  "swing": "full triplet shuffle; the choir floats across the bar line, so the phrase rarely starts on a triplet",
+  "setup": "SATB choir or quartet, close harmony, altos and tenors on the inner parts; the choir is recorded with one room mic and no close doubles",
+  "skeleton": "12/8: an 'ooh' triad on beat 1 held through the bar, a second triad on beat 3, and no attack on the third triplet; the phrase crosses the bar line into the next chord.",
+  "figure_length_bars": 1,
+  "repetition": "The two triads repeat for the whole song; the choir never straightens the triplet",
+  "variation": "The second triad opens to a sixth-ninth in the chorus; the last triplet of beat 4 becomes a pickup every 4 bars",
+  "phrase_ends": "Bars 4 and 8 hold the last chord across the bar line and cut on beat 1 of the tag; the amen cadence ends on the tonic with the ride still going",
+  "sections": {
+   "intro": "Choir hums under the ride and hi-hat",
+   "verse": "Triad on 1 and 3, both held",
+   "pre_chorus": "The second triad becomes a triplet pickup",
+   "chorus": "Fuller voicing, both triads, 1 level louder",
+   "bridge": "Drops to one sustained chord on the minor detour",
+   "breakdown": "Choir out; the ride continues",
+   "solo": "Short triplet answers to the piano solo",
+   "outro": "Tag, then the last chord left to the organ"
+  },
+  "dynamics": "Verse 3-4, chorus 5-6; the third triplet is always softer than the beat",
+  "register": "MIDI 40..80 (E2 to G#5; middle C = 60 = C3)",
+  "harmony": "Close triads with 6 and 9 colour; thirds follow the chord quality; the seventh appears only on dominant bars",
+  "interplay": "Floats across the bar line against the ride's triplet; leaves the third triplet to the tambourine; stays under the lead",
+  "fake_signs": [
+   "Straight 8th choir in a 12/8 song",
+   "Every chord attacked on the beat with no hold",
+   "A 4/4 phrase pasted over the shuffle",
+   "No difference between verse and chorus voicing",
+   "The choir cutting before the bar line instead of floating"
+  ],
+  "references": [
+   {
+    "artist": "Mahalia Jackson",
+    "title": "Precious Lord, Take My Hand",
+    "why": "Slow 12/8 with the choir floating over the triplet"
+   },
+   {
+    "artist": "The Swan Silvertones",
+    "title": "Mary Don't You Weep",
+    "why": "Rocking shuffle with voices crossing the bar line"
+   },
+   {
+    "artist": "Rev. James Cleveland",
+    "title": "Peace Be Still",
+    "why": "12/8 church feel with a full choir"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Horace Clarence Boyer, How Sweet the Sound: The Golden Age of Gospel, 1995",
+    "url": "",
+    "supports": "sections, harmony, era_region"
+   },
+   {
+    "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
+    "url": "",
+    "supports": "sections, era_region"
+   },
+   {
+    "source": "Ysaye M. Barnwell, Singing in the African American Tradition, Musical Source",
+    "url": "",
+    "supports": "skeleton, dynamics"
+   },
+   {
+    "source": "No dedicated gospel choir method found; entry, cut-off and call-and-response placement are drawn from ensemble practice and recordings",
+    "url": "",
+    "supports": "interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Gospel/Voices/worship",
+  "genre": "Gospel",
+  "instrument": "Voices",
+  "style": "worship",
+  "app_id": null,
+  "also_called": [
+   "congregational vocals",
+   "worship team"
+  ],
+  "era_region": "Global, 1995 to present",
+  "tempo_bpm": [
+   60,
+   76
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   },
+   {
+    "meter": "6/8",
+    "grouping": "6+6"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; in 6/8 the two notes fall on beat 1 and beat 4 of the two groups",
+  "setup": "Congregation plus a small vocal team, two parts at most, no vibrato; the team sings with the room rather than over it",
+  "skeleton": "One sustained octave on beat 1 held for half the bar, a fifth-and-octave on beat 3 held to the bar line; the chorus splits to a third and sixth but stays quiet.",
+  "figure_length_bars": 1,
+  "repetition": "The two notes repeat for a whole verse; the chorus changes the interval but not the rhythm",
+  "variation": "The second interval moves to the sixth in the bridge; the team drops out for the last verse and returns on the final tag",
+  "phrase_ends": "Bars 4 and 8 hold the second interval through the bar line and leave the last 16th to the pad; no crescendo at the join",
+  "sections": {
+   "intro": "One voice and the congregation, no team",
+   "verse": "Octave on 1, fifth-and-octave on 3, both held",
+   "pre_chorus": "The team thins to one part",
+   "chorus": "Two half notes, third and sixth, 1 level louder",
+   "bridge": "Sixth added, the team opens to two parts",
+   "breakdown": "Team out; the congregation sings",
+   "solo": "No solo, only a sustained note under the piano",
+   "outro": "Last interval held with the pad, fading"
+  },
+  "dynamics": "Verse 2-3, chorus 4; the team never sings above the congregation",
+  "register": "MIDI 40..79 (E2 to G5; middle C = 60 = C3)",
+  "harmony": "Octaves, fifths and sixths, with the third only in the chorus; no extended colour and no unison shout",
+  "interplay": "Breathes with the congregation and the pad, never fills under the vocal; locks with the kick on 1 only; leaves the last verse to the room",
+  "fake_signs": [
+   "A full choir stack in the first verse",
+   "Vibrato wide enough to pull against the congregation",
+   "The team singing over the lead",
+   "A crescendo in every chorus",
+   "A pop-style ad-lib in a congregational song"
+  ],
+  "references": [
+   {
+    "artist": "Hillsong Worship",
+    "title": "What a Beautiful Name",
+    "why": "Team and congregation singing as one"
+   },
+   {
+    "artist": "Bethel Music",
+    "title": "Goodness of God",
+    "why": "Small team staying under the room"
+   },
+   {
+    "artist": "Chris Tomlin",
+    "title": "How Great Is Our God",
+    "why": "Simple two-part writing for a congregation"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Ysaye M. Barnwell, Singing in the African American Tradition, Musical Source",
+    "url": "",
+    "supports": "skeleton, dynamics"
+   },
+   {
+    "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
+    "url": "",
+    "supports": "sections, era_region"
+   },
+   {
+    "source": "Russell Robinson and Jay Althouse, The Complete Choral Warm-Up Book, 1995",
+    "url": "",
+    "supports": "setup, dynamics"
+   },
+   {
+    "source": "No dedicated gospel choir method found; entry, cut-off and call-and-response placement are drawn from ensemble practice and recordings",
+    "url": "",
+    "supports": "interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ }
+]

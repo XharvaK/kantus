@@ -1,0 +1,783 @@
+[
+  {
+    "id": "Soul-RnB/Lead/motown",
+    "genre": "Soul-RnB",
+    "instrument": "Lead",
+    "style": "motown",
+    "app_id": null,
+    "also_called": [
+      "detroit-soul",
+      "hitsville-sound",
+      "motown-sound"
+    ],
+    "era_region": "Detroit, US, about 1961-1972",
+    "tempo_bpm": [
+      110,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the 16ths are even, and the lift comes from the tambourine and the bass, not from a shuffle",
+    "setup": "An alto or tenor sax, or a clean guitar doubling the vocal line, recorded bright and close with a short reverb; the lead is a second voice, not a soloist.",
+    "skeleton": "A vocal-shaped line that starts on beat 1, answers on the 'e' and 'a' of 2, then turns down through the fifth to the second. The phrase is two bars long and leaves beat 3 open for the vocal.",
+    "figure_length_bars": 2,
+    "repetition": "The same two-bar phrase repeats under the verse, with the last note varied at the end of each four bars.",
+    "variation": "The final note rises to the third or falls to the root; the chorus moves the whole phrase up a third.",
+    "phrase_ends": "A held second on the last beat of bar 4; a chromatic approach into the next chorus on the 'a' of 4 in bar 8.",
+    "sections": {
+      "intro": "A short lead phrase with the band hit",
+      "verse": "A two-bar answer between vocal lines, low in the mix",
+      "pre_chorus": "A climb with the bass, ending on a held note",
+      "chorus": "A higher phrase, doubled with the strings",
+      "bridge": "A modal detour with longer notes",
+      "breakdown": "The lead tacet, or one held note under the vocal",
+      "solo": "A short solo built from the verse phrase, no shredding",
+      "outro": "The phrase repeats under the ad-libs and fades"
+    },
+    "dynamics": "Even, vocal attack with a soft tongue and a small vibrato at the ends of notes; the lead never overpowers the singer.",
+    "register": "MIDI 60..84 (the written line sits between C4 and C6)",
+    "harmony": "Major pentatonic with a flat seventh, resolving to the third or the root; ninths as passing notes; no altered scales.",
+    "interplay": "Answers the vocal and doubles the guitar or piano line at cadences; leaves beat 1 and the middle of the bar to the voice.",
+    "fake_signs": [
+      "A busy bebop solo over a pop groove",
+      "Long notes with heavy vibrato",
+      "The lead playing through the vocal",
+      "A wide reverb and a distant image",
+      "Every phrase starting on beat 1"
+    ],
+    "references": [
+      {
+        "artist": "Marvin Gaye",
+        "title": "I Heard It Through the Grapevine",
+        "why": "A vocal-shaped lead line that answers itself in the gaps"
+      },
+      {
+        "artist": "The Temptations",
+        "title": "Ain't Too Proud to Beg",
+        "why": "A tenor lead phrasing over the band hit"
+      },
+      {
+        "artist": "The Supremes",
+        "title": "You Can't Hurry Love",
+        "why": "Short melodic answers that never crowd the vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Nelson George, Where Did Our Love Go: The Rise and Fall of the Motown Sound, 1985",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony, phrasing"
+      },
+      {
+        "source": "Allan Slutsky, Standing in the Shadows of Motown, 1989",
+        "url": "",
+        "supports": "interplay, arrangement, skeleton"
+      },
+      {
+        "source": "No dedicated Motown lead method found; the phrasing follows the era's records",
+        "url": "",
+        "supports": "phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Soul-RnB/Lead/stax-southern-soul",
+    "genre": "Soul-RnB",
+    "instrument": "Lead",
+    "style": "stax-southern-soul",
+    "app_id": null,
+    "also_called": [
+      "memphis-soul",
+      "stax-soul",
+      "southern-soul"
+    ],
+    "era_region": "Memphis, US, about 1961-1975",
+    "tempo_bpm": [
+      70,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the backbeat sits behind the beat and the hats stay short and dry",
+    "setup": "A tenor sax recorded dry and close with a hard reed and no reverb; the sound is raw and the phrase ends often fall away without resolution.",
+    "skeleton": "A bluesy line from the root, major third and fifth, with a sixth on the 'and' of 2, then a fall through fifth, third, second and root across beats 3 and 4. The phrase is one bar long and repeats.",
+    "figure_length_bars": 2,
+    "repetition": "The same one-bar phrase repeats through the verse; the last note is the only thing that changes.",
+    "variation": "The final note falls to the flat seventh or the phrase drops out for a bar; the chorus answers the horn riff.",
+    "phrase_ends": "A fall-off on the 'a' of 4 in bar 4; a bent flat seventh that resolves to the fifth in bar 8.",
+    "sections": {
+      "intro": "The phrase alone, dry, with no count-in",
+      "verse": "One phrase per bar between vocal lines",
+      "pre_chorus": "A two-bar climb with a held note at the top",
+      "chorus": "The phrase played an octave up, trading with the horns",
+      "bridge": "A long bluesy solo over the same pocket",
+      "breakdown": "One held note under the vocal",
+      "solo": "A solo built from the verse phrase, with bends and falls",
+      "outro": "The phrase repeats and ends on a cold hit"
+    },
+    "dynamics": "Hard attack, a fat low register and a fall-off at the end of most notes; the lead is mixed level with the vocal.",
+    "register": "MIDI 58..82",
+    "harmony": "Blues scale with a major third and a flat seventh, bent between them; no bebop substitutions and no altered dominants.",
+    "interplay": "Trades with the horn riff and the vocal, leaves the backbeat to the snare, and never fills every gap.",
+    "fake_signs": [
+      "A smooth, legato jazz solo",
+      "A bright, reverberant sax",
+      "Playing through the vocal",
+      "No bends or fall-offs",
+      "A busy 16th-note line over a slow groove"
+    ],
+    "references": [
+      {
+        "artist": "Otis Redding",
+        "title": "Respect",
+        "why": "A bluesy lead that bends and falls at the phrase ends"
+      },
+      {
+        "artist": "Wilson Pickett",
+        "title": "In the Midnight Hour",
+        "why": "A short tenor answer between vocal lines"
+      },
+      {
+        "artist": "Sam & Dave",
+        "title": "Soul Man",
+        "why": "A lead line trading with the horn riff"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rob Bowman, Soulsville, U.S.A.: The Story of Stax Records, 1997",
+        "url": "",
+        "supports": "sections, era_region, interplay, skeleton"
+      },
+      {
+        "source": "Peter Guralnick, Sweet Soul Music, 1986",
+        "url": "",
+        "supports": "sections, repetition"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony (blues scale)"
+      },
+      {
+        "source": "No dedicated Stax lead method found; the phrasing follows the era's records",
+        "url": "",
+        "supports": "phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Soul-RnB/Lead/philly-soul",
+    "genre": "Soul-RnB",
+    "instrument": "Lead",
+    "style": "philly-soul",
+    "app_id": null,
+    "also_called": [
+      "tsop",
+      "philadelphia-soul",
+      "mfsb-sound"
+    ],
+    "era_region": "Philadelphia, US, about 1969-1979",
+    "tempo_bpm": [
+      100,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light 16th-note shuffle, long 16th about 55-58%; the surface is smooth and the underneath is busy",
+    "setup": "An alto sax or flute recorded with a soft attack and a warm room; the line is lyrical and the vibrato is slow and wide.",
+    "skeleton": "A lyrical line that holds the fifth for a beat, moves to the sixth on beat 2, then falls through the fifth, third and second across beats 3 and 4. The phrase is two bars and ends with a long note.",
+    "figure_length_bars": 2,
+    "repetition": "A two-bar phrase repeats over the verse with the last note varied.",
+    "variation": "The final note rises to the ninth or falls to the sixth; the chorus moves the phrase up a third.",
+    "phrase_ends": "A held ninth on the last beat of bar 4; a slow fall into the next chorus in bar 8.",
+    "sections": {
+      "intro": "A short phrase with the string chord bed",
+      "verse": "A lyrical answer between vocal lines",
+      "pre_chorus": "A climb with the strings, ending on a held note",
+      "chorus": "A higher phrase, doubled by the strings",
+      "bridge": "A minor detour with longer notes",
+      "breakdown": "The lead tacet, or one held note under the vocal",
+      "solo": "A melodic solo built from the verse phrase",
+      "outro": "The phrase repeats with ad-libs and fades"
+    },
+    "dynamics": "Soft attack, a slow swell and a wide vibrato at the ends of notes; the lead is mixed under the vocal.",
+    "register": "MIDI 62..86",
+    "harmony": "Major scale with ninths and sixths as colour, resolving to the third or the ninth; no blues bends over the major bars.",
+    "interplay": "Shares the countermelody with the strings, answers the vocal, and leaves the low end to the bass.",
+    "fake_signs": [
+      "A hard, staccato attack",
+      "A dry close-miked lead",
+      "Blues bends over major chords",
+      "The lead louder than the vocal",
+      "A busy bebop line"
+    ],
+    "references": [
+      {
+        "artist": "Billy Paul",
+        "title": "Me and Mrs. Jones",
+        "why": "A lyrical lead that holds long notes over the strings"
+      },
+      {
+        "artist": "The Stylistics",
+        "title": "You Make Me Feel Brand New",
+        "why": "A high, sweet lead with a stepwise fall"
+      },
+      {
+        "artist": "Harold Melvin & the Blue Notes",
+        "title": "If You Don't Know Me by Now",
+        "why": "A slow lead that leaves space for the group"
+      }
+    ],
+    "sources": [
+      {
+        "source": "John A. Jackson, A House on Fire: The Rise and Fall of Philadelphia Soul, 2004",
+        "url": "",
+        "supports": "sections, era_region, interplay, skeleton"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony, phrasing"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+        "url": "",
+        "supports": "register, dynamics"
+      },
+      {
+        "source": "No dedicated Philly lead method found; the phrasing follows the era's records",
+        "url": "",
+        "supports": "phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Soul-RnB/Lead/soul-ballad",
+    "genre": "Soul-RnB",
+    "instrument": "Lead",
+    "style": "soul-ballad",
+    "app_id": null,
+    "also_called": [
+      "slow-soul",
+      "deep-soul",
+      "ballad-soul"
+    ],
+    "era_region": "US, about 1961-present",
+    "tempo_bpm": [
+      58,
+      76
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; slow 8ths felt behind the beat, with rubato allowed at section ends",
+    "setup": "A vocal-style lead, tenor sax or a soft synth, recorded close with a long reverb; the line is slow and the rests are as important as the notes.",
+    "skeleton": "Long notes: root on beat 1, second on beat 2, major third on beat 3 and a second that falls back to the root. Each note is held for a beat or more and the phrase is two bars long.",
+    "figure_length_bars": 2,
+    "repetition": "The same two-bar phrase repeats through the verse with one note changed at the end.",
+    "variation": "The last note rises to the fifth or falls to the root; the final chorus moves the phrase up a third.",
+    "phrase_ends": "A held second on the last beat of bar 4; a slow fall to the root in bar 8.",
+    "sections": {
+      "intro": "One long note with the piano",
+      "verse": "A two-bar phrase under the vocal, very low",
+      "pre_chorus": "A stepwise climb with the bass",
+      "chorus": "The phrase opens up, higher and longer",
+      "bridge": "A minor detour, the lead drops out for four bars",
+      "breakdown": "One held note under the vocal",
+      "solo": "A melodic solo with long notes and no runs",
+      "outro": "A final phrase that decays with the piano"
+    },
+    "dynamics": "Soft attack, a slow crescendo through each note and a long release; the lead sits beside the voice, never over it.",
+    "register": "MIDI 60..82",
+    "harmony": "Major scale with the second and sixth as colour, resolving to the root or the third; no blues bends and no altered dominants.",
+    "interplay": "Follows the vocal phrasing, breathes with the strings, and leaves the first beat of each phrase to the piano.",
+    "fake_signs": [
+      "A busy 16th-note line",
+      "A hard, bright attack",
+      "A dry close sound with no tail",
+      "Playing through every vocal line",
+      "Heavy vibrato on every note"
+    ],
+    "references": [
+      {
+        "artist": "Percy Sledge",
+        "title": "When a Man Loves a Woman",
+        "why": "A lead that starts low and climbs through the chorus"
+      },
+      {
+        "artist": "Etta James",
+        "title": "At Last",
+        "why": "Long notes with a slow, behind-the-beat fall"
+      },
+      {
+        "artist": "Whitney Houston",
+        "title": "Saving All My Love for You",
+        "why": "A lead that opens up in the final chorus"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Peter Guralnick, Sweet Soul Music, 1986",
+        "url": "",
+        "supports": "sections, era_region, skeleton"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony, phrasing"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+        "url": "",
+        "supports": "register, dynamics"
+      },
+      {
+        "source": "No dedicated soul-ballad lead method found; the phrasing follows the era's records",
+        "url": "",
+        "supports": "phrase_ends, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Soul-RnB/Lead/new-jack-swing",
+    "genre": "Soul-RnB",
+    "instrument": "Lead",
+    "style": "new-jack-swing",
+    "app_id": null,
+    "also_called": [
+      "njs",
+      "swingbeat",
+      "new-jack"
+    ],
+    "era_region": "New York and Minneapolis, US, about 1987-1995",
+    "tempo_bpm": [
+      95,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "hard 16th-note swing close to 2:1, written on a triplet grid (24 steps per bar)",
+    "setup": "A synth lead or talkbox, short attack, bright filter and a gated tail; the line is part of the loop and often doubles the vocal hook.",
+    "skeleton": "A swung call: root on each beat, second on the swung offbeat of beats 1 and 2, a fifth on the swung offbeat of beat 3, then third, second and root into the bar line. Every attack is short and the phrase is one bar.",
+    "figure_length_bars": 2,
+    "repetition": "The one-bar call loops with the drum machine.",
+    "variation": "One note moves a triplet later, or the last triplet group is left empty for the drop.",
+    "phrase_ends": "A short stab in the last triplet group of bar 4; a two-note push in bar 8.",
+    "sections": {
+      "intro": "The call alone under the vocal catchphrase",
+      "verse": "Sparse answers on the swung offbeats",
+      "pre_chorus": "A filtered two-bar build",
+      "chorus": "The call an octave up, doubled with the group",
+      "bridge": "No lead under the rap",
+      "breakdown": "One-bar stop, then the call returns",
+      "solo": "The loop continues under a rap or talkbox solo",
+      "outro": "The call repeats and ends cold"
+    },
+    "dynamics": "Hard, short attack with a bright filter; every note is the same length and the gaps are exact.",
+    "register": "MIDI 60..86",
+    "harmony": "Major pentatonic with a flat seventh, no altered notes; the third is the highest colour on the major bars.",
+    "interplay": "Locks with the swung kick and the group stabs, answers the vocal, and stays out of the bass loop.",
+    "fake_signs": [
+      "Straight 16th phrasing on a swung track",
+      "Long sustained notes",
+      "A bluesy jazz line",
+      "A live room sound with no gate",
+      "Playing through the vocal hook"
+    ],
+    "references": [
+      {
+        "artist": "Bobby Brown",
+        "title": "My Prerogative",
+        "why": "A swung lead line locked to the kick"
+      },
+      {
+        "artist": "Guy",
+        "title": "Groove Me",
+        "why": "A talkbox-like lead phrasing on the swung offbeats"
+      },
+      {
+        "artist": "Bell Biv DeVoe",
+        "title": "Poison",
+        "why": "A short lead answer between group stabs"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "sections, fake_signs"
+      },
+      {
+        "source": "Zoro, The Commandments of R&B Drumming, 1998",
+        "url": "",
+        "supports": "interplay (swing pocket), skeleton"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated new-jack-swing lead method found; the phrasing follows the era's records",
+        "url": "",
+        "supports": "phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Soul-RnB/Lead/90s-rnb",
+    "genre": "Soul-RnB",
+    "instrument": "Lead",
+    "style": "90s-rnb",
+    "app_id": null,
+    "also_called": [
+      "90s-r-and-b",
+      "hip-hop-soul",
+      "swingbeat-ballad"
+    ],
+    "era_region": "US, about 1991-2001",
+    "tempo_bpm": [
+      80,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light, long 16th about 52-55%; the programmed hats keep a small lilt while the kick stays square",
+    "setup": "A soprano sax or a synth-bell lead, compressed with a soft top and a short plate; the line is smooth and often doubled by the group.",
+    "skeleton": "A smooth 16th line: root, second, third, fifth, then sixth down to fifth and third to second. The phrase is one bar and repeats with a small variation at the end.",
+    "figure_length_bars": 2,
+    "repetition": "The one-bar line repeats through the verse and is treated as a loop.",
+    "variation": "The last note moves to the ninth or the line is filtered out for a bar.",
+    "phrase_ends": "A short run down to the root on the 'a' of 4 in bar 4; a held ninth in bar 8.",
+    "sections": {
+      "intro": "A filtered line under the lead ad-lib",
+      "verse": "The line low in the mix, no live fills",
+      "pre_chorus": "The line climbs with the bass slide",
+      "chorus": "A harmony part a third above, brighter",
+      "bridge": "The lead drops out for the rap or half-time section",
+      "breakdown": "One held note, then silence",
+      "solo": "A short solo built from the verse line",
+      "outro": "The line repeats and fades"
+    },
+    "dynamics": "Even, compressed attack with no real crescendo; the lead sits at one level and lets the arrangement move.",
+    "register": "MIDI 62..88",
+    "harmony": "Major scale with ninths and sixths, resolving to the third or the root; no altered dominants and no blues bends.",
+    "interplay": "Locks with the programmed kick and the group, answers the vocal, and leaves the low end to the sub bass.",
+    "fake_signs": [
+      "A live, dynamic solo",
+      "A live room reverb on a programmed line",
+      "A blues scale over a major chord",
+      "A solo that overpowers the hook",
+      "Improvised bebop lines"
+    ],
+    "references": [
+      {
+        "artist": "SWV",
+        "title": "Weak",
+        "why": "A smooth lead with 16th-note runs at the phrase ends"
+      },
+      {
+        "artist": "TLC",
+        "title": "Creep",
+        "why": "A restrained lead that leaves the hook to the group"
+      },
+      {
+        "artist": "Aaliyah",
+        "title": "One in a Million",
+        "why": "A soft lead floating over the programmed pocket"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Zoro, The Commandments of R&B Drumming, 1998",
+        "url": "",
+        "supports": "interplay (programmed pocket), skeleton, sections"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony (9th colour)"
+      },
+      {
+        "source": "No dedicated 1990s R&B lead method found; the phrasing follows the era's records",
+        "url": "",
+        "supports": "phrase_ends, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Soul-RnB/Lead/neo-soul",
+    "genre": "Soul-RnB",
+    "instrument": "Lead",
+    "style": "neo-soul",
+    "app_id": null,
+    "also_called": [
+      "neosoul",
+      "soulquarian-soul",
+      "underground-soul"
+    ],
+    "era_region": "US, about 1995-2010",
+    "tempo_bpm": [
+      70,
+      95
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none notated; everything lands late and loose, and the snare drags",
+    "setup": "A Rhodes or voice-like synth lead, recorded warm with a soft attack and a long tail; the line is conversational and often slightly out of tune.",
+    "skeleton": "A late line that starts on the second 16th, steps up through the second and third, answers on the fifth and sixth, then drops to the second. The phrase is two bars and the attacks land behind the beat.",
+    "figure_length_bars": 2,
+    "repetition": "A two-bar phrase repeats with the same shape; the timing of each attack is what changes.",
+    "variation": "One note slides a semitone, or the last phrase is left unresolved over the next chord.",
+    "phrase_ends": "A soft fall-off on the 'a' of 4 in bar 4; a single held second left to decay in bar 8.",
+    "sections": {
+      "intro": "One phrase with the Rhodes loop",
+      "verse": "A conversational answer behind the vocal, late",
+      "pre_chorus": "A two-bar rise with the bass, no new figure",
+      "chorus": "A higher phrase and a second harmony line",
+      "bridge": "Relative minor, longer notes",
+      "breakdown": "The lead and voice only",
+      "solo": "A short solo with slides and chromatic turns",
+      "outro": "A held note that fades with the loop"
+    },
+    "dynamics": "Soft attack with a late placement and uneven accents; some notes are slid into and some are left to hang.",
+    "register": "MIDI 58..82",
+    "harmony": "Major scale with chromatic approach notes and the ninth and thirteenth as colour; the third is avoided over the minor bars.",
+    "interplay": "Shares the late pocket with the drums and bass, answers the vocal, and leaves the middle register to the Rhodes.",
+    "fake_signs": [
+      "Perfectly quantized lines",
+      "A bright, clean tone with no dirt",
+      "Every attack on the downbeat",
+      "A busy bebop solo",
+      "The lead playing through every vocal line"
+    ],
+    "references": [
+      {
+        "artist": "D'Angelo",
+        "title": "Brown Sugar",
+        "why": "A late, chromatic lead with slides between notes"
+      },
+      {
+        "artist": "Erykah Badu",
+        "title": "On & On",
+        "why": "A conversational lead that sits behind the beat"
+      },
+      {
+        "artist": "Maxwell",
+        "title": "Ascension (Don't Ever Wonder)",
+        "why": "A high, airy lead over a warm chord bed"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Zoro, The Commandments of R&B Drumming, 1998",
+        "url": "",
+        "supports": "interplay (late pocket), sections"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony, phrasing"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony (extended voicings)"
+      },
+      {
+        "source": "No dedicated neo-soul lead method found; the phrasing follows the era's records",
+        "url": "",
+        "supports": "skeleton, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Soul-RnB/Lead/contemporary-rnb",
+    "genre": "Soul-RnB",
+    "instrument": "Lead",
+    "style": "contemporary-rnb",
+    "app_id": null,
+    "also_called": [
+      "alt-rnb",
+      "modern-rnb",
+      "atmospheric-rnb"
+    ],
+    "era_region": "US and Canada, about 2010-present",
+    "tempo_bpm": [
+      65,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none; the backbeat is a clap or a rim and the grid is straight",
+    "setup": "An airy synth lead or a filtered vocal sample, recorded distant with a long reverb and a low-pass; the line is mostly space.",
+    "skeleton": "A root held for a full bar, then a fifth on the 'e' of 3 held to the bar line; two notes carry the phrase. There is no run and no ornament.",
+    "figure_length_bars": 2,
+    "repetition": "The same two notes repeat for eight bars, often under a filter.",
+    "variation": "The held note moves up a third, or the second attack is dropped.",
+    "phrase_ends": "A single decaying note at the end of bar 8; nothing at bar 4.",
+    "sections": {
+      "intro": "One distant note over the pad",
+      "verse": "A single sustained line, no harmony",
+      "pre_chorus": "Often none; one rising note into the chorus",
+      "chorus": "A second layer a third above, still soft",
+      "bridge": "The lead drops out entirely",
+      "breakdown": "One muted note under the vocal",
+      "solo": "A short filtered line with long rests",
+      "outro": "One note left to decay, or a single low hit"
+    },
+    "dynamics": "Almost no attack, a slow swell and a long decay; the lead is mixed below the vocal and never accents.",
+    "register": "MIDI 60..84",
+    "harmony": "Major scale with the ninth as the main colour, resolving to the root; no blues bends and no altered dominants.",
+    "interplay": "Follows the vocal and the pad, avoids the clap, and leaves the midrange empty.",
+    "fake_signs": [
+      "A busy melodic solo",
+      "Bright staccato attacks",
+      "A close, dry line with no space",
+      "The lead louder than the voice",
+      "Improvised jazz fills"
+    ],
+    "references": [
+      {
+        "artist": "Frank Ocean",
+        "title": "Thinkin Bout You",
+        "why": "A sparse, filtered lead with long rests"
+      },
+      {
+        "artist": "The Weeknd",
+        "title": "Earned It",
+        "why": "A sustained lead that floats over the sub"
+      },
+      {
+        "artist": "H.E.R.",
+        "title": "Focus",
+        "why": "A soft lead answering the vocal in the gaps"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Bobby Owsinski, The Mixing Engineer's Handbook, 2017",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "setup, register"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated contemporary R&B lead method found; the textures follow the era's records",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  }
+]

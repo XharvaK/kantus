@@ -1,0 +1,986 @@
+[
+  {
+    "id": "MENA/Keys/maqsum",
+    "genre": "MENA",
+    "instrument": "Keys",
+    "style": "maqsum",
+    "app_id": null,
+    "also_called": [
+      "maqsoum",
+      "maksum"
+    ],
+    "era_region": "Egypt and the eastern Arab world, 1900s to present",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the arpeggio sits on the grid",
+    "setup": "Acoustic piano, electric piano or organ; the right hand emulates qanun or oud single lines, the left hand holds a shell (root plus fifth) on the dums. No quarter tones are written; the maqam's lowered 3rd and 7th are approximated by b3 and b7.",
+    "skeleton": "Left hand shell (R+5) on beat 1 and beat 3, held through the bar. Right hand single-line arpeggio in 8ths: root, third, fifth, octave, then back through 5, 3, 2 to the root. The right hand stays out of the vocal's middle register.",
+    "figure_length_bars": 2,
+    "repetition": "The cell repeats; the right hand varies the turn at the end of the bar.",
+    "variation": "Changes one right-hand tone, adds a 4 or b3 passing note, or moves the final approach to the last 16th.",
+    "phrase_ends": "A 2-3-4-A or 5-6-b7-A turn in the last two beats of bar 8.",
+    "sections": {
+      "intro": "Left-hand drone under a right-hand taqsim-like line.",
+      "verse": "Shell on the dums, sparse right-hand arpeggio.",
+      "pre_chorus": "Right hand adds passing tones, left hand holds.",
+      "chorus": "Full triads or octaves in the left hand, 16th arpeggio in the right.",
+      "bridge": "Left-hand pedal, right-hand melody in a higher register.",
+      "breakdown": "Left hand only, or silence for 4 bars.",
+      "solo": "Right-hand solo over the shell.",
+      "outro": "Final root chord on the last dum, then release."
+    },
+    "dynamics": "Left hand 7 to 8, right hand 5 to 7; the first dum is the only strong accent.",
+    "register": "MIDI 48 to 84",
+    "harmony": "Chord-relative degrees. The left-hand shell uses root and fifth; the right hand adds the maqam's 3rd and 7th, written b3 and b7 where lowered. These are 12-tone approximations; no microtonal claim is made. The 4 and 2 are passing tones, not chord members.",
+    "interplay": "Locks with the bass and kick on the dums; leaves the teks to the darbuka; the right hand answers the vocal at phrase ends and does not double it.",
+    "fake_signs": [
+      "Block triads on every beat under a sparse vocal",
+      "A right-hand line that doubles the melody",
+      "No shell or drone in the left hand",
+      "Quarter-tone claims without a stated approximation",
+      "A Western cadence with no maqam color"
+    ],
+    "references": [
+      {
+        "artist": "Umm Kulthum",
+        "title": "Darit el-Ayyam",
+        "why": "A sparse accompaniment under a long vocal"
+      },
+      {
+        "artist": "Abdel Halim Hafez",
+        "title": "Qari'at al-Fingan",
+        "why": "Short right-hand answers between vocal phrases"
+      },
+      {
+        "artist": "Fairuz",
+        "title": "Waraqu al-Asfar",
+        "why": "A light maqsum with a simple shell"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Johnny Farraj, MaqamWorld, iqa' pages, 2001-2018",
+        "url": "https://www.maqamworld.com/en/iqaa.php",
+        "supports": "harmony, phrase_ends"
+      },
+      {
+        "source": "Johnny Farraj and Sami Abu Shumays, Inside Arabic Music, 2019",
+        "url": "",
+        "supports": "harmony, interplay"
+      },
+      {
+        "source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "Scott L. Marcus, Music in Egypt: Experiencing Music, Expressing Culture, 2007",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated keyboard transcription or method for maqsum found; the voicings are inferred from the maqam, the iqa' and the recordings above",
+        "url": "",
+        "supports": "skeleton, variation, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "MENA/Keys/baladi",
+    "genre": "MENA",
+    "instrument": "Keys",
+    "style": "baladi",
+    "app_id": null,
+    "also_called": [
+      "masmoudi saghir",
+      "baladi rhythm"
+    ],
+    "era_region": "Egypt, 1900s to present",
+    "tempo_bpm": [
+      80,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; weight on the doubled dum",
+    "setup": "Acoustic piano or electric piano; left-hand open fifth on the doubled dum, right-hand triad stabs on the strong dums. No quarter tones are written; b3 and b7 approximate the maqam's lowered degrees.",
+    "skeleton": "Left hand open fifth (R+5) on beats 1, the 'and' of 1 and beat 3, held between. Right hand triad (R+3+5) on the same dums, short and weighty. The space between the stabs is for the voice.",
+    "figure_length_bars": 2,
+    "repetition": "The cell repeats; the right hand adds one stab at the cadence.",
+    "variation": "Adds a right-hand triad on the 'a' of 4, moves the left-hand fifth to the octave, or holds the third dum.",
+    "phrase_ends": "A two-dum cadence at bar 8 with a 4-5-R or b7-9-R right-hand turn.",
+    "sections": {
+      "intro": "Left-hand drone, right-hand taqsim-like line.",
+      "verse": "Open fifth and triad stabs on the dums.",
+      "pre_chorus": "Right hand adds a stab before the third dum.",
+      "chorus": "Fuller triads, octave in the left hand, more right-hand motion.",
+      "bridge": "Pedal fifth under a melodic solo.",
+      "breakdown": "Left hand only, or silence for 4 bars.",
+      "solo": "Right-hand solo over the fifth.",
+      "outro": "Final triad on the first dum, then release."
+    },
+    "dynamics": "Left hand 8 to 9, right hand 6 to 8; the first dum is the accent.",
+    "register": "MIDI 48 to 84",
+    "harmony": "Chord-relative degrees. The open fifth is root and fifth; the triad adds the maqam's 3rd. The lowered 3rd and 7th are written b3 and b7 as 12-tone approximations. The 4 is a passing tone, not a chord member.",
+    "interplay": "Locks with the bass and kick on the doubled dum and beat 3; leaves the teks to the riq; the right-hand stabs answer the vocal rather than filling under it.",
+    "fake_signs": [
+      "Triads on every 8th",
+      "A left-hand line that doubles the bass",
+      "No doubled-dum weight",
+      "Quarter-tone claims without a stated approximation"
+    ],
+    "references": [
+      {
+        "artist": "Muhammad Abdel Wahab",
+        "title": "'Aziza",
+        "why": "A sparse baladi accompaniment with weighty dums"
+      },
+      {
+        "artist": "Hassan al-Haffar",
+        "title": "Talumuni Wa Lam Tarthu Li Hali",
+        "why": "Long left-hand fifths under the voice"
+      },
+      {
+        "artist": "Muhammad Khayri",
+        "title": "Qadd Malik Ya Hilwa",
+        "why": "A light baladi with simple triads"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Johnny Farraj, MaqamWorld, iqa' pages, 2001-2018",
+        "url": "https://www.maqamworld.com/en/iqaa.php",
+        "supports": "harmony, phrase_ends"
+      },
+      {
+        "source": "Johnny Farraj and Sami Abu Shumays, Inside Arabic Music, 2019",
+        "url": "",
+        "supports": "harmony, interplay"
+      },
+      {
+        "source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "Scott L. Marcus, Music in Egypt: Experiencing Music, Expressing Culture, 2007",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated keyboard transcription or method for baladi found; the voicings are inferred from the maqam, the iqa' and the recordings above",
+        "url": "",
+        "supports": "skeleton, variation, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "MENA/Keys/saidi",
+    "genre": "MENA",
+    "instrument": "Keys",
+    "style": "saidi",
+    "app_id": null,
+    "also_called": [
+      "sa'idi",
+      "saidii"
+    ],
+    "era_region": "Upper Egypt, 1900s to present",
+    "tempo_bpm": [
+      100,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the middle dum pair is the anchor",
+    "setup": "Acoustic piano or organ; left-hand shell on the three dums, right-hand single-line mizmar-like call. No quarter tones are written; b3 and b7 approximate the lowered degrees.",
+    "skeleton": "Left hand shell (R+5) on beat 1, the 'and' of 2 and beat 3. Right hand single line: root on beat 1, third and fifth in the middle, 2 and b7 at the end, with A as the approach. The middle dum pair gets two clear left-hand attacks or one held shell.",
+    "figure_length_bars": 2,
+    "repetition": "The cell repeats; the right hand changes the call at the end of the bar.",
+    "variation": "Adds a 4 before the middle pair, moves the b7 to the last 16th, or holds the first shell.",
+    "phrase_ends": "A middle-pair cadence at bar 8 with a 5-6-b7-A right-hand turn.",
+    "sections": {
+      "intro": "Left-hand drone under a right-hand call.",
+      "verse": "Shell on the dums, sparse mizmar-like line.",
+      "pre_chorus": "Right hand adds a turn before the middle pair.",
+      "chorus": "Fuller shell, right hand in a higher register.",
+      "bridge": "Pedal fifth under the tahtib break.",
+      "breakdown": "Left hand only, or silence for 4 bars.",
+      "solo": "Right-hand solo over the shell.",
+      "outro": "Final shell on the middle pair, then release."
+    },
+    "dynamics": "Left hand 8 to 9, right hand 6 to 8; the middle pair is the accent.",
+    "register": "MIDI 48 to 84",
+    "harmony": "Chord-relative degrees. The shell is root and fifth; the right hand adds the 3rd, 2nd and b7. The lowered 3rd and 7th are 12-tone approximations. The b2 of a Hijaz-colored saidi is left to the melody and is not written in the keys lane.",
+    "interplay": "Locks with the bass and kick on the middle dum pair; leaves the teks to the riq and mizmar; the right-hand call answers the mizmar.",
+    "fake_signs": [
+      "The middle pair played as one chord with no second attack",
+      "A right-hand line that doubles the mizmar",
+      "No shell on the middle pair",
+      "Quarter-tone claims without a stated approximation"
+    ],
+    "references": [
+      {
+        "artist": "Abdel Halim Hafez",
+        "title": "Sawwah",
+        "why": "A saidi accompaniment that marks the middle pair"
+      },
+      {
+        "artist": "Abdel Halim Hafez",
+        "title": "Zayy el-Hawa",
+        "why": "A lively saidi with a simple shell"
+      },
+      {
+        "artist": "Hossam Ramzy",
+        "title": "Saaidi",
+        "why": "The percussion cycle the keys lock to"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Johnny Farraj, MaqamWorld, iqa' pages, 2001-2018",
+        "url": "https://www.maqamworld.com/en/iqaa.php",
+        "supports": "harmony, phrase_ends"
+      },
+      {
+        "source": "Johnny Farraj and Sami Abu Shumays, Inside Arabic Music, 2019",
+        "url": "",
+        "supports": "harmony, interplay"
+      },
+      {
+        "source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "Scott L. Marcus, Music in Egypt: Experiencing Music, Expressing Culture, 2007",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated keyboard transcription or method for saidi found; the voicings are inferred from the maqam, the iqa' and the recordings above",
+        "url": "",
+        "supports": "skeleton, variation, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "MENA/Keys/malfuf",
+    "genre": "MENA",
+    "instrument": "Keys",
+    "style": "malfuf",
+    "app_id": null,
+    "also_called": [
+      "laff",
+      "malfouf"
+    ],
+    "era_region": "Egypt and the eastern Arab world, 1900s to present",
+    "tempo_bpm": [
+      110,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "3+3+2"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; short and light",
+    "setup": "Acoustic piano or electric piano; left-hand root, right-hand triads. No quarter tones are written; b3 and b7 approximate the lowered degrees.",
+    "skeleton": "Left hand root on the dum (beat 1), held; right hand triad (R+3+5) on the dum, a second inversion (5+R+3) on the first tek and the plain triad on the second tek. The chords follow the 3+3+2 cycle.",
+    "figure_length_bars": 1,
+    "repetition": "The cell repeats every bar; the right hand changes one voicing at the cadence.",
+    "variation": "Moves the first answer to the 'e' of 2, changes the top note, or holds the dum chord.",
+    "phrase_ends": "A short cadence at bar 4; the cell repeated at bar 8; the final bar ends on the root triad.",
+    "sections": {
+      "intro": "Right-hand triad under a left-hand root.",
+      "verse": "Short triads on the dum and the two teks.",
+      "pre_chorus": "Right hand adds a chord in the gap before the second tek.",
+      "chorus": "Fuller triads, left hand octave.",
+      "bridge": "Pedal root under the melody.",
+      "breakdown": "Left hand only, or silence for 4 bars.",
+      "solo": "Right-hand solo over the root.",
+      "outro": "Final triad on beat 1, then release."
+    },
+    "dynamics": "Left hand 8, right hand 6 to 7; the first chord is the accent.",
+    "register": "MIDI 48 to 84",
+    "harmony": "Chord-relative degrees. The triads use root, third and fifth; the second inversion uses 5+R+3, still three notes. The lowered 3rd and 7th are written b3 and b7 as 12-tone approximations.",
+    "interplay": "Locks with the bass on the dum; answers the two teks; the short chords let the melody answer the cell.",
+    "fake_signs": [
+      "A chord on every 8th",
+      "A left-hand line that doubles the bass",
+      "No space between the chords",
+      "Quarter-tone claims without a stated approximation"
+    ],
+    "references": [
+      {
+        "artist": "Fairuz",
+        "title": "Ya Dara Duri Fina",
+        "why": "Short chords under a malfuf vocal"
+      },
+      {
+        "artist": "Umm Kulthum",
+        "title": "Amal Hayati",
+        "why": "Malfuf inside a longer form"
+      },
+      {
+        "artist": "El-Funoun Ensemble",
+        "title": "Tulbah",
+        "why": "A folk ensemble treatment with a light accompaniment"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Johnny Farraj, MaqamWorld, iqa' pages, 2001-2018",
+        "url": "https://www.maqamworld.com/en/iqaa.php",
+        "supports": "harmony, phrase_ends"
+      },
+      {
+        "source": "Johnny Farraj and Sami Abu Shumays, Inside Arabic Music, 2019",
+        "url": "",
+        "supports": "harmony, interplay"
+      },
+      {
+        "source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "No dedicated keyboard transcription or method for malfuf found; the voicings are inferred from the maqam, the iqa' and the recordings above",
+        "url": "",
+        "supports": "skeleton, variation, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "MENA/Keys/ayoub",
+    "genre": "MENA",
+    "instrument": "Keys",
+    "style": "ayoub",
+    "app_id": null,
+    "also_called": [
+      "ayyub",
+      "zar",
+      "zaar"
+    ],
+    "era_region": "Egypt and the eastern Arab world, 1900s to present",
+    "tempo_bpm": [
+      100,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the loop stays even",
+    "setup": "Organ or electric piano; left-hand open fifth, right-hand single-line ostinato. No quarter tones are written; b3 and b7 approximate the lowered degrees.",
+    "skeleton": "Left hand open fifth (R+5) on both dums, beat 1 and the 'a' of 1. Right hand single line: root on beat 1, third on the 'and' of 1, fifth on the tek at beat 2, with A as the approach. The loop is short and stays fixed under the chant.",
+    "figure_length_bars": 2,
+    "repetition": "The 1-bar loop repeats for many bars; the right hand changes only the approach.",
+    "variation": "Adds a 4 on the way to the second dum, a 2-b7 walk between the tek and the approach, or drops out for a bar.",
+    "phrase_ends": "The loop continues at bar 8; the final bar ends on the root or fades.",
+    "sections": {
+      "intro": "Left-hand fifth under a right-hand call.",
+      "verse": "Root, third, fifth, approach; steady loop.",
+      "pre_chorus": "Right hand adds a passing tone.",
+      "chorus": "Fuller fifth, right hand in a higher register.",
+      "bridge": "Pedal fifth under the chant.",
+      "breakdown": "Left hand only, or silence for 4 bars.",
+      "solo": "Right-hand solo over the fifth.",
+      "outro": "Final fifth on the second dum, then release."
+    },
+    "dynamics": "Left hand 8 to 9 on the dums, right hand 6 to 7 with the tek at 7; the dums carry the weight and the tek answers them.",
+    "register": "MIDI 48 to 84",
+    "harmony": "Chord-relative degrees. The loop sits on one tonal center; the fifth carries it, and the b7 is the main color. The lowered 3rd and 7th are written b3 and b7 as 12-tone approximations.",
+    "interplay": "Locks with the bass and kick on both dums and with the tek at beat 2; leaves the light kas to the frame drum; the keys stay out of the chant's register.",
+    "fake_signs": [
+      "A chord progression under a one-chord loop",
+      "A right-hand line that doubles the chant",
+      "A fill every four bars",
+      "No b7 color at the cadence"
+    ],
+    "references": [
+      {
+        "artist": "Noureddine Khourshid",
+        "title": "Atani Zamani",
+        "why": "A Sufi chant over a fixed loop"
+      },
+      {
+        "artist": "Sheikh Hamza Shakkur",
+        "title": "Tajallat Wa-njalat Laylan",
+        "why": "A zar loop with a pedal accompaniment"
+      },
+      {
+        "artist": "Hossam Ramzy",
+        "title": "Zaar",
+        "why": "The percussion loop the keys lock to"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Johnny Farraj, MaqamWorld, iqa' pages, 2001-2018",
+        "url": "https://www.maqamworld.com/en/iqaa.php",
+        "supports": "harmony, phrase_ends"
+      },
+      {
+        "source": "Johnny Farraj and Sami Abu Shumays, Inside Arabic Music, 2019",
+        "url": "",
+        "supports": "harmony, interplay"
+      },
+      {
+        "source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "No dedicated keyboard transcription or method for ayoub found; the voicings are inferred from the maqam, the iqa' and the recordings above",
+        "url": "",
+        "supports": "skeleton, variation, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "MENA/Keys/masmoudi",
+    "genre": "MENA",
+    "instrument": "Keys",
+    "style": "masmoudi",
+    "app_id": null,
+    "also_called": [
+      "masmudi",
+      "masmoudi saghir",
+      "masmudi saghir"
+    ],
+    "era_region": "Egypt and the eastern Arab world, 1900s to present",
+    "tempo_bpm": [
+      70,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; slow and weighty",
+    "setup": "Acoustic piano or organ; left-hand shell on the three dums, right-hand slow triads. No quarter tones are written; b3 and b7 approximate the lowered degrees.",
+    "skeleton": "Masoudi saghir, the 4/4 form (baladi plus one tek); masmoudi kebir is the separate 8-beat cycle. Left hand shell (R+5) on beat 1, the 'and' of 1 and beat 3. Right hand triad (R+3+5) on the same dums, held. The third dum is essential; the chords should ring, not stab.",
+    "figure_length_bars": 2,
+    "repetition": "The cell repeats; the left hand holds the dums and the right hand changes one top note at the cadence.",
+    "variation": "Adds a right-hand triad on the last 16th, moves the left-hand fifth to the octave, or holds the third dum.",
+    "phrase_ends": "A three-dum cadence at bar 8 with a 5-6-b7-A right-hand turn.",
+    "sections": {
+      "intro": "Left-hand drone under a right-hand taqsim-like line.",
+      "verse": "Shell and slow triads on the dums.",
+      "pre_chorus": "Right hand adds a turn before the third dum.",
+      "chorus": "Fuller triads, octave in the left hand.",
+      "bridge": "Pedal fifth under the taqsim.",
+      "breakdown": "Left hand only, or silence for 4 bars.",
+      "solo": "Right-hand solo over the shell.",
+      "outro": "Final triad on the first dum, then release."
+    },
+    "dynamics": "Left hand 8 to 9, right hand 5 to 7; long notes, few attacks.",
+    "register": "MIDI 48 to 84",
+    "harmony": "Chord-relative degrees. The shell is root and fifth; the triad adds the 3rd. The lowered 3rd and 7th are written b3 and b7 as 12-tone approximations. The third dum is a chord tone, not a passing note.",
+    "interplay": "Locks with the bass and kick on the three dums; leaves the teks to the riq; holds through the bar instead of playing short stabs.",
+    "fake_signs": [
+      "Short stabs on the dums",
+      "A chord on every 8th under a slow vocal",
+      "Missing the third dum",
+      "Quarter-tone claims without a stated approximation"
+    ],
+    "references": [
+      {
+        "artist": "Muhammad Abdel Wahab",
+        "title": "Bint el-Balad",
+        "why": "Slow chords on the masmoudi dums"
+      },
+      {
+        "artist": "Muhammad Abdel Wahab",
+        "title": "Khayyi Khayyi",
+        "why": "A weighty masmoudi with sustained harmony"
+      },
+      {
+        "artist": "Umm Kulthum",
+        "title": "Ruba'iyyat al-Khayam",
+        "why": "A tarab setting with a patient accompaniment"
+      },
+      {
+        "artist": "Sabah Fakhri",
+        "title": "Zarani al-Mahbub",
+        "why": "A muwashah with a clear masmoudi framework"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Johnny Farraj, MaqamWorld, iqa' pages, 2001-2018",
+        "url": "https://www.maqamworld.com/en/iqaa.php",
+        "supports": "harmony, phrase_ends"
+      },
+      {
+        "source": "Johnny Farraj and Sami Abu Shumays, Inside Arabic Music, 2019",
+        "url": "",
+        "supports": "harmony, interplay"
+      },
+      {
+        "source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "Ali Jihad Racy, Making Music in the Arab World: The Culture and Artistry of Tarab, 2003",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated keyboard transcription or method for masmoudi found; the voicings are inferred from the maqam, the iqa' and the recordings above",
+        "url": "",
+        "supports": "skeleton, variation, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "MENA/Keys/chaabi",
+    "genre": "MENA",
+    "instrument": "Keys",
+    "style": "chaabi",
+    "app_id": null,
+    "also_called": [
+      "chaabi marocain",
+      "moroccan chaabi"
+    ],
+    "era_region": "Morocco, Casablanca and Rabat, 1920s to present",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a springy push against the bar line",
+    "setup": "Acoustic piano, electric piano or organ; the right hand emulates qanun runs, the left hand plays a single root or a light fifth. No quarter tones are written; b3 and b7 approximate the lowered degrees.",
+    "skeleton": "Left hand root or fifth on beat 1 and beat 3. Right hand single-line qanun-like run in 16ths: root, third, fifth, fourth, third, second, root, then a 5-6-A turn. The right hand fills the gaps between vocal phrases.",
+    "figure_length_bars": 2,
+    "repetition": "The cell repeats; the right hand re-ornaments the run every pass.",
+    "variation": "Changes one or two right-hand tones, adds a b3, or moves the approach to the last 16th.",
+    "phrase_ends": "A 5-6-b7-A run in the last two beats of bar 8.",
+    "sections": {
+      "intro": "Right-hand taqsim over a left-hand root.",
+      "verse": "Sparse root and a short qanun-like run.",
+      "pre_chorus": "Right hand adds passing tones.",
+      "chorus": "Fuller left hand, right hand in a higher register.",
+      "bridge": "Pedal root under the qanun solo.",
+      "breakdown": "Left hand only, or silence for 4 bars.",
+      "solo": "Right-hand solo over the root.",
+      "outro": "Final root on the last dum, then release."
+    },
+    "dynamics": "Left hand 7 to 8, right hand 5 to 7; the run and the syncopated accent are the main events.",
+    "register": "MIDI 48 to 84",
+    "harmony": "Chord-relative degrees. The run uses root, third, fifth, fourth and second, with b3 and b7 as the lowered colors. All are 12-tone approximations; no microtonal claim is made.",
+    "interplay": "Locks with the bass on the root motion; leaves the ornaments to the oud and qanun; the right hand answers the vocal rather than doubling it.",
+    "fake_signs": [
+      "Continuous runs with no space for the voice",
+      "A Western triad on every beat",
+      "No shifted accent",
+      "Quarter-tone claims without a stated approximation"
+    ],
+    "references": [
+      {
+        "artist": "Nass El Ghiwane",
+        "title": "Essiniya",
+        "why": "A qanun-like line that pushes against the vocal"
+      },
+      {
+        "artist": "Hajja El Hamdaouia",
+        "title": "Mahmouma",
+        "why": "A springy chaabi accompaniment"
+      },
+      {
+        "artist": "Najat Aatabou",
+        "title": "J'en ai marre",
+        "why": "A modern chaabi production with a busy right hand"
+      },
+      {
+        "artist": "Jil Jilala",
+        "title": "Laayoune Ainiya",
+        "why": "A group treatment of the chaabi pulse"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "No dedicated keyboard transcription or method for Moroccan chaabi found; the voicings are inferred from the maqam, the iqa' and the recordings above",
+        "url": "",
+        "supports": "skeleton, variation, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "MENA/Keys/khaleeji",
+    "genre": "MENA",
+    "instrument": "Keys",
+    "style": "khaleeji",
+    "app_id": null,
+    "also_called": [
+      "khaliji",
+      "khaleegy",
+      "saudi"
+    ],
+    "era_region": "The Arabian Gulf, 1900s to present",
+    "tempo_bpm": [
+      75,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a lilting 6/8, no triplet swing",
+    "setup": "Acoustic piano, electric piano or organ; left-hand open fifth on the two dums, right-hand triads in the 6/8 pulse. No quarter tones are written; b3 and b7 approximate the lowered degrees.",
+    "skeleton": "Left hand open fifth (R+5) on the first dum of each 6/16 group. Right hand triad (R+3+5) on the first and third 16ths of each group, with a second inversion (5+8+R) on the fifth 16th. The two groups get the same shape, with a small change on the second.",
+    "figure_length_bars": 2,
+    "repetition": "The two-group cell repeats; the right hand changes one voicing in the second group.",
+    "variation": "Moves the second-inversion chord to the fourth 16th, changes the top note, or holds the first chord.",
+    "phrase_ends": "A two-group cadence at bar 8 with a 5-6-b7-A turn.",
+    "sections": {
+      "intro": "Right-hand taqsim over a left-hand fifth.",
+      "verse": "Open fifth and triads on the two dums.",
+      "pre_chorus": "Right hand adds a chord before the second group.",
+      "chorus": "Fuller triads, left hand octave.",
+      "bridge": "Pedal fifth under the violin solo.",
+      "breakdown": "Left hand only, or silence for 4 bars.",
+      "solo": "Right-hand solo over the fifth.",
+      "outro": "Final triad on the first dum, then release."
+    },
+    "dynamics": "Left hand 8 to 9, right hand 6 to 7; the first dum of each group is the accent.",
+    "register": "MIDI 48 to 84",
+    "harmony": "Chord-relative degrees. The fifth and triads use root, third and fifth; the second inversion is 5+8+R. The lowered 3rd and 7th are written b3 and b7 as 12-tone approximations.",
+    "interplay": "Locks with the bass and mirwas on the two dums; leaves the teks and claps to the percussion; supports the oud and violin without covering the voice.",
+    "fake_signs": [
+      "A 4/4 pop chord on every beat",
+      "A right-hand line that doubles the voice",
+      "No second-group change",
+      "Quarter-tone claims without a stated approximation"
+    ],
+    "references": [
+      {
+        "artist": "Mohammed Abdu",
+        "title": "Al Amaken",
+        "why": "A slow khaleeji accompaniment under a long vocal"
+      },
+      {
+        "artist": "Talal Maddah",
+        "title": "Maqadir",
+        "why": "A classic Saudi song with a simple harmonic bed"
+      },
+      {
+        "artist": "Miami Band",
+        "title": "Shiloha Sheila",
+        "why": "A fast khaleeji dance track with a bright right hand"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "No dedicated keyboard transcription or method for khaleeji found; the voicings are inferred from the maqam, the iqa' and the recordings above",
+        "url": "",
+        "supports": "skeleton, variation, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "MENA/Keys/rai",
+    "genre": "MENA",
+    "instrument": "Keys",
+    "style": "rai",
+    "app_id": null,
+    "also_called": [
+      "raï",
+      "algerian rai"
+    ],
+    "era_region": "Algeria, Oran and the diaspora, 1920s to present",
+    "tempo_bpm": [
+      95,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a hard 2 and 4, no swing",
+    "setup": "Electric piano, organ or synth; left-hand triad, right-hand single-line lead. No quarter tones are written; b3 and b7 approximate the lowered degrees, and 3 is used for the major side of rai.",
+    "skeleton": "Left hand triad (R+3+5) on beat 1 and beat 3. Right hand single line: root, b3, 4, 5, then a b7-6-A turn at the end. The line is short and repeats; it does not walk.",
+    "figure_length_bars": 2,
+    "repetition": "The 2-bar cell repeats through verse and chorus; the right hand changes the turn and the upper tone.",
+    "variation": "Moves the b3 to 3, adds a 4 before beat 3, or moves the approach to the last 16th.",
+    "phrase_ends": "A short cadence at bar 4; a two-beat turn at bar 8; the final chorus ends on the root triad.",
+    "sections": {
+      "intro": "Right-hand hook over a left-hand triad.",
+      "verse": "Triad on 1 and 3, short right-hand cell.",
+      "pre_chorus": "Right hand adds a 4 and a b7.",
+      "chorus": "Fuller triad, right hand in a higher register.",
+      "bridge": "Pedal triad under the accordion solo.",
+      "breakdown": "Left hand only, or silence for 4 bars.",
+      "solo": "Right-hand solo over the triad.",
+      "outro": "Final triad on the last dum, then release."
+    },
+    "dynamics": "Left hand 7 to 8, right hand 6 to 8; the 2 and 4 backbeat is the accent.",
+    "register": "MIDI 48 to 84",
+    "harmony": "Chord-relative degrees. Rai mixes major and minor color; the card uses b3 for the minor side and 3 for the major side, with b7 as the lowered seventh. All are 12-tone approximations, not microtonal claims.",
+    "interplay": "Locks with the bass and kick on the 2 and 4 backbeat; leaves the midrange to the voice and accordion; the right hand plays a cell, not a melody.",
+    "fake_signs": [
+      "A chord on every beat",
+      "A right-hand line that doubles the voice",
+      "No b3 or b7 color",
+      "A Western cadence with no rai turn"
+    ],
+    "references": [
+      {
+        "artist": "Khaled",
+        "title": "Didi",
+        "why": "A short keyboard hook under a hard 2 and 4"
+      },
+      {
+        "artist": "Khaled",
+        "title": "Aicha",
+        "why": "A slower rai with a simple harmonic bed"
+      },
+      {
+        "artist": "Rachid Taha",
+        "title": "Ya Rayah",
+        "why": "A rai-rock treatment with a driving right hand"
+      },
+      {
+        "artist": "Cheb Mami",
+        "title": "Parisien du Nord",
+        "why": "A rai and hip-hop crossover with a repeating hook"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Marc Schade-Poulsen, Men and Popular Music in Algeria: The Social Significance of Rai, 1999",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "No dedicated keyboard transcription or method for rai found; the voicings are inferred from the maqam, the iqa' and the recordings above",
+        "url": "",
+        "supports": "skeleton, variation, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "MENA/Keys/dabke",
+    "genre": "MENA",
+    "instrument": "Keys",
+    "style": "dabke",
+    "app_id": null,
+    "also_called": [
+      "debke",
+      "dabka"
+    ],
+    "era_region": "Lebanon, Syria, Jordan, Palestine, 1900s to present",
+    "tempo_bpm": [
+      110,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a heavy stomp with a light second group",
+    "setup": "Acoustic piano, electric piano or organ; left-hand open fifth on the stomp dums, right-hand single-line mijwiz-like call. No quarter tones are written; b3 and b7 approximate the lowered degrees, and b2 is left to the melody.",
+    "skeleton": "Left hand open fifth (R+5) on the first dum of each 6/16 group. Right hand single line: root, third, fifth, root, then 5-b7-A at the end. The first dum is the heaviest attack.",
+    "figure_length_bars": 2,
+    "repetition": "The two-group cell repeats; the right hand changes the second group and the cadence.",
+    "variation": "Adds a 4 before the second dum, moves the 5 to the octave, or holds the first fifth.",
+    "phrase_ends": "A stomp cadence at bar 8 with a 5-6-b7-A right-hand turn.",
+    "sections": {
+      "intro": "Right-hand call under a left-hand fifth.",
+      "verse": "Fifth on the stomp dums, sparse mijwiz-like line.",
+      "pre_chorus": "Right hand adds a turn before the second group.",
+      "chorus": "Fuller fifth, right hand in a higher register.",
+      "bridge": "Pedal fifth under the dance break.",
+      "breakdown": "Left hand only, or silence for 4 bars.",
+      "solo": "Right-hand solo over the fifth.",
+      "outro": "Final fifth on the first dum, then release."
+    },
+    "dynamics": "Left hand 8 to 9, right hand 6 to 8; the first dum is the accent.",
+    "register": "MIDI 48 to 84",
+    "harmony": "Chord-relative degrees. The fifth is root and fifth; the right hand adds the 3rd and b7. The b2 of a Hijaz-colored dabke is left to the melody and is not written in the keys lane. All degrees are 12-tone approximations.",
+    "interplay": "Locks with the bass and kick on the three dums; leaves the teks and claps to the percussion; the right hand answers the mijwiz.",
+    "fake_signs": [
+      "A 4/4 pop chord on every beat",
+      "A right-hand line that doubles the mijwiz",
+      "No heavy first dum",
+      "Quarter-tone claims without a stated approximation"
+    ],
+    "references": [
+      {
+        "artist": "Fairuz",
+        "title": "Dal'ouna",
+        "why": "A dabke accompaniment that lands on the stomp"
+      },
+      {
+        "artist": "Fares Karam",
+        "title": "El Tannoura",
+        "why": "A modern Lebanese dabke with a bright right hand"
+      },
+      {
+        "artist": "Najwa Karam",
+        "title": "Saharni",
+        "why": "A dance-floor dabke with a simple harmonic bed"
+      },
+      {
+        "artist": "Omar Souleyman",
+        "title": "Warni Warni",
+        "why": "A fast Syrian dabke with a driving call"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "Suhaila Salimpour, Rhythms, suhaila.com/rhythms, 2024",
+        "url": "https://suhaila.com/rhythms/",
+        "supports": "harmony, phrase_ends"
+      },
+      {
+        "source": "No dedicated keyboard transcription or method for dabke found; the voicings are inferred from the maqam, the iqa' and the recordings above",
+        "url": "",
+        "supports": "skeleton, variation, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  }
+]

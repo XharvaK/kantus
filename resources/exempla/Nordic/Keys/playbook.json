@@ -1,0 +1,432 @@
+[
+  {
+    "id": "Nordic/Keys/polska",
+    "genre": "Nordic",
+    "instrument": "Keys",
+    "style": "polska",
+    "app_id": null,
+    "also_called": [
+      "polsk harmonium",
+      "polska keys"
+    ],
+    "era_region": "Sweden, Norway, Denmark, Finland and the Nordic diaspora, 1700s to present",
+    "tempo_bpm": [
+      96,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "akssak",
+    "swing": "none; the harmony follows the tune's long-short-short beat. Beat 1 is the long landing beat, beat 2 is often open, and beat 3 is the short lift. This is not a waltz chord on every beat.",
+    "setup": "Harmonium (two-reed) or piano; LH plays open fifths or a tonic drone on the long beat, RH plays light triads on beat 1 and the lift on beat 3. On accordion, LH bass and chord buttons, RH melody or chord.",
+    "skeleton": "LH: open fifth on the long beat 1, held; often silent on beat 2; a fifth or octave on beat 3. RH: a three-note chord on beat 1 and beat 3, with beat 2 open or a single passing note. No chord on every beat.",
+    "figure_length_bars": 2,
+    "repetition": "One-bar cell repeated across an 8-bar strain; the harmony changes with the tune, but the rhythm stays long-short-short.",
+    "variation": "Adds a 9th or a brighter inversion on beat 3, or a single passing note on beat 2; never fills every beat with chords.",
+    "phrase_ends": "A short RH chordal turn in the last beat of bar 4; a fuller cadence in bar 8, often over a bass fifth or octave, into the next strain.",
+    "sections": {
+      "intro": "Harmonium drone or a single open fifth for 4 bars; the RH may state the first phrase alone.",
+      "verse": "A part: LH fifth on beat 1, RH chord on beat 1 and beat 3, beat 2 open; keep the texture light.",
+      "pre_chorus": "Last 2 bars before the B part: add a single passing note on beat 2 and a brighter chord on beat 3.",
+      "chorus": "B part: fuller RH voicing, a stronger LH fifth or octave, and a short cadence at bar 4; the beat shape stays long-short-short.",
+      "bridge": "A C part or mode shift: hold a drone, reduce the RH to a single line or a two-note shell.",
+      "breakdown": "Harmonium drone alone for 2 to 4 bars; the RH rests.",
+      "solo": "Spelmans solo over the same cell; LH keeps the long beat and the lift, RH stays out of the melody's way.",
+      "outro": "Final strain: reduce to the open fifth and a last tonic chord, or let the drone ring."
+    },
+    "dynamics": "Long beat 1 is medium (6-7), the lift on 3 is lighter (5), beat 2 is often silent. The harmonium can swell on the long beat and ease on the short ones.",
+    "register": "MIDI 40..79 (E2 to G4; middle C = 60 = C3)",
+    "harmony": "Modal harmony: D minor with natural-minor colour in the test chart; roots, fifths, thirds, and occasional 9ths; avoid functional pop cadences and constant chord changes.",
+    "interplay": "LH locks to the bass on the long beat 1; RH answers the fiddle's phrase endings on beat 3; beat 2 stays open for the melody's short bow.",
+    "fake_signs": [
+      "A chord on every beat, which turns the polska into a waltz.",
+      "Root-position triads jumping in parallel instead of voice-led fifths and shells.",
+      "A thick low-register chord that covers the fiddle and bass.",
+      "A chord change every bar with no modal centre.",
+      "A bright, percussive piano attack that sounds like pop comping."
+    ],
+    "references": [
+      {
+        "artist": "Väsen",
+        "title": "Polska efter Kalle Styfberg",
+        "why": "A light accompaniment that marks the long beat 1 and the lift on 3."
+      },
+      {
+        "artist": "Hedningarna",
+        "title": "Kruspolska",
+        "why": "A drone-heavy polska with a dark harmonium-like low end."
+      },
+      {
+        "artist": "Väsen",
+        "title": "Trollrikepolska",
+        "why": "Ornamented fiddle over a sparse, dance-led harmony."
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Nordic folk keyboard method found; the comping is described from the dance rhythm research and the folk-music textbooks cited here",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "Mats Nilsson, The Swedish Polska, 2017",
+        "url": "",
+        "supports": "skeleton, feel"
+      },
+      {
+        "source": "Bjørn Aksdal and Sven Nyhus (eds.), Fanitullen: Innføring i norsk og samisk folkemusikk, 1993",
+        "url": "",
+        "supports": "era_region, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "Nordic/Keys/halling",
+    "genre": "Nordic",
+    "instrument": "Keys",
+    "style": "halling",
+    "app_id": null,
+    "also_called": [
+      "halling accordion",
+      "halling dance keys"
+    ],
+    "era_region": "Norway, especially Hallingdal, Valdres and Telemark, 1700s to present",
+    "tempo_bpm": [
+      104,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the duple pulse is springy but even, with a lift on the 'and' of 2.",
+    "setup": "Accordion (two-row) or piano; LH bass and chord buttons or piano left hand, RH chordal answers and short melodic fills.",
+    "skeleton": "LH: root on beat 1, chord on beat 2. RH: a three-note chord on beat 2 or a short melodic answer on the 'and' of 2; beat 1 is often left to the bass. The second beat is a lift, not a heavy backbeat.",
+    "figure_length_bars": 2,
+    "repetition": "A two-bar cell with a stable first beat and a small answer in bar 2; the dancer needs a clear spring.",
+    "variation": "Adds a passing chord on the 'and' of 2 or a brighter inversion on beat 2; keeps the second beat light.",
+    "phrase_ends": "A short RH chordal turn in the last beat of bar 4; a fuller answer in bar 8 into the next strain.",
+    "sections": {
+      "intro": "Accordion drone or a single bass note for 4 bars; the RH may state the first phrase alone.",
+      "verse": "A part: LH root on 1, chord on 2, RH chord or answer on 2; keep the texture light.",
+      "pre_chorus": "Last 2 bars before the B part: add a passing chord on the 'and' of 2 and a brighter inversion.",
+      "chorus": "B part: fuller RH voicing, a stronger LH chord on 2, and a short answer at bar 4.",
+      "bridge": "A C part or slower halling variant: hold a drone, reduce the RH to a single line.",
+      "breakdown": "Accordion drone alone for 2 to 4 bars; the RH rests.",
+      "solo": "Solo dance section over the same cell; keep the spring and stay out of the melody.",
+      "outro": "Final strain: reduce to root and chord, then a long tonic."
+    },
+    "dynamics": "Beat 1 is medium (6-7), the chord on 2 is lighter (5), the answer on the 'and' of 2 is soft (4). No accent that would sound like a rock backbeat.",
+    "register": "MIDI 40..79 (E2 to G4; middle C = 60 = C3)",
+    "harmony": "Roots, fifths, thirds and occasional modal colour; the second beat chord can be a triad or a shell. Approach the next root by step at the end of a strain.",
+    "interplay": "LH locks to the bass on beat 1; RH answers the fiddle on beat 2 or the 'and' of 2; leaves the melody's ornaments clear.",
+    "fake_signs": [
+      "A heavy chord on every eighth note.",
+      "A rock-style backbeat accent on beat 2.",
+      "Thick low-register voicings that cover the fiddle.",
+      "A chord change every bar with no modal centre.",
+      "A bright, percussive attack that sounds like pop comping."
+    ],
+    "references": [
+      {
+        "artist": "Annbjørg Lien",
+        "title": "Halling Etter Mosafinn",
+        "why": "A solo halling with a clear heavy 1 and a light, springy 2."
+      },
+      {
+        "artist": "Annbjørg Lien",
+        "title": "Nordfjordhallingen",
+        "why": "A dance pulse with air around the beat and room for ornament."
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Nordic folk keyboard method found; the comping is described from the dance rhythm research and the folk-music textbooks cited here",
+        "url": "",
+        "supports": "skeleton, sections, harmony"
+      },
+      {
+        "source": "Bjørn Aksdal and Sven Nyhus (eds.), Fanitullen: Innføring i norsk og samisk folkemusikk, 1993",
+        "url": "",
+        "supports": "era_region, feel"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "Nordic/Keys/waltz",
+    "genre": "Nordic",
+    "instrument": "Keys",
+    "style": "waltz",
+    "app_id": null,
+    "also_called": [
+      "vals keys",
+      "waltz keys"
+    ],
+    "era_region": "Sweden, Norway, Denmark, Finland and the Nordic diaspora, 1800s to present",
+    "tempo_bpm": [
+      84,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; three even beats. This is the waltz, not the polska: do not add the long-short-short lilt.",
+    "setup": "Piano or harmonium; LH bass on 1, RH chords on 2 and 3; accordion bass and chord buttons are optional. The waltz is the modern, even-triple counterpart to the polska.",
+    "skeleton": "LH: root or root-fifth on beat 1. RH: a three-note chord on beats 2 and 3, light and even; beat 1 may have a chord too, but the bass owns it.",
+    "figure_length_bars": 2,
+    "repetition": "A steady one-bar cell across 8-bar strains; the waltz needs a clear turning pulse, not a busy comp.",
+    "variation": "Adds a third or a brighter inversion on beat 3, or a passing chord on the 'and' of 2; keeps the three beats even.",
+    "phrase_ends": "A short RH chordal turn in the last beat of bar 4; a fuller cadence in bar 8 into the next strain.",
+    "sections": {
+      "intro": "Piano or harmonium alone for 4 bars; the RH may state the first phrase.",
+      "verse": "A part: LH root on 1, RH chord on 2 and 3, light and even.",
+      "pre_chorus": "Last 2 bars before the B part: add a passing chord on the 'and' of 2 and a brighter chord on 3.",
+      "chorus": "B part: fuller RH voicing, a stronger LH fifth, and a short cadence at bar 4.",
+      "bridge": "A C part or minor-key waltz: hold a drone or reduce the RH to a single line.",
+      "breakdown": "Harmonium or piano alone for 2 to 4 bars; the RH rests.",
+      "solo": "Spelmans solo over the same cell; keep the even waltz pulse and stay out of the melody.",
+      "outro": "Final strain: reduce to root and chord, then a long tonic."
+    },
+    "dynamics": "Beat 1 is medium (6-7), the chords on 2 and 3 are lighter (5); no accent on 2 or 3 that would sound like a backbeat.",
+    "register": "MIDI 40..79 (E2 to G4; middle C = 60 = C3)",
+    "harmony": "Roots, fifths, thirds and occasional modal colour; the waltz may be major or minor. The test chart is D minor with natural-minor colour.",
+    "interplay": "LH locks to the bass on 1; RH fills beats 2 and 3 without covering the melody; leaves the offbeats to the accordion if both are present.",
+    "fake_signs": [
+      "Playing the polska's long-short-short lilt over a waltz.",
+      "A chord on every eighth note.",
+      "A heavy backbeat accent on 2.",
+      "Thick low-register voicings that cover the melody.",
+      "A chord change every bar with no modal centre."
+    ],
+    "references": [
+      {
+        "artist": "Väsen",
+        "title": "Josefins Dopvals",
+        "why": "A light, even waltz with a clear 1 and soft 2 and 3."
+      },
+      {
+        "artist": "Hedningarna",
+        "title": "Ful-Valsen",
+        "why": "A dark folk waltz with a drone and a steady turning pulse."
+      },
+      {
+        "artist": "Väsen",
+        "title": "Vals efter Gustaf Strutz",
+        "why": "Traditional waltz phrasing with air around the beat."
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Nordic folk keyboard method found; the comping is described from the dance rhythm research and the folk-music textbooks cited here",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Bjørn Aksdal et al., Trollstilt: Lærebok i tradisjonsmusikk, 1998",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Bjørn Aksdal and Sven Nyhus (eds.), Fanitullen: Innføring i norsk og samisk folkemusikk, 1993",
+        "url": "",
+        "supports": "era_region, feel"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Nordic/Keys/schottis",
+    "genre": "Nordic",
+    "instrument": "Keys",
+    "style": "schottis",
+    "app_id": null,
+    "also_called": [
+      "schottische keys",
+      "skottis keys"
+    ],
+    "era_region": "Sweden, Norway, Denmark and the Nordic diaspora, 1800s to present",
+    "tempo_bpm": [
+      100,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a light hop, not a shuffle. The second beat is a lift, not a backbeat.",
+    "setup": "Accordion or piano; LH bass on 1 and chord on 2, RH offbeat chords on the 'and' of 1 and 2. The offbeat is the schottis signature.",
+    "skeleton": "LH: root on beat 1, chord on beat 2. RH: short three-note chords on the offbeats ('and' of 1 and 'and' of 2), with the second offbeat slightly stronger. The offbeat is the schottis signature.",
+    "figure_length_bars": 2,
+    "repetition": "A two-bar cell with a stable first beat and a small hop in bar 2.",
+    "variation": "Adds a 9th or a brighter inversion on the second offbeat, or a passing chord on the 'a' of 2; keeps the second beat light.",
+    "phrase_ends": "A short RH chordal turn in the last beat of bar 4; a fuller answer in bar 8 into the next strain.",
+    "sections": {
+      "intro": "Accordion or piano alone for 4 bars; the RH may state the first phrase.",
+      "verse": "A part: LH root on 1, chord on 2, RH offbeat chords.",
+      "pre_chorus": "Last 2 bars before the B part: add a passing chord on the 'a' of 2 and a brighter offbeat.",
+      "chorus": "B part: fuller RH voicing, a stronger LH chord on 2, and a short answer at bar 4.",
+      "bridge": "A C part or minor-key schottis: hold a drone or reduce the RH to a single line.",
+      "breakdown": "Accordion or piano alone for 2 to 4 bars; the RH rests.",
+      "solo": "Spelmans solo over the same cell; keep the hop and stay out of the melody.",
+      "outro": "Final strain: reduce to root and chord, then a long tonic."
+    },
+    "dynamics": "Beat 1 is medium (6-7), the chord on 2 is lighter (5-6), the offbeat chords are light (4-6); the second offbeat can be slightly stronger.",
+    "register": "MIDI 40..79 (E2 to G4; middle C = 60 = C3)",
+    "harmony": "Roots, fifths, thirds and occasional modal colour; the offbeat chord can be a triad or a shell. Approach the next root by step at the end of a strain.",
+    "interplay": "LH locks to the bass on 1 and the chord on 2; RH answers on the offbeats without covering the melody; leaves the downbeat clear.",
+    "fake_signs": [
+      "A heavy chord on every eighth note.",
+      "A rock-style backbeat accent on 2.",
+      "Thick low-register voicings that cover the melody.",
+      "A chord change every bar with no modal centre.",
+      "A bright, percussive attack that sounds like pop comping."
+    ],
+    "references": [
+      {
+        "artist": "Väsen",
+        "title": "Skräplandschottis",
+        "why": "A light, hopping schottis with a clear offbeat lift."
+      },
+      {
+        "artist": "Väsen",
+        "title": "Garageschottis",
+        "why": "A loose, playful schottis with a second-beat lift."
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Nordic folk keyboard method found; the comping is described from the dance rhythm research and the folk-music textbooks cited here",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Bjørn Aksdal et al., Trollstilt: Lærebok i tradisjonsmusikk, 1998",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Bjørn Aksdal and Sven Nyhus (eds.), Fanitullen: Innføring i norsk og samisk folkemusikk, 1993",
+        "url": "",
+        "supports": "era_region, feel"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "Nordic/Keys/drone-tunes",
+    "genre": "Nordic",
+    "instrument": "Keys",
+    "style": "drone-tunes",
+    "app_id": null,
+    "also_called": [
+      "harmonium drone",
+      "bordun keys"
+    ],
+    "era_region": "Sweden, Norway, Finland and the Nordic diaspora, 1700s to present",
+    "tempo_bpm": [
+      60,
+      96
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the pulse is steady and open, with no backbeat. The tunes are modal drones, not chord progressions.",
+    "setup": "Harmonium (two-reed) with the bellows held for a continuous drone; LH root and fifth, RH modal melody or slow chordal drone. Piano can imitate the drone with repeated fifths, but the harmonium is the primary voice.",
+    "skeleton": "LH: open fifth on the tonic, held through the bar and across bars. RH: a modal line or a slow three-note chord, often no more than two attacks per bar. The harmony is static; the tune is the melody over the drone.",
+    "figure_length_bars": 4,
+    "repetition": "A long drone repeated for the whole strain; the melody carries the variation.",
+    "variation": "Moves the RH through the mode (b3, 4, 5, b7) or adds a fifth or octave at a phrase turn; never adds a chord change.",
+    "phrase_ends": "A modal turn in the last beat of bar 4 or bar 8, then a return to the tonic; no cadence.",
+    "sections": {
+      "intro": "Harmonium drone alone for 4 to 8 bars; the RH may state the first phrase.",
+      "verse": "A part: LH tonic and fifth, RH modal line, no chord changes.",
+      "pre_chorus": "Last 2 bars before the B part: move the RH to the fifth or a mode colour, then back to the tonic.",
+      "chorus": "B part: fuller RH line, the same drone; the melody is the focus.",
+      "bridge": "A C part or mode shift: move the drone to the new tonic only if the mode changes.",
+      "breakdown": "Harmonium drone alone for 4 to 8 bars.",
+      "solo": "Melodic solo over the drone; the LH stays on the tonic and fifth.",
+      "outro": "Fade on the tonic drone, or end on a single low tonic."
+    },
+    "dynamics": "Soft to medium (4-6); the drone should support the melody without pulsing like a pop comp. A slight swell at the phrase turn is enough.",
+    "register": "MIDI 40..79 (E2 to G4; middle C = 60 = C3)",
+    "harmony": "Modal, not functional: Dorian, Aeolian, or major with a raised fourth; the drone is the tonic and fifth, and the melody may use b3, 4, 5, b7. Do not add chord changes under the drone.",
+    "interplay": "LH locks to the bass and fiddle drone on the tonic and fifth; RH leaves the melody free to move through the mode; never implies a chord progression.",
+    "fake_signs": [
+      "A chord change every bar under a static drone.",
+      "A V-I cadence at the end of the strain.",
+      "A pop comping rhythm with offbeat chords.",
+      "A thick low-register chord that covers the melody.",
+      "A bright, percussive attack that breaks the drone."
+    ],
+    "references": [
+      {
+        "artist": "Annbjørg Lien",
+        "title": "Droneslaget",
+        "why": "A drone-led tune with a static harmonic field and a free melody."
+      },
+      {
+        "artist": "Väsen",
+        "title": "Långdrösen",
+        "why": "A long, drone-like tune with a steady, open pulse."
+      },
+      {
+        "artist": "Hedningarna",
+        "title": "Gorrlaus",
+        "why": "A dark, drone-heavy folk tune with a processional feel."
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Nordic folk keyboard method found; the drone and modal comping are described from the dance rhythm research and the folk-music textbooks cited here",
+        "url": "",
+        "supports": "skeleton, sections, harmony"
+      },
+      {
+        "source": "Bjørn Aksdal and Sven Nyhus (eds.), Fanitullen: Innføring i norsk og samisk folkemusikk, 1993",
+        "url": "",
+        "supports": "era_region, feel"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low"
+    }
+  }
+]

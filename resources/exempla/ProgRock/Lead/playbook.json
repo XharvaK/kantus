@@ -1,0 +1,578 @@
+[
+  {
+    "id": "ProgRock/Lead/prog-5-4",
+    "genre": "ProgRock",
+    "instrument": "Lead",
+    "style": "prog-5-4",
+    "app_id": null,
+    "also_called": [
+      "five-four-lead",
+      "3+2 lead phrasing"
+    ],
+    "era_region": "UK and US, 1969-present",
+    "tempo_bpm": [
+      96,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "5/4",
+        "grouping": "12+8"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight sixteenths; the lilt comes from 12+8, not from swing)",
+    "setup": "Sustained electric lead: neck pickup, medium overdrive, long delay and a wah; a flute or Mellotron doubles the line in the intro",
+    "skeleton": "A long note on beat 1 held for the full first beat, a b3 on the 'and' of 1, then a slow rise to the ninth across the 2-group. Bends are wide and slow, each phrase leaves the last eighth of the 3-group silent, and the mode is A minor with a raised 7th only over E7.",
+    "figure_length_bars": 2,
+    "repetition": "The same three-note cell opens every two bars; only the tail of the 2-group changes.",
+    "variation": "Every second pass the phrase climbs a third higher and the final bend is held instead of released.",
+    "phrase_ends": "Bar 4 ends on the fifth with a slow vibrato; bar 8 climbs the minor scale to the ninth and holds it into the chorus.",
+    "sections": {
+      "intro": "State the motif alone or with the organ, long tones only, no vibrato until the last bar.",
+      "verse": "Answer the vocal in the gaps: one long note in the 3-group, a short turn in the 2-group.",
+      "pre_chorus": "Rise stepwise through the 3-group and hold the last note over the bar line.",
+      "chorus": "Higher register, wider bends and a repeated 9-8-b7 figure over the 2-group.",
+      "bridge": "New meter, sparse long notes; leave the first bar empty.",
+      "breakdown": "Tacet, or hold one note under the organ solo.",
+      "solo": "Develop the motif for 16 bars and add faster sixteenths only in the last four.",
+      "outro": "Return to the opening long note and end on the tonic with a slow release."
+    },
+    "dynamics": "Long notes at 7-8 with a slow swell; passing notes at 4-5; the last note of a phrase at 9.",
+    "register": "MIDI 62..88 (D3 to E6; middle C = 60 = C3)",
+    "harmony": "A minor modal line: R, b3, 4, 5, b7, 9; the raised seventh only over E7; bends approach the third from below.",
+    "interplay": "Sits above the vocal in the verse and doubles the organ in the chorus; leaves the middle of the 3-group to the voice.",
+    "fake_signs": [
+      "A constant stream of eighths with no rests",
+      "Bending to the major third in a minor key",
+      "The same phrase length in every section",
+      "Vibrato on every note from the first bar",
+      "Ending phrases on beat 4 and ignoring the 2-group"
+    ],
+    "references": [
+      {
+        "artist": "Jethro Tull",
+        "title": "Living in the Past",
+        "why": "flute-like lead phrasing over 5/4"
+      },
+      {
+        "artist": "Yes",
+        "title": "Close to the Edge",
+        "why": "sustained lead lines over long odd-meter forms"
+      },
+      {
+        "artist": "Tool",
+        "title": "The Grudge",
+        "why": "held lead notes against a 5/4 riff"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Guthrie Govan, Creative Guitar 1: Cutting-Edge Techniques, Sanctuary Publishing, 2002",
+        "url": "",
+        "supports": "skeleton, variation, dynamics"
+      },
+      {
+        "source": "Troy Stetina, Speed Mechanics for Lead Guitar, Hal Leonard, 1990",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Steve Vai, Vaideology, Hal Leonard, 2019",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Edward Macan, Rocking the Classics, Oxford University Press, 1997",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "ProgRock/Lead/prog-7-8",
+    "genre": "ProgRock",
+    "instrument": "Lead",
+    "style": "prog-7-8",
+    "app_id": null,
+    "also_called": [
+      "seven-eight-lead",
+      "2+2+3 lead riff"
+    ],
+    "era_region": "UK and US, 1969-present",
+    "tempo_bpm": [
+      104,
+      144
+    ],
+    "meters": [
+      {
+        "meter": "7/8",
+        "grouping": "4+4+6"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight; the forward lean comes from the long 6-step group)",
+    "setup": "Fuzz or heavy overdrive into a wah with short delay; a synth or Mellotron doubles the line an octave down",
+    "skeleton": "A three-note riff that lands on the first eighth of each group (steps 1, 5 and 9), bends into the long group's second note and cuts dead on the last eighth. The phrase is two bars long because 7 does not divide into four, and the scale is A minor pentatonic with the 9 added.",
+    "figure_length_bars": 2,
+    "repetition": "The riff repeats exactly for four bars; the long group's bend is the only expressive change.",
+    "variation": "Every fourth bar the long group rises a fourth instead of bending down, and the final cut moves one eighth later.",
+    "phrase_ends": "Bar 4 ends on the long group's first note with no release; bar 8 runs a three-note climb and cuts on the last eighth.",
+    "sections": {
+      "intro": "Riff alone for 4 bars, no vibrato; drums enter with hi-hat.",
+      "verse": "Short answers between vocal lines, one per bar, mostly inside the long group.",
+      "pre_chorus": "Climb the long group in three steps and hold the top note across the 4/4 bar.",
+      "chorus": "Doubled an octave up, longer notes and a repeated 9-b7-5 figure over the three groups.",
+      "bridge": "Half-time 7/8 or 4/4, long sustained notes, no riff.",
+      "breakdown": "Tacet; the riff returns with the drums.",
+      "solo": "Follow the guitar riff's accents instead of a fixed grid and leave the short groups open.",
+      "outro": "Play the three group heads once and end on the long group."
+    },
+    "dynamics": "Group starts at 8, the bend at 6, the cut at 3; chorus notes at 8-9.",
+    "register": "MIDI 62..88 (D3 to E6; middle C = 60 = C3)",
+    "harmony": "A minor pentatonic with the 9 added; the long group uses 5-b7-9; the raised seventh only as a passing tone to the tonic.",
+    "interplay": "Doubles the guitar riff on the group starts; leaves the second eighth of each short group to the snare.",
+    "fake_signs": [
+      "Phrasing in 4/4 and rushing the last eighth",
+      "Holding the long group through the next downbeat",
+      "The same bend on every pass",
+      "Starting every phrase on beat 1 so 2+2+3 is never heard",
+      "A chorus that repeats the verse line an octave up with no new shape"
+    ],
+    "references": [
+      {
+        "artist": "Genesis",
+        "title": "Dance on a Volcano",
+        "why": "lead answers inside the long group"
+      },
+      {
+        "artist": "Rush",
+        "title": "Tom Sawyer",
+        "why": "instrumental 7/8 lead over the riff"
+      },
+      {
+        "artist": "Tool",
+        "title": "Schism",
+        "why": "melodic line over a shifting 7/8 base"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Guthrie Govan, Creative Guitar 1: Cutting-Edge Techniques, Sanctuary Publishing, 2002",
+        "url": "",
+        "supports": "skeleton, variation, dynamics"
+      },
+      {
+        "source": "Troy Stetina, Speed Mechanics for Lead Guitar, Hal Leonard, 1990",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Steve Vai, Vaideology, Hal Leonard, 2019",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Edward Macan, Rocking the Classics, Oxford University Press, 1997",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "ProgRock/Lead/prog-7-4",
+    "genre": "ProgRock",
+    "instrument": "Lead",
+    "style": "prog-7-4",
+    "app_id": null,
+    "also_called": [
+      "seven-four-lead",
+      "4+3 lead line"
+    ],
+    "era_region": "UK and US, 1969-present",
+    "tempo_bpm": [
+      88,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "7/4",
+        "grouping": "16+12"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight; the 4+3 answer is the pulse)",
+    "setup": "Singing lead tone: neck humbucker, medium gain, long delay and a volume pedal for swells; a Hammond doubles the long notes",
+    "skeleton": "A broad root on beat 1 held two beats, a b3 on beat 3 held two beats, then a step up to 5 on beat 5 (step 17) and a descending turn over beats 6 and 7. The phrase breathes for a full beat before the next bar, and the mode is A minor with a raised 7th over E7.",
+    "figure_length_bars": 2,
+    "repetition": "The four-beat opening note repeats every bar; the 3-group turn is rewritten each pass.",
+    "variation": "The second pass starts a third higher and the turn ends on the ninth instead of the fifth.",
+    "phrase_ends": "Bar 4 holds the fifth through the 3-group; bar 8 descends the minor scale in half notes and lands on the tonic.",
+    "sections": {
+      "intro": "One long note per bar over the 4+3, no vibrato.",
+      "verse": "Answer each vocal line with one note on beat 5 and a two-note turn on beat 7.",
+      "pre_chorus": "Climb in thirds through the 4-group and hold the top note through the 3-group.",
+      "chorus": "Higher octave, wider vibrato and a repeated 5-4-b3 figure on beats 5 to 7.",
+      "bridge": "New meter; sustained notes only, no turn.",
+      "breakdown": "Tacet; return with a single pickup note on beat 5.",
+      "solo": "Develop the line over the 7/4 cycle, open up on the 3-group and leave the 4-group spacious.",
+      "outro": "Restate the opening note and end on the 3-group start with a slow release."
+    },
+    "dynamics": "Beat 1 at 7, beat 5 at 8, the turn at 5-6; the last note of each phrase swells to 9.",
+    "register": "MIDI 62..88 (D3 to E6; middle C = 60 = C3)",
+    "harmony": "A minor with a raised seventh over E7; the 3-group turns use 5-4-b3 or 9-8-b7; no major third in the verse.",
+    "interplay": "Doubles the keys' top voice on beat 5; leaves the 4-group to the vocal.",
+    "fake_signs": [
+      "A 4/4 melody with a bar of 3 tacked on",
+      "Ending every phrase on beat 4 of the 4-group",
+      "No register lift in the chorus",
+      "Constant wide vibrato on long notes",
+      "Filling the 3-group with fast runs that erase the answer"
+    ],
+    "references": [
+      {
+        "artist": "Pink Floyd",
+        "title": "Money",
+        "why": "long lead phrases over 7/4"
+      },
+      {
+        "artist": "Porcupine Tree",
+        "title": "The Sound of Muzak",
+        "why": "vocal-like lead over 7/4"
+      },
+      {
+        "artist": "Mahavishnu Orchestra",
+        "title": "The Dance of Maya",
+        "why": "wide intervallic lead in 7/4"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Guthrie Govan, Creative Guitar 1: Cutting-Edge Techniques, Sanctuary Publishing, 2002",
+        "url": "",
+        "supports": "skeleton, variation, dynamics"
+      },
+      {
+        "source": "Troy Stetina, Speed Mechanics for Lead Guitar, Hal Leonard, 1990",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Steve Vai, Vaideology, Hal Leonard, 2019",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Edward Macan, Rocking the Classics, Oxford University Press, 1997",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "ProgRock/Lead/prog-9-8",
+    "genre": "ProgRock",
+    "instrument": "Lead",
+    "style": "prog-9-8",
+    "app_id": null,
+    "also_called": [
+      "nine-eight-lead",
+      "2+2+2+3 modal line"
+    ],
+    "era_region": "UK and US, 1969-present",
+    "tempo_bpm": [
+      100,
+      138
+    ],
+    "meters": [
+      {
+        "meter": "9/8",
+        "grouping": "4+4+4+6"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight; the three short groups set up the long answer)",
+    "setup": "Flute-like lead: neck pickup with the tone rolled off, compression and a long hall reverb; a Mellotron flute or Minimoog doubles the line",
+    "skeleton": "A modal line that begins each short group (steps 1, 5 and 9) with a grace-note slide from below, then holds the long group's first note and descends 5-4-b3 over its last three eighths. The mode is A Aeolian, with the raised 7th only over E7.",
+    "figure_length_bars": 2,
+    "repetition": "The three grace-note entries repeat every bar; the long group's descent is varied.",
+    "variation": "Every second bar the second group jumps to the ninth and the long group ends on the fifth.",
+    "phrase_ends": "Bar 4 leaves the long group on one high note; bar 8 descends the full mode across the long group and holds the tonic.",
+    "sections": {
+      "intro": "Unaccompanied modal phrase over the 9/8, no vibrato.",
+      "verse": "One grace-note entry per short group; the long group is left to the voice.",
+      "pre_chorus": "Climb through the four groups in quarter notes and hold the top note.",
+      "chorus": "Octave doubling, wider slides and a repeated 9-8-5 figure in the long group.",
+      "bridge": "Harmony slows to one chord per bar; long notes only.",
+      "breakdown": "Tacet, or a single held note.",
+      "solo": "Develop the mode for 16 bars and follow the drummer's accents in the long group.",
+      "outro": "End on the first group with a slow slide to the tonic."
+    },
+    "dynamics": "Grace notes at 4, group starts at 7, the long group at 6; the final descent swells to 8.",
+    "register": "MIDI 62..88 (D3 to E6; middle C = 60 = C3)",
+    "harmony": "A Aeolian with 9 and 11 passing; the raised seventh only over E7; slides approach b3 and 5 from a semitone below.",
+    "interplay": "Follows the keys' block chords on the group starts; the long group is shared with the voice.",
+    "fake_signs": [
+      "Playing 6/8 with a stray eighth",
+      "No grace notes, so the line sounds like a scale exercise",
+      "Filling the long group every bar",
+      "The same phrase in every section",
+      "Slides that land flat of the group starts"
+    ],
+    "references": [
+      {
+        "artist": "Genesis",
+        "title": "Firth of Fifth",
+        "why": "flute-like 9/8 melody"
+      },
+      {
+        "artist": "Dream Theater",
+        "title": "Metropolis, Pt. 1",
+        "why": "9/8 lead lines over changing harmony"
+      },
+      {
+        "artist": "Porcupine Tree",
+        "title": "Anesthetize",
+        "why": "sustained lead across meter changes"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Guthrie Govan, Creative Guitar 1: Cutting-Edge Techniques, Sanctuary Publishing, 2002",
+        "url": "",
+        "supports": "skeleton, variation, dynamics"
+      },
+      {
+        "source": "Troy Stetina, Speed Mechanics for Lead Guitar, Hal Leonard, 1990",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Steve Vai, Vaideology, Hal Leonard, 2019",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Edward Macan, Rocking the Classics, Oxford University Press, 1997",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "ProgRock/Lead/prog-11-8",
+    "genre": "ProgRock",
+    "instrument": "Lead",
+    "style": "prog-11-8",
+    "app_id": null,
+    "also_called": [
+      "eleven-eight-lead",
+      "2+2+3+2+2 lead"
+    ],
+    "era_region": "UK and US, 1969-present",
+    "tempo_bpm": [
+      96,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "11/8",
+        "grouping": "4+4+6+4+4"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight; the long third group is the only stretch)",
+    "setup": "Angular lead: bridge humbucker, tight high-gain amp and a short slapback; a synth doubles the long group an octave up",
+    "skeleton": "A five-cell motif: each short group gets a two-note stab (steps 1 and 3, 5 and 7, 15 and 17, 19 and 21); the long group holds one bent note and answers a third above. Every entry is clipped, with no legato, and the mode is A minor with the raised 7th only over E7.",
+    "figure_length_bars": 2,
+    "repetition": "The five-cell motif repeats for two bars; the long group's answer is the only change.",
+    "variation": "Every second bar the fourth cell rises a fourth and the long group's answer lands on the ninth.",
+    "phrase_ends": "Bar 4 stops after the third cell; bar 8 runs all five cells and cuts on the last eighth.",
+    "sections": {
+      "intro": "Motif alone, dry, with all five groups stated.",
+      "verse": "Two-note stabs on the short groups and one held note in the long group; no fills.",
+      "pre_chorus": "Open the long group into a three-note climb and add bends.",
+      "chorus": "Doubled an octave up with the full five-cell motif and a longer final note.",
+      "bridge": "Move to 4/4 or 7/8 and play sustained notes only.",
+      "breakdown": "Tacet; return on group 3.",
+      "solo": "Improvise over the cycle, mark the long group each pass and leave the short groups to the riff.",
+      "outro": "State the first cell and end on the long group's answer."
+    },
+    "dynamics": "Cell entries at 7-8, the long group at 6, the final answer at 8; short groups clipped at 3.",
+    "register": "MIDI 62..88 (D3 to E6; middle C = 60 = C3)",
+    "harmony": "A minor with b7 and 9; the long group uses 5-b7-4-b3; the raised seventh only over E7.",
+    "interplay": "Locks the five entries to the kick; leaves the middle of the long group to the keys.",
+    "fake_signs": [
+      "Playing 4/4 plus three eighths with no long-group answer",
+      "Legato phrasing that erases the clipped cells",
+      "Accenting only group 1 so the long-group fall is lost",
+      "The same note on every group start",
+      "A solo that ignores the five-group cycle"
+    ],
+    "references": [
+      {
+        "artist": "Porcupine Tree",
+        "title": "Herd Culling",
+        "why": "lead marks the five groups of 11/8"
+      },
+      {
+        "artist": "King Crimson",
+        "title": "Larks' Tongues in Aspic, Part Two",
+        "why": "angular 11/8 line"
+      },
+      {
+        "artist": "King Crimson",
+        "title": "Discipline",
+        "why": "interlocking lead and rhythm guitars"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Guthrie Govan, Creative Guitar 1: Cutting-Edge Techniques, Sanctuary Publishing, 2002",
+        "url": "",
+        "supports": "skeleton, variation, dynamics"
+      },
+      {
+        "source": "Troy Stetina, Speed Mechanics for Lead Guitar, Hal Leonard, 1990",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Steve Vai, Vaideology, Hal Leonard, 2019",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Edward Macan, Rocking the Classics, Oxford University Press, 1997",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "ProgRock/Lead/math-rock-mixed",
+    "genre": "ProgRock",
+    "instrument": "Lead",
+    "style": "math-rock-mixed",
+    "app_id": null,
+    "also_called": [
+      "math-rock-lead",
+      "tapped 4/4+7/8 line"
+    ],
+    "era_region": "US, UK and Japan, 1990s-present",
+    "tempo_bpm": [
+      112,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "4/4+7/8",
+        "grouping": "4+4+4+4+4+4+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (click-tight straight sixteenths; no shuffle)",
+    "setup": "Clean tapped lead: single-coil bridge pickup, compressor and a short room reverb; a second guitar plays the pattern or a synth doubles the top line",
+    "skeleton": "A single-note tapped motif that marks the 4/4 group starts (steps 1, 5, 9 and 13) and continues through the 7/8 bar on steps 17, 21 and 25, with a b3-5-R turn across the last six steps. The line is dry, even and clipped, with no vibrato and no bends.",
+    "figure_length_bars": 2,
+    "repetition": "The 4/4 bar repeats exactly; the 7/8 tail changes every second cycle.",
+    "variation": "Every second cycle the tail jumps to the octave and the fourth 4/4 group adds a sixteenth-note pickup.",
+    "phrase_ends": "Bar 4 ends the tail on one note; bar 8 runs the tail as a short descending turn and cuts on the last sixteenth.",
+    "sections": {
+      "intro": "Motif alone with no count-in, two cycles.",
+      "verse": "Dry tapped pattern with no ornaments; leave the 7/8 tail to the second guitar.",
+      "pre_chorus": "Add a sustained high note over the cycle, or a sixteenth build on the tail.",
+      "chorus": "Double the motif an octave up with a brighter tone; the cycle continues.",
+      "bridge": "5/4 or 9/8 with a single held note per bar.",
+      "breakdown": "Tacet, or a clean arpeggio.",
+      "solo": "Short tapped solo over the cycle, following the guitar's accents.",
+      "outro": "Thin to the 4/4 bar and end on a unison hit."
+    },
+    "dynamics": "4/4 starts at 7, 7/8 starts at 6, the tail at 5 with one accent at 8; no swells.",
+    "register": "MIDI 62..88 (D3 to E6; middle C = 60 = C3)",
+    "harmony": "A minor single notes: R, b3, 5, 8, with 9 and 11 only in the tail; no bends, no vibrato.",
+    "interplay": "Locks with the kick on the 4/4 group starts and the 7/8 groups 1 and 3; the bass doubles the tail.",
+    "fake_signs": [
+      "Treating the 7/8 bar as a shortened 4/4 and resolving the tail late",
+      "Vibrato or bends that smear the dry attack",
+      "Letting notes ring through the meter change",
+      "Vamping one meter instead of the cycle",
+      "A tapped line that doubles the rhythm exactly with no register contrast"
+    ],
+    "references": [
+      {
+        "artist": "Don Caballero",
+        "title": "Fire Back About Your New Baby's Sex",
+        "why": "clean tapped lead inside the cycle"
+      },
+      {
+        "artist": "Hella",
+        "title": "Biblical Violence",
+        "why": "dry clipped lead in mixed meter"
+      },
+      {
+        "artist": "Battles",
+        "title": "Atlas",
+        "why": "short looped lead over a shifting cycle"
+      },
+      {
+        "artist": "Tera Melos",
+        "title": "Frozen Zoo",
+        "why": "tapped lead in mixed meter"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Guthrie Govan, Creative Guitar 1: Cutting-Edge Techniques, Sanctuary Publishing, 2002",
+        "url": "",
+        "supports": "skeleton, variation, dynamics"
+      },
+      {
+        "source": "Steve Vai, Vaideology, Hal Leonard, 2019",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated math-rock lead method or transcription found; the tapped 4/4+7/8 line is extrapolated from the Govan material and the recordings listed",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  }
+]

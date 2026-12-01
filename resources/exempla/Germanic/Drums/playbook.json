@@ -1,0 +1,477 @@
+[
+  {
+    "id": "Germanic/Drums/waltz",
+    "genre": "Germanic",
+    "instrument": "Drums",
+    "style": "waltz",
+    "app_id": null,
+    "also_called": [
+      "German-waltz",
+      "folk-waltz"
+    ],
+    "era_region": "Austria, Bavaria and German-speaking Europe, about 1800 to the present",
+    "tempo_bpm": [
+      132,
+      176
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the Viennese lift is a slight early beat 2 in performance, not a triplet subdivision",
+    "setup": "Compact dance kit: 20 inch kick, medium snare, 13 or 14 inch closed hats, one crash and one ride; sticks, with rods for a small room. In a brass band the same part is split between bass drum and snare.",
+    "skeleton": "Kick on beat 1; snare on beats 2 and 3, the second beat a little stronger; closed hat on each quarter; at the end of a four-bar phrase, a snare and tom pickup in beat 3.",
+    "figure_length_bars": 1,
+    "repetition": "The one-bar cell repeats for four or eight bars with almost no change.",
+    "variation": "Add a kick on the 'and' of 3 or a hat lift on the 'and' of 3 in bars 3 and 7; keep beats 1 and 2 steady.",
+    "phrase_ends": "Bar 4 ends with a snare and tom pickup in its last beat; bar 8 opens into a five-step snare and tom fill across beat 3 and lands on beat 1 with a crash.",
+    "sections": {
+      "intro": "Four bars of kick and hat, or a three-beat count on the hats; no crash until the first downbeat.",
+      "verse": "The one-bar cell at medium volume; hats on quarters, snare light.",
+      "pre_chorus": "Not a standard section in the dance form; a four-bar hat-only or kick-only passage can set up the refrain.",
+      "chorus": "Refrain: crash on bar 1, stronger snare, open hat on the last beat, fill in bar 8.",
+      "bridge": "Trio: lighter, ride or side stick, often a key change; the waltz pulse stays.",
+      "breakdown": "Drums drop out for four bars, or play kick only while the accordion carries the melody.",
+      "solo": "Clarinet or accordion solo over the cell; keep beats 1 to 3 steady and leave the melody the top.",
+      "outro": "Tag on beat 1 with crash, or stop on beat 1 and let the final chord ring."
+    },
+    "dynamics": "Kick 8 on beat 1 (9 in the refrain); snare 7 on beat 2 and 6 on beat 3 (9 and 8 in the refrain); hats 5 on the beat and 3 or 4 on the offbeat.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick with the bass root on beat 1; snare with the chord on beats 2 and 3; hats with the melody's quarter pulse. Leaves the middle register to the accordion and the melody.",
+    "fake_signs": [
+      "Even snare weight on beats 2 and 3, which flattens the lift",
+      "Straight 16th hats, a polka or pop habit",
+      "A rock backbeat on 2 and 4, impossible in 3/4",
+      "Fills that run through beat 1 instead of landing on it",
+      "A crash on every bar"
+    ],
+    "references": [
+      {
+        "artist": "Johann Strauss II",
+        "title": "An der schönen blauen Donau",
+        "why": "The Viennese waltz at its most transparent: listen to how the bass marks beat 1 and the chord answers on 2 and 3."
+      },
+      {
+        "artist": "Johann Strauss II",
+        "title": "Geschichten aus dem Wienerwald",
+        "why": "A waltz with a slow introduction and a clear lift on beat 2; useful for the difference between the written triple and the performed lilt."
+      },
+      {
+        "artist": "Johann Strauss II",
+        "title": "Kaiser-Walzer",
+        "why": "A large-form waltz with a march-like introduction and a steady oom-pah under the melody."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Don Michael Randel (ed.), The Harvard Dictionary of Music (4th ed.), 2003",
+        "url": "",
+        "supports": "era_region, meters, tempo_bpm"
+      },
+      {
+        "source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Volume 8: Europe, 2000",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Tommy Igoe, Groove Essentials 1.0, 2006",
+        "url": "",
+        "supports": "dynamics, repetition"
+      },
+      {
+        "source": "No dedicated Germanic waltz drum method or dataset found; the skeleton is reconstructed from general descriptions of the dance and standard dance-band practice",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Germanic/Drums/landler",
+    "genre": "Germanic",
+    "instrument": "Drums",
+    "style": "landler",
+    "app_id": null,
+    "also_called": [
+      "Ländler",
+      "Laendler"
+    ],
+    "era_region": "Austria, Bavaria, Switzerland and German-speaking Europe, 18th century to the present",
+    "tempo_bpm": [
+      76,
+      104
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; beat 2 is clipped short, not swung",
+    "setup": "The same dance kit, played lighter: side stick on beat 2, snare on beat 3, hi-hat foot on beat 2, closed hat on beat 1; no crash except at the end of a strain.",
+    "skeleton": "Kick on beat 1, soft short side stick on beat 2, ringing snare on beat 3; closed hat on beat 1 and hi-hat foot on beat 2; the second bar of the phrase ends with a kick and soft snare pickup across beat 3.",
+    "figure_length_bars": 2,
+    "repetition": "The two-bar phrase repeats four times per strain; bar 2 keeps its pickup so the answer is always audible.",
+    "variation": "Bar 1 adds a kick on the 'and' of 2 and a firmer side stick; bar 2 keeps the pickup.",
+    "phrase_ends": "Every second bar ends with the kick and snare pickup; the fourth and eighth bars widen it and land on beat 1.",
+    "sections": {
+      "intro": "Two bars of kick and hi-hat foot, or a clarinet pickup.",
+      "verse": "The two-bar cell, light; beat 2 clipped.",
+      "pre_chorus": "Not standard; a four-bar clarinet or accordion lead-in.",
+      "chorus": "Refrain: still 3/4, fuller snare on beat 3, ride, the same clipped beat 2.",
+      "bridge": "Trio: side stick and hi-hat foot only, often a key change.",
+      "breakdown": "Drums out for four bars; the dancers hear the melody and the bass.",
+      "solo": "Clarinet or accordion solo over the cell; keep beat 1 strong and beat 2 short.",
+      "outro": "The last phrase slows, the final beat 1 lands with kick, one soft crash or none."
+    },
+    "dynamics": "Beat 1 at 8; side stick at 5; snare on beat 3 at 6; hi-hat foot at 4. The accent is on beat 1, not beat 2.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick with the bass root on beat 1; side stick with the chord on beat 2; snare with the melody's beat-3 landing; the clipped beat 2 leaves room for the melody.",
+    "fake_signs": [
+      "A waltz backbeat with an even beat 2",
+      "Straight 16th hats or a swing feel",
+      "A pickup on beat 1 instead of across beat 3",
+      "A rock fill at the phrase end",
+      "A ride wash that hides the beat-1 accent"
+    ],
+    "references": [
+      {
+        "artist": "Gustav Mahler",
+        "title": "Symphony No. 1, second movement",
+        "why": "A Ländler in a concert work: listen for the heavy beat 1, the clipped beat 2 and the two-bar answering phrase."
+      },
+      {
+        "artist": "Franz Schubert",
+        "title": "Landler from 36 Originaltänze, D. 365",
+        "why": "Short piano Ländler with a clear two-bar phrase and a pickup across beat 3."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Don Michael Randel (ed.), The Harvard Dictionary of Music (4th ed.), 2003",
+        "url": "",
+        "supports": "era_region, meters, tempo_bpm"
+      },
+      {
+        "source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Volume 8: Europe, 2000",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Tommy Igoe, Groove Essentials 1.0, 2006",
+        "url": "",
+        "supports": "dynamics, repetition"
+      },
+      {
+        "source": "No dedicated Germanic landler drum method or dataset found; the skeleton is reconstructed from general descriptions of the dance and standard dance-band practice",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Germanic/Drums/polka",
+    "genre": "Germanic",
+    "instrument": "Drums",
+    "style": "polka",
+    "app_id": null,
+    "also_called": [
+      "folk-polka",
+      "Bavarian-polka"
+    ],
+    "era_region": "Bohemia, Bavaria, Austria and German-speaking communities, about 1830 to the present",
+    "tempo_bpm": [
+      116,
+      152
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Dance kit with a tight snare, 20 inch kick and 14 inch hats; optional tambourine on the refrain; sticks.",
+    "skeleton": "Kick on beat 1, snare on beat 2, closed hats on the 8th notes; a kick pickup on the 'and' of 2 at the end of a four-bar phrase.",
+    "figure_length_bars": 1,
+    "repetition": "The one-bar cell repeats strictly for four bars; the melody and brass carry the variation.",
+    "variation": "Add a kick on the 'and' of 2 or an open hat on beat 2 in bars 3 and 7.",
+    "phrase_ends": "Bar 4 ends with a snare pickup in its last beat; bar 8 is a two-beat snare and tom fill into the refrain, landing on beat 1 with a crash.",
+    "sections": {
+      "intro": "Four bars of kick and hats, or a drum roll into the first strain.",
+      "verse": "The one-bar cell, light; hats on 8ths.",
+      "pre_chorus": "Not standard; a two-bar stop or a snare build.",
+      "chorus": "Refrain: open hat on beat 2, tambourine, stronger snare, a fill in bar 8.",
+      "bridge": "Trio: side stick and hat 8ths, often a key change.",
+      "breakdown": "Drums out for two bars, then a four-bar roll back in.",
+      "solo": "Clarinet or trumpet solo over the cell; keep the two-beat frame.",
+      "outro": "Tag on beat 1 with crash, then a final kick and snare hit."
+    },
+    "dynamics": "Kick 8 on beat 1; snare 7 on beat 2; hats 5 on the beat and 3 on the offbeat.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick with the bass root on beat 1; snare with the chord on beat 2; hats with the 8th-note bass or guitar; leaves the offbeat to the brass answers.",
+    "fake_signs": [
+      "A rock backbeat with the snare on 1 and 3",
+      "16th hats that turn the polka into a march",
+      "No kick pickup at phrase ends",
+      "Even weight on beats 1 and 2",
+      "A crash on every bar"
+    ],
+    "references": [
+      {
+        "artist": "Johann Strauss II",
+        "title": "Tritsch-Tratsch-Polka",
+        "why": "A fast concert polka; the two-beat frame and the offbeat answers are easy to hear."
+      },
+      {
+        "artist": "Jaromír Vejvoda",
+        "title": "Beer Barrel Polka (Škoda lásky)",
+        "why": "The best-known polka tune; listen to the bass on 1 and the chord on 2 under the melody."
+      },
+      {
+        "artist": "Bedřich Smetana",
+        "title": "Polka from The Bartered Bride",
+        "why": "A stage polka with a clear two-beat accompaniment and a four-bar phrase."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Charles Keil and Angeliki V. Keil, Polka Happiness, 1992",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Don Michael Randel (ed.), The Harvard Dictionary of Music (4th ed.), 2003",
+        "url": "",
+        "supports": "era_region, meters, tempo_bpm"
+      },
+      {
+        "source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Volume 8: Europe, 2000",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Tommy Igoe, Groove Essentials 1.0, 2006",
+        "url": "",
+        "supports": "dynamics, repetition"
+      },
+      {
+        "source": "No dedicated Germanic polka drum method or dataset found; the skeleton is reconstructed from general descriptions of the dance and standard dance-band practice",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Germanic/Drums/zwiefacher",
+    "genre": "Germanic",
+    "instrument": "Drums",
+    "style": "zwiefacher",
+    "app_id": null,
+    "also_called": [
+      "Zwiefach",
+      "Zwiefache"
+    ],
+    "era_region": "Bavaria, especially Lower Bavaria, the Hallertau and the Upper Palatinate, 18th century to the present",
+    "tempo_bpm": [
+      116,
+      144
+    ],
+    "meters": [
+      {
+        "meter": "3/4+2/4",
+        "grouping": "4+4+4+4+4"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none; the only irregularity is the 3/4 to 2/4 switch",
+    "setup": "Same dance kit; the drummer counts one 20-step cycle, a 3/4 bar plus a 2/4 bar, and keeps the hats running through the switch.",
+    "skeleton": "3/4 bar: kick on 1, snare on 2 and 3. 2/4 bar: kick on 1, snare on 2. Hats on each beat; no fill at the bar line.",
+    "figure_length_bars": 1,
+    "repetition": "The pair repeats as one cycle; the 3/4 and 2/4 bars are never separated or re-ordered in this folder.",
+    "variation": "Add a kick on the 'and' of 2 in the 2/4 bar or an open hat on the last beat of the 3/4 bar, but keep the switch audible.",
+    "phrase_ends": "Four or eight cycles end with a snare pickup in the last 2/4 bar; the final cycle lands on beat 1 of the 3/4 bar with kick and crash.",
+    "sections": {
+      "intro": "One cycle with kick and hats so the dancers find the 3+2.",
+      "verse": "The full cycle, light; the switch is audible in the snare and the hats.",
+      "pre_chorus": "Not standard; one cycle of hats only.",
+      "chorus": "Refrain: fuller, snare accents on both bar types, a crash only on the first downbeat.",
+      "bridge": "Trio: the accordion states the cycle, drums drop to kick and hat.",
+      "breakdown": "Drums out for one cycle; the dancers keep the steps.",
+      "solo": "Clarinet or violin over the cycle; keep the switch.",
+      "outro": "The last cycle slows on the 2/4 bar and lands on the 3/4 downbeat."
+    },
+    "dynamics": "Kick 8 on both downbeats; snare 6 on the 3/4 beat 2 and 7 on the 2/4 beat 2; hats 5 on the beat.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Everyone marks the switch; bass and kick land on both downbeats; the accordion chord answers inside each bar; the dancers' steps follow the pair.",
+    "fake_signs": [
+      "A bar of 5/4 instead of 3/4 plus 2/4",
+      "The same backbeat through the switch",
+      "A fill at every bar line",
+      "Speeding up in the 2/4 bar",
+      "Hats stopping at the switch"
+    ],
+    "references": [
+      {
+        "artist": "Kapelle Hallertau",
+        "title": "Eisenkeilnest",
+        "why": "A 1953 recording of an Altbayrischer Zwiefacher; listen for the 3/4 and 2/4 pair and the step change."
+      },
+      {
+        "artist": "Dachauer Bauernkapelle",
+        "title": "Die neun Dörfer",
+        "why": "A 1929 recording of a zwiefacher; the pair repeats without a tempo change."
+      },
+      {
+        "artist": "Dellnhauser Musikanten",
+        "title": "Suserl",
+        "why": "A well-known sung and played zwiefacher from Lower Bavaria; the melody marks the switch."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Felix Hoerburger, Die Zwiefachen: Gestaltung und Umgestaltung der Tanzmelodien im nördlichen Altbayern, 1956",
+        "url": "",
+        "supports": "meters, sections, phrase_ends"
+      },
+      {
+        "source": "Don Michael Randel (ed.), The Harvard Dictionary of Music (4th ed.), 2003",
+        "url": "",
+        "supports": "era_region, meters, tempo_bpm"
+      },
+      {
+        "source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Volume 8: Europe, 2000",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Germanic zwiefacher drum method or dataset found; the skeleton is reconstructed from general descriptions of the dance and standard dance-band practice",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Germanic/Drums/marsch",
+    "genre": "Germanic",
+    "instrument": "Drums",
+    "style": "marsch",
+    "app_id": null,
+    "also_called": [
+      "German-march",
+      "parade-march"
+    ],
+    "era_region": "Germany, Austria and German-speaking Europe, 18th century to the present",
+    "tempo_bpm": [
+      96,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Dance or parade kit: kick as the bass drum on both beats, snare with rudimental decorations, closed hats on the quarters; in a brass band the snare and bass drum are separate players.",
+    "skeleton": "Bass drum and kick on beats 1 and 2; snare on beat 2 with a 16th-note decoration before it; closed hats on both quarters; no offbeat kick.",
+    "figure_length_bars": 1,
+    "repetition": "Strict and even for four or eight bars; the melody and brass carry the variation.",
+    "variation": "Add a snare ghost on the 'a' of 2 or a second bass-drum note on the 'and' of 2; keep both downbeats.",
+    "phrase_ends": "Bar 4 ends with a short snare roll in its last beat; bar 8 is a longer roll or a two-beat snare and tom figure into the trio, landing on beat 1.",
+    "sections": {
+      "intro": "Four bars of bass drum and snare, or a brass fanfare.",
+      "verse": "The strict cell; both downbeats even, hats on quarters.",
+      "pre_chorus": "Not standard; a two-bar snare roll.",
+      "chorus": "Refrain: fuller brass, snare rolls, stronger bass drum.",
+      "bridge": "Trio: softer, side stick, often a key change.",
+      "breakdown": "Drums out or bass drum only.",
+      "solo": "Clarinet or trumpet over the cell; keep both downbeats.",
+      "outro": "Final strain, one last roll, land on beat 1 with crash and bass drum."
+    },
+    "dynamics": "Both downbeats strong; snare on beat 2 slightly under the bass drum; hats even.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and bass both play the two downbeats; snare and the melody's 16th figures interlock; the bass drum is the floor and the snare is the detail.",
+    "fake_signs": [
+      "A polka bounce with an offbeat kick",
+      "The snare on beat 1 instead of beat 2",
+      "Hats on 8ths instead of quarters",
+      "No rudimental decoration at phrase ends",
+      "Tempo drifting faster through the strain"
+    ],
+    "references": [
+      {
+        "artist": "Johann Gottfried Piefke",
+        "title": "Preußens Gloria",
+        "why": "A parade march with even downbeats and a decorated snare; the bass drum is the floor."
+      },
+      {
+        "artist": "Carl Teike",
+        "title": "Alte Kameraden",
+        "why": "A concert march with a clear trio and a snare that carries the 16th-note detail."
+      },
+      {
+        "artist": "Ludwig van Beethoven",
+        "title": "Yorckscher Marsch",
+        "why": "A short march with a strict two-beat and a simple harmonic frame."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Edward Freytag, The Rudimental Cookbook, 1994",
+        "url": "",
+        "supports": "dynamics, phrase_ends"
+      },
+      {
+        "source": "Don Michael Randel (ed.), The Harvard Dictionary of Music (4th ed.), 2003",
+        "url": "",
+        "supports": "era_region, meters, tempo_bpm"
+      },
+      {
+        "source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Volume 8: Europe, 2000",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Germanic marsch drum method or dataset found; the skeleton is reconstructed from general descriptions of the dance and standard dance-band practice",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  }
+]

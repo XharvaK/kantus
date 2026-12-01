@@ -1,0 +1,871 @@
+[
+  {
+    "id": "Rock/Keys/classic-rock",
+    "genre": "Rock",
+    "instrument": "Keys",
+    "style": "classic-rock",
+    "app_id": "rhythmicChords",
+    "also_called": [
+      "seventies-rock-keys",
+      "piano-and-organ-rock"
+    ],
+    "era_region": "US and UK, about 1965-1979",
+    "tempo_bpm": [
+      100,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none on straight cuts; light shuffle on blues-based songs",
+    "setup": "Acoustic grand or upright piano with a bright, percussive attack, or a Hammond-style organ through a rotary speaker; both sit under the guitar",
+    "skeleton": "Left hand plays open fifths on beats 1 and 3 (MIDI 40-52); right hand plays triad stabs on beat 1, the 'and' of 2 and beat 4 (MIDI 60-76), doubling the guitar's chord changes without filling the midrange.",
+    "figure_length_bars": 2,
+    "repetition": "A 1-bar comping cell repeats under the riff, with a 2-bar variant at the end of a 4-bar phrase",
+    "variation": "Moves the right-hand stab from beat 4 to the 'and' of 3, adds an inversion, or drops out for a bar to let the guitar speak",
+    "phrase_ends": "Bar 4 adds a stab on the 'and' of 4; bar 8 climbs through inversions into the chorus",
+    "sections": {
+      "intro": "Organ pad or piano chords under the riff, no right-hand fills",
+      "verse": "Open-fifth left hand, sparse triad stabs, wide space for the vocal",
+      "pre_chorus": "Holds longer chords, then a stab on the 'and' of 4",
+      "chorus": "Octave left hand, brighter inversions, 8th-note chords in the last bar",
+      "bridge": "Organ takes the harmony with long chords, piano out",
+      "breakdown": "One chord per bar or silence",
+      "solo": "Comping under the guitar solo, with a fill at each 4-bar seam",
+      "outro": "Vamps the chorus voicing and ends on the tonic"
+    },
+    "dynamics": "Left hand 6-7, right hand 7 on beat 1 and 5-6 on offbeats, chorus 8",
+    "register": "MIDI 40..84 (E2 to C6; middle C = 60 = C3)",
+    "harmony": "Major and minor triads with added 9 or sus4 on the dominant; open fifths in the left hand; inversions to keep the top voice moving by step",
+    "interplay": "Doubles the guitar's chord changes and leaves the riff's syncopations to it; stays below the vocal and above the bass",
+    "fake_signs": [
+      "Block chords on every beat with no space",
+      "Left-hand roots doubling the bass in the same octave",
+      "No difference between verse comping and chorus comping",
+      "A thin, unaccented attack that cannot cut through guitars",
+      "Every chord in root position, so the top voice jumps"
+    ],
+    "references": [
+      {
+        "artist": "The Rolling Stones",
+        "title": "Honky Tonk Women",
+        "why": "Piano stabs answering the riff with wide space"
+      },
+      {
+        "artist": "Led Zeppelin",
+        "title": "Rock and Roll",
+        "why": "Bright piano 8ths under a straight rock groove"
+      },
+      {
+        "artist": "The Band",
+        "title": "The Weight",
+        "why": "Sparse chordal comping that leaves the vocal exposed"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Rock/Keys/hard-rock",
+    "genre": "Rock",
+    "instrument": "Keys",
+    "style": "hard-rock",
+    "app_id": "blockChords",
+    "also_called": [
+      "heavy-rock-keys",
+      "organ-and-piano-rock"
+    ],
+    "era_region": "UK and US, about 1969-1985",
+    "tempo_bpm": [
+      110,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (squared-off block chords)",
+    "setup": "Hammond-style organ through a driven rotary speaker, or a hard-hitting grand piano with a bright attack; the keys are a second rhythm guitar, not a pad",
+    "skeleton": "Left hand plays open fifths on 1 and 3 (MIDI 40-52); right hand plays full triads on 1 and 3 with a push on the 'and' of 3 (MIDI 60-79), matching the guitar riff's accents and leaving the vocal's octave clear.",
+    "figure_length_bars": 2,
+    "repetition": "The block-chord figure repeats with the riff, usually for 8 bars at a time",
+    "variation": "Adds a sus4 on the push, moves the last chord up an inversion, or drops out for one bar under the riff",
+    "phrase_ends": "Bar 4 adds a stab on the 'and' of 4; bar 8 plays 8th-note chords into the chorus",
+    "sections": {
+      "intro": "Organ holds the tonic chord or doubles the riff, no fills",
+      "verse": "Block chords on 1 and 3, a push on the 'and' of 3, open fifths below",
+      "pre_chorus": "Longer chords, then a sus4 push on beat 4",
+      "chorus": "Octave left hand, brighter triads, 8th-note chords at the seam",
+      "bridge": "Organ pad under the clean guitar, piano out",
+      "breakdown": "One chord per bar or silence",
+      "solo": "Block chords under the solo, one fill at each 4-bar seam",
+      "outro": "Holds the final chord and lets the organ ring"
+    },
+    "dynamics": "Left hand 7-8, right hand 8 on the downbeat and 6 on the push, chorus 9",
+    "register": "MIDI 40..84 (E2 to C6; middle C = 60 = C3)",
+    "harmony": "Triads and sus4 with occasional b7 on dominant chords; open fifths in the left hand; no jazz extensions",
+    "interplay": "Doubles the riff's accents with the guitar and kick; leaves the vocal's octave and the guitar's top notes clear",
+    "fake_signs": [
+      "A soft pad where the style wants hard block chords",
+      "Chords on every 8th with no riff accent",
+      "Left hand doubling the bass line",
+      "No sus4 or inversion colour",
+      "The same comping in verse and chorus"
+    ],
+    "references": [
+      {
+        "artist": "Deep Purple",
+        "title": "Highway Star",
+        "why": "Organ block chords locked to a fast riff"
+      },
+      {
+        "artist": "Guns N' Roses",
+        "title": "Welcome to the Jungle",
+        "why": "Piano and organ stabs under a heavy riff"
+      },
+      {
+        "artist": "Van Halen",
+        "title": "Jump",
+        "why": "Bright sustained chords answering the guitar"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Rock/Keys/garage-rock",
+    "genre": "Rock",
+    "instrument": "Keys",
+    "style": "garage-rock",
+    "app_id": null,
+    "also_called": [
+      "garage-punk-keys",
+      "sixties-garage-organ"
+    ],
+    "era_region": "US and UK, 1963-1968 and revived from 2001",
+    "tempo_bpm": [
+      110,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (loose 8ths)",
+    "setup": "A cheap combo organ or an upright piano with a bright, boxy tone; no reverb, no layering, one take",
+    "skeleton": "Left hand holds the root and fifth on 1 and 3; right hand plays a single triad stab on beat 2 and beat 4, or doubles the guitar riff in octaves, and otherwise stays out of the way.",
+    "figure_length_bars": 2,
+    "repetition": "One cell for the whole song, varied only at the last bar of a section",
+    "variation": "Adds a stab on the 'and' of 4, drops the right hand for a bar, or moves the whole figure up an octave",
+    "phrase_ends": "Bar 4 ends with a stab on the 'and' of 4; bar 8 holds the tonic chord into the chorus",
+    "sections": {
+      "intro": "Riff or chord stabs alone",
+      "verse": "Root-fifth left hand, two right-hand stabs per bar",
+      "pre_chorus": "Usually absent; a held chord when present",
+      "chorus": "Stabs on 2 and 4 with the organ full on",
+      "bridge": "Holds the tonic or drops out",
+      "breakdown": "Silence, then one chord",
+      "solo": "Repeats the verse stabs",
+      "outro": "Ends on a single chord with the band"
+    },
+    "dynamics": "Stabs 7-8, held fifths 6, no ghosts",
+    "register": "MIDI 40..79 (E2 to G5; middle C = 60 = C3)",
+    "harmony": "Major and minor triads, root position; open fifths; no extensions",
+    "interplay": "Doubles the guitar's chords on the backbeat and leaves the riff alone; the left hand stays out of the bass's octave",
+    "fake_signs": [
+      "A lush layered pad under a one-take garage track",
+      "Chords on every beat",
+      "Jazz extensions or inversions",
+      "A polished, wide stereo image",
+      "Fills between vocal lines"
+    ],
+    "references": [
+      {
+        "artist": "The Kinks",
+        "title": "You Really Got Me",
+        "why": "Simple chord stabs under a two-chord riff"
+      },
+      {
+        "artist": "The Sonics",
+        "title": "Have Love Will Travel",
+        "why": "Boxy organ doubling the riff"
+      },
+      {
+        "artist": "The Strokes",
+        "title": "Last Nite",
+        "why": "Dry rhythm chords that stay out of the vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "No dedicated garage-rock keyboard method found; the voicings and section behaviour are drawn from 1960s singles",
+        "url": "",
+        "supports": "sections, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Rock/Keys/punk",
+    "genre": "Rock",
+    "instrument": "Keys",
+    "style": "punk",
+    "app_id": null,
+    "also_called": [
+      "first-wave-punk-keys",
+      "punk-organ"
+    ],
+    "era_region": "US and UK, 1976-present",
+    "tempo_bpm": [
+      160,
+      200
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 8ths)",
+    "setup": "Combo organ or a hard, bright piano, no reverb and no pad; the keys are optional and often tacet",
+    "skeleton": "When present, the left hand holds the root and fifth on 1 and 3 and the right hand plays a single triad on 1 and 3, doubling the guitar's power chords in 8ths; the part drops out for whole sections rather than filling.",
+    "figure_length_bars": 2,
+    "repetition": "One 1-bar figure per section, with no fills and no variation",
+    "variation": "Adds an 8th-note doubling of the guitar riff in the chorus, or drops out entirely",
+    "phrase_ends": "Bar 4 holds the chord through beat 4; bar 8 stops with the band",
+    "sections": {
+      "intro": "Rests or doubles the riff",
+      "verse": "Rests, or holds root-fifth on 1 and 3",
+      "pre_chorus": "Usually tacet",
+      "chorus": "Triads on 1 and 3, doubling the guitar",
+      "bridge": "Rests",
+      "breakdown": "Rests",
+      "solo": "Rests or doubles the riff",
+      "outro": "One chord with the final stop"
+    },
+    "dynamics": "Every chord 8, no ghosts, no dynamic dip",
+    "register": "MIDI 40..79 (E2 to G5; middle C = 60 = C3)",
+    "harmony": "Major and minor triads and open fifths; no extensions",
+    "interplay": "Doubles the guitar's power chords and stays out of the vocal; the left hand avoids the bass's octave",
+    "fake_signs": [
+      "A keyboard pad under a punk track that has no keys",
+      "Chords on every 8th",
+      "Jazz voicings",
+      "Fills between vocal lines",
+      "Reverb and stereo width"
+    ],
+    "references": [
+      {
+        "artist": "Ramones",
+        "title": "Blitzkrieg Bop",
+        "why": "Guitar-led arrangement with no keyboard pad"
+      },
+      {
+        "artist": "The Clash",
+        "title": "London Calling",
+        "why": "Organ doubling the riff without filling"
+      },
+      {
+        "artist": "Bad Religion",
+        "title": "American Jesus",
+        "why": "Fast power-chord arrangement where keys stay out"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "No dedicated punk keyboard method found; the part is a doubling role drawn from recordings",
+        "url": "",
+        "supports": "sections, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Rock/Keys/pop-punk",
+    "genre": "Rock",
+    "instrument": "Keys",
+    "style": "pop-punk",
+    "app_id": null,
+    "also_called": [
+      "skate-punk-keys",
+      "melodic-punk-keys"
+    ],
+    "era_region": "US, 1994-present",
+    "tempo_bpm": [
+      150,
+      190
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (click-tight 8ths)",
+    "setup": "Bright grand piano or a thin analog-style synth, compressed and high-passed; used as a hook layer rather than a rhythm instrument",
+    "skeleton": "Left hand plays open fifths on 1 and 3; right hand plays a single triad on 1 and 3, or an octave hook in the chorus; the part is sparse and doubled by the guitar, never a pad.",
+    "figure_length_bars": 2,
+    "repetition": "A short 2-bar hook repeats through the chorus and drops out in the verse",
+    "variation": "Moves the stab to the 'and' of 2, adds an octave above the hook, or rests for the verse",
+    "phrase_ends": "Bar 4 ends on the tonic stab; bar 8 doubles the final chorus tag",
+    "sections": {
+      "intro": "Hook alone or with the guitar",
+      "verse": "Rests or holds long chords",
+      "pre_chorus": "Rests",
+      "chorus": "Triad stabs or an octave hook on 1 and 3",
+      "bridge": "Long chords under the clean guitar",
+      "breakdown": "Rests",
+      "solo": "Rests",
+      "outro": "Final chord with the band"
+    },
+    "dynamics": "Chorus 8, verse 5, no ghosts",
+    "register": "MIDI 45..84 (A2 to C6; middle C = 60 = C3)",
+    "harmony": "Major triads and power-chord fifths, with an octave hook; no extensions",
+    "interplay": "Doubles the guitar hook an octave up and leaves the vocal's midrange clear",
+    "fake_signs": [
+      "A warm pad under a pop-punk chorus",
+      "Chords in every bar of the verse",
+      "Jazz extensions",
+      "A hook that competes with the vocal",
+      "No drop-out before the final chorus"
+    ],
+    "references": [
+      {
+        "artist": "blink-182",
+        "title": "All the Small Things",
+        "why": "Sparse hook keyboard doubling the guitar"
+      },
+      {
+        "artist": "Green Day",
+        "title": "Basket Case",
+        "why": "Guitar-led arrangement with keys tacet"
+      },
+      {
+        "artist": "Fall Out Boy",
+        "title": "Sugar, We're Goin Down",
+        "why": "Bright hook layer in the chorus only"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "No dedicated pop-punk keyboard method found; the hook role is drawn from recordings",
+        "url": "",
+        "supports": "sections, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Rock/Keys/grunge",
+    "genre": "Rock",
+    "instrument": "Keys",
+    "style": "grunge",
+    "app_id": null,
+    "also_called": [
+      "seattle-keys",
+      "nineties-alt-keys"
+    ],
+    "era_region": "US Pacific Northwest, 1988-1996",
+    "tempo_bpm": [
+      90,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (loose, behind the beat)",
+    "setup": "A dark upright piano, a cheap organ or a detuned synth pad; often no keys at all, and when present the part is a texture rather than a rhythm",
+    "skeleton": "Left hand holds a low root and fifth for the whole bar; right hand plays one triad or a bare octave on beat 1, letting it ring; the part stays out of the loud chorus or doubles the guitar's root.",
+    "figure_length_bars": 2,
+    "repetition": "One held chord per bar for a whole section, no rhythmic variation",
+    "variation": "Moves the chord up a step for the bridge, adds a minor third, or drops out for the chorus",
+    "phrase_ends": "Bar 4 holds through the bar; bar 8 either stops or doubles the final guitar chord",
+    "sections": {
+      "intro": "A single sustained chord or silence",
+      "verse": "One held chord per bar, low and dark",
+      "pre_chorus": "Holds the chord and lets the guitar build",
+      "chorus": "Rests or doubles the root an octave down",
+      "bridge": "A single note or a slow chord change",
+      "breakdown": "Silence",
+      "solo": "Rests",
+      "outro": "The opening chord, ringing"
+    },
+    "dynamics": "Held chords 4-5, chorus doublings 7, no rhythmic attacks",
+    "register": "MIDI 36..79 (C2 to G5; middle C = 60 = C3)",
+    "harmony": "Minor triads, open fifths and bare octaves; b3 and b7 colour; no extensions",
+    "interplay": "Leaves the riff and the vocal to the guitar; the sustained chord fills the low midrange without competing rhythmically",
+    "fake_signs": [
+      "A rhythmic piano comp under a grunge riff",
+      "Bright, clean chords in the loud section",
+      "Jazz voicings",
+      "A pad with a slow attack",
+      "Keys playing through the whole arrangement"
+    ],
+    "references": [
+      {
+        "artist": "Nirvana",
+        "title": "Something in the Way",
+        "why": "Sparse sustained chords under a quiet arrangement"
+      },
+      {
+        "artist": "Pearl Jam",
+        "title": "Black",
+        "why": "Held piano and organ tones under a slow build"
+      },
+      {
+        "artist": "Alice in Chains",
+        "title": "Man in the Box",
+        "why": "Dark texture that stays out of the riff's way"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "No dedicated grunge keyboard method found; the texture role is drawn from recordings",
+        "url": "",
+        "supports": "skeleton, sections, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Rock/Keys/alt-indie-rock",
+    "genre": "Rock",
+    "instrument": "Keys",
+    "style": "alt-indie-rock",
+    "app_id": null,
+    "also_called": [
+      "indie-rock-keys",
+      "college-rock-keys"
+    ],
+    "era_region": "US and UK, 1983-present",
+    "tempo_bpm": [
+      110,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (even 8ths)",
+    "setup": "Upright piano, Rhodes or a thin analog synth, recorded dry; the keys are a colour instrument that answers the vocal",
+    "skeleton": "Left hand plays open fifths or single roots on 1 and 3; right hand plays short triad answers on the 'and' of 2 or beat 4, often in the upper octave (MIDI 64-84), leaving the verse mostly to the guitar.",
+    "figure_length_bars": 2,
+    "repetition": "A 2-bar answer figure repeats through the verse, with a fuller chord in the chorus",
+    "variation": "Moves the answer to the 'and' of 3, adds an inversion, or rests for a bar",
+    "phrase_ends": "Bar 4 adds a single high note on the 'and' of 4; bar 8 plays a fuller chord into the chorus",
+    "sections": {
+      "intro": "A single hook chord or silence",
+      "verse": "Sparse answers, mostly rests",
+      "pre_chorus": "Holds a chord while the guitar builds",
+      "chorus": "Fuller triads on 1 and 3, higher register",
+      "bridge": "Long chords or a single note",
+      "breakdown": "Rests",
+      "solo": "Rests or holds a chord",
+      "outro": "The intro chord, held"
+    },
+    "dynamics": "Verse 5-6, chorus 7-8, no ghosts",
+    "register": "MIDI 45..84 (A2 to C6; middle C = 60 = C3)",
+    "harmony": "Major and minor triads with add9 or sus2 colour; open fifths in the left hand; inversions to keep the top voice smooth",
+    "interplay": "Answers the vocal in the gaps and leaves the guitar's midrange alone; the left hand stays above the bass",
+    "fake_signs": [
+      "A pad filling every bar",
+      "Chords colliding with the vocal",
+      "Jazz extensions in a dry indie arrangement",
+      "The same comping in verse and chorus",
+      "A wide stereo image on a small arrangement"
+    ],
+    "references": [
+      {
+        "artist": "R.E.M.",
+        "title": "The One I Love",
+        "why": "Sparse piano answers under a dry backbeat"
+      },
+      {
+        "artist": "The Cure",
+        "title": "A Forest",
+        "why": "Thin synth colour answering the guitar"
+      },
+      {
+        "artist": "Pixies",
+        "title": "Debaser",
+        "why": "Short chord answers with wide space"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Rock/Keys/halftime-rock",
+    "genre": "Rock",
+    "instrument": "Keys",
+    "style": "halftime-rock",
+    "app_id": null,
+    "also_called": [
+      "half-time-rock-keys",
+      "heavy-halftime-keys"
+    ],
+    "era_region": "US and UK, 1971-present",
+    "tempo_bpm": [
+      70,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none (straight, behind the beat)",
+    "setup": "Hammond-style organ or a dark grand piano, wide and slow; the chord is a bed, not a rhythm",
+    "skeleton": "Left hand holds a low root and fifth for the whole bar; right hand plays one wide triad on beat 1 and lets it ring through beat 4; a second chord arrives only when the harmony changes, often every 2 or 4 bars.",
+    "figure_length_bars": 2,
+    "repetition": "One chord per bar for 8 or 16 bars, changing only with the progression",
+    "variation": "Adds an upper octave on the repeat, moves to an inversion, or drops out for a bar",
+    "phrase_ends": "Bar 4 holds through the bar; bar 8 adds a high root over the final chord",
+    "sections": {
+      "intro": "A single held chord under the riff",
+      "verse": "One wide chord per bar",
+      "pre_chorus": "Holds the chord and adds an octave",
+      "chorus": "Fuller voicing with the root doubled an octave down",
+      "bridge": "One note or a slow chord change",
+      "breakdown": "Silence or a single held note",
+      "solo": "Holds the chord under the lead",
+      "outro": "Lets the final chord ring"
+    },
+    "dynamics": "Held chords 6-7, chorus 8, no rhythmic attacks",
+    "register": "MIDI 36..79 (C2 to G5; middle C = 60 = C3)",
+    "harmony": "Minor and major triads with open fifths, b7 on dominant chords; wide spacing, no close-position clusters",
+    "interplay": "Fills the space the half-time groove leaves; the chord changes mark the form while the guitar carries the riff",
+    "fake_signs": [
+      "A rhythmic 8th-note comp over a half-time groove",
+      "Close-position chords in the low midrange",
+      "A bright pad attack",
+      "Chord changes every bar where the harmony holds for four",
+      "Keys competing with the riff"
+    ],
+    "references": [
+      {
+        "artist": "Led Zeppelin",
+        "title": "When the Levee Breaks",
+        "why": "Wide held organ and piano under a half-time groove"
+      },
+      {
+        "artist": "Soundgarden",
+        "title": "Fell on Black Days",
+        "why": "Dark sustained chords under a slow riff"
+      },
+      {
+        "artist": "Queens of the Stone Age",
+        "title": "No One Knows",
+        "why": "Sparse chord beds that leave the riff exposed"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "No dedicated half-time rock keyboard method found; the bed role is drawn from recordings",
+        "url": "",
+        "supports": "skeleton, sections, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Rock/Keys/southern-rock",
+    "genre": "Rock",
+    "instrument": "Keys",
+    "style": "southern-rock",
+    "app_id": null,
+    "also_called": [
+      "southern-boogie-keys",
+      "swamp-piano"
+    ],
+    "era_region": "US South, 1969-1979",
+    "tempo_bpm": [
+      80,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light shuffle in the 8ths, long eighth around 58-62 percent on boogie cuts",
+    "setup": "Bright upright or grand piano with a honky-tonk edge, plus a Hammond-style organ on the choruses; the piano is part percussion",
+    "skeleton": "Left hand plays a boogie pattern (root, fifth, sixth, b7) in 8ths, or open fifths on 1 and 3; right hand plays triad stabs on the offbeats, often a sixth or b7 colour, and doubles the guitar's fills at phrase ends.",
+    "figure_length_bars": 2,
+    "repetition": "The boogie cell transposes with each chord, so it changes with the progression rather than looping one bar",
+    "variation": "Changes the order of the left-hand walk, adds a right-hand sixth, or drops to block chords in the chorus",
+    "phrase_ends": "Bar 4 ends with a right-hand fill on the 'and' of 4; bar 8 climbs through a sixth-based turnaround",
+    "sections": {
+      "intro": "Piano boogie or organ swell under the guitar",
+      "verse": "Boogie left hand, offbeat right-hand stabs",
+      "pre_chorus": "Walks up, then holds",
+      "chorus": "Fuller block chords and organ, left hand simplifies to fifths",
+      "bridge": "Organ takes the harmony, piano out",
+      "breakdown": "Piano alone or silence",
+      "solo": "Boogie comping under the guitar solo",
+      "outro": "Vamps the chorus voicing and ends on the tonic"
+    },
+    "dynamics": "Left hand 6-7, right hand 7 on offbeats, chorus 8, no ghosts",
+    "register": "MIDI 36..84 (C2 to C6; middle C = 60 = C3)",
+    "harmony": "Major triads with 6 and b7 colour, dominant sevenths, open fifths in the left hand; no jazz extensions beyond the sixth",
+    "interplay": "Locks the boogie walk to the bass's root motion and answers the second guitar in the gaps; the right hand stays below the vocal",
+    "fake_signs": [
+      "Straight block chords where the style wants a boogie left hand",
+      "No sixth or b7 colour",
+      "A soft pad instead of a percussive piano",
+      "Ignoring the chord change in the left-hand walk",
+      "No organ in the chorus"
+    ],
+    "references": [
+      {
+        "artist": "Lynyrd Skynyrd",
+        "title": "Sweet Home Alabama",
+        "why": "Boogie piano under a twin-guitar arrangement"
+      },
+      {
+        "artist": "The Allman Brothers Band",
+        "title": "Ramblin' Man",
+        "why": "Piano and organ trading fills under the vocals"
+      },
+      {
+        "artist": "ZZ Top",
+        "title": "La Grange",
+        "why": "Dry, percussive comping with a shuffle feel"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Rock/Keys/post-rock",
+    "genre": "Rock",
+    "instrument": "Keys",
+    "style": "post-rock",
+    "app_id": null,
+    "also_called": [
+      "instrumental-rock-keys",
+      "crescendo-piano"
+    ],
+    "era_region": "US, UK and Canada, 1991-present",
+    "tempo_bpm": [
+      80,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      },
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (even, long notes)",
+    "setup": "Grand piano or a warm analog pad, wide and slow, with long reverb; the keys are a layer in the build, not a comping instrument",
+    "skeleton": "Left hand holds a low root and fifth for 2 or 4 bars; right hand plays a single high triad or a two-note motif that repeats through the build, adding an octave as the arrangement grows.",
+    "figure_length_bars": 2,
+    "repetition": "A 2- or 4-bar motif repeats for 8 or 16 bars; the build comes from register and layering, not new chords",
+    "variation": "Adds an octave, moves the motif up a third, or doubles the rhythm in the peak",
+    "phrase_ends": "Bar 4 stays plain; bar 8 or the last bar of a 16-bar build adds an octave and a high root",
+    "sections": {
+      "intro": "Solo piano motif or pad, 8-16 bars",
+      "verse": "Held root and a high repeating motif",
+      "pre_chorus": "Motif doubles in rhythm as the drums enter",
+      "chorus": "Full chords in the upper register, root doubled below",
+      "bridge": "One note or a slow chord change",
+      "breakdown": "Solo piano, motif alone",
+      "solo": "Layered motif under the guitar",
+      "outro": "Returns to the intro motif and decays"
+    },
+    "dynamics": "Quiet 3-4, build 5-6, peak 8, no ghosts",
+    "register": "MIDI 36..90 (C2 to F6; middle C = 60 = C3)",
+    "harmony": "Open fifths, sus2 and add9 colours, modal vamps; wide spacing and long holds rather than functional chord motion",
+    "interplay": "Shares the repeating motif with the guitar and leaves the low midrange to the bass; the build is timed with the drum density",
+    "fake_signs": [
+      "A busy comping pattern under a drone",
+      "A build made only by turning up",
+      "Close-position chords in the low register",
+      "A new chord every bar",
+      "A short, dry piano sound in a wide arrangement"
+    ],
+    "references": [
+      {
+        "artist": "Explosions in the Sky",
+        "title": "Your Hand in Mine",
+        "why": "Repeating high motif that grows through a long build"
+      },
+      {
+        "artist": "Mogwai",
+        "title": "Take Me Somewhere Nice",
+        "why": "Sparse piano and pad under a slow crescendo"
+      },
+      {
+        "artist": "Sigur Rós",
+        "title": "Svefn-g-englar",
+        "why": "Wide sustained tones that fill space rather than rhythm"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated post-rock keyboard method found; the layered motif approach is drawn from recordings",
+        "url": "",
+        "supports": "skeleton, sections, variation"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "interplay, dynamics"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony, register"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  }
+]

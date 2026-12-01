@@ -1,0 +1,541 @@
+[
+  {
+    "id": "South-Asian/Keys/bhangra",
+    "genre": "South-Asian",
+    "instrument": "Keys",
+    "style": "bhangra",
+    "app_id": null,
+    "also_called": [
+      "harmonium-bhangra",
+      "tumbi-keys"
+    ],
+    "era_region": "Punjab and the diaspora, 1960s-present",
+    "tempo_bpm": [
+      140,
+      175
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the comp follows the dhol chaal on the straight grid",
+    "setup": "Harmonium, or a tumbi-like plucked sound on keys: a bright reed tone with a left-hand drone and short right-hand chords, no piano hammer. Kartal or claps may double the comp.",
+    "skeleton": "Left hand holds an open fifth on 1 and 3 as the drone; right hand plays triads on the chaal at 1, the 'and' of 2, 3 and the 'and' of 4. The comp is short and rhythmic, never a pad.",
+    "figure_length_bars": 2,
+    "repetition": "The same one-bar comp through the verse; the chorus doubles the right-hand rhythm",
+    "variation": "Adds a push on the 'a' of 3, an inversion on the 'and' of 3, or a higher voicing in the last bar",
+    "phrase_ends": "A first-inversion triad and a two-chord push in bar 4; a rising voicing across bar 8 into the chorus",
+    "sections": {
+      "intro": "Tumbi-like loop or a held drone under the dhol",
+      "verse": "Open fifth drone, short triads on the chaal",
+      "pre_chorus": "Drone only, with one chord at the turnaround",
+      "chorus": "Octave left hand, higher triads, louder comp",
+      "bridge": "Drone and a single chord per bar under the dhol break",
+      "breakdown": "Drone only, or tacet behind the dhol",
+      "solo": "Chorus comp under the dhol break",
+      "outro": "Final chord with the last dham"
+    },
+    "dynamics": "Left hand 5-6 in the verse and 7-8 in the chorus; right hand 5-6 with 6-7 pushes; the drone never drowns the vocal",
+    "register": "MIDI 40..84 (E1 to C5; middle C = 60 = C3)",
+    "harmony": "Open fifths and triads over a tonic drone; the fourth and flat seventh appear only as passing colour, no jazz extensions",
+    "interplay": "Leaves the vocal's octave clear, answers the tumbi in the gaps, and locks the chord attacks to the dhol's ta",
+    "fake_signs": [
+      "A sustained pad with no rhythmic comp under a dhol chaal",
+      "Dense jazz voicings over a two-chord drone",
+      "Piano hammer attacks in a harmonium part",
+      "Chords on every 16th, crowding the vocal and tumbi"
+    ],
+    "references": [
+      {
+        "artist": "Panjabi MC",
+        "title": "Mundian To Bach Ke",
+        "why": "Tumbi-like loop and short harmonium comp"
+      },
+      {
+        "artist": "Daler Mehndi",
+        "title": "Tunak Tunak Tun",
+        "why": "Harmonium chords pushing the chaal"
+      },
+      {
+        "artist": "Malkit Singh",
+        "title": "Tutak Tutak Tutiya",
+        "why": "Drone-based comp under a fast dhol"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Gibb Schreffler, Dhol: Drummers, Identities, and Modern Punjab, 2021",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Alison Arnold (ed.), The Garland Encyclopedia of World Music, Volume 5: South Asia, 2000",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Peter Manuel, Popular Musics of the Non-Western World, 1988",
+        "url": "",
+        "supports": "sections, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "South-Asian/Keys/bollywood-pop",
+    "genre": "South-Asian",
+    "instrument": "Keys",
+    "style": "bollywood-pop",
+    "app_id": null,
+    "also_called": [
+      "hindi-film-pop-keys",
+      "harmonium-pop"
+    ],
+    "era_region": "Mumbai and the diaspora, 1990-present",
+    "tempo_bpm": [
+      96,
+      126
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the comp stays on the straight grid under a light dholak lilt",
+    "setup": "Harmonium, acoustic piano or warm electric piano; harmonium is the period colour, piano the modern film-pop default. Short chord attacks with the dholak, no long pad sustain.",
+    "skeleton": "Left-hand open fifth on 1 and 3; right-hand triads on 1, the 'and' of 2, the 'and' of 3 and 4, answering the dholak's ta. The comp stays out of the vocal's octave.",
+    "figure_length_bars": 2,
+    "repetition": "One-bar comp repeated through the verse; the chorus adds the inversion lift",
+    "variation": "Moves the beat-4 chord to a first inversion, drops the last offbeat, or adds a ninth colour",
+    "phrase_ends": "An inversion and a push in bar 4; a stepwise rise or a drop to the tonic in bar 8",
+    "sections": {
+      "intro": "Hook on harmonium or piano, often unaccompanied",
+      "verse": "Short triads on the dholak accents, drone under the voice",
+      "pre_chorus": "Chords climb, then a beat-4 rest",
+      "chorus": "Fuller voicings, higher register, louder comp",
+      "bridge": "Percussion break with sparse chords",
+      "breakdown": "Harmonium alone under the voice",
+      "solo": "Chorus comp under the dance break",
+      "outro": "Final chord with the beat-1 hit"
+    },
+    "dynamics": "Verse 5-6, chorus 7-8; inner voices softer than the top; no pad wash",
+    "register": "MIDI 40..84 (E1 to C5; middle C = 60 = C3)",
+    "harmony": "Triads, first inversions, add9 and sus4 colour over a tonic drone; the harmonium avoids close low intervals",
+    "interplay": "Answers the dholak's ta and leaves the vocal's octave open; the bass and kick own the low end",
+    "fake_signs": [
+      "A pad holding through the verse with no comp",
+      "Chords in the vocal's octave for the whole song",
+      "Every bar with the same voicing and no inversion lift",
+      "Piano and harmonium both comping the same rhythm at full density"
+    ],
+    "references": [
+      {
+        "artist": "A. R. Rahman",
+        "title": "Chaiyya Chaiyya",
+        "why": "Harmonium and percussion trading short figures"
+      },
+      {
+        "artist": "Jatin-Lalit",
+        "title": "Bole Chudiyan",
+        "why": "Bright film-pop comp under a dance chorus"
+      },
+      {
+        "artist": "Shankar-Ehsaan-Loy",
+        "title": "Kal Ho Naa Ho",
+        "why": "Piano-led film-pop verse and chorus lift"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Gregory D. Booth, Behind the Curtain: Making Music in Mumbai's Film Studios, 2008",
+        "url": "",
+        "supports": "skeleton, sections, setup"
+      },
+      {
+        "source": "Anna Morcom, Hindi Film Songs and the Cinema, 2007",
+        "url": "",
+        "supports": "sections, phrase_ends"
+      },
+      {
+        "source": "Alison Arnold (ed.), The Garland Encyclopedia of World Music, Volume 5: South Asia, 2000",
+        "url": "",
+        "supports": "harmony, register"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "South-Asian/Keys/filmi-classic",
+    "genre": "South-Asian",
+    "instrument": "Keys",
+    "style": "filmi-classic",
+    "app_id": null,
+    "also_called": [
+      "classic-filmi-harmonium",
+      "old-hindi-film-keys"
+    ],
+    "era_region": "Mumbai, about 1955-1978",
+    "tempo_bpm": [
+      72,
+      112
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a light two-feel, played straight",
+    "setup": "Harmonium with accordion doubling, or piano: two-part texture, left-hand drone, right-hand melody. The harmonium doubles the voice and fills between phrases.",
+    "skeleton": "Left-hand open fifth on 1 and 3; right-hand single-note melody in the voice's register, following the mukhda and answering at phrase ends. Chords are sparse; the strings carry the pad.",
+    "figure_length_bars": 2,
+    "repetition": "The harmonium follows the tune rather than looping; the same phrase returns with the mukhda",
+    "variation": "Turns through the fourth or the second degree, or holds the flat third at the phrase end",
+    "phrase_ends": "A turn through the second degree back to the root in bar 4; a cadence with the strings in bar 8",
+    "sections": {
+      "intro": "Harmonium or accordion states the tune over a light tabla",
+      "verse": "Harmonium doubles the voice, left-hand drone, sparse chords",
+      "pre_chorus": "A held note or a short answer between phrases",
+      "chorus": "Fuller harmonium chords under the antara, strings above",
+      "bridge": "Instrumental solo, harmonium comps lightly",
+      "breakdown": "Harmonium alone under the voice",
+      "solo": "Light comp under the solo instrument",
+      "outro": "Final cadence with the strings"
+    },
+    "dynamics": "Soft, 4-6; the harmonium sits just under the voice, never above it",
+    "register": "MIDI 36..84 (C1 to C5; middle C = 60 = C3)",
+    "harmony": "Open fifth drone with a single-note melody; triads only at cadences; the flat third and raised seventh carry the mode",
+    "interplay": "Doubles the voice, fills only between phrases, and leaves the strings the top register",
+    "fake_signs": [
+      "A pad or block-chord comp under a through-composed melody",
+      "Harmonium louder than the singer",
+      "Modern add9 and sus chords in a 1960s film song",
+      "No answer line between vocal phrases"
+    ],
+    "references": [
+      {
+        "artist": "Lata Mangeshkar",
+        "title": "Lag Jaa Gale",
+        "why": "Harmonium doubling a slow filmi melody"
+      },
+      {
+        "artist": "Mohammed Rafi",
+        "title": "Chaudhvin Ka Chand",
+        "why": "Two-part harmonium texture in a 6/8-era song"
+      },
+      {
+        "artist": "Kishore Kumar",
+        "title": "Roop Tera Mastana",
+        "why": "Sparse harmonium answers between lines"
+      },
+      {
+        "artist": "Asha Bhosle",
+        "title": "Piya Tu Ab To Aaja",
+        "why": "Bright accordion and harmonium in a dance number"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Gregory D. Booth, Behind the Curtain: Making Music in Mumbai's Film Studios, 2008",
+        "url": "",
+        "supports": "skeleton, sections, setup"
+      },
+      {
+        "source": "Peter Manuel, Cassette Culture: Popular Music and Technology in North India, 1993",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Alison Arnold (ed.), The Garland Encyclopedia of World Music, Volume 5: South Asia, 2000",
+        "url": "",
+        "supports": "harmony, register"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "South-Asian/Keys/qawwali",
+    "genre": "South-Asian",
+    "instrument": "Keys",
+    "style": "qawwali",
+    "app_id": null,
+    "also_called": [
+      "qawwali-harmonium",
+      "sufi-harmonium"
+    ],
+    "era_region": "South Asia (India and Pakistan) and the diaspora, 13th century to present",
+    "tempo_bpm": [
+      80,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the lilt is the kaharva theka and the clap cycle",
+    "setup": "Harmonium, the frame instrument: continuous bellows, left-hand drone, right-hand melody that shadows the voice. No piano and no pad.",
+    "skeleton": "Left-hand open fifth as a continuous drone with a bellows re-attack at the 'and' of 3; right hand plays the vocal line in long notes and answers at the end of each phrase. The harmonium never stops.",
+    "figure_length_bars": 2,
+    "repetition": "The harmonium shadows every line; the same answer returns with each cycle, transposed to the mode",
+    "variation": "Turns through the fourth or second degree at the answer, or holds the flat third under a sustained vocal note",
+    "phrase_ends": "A turn through the second degree to the root in bar 4; a held tonic under the party's response in bar 8",
+    "sections": {
+      "intro": "Drone and a slow melodic phrase; the lead tests the tonic",
+      "verse": "Harmonium doubles the voice in long notes",
+      "pre_chorus": "Answer figure at the end of each line",
+      "chorus": "Fuller harmonium under the responding party",
+      "bridge": "Tarana or sargam, harmonium in unison with the voice",
+      "breakdown": "Drone alone under a held note",
+      "solo": "Light comp under the tabla or dholak solo",
+      "outro": "Final tonic on sam"
+    },
+    "dynamics": "Drone 5 with a 4 re-attack; melody 4-6; the harmonium never covers the voice or the claps",
+    "register": "MIDI 36..79 (C1 to G4; middle C = 60 = C3)",
+    "harmony": "Tonic drone with a modal melody; the flat third, fourth and flat seventh define the mode. No functional chord progressions.",
+    "interplay": "Frames the voice with the clap cycle, answers at line ends, and leaves the dholak and claps the rhythm",
+    "fake_signs": [
+      "A static synth pad instead of a harmonium with bellows and melody",
+      "Chord progressions with functional cadences under a modal melody",
+      "Harmonium stopping between phrases",
+      "Harmonium louder than the lead voice"
+    ],
+    "references": [
+      {
+        "artist": "Nusrat Fateh Ali Khan",
+        "title": "Allah Hoo Allah Hoo",
+        "why": "Harmonium shadowing the voice over a drone"
+      },
+      {
+        "artist": "Sabri Brothers",
+        "title": "Bhar Do Jholi Meri",
+        "why": "Harmonium answers within the clap cycle"
+      },
+      {
+        "artist": "Abida Parveen",
+        "title": "Tere Ishq Nachaya",
+        "why": "Continuous harmonium under a rising voice"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Regula Burckhardt Qureshi, Sufi Music of India and Pakistan: Sound, Context and Meaning in Qawwali, 1986",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      },
+      {
+        "source": "Alison Arnold (ed.), The Garland Encyclopedia of World Music, Volume 5: South Asia, 2000",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "James Kippen, The Tabla of Lucknow: A Cultural Analysis of a Musical Tradition, 1988",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "South-Asian/Keys/indian-fusion",
+    "genre": "South-Asian",
+    "instrument": "Keys",
+    "style": "indian-fusion",
+    "app_id": null,
+    "also_called": [
+      "indo-jazz-keys",
+      "modal-fusion-keys"
+    ],
+    "era_region": "India, Europe and the US, 1970s-present",
+    "tempo_bpm": [
+      92,
+      118
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a jazz-rock attack",
+    "setup": "Rhodes, acoustic piano or a warm analog poly; quartal voicings, no thirds in the comp. The keys stay out of the lead's register.",
+    "skeleton": "Left-hand two-note shell with the flat seventh on 1 and 3; right-hand quartal stacks on 1, the 'and' of 2 and the 'and' of 4, answering the lead. Sparse, modal, no functional cadences. Odd meter is out of scope for this card.",
+    "figure_length_bars": 2,
+    "repetition": "The vamp repeats under the solo; the comp changes colour rather than harmony",
+    "variation": "Moves the offbeat answer up a step, or adds a second quartal stack on the 'a' of 3",
+    "phrase_ends": "A quartal climb across bar 4; a longer climb and a home voicing at bar 8",
+    "sections": {
+      "intro": "Tacet under the drone, then a single shell as the theme starts",
+      "verse": "Sparse quartal comp on 1 and the offbeats",
+      "pre_chorus": "Shell only, or a held quartal stack under a tihai",
+      "chorus": "Busier comp, wider voicings",
+      "bridge": "Open vamp for the solo, two chords at most",
+      "breakdown": "Shell only, no right hand",
+      "solo": "Sparse answers to the lead, leaving the middle open",
+      "outro": "Home voicing on sam with the drone ringing"
+    },
+    "dynamics": "Verse 6-7, chorus 7-8; inner voices balanced, no pad wash",
+    "register": "MIDI 40..88 (E1 to E5; middle C = 60 = C3)",
+    "harmony": "Quartal stacks, shells with the flat seventh, modal pedal harmony. No functional ii-V motion and no thirds in the comp.",
+    "interplay": "Leaves the lead's register open, locks to the kick, and holds the modal colour against the drone",
+    "fake_signs": [
+      "Dense functional jazz voicings that fight the drone",
+      "A full pad under every solo phrase",
+      "Keys and lead in the same octave",
+      "Chord changes every bar in a one-chord vamp"
+    ],
+    "references": [
+      {
+        "artist": "Shakti",
+        "title": "Joy",
+        "why": "Sparse modal comp under violin and tabla"
+      },
+      {
+        "artist": "Indian Ocean",
+        "title": "Kandisa",
+        "why": "Guitar and keys sharing a modal vamp"
+      },
+      {
+        "artist": "Karsh Kale",
+        "title": "Distance",
+        "why": "Quartal colour under tabla and drone"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Indian fusion keyboard method found; the quartal comp is read from records and from modal jazz practice",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Alison Arnold (ed.), The Garland Encyclopedia of World Music, Volume 5: South Asia, 2000",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Gregory D. Booth and Bradley Shope (eds.), More than Bollywood: Studies in Indian Popular Music, 2014",
+        "url": "",
+        "supports": "era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "South-Asian/Keys/desi-hip-hop",
+    "genre": "South-Asian",
+    "instrument": "Keys",
+    "style": "desi-hip-hop",
+    "app_id": null,
+    "also_called": [
+      "desi-loop-keys",
+      "punjabi-rap-keys"
+    ],
+    "era_region": "Punjab, the South-Asian diaspora and India, 2000-present",
+    "tempo_bpm": [
+      82,
+      98
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none in this card; some tracks use a light 16th swing, stated on the card when written",
+    "setup": "Dark electric piano, pluck or bell sample; a two- or four-bar loop, often filtered. Sparse minor stabs, no pad.",
+    "skeleton": "Left-hand root and flat third as a shell on 1 and 3; right-hand minor triad stabs on 1 and 3, with added stabs on the 'and' of 2 and 4 in the hook. Nothing in between.",
+    "figure_length_bars": 2,
+    "repetition": "A two-bar loop, filtered in and out; the vocal and sample carry the variation",
+    "variation": "Adds stabs on the 'and' of 2 and 4, or filters the loop down for two bars",
+    "phrase_ends": "A first-inversion stab and a push in bar 4; the loop drops out at bar 8 for the hook",
+    "sections": {
+      "intro": "Filtered loop or a single pluck motif",
+      "verse": "Sparse stabs on 1 and 3, shell under the vocal",
+      "pre_chorus": "Loop filtered down, or stabs only",
+      "chorus": "Fuller loop with the added offbeat stabs",
+      "bridge": "Loop out for the beat switch",
+      "breakdown": "Pluck alone under the vocal",
+      "solo": "Loop only under the percussive break",
+      "outro": "Short stab tag or a hard stop"
+    },
+    "dynamics": "Verse 5-6, hook 6-7; the filter does most of the dynamic work",
+    "register": "MIDI 36..84 (C1 to C5; middle C = 60 = C3)",
+    "harmony": "Root, flat third and fifth; a minor triad with no extensions. The loop is one chord or two at most.",
+    "interplay": "Leaves the low end to the 808 and kick, answers the dhol sample, and stays out of the vocal's octave",
+    "fake_signs": [
+      "A bright pop piano loop over a trap frame",
+      "Chord changes every bar in a one-chord loop",
+      "Keys in the same octave as the vocal",
+      "A pad filling the space the beat was built to leave"
+    ],
+    "references": [
+      {
+        "artist": "Bohemia",
+        "title": "Kali Denali",
+        "why": "Sparse minor loop under a Punjabi rap"
+      },
+      {
+        "artist": "Divine",
+        "title": "Mere Gully Mein",
+        "why": "Dark filtered loop in a boom-bap frame"
+      },
+      {
+        "artist": "Nucleya",
+        "title": "Laung Gawacha",
+        "why": "Pluck motif over a dhol club beat"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated desi hip-hop keyboard method found; the loop is read from released records",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Gregory D. Booth and Bradley Shope (eds.), More than Bollywood: Studies in Indian Popular Music, 2014",
+        "url": "",
+        "supports": "era_region"
+      },
+      {
+        "source": "Peter Manuel, Cassette Culture: Popular Music and Technology in North India, 1993",
+        "url": "",
+        "supports": "variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low"
+    }
+  }
+]

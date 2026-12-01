@@ -1,0 +1,712 @@
+[
+  {
+    "id": "Brazilian/Bass/bossa-nova",
+    "genre": "Brazilian",
+    "instrument": "Bass",
+    "style": "bossa-nova",
+    "app_id": null,
+    "also_called": [
+      "bossa bass",
+      "bossa nova bass"
+    ],
+    "era_region": "Brazil, 1958 to present",
+    "tempo_bpm": [
+      120,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; long notes with a light 52-54% lilt on the anticipations",
+    "setup": "Acoustic double bass or a warm electric bass with flatwounds and the tone rolled off, played with fingers near the neck; low action, no slap",
+    "skeleton": "Root on beat 1 and fifth on beat 3, both long; the next chord is anticipated by a chromatic or diatonic approach on the 'and' of 4; the line stays in the low-middle register and never doubles the guitar's offbeat stabs.",
+    "figure_length_bars": 2,
+    "repetition": "The root-fifth frame repeats, but the anticipation changes with each chord, so the line is never a two-bar loop",
+    "variation": "The fifth moves to the 'and' of 2, the octave replaces the fifth, the approach becomes a chromatic note from below or a diatonic step from above",
+    "phrase_ends": "A two-beat approach in the last half of bar 4 (fifth, sixth, chromatic A); a longer climb at bar 8 into the chorus root",
+    "sections": {
+      "intro": "Often tacet, or plays a single long tonic under the guitar",
+      "verse": "Roots on 1 and fifths on 3, long and even, with one anticipation per bar",
+      "pre_chorus": "The anticipation moves earlier, to the 'a' of 3, and the notes shorten",
+      "chorus": "More movement: an octave on the 'and' of 1 and a fifth on the 'and' of 3, still legato",
+      "bridge": "Long pedal notes or a stepwise climb through the new harmony",
+      "breakdown": "Drops out, or holds a single tonic under piano and voice",
+      "solo": "Keeps the root-fifth frame under a guitar or flute solo, with one chromatic approach per chord",
+      "outro": "A final root and fifth held, or a short chromatic tag into the tonic"
+    },
+    "dynamics": "Beat-1 root at 7 to 8, fifth at 6, anticipations at 5 to 6; no accents above 8",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Roots, fifths and octaves with chromatic or diatonic approach notes; extended chords are implied by the piano and guitar, so the bass stays on the basic triad tones",
+    "interplay": "Locks to the kick's 1 and 3, follows the guitar's thumb bass, and leaves the offbeat stabs to the guitar and piano",
+    "fake_signs": [
+      "Walking jazz quarter notes under a bossa where the style wants long roots and fifths",
+      "Slap, pops or fret noise in a style that is played almost entirely legato",
+      "Bass playing on the same offbeat as the guitar's chord stabs",
+      "Every bar identical with no anticipation of the next chord",
+      "A thin, bright tone with the lows rolled off"
+    ],
+    "references": [
+      {
+        "artist": "João Gilberto",
+        "title": "Chega de Saudade",
+        "why": "The bass follows the guitar's thumb, not a walking line"
+      },
+      {
+        "artist": "Stan Getz and João Gilberto",
+        "title": "The Girl from Ipanema",
+        "why": "Long root-fifth frame with a light anticipation"
+      },
+      {
+        "artist": "Antônio Carlos Jobim",
+        "title": "Wave",
+        "why": "Chromatic approaches under a through-composed harmony"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Oscar Stagnaro, The Latin Bass Book, 2001",
+        "url": "",
+        "supports": "skeleton, harmony, variation"
+      },
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "sections, interplay, fake_signs"
+      },
+      {
+        "source": "Ray Brown Aligned Basslines Dataset, 2025",
+        "url": "https://huggingface.co/datasets/xavriley/RayBrownAlignedBasslines",
+        "supports": "phrase_ends, repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Brazilian/Bass/samba",
+    "genre": "Brazilian",
+    "instrument": "Bass",
+    "style": "samba",
+    "app_id": null,
+    "also_called": [
+      "samba bass",
+      "samba de roda bass"
+    ],
+    "era_region": "Brazil, 1930s to present",
+    "tempo_bpm": [
+      92,
+      116
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none in the bass; a light long-short lilt in the caixa and tamborim above it",
+    "setup": "Electric bass with flatwounds or an upright, fingers, tone slightly dark; a short mute on the beat-1 note and a longer beat-2 note",
+    "skeleton": "Root on beat 1 and fifth on beat 2 of the 2/4 bar, with a chromatic approach on the last sixteenth; the second bar adds the octave on the 'a' of 1; the bass locks to the surdo's 1 and 2 and leaves the tamborim's offbeats alone.",
+    "figure_length_bars": 2,
+    "repetition": "The two-bar cell repeats under a verse, with the approach note changing for each chord",
+    "variation": "The octave replaces the fifth on beat 2, the approach moves to the '&' of 2, the second bar walks up 5-6-b7",
+    "phrase_ends": "A two-beat climb in the last half of bar 4 (fifth, sixth, chromatic A); a longer walk at bar 8 into the chorus",
+    "sections": {
+      "intro": "Tacet, or a single surdo-doubling root per bar",
+      "verse": "Roots and fifths locked to the surdo, one anticipation per bar",
+      "pre_chorus": "The octave appears on the 'a' of 1 and the line pushes toward the chorus",
+      "chorus": "More syncopation: octave on the 'a' of 1, fifth on the '&' of 2, chromatic approach at the end",
+      "bridge": "Long notes or a stepwise descent, leaving the percussion to carry the rhythm",
+      "breakdown": "Drops out for the parada, re-entering on the last sixteenth",
+      "solo": "Keeps the two-bar cell under a cavaquinho or flute solo",
+      "outro": "A final root and fifth, or a unison parada hit with the bateria"
+    },
+    "dynamics": "Beat-1 root at 7, beat-2 fifth at 6 to 7, approach at 5; the chorus raises every note by one level",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Roots, fifths, octaves and chromatic approaches; the seventh and ninth are left to the cavaquinho and piano",
+    "interplay": "Locks to the surdo on 1 and 2, answers the tamborim's cell, and stays out of the caixa's sixteenth stream",
+    "fake_signs": [
+      "A rock eighth-note root pulse with no fifth or anticipation",
+      "Slap and pop in a samba that wants a round, muted finger tone",
+      "Bass filling every sixteenth, which erases the surdo's half-note feel",
+      "No octave or approach at the phrase end, so the chorus arrives flat",
+      "Playing through the parada instead of stopping with the bateria"
+    ],
+    "references": [
+      {
+        "artist": "Cartola",
+        "title": "As Rosas Não Falam",
+        "why": "A sparse bass that marks the surdo and leaves the voice alone"
+      },
+      {
+        "artist": "Paulinho da Viola",
+        "title": "Foi um Rio que Passou em Minha Vida",
+        "why": "Root-fifth frame with a cavaquinho comping above"
+      },
+      {
+        "artist": "Clara Nunes",
+        "title": "Conto de Areia",
+        "why": "A fuller samba with the bass pushing the chorus"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Oscar Stagnaro, The Latin Bass Book, 2001",
+        "url": "",
+        "supports": "skeleton, harmony, variation"
+      },
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "sections, interplay, fake_signs"
+      },
+      {
+        "source": "Duduka Da Fonseca and Bob Weiner, Brazilian Rhythms for Drumset, 1991",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Brazilian/Bass/batucada",
+    "genre": "Brazilian",
+    "instrument": "Bass",
+    "style": "batucada",
+    "app_id": null,
+    "also_called": [
+      "bateria bass",
+      "samba batucada bass"
+    ],
+    "era_region": "Brazil, 1930s to present",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Electric bass or a tuba-like low brass doubling the surdo, fingers, short mute on beat 1 and a longer note on beat 2",
+    "skeleton": "Batucada has no bass. When one is added it doubles the surdo: root on beat 1 (short) and fifth on beat 2 (long), with almost no syncopation, because the percussion owns the sixteenths.",
+    "figure_length_bars": 2,
+    "repetition": "The same two notes repeat for as long as the bateria holds the groove",
+    "variation": "The fifth moves to the octave for a refrain, or the bass drops out for a parada and re-enters on the next block",
+    "phrase_ends": "The bass stops with the bateria's parada on beat 1, then re-enters with the surdo",
+    "sections": {
+      "intro": "Absent; the bateria starts alone",
+      "verse": "Root and fifth doubling the surdo, nothing else",
+      "pre_chorus": "The bass drops out and returns on the parada",
+      "chorus": "The same two notes, louder, with the octave on beat 2",
+      "bridge": "Absent, or a single pedal under a call",
+      "breakdown": "Absent",
+      "solo": "Absent; a batucada solo is percussion",
+      "outro": "Stops on the final parada with the bateria"
+    },
+    "dynamics": "Beat-1 root at 6 to 7, beat-2 fifth at 7 to 8; no ghost notes",
+    "register": "MIDI 28..50 (E1 to D3; middle C = 60 = C3)",
+    "harmony": "Root and fifth only; the style has no harmonic comping role for the bass",
+    "interplay": "Doubles the surdo and stays out of the caixa, tamborim and agogô layers; the bass is an optional reinforcement, not a voice of the bateria",
+    "fake_signs": [
+      "A busy syncopated bass line under a batucada, which fights the percussion",
+      "Slap and pop in a style that wants a plain low pulse",
+      "Bass playing through a parada",
+      "A bass present at all in a passage that is meant to be unaccompanied percussion"
+    ],
+    "references": [
+      {
+        "artist": "Carlinhos Brown",
+        "title": "A Namorada",
+        "why": "A low pulse reinforcing a layered percussion arrangement"
+      },
+      {
+        "artist": "Monobloco",
+        "title": "Monobloco Ao Vivo",
+        "why": "A large bateria with a minimal low end"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated batucada bass method or dataset found; batucada is unaccompanied percussion and the bass is an optional surdo doubling, so every field here is inferred from the ensemble role",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay, phrase_ends"
+      },
+      {
+        "source": "Ed Uribe, The Essence of Brazilian Percussion and Drum Set, 1993",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Brazilian/Bass/partido-alto",
+    "genre": "Brazilian",
+    "instrument": "Bass",
+    "style": "partido-alto",
+    "app_id": null,
+    "also_called": [
+      "partido alto bass"
+    ],
+    "era_region": "Rio de Janeiro, Brazil, 1930s to present",
+    "tempo_bpm": [
+      96,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "a light long-short lilt, long sixteenth about 55-58% and short about 42-45%, matching the tamborim on a straight grid",
+    "setup": "Electric bass with flatwounds or an upright, fingers, round tone, short notes with a light mute",
+    "skeleton": "Root on 1, fifth on the 'a' of 1, root again on the '&' of 2, octave on 3, fifth on the 'a' of 3, approach on the 'e' of 4; the line answers the tamborim cell and leaves the last sixteenth for the vocal pickup.",
+    "figure_length_bars": 1,
+    "repetition": "The cell repeats under the solo verses, with the approach changing for each chord",
+    "variation": "The octave moves to the 'a' of 2, the root on the '&' of 2 becomes a fifth, the approach becomes a chromatic note from below",
+    "phrase_ends": "A one-beat climb in the last beat of bar 4; a two-beat walk at bar 8 into the refrain",
+    "sections": {
+      "intro": "Tacet under the tamborim and pandeiro",
+      "verse": "The full cell at low volume, leaving the last sixteenth open for the soloist",
+      "pre_chorus": "The octave appears on the 'a' of 1 and the line pushes",
+      "chorus": "The cell thickens with an extra root on the '&' of 3 and a fifth on the 'a' of 4",
+      "bridge": "Long notes or a stepwise walk under a new tamborim call",
+      "breakdown": "Drops out for the surdo and voice, re-entering on the last sixteenth",
+      "solo": "The cell continues under the tamborim solo, at verse volume",
+      "outro": "Stops on the parada with the circle, or fades on the cell"
+    },
+    "dynamics": "Root at 7, octave at 7, fifths at 6, approaches at 5; the refrain raises the octave to 8",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Roots, fifths, octaves and chromatic approaches; sevenths are implied by the cavaquinho and piano",
+    "interplay": "Answers the tamborim rather than the kick, and leaves the last sixteenth open for the sung pickup",
+    "fake_signs": [
+      "A straight rock or funk bass line with no tamborim answer",
+      "Playing on the last sixteenth and covering the vocal pickup",
+      "Slap and pop in a style that wants a round finger tone",
+      "The same one-bar loop for a whole refrain with no approach change",
+      "Ignoring the parada"
+    ],
+    "references": [
+      {
+        "artist": "Martinho da Vila",
+        "title": "Casa de Bamba",
+        "why": "A bass that answers the tamborim and leaves the vocal room"
+      },
+      {
+        "artist": "Candeia",
+        "title": "Dia de Graça",
+        "why": "The circle groove with a light swung sixteenth feel"
+      },
+      {
+        "artist": "Chico Buarque",
+        "title": "Partido Alto",
+        "why": "The cell stated clearly under a composed arrangement"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Oscar Stagnaro, The Latin Bass Book, 2001",
+        "url": "",
+        "supports": "skeleton, harmony, variation"
+      },
+      {
+        "source": "No dedicated partido-alto bass method or dataset found; the style is covered inside general samba bass chapters, so its section behaviour, phrase ends and interplay are inferred",
+        "url": "",
+        "supports": "sections, phrase_ends, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Brazilian/Bass/baiao",
+    "genre": "Brazilian",
+    "instrument": "Bass",
+    "style": "baiao",
+    "app_id": null,
+    "also_called": [
+      "baião bass"
+    ],
+    "era_region": "Northeast Brazil, 1940s to present",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a forward lean into beat 1",
+    "setup": "Electric bass or upright, fingers, round tone with a short mute; the bass doubles the zabumba's bom and leaves the stick tá alone",
+    "skeleton": "Root on beat 1 and fifth on beat 2, both short; a passing sixth on the 'a' of 1 or an octave on the '&' of 2 leads back to the next bar; the bass doubles the zabumba's bom and never the stick.",
+    "figure_length_bars": 2,
+    "repetition": "The two-beat frame repeats with the passing note changing at phrase ends",
+    "variation": "The octave replaces the fifth on beat 2, the passing note moves to the '&' of 2, the second bar walks 5-6-b7",
+    "phrase_ends": "A one-beat 6-b7-A climb in the last beat of bar 4; a two-beat walk at bar 8 into the refrain",
+    "sections": {
+      "intro": "Tacet under the solo accordion",
+      "verse": "Root and fifth, short and even, with the bom",
+      "pre_chorus": "The passing note moves earlier and the line pushes",
+      "chorus": "The octave appears on beat 2 and the line is louder",
+      "bridge": "Long notes or a stepwise descent under the new harmony",
+      "breakdown": "Drops out for the accordion and voice",
+      "solo": "Keeps the two-beat frame under the accordion solo",
+      "outro": "Lands on the tonic with the trio"
+    },
+    "dynamics": "Beat-1 root at 7 to 8, beat-2 fifth at 6, passing note at 5",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Roots, fifths, octaves and passing sixths or sevenths; no jazz extensions",
+    "interplay": "Doubles the zabumba's bom and leaves the tá and the triangle to the drum; supports the accordion's bass line",
+    "fake_signs": [
+      "A walking jazz line under a two-beat baião",
+      "Bass playing on every sixteenth, which erases the bom-tá alternation",
+      "Slap and pop in a style that wants a round, short note",
+      "No passing note at the phrase end",
+      "A 4/4 rock feel under a 2/4 baião"
+    ],
+    "references": [
+      {
+        "artist": "Luiz Gonzaga",
+        "title": "Asa Branca",
+        "why": "The two-beat bass under the zabumba and accordion"
+      },
+      {
+        "artist": "Dominguinhos",
+        "title": "Eu Só Quero um Xodó",
+        "why": "A modern baião with the bass locked to the bom"
+      },
+      {
+        "artist": "Jackson do Pandeiro",
+        "title": "Chiclete com Banana",
+        "why": "A fast Northeast groove with a sparse low end"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "skeleton, harmony, interplay, fake_signs"
+      },
+      {
+        "source": "Oscar Stagnaro, The Latin Bass Book, 2001",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "No dedicated baião bass method or dataset found; the bass role is inferred from the zabumba and accordion roles described in the genre literature",
+        "url": "",
+        "supports": "sections, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Brazilian/Bass/forro",
+    "genre": "Brazilian",
+    "instrument": "Bass",
+    "style": "forro",
+    "app_id": null,
+    "also_called": [
+      "forró bass",
+      "forro pe-de-serra bass"
+    ],
+    "era_region": "Northeast Brazil, 1950s to present",
+    "tempo_bpm": [
+      110,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the push comes from the zabumba, with the second tá slightly late",
+    "setup": "Electric bass, fingers, bright round tone with a short mute; in the electronic forró, a synth bass doubles the same line",
+    "skeleton": "Continuous 8ths: root, fifth, octave, fifth across the 2/4 bar, with the octave on beat 2 and a chromatic approach on the '&' of 2; the line pushes with the zabumba's tá.",
+    "figure_length_bars": 2,
+    "repetition": "The 8th-note figure repeats under a verse, with the approach changing at the phrase end",
+    "variation": "The octave moves to beat 2, the fifth becomes a sixth, the last sixteenth becomes a walk 5-6-b7",
+    "phrase_ends": "A one-beat climb in the last beat of bar 4; a two-beat walk at bar 8 into the refrain",
+    "sections": {
+      "intro": "Tacet under the zabumba and triangle",
+      "verse": "The 8th-note root-fifth-octave figure at medium volume",
+      "pre_chorus": "The figure moves to 16ths and the octave doubles",
+      "chorus": "The line is louder, with an octave on every beat and a walk at the end",
+      "bridge": "Long notes under a minor-key or subdominant detour",
+      "breakdown": "Stops for the break, re-enters on the refrain",
+      "solo": "Keeps the 8th-note figure under the accordion solo",
+      "outro": "Lands on the tonic with the trio"
+    },
+    "dynamics": "Beat-1 root at 8, other 8ths at 6 to 7, approach at 5",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Roots, fifths, octaves and chromatic approaches; no jazz extensions",
+    "interplay": "Locks to the zabumba's bom and leaves the tá to the drum; the triangle keeps the top and the accordion answers the voice",
+    "fake_signs": [
+      "A rock or funk bass line with a backbeat under a 2/4 forró",
+      "Whole notes with no 8th-note push",
+      "Slap and pop in a style that wants a round finger tone",
+      "No octave or approach at the phrase end",
+      "A bass that ignores the zabumba's tá"
+    ],
+    "references": [
+      {
+        "artist": "Luiz Gonzaga",
+        "title": "Asa Branca",
+        "why": "A sparse bass under the zabumba and accordion"
+      },
+      {
+        "artist": "Dominguinhos",
+        "title": "Eu Só Quero um Xodó",
+        "why": "A modern forró with a driving 8th-note bass"
+      },
+      {
+        "artist": "Elba Ramalho",
+        "title": "De Volta pro Aconchego",
+        "why": "A stage forró with the low end pushing the refrain"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "skeleton, fake_signs"
+      },
+      {
+        "source": "Oscar Stagnaro, The Latin Bass Book, 2001",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "No dedicated forró bass method or dataset found; the bass role is inferred from the zabumba, triangle and accordion roles, so its sections and phrase ends are low confidence",
+        "url": "",
+        "supports": "sections, phrase_ends, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Brazilian/Bass/mpb",
+    "genre": "Brazilian",
+    "instrument": "Bass",
+    "style": "mpb",
+    "app_id": null,
+    "also_called": [
+      "música popular brasileira bass",
+      "musica popular brasileira bass"
+    ],
+    "era_region": "Brazil, 1965 to present",
+    "tempo_bpm": [
+      62,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the time follows the lyric, with rubato sections",
+    "setup": "Acoustic upright or a warm electric bass with flatwounds, fingers, long notes and a soft attack",
+    "skeleton": "Long roots with melodic movement: root on 1 held, a third or fifth on the '&' of 2, the next chord's approach on the '&' of 4; in bridges the line walks in quarter notes; the bass follows the harmony's inversions rather than a fixed pattern.",
+    "figure_length_bars": 2,
+    "repetition": "The line changes with each chord and each verse; MPB avoids a fixed loop",
+    "variation": "A counterline in the bridge, an octave on a chorus root, a rest under a rubato bar",
+    "phrase_ends": "A stepwise approach in the last beat of bar 4; a longer walk or a held tonic at bar 8",
+    "sections": {
+      "intro": "Often tacet; the bass enters on the first sung verse",
+      "verse": "Long roots with one melodic move per bar",
+      "pre_chorus": "The line moves to 8ths and climbs",
+      "chorus": "Longer notes, wider leaps, a counterline under the voice",
+      "bridge": "A walking quarter-note line or a pedal",
+      "breakdown": "Drops out for voice and piano",
+      "solo": "A melodic counterline under the solo",
+      "outro": "A held tonic or a short tag"
+    },
+    "dynamics": "Roots at 7, melodic moves at 5 to 6, no accents above 7",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Chord roots, thirds, fifths, sevenths and chromatic approaches; the bass follows inversions and pedal points rather than a fixed pattern",
+    "interplay": "Follows the piano's left hand and the vocal phrasing; leaves the middle register to the piano and the voice",
+    "fake_signs": [
+      "A repeated root pattern that ignores the chord inversions",
+      "A busy funk or pop line under a slow ballad",
+      "No rubato and no rests under the voice",
+      "Slap and pop in a style that wants a soft, long tone",
+      "Every bar the same length and articulation"
+    ],
+    "references": [
+      {
+        "artist": "Chico Buarque",
+        "title": "Construção",
+        "why": "A bass that follows a through-composed harmony"
+      },
+      {
+        "artist": "Milton Nascimento",
+        "title": "Travessia",
+        "why": "Long notes and a melodic counterline under the voice"
+      },
+      {
+        "artist": "Djavan",
+        "title": "Flor de Lis",
+        "why": "Chromatic approaches and wide voicings"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Oscar Stagnaro, The Latin Bass Book, 2001",
+        "url": "",
+        "supports": "skeleton, harmony, variation"
+      },
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "interplay, fake_signs"
+      },
+      {
+        "source": "No dedicated MPB bass method or dataset found; MPB bass is learned from recordings and general Latin bass technique, so its sections and phrase ends are inferred",
+        "url": "",
+        "supports": "sections, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Brazilian/Bass/samba-funk",
+    "genre": "Brazilian",
+    "instrument": "Bass",
+    "style": "samba-funk",
+    "app_id": null,
+    "also_called": [
+      "samba rock bass",
+      "samba funk bass"
+    ],
+    "era_region": "Brazil, 1970 to present",
+    "tempo_bpm": [
+      95,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a light long-short lilt on the ghost notes, with the backbeat straight",
+    "setup": "Electric bass with roundwounds, fingers or a light slap, active EQ, bridge pickup for bite; dead notes used as percussion",
+    "skeleton": "Syncopated 16ths: root on 1, octave on the '&' of 1, dead note on beat 2, root on the '&' of 2, fifth on 3, octave on the '&' of 3, dead note on beat 4, approach on the '&' of 4; octaves and pops are played with the fingers or a slap.",
+    "figure_length_bars": 1,
+    "repetition": "The one-bar riff repeats for a whole section, with the approach changing at the end",
+    "variation": "The dead note moves to the 'e' of 2, the octave on the 'a' of 3 becomes a fifth, the last approach becomes a slide",
+    "phrase_ends": "A one-beat 5-6-b7-A climb in the last beat of bar 4; a two-beat slap run at bar 8 into the chorus",
+    "sections": {
+      "intro": "The riff alone for 4 to 8 bars",
+      "verse": "The full syncopated riff at medium volume, dead notes light",
+      "pre_chorus": "The riff moves to 16ths and the dead notes become ghosts",
+      "chorus": "Octaves on every beat, pops on the 'a' of 1 and 3, louder",
+      "bridge": "A samba break or a pedal under the horns",
+      "breakdown": "Bass and drums alone for 2 to 4 bars",
+      "solo": "The riff continues under a guitar or horn solo",
+      "outro": "A unison hit or a fade on the riff"
+    },
+    "dynamics": "Roots at 8 to 9, octaves at 7, dead notes at 3 to 4, approaches at 5 to 6",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Roots, octaves, fifths and dead notes with chromatic approaches; sevenths and ninths are left to the Rhodes or Clavinet",
+    "interplay": "Shares its accent map with the kick; the dead notes leave room for the snare ghosts; the riff stops when the horns enter",
+    "fake_signs": [
+      "Root quarter notes with no syncopation or dead notes",
+      "A rock or disco line with no samba ghosting",
+      "Slap used as a solo trick instead of a rhythmic accent",
+      "Kick and bass with different accents",
+      "A clean, thin tone with no bite"
+    ],
+    "references": [
+      {
+        "artist": "Banda Black Rio",
+        "title": "Maria Fumaça",
+        "why": "A tight samba-funk bass riff locked to the kick"
+      },
+      {
+        "artist": "Jorge Ben",
+        "title": "Ponta de Lança Africano (Umbabarauma)",
+        "why": "A syncopated low end under a samba groove"
+      },
+      {
+        "artist": "Tim Maia",
+        "title": "Sossego",
+        "why": "Brazilian soul-funk with octaves and dead notes"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Oscar Stagnaro, The Latin Bass Book, 2001",
+        "url": "",
+        "supports": "skeleton, harmony, variation"
+      },
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "interplay, fake_signs"
+      },
+      {
+        "source": "No dedicated samba-funk bass method or dataset found; the style is covered in recordings and general Latin bass technique, so its sections and phrase ends are inferred",
+        "url": "",
+        "supports": "sections, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  }
+]

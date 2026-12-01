@@ -1,0 +1,534 @@
+[
+  {
+    "id": "World-Europe/Keys/flamenco-buleria",
+    "genre": "World-Europe",
+    "instrument": "Keys",
+    "style": "flamenco-buleria",
+    "app_id": null,
+    "also_called": [
+      "bulerias",
+      "buleria",
+      "guitarra por bulerias"
+    ],
+    "era_region": "Andalusia, Spain (Jerez, Seville, Cadiz), 19th century to present",
+    "tempo_bpm": [
+      96,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "12/8",
+        "grouping": "3+3+3+3"
+      }
+    ],
+    "feel": "aksak: 12-beat compas written as 12/8, accents on the sung counts 12, 3, 6, 8 and 10 (steps 1, 4, 7, 9 and 11), 3+3+2+2+2 eighths apart against the 3+3+3+3 notation",
+    "swing": "none (even eighths; the compas accents do the work)",
+    "setup": "Voice: nylon-string flamenco guitar comping, played on a piano or a classical guitar patch. Left hand takes the thumb (bass on the compas accents); right hand takes the fingers (rasgueo triads between the accents). Bright, dry, no sustain pedal",
+    "skeleton": "Twelve-beat compas in 12/8. Left hand: root on counts 12 and 3 (steps 1 and 4), fifth on count 6 (step 7). Right hand: a three-note rasgueo on the eighths between the accents (steps 2, 5, 8, 10, 12), with the last strum of the cycle the loudest. The accents are 3+3+2+2+2 eighths apart even though the bar is notated 3+3+3+3",
+    "figure_length_bars": 1,
+    "repetition": "The compas repeats unchanged under the letra; the chords change, the rhythm does not",
+    "variation": "1 to 3 steps: a repeated thumb root on count 8, an extra strum on count 10, a strum on count 5",
+    "phrase_ends": "Llamada: thumb on fifth, b7 and a chromatic approach across counts 6 to 11, with a five-strum rasgueo over the top",
+    "sections": {
+      "intro": "Solo falseta or rasgueo alone; the left hand may state the compas without the right",
+      "verse": "Cante: thumb and rasgueo at medium density, chords on the offbeats only",
+      "pre_chorus": "No pre-chorus; a subida on the last two counts lifts into the estribillo",
+      "chorus": "Estribillo: thumb on the octave instead of the fifth, louder rasgueo, the same accent map",
+      "bridge": "Falseta: the right hand takes a melodic line while the thumb keeps the compas",
+      "breakdown": "Rasgueo alone, or the compas on muted strings",
+      "solo": "Baile or guitar solo: compas only, no melodic fills",
+      "outro": "Cierre: a rasgueo roll and a three-chord descent to the tonic"
+    },
+    "dynamics": "Thumb 6 to 9, rasgueo 5 to 8, with the strum on count 11 the loudest in the cycle; the accents are louder than any fill",
+    "register": "MIDI 41..76",
+    "harmony": "Plain triads in the Andalusian cadence (i, VII, VI, V), with an added 9 or a suspended 4 in the rasgueo and no jazz extensions; the guitar capo moves the key but not the shape",
+    "interplay": "The thumb is the bass line the double bass doubles; the rasgueo answers the palmas; both leave the cante's middle register open",
+    "fake_signs": [
+      "Block chords on every eighth with no thumb and no rasgueo separation",
+      "A 4/4 comping pattern with a backbeat",
+      "Jazz voicings (maj7, 9ths) in a plain triad idiom",
+      "Sustain pedal blurring the compas",
+      "Fills that stop the compas instead of playing across it"
+    ],
+    "references": [
+      {
+        "artist": "Paco de Lucía",
+        "title": "El Chorruelo",
+        "why": "The compas under the falseta: thumb on the accents, rasgueo in the gaps"
+      },
+      {
+        "artist": "Camarón de la Isla",
+        "title": "Homenaje a Federico",
+        "why": "Guitar comping that stays out of the singer's way while the compas keeps turning"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Gerhard Graf-Martinez, Flamenco Guitar Method, Vol. 1, 2002",
+        "url": "",
+        "supports": "skeleton, harmony, dynamics, phrase_ends"
+      },
+      {
+        "source": "Claus Schreiner (ed.), Flamenco: Gypsy Dance and Music from Andalusia, 1990",
+        "url": "",
+        "supports": "sections, era_region, interplay"
+      },
+      {
+        "source": "No dedicated keyboard reduction of flamenco compas found; the two-hand split is an adaptation of the guitar's thumb and fingers",
+        "url": "",
+        "supports": "setup, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "World-Europe/Keys/flamenco-rumba",
+    "genre": "World-Europe",
+    "instrument": "Keys",
+    "style": "flamenco-rumba",
+    "app_id": null,
+    "also_called": [
+      "rumba flamenca",
+      "rumba gitana",
+      "guitarra por rumba"
+    ],
+    "era_region": "Andalusia and Catalonia, Spain, 20th century to present",
+    "tempo_bpm": [
+      90,
+      118
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; a light push on the upstrokes is optional and is not swing)",
+    "setup": "Voice: rumba flamenca guitar, played on a piano or a classical guitar patch. Left hand on the thumb roots, right hand on the down-up strum of beats 2 and 4",
+    "skeleton": "4/4, 16 steps. Thumb root on 1 and 3 (steps 1 and 9); fingers strum on 2 and 4 with an upstroke on the 'and' of each (steps 5, 7, 13, 15). Four strums per bar in a straight 4/4, with no 12-count and no displaced accent map",
+    "figure_length_bars": 1,
+    "repetition": "The strum repeats for the whole copla; the chord changes under it",
+    "variation": "1 to 3 steps: a fifth in the thumb on beat 4, an extra strum on the 'and' of 3, an upstroke on the 'a' of 4",
+    "phrase_ends": "The thumb walks b7 and the chromatic approach across beats 3 and 4 under two closing strums",
+    "sections": {
+      "intro": "Guitar rasgueo alone for 4 or 8 bars",
+      "verse": "Cante: thumb on 1 and 3, strums on 2 and 4, nothing on the offbeat 16ths",
+      "pre_chorus": "No separate pre-chorus; the guitar's subida marks the lift",
+      "chorus": "Estribillo: louder strums, an extra upstroke on the 'and' of 3, the thumb on the fifth at the cadence",
+      "bridge": "Falseta or solo over the same strum",
+      "breakdown": "Rasgueo alone or muted strings",
+      "solo": "Guitar solo with the comping pattern underneath",
+      "outro": "Final rasgueo on the tonic, one strum, no roll"
+    },
+    "dynamics": "Thumb 7 to 8, downstrokes 6, upstrokes 5; the strum stays even because the groove, not the dynamics, carries the style",
+    "register": "MIDI 40..79",
+    "harmony": "Triads with an added 9 in the rumba strum, dominant sevenths at cadences, the Andalusian cadence or a simple i-IV-V loop; no jazz extensions",
+    "interplay": "Locks with the kick on 1 and 3 and with the side-stick on 2 and 4; leaves beats 2 and 4's offbeats to the bass and the cajon",
+    "fake_signs": [
+      "A 12-beat bulerias compas over a 4/4 rumba",
+      "Block chords on every beat with no upstroke",
+      "A backbeat accent on 2 and 4 that fights the strum",
+      "Too many strings, so the strum turns into a wall of sound",
+      "No descent at the phrase end"
+    ],
+    "references": [
+      {
+        "artist": "Paco de Lucía",
+        "title": "Entre dos aguas",
+        "why": "The rumba strum itself: down on 2 and 4, up on the 'and', thumb roots on 1 and 3"
+      },
+      {
+        "artist": "Gipsy Kings",
+        "title": "Bamboléo",
+        "why": "A large-venue rumba strum with the chords sitting high and dry"
+      },
+      {
+        "artist": "Camarón de la Isla",
+        "title": "Volando voy",
+        "why": "A relaxed rumba where the guitar chords answer the voice rather than fill every gap"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Gerhard Graf-Martinez, Flamenco Guitar Method, Vol. 2, 2003",
+        "url": "",
+        "supports": "skeleton, harmony, dynamics"
+      },
+      {
+        "source": "Claus Schreiner (ed.), Flamenco: Gypsy Dance and Music from Andalusia, 1990",
+        "url": "",
+        "supports": "sections, era_region, interplay"
+      },
+      {
+        "source": "No dedicated keyboard reduction of rumba flamenca found; the two-hand split is an adaptation of the guitar's thumb and strum",
+        "url": "",
+        "supports": "setup, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "World-Europe/Keys/musette-waltz",
+    "genre": "World-Europe",
+    "instrument": "Keys",
+    "style": "musette-waltz",
+    "app_id": null,
+    "also_called": [
+      "valse musette",
+      "bal musette",
+      "accordéon musette"
+    ],
+    "era_region": "France (Paris and Auvergne), about 1900 to present",
+    "tempo_bpm": [
+      168,
+      204
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (even eighths; the lilt is in the one-beat-per-bar pompe)",
+    "setup": "Voice: French musette accordion. Left hand on the bass and chord buttons (root on beat 1, chord on beats 2 and 3); right hand on the 'pah-pah' chords in the bright musette register. A piano can copy the split but not the musette tuning",
+    "skeleton": "3/4, 12 steps. Left hand: bass button root on beat 1 (the 'oom'), fifth on beats 2 and 3. Right hand: one triad on each of beats 2 and 3 (the 'pah-pah'). Three equal beats, the third as strong as the second, and no backbeat",
+    "figure_length_bars": 1,
+    "repetition": "The oom-pah-pah repeats for the whole 8 or 16 bar strain with no fills",
+    "variation": "1 to 3 steps: an octave lift on the 'and' of 3, a third 'pah' chord, a chromatic approach in the last beat",
+    "phrase_ends": "The last bar of a strain adds b7 and a chromatic approach across beats 2 and 3, then the tonic on the next downbeat; the final bar ritardandos",
+    "sections": {
+      "intro": "Accordion alone, or four bars of oom-pah-pah before the melody enters",
+      "verse": "Couplet: root on 1, chords on 2 and 3, nothing else",
+      "pre_chorus": "No pre-chorus; a register change or a two-bar banjo break marks the lift",
+      "chorus": "Refrain: same accompaniment, brighter register, a lighter touch on beat 3",
+      "bridge": "Accordion or banjo solo over the oom-pah-pah",
+      "breakdown": "Accordion and banjo, or accordion alone",
+      "solo": "Accordion solo; the left hand keeps the three beats and the right hand joins the melody",
+      "outro": "Ritardando over the last two bars and a final tonic chord on beat 1"
+    },
+    "dynamics": "Beat 1 at 8, the 'pah' chords at 6, the third beat never weaker than the second; the melody register is left clear",
+    "register": "MIDI 43..84",
+    "harmony": "Triads only, major and minor, with the third doubled in the musette register; dominant sevenths at cadences; no added-note chords",
+    "interplay": "The left-hand bass is the only low voice when there is no double bass; the right-hand chords answer the melody on beats 2 and 3; the banjo's offbeats sit between them",
+    "fake_signs": [
+      "A 4/4 pop comp with a backbeat",
+      "Root-position block chords on all three beats",
+      "A weak third beat, which turns the waltz into a limp",
+      "Jazz extensions in a plain triad style",
+      "No ritardando at the end"
+    ],
+    "references": [
+      {
+        "artist": "Yvette Horner",
+        "title": "Reine de musette",
+        "why": "The musette register and the one-strong-two-light accompaniment"
+      },
+      {
+        "artist": "Aimable",
+        "title": "Le dénicheur",
+        "why": "The 'pompe' rhythm: bass on 1, chord on 2 and 3, melody above"
+      },
+      {
+        "artist": "André Verchuren",
+        "title": "Au vieux bal musette",
+        "why": "Dance-hall musette with the accompaniment kept dry and even"
+      }
+    ],
+    "sources": [
+      {
+        "source": "André Astier and Joss Baselli, Méthode d'accordéon, Henry Lemoine",
+        "url": "",
+        "supports": "setup, skeleton, dynamics"
+      },
+      {
+        "source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Vol. 8: Europe, 2000",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "No dedicated musette harmony study found; the triad vocabulary is inferred from the repertoire and marked low",
+        "url": "",
+        "supports": "harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "World-Europe/Keys/klezmer-freylekhs",
+    "genre": "World-Europe",
+    "instrument": "Keys",
+    "style": "klezmer-freylekhs",
+    "app_id": null,
+    "also_called": [
+      "freylekhs",
+      "freilach",
+      "klezmer accompaniment"
+    ],
+    "era_region": "Eastern Europe (Bessarabia, Galicia, Ukraine) and North America, 19th century to present",
+    "tempo_bpm": [
+      132,
+      168
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (even eighths; the spring is in the offbeat 'tsum')",
+    "setup": "Voice: the klezmer accompaniment around a clarinet. Piano, accordion or tsimbl: left hand on the roots at 1 and 3, right hand on the offbeat 'tsum' triads in the clarinet's register, never on the melody",
+    "skeleton": "4/4, 16 steps, two-feel. Left hand roots on 1 and 3 (steps 1 and 9); right hand triads on the 'and' of every beat (steps 3, 7, 11, 15), the 'tsum' that answers the clarinet. The chords sit between the beats, not on them",
+    "figure_length_bars": 1,
+    "repetition": "The two-feel repeats under the A and B strains; it is accompaniment, so it must not become a melody",
+    "variation": "1 to 3 steps: a fifth answer in the left hand on the 'and' of 2, a doubled offbeat, a chromatic approach in the last beat",
+    "phrase_ends": "The last bar of a strain walks b7, fifth and the chromatic approach in the left hand while the right hand closes with one chord",
+    "sections": {
+      "intro": "Clarinet doina; the keys hold a drone or rest",
+      "verse": "A strain: roots on 1 and 3, offbeat chords, no fills",
+      "pre_chorus": "No pre-chorus; the last two bars of the A strain push the offbeat",
+      "chorus": "B strain: louder offbeat chords, the left hand on every beat",
+      "bridge": "Clarinet or accordion solo; the keys drop to roots only",
+      "breakdown": "Clarinet alone, or a drum break",
+      "solo": "Clarinet solo; the keys answer only at phrase ends",
+      "outro": "Coda: the tune accelerates, the keys keep the two-feel to the final unison hit"
+    },
+    "dynamics": "Roots 7 to 8, offbeat chords 5 to 6; the offbeat is lighter than the beat so the clarinet stays on top",
+    "register": "MIDI 45..84",
+    "harmony": "Triads, major and minor, over the klezmer modes (freygish, misheberakh, adonoy molokh); the raised fourth and flat second come from the mode, so the chords stay simple and let the melody carry the colour",
+    "interplay": "Answers the clarinet's phrases on the offbeats; the left hand locks with the bass and tuba on 1 and 3; the tsimbl or accordion doubles the offbeat chords an octave up",
+    "fake_signs": [
+      "Chords on every beat with no offbeat 'tsum'",
+      "A piano comp that plays the clarinet's melody",
+      "Jazz voicings and substitutions in a modal folk repertoire",
+      "A rock backbeat that straightens the two-feel",
+      "No accelerando in the coda"
+    ],
+    "references": [
+      {
+        "artist": "Klezmer Conservatory Band",
+        "title": "Tants a Freylekhs",
+        "why": "Offbeat chords under a clarinet lead, roots on 1 and 3"
+      },
+      {
+        "artist": "Naftule Brandwein",
+        "title": "Der Heyser Bulgar",
+        "why": "The same accompaniment language: the band answers the clarinet between its phrases"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Henry Sapoznik and Pete Sokolow, The Compleat Klezmer, 1987",
+        "url": "",
+        "supports": "sections, harmony, phrase_ends, era_region"
+      },
+      {
+        "source": "Seth Rogovoy, Klezmer! Jewish Music from Old World to Our American Century, 2000",
+        "url": "",
+        "supports": "interplay, era_region"
+      },
+      {
+        "source": "No dedicated klezmer keyboard method found; the offbeat 'tsum' is adapted from the repertoire's accompaniment practice",
+        "url": "",
+        "supports": "skeleton, setup, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "World-Europe/Keys/fado",
+    "genre": "World-Europe",
+    "instrument": "Keys",
+    "style": "fado",
+    "app_id": null,
+    "also_called": [
+      "fado de Lisboa",
+      "fado corrido",
+      "fado canção"
+    ],
+    "era_region": "Portugal (Lisbon, Coimbra), about 1820 to present",
+    "tempo_bpm": [
+      58,
+      84
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight and unhurried; rubato belongs to the singer)",
+    "setup": "Voice: the sparse guitar-and-voice backing of fado. Left hand takes the guitarra portuguesa's bass, right hand takes the viola's quiet chords on beats 2 and 4; a piano or a muted guitar patch, no sustain pedal",
+    "skeleton": "4/4, 16 steps, two chords and one root. Left hand root on 1, right hand a triad on 2 and a triad on 4 (steps 5 and 13). Nothing on the offbeats, nothing in the second half of the bar unless the phrase turns. The voice is the melody and the guitarra is the ornament; the keys are the floor",
+    "figure_length_bars": 2,
+    "repetition": "The same two-bar marking repeats under the whole strophe, following the guitar's chords",
+    "variation": "1 to 3 steps: a fifth in the left hand on beat 3, a soft chord on the 'and' of 3, a chromatic approach at the end of a strophe",
+    "phrase_ends": "The last bar descends b7, 6 and a chromatic approach in the left hand under three quiet chords",
+    "sections": {
+      "intro": "Rests; the guitarra portuguesa introduces the piece alone",
+      "verse": "Letra: root on 1, chords on 2 and 4, both quiet",
+      "pre_chorus": "No pre-chorus; the guitar's harmonic turn marks the refrain",
+      "chorus": "Refrão: the same marking with the descending b7 and 6 in the left hand",
+      "bridge": "Rests or holds a pedal under the guitarra solo",
+      "breakdown": "Rests; voice and viola only",
+      "solo": "Holds the roots and chords under the guitarra solo",
+      "outro": "Final cadence on the tonic, one chord, no fill"
+    },
+    "dynamics": "Root 6, chords 4 to 5; the keys are quieter than the voice and the guitarra at all times",
+    "register": "MIDI 40..79",
+    "harmony": "Triads in minor keys, with the harmonic minor's raised seventh at cadences and a descending bass line (root, b7, 6) as the signature move; no jazz extensions",
+    "interplay": "Follows the singer's breath and the guitar's chord changes; the left hand doubles the guitarra's bass, the right hand supports the viola; nothing competes with the voice",
+    "fake_signs": [
+      "A pop comp with chords on every beat",
+      "A backbeat accent on 2 and 4",
+      "Fills at the end of every verse",
+      "Sustain pedal blurring the harmony",
+      "Playing louder than the singer"
+    ],
+    "references": [
+      {
+        "artist": "Amália Rodrigues",
+        "title": "Barco Negro",
+        "why": "The accompaniment marks the chord and leaves the phrasing to the voice"
+      },
+      {
+        "artist": "Mariza",
+        "title": "Ó Gente da Minha Terra",
+        "why": "Modern fado with sparse guitar chords under a close voice"
+      },
+      {
+        "artist": "Carlos do Carmo",
+        "title": "Lisboa Menina e Moça",
+        "why": "Orchestral fado where the harmony supports rather than drives"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Paul Vernon, A History of the Portuguese Fado, 1998",
+        "url": "",
+        "supports": "sections, era_region, interplay"
+      },
+      {
+        "source": "No dedicated fado keyboard method found; the part is an adaptation of the viola's chords and the guitarra's bass",
+        "url": "",
+        "supports": "skeleton, setup, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "World-Europe/Keys/tarantella",
+    "genre": "World-Europe",
+    "instrument": "Keys",
+    "style": "tarantella",
+    "app_id": null,
+    "also_called": [
+      "tarantella napoletana",
+      "pizzica",
+      "taranta"
+    ],
+    "era_region": "Southern Italy (Naples, Puglia, Sicily), 17th century to present",
+    "tempo_bpm": [
+      152,
+      184
+    ],
+    "meters": [
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (even eighths in 6/8)",
+    "setup": "Voice: organetto and dance-band keys. Left hand bass on the two dotted-quarter beats, right hand chords on the last eighth of each group, where the tambourine accents",
+    "skeleton": "6/8, 12 steps in two groups of six. Left hand root on step 1 and fifth on step 7; right hand a triad on step 3 and step 9, the last eighth of each group. The tambourine keeps the eighth pulse, so the keys can stay on two chords per bar",
+    "figure_length_bars": 1,
+    "repetition": "One bar repeated for the whole dance, with the tempo rising across the performance",
+    "variation": "1 to 3 steps: a root on the fifth eighth, a chord on the fifth eighth, an octave lift in the left hand at the bar end",
+    "phrase_ends": "The last bar of a strain adds an octave lift and a chromatic approach in the last three eighths",
+    "sections": {
+      "intro": "Rests while the tambourine sets the 6/8, or holds a drone",
+      "verse": "Dance tune A: root and fifth, chords on 3 and 9",
+      "pre_chorus": "No pre-chorus; the B strain arrives with a louder tambourine",
+      "chorus": "B strain: an extra chord on the fifth eighth, same two accents",
+      "bridge": "Organetto or mandolin solo over the same comp",
+      "breakdown": "Rests; tambourine and claps only",
+      "solo": "Root and fifth under the solo",
+      "outro": "Coda: the tempo accelerates, the comp stays to the final unison hit"
+    },
+    "dynamics": "Bass 8 and 6, chords 6 and 5; the two dotted-quarter beats are the only strong moments",
+    "register": "MIDI 43..84",
+    "harmony": "Triads in minor keys with a raised seventh at the cadence; the organetto doubles the melody in thirds, but the comping itself stays on root, fifth and triad",
+    "interplay": "Locks with the tambourine's accents on the last eighth of each group and with the bass on the two dotted-quarter beats; leaves the melody free",
+    "fake_signs": [
+      "A 4/4 comp with a backbeat",
+      "Chords on every eighth, which fights the tambourine",
+      "A fixed tempo with no accelerando",
+      "Jazz extensions in a folk dance",
+      "Fills that break the 6/8"
+    ],
+    "references": [
+      {
+        "artist": "Christina Pluhar and L'Arpeggiata",
+        "title": "Tarantella napoletana, Tono hypodorico",
+        "why": "The 6/8 comp and the tambourine accent on the last eighth of each group"
+      },
+      {
+        "artist": "Gioachino Rossini",
+        "title": "La Danza (Tarantella napoletana)",
+        "why": "Concert tarantella: the two-beat harmony under an accelerating 6/8"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Vol. 8: Europe, 2000",
+        "url": "",
+        "supports": "sections, era_region, setup"
+      },
+      {
+        "source": "Ernesto de Martino, The Land of Remorse: A Study of Southern Italian Tarantism, 2005 (English translation)",
+        "url": "",
+        "supports": "era_region"
+      },
+      {
+        "source": "No dedicated tarantella keyboard method found; the comp is adapted from organetto practice",
+        "url": "",
+        "supports": "skeleton, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  }
+]

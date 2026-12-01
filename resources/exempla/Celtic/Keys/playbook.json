@@ -1,0 +1,707 @@
+[
+  {
+    "id": "Celtic/Keys/reel",
+    "genre": "Celtic",
+    "instrument": "Keys",
+    "style": "reel",
+    "app_id": null,
+    "also_called": [
+      "reel-piano",
+      "session-piano"
+    ],
+    "era_region": "Ireland and the Irish diaspora, 18th century to present",
+    "tempo_bpm": [
+      96,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "2/2",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the lilt is in the bowing and the rolls, not in a triplet grid",
+    "setup": "Grand piano or upright, or piano accordion; left hand root-fifth, right hand three-note chords. In a session the keys are an accompaniment voice, not the melody, unless the accordion is the lead.",
+    "skeleton": "Left hand puts a root and fifth under the two strong pulses; the right hand answers with short three-note chords around the pulse, more offbeat than onbeat, and the chord plan is held for 2 or 4 bars.",
+    "figure_length_bars": 1,
+    "repetition": "Repeats the cut-time LH bass / RH offbeat chord vamp under each 8-bar reel part.",
+    "variation": "Opens an add9 or first-inversion triad on the 'and' of 3 at bar 3 or bar 7.",
+    "phrase_ends": "Bar 4: two rising RH inversions in the last beat. Bar 8: a full-bar cadential chord walk.",
+    "sections": {
+      "intro": "Tacet, or a bare left-hand root-fifth under the melody's first phrase.",
+      "verse": "The A part: the basic vamp for 8 bars, with the chord plan held for 2 or 4 bars.",
+      "pre_chorus": "No pre-chorus; the two bars before the B part move to the new chord on the bar line.",
+      "chorus": "The B part: left-hand octaves, right-hand chords on every 8th, a brighter register.",
+      "bridge": "A third part or the next tune: keep the vamp, change the chord plan.",
+      "breakdown": "A slow air or song: tacet, or a single root-fifth per bar.",
+      "solo": "Second time: add the inversions and add9 colours held back on the first pass.",
+      "outro": "A final tonic chord with the left-hand root, held; no fill."
+    },
+    "dynamics": "LH downbeats at 7-8; RH offbeat vamps crisp at 5-6.",
+    "register": "MIDI 36..84 (C2 to C6; middle C = 60 = C3)",
+    "harmony": "Modal: Ionian, Dorian, Mixolydian or Aeolian. Chord plans are I, IV, V, bVII and the relative minor; voicings are open fifths, triads and the occasional add9, with 7ths rare.",
+    "interplay": "Leaves the melody's register free; locks with the bass root and the bodhran's pulse; answers the melody's phrase ends, never fills over them.",
+    "fake_signs": [
+      "A chord on every beat",
+      "Jazz 7ths and 9ths in a modal tune",
+      "Right hand in the melody's octave",
+      "A block chord on every downbeat",
+      "Filling the phrase-end roll"
+    ],
+    "references": [
+      {
+        "artist": "Michael Coleman",
+        "title": "The Morning Dew",
+        "why": "Sligo reel phrasing and the pulse an accompanist follows"
+      },
+      {
+        "artist": "The Bothy Band",
+        "title": "The Bucks of Oranmore",
+        "why": "Bouzouki and bass locking to the two pulses"
+      },
+      {
+        "artist": "Altan",
+        "title": "The Shaskeen Reel",
+        "why": "A modern band's chord plan and bass placement"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Geraldine Cotter, Seinn an Piano",
+        "url": "",
+        "supports": "skeleton, harmony, dynamics"
+      },
+      {
+        "source": "Peter Romero, Irish Traditional Piano Accompaniment (Blayne Chastain course)",
+        "url": "https://blaynechastain.com/courses/trad-piano",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+        "url": "",
+        "supports": "sections, era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Celtic/Keys/jig",
+    "genre": "Celtic",
+    "instrument": "Keys",
+    "style": "jig",
+    "app_id": null,
+    "also_called": [
+      "jig-piano",
+      "double-jig-piano"
+    ],
+    "era_region": "Ireland and the Irish diaspora, 18th century to present",
+    "tempo_bpm": [
+      116,
+      138
+    ],
+    "meters": [
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the lift is in the 3+3 grouping",
+    "setup": "Grand piano or upright, or piano accordion; left hand root-fifth, right hand three-note chords. In a session the keys are an accompaniment voice, not the melody, unless the accordion is the lead.",
+    "skeleton": "Left hand root and fifth on the two dotted-quarter pulses; the right hand answers with a short chord on the 2nd eighth of each pulse. The chord plan changes every 2 or 4 bars.",
+    "figure_length_bars": 1,
+    "repetition": "Cycles the 6/8 boom-chick-a vamp (LH on pulses 1 and 4, RH chord answers on the off-eighths).",
+    "variation": "Adds an inverted triad or open fifth on the final eighth of bar 4.",
+    "phrase_ends": "Bar 4: a light RH lift on pulse 2. Bar 8: a two-pulse cadential turn into the B part.",
+    "sections": {
+      "intro": "Tacet, or a bare left-hand root-fifth on the first pulse.",
+      "verse": "The A part: the basic vamp for 8 bars, with the chord plan held for 2 or 4 bars.",
+      "pre_chorus": "No pre-chorus; the two bars before the B part keep the vamp and move to the new chord.",
+      "chorus": "The B part: left-hand octaves, right-hand chords on both pulses, a brighter register.",
+      "bridge": "A third part or the next jig.",
+      "breakdown": "A slow air: tacet.",
+      "solo": "Second time: add an inversion on the last 8th of each pulse.",
+      "outro": "A final tonic chord, held."
+    },
+    "dynamics": "LH pulses 1 and 4 sit at 7; RH chord answers bounce at 5-6.",
+    "register": "MIDI 36..84 (C2 to C6; middle C = 60 = C3)",
+    "harmony": "Modal: Ionian, Dorian, Mixolydian or Aeolian. Chord plans are I, IV, V and the relative minor; the left hand often omits the third to keep the mode open.",
+    "interplay": "Leaves the melody's 8th stream free; locks with the bass root and the bodhran's two pulses.",
+    "fake_signs": [
+      "Playing 6/8 as 3/4",
+      "A chord on every 8th",
+      "Left hand on every pulse with no space",
+      "Jazz extensions in a modal tune",
+      "Filling the last 8th of the phrase"
+    ],
+    "references": [
+      {
+        "artist": "The Bothy Band",
+        "title": "The Kesh Jig",
+        "why": "The dum te tek pulse at session speed"
+      },
+      {
+        "artist": "The Chieftains",
+        "title": "The Frost Is All Over",
+        "why": "Pipes and fiddle over a light jig pulse"
+      },
+      {
+        "artist": "Traditional",
+        "title": "The Lark in the Morning",
+        "why": "A standard jig for hearing the 3+3 grouping"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Geraldine Cotter, Seinn an Piano",
+        "url": "",
+        "supports": "skeleton, harmony, dynamics"
+      },
+      {
+        "source": "Peter Romero, Irish Traditional Piano Accompaniment (Blayne Chastain course)",
+        "url": "https://blaynechastain.com/courses/trad-piano",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+        "url": "",
+        "supports": "sections, era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Celtic/Keys/slip-jig",
+    "genre": "Celtic",
+    "instrument": "Keys",
+    "style": "slip-jig",
+    "app_id": null,
+    "also_called": [
+      "slip-jig-piano",
+      "nine-eight-piano"
+    ],
+    "era_region": "Ireland and the Irish diaspora, 18th century to present",
+    "tempo_bpm": [
+      108,
+      126
+    ],
+    "meters": [
+      {
+        "meter": "9/8",
+        "grouping": "6+6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the lift is in the 3+3+3 grouping",
+    "setup": "Grand piano or upright, or piano accordion; left hand root-fifth, right hand three-note chords. In a session the keys are an accompaniment voice, not the melody, unless the accordion is the lead.",
+    "skeleton": "Left hand root and fifth on the three pulses; the right hand answers on the 2nd eighth of each pulse. The third pulse returns to the root.",
+    "figure_length_bars": 1,
+    "repetition": "Holds the three-pulse 9/8 accompaniment pattern cleanly across each 8-bar section.",
+    "variation": "Shifts the third-pulse RH voicing up an inversion on bar 3 or bar 7.",
+    "phrase_ends": "Bar 4: a gentle RH chordal lift on the third pulse. Bar 8: a three-pulse turnaround into the repeat.",
+    "sections": {
+      "intro": "Tacet, or a bare left-hand root-fifth on the first pulse.",
+      "verse": "The A part: the three-pulse vamp for 8 bars, with the third pulse on the root.",
+      "pre_chorus": "No pre-chorus; the last two bars keep the vamp and drop the right-hand ghost.",
+      "chorus": "The B part: the same with a stronger third pulse and a brighter right-hand chord.",
+      "bridge": "A jig or the next slip jig.",
+      "breakdown": "A slow air: tacet.",
+      "solo": "Second time: add an inversion on the third pulse.",
+      "outro": "A final tonic chord, held."
+    },
+    "dynamics": "Pulse 1 leads at 7-8; pulses 2 and 3 stay airy at 5.",
+    "register": "MIDI 36..84 (C2 to C6; middle C = 60 = C3)",
+    "harmony": "Modal: Ionian, Dorian or Mixolydian. Chord plans are I, IV, V and the relative minor; the third pulse returns to the tonic chord.",
+    "interplay": "Marks the first pulse and the third-pulse root; leaves the middle of the phrase to the melody.",
+    "fake_signs": [
+      "Accenting every 3 steps",
+      "A chord on every pulse",
+      "No third-pulse root",
+      "Jazz extensions in a modal tune",
+      "Filling the phrase-end pulse"
+    ],
+    "references": [
+      {
+        "artist": "The Bothy Band",
+        "title": "The Butterfly",
+        "why": "The 3-pulse lilt and the long melodic line"
+      },
+      {
+        "artist": "Traditional",
+        "title": "The Drops of Brandy",
+        "why": "A slip jig with a clear three-pulse cadence"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Marie McTeague, Piano Accompaniment Basics (Online Academy of Irish Music)",
+        "url": "",
+        "supports": "sections, dynamics, variation"
+      },
+      {
+        "source": "Mirella Murray, Irish Piano Accordion Technique (Online Academy of Irish Music)",
+        "url": "",
+        "supports": "skeleton (accordion left hand), variation"
+      },
+      {
+        "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+        "url": "",
+        "supports": "sections, era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Celtic/Keys/slide",
+    "genre": "Celtic",
+    "instrument": "Keys",
+    "style": "slide",
+    "app_id": null,
+    "also_called": [
+      "slide-piano",
+      "single-jig-piano"
+    ],
+    "era_region": "Ireland and the Irish diaspora, 18th century to present",
+    "tempo_bpm": [
+      128,
+      148
+    ],
+    "meters": [
+      {
+        "meter": "12/8",
+        "grouping": "3+3+3+3"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the tune leans forward by phrase, not by swing",
+    "setup": "Grand piano or upright, or piano accordion; left hand root-fifth, right hand three-note chords. In a session the keys are an accompaniment voice, not the melody, unless the accordion is the lead.",
+    "skeleton": "Left hand root and fifth on each of the four beats; the right hand answers on the 2nd eighth of each beat, short and light.",
+    "figure_length_bars": 1,
+    "repetition": "Keeps the brisk 12/8 four-pulse vamp light so the Kerry slide lilt breathes.",
+    "variation": "Swaps one RH offbeat triad for a sus2 or open fifth at the 4-bar join.",
+    "phrase_ends": "Bar 4: a brief RH push on pulse 4. Bar 8: a two-pulse chord walk into the next part.",
+    "sections": {
+      "intro": "Tacet, or a bare left-hand root-fifth on beat 1.",
+      "verse": "The A part: the four-beat vamp for 8 bars, short and light.",
+      "pre_chorus": "No pre-chorus; the last two beats lean forward without adding chords.",
+      "chorus": "The B part: the same with a brighter chord on beats 3 and 4.",
+      "bridge": "The next slide or a polka.",
+      "breakdown": "A slow air: tacet.",
+      "solo": "Second time: add an inversion on beat 4.",
+      "outro": "A final tonic chord, held."
+    },
+    "dynamics": "Pulses 1 and 3 anchor at 7; offbeat RH chords stay light at 4-5.",
+    "register": "MIDI 36..84 (C2 to C6; middle C = 60 = C3)",
+    "harmony": "Modal: Ionian, Dorian or Mixolydian. Chord plans are I, IV, V and the relative minor; voicings are light triads and open fifths.",
+    "interplay": "Keeps the four-beat pulse under a fast melody; the right hand stays out of the 8th surface.",
+    "fake_signs": [
+      "A jig vamp at slide tempo",
+      "A chord on every 8th",
+      "A heavy left hand",
+      "Jazz extensions in a modal tune",
+      "Filling the phrase-end beat"
+    ],
+    "references": [
+      {
+        "artist": "Denis Murphy and Julia Clifford",
+        "title": "The Star above the Garter",
+        "why": "Sliabh Luachra slide phrasing at speed"
+      },
+      {
+        "artist": "The Chieftains",
+        "title": "The Star above the Garter",
+        "why": "A band arrangement of the same slide"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Geraldine Cotter, Seinn an Piano",
+        "url": "",
+        "supports": "skeleton, harmony, dynamics"
+      },
+      {
+        "source": "Marie McTeague, Piano Accompaniment Basics (Online Academy of Irish Music)",
+        "url": "",
+        "supports": "sections, dynamics, variation"
+      },
+      {
+        "source": "Mirella Murray, Irish Piano Accordion Technique (Online Academy of Irish Music)",
+        "url": "",
+        "supports": "skeleton (accordion left hand), variation"
+      },
+      {
+        "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+        "url": "",
+        "supports": "sections, era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Celtic/Keys/hornpipe",
+    "genre": "Celtic",
+    "instrument": "Keys",
+    "style": "hornpipe",
+    "app_id": null,
+    "also_called": [
+      "hornpipe-piano",
+      "swung-reel-piano"
+    ],
+    "era_region": "Ireland and the Irish diaspora, 18th century to present",
+    "tempo_bpm": [
+      80,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "swung 8ths, long-short about 2:1; the right-hand chord lands on the swung offbeat",
+    "setup": "Grand piano or upright, or piano accordion; left hand root-fifth, right hand three-note chords. In a session the keys are an accompaniment voice, not the melody, unless the accordion is the lead.",
+    "skeleton": "Left hand root and fifth on beats 1 and 3; the right hand answers with a short chord on the swung offbeat. The chord plan changes every 2 or 4 bars.",
+    "figure_length_bars": 1,
+    "repetition": "Repeats the swung 4/4 vamp with dotted-eighth RH chord answers behind the melody.",
+    "variation": "Adds a swung passing chord on beat 4 at bar 4 and a wider inversion in the B part.",
+    "phrase_ends": "Bar 4: a swung beat-4 dominant turn. Bar 8: a two-beat chordal cadence into the repeat.",
+    "sections": {
+      "intro": "Tacet, or a bare left-hand root-fifth on beat 1.",
+      "verse": "The A part: the swung vamp for 8 bars, with the right-hand chord on the offbeat.",
+      "pre_chorus": "No pre-chorus; the last two bars keep the swing and drop the right-hand ghost.",
+      "chorus": "The B part: the same with a stronger offbeat chord and a brighter register.",
+      "bridge": "A third part or the next hornpipe.",
+      "breakdown": "A slow air: tacet.",
+      "solo": "Second time: add an inversion on the rolled beat.",
+      "outro": "A final tonic chord, held."
+    },
+    "dynamics": "LH beats 1 and 3 at 7-8; swung RH answers at 5-6.",
+    "register": "MIDI 36..84 (C2 to C6; middle C = 60 = C3)",
+    "harmony": "Modal: Ionian, Dorian, Mixolydian or Aeolian. Chord plans are I, IV, V, bVII and the relative minor; 7ths are rare and the third is often left out of the left hand.",
+    "interplay": "Locks with the swung offbeat and the bass root; leaves the rolled phrase end to the melody.",
+    "fake_signs": [
+      "Straight chords that ignore the swing",
+      "A chord on every 8th",
+      "Left hand on every beat",
+      "Jazz extensions in a modal tune",
+      "Filling the rolled beat"
+    ],
+    "references": [
+      {
+        "artist": "The Chieftains",
+        "title": "The Blackbird",
+        "why": "A set dance hornpipe with a deliberate swing"
+      },
+      {
+        "artist": "Traditional",
+        "title": "The Boys of Bluehill",
+        "why": "The standard hornpipe lilt"
+      },
+      {
+        "artist": "Traditional",
+        "title": "The Harvest Home",
+        "why": "The swung 8ths and the rolled phrase end"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Geraldine Cotter, Seinn an Piano",
+        "url": "",
+        "supports": "skeleton, harmony, dynamics"
+      },
+      {
+        "source": "Peter Romero, Irish Traditional Piano Accompaniment (Blayne Chastain course)",
+        "url": "https://blaynechastain.com/courses/trad-piano",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+        "url": "",
+        "supports": "sections, era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Celtic/Keys/polka",
+    "genre": "Celtic",
+    "instrument": "Keys",
+    "style": "polka",
+    "app_id": null,
+    "also_called": [
+      "polka-piano",
+      "two-four-piano"
+    ],
+    "era_region": "Ireland and the Irish diaspora, 18th century to present",
+    "tempo_bpm": [
+      118,
+      138
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the bounce is in the second beat",
+    "setup": "Grand piano or upright, or piano accordion; left hand root-fifth, right hand three-note chords. In a session the keys are an accompaniment voice, not the melody, unless the accordion is the lead.",
+    "skeleton": "Left hand root and fifth on the two beats; the right hand answers with a short chord after each beat. The second beat pushes into the next bar.",
+    "figure_length_bars": 1,
+    "repetition": "Drives the tight 2/4 LH-root / RH-offbeat vamp steadily through each 8-bar polka part.",
+    "variation": "Adds a quick double-stab on the 'and' of 2 at bar 4.",
+    "phrase_ends": "Bar 4: a crisp upbeat chord stab. Bar 8: a two-beat V-I turnaround into the next part.",
+    "sections": {
+      "intro": "Tacet, or a bare left-hand root-fifth on beat 1.",
+      "verse": "The A part: the two-beat vamp for 8 bars, with the second beat pushing.",
+      "pre_chorus": "No pre-chorus; the last two bars push the second beat.",
+      "chorus": "The B part: the same with a stronger second beat and a brighter chord.",
+      "bridge": "The next polka or a slide.",
+      "breakdown": "A slow air: tacet.",
+      "solo": "Second time: add an inversion on the 'and' of 1.",
+      "outro": "A final tonic chord, held."
+    },
+    "dynamics": "LH downbeats punch at 8; RH offbeats snap cleanly at 6.",
+    "register": "MIDI 36..84 (C2 to C6; middle C = 60 = C3)",
+    "harmony": "Modal: Ionian, Dorian or Mixolydian. Chord plans are I, IV, V and the relative minor; voicings are triads and open fifths, with the third in the right hand.",
+    "interplay": "Locks with the bass root and the accordion's second beat; the right hand stays short.",
+    "fake_signs": [
+      "A march vamp, with both beats equally heavy",
+      "A chord on every 8th",
+      "A heavy left hand",
+      "Jazz extensions in a modal tune",
+      "Filling the phrase-end beat"
+    ],
+    "references": [
+      {
+        "artist": "Denis Murphy and Julia Clifford",
+        "title": "The Ballydesmond Polkas",
+        "why": "Sliabh Luachra polka sets"
+      },
+      {
+        "artist": "Traditional",
+        "title": "Maggie in the Woods",
+        "why": "The two-beat bounce and the second-beat push"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Geraldine Cotter, Seinn an Piano",
+        "url": "",
+        "supports": "skeleton, harmony, dynamics"
+      },
+      {
+        "source": "Peter Romero, Irish Traditional Piano Accompaniment (Blayne Chastain course)",
+        "url": "https://blaynechastain.com/courses/trad-piano",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+        "url": "",
+        "supports": "sections, era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Celtic/Keys/strathspey",
+    "genre": "Celtic",
+    "instrument": "Keys",
+    "style": "strathspey",
+    "app_id": null,
+    "also_called": [
+      "strathspey-piano",
+      "scottish-dance-piano"
+    ],
+    "era_region": "Scotland and the Scottish diaspora, 18th century to present",
+    "tempo_bpm": [
+      108,
+      128
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none in the 8ths; the Scotch snap is a short-long 16th figure on the beat",
+    "setup": "Grand piano or upright, or piano accordion; left hand root-fifth, right hand three-note chords. In a session the keys are an accompaniment voice, not the melody, unless the accordion is the lead.",
+    "skeleton": "Left hand root and fifth on beats 1 and 3; the right hand plays a short chord on the snap (beats 2 and 4), then a lighter chord on the release after each snap.",
+    "figure_length_bars": 1,
+    "repetition": "Matches the heavy four-beat strathspey cadence with deliberate LH bass and snapped RH chords.",
+    "variation": "Adds a sharp dotted-rhythm chord echo on beat 4 at bar 4.",
+    "phrase_ends": "Bar 4: a firm half-cadence chord on beats 3-4. Bar 8: a stately cadential resolution.",
+    "sections": {
+      "intro": "Tacet, or a bare left-hand root-fifth on beat 1.",
+      "verse": "The A part: the snap vamp for 8 bars, with the right-hand chord on beats 2 and 4.",
+      "pre_chorus": "No pre-chorus; the last two bars keep the snap and drop the right-hand ghost.",
+      "chorus": "The B part: the same with a stronger snap on beat 4.",
+      "bridge": "A new part, or the reel that follows.",
+      "breakdown": "A slow air: tacet.",
+      "solo": "Second time: add an inversion on the 'and' of 2.",
+      "outro": "A final snapped chord and a root on the tonic."
+    },
+    "dynamics": "Beats 1 and 3 lead at 8; snapped RH chords accent at 6-7.",
+    "register": "MIDI 36..84 (C2 to C6; middle C = 60 = C3)",
+    "harmony": "Modal, with the Scotch snap. Chord plans are I, IV, V and the relative minor; the right hand adds a snapped chord after the left-hand root, and 7ths are rare.",
+    "interplay": "Shares the snap with the melody and the bass; the right-hand chord is part of the ensemble snap.",
+    "fake_signs": [
+      "Dotted 8ths in the wrong order, long-short",
+      "A reel vamp with no snap",
+      "A chord on every 8th",
+      "Jazz extensions in a modal tune",
+      "Filling the snapped beat"
+    ],
+    "references": [
+      {
+        "artist": "James Scott Skinner",
+        "title": "The Devil in the Kitchen",
+        "why": "The Scotch snap and the dance lift"
+      },
+      {
+        "artist": "James Scott Skinner",
+        "title": "The Laird of Drumblair",
+        "why": "A strathspey melody with snaps on the strong beats"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated strathspey keyboard-accompaniment method verified; the vamp is adapted from the Scottish dance-band piano practice and the Irish piano tutors listed",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "J. Murray Neil, The Scots Fiddle, 1999",
+        "url": "",
+        "supports": "sections, phrase_ends"
+      },
+      {
+        "source": "Alastair J. Hardie, The Caledonian Companion, 1992",
+        "url": "",
+        "supports": "harmony, variation"
+      },
+      {
+        "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+        "url": "",
+        "supports": "interplay, era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Celtic/Keys/march",
+    "genre": "Celtic",
+    "instrument": "Keys",
+    "style": "march",
+    "app_id": null,
+    "also_called": [
+      "march-piano",
+      "two-four-march-piano"
+    ],
+    "era_region": "Ireland, Scotland and the diaspora, 18th century to present",
+    "tempo_bpm": [
+      88,
+      108
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Grand piano or upright, or piano accordion; left hand root-fifth, right hand three-note chords. In a session the keys are an accompaniment voice, not the melody, unless the accordion is the lead.",
+    "skeleton": "Left hand root and fifth on the two beats; the right hand answers with a short chord on the 'and' of each beat.",
+    "figure_length_bars": 1,
+    "repetition": "Holds a steady 2/4 march vamp (LH root-fifth, RH crisp beat-and-offbeat chords).",
+    "variation": "Thickens the RH triad with an octave doubling on bar 4 and bar 8.",
+    "phrase_ends": "Bar 4: a crisp dominant chord push. Bar 8: a formal V-I march cadence into the next part.",
+    "sections": {
+      "intro": "Tacet, or a bare left-hand root-fifth on beat 1.",
+      "verse": "The A part: the two-beat vamp for 8 bars, with the first beat strong.",
+      "pre_chorus": "No pre-chorus; the last two bars keep the pulse and drop the right-hand ghost.",
+      "chorus": "The B part: the same with a stronger first beat and a brighter chord.",
+      "bridge": "A new part or the next march.",
+      "breakdown": "A slow air: tacet.",
+      "solo": "Second time: add an inversion on the last 16th.",
+      "outro": "A final tonic chord, held."
+    },
+    "dynamics": "LH beats 1 and 2 march evenly at 7-8; RH chords sit cleanly at 5-6.",
+    "register": "MIDI 36..84 (C2 to C6; middle C = 60 = C3)",
+    "harmony": "Modal: Ionian, Dorian or Mixolydian. Chord plans are I, IV, V and the relative minor; voicings are open fifths and triads.",
+    "interplay": "Locks with the bass root and the first beat; leaves the last 16th of the phrase to the melody.",
+    "fake_signs": [
+      "Both beats equally heavy",
+      "A chord on every 8th",
+      "Left hand on every beat",
+      "Jazz extensions in a modal tune",
+      "Filling the phrase-end 16th"
+    ],
+    "references": [
+      {
+        "artist": "Traditional",
+        "title": "Scotland the Brave",
+        "why": "The two-beat march pulse"
+      },
+      {
+        "artist": "The Chieftains",
+        "title": "The Minstrel Boy",
+        "why": "An Irish march with a steady first beat"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Marie McTeague, Piano Accompaniment Basics (Online Academy of Irish Music)",
+        "url": "",
+        "supports": "sections, dynamics, variation"
+      },
+      {
+        "source": "Mirella Murray, Irish Piano Accordion Technique (Online Academy of Irish Music)",
+        "url": "",
+        "supports": "skeleton (accordion left hand), variation"
+      },
+      {
+        "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+        "url": "",
+        "supports": "sections, era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  }
+]

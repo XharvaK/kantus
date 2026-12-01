@@ -1,0 +1,755 @@
+[
+  {
+    "id": "Soul-RnB/Percussion/motown",
+    "genre": "Soul-RnB",
+    "instrument": "Percussion",
+    "style": "motown",
+    "app_id": null,
+    "also_called": [
+      "detroit-soul",
+      "hitsville-sound",
+      "motown-sound"
+    ],
+    "era_region": "Detroit, US, about 1961-1972",
+    "tempo_bpm": [
+      110,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the 16ths are even, and the lift comes from the tambourine and the bass, not from a shuffle",
+    "setup": "A tambourine on a stand with thin jingles, a light shaker and one conga; the tambourine is close-miked and brighter than the kit, the shaker sits low.",
+    "skeleton": "Tambourine on the 8ths with accents on 2 and 4, a soft shaker underneath, and a conga answering on the 'and' of 2 and the 'and' of 4. The tambourine is the 16th-note engine even when it plays 8ths.",
+    "figure_length_bars": 1,
+    "repetition": "The one-bar tambourine pattern repeats for the whole verse with no change; the shaker and conga are fixed too.",
+    "variation": "The beat-4 tambourine accent softens, or the conga adds a stroke on the 'a' of 4; the 8th pattern never stops.",
+    "phrase_ends": "A two-stroke tambourine lift in the last beat of bar 4; a four-stroke tambourine and conga fill across beat 4 of bar 8.",
+    "sections": {
+      "intro": "Tambourine alone or with the band hit",
+      "verse": "8th tambourine, soft shaker, conga on the offbeats",
+      "pre_chorus": "The tambourine moves to 16ths, the conga to a pickup",
+      "chorus": "16th tambourine, handclaps doubling the backbeat, conga accents",
+      "bridge": "Tambourine and conga only, drums drop out",
+      "breakdown": "Tambourine and handclaps alone, then a count-in",
+      "solo": "The pattern continues under a sax or organ solo",
+      "outro": "The tambourine pattern repeats and fades, or stops on beat 1"
+    },
+    "dynamics": "Bright tambourine accents on 2 and 4, soft ghost 8ths between, a light shaker and a conga that answers rather than leads.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks with the kick and the snare backbeat and fills the 16th-note space the hats leave; the conga answers the bass and never covers the vocal.",
+    "fake_signs": [
+      "A tambourine at one velocity for the whole bar",
+      "A shaker as loud as the tambourine",
+      "Congas playing a solo instead of answering",
+      "A dry tambourine with no jingle",
+      "Every stroke on the beat"
+    ],
+    "references": [
+      {
+        "artist": "The Supremes",
+        "title": "You Can't Hurry Love",
+        "why": "A tambourine driving the 8ths with accents on 2 and 4"
+      },
+      {
+        "artist": "The Four Tops",
+        "title": "Reach Out I'll Be There",
+        "why": "Tambourine and handclaps filling the gaps around the vocal"
+      },
+      {
+        "artist": "Marvin Gaye",
+        "title": "I Heard It Through the Grapevine",
+        "why": "A soft tambourine under a minor-key groove"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Zoro, The Commandments of R&B Drumming, 1998",
+        "url": "",
+        "supports": "skeleton, interplay, dynamics"
+      },
+      {
+        "source": "Nelson George, Where Did Our Love Go: The Rise and Fall of the Motown Sound, 1985",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "Allan Slutsky, Standing in the Shadows of Motown, 1989",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated Motown tambourine method found; the patterns follow the era's records",
+        "url": "",
+        "supports": "sections, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Soul-RnB/Percussion/stax-southern-soul",
+    "genre": "Soul-RnB",
+    "instrument": "Percussion",
+    "style": "stax-southern-soul",
+    "app_id": null,
+    "also_called": [
+      "memphis-soul",
+      "stax-soul",
+      "southern-soul"
+    ],
+    "era_region": "Memphis, US, about 1961-1975",
+    "tempo_bpm": [
+      70,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the backbeat sits behind the beat and the hats stay short and dry",
+    "setup": "A dry tambourine with a tight jingle, a soft shaker and one low conga; everything is close-miked with no room and no reverb.",
+    "skeleton": "Tambourine only on 2 and 4, a dry 8th shaker and a low conga on beats 1 and 3. There is no 16th shimmer and no fill until the chorus.",
+    "figure_length_bars": 1,
+    "repetition": "The same one-bar pattern repeats for the whole verse; the silence between strokes is part of it.",
+    "variation": "The beat-4 tambourine softens, or the conga adds a stroke on the 'a' of 4.",
+    "phrase_ends": "A tambourine push on the 'e' and 'and' of 4 in bar 4; a low conga pickup and one landing stroke in bar 8.",
+    "sections": {
+      "intro": "Tambourine and conga with the horn riff",
+      "verse": "Tambourine on 2 and 4, dry shaker, conga on 1 and 3",
+      "pre_chorus": "A shaker roll and a conga pickup",
+      "chorus": "Tambourine on every 8th, conga on the backbeat",
+      "bridge": "Tambourine alone under the organ",
+      "breakdown": "Handclaps and tambourine, then the band re-enters",
+      "solo": "The dry pattern continues under the guitar solo",
+      "outro": "The pattern repeats with the riff and ends cold"
+    },
+    "dynamics": "Dry, hard strokes on 2 and 4 with no ring; the shaker stays under the snare and the conga is felt more than heard.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks with the dry snare and the horn riff; the tambourine marks the backbeat, the conga marks the downbeat, and nothing covers the vocal.",
+    "fake_signs": [
+      "A bright 16th-note tambourine",
+      "A long reverb on the percussion",
+      "Congas playing a busy solo",
+      "Every stroke at the same weight",
+      "A shaker louder than the snare"
+    ],
+    "references": [
+      {
+        "artist": "Sam & Dave",
+        "title": "Soul Man",
+        "why": "A dry tambourine on the backbeat and almost nothing else"
+      },
+      {
+        "artist": "Wilson Pickett",
+        "title": "In the Midnight Hour",
+        "why": "Tambourine on 2 and 4 with a low conga on the downbeat"
+      },
+      {
+        "artist": "Otis Redding",
+        "title": "Respect",
+        "why": "Hand percussion kept sparse under the horns"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Zoro, The Commandments of R&B Drumming, 1998",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Rob Bowman, Soulsville, U.S.A.: The Story of Stax Records, 1997",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "Peter Guralnick, Sweet Soul Music, 1986",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Stax percussion method found; the parts follow the era's records",
+        "url": "",
+        "supports": "sections, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Soul-RnB/Percussion/philly-soul",
+    "genre": "Soul-RnB",
+    "instrument": "Percussion",
+    "style": "philly-soul",
+    "app_id": null,
+    "also_called": [
+      "tsop",
+      "philadelphia-soul",
+      "mfsb-sound"
+    ],
+    "era_region": "Philadelphia, US, about 1969-1979",
+    "tempo_bpm": [
+      100,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light 16th-note shuffle, long 16th about 55-58%; the surface is smooth and the underneath is busy",
+    "setup": "A 16th-note tambourine, a light shaker and two congas; the percussion is blended into the room rather than close-miked, and the tambourine is smooth rather than bright.",
+    "skeleton": "Tambourine on every 16th, a light shaker, and congas rolling through beat 1, the 'and' of 2, the 'e' of 3 and the 'and' of 4. The conga pattern is the melody of the percussion.",
+    "figure_length_bars": 1,
+    "repetition": "A two-bar tambourine and conga pattern repeats over the verse; the conga accents move while the tambourine stays constant.",
+    "variation": "The tambourine adds an accent on the 'a' of 4, or the conga slap moves from beat 4 to the 'and' of 4.",
+    "phrase_ends": "A tambourine and conga roll across beat 4 of bar 4; a four-stroke conga fill and a 16th tambourine lift in bar 8.",
+    "sections": {
+      "intro": "Tambourine and congas with the string chord bed",
+      "verse": "16th tambourine, rolling congas, light shaker",
+      "pre_chorus": "The congas move to a pickup and the tambourine to 16ths",
+      "chorus": "Tambourine and congas fuller, handclaps on the backbeat",
+      "bridge": "Congas only under the strings",
+      "breakdown": "Tambourine and voice alone, then a snare roll",
+      "solo": "The pattern continues under a sax solo",
+      "outro": "The pattern repeats with the vamp and fades"
+    },
+    "dynamics": "Smooth 16th tambourine with soft accents on 2 and 4, congas that swell and fade, and a shaker that stays under everything.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Rolls with the kick and the bass rather than marking the backbeat; the congas answer the strings and the tambourine covers the 16th space.",
+    "fake_signs": [
+      "A stiff 8th tambourine",
+      "Congas playing a fixed pattern with no movement",
+      "A dry close-miked tambourine",
+      "A shaker louder than the congas",
+      "No 16th shimmer in the chorus"
+    ],
+    "references": [
+      {
+        "artist": "The O'Jays",
+        "title": "Love Train",
+        "why": "A 16th-note tambourine shimmer over congas"
+      },
+      {
+        "artist": "Harold Melvin & the Blue Notes",
+        "title": "If You Don't Know Me by Now",
+        "why": "Soft congas and tambourine under the strings"
+      },
+      {
+        "artist": "Billy Paul",
+        "title": "Me and Mrs. Jones",
+        "why": "A light tambourine and shaker in the slow pocket"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Zoro, The Commandments of R&B Drumming, 1998",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "John A. Jackson, A House on Fire: The Rise and Fall of Philadelphia Soul, 2004",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "sections (arrangement density)"
+      },
+      {
+        "source": "No dedicated Philly percussion method found; the patterns follow the era's records",
+        "url": "",
+        "supports": "sections, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Soul-RnB/Percussion/soul-ballad",
+    "genre": "Soul-RnB",
+    "instrument": "Percussion",
+    "style": "soul-ballad",
+    "app_id": null,
+    "also_called": [
+      "slow-soul",
+      "deep-soul",
+      "ballad-soul"
+    ],
+    "era_region": "US, about 1961-present",
+    "tempo_bpm": [
+      58,
+      76
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; slow 8ths felt behind the beat, with rubato allowed at section ends",
+    "setup": "A soft shaker, a tambourine on the backbeat and one low conga; the percussion is distant and quiet, with no bright jingle.",
+    "skeleton": "Soft 8th shaker, a tambourine on 2 and 4, and one low conga on beat 1. The space between the strokes is the arrangement.",
+    "figure_length_bars": 1,
+    "repetition": "The same one-bar pattern repeats for the whole verse with no change.",
+    "variation": "The beat-4 tambourine softens, or the shaker adds a ghost on the 'a' of 4.",
+    "phrase_ends": "A tambourine brush on the 'and' of 4 in bar 4; a low conga pickup and one landing stroke in bar 8.",
+    "sections": {
+      "intro": "Shaker only, or no percussion at all",
+      "verse": "Soft shaker and tambourine on 2 and 4",
+      "pre_chorus": "A shaker roll into the chorus",
+      "chorus": "Tambourine on every 8th, conga on beat 1",
+      "bridge": "Percussion drops out for four bars",
+      "breakdown": "One shaker stroke per bar, or silence",
+      "solo": "The soft pattern continues under the vocal",
+      "outro": "The shaker fades with the final chord"
+    },
+    "dynamics": "Soft, even strokes with almost no accent; the percussion is mixed under the piano and the voice.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Follows the vocal and the piano, marks the backbeat without weight, and leaves the space after each line empty.",
+    "fake_signs": [
+      "A busy 16th tambourine",
+      "A conga accent on every bar",
+      "A bright, close-miked jingle",
+      "A conga fill at the end of every bar",
+      "Percussion through the exposed verse"
+    ],
+    "references": [
+      {
+        "artist": "Percy Sledge",
+        "title": "When a Man Loves a Woman",
+        "why": "Almost no percussion, just a soft shaker and tambourine"
+      },
+      {
+        "artist": "Etta James",
+        "title": "At Last",
+        "why": "A quiet tambourine on the backbeat"
+      },
+      {
+        "artist": "Al Green",
+        "title": "Let's Stay Together",
+        "why": "A soft shaker and tambourine behind the pocket"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Zoro, The Commandments of R&B Drumming, 1998",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Peter Guralnick, Sweet Soul Music, 1986",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "No dedicated soul-ballad percussion method found; the parts follow the era's records",
+        "url": "",
+        "supports": "sections, phrase_ends, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Soul-RnB/Percussion/new-jack-swing",
+    "genre": "Soul-RnB",
+    "instrument": "Percussion",
+    "style": "new-jack-swing",
+    "app_id": null,
+    "also_called": [
+      "njs",
+      "swingbeat",
+      "new-jack"
+    ],
+    "era_region": "New York and Minneapolis, US, about 1987-1995",
+    "tempo_bpm": [
+      95,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "hard 16th-note swing close to 2:1, written on a triplet grid (24 steps per bar)",
+    "setup": "A tambourine, a cowbell and one conga, all printed through the same sampler as the loop; short decays and a bright top.",
+    "skeleton": "Tambourine on the swung 8ths and their offbeats, a cowbell on beats 1 and 3, and conga slaps on triplet 4 of beats 2 and 4. The percussion is part of the loop and never plays a fill outside the last group.",
+    "figure_length_bars": 1,
+    "repetition": "The two-bar pattern loops with the drum machine.",
+    "variation": "The tambourine accent on triplet 4 of beat 4 moves to triplet 3, or the conga slap moves a triplet earlier.",
+    "phrase_ends": "A tambourine, cowbell and conga burst in the last triplet group of bar 4; a four-stroke conga run into the landing in bar 8.",
+    "sections": {
+      "intro": "Tambourine and cowbell under the vocal catchphrase",
+      "verse": "Swung tambourine, cowbell on 1 and 3, conga on the offbeats",
+      "pre_chorus": "A filtered two-bar build or a stop",
+      "chorus": "Fuller tambourine, claps on the backbeat, conga accents",
+      "bridge": "Percussion drops to cowbell and conga",
+      "breakdown": "One-bar stop, then the loop returns",
+      "solo": "The loop continues under a rap or talkbox",
+      "outro": "The pattern repeats and ends cold"
+    },
+    "dynamics": "Bright, short tambourine strokes with the accent on the swung offbeats; the cowbell is dry and the conga slap is sharp.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks with the swung kick and the snare flam, doubles the hi-hat pattern, and leaves the low end to the bass and kick.",
+    "fake_signs": [
+      "Straight 16th tambourine on a swung track",
+      "A live room sound with no gate",
+      "Congas playing a straight pattern",
+      "A cowbell on every beat",
+      "Humanised timing that fights the loop"
+    ],
+    "references": [
+      {
+        "artist": "Bobby Brown",
+        "title": "My Prerogative",
+        "why": "Tambourine and cowbell locked to the swung 16ths"
+      },
+      {
+        "artist": "Bell Biv DeVoe",
+        "title": "Poison",
+        "why": "A tambourine shimmer over the swingbeat loop"
+      },
+      {
+        "artist": "Guy",
+        "title": "Groove Me",
+        "why": "Conga slaps on the swung offbeats"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Zoro, The Commandments of R&B Drumming, 1998",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "sections, fake_signs"
+      },
+      {
+        "source": "No dedicated new-jack-swing percussion method found; the patterns follow the era's records",
+        "url": "",
+        "supports": "phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Soul-RnB/Percussion/90s-rnb",
+    "genre": "Soul-RnB",
+    "instrument": "Percussion",
+    "style": "90s-rnb",
+    "app_id": null,
+    "also_called": [
+      "90s-r-and-b",
+      "hip-hop-soul",
+      "swingbeat-ballad"
+    ],
+    "era_region": "US, about 1991-2001",
+    "tempo_bpm": [
+      80,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light, long 16th about 52-55%; the programmed hats keep a small lilt while the kick stays square",
+    "setup": "A dry 8th shaker, a tambourine on the backbeat and one conga; everything is programmed or printed with the loop, short and dry.",
+    "skeleton": "Dry 8th shaker, tambourine on 2 and 4, and conga pickups on the 'a' of 2 and the 'and' of 3. The percussion is a texture under the programmed kick.",
+    "figure_length_bars": 1,
+    "repetition": "The one-bar pattern repeats through the verse and is treated as a loop.",
+    "variation": "The tambourine drops its beat-4 accent to a lighter stroke and the conga slides a pickup into the 'a' of 4; the shaker never moves.",
+    "phrase_ends": "A tambourine push on the 'e' and 'and' of 4 in bar 4; a conga pickup and one landing stroke in bar 8.",
+    "sections": {
+      "intro": "Shaker and tambourine under the filtered loop",
+      "verse": "Dry shaker, tambourine on 2 and 4, conga pickups",
+      "pre_chorus": "A shaker roll and a conga pickup",
+      "chorus": "Tambourine on every 8th, conga on the backbeat",
+      "bridge": "Percussion drops to shaker and finger snaps",
+      "breakdown": "One shaker stroke, then silence",
+      "solo": "The loop continues under a rap or Rhodes solo",
+      "outro": "The pattern repeats and fades"
+    },
+    "dynamics": "Even, compressed strokes with no real crescendo; the tambourine is soft and the conga is felt more than heard.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks with the programmed kick and the clap, answers the loop with the conga, and leaves the vocal space.",
+    "fake_signs": [
+      "A live, dynamic tambourine",
+      "A long reverb on the shaker",
+      "Congas answering on every beat instead of leaving space",
+      "A tambourine that overpowers the shaker",
+      "A bright jingle over a dark loop"
+    ],
+    "references": [
+      {
+        "artist": "TLC",
+        "title": "Creep",
+        "why": "A dry shaker and tambourine under the programmed kick"
+      },
+      {
+        "artist": "SWV",
+        "title": "Weak",
+        "why": "A soft tambourine on 2 and 4"
+      },
+      {
+        "artist": "Mary J. Blige",
+        "title": "Real Love",
+        "why": "A conga pickup answering the loop"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Zoro, The Commandments of R&B Drumming, 1998",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "sections (arrangement density)"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "setup, sections"
+      },
+      {
+        "source": "No dedicated 1990s R&B percussion method found; the parts follow the era's records",
+        "url": "",
+        "supports": "phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Soul-RnB/Percussion/neo-soul",
+    "genre": "Soul-RnB",
+    "instrument": "Percussion",
+    "style": "neo-soul",
+    "app_id": null,
+    "also_called": [
+      "neosoul",
+      "soulquarian-soul",
+      "underground-soul"
+    ],
+    "era_region": "US, about 1995-2010",
+    "tempo_bpm": [
+      70,
+      95
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none notated; everything lands late and loose, and the snare drags",
+    "setup": "Two congas tuned high and low, a loose shaker and a cowbell; the percussion is played by hand, recorded warm and slightly distant.",
+    "skeleton": "Conga open tones on beat 1, the 'and' of 2 and the 'a' of 3, conga slaps late in beat 2 and on the 'a' of 4, with the shaker underneath and a cowbell accent on the 'and' of 4. The pattern is deliberately uneven.",
+    "figure_length_bars": 1,
+    "repetition": "A two-bar pattern repeats with the same strokes; the timing of each stroke is what changes.",
+    "variation": "The conga slap adds a stroke on the 'a' of 4, or the shaker's last stroke becomes a normal 8th.",
+    "phrase_ends": "A conga slap on the 'e' of 4 and a low conga pickup in bar 4; a low conga and cowbell roll across beat 4 of bar 8.",
+    "sections": {
+      "intro": "Congas and shaker with the Rhodes loop",
+      "verse": "Interlocking congas, loose shaker, cowbell on the 'and' of 4",
+      "pre_chorus": "The congas move to a pickup, the shaker thins",
+      "chorus": "Fuller congas, a brighter shaker, cowbell accents",
+      "bridge": "Congas only, no shaker",
+      "breakdown": "One conga stroke per bar",
+      "solo": "The pattern continues under a Rhodes solo",
+      "outro": "The pattern repeats and fades, or stops on a single stroke"
+    },
+    "dynamics": "Loose, uneven strokes with the accent on the conga slap and the cowbell; the shaker stays soft and the pattern never sounds quantized.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Shares the late pocket with the kick and bass, answers the Rhodes, and leaves the middle of the bar open for the voice.",
+    "fake_signs": [
+      "Perfectly quantized congas",
+      "A stiff shaker at one velocity",
+      "A bright, close-miked tambourine",
+      "Congas playing a fixed pattern",
+      "Every stroke on the downbeat"
+    ],
+    "references": [
+      {
+        "artist": "D'Angelo",
+        "title": "Brown Sugar",
+        "why": "Interlocking congas and a loose shaker behind the drums"
+      },
+      {
+        "artist": "Erykah Badu",
+        "title": "On & On",
+        "why": "A cowbell and conga accent in the late pocket"
+      },
+      {
+        "artist": "Jill Scott",
+        "title": "A Long Walk",
+        "why": "Soft shaker and congas under the Rhodes"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Zoro, The Commandments of R&B Drumming, 1998",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "sections (harmonic rhythm)"
+      },
+      {
+        "source": "No dedicated neo-soul percussion method found; the patterns follow the era's records",
+        "url": "",
+        "supports": "sections, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Soul-RnB/Percussion/contemporary-rnb",
+    "genre": "Soul-RnB",
+    "instrument": "Percussion",
+    "style": "contemporary-rnb",
+    "app_id": null,
+    "also_called": [
+      "alt-rnb",
+      "modern-rnb",
+      "atmospheric-rnb"
+    ],
+    "era_region": "US and Canada, about 2010-present",
+    "tempo_bpm": [
+      65,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none; the backbeat is a clap or a rim and the grid is straight",
+    "setup": "A distant shaker, a soft tambourine and one conga, recorded with a long reverb and a low-pass; the percussion is atmosphere rather than a groove.",
+    "skeleton": "Shaker on beats 1, 2, 3 and 4, a soft tambourine on 2 and 4, and one conga on the 'and' of 4. Most of the bar is empty.",
+    "figure_length_bars": 1,
+    "repetition": "The same sparse pattern repeats for eight bars with almost no change.",
+    "variation": "The tambourine softens its beat-4 stroke, or the conga adds a ghost on the 'a' of 4.",
+    "phrase_ends": "A shaker push and one conga pickup in the last beat of bar 4; a single conga stroke at the end of bar 8.",
+    "sections": {
+      "intro": "A filtered shaker under the pad",
+      "verse": "Shaker on the beats, tambourine on 2 and 4",
+      "pre_chorus": "Often none; one conga pickup",
+      "chorus": "A slightly brighter tambourine, conga on the 'and' of 4",
+      "bridge": "Percussion drops out entirely",
+      "breakdown": "One shaker stroke per bar",
+      "solo": "The sparse pattern continues under the lead",
+      "outro": "The shaker fades with the final chord"
+    },
+    "dynamics": "Almost no attack, a soft tail and a wide image; the percussion is mixed below the vocal and never accents.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Follows the sub bass and the clap, leaves the midrange empty, and never fills the space after the vocal.",
+    "fake_signs": [
+      "A 16th tambourine through the verse",
+      "A 16th tambourine filling the whole bar",
+      "A bright, close-miked percussion sound",
+      "A conga stroke that lands on the beat",
+      "A live room groove under an atmospheric track"
+    ],
+    "references": [
+      {
+        "artist": "Frank Ocean",
+        "title": "Thinkin Bout You",
+        "why": "A sparse shaker and one conga in a wide mix"
+      },
+      {
+        "artist": "The Weeknd",
+        "title": "Earned It",
+        "why": "A soft tambourine on the backbeat"
+      },
+      {
+        "artist": "H.E.R.",
+        "title": "Focus",
+        "why": "Almost no percussion, a shaker in the distance"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Bobby Owsinski, The Mixing Engineer's Handbook, 2017",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "setup, register"
+      },
+      {
+        "source": "No dedicated contemporary R&B percussion method found; the textures follow the era's records",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low"
+    }
+  }
+]

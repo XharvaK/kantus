@@ -1,0 +1,955 @@
+[
+  {
+    "id": "Latin/Synth/salsa",
+    "genre": "Latin",
+    "instrument": "Synth",
+    "style": "salsa",
+    "app_id": null,
+    "also_called": [
+      "synth brass",
+      "salsa pad",
+      "moog brass"
+    ],
+    "era_region": "Global, 1970s to the present",
+    "tempo_bpm": [
+      160,
+      220
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the layer is barred to the clave)",
+    "setup": "Analog-style brass or warm pad, mid-register, slow attack on the pad and a short attack on the stabs; low-pass filter set so the layer sits under the horns",
+    "skeleton": "Sustained triads on beat 1 and beat 3 with a stab on the 'and' of 2, all mid-register. The layer doubles the arrangement rather than the melody: it thickens the coro and stays out of the piano montuno's offbeats. In 3-2 the pad's bar 1 is the three-side, so the whole layer moves with the clave direction.",
+    "figure_length_bars": 1,
+    "repetition": "The two-bar layer repeats for a whole section; the chord changes bar by bar underneath.",
+    "variation": "Adds a stab on the 'and' of 4 or beat 4, moves to an add9 voicing in the coro, and opens the filter for the mambo.",
+    "phrase_ends": "Bar 4 adds a stab on the 'e' and the 'a' of 4, bar 8 lifts to an add9 on beat 3 and stabs on beat 4 and the 'and' of 4.",
+    "sections": {
+      "intro": "Pad under the piano montuno, 4 bars",
+      "verse": "Sustained triads on 1 and 3, a stab on the 'and' of 2",
+      "pre_chorus": "The puente adds the 'and' of 4 stab",
+      "chorus": "Coro: a stab on every beat, add9 in the top voice",
+      "bridge": "Mambo: short brass-like stabs under the horns",
+      "breakdown": "Pad only, one chord per bar",
+      "solo": "The pad holds under the soloist",
+      "outro": "Pad to a corte on the last clave side"
+    },
+    "dynamics": "Pad 4 to 6, stabs 6 to 8; the layer is always quieter than the horns it doubles.",
+    "register": "MIDI 52..88 (E3 to E6; middle C = 60 = C3)",
+    "harmony": "Triads and add9 voicings in the midrange; root and fifth in the left of the voicing; no clusters, because the piano montuno already fills the middle.",
+    "interplay": "Doubles the arrangement and leaves the offbeat montuno, the coro and the horns alone; the filter opens only for the coro.",
+    "fake_signs": [
+      "A pad that never changes voicing through the coro",
+      "A lead line that competes with the horns",
+      "Wide supersaw pads in a 1950s-style arrangement",
+      "Stabs on the beat with no offbeat, which flatten the clave feel"
+    ],
+    "references": [
+      {
+        "artist": "Eddie Palmieri",
+        "title": "Vamonos Pa'l Monte",
+        "why": "A keyboard layer thickening the coro without covering the montuno"
+      },
+      {
+        "artist": "Tito Puente",
+        "title": "El Cayuco",
+        "why": "The horns' role, which the synth brass substitutes"
+      },
+      {
+        "artist": "Ruben Blades and Willie Colon",
+        "title": "Pedro Navaja",
+        "why": "A sparse arrangement where a pad has room"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "No dedicated salsa synth method found; the layer rests on the arranging practice described in the salsa references and on the recordings cited",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Latin/Synth/son-montuno",
+    "genre": "Latin",
+    "instrument": "Synth",
+    "style": "son-montuno",
+    "app_id": null,
+    "also_called": [
+      "son pad",
+      "warm pad"
+    ],
+    "era_region": "Cuba, about 1920 to 1960, revived from the 1990s",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, relaxed)",
+    "setup": "Warm analog pad, slow attack and long release, low-pass filter closed; no modulation",
+    "skeleton": "An open fifth on beat 1 and beat 3, each held for a whole beat, with no rhythm inside the bar. It fills the midrange under the voice and leaves the guajeo to the piano or tres.",
+    "figure_length_bars": 1,
+    "repetition": "One bar held for the whole verse; the chord changes underneath.",
+    "variation": "Moves the second pad to a fifth octave, opens the filter slightly in the montuno, and thins to one pad per bar in the verse.",
+    "phrase_ends": "The second pad moves to a fifth octave on the 'and' of 3 in the last bar before the montuno.",
+    "sections": {
+      "intro": "Pad alone under the guajeo, 4 bars",
+      "verse": "Open fifths on 1 and 3, held",
+      "pre_chorus": "The puente opens the filter",
+      "chorus": "Montuno: the pad moves to the fifth octave",
+      "bridge": "Mambo: the pad thins out under the brass",
+      "breakdown": "Pad only, one chord per bar",
+      "solo": "The pad holds under the tres",
+      "outro": "Pad to a corte"
+    },
+    "dynamics": "Everything 4 to 6; a son pad is a background colour, not a feature.",
+    "register": "MIDI 52..84 (E3 to C6; middle C = 60 = C3)",
+    "harmony": "Open fifths and octaves, no thirds in the pad; the third is left to the tres and the voice, because parallel thirds in the pad thicken the texture.",
+    "interplay": "Leaves the guajeo, the martillo and the bass alone; the pad is a bed, so it never takes an accent from the percussion.",
+    "fake_signs": [
+      "A rhythmic pad on every beat",
+      "Bright sawtooth pads over an acoustic son",
+      "Thirds doubled in the pad, which muddies the tres",
+      "A filter sweep at the section change"
+    ],
+    "references": [
+      {
+        "artist": "Compay Segundo",
+        "title": "Chan Chan",
+        "why": "A sparse son texture where a pad would sit"
+      },
+      {
+        "artist": "Beny More",
+        "title": "Bonito y Sabroso",
+        "why": "The montuno section that a pad can support"
+      },
+      {
+        "artist": "Buena Vista Social Club",
+        "title": "El Cuarto de Tula",
+        "why": "An open montuno with room for a bed"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "No dedicated son synth method found; the pad rests on the arranging practice described in the salsa references and on the recordings cited",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Latin/Synth/cha-cha-cha",
+    "genre": "Latin",
+    "instrument": "Synth",
+    "style": "cha-cha-cha",
+    "app_id": null,
+    "also_called": [
+      "flute substitute",
+      "organ line"
+    ],
+    "era_region": "Cuba, about 1950 to 1970, still played",
+    "tempo_bpm": [
+      110,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths with a light bounce)",
+    "setup": "Soft flute-like lead or a light organ, single line, short attack and gentle vibrato; no pad underneath",
+    "skeleton": "An 8th-note line that walks root, third, fifth, third under the melody, one note at a time. It substitutes for the flute or violin line and stays out of the octave where the real flute is playing.",
+    "figure_length_bars": 1,
+    "repetition": "Repeats every bar; the line changes with the chord, not with the bar.",
+    "variation": "Closes on the third instead of the root, turns 5, 6, b7, A in the last bar, and thins to quarter notes in the verse.",
+    "phrase_ends": "The line closes upward into the next bar; the turnaround walks 5, 6, b7, A.",
+    "sections": {
+      "intro": "Line alone with the guiro, 4 bars",
+      "verse": "8th-note line, root third fifth third",
+      "pre_chorus": "The puente adds the chromatic turnaround",
+      "chorus": "Coro: the line answers the vocal",
+      "bridge": "Mambo: shorter notes and a higher register",
+      "breakdown": "Line out, piano only",
+      "solo": "The synth doubles the flute solo",
+      "outro": "Line to a light corte"
+    },
+    "dynamics": "Every note 5 to 6; the line is a melody, so it is phrased, not machine-gated.",
+    "register": "MIDI 52..84 (E3 to C6; middle C = 60 = C3)",
+    "harmony": "Root, third and fifth as a single line; a chromatic approach at the turnaround; no chords, because the piano is comping.",
+    "interplay": "Doubles the flute or violin line and leaves the piano comping and the bass pickup alone; it never plays in the same octave as the live flute.",
+    "fake_signs": [
+      "A chord pad instead of a single line",
+      "A line that plays on the beat with no 8th motion",
+      "A synth lead in the same octave as the flute",
+      "Mambo density at cha-cha-cha tempo"
+    ],
+    "references": [
+      {
+        "artist": "Enrique Jorrin",
+        "title": "La Enganadora",
+        "why": "The violin cell that a synth line substitutes"
+      },
+      {
+        "artist": "Tito Puente",
+        "title": "Oye Como Va",
+        "why": "The organ or flute line over the guajira"
+      },
+      {
+        "artist": "Richard Egues y la Orquesta Aragon",
+        "title": "El Bodeguero",
+        "why": "Flute-led cha-cha-cha with a single-line lead"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "register"
+      },
+      {
+        "source": "No dedicated cha-cha-cha synth method found; the line rests on the flute and violin practice described in the salsa references and on the recordings cited",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Latin/Synth/mambo",
+    "genre": "Latin",
+    "instrument": "Synth",
+    "style": "mambo",
+    "app_id": null,
+    "also_called": [
+      "brass substitute",
+      "mambo stabs"
+    ],
+    "era_region": "Cuba and New York, about 1945 to 1965",
+    "tempo_bpm": [
+      170,
+      210
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, hard and even)",
+    "setup": "Bright brass-like synth or a sharp organ, fast attack and short release; no reverb tail",
+    "skeleton": "Short triads on 1, the 'and' of 1, beat 2, 3, the 'and' of 3 and beat 4, barred to the bell and played as riffs. The layer answers the coro in the gaps, like the horn section it replaces.",
+    "figure_length_bars": 1,
+    "repetition": "The riff repeats for a whole mambo section; the chord changes bar by bar.",
+    "variation": "Alternates root triads with add9 voicings, adds a stab on the 'and' of 4, and doubles the riff in the last bar.",
+    "phrase_ends": "Bar 4 alternates triads and add9s, bar 8 closes on an add9 into the mambo break.",
+    "sections": {
+      "intro": "Riff alone with the bell, 4 bars",
+      "verse": "Short triads on the offbeats",
+      "pre_chorus": "Coro: the riff thins under the voice",
+      "chorus": "Mambo: the riff doubles under the solos",
+      "bridge": "Return to the theme with the riff louder",
+      "breakdown": "Long chords only",
+      "solo": "The riff continues under the soloist",
+      "outro": "Riff to a band corte"
+    },
+    "dynamics": "Every stab 7 to 8 and short; the layer is as loud as the brass it replaces.",
+    "register": "MIDI 52..88 (E3 to E6; middle C = 60 = C3)",
+    "harmony": "Triads and add9 voicings in a bright register; no low roots, because the bass and the piano shells own the bottom.",
+    "interplay": "Bars the riff to the bell, answers the coro like a horn section, and leaves the piano's comping and the bass alone.",
+    "fake_signs": [
+      "Long pads instead of riffs",
+      "Stabs on the beat with no offbeat push",
+      "Low voicings that fight the bass",
+      "A riff that never changes with the chord"
+    ],
+    "references": [
+      {
+        "artist": "Perez Prado",
+        "title": "Mambo No. 5",
+        "why": "The brass riff that a synth substitutes"
+      },
+      {
+        "artist": "Tito Rodriguez",
+        "title": "Mama Guela",
+        "why": "Brass answers over a fast coro"
+      },
+      {
+        "artist": "Machito and his Afro-Cubans",
+        "title": "Tanga",
+        "why": "The mambo section with written riffs"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "No dedicated mambo synth method found; the riff rests on the arranging practice described in the salsa references and on the recordings cited",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Latin/Synth/bolero",
+    "genre": "Latin",
+    "instrument": "Synth",
+    "style": "bolero",
+    "app_id": null,
+    "also_called": [
+      "string pad",
+      "bolero pad"
+    ],
+    "era_region": "Cuba, about 1930 to 1960, still played",
+    "tempo_bpm": [
+      60,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (triplet subdivision, matching the guitar arpeggio)",
+    "setup": "Warm string or pad layer, slow attack, long release, low-pass filter closed; no modulation, no shimmer",
+    "skeleton": "An open fifth on beat 1 and beat 3, each held a whole beat, on a triplet grid so the pad breathes with the guitar's triplet arpeggio. The only movement is a ninth or a chromatic A on the last triplet of a phrase.",
+    "figure_length_bars": 1,
+    "repetition": "The pad repeats for the whole song; the voice and strings carry the variation.",
+    "variation": "Adds a ninth on the last triplet of beat 4, moves the second pad to a fifth octave, and thins to one pad per bar in the verse.",
+    "phrase_ends": "The pad moves to a fifth octave on beat 3 and adds a chromatic A on the last triplet into the next section.",
+    "sections": {
+      "intro": "Pad alone under the arpeggio, 4 bars",
+      "verse": "Open fifths on 1 and 3, held",
+      "pre_chorus": "The bridge adds the ninth",
+      "chorus": "Final verse with a wider pad",
+      "bridge": "Instrumental verse with the pad holding",
+      "breakdown": "Pad out, guitar only",
+      "solo": "Pad holds under the guitar",
+      "outro": "Coda: pad to a held tonic"
+    },
+    "dynamics": "Everything 3 to 5; the bolero pad is the softest layer in the bank.",
+    "register": "MIDI 52..84 (E3 to C6; middle C = 60 = C3)",
+    "harmony": "Open fifths and octaves; the ninth as colour at phrase ends; no thirds in the pad, because the guitar arpeggio already states them.",
+    "interplay": "Leaves the arpeggio, the bass rhythm and the voice alone; the pad only widens the harmony.",
+    "fake_signs": [
+      "A rhythmic pad or a pulse",
+      "Bright pads or shimmer over an acoustic bolero",
+      "A filter sweep at the section change",
+      "A pad in the vocal's octave"
+    ],
+    "references": [
+      {
+        "artist": "Ibrahim Ferrer",
+        "title": "Dos Gardenias",
+        "why": "An acoustic bolero where a quiet pad would sit"
+      },
+      {
+        "artist": "Omara Portuondo",
+        "title": "Veinte Anos",
+        "why": "The guitar arpeggio that the pad supports"
+      },
+      {
+        "artist": "Trio Los Panchos",
+        "title": "Besame Mucho",
+        "why": "The classic bolero texture"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "form, sections, harmony"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "No dedicated bolero synth method found; the pad rests on the arranging practice described in the salsa references and on the recordings cited",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Latin/Synth/cumbia",
+    "genre": "Latin",
+    "instrument": "Synth",
+    "style": "cumbia",
+    "app_id": null,
+    "also_called": [
+      "accordion substitute",
+      "organ lead"
+    ],
+    "era_region": "Colombia, about 1950 to the present, with Mexican and Argentine variants",
+    "tempo_bpm": [
+      85,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      },
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, lazy two-beat bounce)",
+    "setup": "Accordion-like or organ-like lead, short attack, a little vibrato; no pad underneath",
+    "skeleton": "A single line: root held into the first beat, fifth on the 'and' of 1, third on beat 2, root on the 'and' of 2. One note at a time, phrased like an accordion, and it answers the vocal rather than playing through it.",
+    "figure_length_bars": 1,
+    "repetition": "Repeats every bar; the line changes with the chord and the vocal.",
+    "variation": "Closes on the fifth, walks 5, 6, b7, A in the last bar, and thins to half notes under the verse.",
+    "phrase_ends": "The line closes upward into the next bar; the turnaround walks 5, 6, b7, A inside beat 2.",
+    "sections": {
+      "intro": "Line and guacharaca, 4 bars",
+      "verse": "Melody under the voice, half notes",
+      "pre_chorus": "The puente adds the chromatic walk",
+      "chorus": "The line louder, answering the vocal",
+      "bridge": "Montuno: the line doubles the riff",
+      "breakdown": "Line out, guacharaca only",
+      "solo": "The line takes the solo",
+      "outro": "Riff and stop"
+    },
+    "dynamics": "Every note 5 to 7; the line is phrased like an accordion, with a lift on the 'and' of 1.",
+    "register": "MIDI 52..84 (E3 to C6; middle C = 60 = C3)",
+    "harmony": "Root, third and fifth as a single line; the flat seventh and a chromatic A at phrase ends; no chords, because the piano or guitar is comping.",
+    "interplay": "Answers the vocal in the gaps and leaves the pum-pa bass, the llamador and the guacharaca alone.",
+    "fake_signs": [
+      "A pad or chord layer instead of a line",
+      "A clave-based line",
+      "A line that plays through the vocal",
+      "Tempo over 120, which reads as merengue"
+    ],
+    "references": [
+      {
+        "artist": "Los Angeles Azules",
+        "title": "Como Te Voy a Olvidar",
+        "why": "The organ or accordion line over the pum-pa"
+      },
+      {
+        "artist": "Celso Pina",
+        "title": "Cumbia Sobre el Rio",
+        "why": "Accordion lead over a modern cumbia"
+      },
+      {
+        "artist": "Los Mirlos",
+        "title": "La Danza de los Mirlos",
+        "why": "Farfisa organ over chicha"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated cumbia synth method found; the line rests on accordion and organ practice and on the recordings cited",
+        "url": "",
+        "supports": "skeleton, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "Latin/Synth/merengue",
+    "genre": "Latin",
+    "instrument": "Synth",
+    "style": "merengue",
+    "app_id": null,
+    "also_called": [
+      "brass substitute",
+      "accordion substitute"
+    ],
+    "era_region": "Dominican Republic, about 1850 to the present",
+    "tempo_bpm": [
+      130,
+      170
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, fast and even)",
+    "setup": "Bright brass-like synth or accordion, fast attack, short release; no pad",
+    "skeleton": "Short triads on the beat and the 'and' of each beat, 8th-note rhythm, nothing sustained. The layer answers the vocal in two-bar riffs and then gets out of the way of the guira.",
+    "figure_length_bars": 1,
+    "repetition": "The riff repeats every bar; the jaleo is where it adds the octave and the extra stab.",
+    "variation": "Adds a stab on the 'a' of 2, alternates root triads with add9s, and doubles the riff in the jaleo.",
+    "phrase_ends": "Bar 4 adds the 'a' of 2 stab, bar 8 alternates triads and add9s into the jaleo.",
+    "sections": {
+      "intro": "Riff with the tambora, 4 bars",
+      "verse": "Short triads on the beat and the 'and'",
+      "pre_chorus": "The pre-chorus adds the 'a' of 2",
+      "chorus": "The riff louder under the vocal",
+      "bridge": "Jaleo: the riff doubles and adds the octave",
+      "breakdown": "Riff out, guira and tambora only",
+      "solo": "The riff answers the sax or accordion",
+      "outro": "Riff and a stop on beat 1"
+    },
+    "dynamics": "Every stab 6 to 8 and short; the riff has to cut through the guira without covering it.",
+    "register": "MIDI 52..88 (E3 to E6; middle C = 60 = C3)",
+    "harmony": "Triads with the flat seventh as colour; add9 as the lift; no low roots, because the bass owns the two-feel.",
+    "interplay": "Answers the vocal in two-bar riffs, doubles the brass, and leaves the tambora's stick pattern and the guira alone.",
+    "fake_signs": [
+      "Long pads instead of stabs",
+      "A line that plays through the vocal",
+      "Chords on every 16th, which blur the tambora",
+      "Tempo under 120"
+    ],
+    "references": [
+      {
+        "artist": "Juan Luis Guerra",
+        "title": "La Bilirrubina",
+        "why": "Brass riffs over a fast merengue"
+      },
+      {
+        "artist": "Wilfrido Vargas",
+        "title": "El Baile del Perrito",
+        "why": "Riffs answering the vocal in the jaleo"
+      },
+      {
+        "artist": "Johnny Ventura",
+        "title": "Patacon Pisao",
+        "why": "The two-beat with written brass answers"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated merengue synth method found; the riff rests on brass and accordion practice and on the recordings cited",
+        "url": "",
+        "supports": "skeleton, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "Latin/Synth/bachata",
+    "genre": "Latin",
+    "instrument": "Synth",
+    "style": "bachata",
+    "app_id": null,
+    "also_called": [
+      "string pad",
+      "requinto doubling"
+    ],
+    "era_region": "Dominican Republic, about 1960 to the present",
+    "tempo_bpm": [
+      120,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths with a relaxed lilt)",
+    "setup": "Warm string or pad layer, slow attack; a second layer may double the requinto in unison on modern productions",
+    "skeleton": "An open fifth on beat 1 and beat 3, held through the half bar, with no rhythm of its own. The pad widens the guitar without taking its register, and the majao adds a soft restatement on the 'and' of 2.",
+    "figure_length_bars": 1,
+    "repetition": "One bar held for the whole verse; the majao adds the restatement.",
+    "variation": "Adds the 'and' of 2 restatement, moves the second pad to a fifth octave, and opens the filter slightly in the majao.",
+    "phrase_ends": "The pad moves to the fifth octave on the 'and' of 3 and back to the fifth on beat 4 into the majao.",
+    "sections": {
+      "intro": "Pad under the requinto, 4 bars",
+      "verse": "Open fifths on 1 and 3, held",
+      "pre_chorus": "The pre-chorus keeps the pad and adds the restatement",
+      "chorus": "Majao: a soft restatement on the 'and' of 2",
+      "bridge": "Mambo: the pad thins under the requinto solo",
+      "breakdown": "Pad out, requinto only",
+      "solo": "The pad holds under the requinto",
+      "outro": "Pad to the guitar tag"
+    },
+    "dynamics": "Everything 3 to 5; the pad sits under the guitar and the voice.",
+    "register": "MIDI 52..84 (E3 to C6; middle C = 60 = C3)",
+    "harmony": "Open fifths and octaves, thirds only in the majao; no dense voicings in the requinto's register.",
+    "interplay": "Leaves the guira, bongo and segunda alone and follows the bass's bolero rhythm; the pad never accents.",
+    "fake_signs": [
+      "A rhythmic or gated pad over an acoustic bachata",
+      "A pad in the requinto's octave",
+      "A dembow stab",
+      "The same pad in derecho and majao"
+    ],
+    "references": [
+      {
+        "artist": "Aventura",
+        "title": "Obsesion",
+        "why": "A string layer under the requinto"
+      },
+      {
+        "artist": "Romeo Santos",
+        "title": "Propuesta Indecente",
+        "why": "A modern bachata pad and guitar hook"
+      },
+      {
+        "artist": "Juan Luis Guerra",
+        "title": "Burbujas de Amor",
+        "why": "An acoustic bachata where a pad has to stay quiet"
+      }
+    ],
+    "sources": [
+      {
+        "source": "iASO Records, Bachata Breakdown: Percussion, 2013",
+        "url": "https://www.iasorecords.com/release/bachata-breakdown-en-vivo",
+        "supports": "sections, tempo"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "No dedicated bachata synth method found; the pad rests on the percussion breakdown cited and on the recordings",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Latin/Synth/reggaeton",
+    "genre": "Latin",
+    "instrument": "Synth",
+    "style": "reggaeton",
+    "app_id": null,
+    "also_called": [
+      "dembow stab",
+      "synth pluck"
+    ],
+    "era_region": "Puerto Rico and Panama, about 1990 to the present",
+    "tempo_bpm": [
+      85,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, no swing)",
+    "setup": "Short pluck or marimba-style synth, fast attack and very short release, narrowed to the midrange; a sine sub layer under it if the arrangement has no separate bass",
+    "skeleton": "A short triad on the four dembow snare positions (the 'a' of 1, the 'and' of 2, the 'a' of 3, the 'and' of 4), identical every bar. It is a percussion layer, so the envelope is short and the voicing narrow.",
+    "figure_length_bars": 1,
+    "repetition": "Repeats unchanged for a whole song; the arrangement filters it rather than rewriting it.",
+    "variation": "Adds a soft stab on the 'a' of 4, closes with an add9 on the 'and' of 4 before the drop, and filters the layer in the verse.",
+    "phrase_ends": "Bar 4 adds the 'a' of 4 stab, bar 8 closes with an add9 and a soft stab before the drop.",
+    "sections": {
+      "intro": "Stab alone with the dembow, 4 bars",
+      "verse": "Four stabs, short, filtered",
+      "pre_chorus": "The pre-chorus filters or drops the stab",
+      "chorus": "The same four stabs, louder, add9",
+      "bridge": "Half-time or no stab",
+      "breakdown": "Stab out, dembow only",
+      "solo": "A synth hook over the stabs",
+      "outro": "Filter-out or a hard stop"
+    },
+    "dynamics": "Every stab 7 to 9 and very short; the layer is the loudest midrange element after the vocal.",
+    "register": "MIDI 52..84 (E3 to C6; middle C = 60 = C3)",
+    "harmony": "Narrow triads and add9 voicings; no low roots, because the sub owns the bottom; the top note leads the voicing.",
+    "interplay": "Doubles the dembow snare, leaves the kick, sub and palito alone, and never lands on 2 or 4.",
+    "fake_signs": [
+      "A stab on 2 and 4, which is a pop comp",
+      "Long sustained chords over the dembow",
+      "A stab in the sub's octave",
+      "A filter sweep that removes the stab on the drop"
+    ],
+    "references": [
+      {
+        "artist": "Daddy Yankee",
+        "title": "Gasolina",
+        "why": "A short pluck on the dembow snare"
+      },
+      {
+        "artist": "Don Omar",
+        "title": "Dale Don Dale",
+        "why": "A filtered verse stab and a chorus lift"
+      },
+      {
+        "artist": "Bad Bunny",
+        "title": "Titi Me Pregunto",
+        "why": "A modern dembow with a narrow synth stab"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Tim Cant, How to make reggaeton, Native Instruments tutorial, 2019",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, dynamics"
+      },
+      {
+        "source": "No dedicated reggaeton synth method found; the stab rests on the production tutorial cited and on the recordings",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Latin/Synth/tango",
+    "genre": "Latin",
+    "instrument": "Synth",
+    "style": "tango",
+    "app_id": null,
+    "also_called": [
+      "bandoneon substitute",
+      "tango lead"
+    ],
+    "era_region": "Argentina and Uruguay, about 1880 to the present",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      },
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "Reed-like or bandoneon-like lead, a little breath noise and vibrato; single line, no pad",
+    "skeleton": "A single line shaped by the marcato: root held through beat 1, fifth through beat 3, the flat seventh on beat 4 and a chromatic A on the 'and' of 4. One note at a time, and the phrasing is accents rather than rhythm.",
+    "figure_length_bars": 1,
+    "repetition": "The line repeats for a whole section; the B section and the coda are where it changes.",
+    "variation": "Closes on the root instead of the chromatic A, bends through b7, 9, A at phrase ends, and doubles the chan-chan with a short note.",
+    "phrase_ends": "The line bends through b7, 9, A on the last two 8ths; the coda doubles the chan-chan and stops.",
+    "sections": {
+      "intro": "Line alone with the marcato, 4 bars",
+      "verse": "Root on 1 and fifth on 3, held",
+      "pre_chorus": "The B section adds the ninth",
+      "chorus": "Return to A with the line louder",
+      "bridge": "Instrumental B with the line trading with the strings",
+      "breakdown": "Line only, no band",
+      "solo": "The line takes the solo over the marcato",
+      "outro": "Coda: chan-chan and stop"
+    },
+    "dynamics": "Every note 6 to 8 and accented on the marcato; the line is a melody, so it is phrased, not gated.",
+    "register": "MIDI 52..84 (E3 to C6; middle C = 60 = C3)",
+    "harmony": "Root, fifth, flat seventh and ninth as a single line; a chromatic A at phrase ends; no chords, because the piano and bandoneon comp.",
+    "interplay": "Doubles the bandoneon's role, follows the bass's marcato, and leaves beat 4 to the chan-chan when the band plays it.",
+    "fake_signs": [
+      "A pad or chord layer instead of a line",
+      "A backbeat or pop phrasing",
+      "Even 8ths with no marcato accent",
+      "Swing in the 16ths"
+    ],
+    "references": [
+      {
+        "artist": "Carlos Gardel",
+        "title": "Por Una Cabeza",
+        "why": "The bandoneon line that a synth substitutes"
+      },
+      {
+        "artist": "Juan D'Arienzo",
+        "title": "La Cumparsita",
+        "why": "A hard marcato for the line to sit on"
+      },
+      {
+        "artist": "Astor Piazzolla",
+        "title": "Libertango",
+        "why": "A bandoneon line pushed into a modern texture"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated tango synth method found; the line rests on bandoneon practice and on the recordings cited",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Latin/Synth/latin-pop",
+    "genre": "Latin",
+    "instrument": "Synth",
+    "style": "latin-pop",
+    "app_id": null,
+    "also_called": [
+      "pluck hook",
+      "lead hook"
+    ],
+    "era_region": "Latin America, Spain and the US, 1995 to the present",
+    "tempo_bpm": [
+      100,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, production polish)",
+    "setup": "Bright pluck or soft lead, compressed and wide, with a short delay; a pad layer underneath if the arrangement calls for it",
+    "skeleton": "An 8th-note hook that walks root, third, fifth, third, one note at a time, doubled by the guitar in the chorus. It is the hook, so it is written to be sung, not to fill.",
+    "figure_length_bars": 1,
+    "repetition": "Repeats in 8-bar blocks; the arrangement changes every 8 bars rather than the line.",
+    "variation": "Closes on the root, walks 6, b7, 7, A into the chorus, and doubles the hook an octave up in the last chorus.",
+    "phrase_ends": "The hook closes on the root; the turnaround walks 6, b7, 7, A into the chorus.",
+    "sections": {
+      "intro": "Hook over sub and shaker, 4 bars",
+      "verse": "8th-note hook, no pad",
+      "pre_chorus": "The pre-chorus filters the hook",
+      "chorus": "The hook doubles with the guitar, octave up",
+      "bridge": "The hook drops to a pad",
+      "breakdown": "Voice and guitar, hook out",
+      "solo": "The hook takes the solo",
+      "outro": "Filter-out or a stop"
+    },
+    "dynamics": "Verse 6 to 7, chorus 8; the hook is a mix element as much as a part.",
+    "register": "MIDI 52..84 (E3 to C6; middle C = 60 = C3)",
+    "harmony": "Root, third and fifth as a single line, with a chromatic approach into the chorus; no chords unless the pad layer is doing them.",
+    "interplay": "Leaves the percussion layer and the vocal alone, and doubles the guitar hook rather than competing with it.",
+    "fake_signs": [
+      "A montuno or dembow stab instead of a hook",
+      "A hook in the vocal's octave",
+      "No difference between verse and chorus register",
+      "A filter sweep on every section change"
+    ],
+    "references": [
+      {
+        "artist": "Luis Fonsi and Daddy Yankee",
+        "title": "Despacito",
+        "why": "A guitar hook over a Latin pop layer"
+      },
+      {
+        "artist": "Karol G",
+        "title": "Provenza",
+        "why": "A soft synth layer over a light dembow"
+      },
+      {
+        "artist": "Ricky Martin",
+        "title": "Livin' la Vida Loca",
+        "why": "A brass and synth hook over a pop kit"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Latin pop synth method found; the hook rests on general pop production practice and on the recordings cited",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low"
+    }
+  }
+]

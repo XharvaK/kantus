@@ -1,0 +1,886 @@
+[
+ {
+  "id": "Rock/Voices/classic-rock",
+  "genre": "Rock",
+  "instrument": "Voices",
+  "style": "classic-rock",
+  "app_id": null,
+  "also_called": [
+   "seventies-backing-vocals",
+   "ooh-and-ah-stack"
+  ],
+  "era_region": "US and UK, about 1965-1979",
+  "tempo_bpm": [
+   100,
+   140
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight sustain, no scoops or wide vibrato",
+  "setup": "Three backing voices, mixed male and female, close-miked with a little plate reverb; vowels shaped to 'ooh' and 'ah'",
+  "skeleton": "Three-part stack on root, fifth and octave: a two-beat 'ooh' on beat 1, a two-beat answer on beat 4, and the middle of the bar left open for the lead. Cut-off is a soft consonant-free fade.",
+  "figure_length_bars": 1,
+  "repetition": "One bar repeats under the verse; the answer moves only at the 4-bar phrase end",
+  "variation": "The beat-4 answer splits into two entries, the stack opens a third in the chorus, or the voices drop out for a bar to let the lead breathe",
+  "phrase_ends": "Bar 4 answers with a major third on the last group; bar 8 closes on a dominant stack and repeats it",
+  "sections": {
+   "intro": "Silent, or a single 'ooh' under the first chord",
+   "verse": "Root-fifth-octave 'ooh', two beats on and two beats off",
+   "pre_chorus": "Longer sustains and a rising stack as the bass climbs",
+   "chorus": "Major-triad 'ah' stacks, higher register and a doubled lead",
+   "bridge": "A single low 'ooh' under the organ, no movement",
+   "breakdown": "Out; the lead and one instrument carry the break",
+   "solo": "Sustained pads under the solo, no new entries",
+   "outro": "Final stack on the tonic, held until the band stops"
+  },
+  "dynamics": "Verse 5-6, chorus 7-8; the stack is balanced under the lead and never louder than the snare",
+  "register": "MIDI 48..81 (mixed backing-vocal range; middle C = 60 = C3)",
+  "harmony": "Root, fifth and octave in the verse; major or minor thirds added in the chorus where the chord is known; never a b3 over a major or dominant chord",
+  "interplay": "Locks to the lead's phrase ends and the guitar's chord changes, leaves the verse middle open, and stays below the lead in the mix",
+  "fake_signs": [
+   "A block chord on every word with no breath",
+   "A choir-wide stack where three voices belong",
+   "Backing louder than the lead",
+   "Vibrato on every sustained note",
+   "A b3 sung over a major or dominant chord"
+  ],
+  "references": [
+   {
+    "artist": "Led Zeppelin",
+    "title": "Rock and Roll",
+    "why": "Backing stack answering a straight rock lead"
+   },
+   {
+    "artist": "Free",
+    "title": "All Right Now",
+    "why": "Sparse backing vocals with space for the lead"
+   },
+   {
+    "artist": "Creedence Clearwater Revival",
+    "title": "Proud Mary",
+    "why": "Simple repeated backing phrase under a riff"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Anne Peckham, The Contemporary Singer: Elements of Vocal Technique, 2000",
+    "url": "",
+    "supports": "setup, skeleton, harmony"
+   },
+   {
+    "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+    "url": "",
+    "supports": "sections, register"
+   },
+   {
+    "source": "Bobby Owsinski and Paul Ill, The Studio Musician's Handbook, 2009",
+    "url": "",
+    "supports": "interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Rock/Voices/hard-rock",
+  "genre": "Rock",
+  "instrument": "Voices",
+  "style": "hard-rock",
+  "app_id": null,
+  "also_called": [
+   "gang-shout",
+   "octave-backing"
+  ],
+  "era_region": "UK and US, about 1970-1987",
+  "tempo_bpm": [
+   110,
+   150
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight shout, no vibrato",
+  "setup": "Two or three voices in unison or octaves, one distorted shout, recorded dry and loud with the guitars",
+  "skeleton": "Unison gang shout on the tonic: a short 'hey' on beat 1, a second on the 'and' of 2 and a longer shout on beat 4. Every entry is a hard consonant, cut off together.",
+  "figure_length_bars": 1,
+  "repetition": "One bar repeats under the verse; the shout answers the riff, not the vocal line",
+  "variation": "Splits the beat-4 shout into two attacks, adds an octave above on the chorus, or drops out for the pre-chorus stop",
+  "phrase_ends": "Bar 4 doubles the shout into two 8ths; bar 8 holds the tonic through beat 4 into the chorus",
+  "sections": {
+   "intro": "Silent; the riff carries the intro",
+   "verse": "Unison 'hey' on 1 and the 'and' of 2, long shout on 4",
+   "pre_chorus": "Octave stack and a rising shout across 4 bars, then a stop",
+   "chorus": "Full gang shout on 1 and 3, octave above the lead, distorted",
+   "bridge": "Half-time or clean section, voices out",
+   "breakdown": "Silent; riff and kick only",
+   "solo": "Chorus-level shouts under the solo, one answer per 4 bars",
+   "outro": "Final shout on the tonic, cut with the band"
+  },
+  "dynamics": "Verse 7-8, chorus 9; one hard attack, no soft entries",
+  "register": "MIDI 43..72 (low unison and octave range; middle C = 60 = C3)",
+  "harmony": "Unison and octave doubling, no chord tones; the shout follows the lead's pitch and the guitar's root",
+  "interplay": "Locks to the guitar riff accents and the snare, answers the lead in the gaps, and leaves the verse vocal line alone",
+  "fake_signs": [
+   "A pretty triad under a distorted lead",
+   "No shout in the chorus",
+   "Backing on every lead line",
+   "Heavy reverb on a dry hard-rock shout",
+   "A vibrato note at the end of a gang shout"
+  ],
+  "references": [
+   {
+    "artist": "AC/DC",
+    "title": "Back in Black",
+    "why": "Unison backing shouts under a riff"
+   },
+   {
+    "artist": "Guns N' Roses",
+    "title": "Welcome to the Jungle",
+    "why": "Octave backing and a hard shout in the chorus"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Cathrine Sadolin, Complete Vocal Technique, 2000",
+    "url": "",
+    "supports": "setup, skeleton, harmony"
+   },
+   {
+    "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+    "url": "",
+    "supports": "sections, register"
+   },
+   {
+    "source": "Bobby Owsinski and Paul Ill, The Studio Musician's Handbook, 2009",
+    "url": "",
+    "supports": "interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Rock/Voices/garage-rock",
+  "genre": "Rock",
+  "instrument": "Voices",
+  "style": "garage-rock",
+  "app_id": null,
+  "also_called": [
+   "ragged-backing",
+   "one-mic-harmony"
+  ],
+  "era_region": "US and UK, about 1963-1968",
+  "tempo_bpm": [
+   110,
+   150
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; loose unison, slightly out of tune by design",
+  "setup": "One or two untrained voices sharing a microphone, no tuning, room bleed and no compression",
+  "skeleton": "Ragged unison on the tonic: one shout on beat 1 and one on beat 3, each cut short. The second voice drifts sharp or flat and no attempt is made to lock it.",
+  "figure_length_bars": 1,
+  "repetition": "One bar repeats with small tuning slips; no two passes match",
+  "variation": "Adds a late shout on the 'and' of 4, drops the second voice for a bar, or lets the last note crack",
+  "phrase_ends": "Bar 4 ends on a single shout; bar 8 stops early and lets the room ring",
+  "sections": {
+   "intro": "Silent; the riff or a single chord carries the intro",
+   "verse": "Ragged unison on 1 and 3, no harmony",
+   "pre_chorus": "Usually absent; if present, both voices stop for the last beat",
+   "chorus": "Louder unison, the second voice a fifth above, still untuned",
+   "bridge": "Solo break on the verse groove, voices out",
+   "breakdown": "Out; the band stops and the guitar is alone",
+   "solo": "One shout per 4 bars, no stack",
+   "outro": "Final shout with the band, then a stop or a fade"
+  },
+  "dynamics": "6-7 with audible pitch drift; the chorus is louder, not cleaner",
+  "register": "MIDI 48..74 (garage unison range; middle C = 60 = C3)",
+  "harmony": "Unison only, no harmony; the ragged doubling is the sound",
+  "interplay": "Follows the guitar and tambourine rather than the kit, and leaves the bass and drums to carry the pulse",
+  "fake_signs": [
+   "An eight-part stack in a one-mic garage band",
+   "Perfect tuning and comping",
+   "A choir pad under the chorus",
+   "No room bleed on the voices",
+   "Vibrato on a shouted line"
+  ],
+  "references": [
+   {
+    "artist": "The Kinks",
+    "title": "You Really Got Me",
+    "why": "Raw shouted backing over a garage riff"
+   },
+   {
+    "artist": "The Strokes",
+    "title": "Last Nite",
+    "why": "Loose, dry backing vocals with little polish"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Anne Peckham, The Contemporary Singer: Elements of Vocal Technique, 2000",
+    "url": "",
+    "supports": "setup, harmony"
+   },
+   {
+    "source": "No dedicated garage-rock backing-vocal method found; the ragged unison role is drawn from 1960s singles",
+    "url": "",
+    "supports": "skeleton, sections, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "low",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Rock/Voices/punk",
+  "genre": "Rock",
+  "instrument": "Voices",
+  "style": "punk",
+  "app_id": null,
+  "also_called": [
+   "gang-vocal",
+   "shout-along"
+  ],
+  "era_region": "US and UK, about 1976-1985",
+  "tempo_bpm": [
+   160,
+   200
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight shouts at speed, no vibrato",
+  "setup": "Three voices shouting in unison, no vibrato, recorded fast and dry with the band",
+  "skeleton": "Two- or three-voice gang shout on the tonic: one on beat 1 and one on beat 3, each a single short syllable with a hard cut-off. A pickup shout lands on the 'and' of 4 into the chorus.",
+  "figure_length_bars": 1,
+  "repetition": "One bar repeats for the verse; the gang answers the lead's last word",
+  "variation": "Adds the 'and' of 4 pickup, doubles the beat-3 shout, or drops to one voice for the verse",
+  "phrase_ends": "Bar 4 doubles the shout into two 8ths; bar 8 stops on the last 8th and leaves beat 4 to the drum pickup",
+  "sections": {
+   "intro": "Count-in or drum flurry; voices silent until the first verse",
+   "verse": "Unison shout on 1 and 3, no harmony",
+   "pre_chorus": "Shout on every beat for 4 bars, then a beat-4 stop",
+   "chorus": "Gang shout on 1 and 3 plus the 'and' of 4 pickup, full voice",
+   "bridge": "Break on the verse groove, voices out",
+   "breakdown": "Out; one instrument or a stop",
+   "solo": "Short solo over the verse groove, one shout at the end",
+   "outro": "Riff repeat into a stop within one bar of the last vocal"
+  },
+  "dynamics": "9 throughout, no soft entries; the chorus adds the pickup, not more words",
+  "register": "MIDI 48..72 (gang-shout range; middle C = 60 = C3)",
+  "harmony": "Unison only; no harmony thirds, the gang vocal is a rhythmic doubling of the lead",
+  "interplay": "Locks to the snare backbeat and the guitar downstrokes, and leaves the bass 8ths and the kick to the rhythm section",
+  "fake_signs": [
+   "A smooth harmony stack in a punk chorus",
+   "A polished vibrato on a punk shout",
+   "Long sustained backing notes",
+   "A choir balanced above the lead",
+   "A choir reverb tail on a dry gang shout"
+  ],
+  "references": [
+   {
+    "artist": "Ramones",
+    "title": "Blitzkrieg Bop",
+    "why": "Unison gang shouts at speed"
+   },
+   {
+    "artist": "Sex Pistols",
+    "title": "Anarchy in the U.K.",
+    "why": "Raw shout-along backing under a sneering lead"
+   },
+   {
+    "artist": "The Clash",
+    "title": "London Calling",
+    "why": "Gang vocal answering the lead's phrase"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Cathrine Sadolin, Complete Vocal Technique, 2000",
+    "url": "",
+    "supports": "setup, skeleton, harmony"
+   },
+   {
+    "source": "Michael Azerrad, Our Band Could Be Your Life, 2001",
+    "url": "",
+    "supports": "sections"
+   },
+   {
+    "source": "Bobby Owsinski and Paul Ill, The Studio Musician's Handbook, 2009",
+    "url": "",
+    "supports": "interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "low",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Rock/Voices/pop-punk",
+  "genre": "Rock",
+  "instrument": "Voices",
+  "style": "pop-punk",
+  "app_id": null,
+  "also_called": [
+   "whoa-backing",
+   "three-part-chant"
+  ],
+  "era_region": "US, about 1994-2007",
+  "tempo_bpm": [
+   150,
+   190
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight chant, tuned but not polished",
+  "setup": "Three-part 'whoa' stack, tuned but not polished, doubled at the octave and compressed to sit on top of the guitars",
+  "skeleton": "Three-part 'whoa' stack on root, fifth and octave: every 8th attacked through the bar, with the last 8th accented for the chorus lift. The chant cuts off on a hard consonant.",
+  "figure_length_bars": 1,
+  "repetition": "One bar repeats through the verse; the chorus doubles the octave and adds the final tag",
+  "variation": "Chokes the last 8th, adds a higher octave on the final chorus, or drops to a single voice in the pre-chorus",
+  "phrase_ends": "Bar 4 adds a second entry in the last group; bar 8 runs four entries through beat 4",
+  "sections": {
+   "intro": "Silent, or a single 'whoa' under the guitar hook",
+   "verse": "Three-part chant on 8ths, root-fifth-octave",
+   "pre_chorus": "Single voice or unison, then the stack enters on the last bar",
+   "chorus": "Full stack, octave doubled, higher and brighter",
+   "bridge": "Half-time or clean section, voices out",
+   "breakdown": "Out; vocal and one guitar, then the stack re-enters on the crash",
+   "solo": "Stack under the short lead, one 'whoa' per 4 bars",
+   "outro": "Final tag on the tonic, then a stop on the last consonant"
+  },
+  "dynamics": "7-8 with a bright, forward tone; the chorus is higher and louder, not busier",
+  "register": "MIDI 48..79 (mixed backing-vocal range; middle C = 60 = C3)",
+  "harmony": "Three-part stack of root, third and fifth; octave doubling in the final chorus; never a b3 over a major or dominant chord",
+  "interplay": "Locks to the guitar hook and the snare, doubles the lead in the chorus, and leaves the pre-chorus build to the kit",
+  "fake_signs": [
+   "No gang vocal anywhere in the chorus",
+   "A five-part choir stack in a three-voice band",
+   "No octave on the final chorus",
+   "No breath before the chorus entry",
+   "A dry, unstacked verse where the style wants a chant"
+  ],
+  "references": [
+   {
+    "artist": "blink-182",
+    "title": "All the Small Things",
+    "why": "Three-part 'whoa' backing under a pop-punk chorus"
+   },
+   {
+    "artist": "Green Day",
+    "title": "Basket Case",
+    "why": "Fast gang vocal with a hard cut-off"
+   },
+   {
+    "artist": "Fall Out Boy",
+    "title": "Sugar, We're Goin Down",
+    "why": "Octave-doubled backing on the chorus tag"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Anne Peckham, The Contemporary Singer: Elements of Vocal Technique, 2000",
+    "url": "",
+    "supports": "setup, skeleton, harmony"
+   },
+   {
+    "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+    "url": "",
+    "supports": "sections, register"
+   },
+   {
+    "source": "Bobby Owsinski and Paul Ill, The Studio Musician's Handbook, 2009",
+    "url": "",
+    "supports": "interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "low",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Rock/Voices/grunge",
+  "genre": "Rock",
+  "instrument": "Voices",
+  "style": "grunge",
+  "app_id": null,
+  "also_called": [
+   "flat-octave-backing",
+   "strained-unison"
+  ],
+  "era_region": "US Pacific Northwest, about 1988-1996",
+  "tempo_bpm": [
+   90,
+   140
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight, slightly flat and behind the lead",
+  "setup": "One low voice doubled at the octave, strained and slightly flat, low in the mix under the guitars",
+  "skeleton": "One low voice doubled at the octave: a two-beat drone on beat 1 and a two-beat answer on beat 4, sung without vibrato and left slightly under the guitar.",
+  "figure_length_bars": 1,
+  "repetition": "One bar repeats with deliberate slack; the doubling is not perfectly tuned",
+  "variation": "Splits the beat-4 answer into two flat entries, drops the octave for a bar, or lets the last note crack",
+  "phrase_ends": "Bar 4 ends on a single flat entry; bar 8 holds the octave into the feedback",
+  "sections": {
+   "intro": "Silent; clean guitar carries the intro",
+   "verse": "Low octave drone on 1 and 4, very low in the mix",
+   "pre_chorus": "The drone rises with the guitar and the snare",
+   "chorus": "Full octave doubling, louder but still flat and strained",
+   "bridge": "Noise or half-time section, voices out",
+   "breakdown": "Quiet verse groove returns, the drone re-enters",
+   "solo": "Noise lead over the chorus groove, no backing",
+   "outro": "Riff repeats while the voice decays with the feedback"
+  },
+  "dynamics": "Verse 5-6, chorus 8; the tone stays strained, never smooth",
+  "register": "MIDI 43..76 (low octave-doubling range; middle C = 60 = C3)",
+  "harmony": "Root and octave only; no thirds, the doubled unison is the sound",
+  "interplay": "Follows the guitar wall and the snare rather than the kick, and stays under the lead even in the chorus",
+  "fake_signs": [
+   "A clean choir under a grunge chorus",
+   "Perfect tuning on a doubled unison",
+   "Bright, forward backing vocals",
+   "A vibrato note at the end of a phrase",
+   "Backing that is louder than the lead"
+  ],
+  "references": [
+   {
+    "artist": "Nirvana",
+    "title": "Smells Like Teen Spirit",
+    "why": "Strained octave doubling under a loud chorus"
+   },
+   {
+    "artist": "Alice in Chains",
+    "title": "Man in the Box",
+    "why": "Low harmony buried in the guitar mix"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Cathrine Sadolin, Complete Vocal Technique, 2000",
+    "url": "",
+    "supports": "setup, skeleton, harmony"
+   },
+   {
+    "source": "Mark Yarm, Everybody Loves Our Town, 2011",
+    "url": "",
+    "supports": "sections"
+   },
+   {
+    "source": "Michael Azerrad, Our Band Could Be Your Life, 2001",
+    "url": "",
+    "supports": "sections"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "low",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Rock/Voices/alt-indie-rock",
+  "genre": "Rock",
+  "instrument": "Voices",
+  "style": "alt-indie-rock",
+  "app_id": null,
+  "also_called": [
+   "soft-harmony-line",
+   "close-indie-backing"
+  ],
+  "era_region": "US and UK, about 1983-2005",
+  "tempo_bpm": [
+   110,
+   160
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; even, dry, no vibrato",
+  "setup": "One soft harmony line a fifth above the lead, close and dry, with no reverb and no stack",
+  "skeleton": "One soft harmony line a fifth above the lead: a long tonic on beat 1, a short fifth on the 'and' of 2 and a tonic answer on beat 4. The line blends under the lead rather than sitting above it.",
+  "figure_length_bars": 1,
+  "repetition": "One bar repeats with small changes; the line is a counter-melody, not a chord pad",
+  "variation": "Adds a fifth on the 'and' of 4, drops to a third below, or doubles the lead in unison for one phrase",
+  "phrase_ends": "Bar 4 ends on the open fifth; bar 8 lifts to the octave and returns to the tonic",
+  "sections": {
+   "intro": "Silent; the guitar or bass hook carries the intro",
+   "verse": "One soft line a fifth above, dry and even",
+   "pre_chorus": "The line rises with the bass and the snare build",
+   "chorus": "A third below the lead, still one voice, slightly louder",
+   "bridge": "Out for 4 bars, then a single entry",
+   "breakdown": "Out; one chord or a drone",
+   "solo": "One line under the short lead, no stack",
+   "outro": "The line holds the tonic as the band stops"
+  },
+  "dynamics": "4-6, just under the lead; the chorus is wider, not much louder",
+  "register": "MIDI 55..81 (high harmony range; middle C = 60 = C3)",
+  "harmony": "A single harmony line a fifth above, or a third below in the chorus; no full stacks, no thirds in the verse",
+  "interplay": "Locks to the lead's phrasing and the guitar hook, leaves the middle of the bar open, and stays underneath the lead",
+  "fake_signs": [
+   "A big choir stack in a one-voice arrangement",
+   "Wide vibrato on a dry indie line",
+   "Harmony on every word of the verse",
+   "Backing that doubles the lead exactly with no interval",
+   "Heavy reverb on a close, dry voice"
+  ],
+  "references": [
+   {
+    "artist": "R.E.M.",
+    "title": "The One I Love",
+    "why": "Soft harmony line under a dry lead"
+   },
+   {
+    "artist": "Pixies",
+    "title": "Debaser",
+    "why": "Sparse backing with space around the lead"
+   },
+   {
+    "artist": "The Cure",
+    "title": "A Forest",
+    "why": "A single close harmony line inside a dry arrangement"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Anne Peckham, The Contemporary Singer: Elements of Vocal Technique, 2000",
+    "url": "",
+    "supports": "setup, harmony"
+   },
+   {
+    "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+    "url": "",
+    "supports": "sections, register"
+   },
+   {
+    "source": "No dedicated alt-indie backing-vocal method found; the single-line role is drawn from recordings",
+    "url": "",
+    "supports": "skeleton, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "low",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Rock/Voices/halftime-rock",
+  "genre": "Rock",
+  "instrument": "Voices",
+  "style": "halftime-rock",
+  "app_id": null,
+  "also_called": [
+   "low-drone-backing",
+   "slow-octave-double"
+  ],
+  "era_region": "US and UK, about 1991-2010",
+  "tempo_bpm": [
+   70,
+   90
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight, very slow, no vibrato",
+  "setup": "Low unison and octave drone, chest voice, long vowels, buried under the guitars and left to ring",
+  "skeleton": "Low unison and octave drone: one held stack on beat 1 and one on beat 3, both left to ring for two slow beats. The entry is a soft 'ooh' and the cut-off is a slow fade.",
+  "figure_length_bars": 1,
+  "repetition": "One bar repeats for long stretches; the space is the figure",
+  "variation": "Adds a late stack on the 'and' of 4, drops the octave, or lets the last vowel ring into the next bar",
+  "phrase_ends": "Bar 4 holds one stack through beat 4; bar 8 sustains the final stack under the crash",
+  "sections": {
+   "intro": "Silent; the riff carries the intro",
+   "verse": "Low drone on 1 and 3, two slow beats each",
+   "pre_chorus": "The drone rises with the bass, no new words",
+   "chorus": "A higher octave added, still slow and buried",
+   "bridge": "Out or a single low drone under the floor tom",
+   "breakdown": "Out for the full stop",
+   "solo": "A low drone under the sparse solo",
+   "outro": "The drone rings out with the final chord"
+  },
+  "dynamics": "4-5, always under the guitars; the chorus adds an octave, not volume",
+  "register": "MIDI 43..72 (low unison and octave range; middle C = 60 = C3)",
+  "harmony": "Root and octave drone; no thirds until the final chorus",
+  "interplay": "Locks to the half-time snare on 3 and the bass root, and leaves the kick's 'and' of 2 push and the guitar riff to the rhythm section",
+  "fake_signs": [
+   "A busy harmony line over a half-time groove",
+   "16th-note syllables in a slow feel",
+   "A bright choir in a low, dark arrangement",
+   "No low voice in the stack",
+   "A hard consonant cut-off in a sustained style"
+  ],
+  "references": [
+   {
+    "artist": "Led Zeppelin",
+    "title": "When the Levee Breaks",
+    "why": "Low sustained backing over a half-time groove"
+   },
+   {
+    "artist": "Deftones",
+    "title": "Change (In the House of Flies)",
+    "why": "Slow, buried vocal layers with long vowels"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Anne Peckham, The Contemporary Singer: Elements of Vocal Technique, 2000",
+    "url": "",
+    "supports": "setup, harmony"
+   },
+   {
+    "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+    "url": "",
+    "supports": "sections, register"
+   },
+   {
+    "source": "No dedicated half-time rock backing-vocal method found; the drone role is drawn from recordings",
+    "url": "",
+    "supports": "skeleton, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "low",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Rock/Voices/southern-rock",
+  "genre": "Rock",
+  "instrument": "Voices",
+  "style": "southern-rock",
+  "app_id": null,
+  "also_called": [
+   "three-part-harmony",
+   "southern-stack"
+  ],
+  "era_region": "US South, about 1969-1979",
+  "tempo_bpm": [
+   80,
+   120
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight, relaxed, slight scoop into the note",
+  "setup": "Three-part harmony in thirds and sixes, male voices, bright and blended, recorded with the band",
+  "skeleton": "Three-part harmony in thirds and sixes above the lead: a dotted-8th stack on beat 1, a short answer on the 'and' of 2 and a third stack on beat 4. The vowels are open and the cut-offs are soft.",
+  "figure_length_bars": 1,
+  "repetition": "One bar repeats under the verse; the harmony follows the chord changes",
+  "variation": "Splits the beat-4 stack into two entries, adds a sixth above, or trades the answer with the organ",
+  "phrase_ends": "Bar 4 splits the last stack into two; bar 8 holds the final harmony through beat 4",
+  "sections": {
+   "intro": "Silent, or a single 'ooh' under the organ",
+   "verse": "Three-part stack on 1 and 4, thirds and sixes",
+   "pre_chorus": "The stack rises with the bass walk, then a push on the 'and' of 4",
+   "chorus": "Brighter stack, higher harmony and organ doubling",
+   "bridge": "A single low harmony under the organ break",
+   "breakdown": "Out; bass and vocal only",
+   "solo": "Harmony under the two-guitar solo, one answer per 4 bars",
+   "outro": "Final stack on the tonic, held with the organ"
+  },
+  "dynamics": "6-7 with a relaxed attack; the chorus is wider and one step louder",
+  "register": "MIDI 48..79 (mixed backing-vocal range; middle C = 60 = C3)",
+  "harmony": "Three-part harmony in thirds and sixes above the lead, chord tones only; never a b3 over a major or dominant chord",
+  "interplay": "Locks to the lead's phrase and the chord changes, answers the organ in the gaps, and leaves the guitars and snare to the band",
+  "fake_signs": [
+   "A single voice where the style wants a three-part stack",
+   "No third above the lead",
+   "A choir-wide eight-part stack",
+   "No blend, three separate solo voices",
+   "A b3 over a major or dominant chord"
+  ],
+  "references": [
+   {
+    "artist": "The Allman Brothers Band",
+    "title": "Ramblin' Man",
+    "why": "Three-part harmony above a boogie lead"
+   },
+   {
+    "artist": ".38 Special",
+    "title": "Hold On Loosely",
+    "why": "Layered southern harmony under a clean lead"
+   },
+   {
+    "artist": "Lynyrd Skynyrd",
+    "title": "Sweet Home Alabama",
+    "why": "Backing harmony inside a two-guitar arrangement"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Anne Peckham, The Contemporary Singer: Elements of Vocal Technique, 2000",
+    "url": "",
+    "supports": "setup, skeleton, harmony"
+   },
+   {
+    "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+    "url": "",
+    "supports": "sections, register"
+   },
+   {
+    "source": "Bobby Owsinski and Paul Ill, The Studio Musician's Handbook, 2009",
+    "url": "",
+    "supports": "interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "low",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Rock/Voices/post-rock",
+  "genre": "Rock",
+  "instrument": "Voices",
+  "style": "post-rock",
+  "app_id": null,
+  "also_called": [
+   "wordless-choir",
+   "long-tone-vocal-layer"
+  ],
+  "era_region": "US, Canada and UK, about 1994-2015",
+  "tempo_bpm": [
+   80,
+   130
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   },
+   {
+    "meter": "6/8",
+    "grouping": "6+6"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight, no words, long vowels",
+  "setup": "Wordless mixed choir, four to eight voices, long vowels, heavy reverb and a slow crescendo",
+  "skeleton": "Wordless three-part stack on root, fifth and octave, one held note for the whole bar. The entry is a soft 'ah' and the cut-off is a long decay into the reverb.",
+  "figure_length_bars": 1,
+  "repetition": "One bar repeats for a whole 8- or 16-bar build; the choir grows by adding voices, not words",
+  "variation": "Re-enters on beat 3, adds a higher octave, or swells by one velocity step every 4 bars",
+  "phrase_ends": "Bar 4 re-enters once; bar 8 adds a third entry and a crescendo into the peak",
+  "sections": {
+   "intro": "Silent; the guitar or piano figure carries the intro",
+   "verse": "One held stack, very low, no words",
+   "pre_chorus": "The choir enters with the kick and snare, still one stack",
+   "chorus": "A higher octave and a fuller stack at the peak",
+   "bridge": "Out for 8 bars, or one low drone",
+   "breakdown": "Silent; single guitar or piano",
+   "solo": "A wordless layer under the guitar melody",
+   "outro": "The choir decays with the final chord and reverb"
+  },
+  "dynamics": "2-4 in the quiet sections, 6-7 at the peak; the build adds voices and register before volume",
+  "register": "MIDI 52..81 (wordless choir range; middle C = 60 = C3)",
+  "harmony": "Open fifths and octaves, no thirds in the quiet sections; full triads only at the peak",
+  "interplay": "Locks to the kick and the bass pedal for long stretches, layers above the guitars, and leaves the cymbal swells and the low end to the band",
+  "fake_signs": [
+   "Lyrics in the peak of a wordless build",
+   "Short syllables in a long-tone style",
+   "A choir with no dynamic arc",
+   "Eight voices from the first quiet bar",
+   "A dry close-miked choir in a reverb-heavy arrangement"
+  ],
+  "references": [
+   {
+    "artist": "Sigur Ros",
+    "title": "Svefn-g-englar",
+    "why": "Wordless vocal layers in a long build"
+   },
+   {
+    "artist": "Mogwai",
+    "title": "Take Me Somewhere Nice",
+    "why": "Quiet vocal texture under a slow crescendo"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Anne Peckham, The Contemporary Singer: Elements of Vocal Technique, 2000",
+    "url": "",
+    "supports": "setup, harmony"
+   },
+   {
+    "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+    "url": "",
+    "supports": "sections, register"
+   },
+   {
+    "source": "No dedicated post-rock choir method found; the wordless layer is drawn from recordings",
+    "url": "",
+    "supports": "skeleton, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "low",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ }
+]

@@ -1,0 +1,1697 @@
+[
+  {
+    "id": "Electronic/Drums/classic-house",
+    "genre": "Electronic",
+    "instrument": "Drums",
+    "style": "classic-house",
+    "app_id": "house",
+    "also_called": [
+      "house-music",
+      "four-on-the-floor-house"
+    ],
+    "era_region": "Chicago and New York, 1985-1995",
+    "tempo_bpm": [
+      120,
+      128
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "909 or 808-style drum machine: tight four-on-the-floor kick, dry clap on 2 and 4, bright closed hats, open hats on every offbeat, light shaker",
+    "skeleton": "Kick on every quarter. Clap on 2 and 4. Closed hat on each beat and open hat on every offbeat eighth, so the hats tick and tock around the kick. No snare ghosting; fills are clap or snare lifts in the last beat.",
+    "figure_length_bars": 1,
+    "repetition": "Strict 1-bar loop for 16 or 32 bars; the pattern changes only at filter points and section edges",
+    "variation": "Adds a 16th kick pickup on the 'a' of 4 or closes the last open hat; never adds a second backbeat",
+    "phrase_ends": "One-beat clap or snare lift at bar 4; a bar of kick and open hats at bar 8 before the drop",
+    "sections": {
+      "intro": "Kick, closed hats and one open hat for 8-16 bars",
+      "verse": "Four-on-the-floor with clap on 2 and 4 and offbeat open hats; organ or piano stabs in the gaps",
+      "pre_chorus": "Filter opens on hats, clap doubles in the last bar, one bar of kick only before the drop",
+      "chorus": "Full pattern, crash on bar 1, louder clap, open hats at full level, 16th shaker",
+      "bridge": "Breakdown: kick and bass out, clap and vocal only for 8 bars",
+      "breakdown": "Kick out, hats filtered, one reversed crash into the drop",
+      "solo": "Percussion and vocal chops over the same kick, no new pattern",
+      "outro": "Remove clap, then hats, then kick over 8-bar steps"
+    },
+    "dynamics": "Kick even at 9; clap 7-8; closed hats 5 on beats and 3 between; open hats 6-7; no ghost notes",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Bass answers on the offbeats, chords stab between kicks, and every part ducks under the kick; clap and chord stabs share the 2 and 4 frame",
+    "fake_signs": [
+      "Kick and clap on the same grid with no offbeat hats",
+      "Bass sustaining through the kick",
+      "Closed and open hats with identical velocity",
+      "A snare fill in the middle of a 32-bar loop"
+    ],
+    "references": [
+      {
+        "artist": "Frankie Knuckles",
+        "title": "Your Love",
+        "why": "Offbeat bass and open-hat tick around a dry four-on-the-floor"
+      },
+      {
+        "artist": "Marshall Jefferson",
+        "title": "Move Your Body",
+        "why": "Piano stabs between the kicks and a strict clap backbeat"
+      },
+      {
+        "artist": "Inner City",
+        "title": "Good Life",
+        "why": "Detroit-Chicago crossover with a bright open-hat pulse"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup, fake_signs"
+      },
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+        "url": "",
+        "supports": "era_region, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Electronic/Drums/deep-house",
+    "genre": "Electronic",
+    "instrument": "Drums",
+    "style": "deep-house",
+    "app_id": null,
+    "also_called": [
+      "deep house",
+      "garage-house"
+    ],
+    "era_region": "New York, New Jersey and Chicago, 1988-2005",
+    "tempo_bpm": [
+      118,
+      125
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "Soft 909 or 808 kick, brushed clap or rim, shaker on 16ths, open hats low in the mix, warm room",
+    "skeleton": "Kick on every quarter at a softer velocity. Clap or rim on 2 and 4. Shaker carries the 16ths with light accents. Open hat on each offbeat, quiet. The backbeat is felt more than heard.",
+    "figure_length_bars": 1,
+    "repetition": "Long 2- and 4-bar loops with tiny shaker and open-hat changes; the groove is meant to sit for 32 bars",
+    "variation": "Moves one shaker accent, adds a soft kick on the 'and' of 3, or closes the last open hat",
+    "phrase_ends": "A two-step snare brush in the last group of bar 4; a four-step brush into the breakdown",
+    "sections": {
+      "intro": "Shaker and filtered chord, no kick",
+      "verse": "Soft four-on-the-floor, clap or rim on 2 and 4, quiet open hats, 16th shaker",
+      "pre_chorus": "Filter opens, shaker accent grows, kick stays soft",
+      "chorus": "Full groove with a firmer clap and a louder shaker, crash on bar 1 of the section",
+      "bridge": "Kick out, pads and vocal only",
+      "breakdown": "Kick and clap out, shaker and pad tail",
+      "solo": "Groove with the chord filter open and the shaker forward",
+      "outro": "Filter closes on hats, then kick, then shaker"
+    },
+    "dynamics": "Soft kick 8; clap 5-7; shaker 1-4 with accents on the offbeats; open hats 4-5",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and sub lock on 1 and 3; the bass adds a fifth or seventh on the 'and' of 2; chords arrive late and leave early; shaker fills the top",
+    "fake_signs": [
+      "Hard 909 hats in a warm style",
+      "Triads instead of 7th and 9th voicings",
+      "Bass playing every 16th",
+      "A drop that adds density instead of removing it"
+    ],
+    "references": [
+      {
+        "artist": "Larry Heard",
+        "title": "Can You Feel It",
+        "why": "Soft four-on-the-floor with a warm sub and open-hat shimmer"
+      },
+      {
+        "artist": "Kerri Chandler",
+        "title": "Rain",
+        "why": "Rim and shaker groove with late chord entries"
+      },
+      {
+        "artist": "Kings of Tomorrow",
+        "title": "Finally",
+        "why": "Vocal deep house over a restrained kick and shaker"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup, fake_signs"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "setup, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Electronic/Drums/tech-house",
+    "genre": "Electronic",
+    "instrument": "Drums",
+    "style": "tech-house",
+    "app_id": null,
+    "also_called": [
+      "tech house",
+      "rolling tech-house"
+    ],
+    "era_region": "UK, Ibiza and Berlin, 1997-present",
+    "tempo_bpm": [
+      122,
+      128
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "Tight 909 kick, dry clap, clipped 16th closed hats, offbeat open hats, short rim or tom accents, dry room",
+    "skeleton": "Kick on every quarter. Clap on 2 and 4. Closed hats run 16ths with accents on the odd steps; open hat on every offbeat. The bass rolls in 16ths between kicks, and a rim or tom accent answers in the last 16th of a bar.",
+    "figure_length_bars": 1,
+    "repetition": "Two-bar cells repeated for 16 or 32 bars with filter and drop states",
+    "variation": "Adds a rim click on the 'a' of 2 or a kick pickup on the 'a' of 4; the hats stay constant",
+    "phrase_ends": "A two-step snare lift in the last group of bar 4; a four-step roll into the drop",
+    "sections": {
+      "intro": "Kick, filtered loop and one open hat",
+      "verse": "Kick, clap, 16th hats and a rolling bass",
+      "pre_chorus": "Filter opens on the loop, hats brighten",
+      "chorus": "Full pattern with a crash, louder clap and open hats",
+      "bridge": "Kick out, bass filtered, vocal or chord stab alone",
+      "breakdown": "Kick and clap out, hats and bass tail",
+      "solo": "Groove with the loop filter wide open",
+      "outro": "Remove clap, then hats, then kick"
+    },
+    "dynamics": "Kick 9; clap 7-8; closed hats 3-5 with odd-step accents; open hats 5-6; rim 4-5",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The rolling bass fills the gaps between kicks, the hats answer with offbeat opens, and the clap and stab share the last 16th before the beat",
+    "fake_signs": [
+      "A rolling bass that never accents",
+      "Hats with no offbeat open",
+      "Stabs that ring too long",
+      "A breakdown with no subtraction"
+    ],
+    "references": [
+      {
+        "artist": "Green Velvet",
+        "title": "Flash",
+        "why": "Dry clap, rolling bass and a vocal stab that answers the kick"
+      },
+      {
+        "artist": "Dennis Ferrer",
+        "title": "Hey Hey",
+        "why": "Long filter arc over a strict four-on-the-floor"
+      },
+      {
+        "artist": "Claude VonStroke",
+        "title": "The Whistler",
+        "why": "Short odd-step accents and a dry, clipped kit"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup, fake_signs"
+      },
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+        "url": "",
+        "supports": "era_region, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Electronic/Drums/techno",
+    "genre": "Electronic",
+    "instrument": "Drums",
+    "style": "techno",
+    "app_id": "techno",
+    "also_called": [
+      "detroit-techno",
+      "berlin-techno"
+    ],
+    "era_region": "Detroit, Berlin and Birmingham, 1988-present",
+    "tempo_bpm": [
+      125,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "909 or modular kick, dry clap, mechanical 16th closed hats, sparse open hats, rim or metallic loop, long room",
+    "skeleton": "Kick on every quarter with no swing. Clap on 2 and 4. Closed hats run straight 16ths with accents on the 8ths; open hats appear on two offbeats, not four. A rim or metallic accent lands on the 'a' of 2.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar loop held for 32 or 64 bars; energy changes come from filters, reverb and subtraction",
+    "variation": "Adds a kick before beat 4 or a second rim click on the 'a' of 4; the hat grid never changes",
+    "phrase_ends": "A two-step snare lift in the last group of bar 4; a four-step roll into the return",
+    "sections": {
+      "intro": "Kick and a filtered loop, no clap",
+      "verse": "Kick, clap, 16th hats and one rim accent",
+      "pre_chorus": "Filter opens, open hat enters",
+      "chorus": "Full pattern with a crash, ride layer and louder clap",
+      "bridge": "Kick out, pad or metallic loop alone for 8-16 bars",
+      "breakdown": "Kick and bass out, reverb tail",
+      "solo": "Percussion and loop over the same kick",
+      "outro": "Remove clap, hats, then kick over 16-bar steps"
+    },
+    "dynamics": "Kick 9 flat; clap 7-8; closed hats 4-6 on the 8ths and 4 between; open hats 5-6; rim 4-5",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The kick is the metronome, the bass repeats one note or a short cell, hats and ride carry the 16th grid, and the clap is the only backbeat",
+    "fake_signs": [
+      "Busy funk bass under a techno kick",
+      "A new chord every bar",
+      "Humanised, sloppy hats",
+      "A drop that adds a melody instead of restoring the pulse"
+    ],
+    "references": [
+      {
+        "artist": "Jeff Mills",
+        "title": "The Bells",
+        "why": "Relentless kick and hat grid with a single looping motif"
+      },
+      {
+        "artist": "Derrick May",
+        "title": "Strings of Life",
+        "why": "Detroit techno with an open, melodic top over a strict pulse"
+      },
+      {
+        "artist": "Robert Hood",
+        "title": "Minus",
+        "why": "Minimal one-note pressure and dry clap"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Dan Sicko, Techno Rebels: The Renegades of Electronic Funk (2nd ed.), 2010",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "IDMT-SMT-Drums Dataset (Fraunhofer IDMT), 2023",
+        "url": "https://zenodo.org/records/7544164",
+        "supports": "skeleton (annotated techno-family loops), dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Electronic/Drums/minimal",
+    "genre": "Electronic",
+    "instrument": "Drums",
+    "style": "minimal",
+    "app_id": "minimal",
+    "also_called": [
+      "minimal-techno",
+      "click-house"
+    ],
+    "era_region": "Berlin and Cologne, 1993-present",
+    "tempo_bpm": [
+      120,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "Dry 909 kick, rim or click, one filtered hat, no clap, short room",
+    "skeleton": "Kick on 1 and 3, or a soft four on the floor. Rim or click on 2 and 4. One closed hat tick on the 'and' of 1 and 3. A filtered blip or chord grain appears once every two or four bars.",
+    "figure_length_bars": 2,
+    "repetition": "One- or two-bar cell held for 32 bars; changes are additions or removals of single sounds",
+    "variation": "Moves a rim click one 16th, adds a soft kick on the 'and' of 4, or changes the hat velocity",
+    "phrase_ends": "One soft snare or rim tap in the last group of bar 4; three taps into the break",
+    "sections": {
+      "intro": "Kick and one click",
+      "verse": "Kick, rim and a single hat tick",
+      "pre_chorus": "One filtered element enters",
+      "chorus": "Same pattern with one new blip and a crash on bar 1",
+      "bridge": "Kick out, one filtered chord or voice",
+      "breakdown": "All drums out for 8 bars",
+      "solo": "Kick and rim with a filtered chord",
+      "outro": "Subtract one element every 8 bars"
+    },
+    "dynamics": "Kick 7-8; rim 4; hat 2-3; no accents above 5 except the section crash",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and a single sub note carry the pulse; a click answers in the gaps; nothing plays continuously except the kick and a quiet hat",
+    "fake_signs": [
+      "Too many elements at once",
+      "A full chord pad",
+      "Fills every 4 bars",
+      "A bass line with a melodic contour"
+    ],
+    "references": [
+      {
+        "artist": "Robert Hood",
+        "title": "Minimal Nation",
+        "why": "One-note pressure and tiny percussive changes"
+      },
+      {
+        "artist": "Plastikman",
+        "title": "Spastik",
+        "why": "A single metallic loop and a dry kick"
+      },
+      {
+        "artist": "Ricardo Villalobos",
+        "title": "Easy Lee",
+        "why": "Sparse clicks and long spaces"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Dan Sicko, Techno Rebels: The Renegades of Electronic Funk (2nd ed.), 2010",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "IDMT-SMT-Drums Dataset (Fraunhofer IDMT), 2023",
+        "url": "https://zenodo.org/records/7544164",
+        "supports": "skeleton (annotated techno-family loops), dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Electronic/Drums/acid",
+    "genre": "Electronic",
+    "instrument": "Drums",
+    "style": "acid",
+    "app_id": null,
+    "also_called": [
+      "acid-house",
+      "303-house"
+    ],
+    "era_region": "Chicago, London and Berlin, 1986-present",
+    "tempo_bpm": [
+      120,
+      135
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "909 kick and snare, bright 16th hats, open hats on the offbeats, one 303 line through the mix",
+    "skeleton": "Kick on every quarter. Snare or clap on 2 and 4. Closed hats run 16ths; open hats on every offbeat. The 303 slides and accents across the bar while the kit stays fixed.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar kit loop for 16 or 32 bars; the 303 changes, the drums do not",
+    "variation": "Adds a kick on the 'a' of 4 or closes one open hat into a tick; no ghost snares",
+    "phrase_ends": "A two-step snare lift in the last group of bar 4; a four-step roll into the drop",
+    "sections": {
+      "intro": "Kick and closed hats, 303 filtered down",
+      "verse": "Kick, snare, 16th hats and open hats with the 303 open",
+      "pre_chorus": "Filter opens on the 303, hats brighten",
+      "chorus": "Full pattern with a crash and a louder snare",
+      "bridge": "Kick out, 303 filtered into a scream",
+      "breakdown": "Kick and snare out, 303 tail",
+      "solo": "Kit loop with the 303 at full resonance",
+      "outro": "Filter closes, then hats, then kick"
+    },
+    "dynamics": "Kick 9; snare 7-8; closed hats 4-6; open hats 6-7; no ghost notes",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The 303 is lead and bass at once; it slides against a static kick, hats and clap are dry and loud, and chords are absent or reduced to one stab",
+    "fake_signs": [
+      "A 303 line with no slides or accents",
+      "A full pad under the acid",
+      "A bass line doubling the 303",
+      "Reverb on the 303"
+    ],
+    "references": [
+      {
+        "artist": "Phuture",
+        "title": "Acid Tracks",
+        "why": "The 303 as the whole lead over a dry 909"
+      },
+      {
+        "artist": "Josh Wink",
+        "title": "Higher State of Consciousness",
+        "why": "Filter and resonance arcs over a fixed four-on-the-floor"
+      },
+      {
+        "artist": "Hardfloor",
+        "title": "Acperience",
+        "why": "Two 303s trading over a hard clap"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "IDMT-SMT-Drums Dataset (Fraunhofer IDMT), 2023",
+        "url": "https://zenodo.org/records/7544164",
+        "supports": "skeleton (annotated techno-family loops), dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Electronic/Drums/electro",
+    "genre": "Electronic",
+    "instrument": "Drums",
+    "style": "electro",
+    "app_id": "electro",
+    "also_called": [
+      "electro-funk",
+      "808-electro"
+    ],
+    "era_region": "New York and Detroit, 1982-1995",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "808 drum machine: syncopated kick, big snare or clap, 8th hats, cowbell or rim, short room",
+    "skeleton": "Kick on 1, the 'and' of 2, 3 and the 'and' of 4. Snare or clap on 2 and 4. Closed hats on 8ths with open hats on two of them; the kick leaves the backbeat clear.",
+    "figure_length_bars": 1,
+    "repetition": "Two-bar drum-machine pattern repeated for the whole track with small fills",
+    "variation": "Adds a kick on the 'a' of 1 or a ghost snare on the 'a' of 3",
+    "phrase_ends": "A tom and snare rise in beat 4 of bar 4; a four-step snare roll into the chorus",
+    "sections": {
+      "intro": "Beat and a scratch, no bass",
+      "verse": "Syncopated 808 kick, snare on 2 and 4, 8th hats",
+      "pre_chorus": "Bass enters, hat pattern opens",
+      "chorus": "Full beat with a crash, clap layer and a second synth line",
+      "bridge": "Kick out, 808 bass alone",
+      "breakdown": "Beat out, vocoder or bass tail",
+      "solo": "Beat with an extra scratch and clap",
+      "outro": "Cut to the beat, then the 808 note"
+    },
+    "dynamics": "Kick 8-9 on the syncopated steps; snare 8-9; hats 3-5; clap 6-7",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The syncopated kick leaves gaps for the snare; the 808 sub answers the kick; chords are short stabs and the snare is the loudest event",
+    "fake_signs": [
+      "Four-on-the-floor kick in a breakbeat style",
+      "A trap hi-hat roll",
+      "No 808 glide or pitch drop",
+      "Snare quieter than the hats"
+    ],
+    "references": [
+      {
+        "artist": "Afrika Bambaataa",
+        "title": "Planet Rock",
+        "why": "Syncopated 808 kick and a huge snare"
+      },
+      {
+        "artist": "Cybotron",
+        "title": "Clear",
+        "why": "Detroit electro with a dry machine groove"
+      },
+      {
+        "artist": "Model 500",
+        "title": "No UFO's",
+        "why": "808 bass and a spare, syncopated kit"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Dan Sicko, Techno Rebels: The Renegades of Electronic Funk (2nd ed.), 2010",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+        "url": "",
+        "supports": "era_region, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Electronic/Drums/breakbeat",
+    "genre": "Electronic",
+    "instrument": "Drums",
+    "style": "breakbeat",
+    "app_id": "electronic",
+    "also_called": [
+      "big-beat",
+      "funky-breaks"
+    ],
+    "era_region": "UK and US, 1990-present",
+    "tempo_bpm": [
+      125,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "Sampled or played funk break: loud snare, dry kick, 8th hats or ride, sub bass, short room",
+    "skeleton": "Kick on 1, the 'and' of 2 and the 'and' of 3. Snare on 2 and 4 with ghosts on the 'a' of 2 and the 'a' of 4. Hats or ride on 8ths. The break is the riff and repeats with small edits.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar break repeated and chopped; fills are edits of the same sample",
+    "variation": "Adds a kick on the 'a' of 1 and a ghost snare on the 'and' of 4",
+    "phrase_ends": "A tom and snare cascade in beat 4 of bar 4; a four-step snare fill into the chorus",
+    "sections": {
+      "intro": "The break alone",
+      "verse": "Break with sub bass and a filtered loop",
+      "pre_chorus": "Filter opens, snare brightens",
+      "chorus": "Full break with a crash and a hook sample",
+      "bridge": "Break and vocal only",
+      "breakdown": "Break out, vocal and sample",
+      "solo": "Break with a doubled kick",
+      "outro": "Cut to the break, then a final crash"
+    },
+    "dynamics": "Kick 7-9; snare 8-9 on 2 and 4, ghosts 1-4; hats 3-6; sub under the kick",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The break is the lead; bass locks to the kick and leaves the snare alone; samples and stabs answer in the gaps",
+    "fake_signs": [
+      "A straight four-on-the-floor kick under a break",
+      "No ghost snares",
+      "Hats too busy for the sample",
+      "Sub bass on every 16th"
+    ],
+    "references": [
+      {
+        "artist": "The Prodigy",
+        "title": "Firestarter",
+        "why": "A hard break with a shouted hook and a dry snare"
+      },
+      {
+        "artist": "Fatboy Slim",
+        "title": "Right Here, Right Now",
+        "why": "Big-beat break with a filtered build"
+      },
+      {
+        "artist": "The Chemical Brothers",
+        "title": "Block Rockin' Beats",
+        "why": "Sampled break, sub bass and a loud backbeat"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Electronic/Drums/drum-and-bass",
+    "genre": "Electronic",
+    "instrument": "Drums",
+    "style": "drum-and-bass",
+    "app_id": "drumandbass",
+    "also_called": [
+      "dnb",
+      "two-step"
+    ],
+    "era_region": "UK, 1994-present",
+    "tempo_bpm": [
+      165,
+      178
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "Breakbeat kit or layered samples: tight kick, loud snare, 16th hats or ride, sub bass, short plate",
+    "skeleton": "Two-step: kick on 1 and the 'and' of 3, snare on 2 and 4, ghost snare before 4. Closed hats run 16ths with open hats on the 'a' of 2 and 4. The pattern feels half speed because the backbeat is every two beats.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar break held for 16 or 32 bars; edits and fills mark 8-bar boundaries",
+    "variation": "Adds a kick on the 'and' of 2 or a ghost snare on the 'a' of 4",
+    "phrase_ends": "A tom and snare roll in beat 4 of bar 4; a four-step snare roll into the drop",
+    "sections": {
+      "intro": "Filtered break and a pad",
+      "verse": "Two-step with sub bass and hats",
+      "pre_chorus": "Filter opens, open hats enter",
+      "chorus": "Full break with a crash and a new bass note",
+      "bridge": "Kick out, pad and vocal or a half-time break",
+      "breakdown": "Kick and sub out, hats and reverb",
+      "solo": "Break with an edited fill every 4 bars",
+      "outro": "Cut or filter down to the pad"
+    },
+    "dynamics": "Kick 9 on 1 and 8 on the 'and' of 3; snare 9 on 2 and 4, ghosts 2-3; hats 3-5; open hats 5-6",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The sub holds long notes under the kick and moves between them; the snare is the anchor; hats carry 16ths; pads and vocals sit in the midrange",
+    "fake_signs": [
+      "A four-on-the-floor kick at 174",
+      "Snare on every beat",
+      "Bass playing 16ths",
+      "Hats with no open accents"
+    ],
+    "references": [
+      {
+        "artist": "Goldie",
+        "title": "Inner City Life",
+        "why": "Two-step under a wide vocal and strings"
+      },
+      {
+        "artist": "Photek",
+        "title": "Ni Ten Ichi Ryu",
+        "why": "Edited breaks with a huge sub and no clutter"
+      },
+      {
+        "artist": "LTJ Bukem",
+        "title": "Demon's Theme",
+        "why": "Rolling hats and a deep, sparse sub"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Electronic/Drums/jungle",
+    "genre": "Electronic",
+    "instrument": "Drums",
+    "style": "jungle",
+    "app_id": null,
+    "also_called": [
+      "jungle-techno",
+      "ragga-jungle"
+    ],
+    "era_region": "UK, 1992-1997",
+    "tempo_bpm": [
+      160,
+      175
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "Chopped breakbeat, loud snare, 16th hats or ride, dub sub, short room",
+    "skeleton": "Chopped break: kick on 1, the 'e' of 1 and the 'and' of 3; snares on 2, the 'a' of 2, the 'a' of 3 and 4, with ghosts between. Hats or ride on 16ths. The break is edited, not looped clean.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar break chopped into new patterns every 4 or 8 bars",
+    "variation": "Moves a ghost snare to the 'e' of 3 or adds a kick on the 'and' of 4",
+    "phrase_ends": "A high tom and snare cascade in beat 4 of bar 4; a four-step roll into the return",
+    "sections": {
+      "intro": "Filtered break and a dub siren",
+      "verse": "Chopped break with sub and skank",
+      "pre_chorus": "Break edits tighten, siren answers",
+      "chorus": "Full break with a crash and a shouted hook",
+      "bridge": "Half-time feel or vocal only",
+      "breakdown": "Break out, siren and reverb",
+      "solo": "Break with doubled ghosts",
+      "outro": "Cut or rewind the break"
+    },
+    "dynamics": "Kick 7-9; snare 6-9 with ghosts 1-3; hats 3-5; open hats 4-6",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The break is chopped, so kicks and snares land off the grid; the sub plays a dub line with long notes; organ or synth skanks answer on the offbeats",
+    "fake_signs": [
+      "A clean two-step break with no ghosts",
+      "A bass line on every 16th",
+      "No dub space",
+      "Hats too tidy"
+    ],
+    "references": [
+      {
+        "artist": "Shy FX",
+        "title": "Original Nuttah",
+        "why": "Chopped break under a ragga chant"
+      },
+      {
+        "artist": "M-Beat",
+        "title": "Incredible",
+        "why": "Jungle break with a smooth vocal hook"
+      },
+      {
+        "artist": "Congo Natty",
+        "title": "Junglist",
+        "why": "Dub sub and edited break"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Michael Veal, Dub: Soundscapes and Shattered Songs in Jamaican Reggae, 2007",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Electronic/Drums/uk-garage",
+    "genre": "Electronic",
+    "instrument": "Drums",
+    "style": "uk-garage",
+    "app_id": "ukgarage",
+    "also_called": [
+      "2-step",
+      "speed-garage"
+    ],
+    "era_region": "London, 1994-2002",
+    "tempo_bpm": [
+      130,
+      136
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "shuffle",
+    "swing": "shuffled 16ths, 60-66%, 2-step skip",
+    "setup": "Shuffled 2-step kit: tight kick, snare with a skip, shuffled closed and open hats, shaker, sub bass",
+    "skeleton": "Kick on 1 and 3, snare on 2 and 4, shuffled 16ths on the hats, open hat on the skip, shaker on the triplet offbeats. The grid is 16th-triplet and the ghost snare and skip kick sit off the beat.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar shuffled loop held for 8 or 16 bars; vocal chops and sub slides carry the variation",
+    "variation": "Adds the skip kick late in beat 3 or a ghost snare late in beat 2",
+    "phrase_ends": "A four-hit snare skip in the last group of bar 4; a four-step skip into the chorus",
+    "sections": {
+      "intro": "Shuffled hats and a vocal chop, no kick",
+      "verse": "2-step kick and snare, shuffled hats, sub",
+      "pre_chorus": "Sub slides, open hat brightens",
+      "chorus": "Full 2-step with a crash, a second vocal and a stronger shaker",
+      "bridge": "Kick out, vocal and chords",
+      "breakdown": "Kick and snare out, vocal chop",
+      "solo": "2-step with an extra vocal answer",
+      "outro": "Cut to the vocal tag"
+    },
+    "dynamics": "Kick 9 and 8; snare 8-9; shuffled hats 3-6; open hats 4-6; shaker 2-3",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and snare leave holes for the vocal; the sub slides and lands off the beat; shuffled hats and open hats carry the swing; chords stab on the offbeats",
+    "fake_signs": [
+      "Straight 16ths instead of a shuffle",
+      "A four-on-the-floor kick",
+      "Bass on the downbeat every bar",
+      "Chords on every beat"
+    ],
+    "references": [
+      {
+        "artist": "Artful Dodger",
+        "title": "Movin' Too Fast",
+        "why": "Shuffled 2-step under a smooth vocal"
+      },
+      {
+        "artist": "MJ Cole",
+        "title": "Sincere",
+        "why": "Skipped snare and warm chord stabs"
+      },
+      {
+        "artist": "So Solid Crew",
+        "title": "21 Seconds",
+        "why": "Hard 2-step with a crew vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Electronic/Drums/dubstep",
+    "genre": "Electronic",
+    "instrument": "Drums",
+    "style": "dubstep",
+    "app_id": null,
+    "also_called": [
+      "dubstep",
+      "half-step"
+    ],
+    "era_region": "London and Bristol, 2003-2010",
+    "tempo_bpm": [
+      138,
+      142
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none (straight 16ths, half-time backbeat)",
+    "setup": "Half-time kit: deep kick, loud snare layered with a clap, sparse 16th hats, sub bass, long room",
+    "skeleton": "Kick on 1 and the 'and' of 3. Snare and clap together on 3. Hats play short 16th figures with open hats on the 'and' of 2 and 4. The backbeat is on 3, so the bar feels half speed.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar half-time loop held for 16 or 32 bars; the bass carries the change",
+    "variation": "Adds a kick on the 'and' of 2 or a ghost snare on the 'a' of 4",
+    "phrase_ends": "A two-step low tom drop in beat 4 of bar 4; a four-step snare fill into the drop",
+    "sections": {
+      "intro": "Pad and a filtered kick",
+      "verse": "Half-time kick, snare and clap, sparse hats",
+      "pre_chorus": "Hats roll, pad filter opens",
+      "chorus": "Drop: full kick and snare, crash, sub enters",
+      "bridge": "Kick out, pad and vocal",
+      "breakdown": "Kick and snare out, sub tail",
+      "solo": "Drop with a new bass timbre",
+      "outro": "Cut to the sub or the pad"
+    },
+    "dynamics": "Kick 9; snare 9 with clap 7-8; hats 2-4; open hats 4-5",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and snare are sparse and leave the middle for the sub; the snare is loud and layered with a clap; hats play short rolls; the bass owns the bar with long notes",
+    "fake_signs": [
+      "A four-on-the-floor kick",
+      "A busy funk bass",
+      "Snares on 2 and 4",
+      "Hats with no rolls"
+    ],
+    "references": [
+      {
+        "artist": "Skream",
+        "title": "Midnight Request Line",
+        "why": "Half-time kick and snare with a sub hook"
+      },
+      {
+        "artist": "Benga and Coki",
+        "title": "Night",
+        "why": "Sparse half-time drums and a wobble bass"
+      },
+      {
+        "artist": "Digital Mystikz",
+        "title": "Anti War Dub",
+        "why": "Dub space and a low, slow backbeat"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Michael Veal, Dub: Soundscapes and Shattered Songs in Jamaican Reggae, 2007",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Electronic/Drums/trance",
+    "genre": "Electronic",
+    "instrument": "Drums",
+    "style": "trance",
+    "app_id": null,
+    "also_called": [
+      "uplifting-trance",
+      "progressive-trance"
+    ],
+    "era_region": "Germany, UK and Netherlands, 1993-present",
+    "tempo_bpm": [
+      130,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "909 or sample kick, clap and snare layer, bright closed hats, open hats on every offbeat, big room",
+    "skeleton": "Kick on every quarter. Clap and snare layer on 2 and 4. Closed hats run 16ths on the odd steps; open hat on every offbeat. The 16th rolling bass fills between kicks and the pads sit above.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar loop for 16 or 32 bars; the build and breakdown change the arrangement, not the kit",
+    "variation": "Adds a kick on the 'a' of 4 or closes one open hat into a tick",
+    "phrase_ends": "A two-step snare lift in the last group of bar 4; a four-step snare roll into the drop",
+    "sections": {
+      "intro": "Kick and filtered pad",
+      "verse": "Kick, clap, open hats and rolling bass",
+      "pre_chorus": "Snare roll begins, filter opens",
+      "chorus": "Full pattern with a crash, louder clap and 16th hats",
+      "bridge": "Kick and bass out, pad and vocal exposed for 16-32 bars",
+      "breakdown": "Kick out, snare roll and riser",
+      "solo": "Full pattern with the lead and a crash on bar 1",
+      "outro": "Filter down to the pad"
+    },
+    "dynamics": "Kick 9; clap 7-8; snare layer 4-5; closed hats 3-5; open hats 7-8",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and offbeat open hat define the pulse; the bass rolls in 16ths between kicks; pads hold long chords; the arp doubles the chord in 16ths",
+    "fake_signs": [
+      "No offbeat open hat",
+      "A bass that plays only on the beat",
+      "A breakdown with no removal",
+      "An arp that does not follow the chord"
+    ],
+    "references": [
+      {
+        "artist": "Paul van Dyk",
+        "title": "For an Angel",
+        "why": "Offbeat open hats and a rolling 16th bass"
+      },
+      {
+        "artist": "Gouryella",
+        "title": "Gouryella",
+        "why": "Supersaw pads over a strict four-on-the-floor"
+      },
+      {
+        "artist": "Robert Miles",
+        "title": "Children",
+        "why": "Piano hook, soft kick and a long build"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup, fake_signs"
+      },
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+        "url": "",
+        "supports": "era_region, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Electronic/Drums/synthwave",
+    "genre": "Electronic",
+    "instrument": "Drums",
+    "style": "synthwave",
+    "app_id": null,
+    "also_called": [
+      "outrun",
+      "retrowave"
+    ],
+    "era_region": "US, Europe and online, 2005-present",
+    "tempo_bpm": [
+      80,
+      118
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "Drum machine or hybrid kit: punchy kick, big gated snare, 16th hats, analog toms, gated room",
+    "skeleton": "Kick on 1, the 'and' of 2 and 3. Gated snare on 2 and 4. Closed hats on 8ths with 16th fills; open hat on the 'and' of 3 and 4. The snare is the loudest event and the room is gated.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar 80s machine groove with a fill every 4 or 8 bars",
+    "variation": "Adds a kick before beat 4 or a ghost snare on the 'a' of 4",
+    "phrase_ends": "A tom and snare cascade in beat 4 of bar 4; a four-step snare fill into the chorus",
+    "sections": {
+      "intro": "Arp and pad, no drums",
+      "verse": "Kick, gated snare and 8th hats",
+      "pre_chorus": "Snare doubles, hats open",
+      "chorus": "Full pattern with a crash and a louder gated snare",
+      "bridge": "Kick out, pad and arp",
+      "breakdown": "Drums out, arp only",
+      "solo": "Groove with a tom fill every 4 bars",
+      "outro": "Gated snare hit, then a filtered arp"
+    },
+    "dynamics": "Kick 7-9; gated snare 9; hats 3-6; open hats 4-5",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The octave bass pulses 8ths under the gated snare; the arp runs 16ths; pad holds the chord; the lead takes the hook",
+    "fake_signs": [
+      "Modern EDM supersaws instead of restrained analog pads",
+      "A trap hat roll",
+      "No octave bass",
+      "A dry snare in a gated style"
+    ],
+    "references": [
+      {
+        "artist": "Kavinsky",
+        "title": "Nightcall",
+        "why": "Slow gated snare and an octave bass"
+      },
+      {
+        "artist": "Miami Nights 1984",
+        "title": "Ocean Drive",
+        "why": "16th arp and a machine groove"
+      },
+      {
+        "artist": "The Midnight",
+        "title": "Sunset",
+        "why": "Big gated snare under a vocal hook"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, harmony"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup, fake_signs"
+      },
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+        "url": "",
+        "supports": "era_region, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Electronic/Drums/idm",
+    "genre": "Electronic",
+    "instrument": "Drums",
+    "style": "idm",
+    "app_id": null,
+    "also_called": [
+      "intelligent-dance-music",
+      "braindance"
+    ],
+    "era_region": "UK and Europe, 1992-present",
+    "tempo_bpm": [
+      90,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      },
+      {
+        "meter": "7/8",
+        "grouping": "4+4+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "Edited breakbeats, drum machines and samples: dry kick, sharp snare, clicks, rim, short room",
+    "skeleton": "Kick on 1, the 'e' of 2 and the 'and' of 3. Snare on 3 only, with rim clicks on the 'a' of 1 and the 'a' of 3. Hats are sparse and gated. The pattern is deliberately broken and avoids a 2 and 4 backbeat. Odd meters such as 7/8 and 5/4 appear in the style; the figures in this folder stay in 4/4.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar cells that mutate every 4 or 8 bars; edits and silence are part of the pattern",
+    "variation": "Adds a kick on the 'a' of 2, a rim click on the 'a' of 3, or deletes a hat",
+    "phrase_ends": "A low tom and snare burst in beat 4 of bar 4; a four-step burst into the next cell",
+    "sections": {
+      "intro": "A texture or a single kick",
+      "verse": "Broken kick and snare with sparse hats",
+      "pre_chorus": "One element is pitch-shifted or reversed",
+      "chorus": "Dense edited break with a crash",
+      "bridge": "Drums out, pad or texture",
+      "breakdown": "Everything out except a click",
+      "solo": "A new broken pattern",
+      "outro": "Cut or decay to silence"
+    },
+    "dynamics": "Kick 6-8; snare 8-9; rim 3-5; hats 2-3; silence between events",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Drums are the melody: kicks and snares land off the grid, ghosts and clicks fill gaps, the bass is a short motif, and pads sit underneath",
+    "fake_signs": [
+      "A straight club beat",
+      "A four-bar loop that never mutates",
+      "Drums with no edits",
+      "A bass line that follows the chord roots"
+    ],
+    "references": [
+      {
+        "artist": "Aphex Twin",
+        "title": "Windowlicker",
+        "why": "Edited breaks and a hard cut into a new section"
+      },
+      {
+        "artist": "Boards of Canada",
+        "title": "Roygbiv",
+        "why": "Warm pads over a broken, unhurried beat"
+      },
+      {
+        "artist": "Squarepusher",
+        "title": "Come On My Selector",
+        "why": "Fast edited breaks with a melodic bass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated drum-programming method for this style found; pattern built from genre production practice and listening",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Curtis Roads, Microsound, 2001",
+        "url": "",
+        "supports": "sections, dynamics"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Electronic/Drums/trip-hop",
+    "genre": "Electronic",
+    "instrument": "Drums",
+    "style": "trip-hop",
+    "app_id": null,
+    "also_called": [
+      "bristol-trip-hop",
+      "downtempo-breaks"
+    ],
+    "era_region": "Bristol and London, 1991-2003",
+    "tempo_bpm": [
+      70,
+      95
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "Dusty break or drum machine: soft kick, loud snare, 8th hats, vinyl noise, long room",
+    "skeleton": "Kick on 1 and the 'and' of 3. Snare on 2 and 4 with a late ghost on the 'a' of 4. Closed hats on 8ths with open hats on 2 and 4. The kit drags slightly behind the grid.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar dusty loop with a sample or scratch over it",
+    "variation": "Adds a kick on the 'and' of 2 or a ghost snare on the 'a' of 3",
+    "phrase_ends": "A four-hit lazy snare roll in beat 4 of bar 4; a four-step roll into the chorus",
+    "sections": {
+      "intro": "Sample and a scratch",
+      "verse": "Dusty kick and snare with sub",
+      "pre_chorus": "Strings or a second sample enter",
+      "chorus": "Full break with a crash and a vocal",
+      "bridge": "Drums out, sample and vocal",
+      "breakdown": "Kick out, bass and sample",
+      "solo": "Break with a doubled ghost",
+      "outro": "Fade on the sample"
+    },
+    "dynamics": "Kick 6-8; snare 7-8 with ghosts 2-3; hats 2-4; open hats 4-5",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The kit is sparse and heavy; the sub holds long roots under the sample; Rhodes or guitar plays dark 7th chords; the vocal sits close",
+    "fake_signs": [
+      "A clean modern kick and snare",
+      "Bright hats",
+      "A bass on every 16th",
+      "Chords without 7ths"
+    ],
+    "references": [
+      {
+        "artist": "Portishead",
+        "title": "Glory Box",
+        "why": "Dusty break under a close vocal"
+      },
+      {
+        "artist": "Massive Attack",
+        "title": "Teardrop",
+        "why": "Slow sub and a sparse backbeat"
+      },
+      {
+        "artist": "Tricky",
+        "title": "Hell Is Round the Corner",
+        "why": "Heavy kick, ghost snare and a dark sample"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Michael Veal, Dub: Soundscapes and Shattered Songs in Jamaican Reggae, 2007",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "setup, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Electronic/Drums/downtempo",
+    "genre": "Electronic",
+    "instrument": "Drums",
+    "style": "downtempo",
+    "app_id": null,
+    "also_called": [
+      "chillout",
+      "downbeat"
+    ],
+    "era_region": "Global, 1994-present",
+    "tempo_bpm": [
+      80,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "Soft kit or drum machine: round kick, light rim, shaker, warm room",
+    "skeleton": "Kick on 1 and 3. Rim on 2 and 4. Shaker on 16ths with soft accents; closed hat on the 'and' of each beat. No loud snare and no crash except at a section start.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar soft loop for 8 or 16 bars with gentle shaker variation",
+    "variation": "Adds a soft kick on the 'and' of 4 or lifts the last shaker accent",
+    "phrase_ends": "A four-step snare brush in beat 4 of bar 4; a four-step brush into the chorus",
+    "sections": {
+      "intro": "Keys and shaker, no kick",
+      "verse": "Soft kick, rim and shaker",
+      "pre_chorus": "Pad enters, shaker opens",
+      "chorus": "Full soft groove with a crash and a second percussion layer",
+      "bridge": "Kick out, keys and pad",
+      "breakdown": "Kick and rim out, shaker tail",
+      "solo": "Groove with a light percussion answer",
+      "outro": "Fade on the keys"
+    },
+    "dynamics": "Kick 6-7; rim 4-5; shaker 1-3; hats 2-3",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The kick is soft and round, the rim is light, the shaker carries 16ths, the bass is a warm root-fifth, and keys leave space between chords",
+    "fake_signs": [
+      "A hard club kick",
+      "A busy 16th bass",
+      "Hats with no shaker",
+      "Chords on every beat"
+    ],
+    "references": [
+      {
+        "artist": "Bonobo",
+        "title": "Kong",
+        "why": "Soft kick and shaker under a warm bass"
+      },
+      {
+        "artist": "Nightmares on Wax",
+        "title": "You Wish",
+        "why": "Lazy backbeat and a round sub"
+      },
+      {
+        "artist": "Zero 7",
+        "title": "In the Waiting Line",
+        "why": "Light kit and warm keys"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Electronic/Drums/psychill",
+    "genre": "Electronic",
+    "instrument": "Drums",
+    "style": "psychill",
+    "app_id": null,
+    "also_called": [
+      "psybient",
+      "psychill-out"
+    ],
+    "era_region": "Global, 1996-present",
+    "tempo_bpm": [
+      90,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "Soft drum machine: round kick, low snare, shaker, rim, long delay",
+    "skeleton": "Kick on every quarter at low velocity. Snare on 2 and 4, soft. Shaker on 16ths with accents on the offbeats; rim on the 'a' of 4. The kit is a frame for the bass and pads.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar soft loop for 16 or 32 bars with dub delay on the snare",
+    "variation": "Adds a soft kick on the 'and' of 4 or lifts the last shaker accent",
+    "phrase_ends": "Two rim clicks in the last group of bar 4; a four-step snare brush into the return",
+    "sections": {
+      "intro": "Pad and one percussion",
+      "verse": "Soft four-on-the-floor, snare and shaker",
+      "pre_chorus": "Bass and delay enter",
+      "chorus": "Full soft groove with a crash and a louder shaker",
+      "bridge": "Kick out, pad and delay",
+      "breakdown": "Kick and snare out, tail",
+      "solo": "Groove with a new texture",
+      "outro": "Delay tail"
+    },
+    "dynamics": "Kick 6-7; snare 4-6; shaker 1-4; rim 3-5",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The kick is soft and doubled by a sub; the snare is low and dubby; shaker and rim fill the 16ths; the bass holds long notes with a dub tail",
+    "fake_signs": [
+      "A hard techno kick",
+      "A busy arp",
+      "Dry drums",
+      "A bass that plays on every 16th"
+    ],
+    "references": [
+      {
+        "artist": "Shpongle",
+        "title": "Divine Moments of Truth",
+        "why": "Soft kick, dub delay and evolving pads"
+      },
+      {
+        "artist": "Bluetech",
+        "title": "Prayers for Rain",
+        "why": "Slow sub and a light, delayed kit"
+      },
+      {
+        "artist": "Carbon Based Lifeforms",
+        "title": "Arecibo",
+        "why": "Slow pulse under a wide pad"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated drum-programming method for this style found; pattern built from genre production practice and listening",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "David Toop, Ocean of Sound, 1995",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "Michael Veal, Dub: Soundscapes and Shattered Songs in Jamaican Reggae, 2007",
+        "url": "",
+        "supports": "skeleton, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Electronic/Drums/ambient",
+    "genre": "Electronic",
+    "instrument": "Drums",
+    "style": "ambient",
+    "app_id": null,
+    "also_called": [
+      "drone",
+      "soundscape"
+    ],
+    "era_region": "Global, 1975-present",
+    "tempo_bpm": [
+      60,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "free",
+    "swing": "none",
+    "setup": "No kit; optional soft kick, brushed hat, low tom, long reverb",
+    "skeleton": "Usually no drums. If a pulse exists it is a soft kick on 1, or on 1 and 3, with a brushed hat on an offbeat. There is no backbeat and no fill; the pulse is a frame for the pad.",
+    "figure_length_bars": 1,
+    "repetition": "No loop; a pulse may repeat for 16 or 32 bars without change",
+    "variation": "Adds a soft hat on the 'a' of 3 or a second soft kick",
+    "phrase_ends": "A soft low tom and hat decay in the last beat; no roll",
+    "sections": {
+      "intro": "Silence or a pad fade-in",
+      "verse": "A soft pulse or nothing",
+      "pre_chorus": "A new pad enters",
+      "chorus": "A pulse and a pad with no crash",
+      "bridge": "One element removed",
+      "breakdown": "Everything removed except the pad",
+      "solo": "A single melodic voice",
+      "outro": "Long decay to silence"
+    },
+    "dynamics": "Kick 3-4; hat 1-2; no accents above 4",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "There is no rhythm section; a soft pulse may appear, pads carry the harmony, and a single voice or field recording carries the ear",
+    "fake_signs": [
+      "A drum beat",
+      "A chord change every bar",
+      "A melody that must resolve",
+      "Reverb used as a substitute for space"
+    ],
+    "references": [
+      {
+        "artist": "Brian Eno",
+        "title": "1/1",
+        "why": "A slow pulse and a pad with no backbeat"
+      },
+      {
+        "artist": "Aphex Twin",
+        "title": "Blue Calx",
+        "why": "A soft, slow pulse under a warm pad"
+      },
+      {
+        "artist": "Biosphere",
+        "title": "Poa Alpina",
+        "why": "Field texture and a distant pulse"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated drum-programming method for this style found; pattern built from genre production practice and listening",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "David Toop, Ocean of Sound, 1995",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "Curtis Roads, Microsound, 2001",
+        "url": "",
+        "supports": "sections, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  }
+]

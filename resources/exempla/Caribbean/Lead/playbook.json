@@ -1,0 +1,913 @@
+[
+  {
+    "id": "Caribbean/Lead/ska",
+    "genre": "Caribbean",
+    "instrument": "Lead",
+    "style": "ska",
+    "app_id": null,
+    "also_called": [
+      "ska lead",
+      "instrumental melody",
+      "horn-line lead"
+    ],
+    "era_region": "Jamaica, 1962-1967; UK 2-tone revival 1979-1983",
+    "tempo_bpm": [
+      140,
+      180
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the line pushes the offbeat)",
+    "setup": "A clean single-coil guitar or a bright organ lead, no reverb, played with a pick and a fast decay. The line is a written instrumental melody over the verse form.",
+    "skeleton": "An eight-note phrase in A minor: R on beat 1 held, 5 on the 'a' of 1, 4 on the 'e' of 2, 2 on the 'a' of 2, then the same shape again in the second half of the bar. Rests between phrases.",
+    "figure_length_bars": 1,
+    "repetition": "A two-bar phrase repeated with small changes; the lead answers the horn riff.",
+    "variation": "The last note rises to b3 or the phrase starts on 2 instead of R; two steps.",
+    "phrase_ends": "The last bar climbs 5-4-b7-R and holds the tonic into the chorus.",
+    "sections": {
+      "intro": "The lead states the riff alone or with the horns, four bars.",
+      "verse": "Short phrases in the gaps, long rests under the vocal.",
+      "pre_chorus": "The phrase rises to 5 and the last note is held.",
+      "chorus": "The lead doubles the horn line and plays a fuller last beat.",
+      "bridge": "The lead takes a two-bar solo over the verse form.",
+      "breakdown": "The lead drops out for four bars.",
+      "solo": "The solo trades two-bar phrases with the horns.",
+      "outro": "The riff repeats, then a unison stop on beat 1."
+    },
+    "dynamics": "7 on the phrase, 8 on the peak, 5 on the low answer; the line is forward but short.",
+    "register": "MIDI 55..84",
+    "harmony": "A minor/Aeolian, with b7 and 9 as colour; chord tones on the strong beats. The bank's degree set has no b6, so the sixth is left to the chord.",
+    "interplay": "Answers the horn riff; leaves the skank and the vocal to the rhythm section; doubles the bass hook at phrase ends.",
+    "fake_signs": [
+      "A blues scale run over every chord.",
+      "Long sustained notes at ska tempo.",
+      "A line that never rests.",
+      "A distorted rock lead tone.",
+      "Playing through the vocal."
+    ],
+    "references": [
+      {
+        "artist": "The Skatalites",
+        "title": "Guns of Navarone",
+        "why": "instrumental melody over the ska form"
+      },
+      {
+        "artist": "Toots and the Maytals",
+        "title": "54-46 Was My Number",
+        "why": "short lead phrase behind the vocal"
+      },
+      {
+        "artist": "The Specials",
+        "title": "A Message to You Rudy",
+        "why": "2-tone lead line"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Heather Augustyn, Ska: An Oral History (2010)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae, 3rd ed. (2004)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Caribbean lead-instrument method found; the phrasing, ornaments and mode follow the recordings named above",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Lead/rocksteady",
+    "genre": "Caribbean",
+    "instrument": "Lead",
+    "style": "rocksteady",
+    "app_id": null,
+    "also_called": [
+      "rocksteady lead",
+      "lyrical line",
+      "vocal answer"
+    ],
+    "era_region": "Jamaica, 1966-1969",
+    "tempo_bpm": [
+      80,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, played behind the beat)",
+    "setup": "A clean guitar with a warm tone and a touch of spring reverb, or a tenor sax; the line is lyrical and sits behind the vocal.",
+    "skeleton": "A long-note phrase in A minor: R held three steps, b3 on the 'e' of 2, 5 on beat 3, 4 on the 'a' of 3, R on the 'e' of 4 held. The phrase breathes between entries.",
+    "figure_length_bars": 1,
+    "repetition": "A two-bar phrase repeated with one new note; the lead answers the vocal, not the horns.",
+    "variation": "The b3 falls to 2 or the 4 rises to b7; two steps.",
+    "phrase_ends": "The last bar holds 5-b7-R and lets the tonic ring into the chorus.",
+    "sections": {
+      "intro": "The lead states the phrase alone over the guitar skank.",
+      "verse": "Long notes in the vocal gaps, soft and behind the beat.",
+      "pre_chorus": "The phrase rises to 5 and the last note is held longer.",
+      "chorus": "The lead plays a fuller answer and a b7 at the end.",
+      "bridge": "The lead drops out while the organ takes the melody.",
+      "breakdown": "The lead rests for four bars.",
+      "solo": "The lead takes an eight-bar solo over the verse form.",
+      "outro": "Fade on the chorus, or a stop on beat 1."
+    },
+    "dynamics": "6 on the phrase, 7 on the peak, 5 on the low answer; the line is soft and vocal.",
+    "register": "MIDI 52..79",
+    "harmony": "A minor with b7; the third is the colour note and the sixth is left to the chord.",
+    "interplay": "Answers the vocal in the gaps; leaves the skank on 2 and 4; doubles the bass hook at phrase ends.",
+    "fake_signs": [
+      "A ska-style fast run.",
+      "Long notes on every beat.",
+      "A distorted tone.",
+      "A line that doubles the vocal."
+    ],
+    "references": [
+      {
+        "artist": "Alton Ellis",
+        "title": "Rock Steady",
+        "why": "lyrical lead answer behind the vocal"
+      },
+      {
+        "artist": "The Paragons",
+        "title": "The Tide Is High",
+        "why": "long-note phrase over a slow skank"
+      },
+      {
+        "artist": "Bob Andy",
+        "title": "I've Got to Go Back Home",
+        "why": "vocal-shaped lead line"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae, 3rd ed. (2004)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Lloyd Bradley, Bass Culture: When Reggae Was King (2000)",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated Caribbean lead-instrument method found; the phrasing, ornaments and mode follow the recordings named above",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Lead/reggae-one-drop",
+    "genre": "Caribbean",
+    "instrument": "Lead",
+    "style": "reggae-one-drop",
+    "app_id": null,
+    "also_called": [
+      "one drop lead",
+      "melodica line",
+      "dub melody"
+    ],
+    "era_region": "Jamaica, 1968-1980",
+    "tempo_bpm": [
+      65,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the rests are the feel)",
+    "setup": "A clean guitar or a melodica with a dark tone and a long delay; the line is sparse and leaves more space than notes.",
+    "skeleton": "A long R on beat 1, held four steps, then a 5 on beat 3 held two, and a single b3 on the 'a' of 3, held into the next bar. The phrase is one bar and then rests for two.",
+    "figure_length_bars": 1,
+    "repetition": "The one-bar phrase repeats every four bars; the delay fills the gaps.",
+    "variation": "The 5 moves to 4 or the b3 falls to 2; one or two steps.",
+    "phrase_ends": "The last bar holds R-b7-R and lets the delay carry the tail.",
+    "sections": {
+      "intro": "The lead enters after eight bars with one long note.",
+      "verse": "One phrase every four bars, long rests.",
+      "pre_chorus": "The phrase rises to 5 and the last note is held.",
+      "chorus": "The lead plays the phrase twice and adds a b7.",
+      "bridge": "The lead drops out for the dub section.",
+      "breakdown": "One long note, then silence.",
+      "solo": "The solo is an echo, not a played line.",
+      "outro": "Stop on beat 3 or a fade over the delay tail."
+    },
+    "dynamics": "5 on the long note, 4 on the answer; the line is a colour, not a solo.",
+    "register": "MIDI 52..79",
+    "harmony": "A minor with b7; the long note is the tonic and the answer is a chord tone.",
+    "interplay": "Answers the vocal after the drop; leaves beat 1 to the bass; never plays through the skank.",
+    "fake_signs": [
+      "A busy 16th line.",
+      "A bright ska tone.",
+      "Long notes on every beat.",
+      "A line that fills every gap."
+    ],
+    "references": [
+      {
+        "artist": "Augustus Pablo",
+        "title": "King Tubby Meets Rockers Uptown",
+        "why": "sparse melodica line with delay"
+      },
+      {
+        "artist": "The Abyssinians",
+        "title": "Satta Massagana",
+        "why": "long-note answer after the drop"
+      },
+      {
+        "artist": "Burning Spear",
+        "title": "Marcus Garvey",
+        "why": "lead fragment in a sparse mix"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae, 3rd ed. (2004)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Michael E. Veal, Dub: Soundscapes and Shattered Songs in Jamaican Reggae (2007)",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated Caribbean lead-instrument method found; the phrasing, ornaments and mode follow the recordings named above",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Lead/rockers",
+    "genre": "Caribbean",
+    "instrument": "Lead",
+    "style": "rockers",
+    "app_id": null,
+    "also_called": [
+      "rockers lead",
+      "16th run",
+      "instrumental solo"
+    ],
+    "era_region": "Jamaica, 1974-1979, Channel One",
+    "tempo_bpm": [
+      72,
+      88
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, heavier attack)",
+    "setup": "A clean guitar with a little more gain, or a tenor sax; the line is busier than a one-drop and uses 16th runs at phrase ends.",
+    "skeleton": "An eight-note run in A minor: R, 2, b3, 4, 5, b3, 4, 2, one note every other 16th. The line climbs and falls inside one bar; the turnaround holds the tonic.",
+    "figure_length_bars": 1,
+    "repetition": "A two-bar phrase; the run repeats and the held note changes every four bars.",
+    "variation": "The last run note rises to b7 or the held note drops to 4; two steps.",
+    "phrase_ends": "The last bar runs 5-4-b7-R and lands on the tonic.",
+    "sections": {
+      "intro": "Drum and bass only; the lead enters on the second half.",
+      "verse": "Short runs in the gaps, a held note at the end of each phrase.",
+      "pre_chorus": "The run rises to b7 and the held note is longer.",
+      "chorus": "The lead plays a fuller run and a four-note tag.",
+      "bridge": "The lead drops to one long note under the DJ.",
+      "breakdown": "The lead rests for four bars.",
+      "solo": "The lead takes a 16-bar solo over the verse form.",
+      "outro": "Stop on the beat-3 drop with a crash."
+    },
+    "dynamics": "7 on the run, 8 on the peak, 6 on the held note; the line pushes the chorus.",
+    "register": "MIDI 55..84",
+    "harmony": "A minor with b7 and 9; chord tones on the strong beats.",
+    "interplay": "Pushes with the bass 8th passes; answers the vocal; leaves the 16th hats to the drums.",
+    "fake_signs": [
+      "A one-drop sparse line.",
+      "A smooth jazz tone.",
+      "A line that never rests.",
+      "A line that doubles the horn stabs."
+    ],
+    "references": [
+      {
+        "artist": "Johnny Clarke",
+        "title": "None Shall Escape the Judgement",
+        "why": "busy lead run over a rockers kit"
+      },
+      {
+        "artist": "Augustus Pablo",
+        "title": "King Tubby Meets Rockers Uptown",
+        "why": "melodica run with a held answer"
+      },
+      {
+        "artist": "The Mighty Diamonds",
+        "title": "Right Time",
+        "why": "instrumental phrase behind the vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae, 3rd ed. (2004)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Lloyd Bradley, Bass Culture: When Reggae Was King (2000)",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated Caribbean lead-instrument method found; the phrasing, ornaments and mode follow the recordings named above",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Lead/steppers",
+    "genre": "Caribbean",
+    "instrument": "Lead",
+    "style": "steppers",
+    "app_id": null,
+    "also_called": [
+      "steppers lead",
+      "rhythmic lead",
+      "four on the floor line"
+    ],
+    "era_region": "Jamaica, 1975-1985",
+    "tempo_bpm": [
+      70,
+      85
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the kick supplies the drive)",
+    "setup": "A clean guitar or a bright organ with a short decay; the line is rhythmic and locks to the four-on-the-floor kick.",
+    "skeleton": "A short phrase in A minor: R on beat 1, 5 on the 'and' of 1, R on beat 2, 4 on the 'and' of 2, b3 on beat 3, 5 on the 'and' of 3, 4 on beat 4, 2 on the 'and' of 4.",
+    "figure_length_bars": 1,
+    "repetition": "One bar, strict; the phrase repeats with the kick.",
+    "variation": "The 4 on the 'and' of 2 jumps to b7 and the final 2 drops to b3; two steps.",
+    "phrase_ends": "The last bar runs 5-4-b7-R and holds the tonic.",
+    "sections": {
+      "intro": "Kick and bass; the lead enters with the hats.",
+      "verse": "Short rhythmic phrase on every beat, no long notes.",
+      "pre_chorus": "The phrase rises to b7 and the last note is held.",
+      "chorus": "The lead plays a fuller phrase and a four-note tag.",
+      "bridge": "The lead drops out while the organ carries the offbeats.",
+      "breakdown": "The lead rests for two bars.",
+      "solo": "The lead takes an eight-bar solo over the four-on-the-floor.",
+      "outro": "Stop on beat 3, or a fade over the phrase."
+    },
+    "dynamics": "8 on the beats, 6 on the offbeats; short and dry.",
+    "register": "MIDI 52..79",
+    "harmony": "A minor with b7; the phrase uses chord tones on the beats and 2/4 as passing notes.",
+    "interplay": "Locks with the kick on every beat; leaves the offbeat stabs to the horns; answers the bass octave.",
+    "fake_signs": [
+      "Long pads over steppers.",
+      "A line that ignores the kick.",
+      "A busy 16th run.",
+      "A line that doubles the vocal."
+    ],
+    "references": [
+      {
+        "artist": "Bob Marley and the Wailers",
+        "title": "Exodus",
+        "why": "rhythmic lead over a four-on-floor kick"
+      },
+      {
+        "artist": "Black Uhuru",
+        "title": "Guess Who's Coming to Dinner",
+        "why": "short lead phrase in a dense mix"
+      },
+      {
+        "artist": "Steel Pulse",
+        "title": "Handsworth Revolution",
+        "why": "offbeat lead answer"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae, 3rd ed. (2004)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Ed Friedland, Reggae Bass (1998)",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated Caribbean lead-instrument method found; the phrasing, ornaments and mode follow the recordings named above",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Lead/dub",
+    "genre": "Caribbean",
+    "instrument": "Lead",
+    "style": "dub",
+    "app_id": null,
+    "also_called": [
+      "dub lead",
+      "melodica fragment",
+      "delay line"
+    ],
+    "era_region": "Jamaica, 1972-1985",
+    "tempo_bpm": [
+      60,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the delay tail supplies the feel)",
+    "setup": "A melodica or a clean guitar with a dark tone and a long delay; the line is one or two notes per bar and the tail is the event.",
+    "skeleton": "A long R on beat 1, held four steps, then a 5 on beat 4 held four. No second phrase.",
+    "figure_length_bars": 1,
+    "repetition": "The phrase returns every eight bars; the mix decides when.",
+    "variation": "The 5 moves to 4 or the R drops to b7; one or two steps.",
+    "phrase_ends": "No fill; the last bar stops after the long note and lets the delay ring.",
+    "sections": {
+      "intro": "One long note with a delay throw.",
+      "verse": "A single phrase after the vocal, then silence.",
+      "pre_chorus": "The phrase is removed and the delay remains.",
+      "chorus": "The phrase returns with the full band for two bars.",
+      "bridge": "The lead is muted; the delay carries the last note.",
+      "breakdown": "One long note, then four bars of silence.",
+      "solo": "The solo is an echo, not a played line.",
+      "outro": "One echoed note, then silence."
+    },
+    "dynamics": "5 on the long note, 4 on the answer; the tail is the event.",
+    "register": "MIDI 48..76",
+    "harmony": "A minor with b7; the long note is the tonic and the answer is a chord tone.",
+    "interplay": "Answers the vocal once, then leaves the mix to the delay; never plays through a drop-out.",
+    "fake_signs": [
+      "A continuous line through the dub.",
+      "No space between notes.",
+      "Delay on every note, so nothing is clear.",
+      "A busy solo."
+    ],
+    "references": [
+      {
+        "artist": "Augustus Pablo",
+        "title": "King Tubby Meets Rockers Uptown",
+        "why": "one echoed melodica phrase"
+      },
+      {
+        "artist": "The Upsetters",
+        "title": "Super Ape",
+        "why": "lead dropped in and out"
+      },
+      {
+        "artist": "King Tubby",
+        "title": "Dub From the Roots",
+        "why": "silence where a solo would be"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Michael E. Veal, Dub: Soundscapes and Shattered Songs in Jamaican Reggae (2007)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae, 3rd ed. (2004)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Caribbean lead-instrument method found; the phrasing, ornaments and mode follow the recordings named above",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Lead/dancehall",
+    "genre": "Caribbean",
+    "instrument": "Lead",
+    "style": "dancehall",
+    "app_id": null,
+    "also_called": [
+      "dancehall lead",
+      "digital motif",
+      "riddim line"
+    ],
+    "era_region": "Jamaica, 1985-2005",
+    "tempo_bpm": [
+      95,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight, quantised 16ths)",
+    "setup": "A digital lead or a thin guitar with a short, quantised motif; the part is one event per riddim, heavily processed.",
+    "skeleton": "A short motif in A minor: R on beat 1, 5 on the 'a' of 1, R on the 'and' of 2, b3 on beat 3, 5 on the 'a' of 3, 4 on the 'and' of 4.",
+    "figure_length_bars": 1,
+    "repetition": "The motif repeats with the riddim; it is a sample, not a phrase.",
+    "variation": "The b3 moves to b7 or the last 4 falls to 2; two steps.",
+    "phrase_ends": "The last bar drops the motif and lets the vocal tag carry the turn.",
+    "sections": {
+      "intro": "The motif alone over the riddim, four bars.",
+      "verse": "One short motif per bar, no development.",
+      "pre_chorus": "The motif moves to the 'a' of 1.",
+      "chorus": "A second motif layer, both short and bright.",
+      "bridge": "The lead drops out for four bars.",
+      "breakdown": "One motif, then silence.",
+      "solo": "No lead solo; the deejay is the event.",
+      "outro": "Sudden stop after the last motif."
+    },
+    "dynamics": "8 on the motif, short; the lead is a percussion event.",
+    "register": "MIDI 55..84",
+    "harmony": "A minor with b7; the motif uses chord tones and 2 as a passing note.",
+    "interplay": "Doubles the synth stab; leaves the low end and the 16th hats to the riddim; never plays a melody.",
+    "fake_signs": [
+      "A live blues solo over a digital riddim.",
+      "Long sustained notes.",
+      "A jazz tone.",
+      "A line that fills every bar."
+    ],
+    "references": [
+      {
+        "artist": "Wayne Smith",
+        "title": "Under Me Sleng Teng",
+        "why": "digital motif over a riddim"
+      },
+      {
+        "artist": "Barrington Levy",
+        "title": "Here I Come",
+        "why": "short lead phrase under a deejay"
+      },
+      {
+        "artist": "Sean Paul",
+        "title": "Get Busy",
+        "why": "clipped lead layer"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Norman C. Stolzoff, Wake the Town and Tell the People (2000)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Sonjah Stanley Niaah, Dancehall: From Slave Ship to Ghetto (2010)",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated Caribbean lead-instrument method found; the phrasing, ornaments and mode follow the recordings named above",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Lead/soca",
+    "genre": "Caribbean",
+    "instrument": "Lead",
+    "style": "soca",
+    "app_id": null,
+    "also_called": [
+      "soca lead",
+      "carnival melody",
+      "call and response line"
+    ],
+    "era_region": "Trinidad and Tobago, 1975-2005",
+    "tempo_bpm": [
+      150,
+      165
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths at Carnival tempo)",
+    "setup": "A bright guitar or a synth lead with a fast attack and no reverb; the line is syncopated and doubles the vocal hook at phrase ends.",
+    "skeleton": "A fast phrase in A minor: R on beat 1, 5 on the 'and' of 1, R on the 'a' of 1, 4 on the 'e' of 2, 5 on the 'a' of 2, b3 on beat 3, 5 on the 'and' of 3, 4 on beat 4, 2 on the 'a' of 4.",
+    "figure_length_bars": 1,
+    "repetition": "A two-bar riff; the phrase repeats and the last note changes every four bars.",
+    "variation": "The 5 on the 'a' of 2 rises to b7 while the last 2 falls to b3; two steps.",
+    "phrase_ends": "The last bar runs 5-4-b7-R and lands on beat 1 of the power chorus.",
+    "sections": {
+      "intro": "Riddim and iron; the lead enters on the repeat.",
+      "verse": "Syncopated phrase under the vocal, short and bright.",
+      "pre_chorus": "The phrase rises to b7 and the last note is held.",
+      "chorus": "The lead doubles the vocal hook and plays a four-note tag.",
+      "bridge": "The lead answers the call-and-response chorus.",
+      "breakdown": "The lead rests for two bars.",
+      "solo": "The lead takes an eight-bar solo over the verse form.",
+      "outro": "Hard unison stop on beat 1."
+    },
+    "dynamics": "8 on the beats, 7 on the offbeats, 9 on the peak; bright and forward.",
+    "register": "MIDI 55..84",
+    "harmony": "A minor with b7 and 9; chord tones on the beats, 2 and 4 as passing notes.",
+    "interplay": "Doubles the vocal hook; answers the horn stabs; leaves the iron timeline to the percussion.",
+    "fake_signs": [
+      "A slow ballad line.",
+      "A line that ignores the offbeat.",
+      "Long sustained notes.",
+      "A line that doubles the bass."
+    ],
+    "references": [
+      {
+        "artist": "Arrow",
+        "title": "Hot Hot Hot",
+        "why": "syncopated lead over a Carnival kick"
+      },
+      {
+        "artist": "Alison Hinds",
+        "title": "Roll It Gal",
+        "why": "lead doubling the vocal hook"
+      },
+      {
+        "artist": "Bunji Garlin",
+        "title": "Differentology",
+        "why": "bright lead line in a dense mix"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Peter Manuel with Michael Largey, Caribbean Currents, 3rd ed. (2016)",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Donald R. Hill, Calypso Calaloo (1993)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Caribbean lead-instrument method found; the phrasing, ornaments and mode follow the recordings named above",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Lead/calypso",
+    "genre": "Caribbean",
+    "instrument": "Lead",
+    "style": "calypso",
+    "app_id": null,
+    "also_called": [
+      "calypso lead",
+      "steel pan line",
+      "tent melody"
+    ],
+    "era_region": "Trinidad, 1930-1975",
+    "tempo_bpm": [
+      110,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light lift on the offbeat 8ths, about 55-60%, not a triplet swing",
+    "setup": "A warm guitar, steel pan or clarinet with a vocal tone; the line is lyrical and sits between the lyric lines.",
+    "skeleton": "A long-note phrase in A minor: R held three steps, 5 on the 'a' of 1, 4 on the 'e' of 2 held two, 5 on beat 3, b3 on the 'a' of 3, 2 on the 'e' of 4 held two.",
+    "figure_length_bars": 1,
+    "repetition": "A two-bar phrase; the lead answers each vocal line and repeats the tag.",
+    "variation": "The 4 rises to b7 or the b3 falls to 2; two steps.",
+    "phrase_ends": "The last bar plays a four-note tag 5-4-b7-R and stops on beat 1.",
+    "sections": {
+      "intro": "Iron and bass; the lead enters with the kit.",
+      "verse": "Lyrical answers between the lyric lines.",
+      "pre_chorus": "The phrase rises to 5 and the last note is held.",
+      "chorus": "The lead plays the written tag and a fuller last beat.",
+      "bridge": "Steel pan takes the melody; the lead answers.",
+      "breakdown": "The lead rests for two bars.",
+      "solo": "The lead takes an eight-bar solo over the form.",
+      "outro": "Written tag, then a stop on beat 1."
+    },
+    "dynamics": "6 on the phrase, 7 on the tag, 5 on the low answer; the line stays behind the vocal.",
+    "register": "MIDI 52..79",
+    "harmony": "A minor with b7; chord tones on the strong beats and 2 as a passing note.",
+    "interplay": "Answers the vocal between lines; locks with the bass walk; leaves the iron and shaker to the percussion.",
+    "fake_signs": [
+      "Soca-style fast runs.",
+      "A loud rock tone.",
+      "A line that plays through the lyric.",
+      "No written tag."
+    ],
+    "references": [
+      {
+        "artist": "Mighty Sparrow",
+        "title": "Jean and Dinah",
+        "why": "lyrical lead answer under a lyric"
+      },
+      {
+        "artist": "Lord Kitchener",
+        "title": "Sugar Bum Bum",
+        "why": "warm melody and written tag"
+      },
+      {
+        "artist": "Harry Belafonte",
+        "title": "Day-O (The Banana Boat Song)",
+        "why": "simple call-and-response tag"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Donald R. Hill, Calypso Calaloo (1993)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Peter Manuel with Michael Largey, Caribbean Currents, 3rd ed. (2016)",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated Caribbean lead-instrument method found; the phrasing, ornaments and mode follow the recordings named above",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Lead/zouk",
+    "genre": "Caribbean",
+    "instrument": "Lead",
+    "style": "zouk",
+    "app_id": null,
+    "also_called": [
+      "zouk lead",
+      "16th run",
+      "octave pop"
+    ],
+    "era_region": "Guadeloupe and Martinique, 1980-1995",
+    "tempo_bpm": [
+      130,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the run sits on the 16th grid)",
+    "setup": "A bright guitar or synth lead with a chorused tone and a fast attack; the line is a 16th-note run with octave pops.",
+    "skeleton": "A fast run in A minor: R, 5, 8, 5, b3, 5, 8, 4, repeated with the turnaround holding R at the end. The octave pop is the signature.",
+    "figure_length_bars": 1,
+    "repetition": "A two-bar run; the shape repeats and the last note changes every four bars.",
+    "variation": "The last 8 falls to b7 or the b3 rises to 4; two steps.",
+    "phrase_ends": "The last bar runs b7-8-5-R and holds the tonic.",
+    "sections": {
+      "intro": "Synth pad and ti-bwa; the lead enters on the repeat.",
+      "verse": "Fast 16th run under the vocal, with octave pops.",
+      "pre_chorus": "The run rises to 8 and the last note is held.",
+      "chorus": "The lead doubles the synth hook and fills the last beat.",
+      "bridge": "The lead takes a 16-bar solo over the verse form.",
+      "breakdown": "The lead drops out while the pad carries the bar.",
+      "solo": "The solo runs 16ths with octave pops.",
+      "outro": "Fade over the run, or a stop on beat 1."
+    },
+    "dynamics": "7 on the run, 8 on the octave, 6 on the held note; the line is part of the 16th layer.",
+    "register": "MIDI 55..88",
+    "harmony": "A minor with b7 and 9; the octave pop is the tonic and the run uses chord tones.",
+    "interplay": "Locks with the ti-bwa and the synth-bass octave; leaves the pad to the keys.",
+    "fake_signs": [
+      "A reggae one-drop line.",
+      "Long notes instead of runs.",
+      "No octave pops.",
+      "A dry acoustic tone over a studio riddim."
+    ],
+    "references": [
+      {
+        "artist": "Kassav'",
+        "title": "Zouk la se sel medikaman nou ni",
+        "why": "16th run with octave pops"
+      },
+      {
+        "artist": "Zouk Machine",
+        "title": "Maldon",
+        "why": "bright lead over a synth bass"
+      },
+      {
+        "artist": "Jocelyne Beroard",
+        "title": "Siwo",
+        "why": "fast lead line in a dense mix"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Jocelyne Guilbault, Zouk: World Music in the West Indies (1993)",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Peter Manuel with Michael Largey, Caribbean Currents, 3rd ed. (2016)",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated Caribbean lead-instrument method found; the phrasing, ornaments and mode follow the recordings named above",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  }
+]

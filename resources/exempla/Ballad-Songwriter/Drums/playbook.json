@@ -1,0 +1,554 @@
+[
+  {
+    "id": "Ballad-Songwriter/Drums/piano-ballad",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Drums",
+    "style": "piano-ballad",
+    "app_id": "ballad",
+    "also_called": [
+      "piano ballad",
+      "slow ballad",
+      "singer-songwriter ballad"
+    ],
+    "era_region": "US and UK, 1968-present",
+    "tempo_bpm": [
+      60,
+      76
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the bar is felt in two, not in four",
+    "setup": "Soft studio kit with brushes or light sticks: 20 inch kick with a felt beater, shallow snare played with a brush or a sideStick, 13 or 14 inch closed hi-hat, one thin crash, a single floor tom kept for bar-8 lifts",
+    "skeleton": "Kick on beat 1 and on the 'and' of 3; one soft backbeat on beat 3, so the bar reads half-time; closed hi-hat on the 8ths with the downbeat slightly stronger; beats 2 and 4 stay empty; fills live in the last beat and use brush snare plus one tom",
+    "figure_length_bars": 2,
+    "repetition": "The two-bar cell repeats unchanged through a verse and only moves at the 4-bar and 8-bar lines",
+    "variation": "One soft kick pickup on the 'and' of 4, or a brushed ghost on the last 16th; never more than two steps of change",
+    "phrase_ends": "A 1-beat brush snare lift in bar 4; a slower two-beat snare and tom climb in bar 8 into the chorus crash",
+    "sections": {
+      "intro": "Tacet; the piano owns the intro and the drums wait",
+      "verse": "Half-time brush groove at velocity 3 to 5; hats closed and quiet; Verse 1 is often drumless until bar 9",
+      "pre_chorus": "Adds a soft snare or brush swell in the last 2 bars; the kick stays on 1 and the 'and' of 3",
+      "chorus": "One crash on bar 1, backbeat on 3 lifted from 6 to 8, the 'and' of 2 added to the kick, hats slightly brighter",
+      "bridge": "Drums out, or a bare kick on 1 while the piano and voice carry the bar",
+      "breakdown": "Silent for 4 bars; returns with a 1-beat brush lift",
+      "solo": "Keeps the chorus groove at verse volume so the solo sits on top rather than in front",
+      "outro": "Drops to sideStick or silence for the last 2 bars and lets the piano pedal ring"
+    },
+    "dynamics": "Soft throughout, velocity 3 to 6; the beat-3 backbeat is the loudest single hit in the verse; the chorus adds one or two digits rather than a new density",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick lands with the bass root on beat 1 and again on the 'and' of 3; the beat-3 backbeat sits under the piano's left-hand octave; closed hats stay out of the vocal's upper midrange",
+    "fake_signs": [
+      "A full 2-and-4 backbeat from bar 1 of the verse",
+      "16th-note hat patterns that fill every gap",
+      "A crash on every 4-bar line instead of one per section",
+      "Busy rock tom fills that step on the vocal pickup",
+      "Verse and chorus at the same velocity"
+    ],
+    "references": [
+      {
+        "artist": "Norah Jones",
+        "title": "Don't Know Why",
+        "why": "Brushed half-time kit that stays under the voice for the whole song"
+      },
+      {
+        "artist": "Carole King",
+        "title": "So Far Away",
+        "why": "Soft kit with the backbeat on 3 and plenty of air around it"
+      },
+      {
+        "artist": "Elton John",
+        "title": "Sorry Seems to Be the Hardest Word",
+        "why": "Sparse ballad drumming that only marks the phrase ends"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Thigpen, The Sound of Brushes, 1999",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Tommy Igoe, Groove Essentials 1.0, 2006",
+        "url": "",
+        "supports": "skeleton, phrase_ends"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated open dataset of played ballad drum grooves found; variation and repetition are inferred from the recordings listed above",
+        "url": "",
+        "supports": "variation, repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium",
+      "variation": "low"
+    }
+  },
+  {
+    "id": "Ballad-Songwriter/Drums/acoustic-ballad",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Drums",
+    "style": "acoustic-ballad",
+    "app_id": null,
+    "also_called": [
+      "acoustic ballad",
+      "unplugged ballad",
+      "folk ballad"
+    ],
+    "era_region": "US and UK, 1970-present",
+    "tempo_bpm": [
+      68,
+      84
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a light human push and pull, no shuffle",
+    "setup": "Shaker, brushed sideStick, soft kick and a tambourine; often no full kit at all, just a floor tom and a snare with brushes",
+    "skeleton": "Soft kick on beat 1 and the 'and' of 3; sideStick on beat 3; shaker 8ths carrying the time; a brushed snare breath on the last 16th of some bars; no hats, no crash except at a section change",
+    "figure_length_bars": 2,
+    "repetition": "The shaker and kick hold the bar; the sideStick and ghost are the only moving parts",
+    "variation": "A quiet kick pickup on the 'and' of 4 and a snare breath on 16; the shaker pattern never changes inside a section",
+    "phrase_ends": "A 1-beat snare and floor-tom lift in bar 4, and a wider version in bar 8 with the shaker dropping out",
+    "sections": {
+      "intro": "Shaker alone, or nothing; the acoustic instrument sets the tempo",
+      "verse": "Kick, sideStick on 3 and shaker; Verse 1 is often just the shaker",
+      "pre_chorus": "SideStick to light snare, shaker to 16ths in the last bar",
+      "chorus": "Light snare on 3, a thin crash on bar 1, kick on 1 and the 'and' of 3",
+      "bridge": "Shaker and kick only, or full drop-out",
+      "breakdown": "Nothing but the acoustic instrument and the voice",
+      "solo": "Keeps the chorus pattern at verse volume",
+      "outro": "Shaker out 2 bars before the end, last chord left to ring"
+    },
+    "dynamics": "Very soft, velocity 2 to 5; the shaker supplies motion rather than volume; the sideStick is drier and quieter than a snare backbeat",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick lines up with the bass root on 1; the shaker occupies the space the hi-hat would take; nothing plays on the vocal's phrase ends",
+    "fake_signs": [
+      "A loud snare backbeat under a close-miked acoustic instrument",
+      "Shaker or hat 16ths programmed at one velocity",
+      "A crash at every chorus without a dynamic reason",
+      "Kick syncopation that fights the strumming hand"
+    ],
+    "references": [
+      {
+        "artist": "Tracy Chapman",
+        "title": "Fast Car",
+        "why": "A kit that enters late and never rises above the acoustic guitar"
+      },
+      {
+        "artist": "James Taylor",
+        "title": "Fire and Rain",
+        "why": "Brushed kit and soft kick under a fingerpicked arrangement"
+      },
+      {
+        "artist": "Norah Jones",
+        "title": "Come Away with Me",
+        "why": "Shaker and brushes doing all the rhythmic work"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Thigpen, The Sound of Brushes, 1999",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated open dataset of played acoustic-ballad percussion found; variation and repetition are inferred from the recordings listed above",
+        "url": "",
+        "supports": "variation, repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium",
+      "variation": "low"
+    }
+  },
+  {
+    "id": "Ballad-Songwriter/Drums/ballad-6-8",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Drums",
+    "style": "ballad-6-8",
+    "app_id": null,
+    "also_called": [
+      "six-eight ballad",
+      "slow six",
+      "soul ballad"
+    ],
+    "era_region": "US, 1955-present",
+    "tempo_bpm": [
+      60,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the lilt comes from the 6+6 grouping, not from a triplet grid",
+    "setup": "Soft kit or brushes in 6/8: snare with brushes, kick with a felt beater, closed hi-hat or a light ride on the eighths, no double-kick and no big toms",
+    "skeleton": "Kick on the 1st and 5th eighths; snare on the 4th eighth; closed hat on all six eighths with the two dotted-quarter downbeats stronger; the 3rd and 6th eighths stay light so the bar reads 3+3",
+    "figure_length_bars": 2,
+    "repetition": "The same six-eighth cell for a whole verse; the backbeat on the 4th eighth is the fixed point",
+    "variation": "A felt kick on the 3rd eighth or an open-hat lift on the 6th; two steps at most",
+    "phrase_ends": "A snare climb on the second group of bar 4, and a wider snare and floor-tom climb in bar 8",
+    "sections": {
+      "intro": "Piano or guitar alone in 6/8; brushes enter at the top of the verse",
+      "verse": "Kick on 1 and 5, snare on 4, soft eighths on the hat",
+      "pre_chorus": "Snare moves to the 2nd and 5th eighths, hats open slightly",
+      "chorus": "Backbeat stays on 4 but louder; a crash on bar 1; kick doubles the 3rd eighth",
+      "bridge": "Drops to a kick and a single brush on the 4th eighth",
+      "breakdown": "Silent; the 6/8 figure is carried by the piano",
+      "solo": "Keeps the 6/8 cell with one open-hat lift per bar",
+      "outro": "Last bar resolves on the 1st eighth with a soft crash"
+    },
+    "dynamics": "Soft to medium, velocity 3 to 6; the 4th eighth is the accent; the 3rd and 6th eighths are the quietest",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The kick pairs with the bass's two dotted-quarter roots; the snare on the 4th eighth answers the piano's second-group arpeggio; hats stay under the vocal",
+    "fake_signs": [
+      "A 4/4 backbeat forced onto a 6/8 bar",
+      "Six equal hat hits with no 3+3 accent",
+      "A rock fill that lands a beat late",
+      "The bass and kick on different halves of the bar"
+    ],
+    "references": [
+      {
+        "artist": "R.E.M.",
+        "title": "Everybody Hurts",
+        "why": "A 6/8 kit that marks the bar and nothing else"
+      },
+      {
+        "artist": "Percy Sledge",
+        "title": "When a Man Loves a Woman",
+        "why": "Slow 6/8 with the backbeat on the 4th eighth"
+      },
+      {
+        "artist": "Jeff Buckley",
+        "title": "Hallelujah",
+        "why": "6/8 pulse carried with almost no kit at all"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Tommy Igoe, Groove Essentials 1.0, 2006",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated 6/8 ballad drum method or open dataset found; the pattern is standard brush vocabulary and its variation is inferred from the recordings above",
+        "url": "",
+        "supports": "variation, repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium",
+      "variation": "low"
+    }
+  },
+  {
+    "id": "Ballad-Songwriter/Drums/waltz-3-4",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Drums",
+    "style": "waltz-3-4",
+    "app_id": null,
+    "also_called": [
+      "slow waltz",
+      "three-four ballad",
+      "folk waltz"
+    ],
+    "era_region": "UK and US, 1965-present",
+    "tempo_bpm": [
+      72,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; three even beats, no lilt",
+    "setup": "Soft kit or brushes: kick on beat 1, sideStick or brush on beats 2 and 3, closed hi-hat 8ths, one crash for the last bar only",
+    "skeleton": "Kick on beat 1; sideStick on beats 2 and 3; closed hat on the 8ths with beat 1 strongest; no fills inside the bar; the kick may add the 'and' of 3 as a pickup",
+    "figure_length_bars": 2,
+    "repetition": "One bar of waltz repeated for the whole verse; the pattern is the phrase",
+    "variation": "A soft kick on the 'and' of 3 and a brushed ghost on the last 16th",
+    "phrase_ends": "A sideStick, snare and tom lift across beat 3 of bar 4, repeated wider in bar 8",
+    "sections": {
+      "intro": "Tacet; piano or guitar states the waltz",
+      "verse": "Kick on 1, sideStick on 2 and 3, hats quiet",
+      "pre_chorus": "The same waltz with the hats open on beat 3",
+      "chorus": "Snare instead of sideStick, a crash on bar 1, kick on 1 and the 'and' of 3",
+      "bridge": "Drums out for 4 bars or a bare kick on 1",
+      "breakdown": "Silent",
+      "solo": "Verse pattern with a light ride on beats 2 and 3",
+      "outro": "Stops on beat 1 of the final bar and lets the chord ring"
+    },
+    "dynamics": "Soft, velocity 3 to 6; beat 1 is the only accent; beats 2 and 3 stay even and quiet",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and bass root share beat 1; the sideStick on 2 and 3 answers the piano's two chords; nothing competes with the voice on beat 1",
+    "fake_signs": [
+      "A 4/4 feel squeezed into 3/4",
+      "A drum fill in every bar",
+      "Two chords per bar from the rhythm section",
+      "A loud backbeat on beat 2"
+    ],
+    "references": [
+      {
+        "artist": "Leonard Cohen",
+        "title": "Famous Blue Raincoat",
+        "why": "A waltz that keeps beat 1 soft and lets the words lead"
+      },
+      {
+        "artist": "Elliott Smith",
+        "title": "Waltz #2 (XO)",
+        "why": "Three-four kit with the backbeat on 2 and 3"
+      },
+      {
+        "artist": "The Beatles",
+        "title": "Norwegian Wood (This Bird Has Flown)",
+        "why": "A pop waltz with almost no drum weight"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Tommy Igoe, Groove Essentials 1.0, 2006",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated waltz-ballad drum method or open dataset found; the pattern and its variation are inferred from the recordings above",
+        "url": "",
+        "supports": "variation, repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium",
+      "variation": "low"
+    }
+  },
+  {
+    "id": "Ballad-Songwriter/Drums/folk-singer-songwriter",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Drums",
+    "style": "folk-singer-songwriter",
+    "app_id": null,
+    "also_called": [
+      "folk ballad",
+      "singer-songwriter folk",
+      "acoustic folk"
+    ],
+    "era_region": "US and UK, 1962-present",
+    "tempo_bpm": [
+      72,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; played without a click, so the time drifts a few milliseconds either way",
+    "setup": "Brushes on a snare, a soft kick and a shaker; often one room microphone rather than a close-miked kit, and sometimes no kit at all",
+    "skeleton": "Soft kick on 1 and 3; brush snare on 2 and 4; shaker 8ths; one ghost after beat 4; the pattern is a light train beat, not a pop backbeat",
+    "figure_length_bars": 2,
+    "repetition": "The pattern repeats for a whole verse and only changes when the arrangement changes",
+    "variation": "A brush kick push on the 'and' of 2 and a second ghost on 16",
+    "phrase_ends": "A four-note brush roll across beat 4 in bar 4, and a wider roll in bar 8 into the chorus",
+    "sections": {
+      "intro": "Shaker or nothing; the guitar sets the tempo",
+      "verse": "Kick on 1 and 3, brushes on 2 and 4, shaker 8ths",
+      "pre_chorus": "Usually none; the last 2 bars of the verse lift with a brush roll",
+      "chorus": "Brushes to a fuller backbeat, a soft crash on bar 1, kick stays simple",
+      "bridge": "Drops to shaker and voice, or a 4-bar instrumental with no kit",
+      "breakdown": "One bar of silence on the tonic, then the pattern returns",
+      "solo": "The verse pattern with the brushes slightly louder",
+      "outro": "Pattern continues under the last line and stops with the voice"
+    },
+    "dynamics": "Light, velocity 2 to 5; the brushes are the body of the sound and the kick is felt more than heard",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick follows the bass's half notes; brushes answer the strumming hand rather than the vocal; shaker fills the top without covering the consonants",
+    "fake_signs": [
+      "A grid-perfect kit with a hard snare in a song about a room",
+      "Drum fills into every chorus",
+      "Every verse identical with no textural change",
+      "A crash on every 8 bars"
+    ],
+    "references": [
+      {
+        "artist": "Bob Dylan",
+        "title": "Lay Lady Lay",
+        "why": "A soft kit that stays behind the voice and the guitar"
+      },
+      {
+        "artist": "Neil Young",
+        "title": "Heart of Gold",
+        "why": "Light brush work and a kick that only marks the bar"
+      },
+      {
+        "artist": "Gillian Welch",
+        "title": "Everything Is Free",
+        "why": "Almost no kit; the time is carried by the acoustic instruments"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Thigpen, The Sound of Brushes, 1999",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated folk-singer-songwriter drum method or open dataset found; the pattern and its variation are inferred from the recordings above",
+        "url": "",
+        "supports": "variation, repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium",
+      "variation": "low"
+    }
+  },
+  {
+    "id": "Ballad-Songwriter/Drums/chamber-pop",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Drums",
+    "style": "chamber-pop",
+    "app_id": null,
+    "also_called": [
+      "orchestral pop",
+      "baroque pop",
+      "chamber ballad"
+    ],
+    "era_region": "US and UK, 1995-present",
+    "tempo_bpm": [
+      65,
+      88
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; written parts, played straight",
+    "setup": "Soft kit with mallets, tambourine, floor tom or timpani; often no hi-hat at all, and the kit shares the low end with a cello or a bass clarinet",
+    "skeleton": "Kick on 1 and 3; light snare on 2 and 4; tambourine on the offbeat 8ths; mallets on the toms for colour; the backbeat is a marker, not a groove",
+    "figure_length_bars": 2,
+    "repetition": "Repeats for a section and then changes with the written arrangement",
+    "variation": "A kick pickup on the 'and' of 4 and a soft snare on 16; the tambourine pattern does not change",
+    "phrase_ends": "A mallet-like snare and tom figure across beat 4 in bar 4, and a wider written lift in bar 8",
+    "sections": {
+      "intro": "Tambourine or mallets alone under the written intro",
+      "verse": "Kick on 1 and 3, light snare on 2 and 4, tambourine offbeats",
+      "pre_chorus": "Snare to a soft march, mallets double the piano",
+      "chorus": "Timpani or a crash on bar 1, fuller snare, tambourine 8ths",
+      "bridge": "Kit out; the arrangement is carried by strings and piano",
+      "breakdown": "A written 4-bar interlude with mallets only",
+      "solo": "Soft kit under the solo instrument, no fills",
+      "outro": "Final written chord with one timpani or crash hit"
+    },
+    "dynamics": "Very controlled, velocity 3 to 6; the arrangement, not the drummer, makes the crescendo",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick shares beat 1 with the bass and the piano's left hand; the snare on 2 and 4 answers the string counter-line; tambourine covers the upper spectrum the strings leave open",
+    "fake_signs": [
+      "A rock kit and a rock backbeat under an orchestral arrangement",
+      "Hi-hat 16ths over a written string part",
+      "Drum fills where the arrangement has a written figure",
+      "A crescendo played by the drummer instead of written into the parts"
+    ],
+    "references": [
+      {
+        "artist": "Sufjan Stevens",
+        "title": "Casimir Pulaski Day",
+        "why": "Soft percussion that supports a written arrangement"
+      },
+      {
+        "artist": "Belle and Sebastian",
+        "title": "Get Me Away from Here, I'm Dying",
+        "why": "Light kit and tambourine under a chamber arrangement"
+      },
+      {
+        "artist": "Fiona Apple",
+        "title": "Paper Bag",
+        "why": "A kit that marks the bar and leaves the arrangement to the instruments"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Thigpen, The Sound of Brushes, 1999",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated chamber-pop drum method or open dataset found; interplay and variation are inferred from the recordings above",
+        "url": "",
+        "supports": "interplay, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "low",
+      "variation": "low"
+    }
+  }
+]

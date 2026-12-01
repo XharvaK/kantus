@@ -1,0 +1,1075 @@
+[
+  {
+    "id": "Metal/Drums/doom-metal",
+    "genre": "Metal",
+    "instrument": "Drums",
+    "style": "doom-metal",
+    "app_id": null,
+    "also_called": [
+      "doom",
+      "traditional-doom",
+      "epic-doom"
+    ],
+    "era_region": "UK and US, 1970 to present; the modern form is global",
+    "tempo_bpm": [
+      50,
+      75
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none (straight, deliberately behind the beat)",
+    "setup": "Large open kit tuned low: 24 inch kick, deep 14 inch snare with loose wires, 15 and 16 inch floor toms, 20 inch crash, 22 inch ride, big sticks, no triggers.",
+    "skeleton": "Half-time: kick on beat 1, the 'and' of 2 and the 'and' of 3, snare only on beat 3, closed hats on 8ths through the verse, ride on the same 8ths in the chorus. The kick follows the riff's accented power chords rather than a fixed dance pattern, and there is no 16th subdivision at all.",
+    "figure_length_bars": 2,
+    "repetition": "Very strict: one 2-bar figure runs for 8 or 16 bars while the guitar riff changes underneath.",
+    "variation": "One open hat or a kick pickup in the last beat every fourth bar; a crash replaces the beat-1 hat at section starts.",
+    "phrase_ends": "Small fill in the last beat of bar 4 (snare, high tom, floor tom); a two-beat tom descent in bar 8 into the next section.",
+    "sections": {
+      "intro": "Drums tacet for 4 to 8 bars, or a bare kick and hat pulse under feedback; enters with a crash on the verse downbeat.",
+      "verse": "Half-time: kick on the riff accents, snare on beat 3, closed hats on 8ths, no fills.",
+      "pre_chorus": "Usually absent; if the band uses one, it is the same groove with the hats replaced by ride and a 4-bar build.",
+      "chorus": "Crash on bar 1, ride instead of hats, snare still on 3, an open hat on the 'and' of 4, slightly heavier kick.",
+      "bridge": "Drops to kick and floor tom, or drums out entirely under organ or clean guitar for 4 to 8 bars.",
+      "breakdown": "Full stop on beat 1, one bar of silence or feedback, then the groove returns at the same tempo.",
+      "solo": "Verse groove with the ride open; no extra fills under the solo.",
+      "outro": "The main groove repeated to a fade, or a final unison hit with a long crash ring-out."
+    },
+    "dynamics": "Beat-1 kick and beat-3 snare are the loudest events; hats stay soft on offbeats; ghost notes are almost absent; crashes are section markers only.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick locks with the bass on the riff's three accents; the snare leaves the midrange to the vocal; the ride opens only when the bass moves to the octave.",
+    "fake_signs": [
+      "A 16th-note hat or double-kick pattern under a whole-note riff",
+      "Snare on 2 and 4 in a groove that should be half-time",
+      "A fill every four bars instead of at 8- or 16-bar boundaries",
+      "Crash on every bar line rather than at section starts"
+    ],
+    "references": [
+      {
+        "artist": "Black Sabbath",
+        "title": "Black Sabbath",
+        "why": "The founding half-time, behind-the-beat doom groove"
+      },
+      {
+        "artist": "Candlemass",
+        "title": "Solitude",
+        "why": "Slow 6/8-feeling doom with heavy tom and crash work"
+      },
+      {
+        "artist": "Electric Wizard",
+        "title": "Funeralopolis",
+        "why": "Fuzz-drenched half-time groove with cymbal wash"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Toni Bechtold et al., The Lucerne Groove Library, Behavior Research Methods, 2026",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "repetition, interplay"
+      },
+      {
+        "source": "Ian Christe, Sound of the Beast: The Complete Headbanging History of Heavy Metal, 2003",
+        "url": "",
+        "supports": "sections, fake_signs"
+      },
+      {
+        "source": "No dedicated doom-metal drum method or dataset found; the half-time feel is drawn from recordings, not a method book",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Metal/Drums/sludge",
+    "genre": "Metal",
+    "instrument": "Drums",
+    "style": "sludge",
+    "app_id": null,
+    "also_called": [
+      "sludge-metal",
+      "sludgecore"
+    ],
+    "era_region": "US South and Midwest, late 1980s to present",
+    "tempo_bpm": [
+      60,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none, loose and behind the beat",
+    "setup": "Large kit with a battered snare, a 22 or 24 inch kick, dark crashes and a china; the room sound matters as much as the kit.",
+    "skeleton": "A dirty 2 and 4 backbeat over a kick that follows the chugs on beat 1, the 'e' of 2 and the 'and' of 3; ride wash and a china accent on beat 3; cymbals are used for texture, not timekeeping. The groove drags rather than drives.",
+    "figure_length_bars": 2,
+    "repetition": "High: the same 1- or 2-bar figure loops for long stretches while the band vamps.",
+    "variation": "A china crash or a ride-bell bark replaces a ride hit every second bar; a bass drum is added in the last beat.",
+    "phrase_ends": "A short tom and snare drop in the last beat of bar 4; a noise break or a full-bar tom roll at bar 8.",
+    "sections": {
+      "intro": "Feedback, a lone drum hit, or the groove with no vocal for 4 to 8 bars.",
+      "verse": "Riff chugs with a 2 and 4 backbeat, ride wash, china accents, kick on the chugs.",
+      "pre_chorus": "A 2- or 4-bar tag, often just the same groove with the cymbals switched to china.",
+      "chorus": "The same groove played harder; crash on bar 1, ride bell, heavier snare.",
+      "bridge": "Noise break or a half-tempo section with floor toms and feedback.",
+      "breakdown": "A single held chord, drums out, then the riff restarts without a count.",
+      "solo": "Verse groove with more cymbal wash; no busy fills.",
+      "outro": "The riff repeated to feedback, ending on a crash or a hard stop."
+    },
+    "dynamics": "Loud snare and crash, soft ride; no ghost notes; the kick is heavy but sparse.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and bass lock on the chugs; the snare and china dominate the upper midrange; the bass is distorted enough to blur with the guitar.",
+    "fake_signs": [
+      "Click-tight drums under a riff that should drag",
+      "Cymbals used as steady 8th timekeeping instead of wash",
+      "A busy double-kick pattern in a slow sludge vamp",
+      "Every section at the same density, so the noise break is not a break"
+    ],
+    "references": [
+      {
+        "artist": "Melvins",
+        "title": "Night Goat",
+        "why": "Slow, dragging groove with cymbal wash"
+      },
+      {
+        "artist": "Eyehategod",
+        "title": "Take as Needed for Pain",
+        "why": "Loose 2 and 4 backbeat and feedback textures"
+      },
+      {
+        "artist": "Crowbar",
+        "title": "Planets Collide",
+        "why": "Heavy half-time chug with sparse crashes"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated sludge drum method or dataset found; the groove is documented in recordings and genre histories",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Ian Christe, Sound of the Beast: The Complete Headbanging History of Heavy Metal, 2003",
+        "url": "",
+        "supports": "sections, fake_signs"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "dynamics, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Metal/Drums/thrash",
+    "genre": "Metal",
+    "instrument": "Drums",
+    "style": "thrash",
+    "app_id": null,
+    "also_called": [
+      "thrash-metal",
+      "bay-area-thrash"
+    ],
+    "era_region": "US (Bay Area, New York, Los Angeles) and Germany, 1981 to present",
+    "tempo_bpm": [
+      160,
+      220
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (hard, click-tight 16th feel)",
+    "setup": "Standard or slightly oversized kit: 22 inch kick with a fast double pedal, crisp 14 inch snare, 14 inch hats, two crashes, ride, two rack toms and a floor tom.",
+    "skeleton": "Hard kick on beat 1 and beat 3 with a 16th pickup after beat 3, snare on 2 and 4, closed hats on 8ths in the verse and ride in the chorus. The kick tracks the guitar's palm-muted chugs, so the pattern changes with the riff rather than staying fixed.",
+    "figure_length_bars": 2,
+    "repetition": "High within a verse, but the kick pattern follows each riff, so the figure changes at every section.",
+    "variation": "Adds 16th kick pickups on the 'a' of 1 or the 'e' of 2, or moves a snare accent to the 'and' of 4 every second bar.",
+    "phrase_ends": "A one-beat snare and tom run in bar 4; a 2-beat descending tom fill in bar 8 into the chorus.",
+    "sections": {
+      "intro": "A drum roll or a riff statement, drums entering on bar 3 or 5.",
+      "verse": "Kick on the chugs, snare on 2 and 4, hats on 8ths, no fills.",
+      "pre_chorus": "Snare build or a 4-bar tag with a bass walk-up; hats open in the last bar.",
+      "chorus": "Crash on bar 1, ride on 8ths, bigger snare, kick busier but still on the riff.",
+      "bridge": "Half-time breakdown at 80-110 with open hats, china and a chant.",
+      "breakdown": "Full stop, one bar of toms, riff returns.",
+      "solo": "The verse groove continues under the solo; ride instead of hats.",
+      "outro": "Riff repeated, then a hard unison stop or a fast fade."
+    },
+    "dynamics": "Hard snare and kick accents; hats even; ghost notes rare; crashes on section starts only.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick shares its accent map with the bass; snare frames the vocal; hats and ride leave the cymbal space to the guitar's pick attack.",
+    "fake_signs": [
+      "Kick on a steady four instead of the riff's 16th chugs",
+      "Snare fills every two bars",
+      "A 16th hat pattern under a palm-muted 8th riff",
+      "A chorus with the same cymbal and dynamics as the verse"
+    ],
+    "references": [
+      {
+        "artist": "Metallica",
+        "title": "Battery",
+        "why": "Riff-locked kick and hard 2 and 4"
+      },
+      {
+        "artist": "Slayer",
+        "title": "Raining Blood",
+        "why": "Fast kick pickups and tom-heavy transitions"
+      },
+      {
+        "artist": "Megadeth",
+        "title": "Holy Wars... The Punishment Due",
+        "why": "Tempo changes with the kick following each riff"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Jason Bittner, What Drives the Beat, 2008",
+        "url": "",
+        "supports": "skeleton, dynamics, sections"
+      },
+      {
+        "source": "Toni Bechtold et al., The Lucerne Groove Library, Behavior Research Methods, 2026",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "repetition, interplay"
+      },
+      {
+        "source": "Ian Christe, Sound of the Beast: The Complete Headbanging History of Heavy Metal, 2003",
+        "url": "",
+        "supports": "sections, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Metal/Drums/death-metal",
+    "genre": "Metal",
+    "instrument": "Drums",
+    "style": "death-metal",
+    "app_id": null,
+    "also_called": [
+      "death-metal",
+      "brutal-death",
+      "old-school-death-metal"
+    ],
+    "era_region": "US (Florida, New York), Sweden and the UK, 1984 to present",
+    "tempo_bpm": [
+      180,
+      260
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "double-time",
+    "swing": "none",
+    "setup": "Fast kit with a 22 inch kick and a double pedal, a tight snare with a loud rim, 13 and 14 inch hats, two crashes and a china; triggers common in modern production.",
+    "skeleton": "Double-kick 8ths or 16ths under a tremolo riff, snare on 2 and 4 in the verse, ride ticking the 8ths. In blast sections kick and snare alternate as 8th or 16th bombs; in half-time sections the snare moves to beat 3 and the kick to the chugs.",
+    "figure_length_bars": 2,
+    "repetition": "Each riff section repeats for 4 to 8 bars; the drum figure changes with the riff, not with a fixed loop.",
+    "variation": "Adds 16th kick pickups and a snare on the 'and' of 4; blast sections alternate one-foot and two-foot patterns.",
+    "phrase_ends": "A 1-beat snare and tom run in bar 4; a 2-beat three-tom descent or a blast break in bar 8.",
+    "sections": {
+      "intro": "A drum roll, a slow doom riff, or a sample; the blast arrives at the verse.",
+      "verse": "Blast or double-kick under tremolo, snare on 2 and 4, ride 8ths, bass in unison.",
+      "pre_chorus": "A 2- or 4-bar half-time tag or a chromatic climb with tom accents.",
+      "chorus": "A slower, wider riff with crash on bar 1, toms instead of hats, half-time snare on 3.",
+      "bridge": "A groove section with a 2 and 4 backbeat, or a bass-only break.",
+      "breakdown": "Half-time chugs, snare on 3, china wash, long gaps.",
+      "solo": "Blast or double-kick continues under the solo.",
+      "outro": "Final riff and a hard stop, or a fade over a slow riff."
+    },
+    "dynamics": "Blast snares stay even but accent the first of each group; kick is loudest on the downbeat; crash on section starts; tom fills get bigger, not busier.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and bass share every 16th in blast sections; snare and kick alternate so the two never mask each other; the china marks the half-time breakdown.",
+    "fake_signs": [
+      "A programmed blast with identical velocity on every snare hit",
+      "Kick and snare landing together on every blast step instead of alternating",
+      "No half-time contrast, so every section is the same speed",
+      "Rock toms and crashes where the style wants ride and china"
+    ],
+    "references": [
+      {
+        "artist": "Death",
+        "title": "Pull the Plug",
+        "why": "Half-time verse into a blast chorus"
+      },
+      {
+        "artist": "Morbid Angel",
+        "title": "Immortal Rites",
+        "why": "Alternating blast and double-kick grooves"
+      },
+      {
+        "artist": "Cannibal Corpse",
+        "title": "Hammer Smashed Face",
+        "why": "Riff-locked double kick and china accents"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Derek Roddy, The Evolution of Blast Beats, 2007",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Mickael Zehren et al., ADTOF, ISMIR 2021",
+        "url": "https://github.com/MZehren/ADTOF",
+        "supports": "skeleton, repetition"
+      },
+      {
+        "source": "Albert Mudrian, Choosing Death: The Improbable History of Death Metal and Grindcore, 2004",
+        "url": "",
+        "supports": "sections, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Metal/Drums/black-metal",
+    "genre": "Metal",
+    "instrument": "Drums",
+    "style": "black-metal",
+    "app_id": null,
+    "also_called": [
+      "black-metal",
+      "second-wave-black-metal",
+      "raw-black-metal"
+    ],
+    "era_region": "Norway, Sweden and the global underground, 1984 to present",
+    "tempo_bpm": [
+      160,
+      220
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "double-time",
+    "swing": "none",
+    "setup": "A small kit recorded thin: 20 or 22 inch kick, a snare with a loud crack, one crash and a ride, no china; the cymbals wash instead of tick.",
+    "skeleton": "One-foot blast: 8th kick on the beat, snare on every offbeat eighth, ride washing the same 8ths. In slower sections the snare moves to 2 and 4 and the kick doubles the riff; the cymbal never stops.",
+    "figure_length_bars": 2,
+    "repetition": "Very high: one blast figure runs for 8 or 16 bars under a tremolo riff.",
+    "variation": "A china crash or a tom replaces a snare on the last offbeat; the ride bell enters for four bars.",
+    "phrase_ends": "A short tom run in the last beat of bar 4; a blast break or a 2-beat tom roll in bar 8.",
+    "sections": {
+      "intro": "Ambient keyboard or a clean arpeggio, or the blast alone for 4 bars.",
+      "verse": "One-foot blast, tremolo riff, snare on the offbeats, ride wash.",
+      "pre_chorus": "Usually absent; a 4-bar ride change or a tom build at most.",
+      "chorus": "A slower anthemic tremolo riff with crash on bar 1 and a wider snare.",
+      "bridge": "Half-time or ambient drop with keys or clean guitar.",
+      "breakdown": "A held tremolo chord with the drums stopped, then the blast returns.",
+      "solo": "Rare; the blast continues under a tremolo lead.",
+      "outro": "Ambient fade or a final blast with a hard stop."
+    },
+    "dynamics": "Blast snares are even but the first of each 4 hits is accented; ride is constant; crashes only at section starts; no ghost notes.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and bass double the tremolo 16ths; snare and ride alternate so one hand is always on the cymbal; the vocal sits alone in the midrange.",
+    "fake_signs": [
+      "Programmed blast with a flat velocity curve",
+      "Snare and kick on the same steps instead of alternating",
+      "Rock toms and crashes instead of ride wash and china",
+      "A wide, clean low end where the style wants thin and cold"
+    ],
+    "references": [
+      {
+        "artist": "Mayhem",
+        "title": "Freezing Moon",
+        "why": "Blast verse into a slow anthemic riff"
+      },
+      {
+        "artist": "Emperor",
+        "title": "I Am the Black Wizards",
+        "why": "Blast and keyboard ambience in the same song"
+      },
+      {
+        "artist": "Darkthrone",
+        "title": "Transilvanian Hunger",
+        "why": "Relentless one-foot blast with ride wash"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Derek Roddy, The Evolution of Blast Beats, 2007",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Keith Kahn-Harris, Extreme Metal: Music and Culture on the Edge, 2007",
+        "url": "",
+        "supports": "sections, fake_signs"
+      },
+      {
+        "source": "No dedicated black-metal drum method or dataset found beyond general extreme-metal blast technique; the cold production and wash come from recordings",
+        "url": "",
+        "supports": "dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Metal/Drums/power-metal",
+    "genre": "Metal",
+    "instrument": "Drums",
+    "style": "power-metal",
+    "app_id": null,
+    "also_called": [
+      "power-metal",
+      "melodic-power-metal",
+      "euro-power"
+    ],
+    "era_region": "Germany, Scandinavia, Japan and the US, 1983 to present",
+    "tempo_bpm": [
+      140,
+      200
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Big kit with a 22 inch kick and a fast double pedal, bright snare, 14 inch hats, two crashes, ride and four toms; the toms are tuned high and melodically.",
+    "skeleton": "Gallop: kick plays a 16th push into beats 1 and 3 (or continuous 16th double-kick in the chorus), snare on 2 and 4, hats on 8ths. Toms take the phrase ends in descending runs; ride bell marks the chorus.",
+    "figure_length_bars": 2,
+    "repetition": "High within a verse; the chorus doubles the kick density and opens the ride.",
+    "variation": "Adds a 16th kick on the 'a' of 4 or a high tom pickup before it; open hats in the pre-chorus.",
+    "phrase_ends": "A 1-beat high tom and snare pickup in bar 4; a three-tom 16th cascade in bar 8 into the chorus.",
+    "sections": {
+      "intro": "A fanfare or a fast riff; drums enter with a tom roll on bar 5.",
+      "verse": "Gallop kick, snare 2 and 4, hats 8ths, restrained toms.",
+      "pre_chorus": "Snare build with open hats and a rising tom pattern.",
+      "chorus": "Continuous double-kick 16ths, ride bell, crash bar 1, big snare.",
+      "bridge": "Half-time epic section with floor toms and crash chokes.",
+      "breakdown": "A stop, a drum fill, then the final chorus.",
+      "solo": "Verse groove with ride; fills every 8 bars.",
+      "outro": "A fast unison run into a final chord and crash."
+    },
+    "dynamics": "Bright, even snare; kick loud and constant; toms accent the phrase ends; crashes on section starts and after fills.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick doubles the bass gallop; snare frames the vocal; toms answer the guitar's scalar runs.",
+    "fake_signs": [
+      "A flat 16th double-kick wall with no gallop accent",
+      "Snare on 2 and 4 with no ride-bell change in the chorus",
+      "Tom fills that ignore the phrase and land in the middle of a bar",
+      "No dynamic difference between the verse gallop and the chorus blast"
+    ],
+    "references": [
+      {
+        "artist": "Helloween",
+        "title": "Eagle Fly Free",
+        "why": "Gallop kick and bright chorus ride"
+      },
+      {
+        "artist": "Stratovarius",
+        "title": "Black Diamond",
+        "why": "Double-kick 16ths under a neoclassical riff"
+      },
+      {
+        "artist": "Blind Guardian",
+        "title": "Mirror Mirror",
+        "why": "Fast tom fills and big chorus lifts"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Derek Roddy, The Evolution of Blast Beats, 2007",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "No dedicated power-metal drum method or dataset found; the gallop and double-kick vocabulary is covered by general extreme-metal methods",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Ian Christe, Sound of the Beast: The Complete Headbanging History of Heavy Metal, 2003",
+        "url": "",
+        "supports": "sections, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Metal/Drums/metalcore",
+    "genre": "Metal",
+    "instrument": "Drums",
+    "style": "metalcore",
+    "app_id": null,
+    "also_called": [
+      "metalcore",
+      "metallic-hardcore",
+      "modern-metalcore"
+    ],
+    "era_region": "US and UK, 1990s to present",
+    "tempo_bpm": [
+      140,
+      200
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (half-time in breakdowns)",
+    "setup": "Modern kit with a 22 inch kick, a very tight snare, 14 inch hats, two crashes and a china; triggers and sample layering are common.",
+    "skeleton": "Verse: 16th chug kicks under the riff, snare on 2 and 4, tight 8th hats, china accent on bar 1. Breakdown: half-time with the snare on 3, open hat on 2, china on 1, and long gaps between hits.",
+    "figure_length_bars": 2,
+    "repetition": "High in the verse; the breakdown repeats a 1-bar figure for 4 to 8 bars.",
+    "variation": "A china accent on the 'and' of 3 or a 16th kick before the backbeat every second bar.",
+    "phrase_ends": "A high to floor tom drop in the last beat of bar 4; a 2-beat tom and snare fill in bar 8.",
+    "sections": {
+      "intro": "A chug riff or a clean line with a pad; drums enter with a fill.",
+      "verse": "16th chug kicks, snare 2 and 4, hats 8ths, china bar 1.",
+      "pre_chorus": "Half-time or clean 4-bar lift with a snare build.",
+      "chorus": "Rock backbeat, open hats, crash bar 1, bigger snare.",
+      "bridge": "Clean arpeggio or pad, drums out or half-time.",
+      "breakdown": "Half-time, snare on 3, open hat on 2, china on 1, huge gaps.",
+      "solo": "Rare; the chorus groove continues.",
+      "outro": "Final breakdown riff or a clean fade with a pad."
+    },
+    "dynamics": "Hard snare and china; ghost notes rare; the breakdown is louder but sparser, not busier.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and bass are sample-tight on the chugs; snare leaves the vocal space; china marks the breakdown.",
+    "fake_signs": [
+      "A breakdown as dense as the verse",
+      "Snare on 2 and 4 through the breakdown",
+      "No dynamic drop before the breakdown",
+      "Rock toms where the style wants a china and a floor tom"
+    ],
+    "references": [
+      {
+        "artist": "Killswitch Engage",
+        "title": "My Last Serenade",
+        "why": "Clean chorus over a chugging verse"
+      },
+      {
+        "artist": "As I Lay Dying",
+        "title": "94 Hours",
+        "why": "Tight 16th chug kicks and double kick"
+      },
+      {
+        "artist": "August Burns Red",
+        "title": "White Washed",
+        "why": "Half-time breakdown with china and open hats"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Jason Bittner, What Drives the Beat, 2008",
+        "url": "",
+        "supports": "skeleton, dynamics, sections"
+      },
+      {
+        "source": "Toni Bechtold et al., The Lucerne Groove Library, Behavior Research Methods, 2026",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "repetition, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Metal/Drums/djent",
+    "genre": "Metal",
+    "instrument": "Drums",
+    "style": "djent",
+    "app_id": null,
+    "also_called": [
+      "djent",
+      "progressive-metalcore",
+      "meshuggah-style"
+    ],
+    "era_region": "Sweden, US and UK, mid 2000s to present",
+    "tempo_bpm": [
+      100,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (machine-tight)",
+    "setup": "Tight, gated kit: 22 inch kick, piccolo or deep snare with heavy gating, 13 inch hats, one crash and a china; samples layer the kick and snare.",
+    "skeleton": "Kick marks the riff's displaced 16th groups (3+3+3+3+4, 3+3+2 or 5+5+6), the snare sits on beat 3 or on the displaced accent rather than a rock backbeat, and the hats stay sparse on 8ths. Silence between hits is part of the figure.",
+    "figure_length_bars": 2,
+    "repetition": "A 1- or 2-bar pattern repeats for 4 bars, then displaces by one 16th or one group.",
+    "variation": "A ghost snare inside a group or a kick on the last 16th; the crash moves to the displaced downbeat.",
+    "phrase_ends": "A high to low tom pair in the last beat of bar 4; a longer tom and snare fill in bar 8.",
+    "sections": {
+      "intro": "The riff alone or with a pad; drums enter after 4 bars.",
+      "verse": "Displaced kick, snare on 3, sparse hats, bass in unison.",
+      "pre_chorus": "A 4-bar pad lift with the drums dropping out.",
+      "chorus": "A simpler, wider riff at half density, crash bar 1, open hats.",
+      "bridge": "Ambient break with no drums.",
+      "breakdown": "Low chug pattern with long gaps and a china accent.",
+      "solo": "Rare; a clean or synth lead over the ambient break.",
+      "outro": "The intro riff and a hard stop."
+    },
+    "dynamics": "Everything is tight and loud; the dynamic comes from density and silence, not from soft hits; ghost notes are deliberate, not human.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and bass share the same displaced 16th map; snare and hats leave the riff's gaps empty; the china marks the displacement.",
+    "fake_signs": [
+      "Riff accents that do not line up with the kick",
+      "Snare on 2 and 4 in every section",
+      "Every 16th filled, which removes the style's signature space",
+      "Swing or human timing on a machine-tight figure"
+    ],
+    "references": [
+      {
+        "artist": "Meshuggah",
+        "title": "Bleed",
+        "why": "Displaced 16th kick under a fixed snare"
+      },
+      {
+        "artist": "Periphery",
+        "title": "Icarus Lives!",
+        "why": "Gated kit and 3+3+2 riff accents"
+      },
+      {
+        "artist": "Animals as Leaders",
+        "title": "CAFO",
+        "why": "Programmed-feeling odd groupings over 4/4"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated djent drum method or dataset found; the grouping practice is documented in interviews and recordings, not in a method book",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Jeff Wagner, Mean Deviation: Four Decades of Progressive Heavy Metal, 2010",
+        "url": "",
+        "supports": "sections, fake_signs"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "dynamics, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Metal/Drums/nu-metal",
+    "genre": "Metal",
+    "instrument": "Drums",
+    "style": "nu-metal",
+    "app_id": null,
+    "also_called": [
+      "nu-metal",
+      "rap-metal",
+      "nu-metal-drums"
+    ],
+    "era_region": "US, mid 1990s to mid 2000s",
+    "tempo_bpm": [
+      85,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none (occasional light 16th swing on hats)",
+    "setup": "Fat, dry kit: 22 inch kick, deep snare, 14 inch hats, one crash and a china; rim clicks and a DJ or sample pad sit alongside the kit.",
+    "skeleton": "Half-time with a fat snare on 2 and 4 (or on 3 in the heaviest parts), a syncopated drop-tuned kick on 1, the 'a' of 1, the 'a' of 2, the 'and' of 3 and the 'and' of 4, closed hats on 8ths, and a rim click in quiet verses. The kick follows the riff's syncopation, not a dance pattern.",
+    "figure_length_bars": 2,
+    "repetition": "High: a 1-bar figure repeats for 8 bars while the riff and vocal change.",
+    "variation": "Adds a side-stick answer on the last 16th or a kick on the 'a' of 3; an open hat on the 'a' of 4 in the chorus.",
+    "phrase_ends": "A tom drop in the last beat of bar 4; a three-tom and snare fill in bar 8.",
+    "sections": {
+      "intro": "A scratch, a drum loop, or the riff alone; drums enter with a crash.",
+      "verse": "Sparse half-time groove with rim clicks, syncopated kick, closed hats.",
+      "pre_chorus": "A 4-bar build with a pad or scratch and a snare roll.",
+      "chorus": "Bigger snare, crash bar 1, open hats, bass octaves.",
+      "bridge": "A DJ break, a bass-only bar, or a clean section with a pad.",
+      "breakdown": "A slow half-time riff with china and one low note.",
+      "solo": "Rare; a scratch or a short lead over the verse groove.",
+      "outro": "The riff with a hard stop or a fade."
+    },
+    "dynamics": "Fat backbeat, soft ghost notes, loud china; the quiet verse is genuinely quiet.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and bass lock on the drop-tuned syncopation; rim clicks leave the vocal space; samples and scratches fill the gaps the drums leave.",
+    "fake_signs": [
+      "Straight rock drums with no half-time or rim-click contrast",
+      "A four-on-the-floor kick in a drop-tuned riff",
+      "No sample, scratch or pad texture anywhere",
+      "Every gap filled with a note, removing the syncopated space"
+    ],
+    "references": [
+      {
+        "artist": "Korn",
+        "title": "Blind",
+        "why": "Half-time groove and drop-tuned kick syncopation"
+      },
+      {
+        "artist": "Deftones",
+        "title": "My Own Summer (Shove It)",
+        "why": "Quiet verse with rim clicks and a huge chorus"
+      },
+      {
+        "artist": "Slipknot",
+        "title": "Wait and Bleed",
+        "why": "Fast double-kick verse with a half-time chorus"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated nu-metal drum method or dataset found; the groove is documented in recordings and genre histories",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Ian Christe, Sound of the Beast: The Complete Headbanging History of Heavy Metal, 2003",
+        "url": "",
+        "supports": "sections, fake_signs"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "dynamics, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Metal/Drums/prog-metal-7-8",
+    "genre": "Metal",
+    "instrument": "Drums",
+    "style": "prog-metal-7-8",
+    "app_id": null,
+    "also_called": [
+      "progressive-metal-7/8",
+      "odd-meter-metal",
+      "prog-metal"
+    ],
+    "era_region": "US and Europe, 1985 to present",
+    "tempo_bpm": [
+      100,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "7/8",
+        "grouping": "4+4+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Large progressive kit: 22 inch kick with double pedal, 14 inch snare, 8/10/12 inch rack toms, 14/16 inch floors, hats, two crashes, ride and china.",
+    "skeleton": "7/8 in 4+4+6 sixteenths (2+2+3 eighths): kick marks the three groups, snare lands on beat 2 and on the fourth 16th of the 6-group, hats keep the 8th pulse. The fill language is the same as 4/4 but always closes inside the 6-step last group.",
+    "figure_length_bars": 2,
+    "repetition": "The 7/8 riff repeats for 4 or 8 bars; the chorus often switches to 4/4 for contrast.",
+    "variation": "A kick on the last 16th of the 6-group or a high tom before it; the ride replaces hats in the chorus.",
+    "phrase_ends": "A one-beat snare and tom run in bar 4; the whole 6-step last group filled in bar 8.",
+    "sections": {
+      "intro": "The 7/8 riff alone, drums entering on the second pass.",
+      "verse": "Kick on the groups, snare on beat 2 and inside the 6-group, hats sparse, bass in unison.",
+      "pre_chorus": "A 4-bar 4/4 lift or a metric modulation to a faster pulse.",
+      "chorus": "4/4 or half-time 7/8 with crash bar 1 and ride.",
+      "bridge": "A clean 7/8 arpeggio with keys and no drums.",
+      "breakdown": "A single 7/8 bar repeated with stops.",
+      "solo": "The riff continues; fills every 8 bars.",
+      "outro": "A final 7/8 bar with a unison stop."
+    },
+    "dynamics": "Group downbeats are loudest; the 6-group is the release, so it gets the accents; hats stay even.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and bass mark the 2+2+3; snare and toms leave the riff's middle group alone; keys hold the sustained notes.",
+    "fake_signs": [
+      "A 7/8 riff played over a 4/4 drum loop",
+      "Snare on 2 and 4 inside 7/8",
+      "A fill that crosses the barline without a metric plan",
+      "Bass accenting every eighth instead of the groups"
+    ],
+    "references": [
+      {
+        "artist": "Dream Theater",
+        "title": "The Dance of Eternity",
+        "why": "Constant meter changes with 7/8 sections"
+      },
+      {
+        "artist": "Tool",
+        "title": "Schism",
+        "why": "5/8 and 7/8 alternating grooves"
+      },
+      {
+        "artist": "Opeth",
+        "title": "Bleak",
+        "why": "Odd-meter riffing with a rock backbeat"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mike Portnoy, Progressive Drum Concepts, 2004",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Jeff Wagner, Mean Deviation: Four Decades of Progressive Heavy Metal, 2010",
+        "url": "",
+        "supports": "sections, fake_signs"
+      },
+      {
+        "source": "Toni Bechtold et al., The Lucerne Groove Library, Behavior Research Methods, 2026",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "repetition, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Metal/Drums/prog-metal-11-8",
+    "genre": "Metal",
+    "instrument": "Drums",
+    "style": "prog-metal-11-8",
+    "app_id": null,
+    "also_called": [
+      "progressive-metal-11/8",
+      "odd-meter-metal",
+      "prog-metal"
+    ],
+    "era_region": "US and Europe, 1990 to present",
+    "tempo_bpm": [
+      90,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "11/8",
+        "grouping": "4+4+6+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "The same progressive kit as 7/8: double pedal, five toms, hats, two crashes, ride and china.",
+    "skeleton": "11/8 in 4+4+6+4+4 sixteenths (2+2+3+2+2 eighths): kick marks all five groups, snare lands on the start of the second and fourth groups, hats keep the pulse. The 6-group is the turn, so the snare and toms favour it.",
+    "figure_length_bars": 2,
+    "repetition": "The 11/8 cycle repeats for 4 or 8 bars; the chorus usually resolves to 4/4.",
+    "variation": "A kick inside the 6-group or a china accent on the fifth group; the ride opens in the chorus.",
+    "phrase_ends": "A one-beat fill in bar 4; the last 4-group filled in bar 8.",
+    "sections": {
+      "intro": "The 11/8 riff with drums on the second cycle.",
+      "verse": "Kick on the five groups, snare on the group starts, hats 8ths.",
+      "pre_chorus": "A 4-bar 4/4 build or a 3+3+3+2 grouping over 11/8.",
+      "chorus": "4/4 open feel with crash and ride, then back to 11/8.",
+      "bridge": "A clean 11/8 arpeggio or a free-time pad.",
+      "breakdown": "Stops on the group downbeats.",
+      "solo": "The riff continues; fills every 8 bars.",
+      "outro": "A final 11/8 cycle and a unison stop."
+    },
+    "dynamics": "The first and last 4-groups are heavy, the 6-group is the accent; hats and ride stay even.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and bass mark the five groups; snare and china mark the turn; keys hold the long groups.",
+    "fake_signs": [
+      "The 11/8 bar split as 8+3 or 4+4+4 in the drums",
+      "Bass hitting every eighth with equal weight",
+      "A 4/4 fill inserted without a metric plan",
+      "Snare locked to a 2 and 4 that does not exist in the bar"
+    ],
+    "references": [
+      {
+        "artist": "Dream Theater",
+        "title": "The Mirror",
+        "why": "Odd-meter riffing with a heavy backbeat"
+      },
+      {
+        "artist": "Tool",
+        "title": "The Grudge",
+        "why": "Long odd cycles with tom-heavy turns"
+      },
+      {
+        "artist": "Opeth",
+        "title": "The Drapery Falls",
+        "why": "Mixed meter with a rock groove"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mike Portnoy, Progressive Drum Concepts, 2004",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Jeff Wagner, Mean Deviation: Four Decades of Progressive Heavy Metal, 2010",
+        "url": "",
+        "supports": "sections, fake_signs"
+      },
+      {
+        "source": "Toni Bechtold et al., The Lucerne Groove Library, Behavior Research Methods, 2026",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "repetition, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Metal/Drums/prog-metal-13-8",
+    "genre": "Metal",
+    "instrument": "Drums",
+    "style": "prog-metal-13-8",
+    "app_id": null,
+    "also_called": [
+      "progressive-metal-13/8",
+      "odd-meter-metal",
+      "prog-metal"
+    ],
+    "era_region": "US and Europe, 1990 to present",
+    "tempo_bpm": [
+      90,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "13/8",
+        "grouping": "6+6+6+8"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Progressive kit with double pedal, five toms and a wide cymbal setup; the floor toms carry the last 8-step group.",
+    "skeleton": "13/8 in 6+6+6+8 sixteenths (3+3+3+4 eighths): kick marks each group, snare lands on the start of the second and fourth groups, hats keep the pulse. The last 8 is the release, so it takes the biggest fill and the crash.",
+    "figure_length_bars": 2,
+    "repetition": "The 13/8 cycle repeats for 4 or 8 bars; the chorus usually moves to 4/4.",
+    "variation": "A mid tom before the last group or a kick on the final 16th; the crash moves to the last group's downbeat.",
+    "phrase_ends": "A one-beat fill in bar 4; the whole 8-step last group filled in bar 8.",
+    "sections": {
+      "intro": "The 13/8 riff alone or with a cymbal swell.",
+      "verse": "Kick on the four groups, snare on the group turns, hats sparse.",
+      "pre_chorus": "A 4-bar 4/4 lift or a 3+3+3+4 acceleration.",
+      "chorus": "4/4 open feel with crash and ride, then back.",
+      "bridge": "A clean 13/8 arpeggio with keys, no drums.",
+      "breakdown": "A repeated 8-step last group with stops.",
+      "solo": "The riff continues; fills every 8 bars.",
+      "outro": "A final 13/8 cycle and a unison hit."
+    },
+    "dynamics": "The three 3s are even, the last 8 is loud and wide; the crash lands on the last group in the turnarounds.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and bass mark the 3+3+3+4; snare and toms mark the group turns; keys move on the last group.",
+    "fake_signs": [
+      "The 13/8 bar played as 12/8 plus a stray eighth",
+      "Snare on 2 and 4",
+      "A straight 8th bass pulse instead of the 3+3+3+4",
+      "Pads that change every bar rather than every group"
+    ],
+    "references": [
+      {
+        "artist": "Dream Theater",
+        "title": "The Dance of Eternity",
+        "why": "13/8 and other odd cycles in one piece"
+      },
+      {
+        "artist": "Opeth",
+        "title": "The Grand Conjuration",
+        "why": "Long odd-meter riff cycles with heavy toms"
+      },
+      {
+        "artist": "Between the Buried and Me",
+        "title": "Ants of the Sky",
+        "why": "Meter changes with group-aware fills"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mike Portnoy, Progressive Drum Concepts, 2004",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Jeff Wagner, Mean Deviation: Four Decades of Progressive Heavy Metal, 2010",
+        "url": "",
+        "supports": "sections, fake_signs"
+      },
+      {
+        "source": "Toni Bechtold et al., The Lucerne Groove Library, Behavior Research Methods, 2026",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "repetition, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  }
+]

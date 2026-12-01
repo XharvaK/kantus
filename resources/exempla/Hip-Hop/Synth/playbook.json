@@ -1,0 +1,778 @@
+[
+  {
+    "id": "Hip-Hop/Synth/boom-bap",
+    "genre": "Hip-Hop",
+    "instrument": "Synth",
+    "style": "boom-bap",
+    "app_id": null,
+    "also_called": [
+      "sample-pad",
+      "filtered-string-pad",
+      "mpc-pad"
+    ],
+    "era_region": "US East Coast, about 1988-1998",
+    "tempo_bpm": [
+      85,
+      95
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "heavy, 16ths at about 55-62%",
+    "setup": "Filtered sample pad or a simple analog string layer, low-pass filtered, mono or narrow stereo; no bright saw or EDM supersaw",
+    "skeleton": "One filtered minor triad on beat 1, held across the first half of the bar and doubling a sampled string or piano chop; the second half is silent, leaving the vocal and drums alone.",
+    "figure_length_bars": 2,
+    "repetition": "One- or two-bar pad cell repeated with the loop",
+    "variation": "Adds a short seventh triad on beat 3 or the 'a' of 3 every 4 bars",
+    "phrase_ends": "Short seventh on the 'a' of 3 in bar 3; a doubled pad in the last group of bar 4; a wider pad into the hook in bar 8",
+    "sections": {
+      "intro": "Filtered pad alone, or no synth at all",
+      "verse": "One soft pad on beat 1; space for the vocal",
+      "pre_chorus": "No separate pre-chorus; a two-bar filter lift",
+      "chorus": "Second pad attack on the 'a' of 2 and a brighter filter",
+      "bridge": "Pad drops out or holds one filtered chord",
+      "breakdown": "One bar of naked sample or vocal",
+      "solo": "Pad holds under a DJ break",
+      "outro": "Pad thins out with the loop and fades"
+    },
+    "dynamics": "One pad attack at 5, seventh at 5, no accents on the backbeat",
+    "register": "MIDI 52..79 (E3 to G5; middle C = 60 = C3)",
+    "harmony": "Minor triads and seventh triads; sampled string or piano colors, no dense extensions",
+    "interplay": "Leaves the middle open for the vocal and doubles the sample without covering it",
+    "fake_signs": [
+      "A bright EDM supersaw in a dusty boom-bap loop",
+      "Full-width stereo pad under a mono sample",
+      "A chord on every beat",
+      "No filter movement",
+      "A pad that masks the vocal consonants"
+    ],
+    "references": [
+      {
+        "artist": "Nas",
+        "title": "N.Y. State of Mind",
+        "why": "Filtered sample pad under a sparse loop"
+      },
+      {
+        "artist": "Gang Starr",
+        "title": "Mass Appeal",
+        "why": "Short string or piano chop with no busy pad"
+      },
+      {
+        "artist": "Mobb Deep",
+        "title": "Shook Ones, Pt. II",
+        "why": "Dark filtered texture, no bright synth"
+      },
+      {
+        "artist": "Black Moon",
+        "title": "Who Got da Props?",
+        "why": "Dusty low-pass pad on the downbeat"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, harmony"
+      },
+      {
+        "source": "Joseph G. Schloss, Making Beats, 2004",
+        "url": "",
+        "supports": "repetition, variation"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated boom-bap synth method or dataset found; the pad practice is reconstructed from sample-based recordings and general synthesis practice",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Hip-Hop/Synth/g-funk",
+    "genre": "Hip-Hop",
+    "instrument": "Synth",
+    "style": "g-funk",
+    "app_id": null,
+    "also_called": [
+      "whiny-lead",
+      "portamento-lead",
+      "west-coast-lead"
+    ],
+    "era_region": "US West Coast, about 1992-1998",
+    "tempo_bpm": [
+      90,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light, the lead sits behind the grid",
+    "setup": "Monophonic analog or digital lead with strong portamento, high resonance and a narrow pulse or saw tone; often doubled an octave up and played with pitch bend",
+    "skeleton": "Root on beat 1 held through beat 2, then a portamento slide to b3 on beat 3 and a long hold; the written pitches are the ends of the glide, and the lead answers the vocal rather than playing through it.",
+    "figure_length_bars": 2,
+    "repetition": "One- or two-bar lead phrase repeated, with the answer moved every 4 bars",
+    "variation": "Adds a 4 or 5 inside beat 4, or bends into the next root at the phrase end",
+    "phrase_ends": "b3-5 approach in the last two beats of bar 4; a longer b3-5-root slide in bar 8",
+    "sections": {
+      "intro": "The lead motif alone or filtered, often with a spoken aside",
+      "verse": "Short answers at phrase ends, long glides, space for the vocal",
+      "pre_chorus": "No separate pre-chorus; a two-bar filter lift",
+      "chorus": "Lead doubles the vocal hook an octave up; wider vibrato",
+      "bridge": "Minor-key lead solo or a filtered hold",
+      "breakdown": "Lead alone with the 808",
+      "solo": "Lead solo over the vamp with the drums dry",
+      "outro": "One long glide and fade"
+    },
+    "dynamics": "Beat-1 note at 7, phrase answers at 6, no fast runs; vibrato only on long notes",
+    "register": "MIDI 64..84 (E4 to C6; middle C = 60 = C3)",
+    "harmony": "Minor pentatonic and natural minor; b3, 4, 5 and b7, with slides between them",
+    "interplay": "Answers the vocal in the upper octave and leaves the middle to Rhodes and guitar; the 808 owns the low end",
+    "fake_signs": [
+      "A clean square lead with no portamento",
+      "Fast 16th runs instead of long glides",
+      "The lead playing through the vocal instead of answering",
+      "No pitch bend or vibrato",
+      "A bright modern EDM lead with heavy reverb"
+    ],
+    "references": [
+      {
+        "artist": "Dr. Dre",
+        "title": "Nuthin' but a 'G' Thang",
+        "why": "Whiny portamento lead answering the vocal"
+      },
+      {
+        "artist": "Snoop Dogg",
+        "title": "Gin and Juice",
+        "why": "High lead line over Rhodes and 808"
+      },
+      {
+        "artist": "2Pac",
+        "title": "California Love",
+        "why": "Talk-box style lead with wide glides"
+      },
+      {
+        "artist": "Warren G",
+        "title": "Regulate",
+        "why": "Smooth lead motif over a lazy pocket"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, skeleton, dynamics"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated G-funk synth lead method found; the portamento practice is reconstructed from West Coast recordings and general synthesis practice",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Hip-Hop/Synth/southern-bounce",
+    "genre": "Hip-Hop",
+    "instrument": "Synth",
+    "style": "southern-bounce",
+    "app_id": null,
+    "also_called": [
+      "bounce-brass",
+      "brass-stabs",
+      "synth-horn"
+    ],
+    "era_region": "US New Orleans, about 1991-2005",
+    "tempo_bpm": [
+      92,
+      104
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Short brassy synth or sampled horn stab, dry, mono or narrow stereo; fast attack, short decay, no long reverb",
+    "skeleton": "Major triad stabs on beat 1 and the '&' of 2, repeated on beat 3 and the '&' of 4; the stab answers the chant and leaves the downbeat to the kick.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar brass cell repeated under the verse and hook",
+    "variation": "Adds a triad on the 'e' of 4 or lifts to a 3+5+8 inversion every 4 bars",
+    "phrase_ends": "Triad and inversion pickup in the last group of bar 4; a higher inversion in bar 8",
+    "sections": {
+      "intro": "A chant or a bare brass stab under the kick and clap",
+      "verse": "Short offbeat stabs, space on the downbeat",
+      "pre_chorus": "No separate pre-chorus; a two-bar chant lift",
+      "chorus": "More stabs, brighter inversion, chant doubles",
+      "bridge": "Brass break or call-and-response",
+      "breakdown": "One bar of brass and chant",
+      "solo": "Brass solo over the bounce cell",
+      "outro": "Stabs thin out and cut"
+    },
+    "dynamics": "Stabs at 7, offbeats at 6, no sustain; keep the downbeat clear",
+    "register": "MIDI 52..84 (E3 to C6; middle C = 60 = C3)",
+    "harmony": "Major triads, 3+5+8 inversions and occasional 6; simple functional harmony",
+    "interplay": "Answers the chant on the offbeats and leaves the kick and clap on the downbeat",
+    "fake_signs": [
+      "Long sustained brass pads",
+      "Block chords on every downbeat",
+      "Dense jazz voicings in a chant-based style",
+      "No offbeat answer",
+      "A quiet stab that disappears under the 808"
+    ],
+    "references": [
+      {
+        "artist": "Juvenile",
+        "title": "Back That Azz Up",
+        "why": "Short brass answers under a chant"
+      },
+      {
+        "artist": "Master P",
+        "title": "Make 'Em Say Uhh!",
+        "why": "Brass stabs and call-and-response"
+      },
+      {
+        "artist": "Big Tymers",
+        "title": "Still Fly",
+        "why": "Bright bounce stabs on the offbeats"
+      },
+      {
+        "artist": "Hot Boys",
+        "title": "I Need a Hot Girl",
+        "why": "Simple triad stabs under a fast bounce"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, harmony"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated Southern-bounce synth method found; the stab practice is reconstructed from New Orleans recordings and general brass/synth practice",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Hip-Hop/Synth/trap",
+    "genre": "Hip-Hop",
+    "instrument": "Synth",
+    "style": "trap",
+    "app_id": null,
+    "also_called": [
+      "dark-bell",
+      "trap-pluck",
+      "bell-loop"
+    ],
+    "era_region": "US Atlanta, about 2003-present",
+    "tempo_bpm": [
+      130,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Dark bell, pluck or glass synth, narrow and dry, low-pass filtered; short decay, no long reverb",
+    "skeleton": "Root on beat 1, b3 on the '&' of 2, root on the '&' of 3, fifth on the 'e' of 4; a repeating two-bar cell that leaves the middle for the vocal and the low end for the 808.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar bell cell repeated; the pattern changes every 4 or 8 bars",
+    "variation": "Opens b3 to 4, adds an octave, or drops the fifth every 4 bars",
+    "phrase_ends": "b3-8 lift in the last group of bar 4; a longer 4-5-root answer in bar 8",
+    "sections": {
+      "intro": "Bell loop alone, filtered, with the 808 entering later",
+      "verse": "Sparse bell answers, wide space",
+      "pre_chorus": "No separate pre-chorus; a two-bar filter lift",
+      "chorus": "Brighter bell, one extra answer, 16th hats below",
+      "bridge": "Bell drops to one sustained note or rests",
+      "breakdown": "One bar of bell and vocal tag",
+      "solo": "Bell line over the 808",
+      "outro": "Bell rings out and cuts"
+    },
+    "dynamics": "Bell attacks at 6, answers at 5, no fast runs",
+    "register": "MIDI 64..84 (E4 to C6; middle C = 60 = C3)",
+    "harmony": "Minor pentatonic and natural minor; b3, 4, 5 and b7, no dense chords",
+    "interplay": "Leaves the middle for the vocal and the low end for the 808; the bell stays above the vocal",
+    "fake_signs": [
+      "A bright EDM lead with heavy reverb",
+      "Fast 16th runs under a sparse vocal",
+      "A bell that plays through the vocal",
+      "Major-key melodies in a minor trap loop",
+      "Every note at the same length and velocity"
+    ],
+    "references": [
+      {
+        "artist": "T.I.",
+        "title": "24's",
+        "why": "Sparse bell answers under an early trap beat"
+      },
+      {
+        "artist": "Young Jeezy",
+        "title": "Soul Survivor",
+        "why": "Cold bell loop over a slow 808"
+      },
+      {
+        "artist": "Migos",
+        "title": "Versace",
+        "why": "Minimal melodic loop with rolling hats"
+      },
+      {
+        "artist": "Future",
+        "title": "Mask Off",
+        "why": "Flute-like lead over a dark minor loop"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, harmony"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Amir Said, The BeatTips Manual, 2008",
+        "url": "",
+        "supports": "skeleton, variation"
+      },
+      {
+        "source": "No dedicated trap synth method found; the bell practice is reconstructed from Atlanta recordings and general synthesis practice",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Hip-Hop/Synth/drill",
+    "genre": "Hip-Hop",
+    "instrument": "Synth",
+    "style": "drill",
+    "app_id": null,
+    "also_called": [
+      "cold-bell",
+      "drill-bell",
+      "sparse-lead"
+    ],
+    "era_region": "US Chicago, about 2011-2016; UK, 2016-present",
+    "tempo_bpm": [
+      135,
+      145
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Cold bell or glass synth, narrow and dry, low-pass filtered; short decay, no reverb",
+    "skeleton": "One root on beat 1 held into beat 2, then a b3 on beat 3 held into beat 4; no more notes than that, and the 808 carries the low end.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar cold cell repeated almost unchanged",
+    "variation": "Opens b3 to 4 or adds a root on beat 4 every 4 bars",
+    "phrase_ends": "b3 and root answer in the last two beats of bar 4; one high bell note in bar 8",
+    "sections": {
+      "intro": "Bell cell alone or filtered",
+      "verse": "One or two cold notes, wide space",
+      "pre_chorus": "No separate pre-chorus; a one-bar filter lift",
+      "chorus": "One extra answer and a brighter filter",
+      "bridge": "Bell rests or holds one note",
+      "breakdown": "One bar of bell and ad-lib",
+      "solo": "Bell line over the 808",
+      "outro": "Bell cuts with the beat"
+    },
+    "dynamics": "One note at 5, one answer at 4; the space is the point",
+    "register": "MIDI 64..84 (E4 to C6; middle C = 60 = C3)",
+    "harmony": "Minor pentatonic; root, b3, 4 and 5, no chords",
+    "interplay": "Leaves the vocal and 808 alone; the bell is a background color",
+    "fake_signs": [
+      "Busy melodic lines under a sparse drill verse",
+      "Warm wide pads with reverb",
+      "Major-key loops",
+      "A note on every beat",
+      "Bright bell tones that mask the vocal"
+    ],
+    "references": [
+      {
+        "artist": "Chief Keef",
+        "title": "I Don't Like",
+        "why": "Cold, sparse bell under a blunt beat"
+      },
+      {
+        "artist": "Lil Durk",
+        "title": "Dis Ain't What U Want",
+        "why": "One dark line held under the verse"
+      },
+      {
+        "artist": "Pop Smoke",
+        "title": "Dior",
+        "why": "Cold bell over a sparse 808"
+      },
+      {
+        "artist": "Headie One",
+        "title": "Know Better",
+        "why": "Narrow bell loop with wide space"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, harmony"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated drill synth method found; the bell practice is reconstructed from Chicago and UK recordings and general synthesis practice",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Hip-Hop/Synth/lo-fi",
+    "genre": "Hip-Hop",
+    "instrument": "Synth",
+    "style": "lo-fi",
+    "app_id": null,
+    "also_called": [
+      "dusty-pad",
+      "lofi-synth",
+      "detuned-pad"
+    ],
+    "era_region": "Global, about 2010-present, rooted in 1990s sample-based production",
+    "tempo_bpm": [
+      70,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "loose, no fixed percentage",
+    "setup": "Warm detuned analog pad or a filtered sample layer, low-pass filtered and slightly off-pitch; tape saturation, vinyl noise, no bright top",
+    "skeleton": "One warm minor triad on beat 1, held through the first half of the bar under the Rhodes loop; a second soft seventh triad on beat 3 every second bar.",
+    "figure_length_bars": 2,
+    "repetition": "Two- or four-bar pad cell repeated for the whole track",
+    "variation": "Adds a seventh triad on beat 3 or a soft re-attack every 4 bars",
+    "phrase_ends": "Seventh and re-attack in the last group of bar 4; one held chord or a dropout in bar 8",
+    "sections": {
+      "intro": "Pad alone with vinyl crackle",
+      "verse": "One soft chord, held; space for the loop",
+      "pre_chorus": "No separate pre-chorus; a filter opening",
+      "chorus": "Second chord and a slightly brighter filter",
+      "bridge": "Pad holds one chord while the drums drop",
+      "breakdown": "One bar of filtered pad",
+      "solo": "Pad under the Rhodes line",
+      "outro": "Chord fades with the tape"
+    },
+    "dynamics": "One chord at 5, second at 4, no accents; let the tails ring",
+    "register": "MIDI 48..79 (C3 to G5; middle C = 60 = C3)",
+    "harmony": "Minor seventh and ninth colors, close warm voicings",
+    "interplay": "Leaves the vocal on top and the Rhodes in the middle; the pad fills the background",
+    "fake_signs": [
+      "Bright clean pad with no dust",
+      "Busy chord changes under a slow loop",
+      "Hard staccato chords with no tail",
+      "Dense extensions in the low register",
+      "A full modern chorus arrangement"
+    ],
+    "references": [
+      {
+        "artist": "Nujabes",
+        "title": "Feather",
+        "why": "Warm pad under a soft Rhodes loop"
+      },
+      {
+        "artist": "J Dilla",
+        "title": "Time: The Donut of the Heart",
+        "why": "Dusty filtered chord layer with a lazy tail"
+      },
+      {
+        "artist": "DJ Shadow",
+        "title": "Midnight in a Perfect World",
+        "why": "Slow, dark pad under vinyl texture"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, harmony"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "dynamics, sections"
+      },
+      {
+        "source": "No dedicated lo-fi synth method found; the pad practice is reconstructed from lo-fi recordings and general synthesis practice",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Hip-Hop/Synth/jazz-rap",
+    "genre": "Hip-Hop",
+    "instrument": "Synth",
+    "style": "jazz-rap",
+    "app_id": null,
+    "also_called": [
+      "vibes-lead",
+      "sampled-horn",
+      "jazz-synth"
+    ],
+    "era_region": "US, about 1989-1998",
+    "tempo_bpm": [
+      85,
+      105
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "sampled jazz swing, about 56-62%",
+    "setup": "Vibes, mallet or soft horn-like synth line, warm and slightly filtered; no bright digital lead",
+    "skeleton": "Root on beat 1, fifth on the 'a' of 1, b3 on the 'e' of 2, fifth on beat 3, b7 on the '&' of 3, then a chromatic approach in beat 4; a smooth mallet line that answers the vocal.",
+    "figure_length_bars": 2,
+    "repetition": "One- or two-bar phrase repeated under the verse",
+    "variation": "Raises b3 to 3 or adds a sixth at the end of a 4-bar phrase",
+    "phrase_ends": "5-b7-A line in the last two beats of bar 4; a longer walk in bar 8",
+    "sections": {
+      "intro": "Vibes or horn sample alone under the break",
+      "verse": "Short answers at phrase ends, space for the vocal",
+      "pre_chorus": "No separate pre-chorus; a two-bar horn or piano lift",
+      "chorus": "Line doubles the vocal hook, fuller tone",
+      "bridge": "Vibes solo or sampled horn break",
+      "breakdown": "One bar of vibes and bass",
+      "solo": "Vibes solo over the changes",
+      "outro": "One note rings out or a horn stab"
+    },
+    "dynamics": "Beat-1 note at 6, answers at 5, no fast runs; swing comes from the break",
+    "register": "MIDI 60..84 (C4 to C6; middle C = 60 = C3)",
+    "harmony": "Minor pentatonic and Dorian colors; b3, 4, 5, b7 and 6, with chromatic approaches",
+    "interplay": "Leaves the vocal and horn samples the middle; locks to the break and walking bass",
+    "fake_signs": [
+      "Fast bebop runs under a sparse vocal",
+      "A clean digital lead with no warmth",
+      "The line playing through the vocal",
+      "No chromatic approach at phrase ends",
+      "A stiff straight feel over a swung break"
+    ],
+    "references": [
+      {
+        "artist": "A Tribe Called Quest",
+        "title": "Check the Rhime",
+        "why": "Light vibes or horn answers under a swung break"
+      },
+      {
+        "artist": "De La Soul",
+        "title": "Stakes Is High",
+        "why": "Sampled horn line with space for the vocal"
+      },
+      {
+        "artist": "Digable Planets",
+        "title": "Rebirth of Slick (Cool Like Dat)",
+        "why": "Cool vibes line under upright bass"
+      },
+      {
+        "artist": "Guru",
+        "title": "Jazzmatazz",
+        "why": "Live jazz lead over a sampled break"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, harmony"
+      },
+      {
+        "source": "Joseph G. Schloss, Making Beats, 2004",
+        "url": "",
+        "supports": "repetition, variation"
+      },
+      {
+        "source": "Adam Krims, Rap Music and the Poetics of Identity, 2000",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated jazz-rap synth method found; the line is reconstructed from sampled jazz records and general mallet/horn practice",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Hip-Hop/Synth/phonk",
+    "genre": "Hip-Hop",
+    "instrument": "Synth",
+    "style": "phonk",
+    "app_id": null,
+    "also_called": [
+      "cowbell-riff",
+      "distorted-cowbell",
+      "memphis-lead"
+    ],
+    "era_region": "US Memphis, about 1992-2000; global revival, 2015-present",
+    "tempo_bpm": [
+      130,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Distorted cowbell synth or clipped 808 cowbell sample, short attack, no decay tail, tape saturation; mono and loud",
+    "skeleton": "Root, root, b3, root, b7 and fifth in a repeating two-bar riff; the cowbell is the hook, and it sits above the distorted 808 and dusty drums.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar cowbell riff repeated for the whole track",
+    "variation": "Opens b3 to 4 or drops the final fifth to b3 every 4 bars; a tape stop replaces the fill",
+    "phrase_ends": "b7-5-root turnaround in the last two beats of bar 4; a longer riff with a tape stop in bar 8",
+    "sections": {
+      "intro": "Cowbell riff alone with tape noise",
+      "verse": "Riff repeats over the distorted 808 and dusty drums",
+      "pre_chorus": "No separate pre-chorus; a one-bar tape stop",
+      "chorus": "Riff doubles with a vocal chop and harder distortion",
+      "bridge": "Riff drops out and the 808 slides alone",
+      "breakdown": "One bar of cowbell and a vocal chop",
+      "solo": "Cowbell riff with the drums stripped",
+      "outro": "Riff cuts or slows to a stop"
+    },
+    "dynamics": "Riff at 8, answers at 7, hard attack, no sustain",
+    "register": "MIDI 60..84 (C4 to C6; middle C = 60 = C3)",
+    "harmony": "Minor pentatonic; root, b3, 4, 5 and b7, no chords",
+    "interplay": "The cowbell owns the top and the hook; the 808 owns the low end; the vocal chop answers the riff",
+    "fake_signs": [
+      "A clean, undistorted cowbell",
+      "Long reverb tails on a short cowbell",
+      "A busy melodic arrangement instead of one riff",
+      "Major-key riffs in a minor phonk track",
+      "A cowbell that plays through the vocal chop"
+    ],
+    "references": [
+      {
+        "artist": "Three 6 Mafia",
+        "title": "Late Nite Tip",
+        "why": "Dark cowbell or bell riff over a Memphis beat"
+      },
+      {
+        "artist": "Tommy Wright III",
+        "title": "Meet Yo Maker",
+        "why": "Simple repeating riff over a dusty 808"
+      },
+      {
+        "artist": "Freddie Dredd",
+        "title": "GTG",
+        "why": "Distorted cowbell hook over a heavy 808"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, harmony"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "dynamics, sections"
+      },
+      {
+        "source": "No dedicated phonk synth method found; the cowbell practice is reconstructed from Memphis recordings and modern phonk production practice",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low"
+    }
+  }
+]

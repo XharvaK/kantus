@@ -1,0 +1,373 @@
+[
+  {
+    "id": "Disco-Dance/Drums/disco",
+    "genre": "Disco-Dance",
+    "instrument": "Drums",
+    "style": "disco",
+    "app_id": "disco",
+    "also_called": ["four-on-the-floor-disco", "new-york-disco", "classic-disco"],
+    "era_region": "US (New York, Philadelphia, Miami), 1974-1980",
+    "tempo_bpm": [110, 130],
+    "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+    "feel": "straight",
+    "swing": "none (straight 16ths with a light live lilt in the hats, not a written swing)",
+    "setup": "Live acoustic kit with a 20 or 22 inch kick, a tight high-pitched snare (often with a handclap added in the chorus), 14 inch hi-hats played with the foot on the beat, a ride or crash for section downbeats, two rack toms and a floor tom",
+    "skeleton": "Kick on every quarter note. Snare on 2 and 4, tight and high, with the handclap doubling it from the late 1970s. The hi-hat is closed by the foot on each beat and opens on the 'and' between beats, so the hat says chick-tss all bar. Toms enter only in fills. A crash marks the downbeat of a new section, never the middle of one.",
+    "figure_length_bars": 1,
+    "repetition": "Very strict one-bar loop for 8 and 16 bar stretches; the dance floor needs the pulse to stay put",
+    "variation": "Adds a 16th kick on the 'a' of 3 or the 'a' of 4, a ghost snare on the 'e' of 2, or a short open-hat lift in bar 3 or bar 7",
+    "phrase_ends": "A one-beat snare and tom pickup in the last beat of bar 4, a two-beat snare, tom and crash fill in bar 8, and a full-bar percussion break at the end of a 16 or 32 bar section",
+    "sections": {
+      "intro": "Percussion, hi-hat or a naked kick and hat pulse for 4 to 8 bars; the full four-on-the-floor lands on the verse or chorus downbeat",
+      "verse": "Plain four on the floor, tight snare on 2 and 4, foot chick and open hat, no toms, dynamic held back for the chorus",
+      "pre_chorus": "Often no separate section; the last two bars add a snare pickup and a hat lift, and the kick may drop for one beat",
+      "chorus": "Same groove with a harder snare and clap, wider open hats, a crash on bar 1, and 16th kick pushes at phrase ends",
+      "bridge": "Kit drops to kick, hat and handclap, or out completely for a percussion break; toms return in the last bar",
+      "breakdown": "Percussion and bass only, or a filtered kit, 8 bars; the snare build brings the full kit back",
+      "solo": "Full groove with extra tom and snare answers under the instrumental or vocal ad-libs",
+      "outro": "Loop continues for the DJ, layers strip back to kick and hat, then a fade or a beat-1 hit with crash"
+    },
+    "dynamics": "Firm but even quarter-note kicks (7 to 8), a sharp backbeat (8 to 9), light foot chicks (4 to 5), open hats (5 to 6), and ghost snares kept low (1 to 3)",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The kick and bass are one part: the bass root lands with the kick and the octave fills the space between kicks, the same space the open hat occupies. Keys and guitar stab on the offbeats. Strings and horns answer the vocal, and nothing else competes with the snare on 2 and 4.",
+    "fake_signs": [
+      "Syncopated kick patterns instead of a straight four on the floor",
+      "Closed hats on the offbeat with no open hat, which removes the lift",
+      "Rock tom fills and crash chokes in the last bar instead of a disco snare and tom pickup",
+      "The same snare velocity in the verse and the chorus, so the chorus does not lift",
+      "A crash on every bar line instead of only at section downbeats"
+    ],
+    "references": [
+      {"artist": "Chic", "title": "Le Freak", "why": "The reference four-on-the-floor with foot chick, open hats and a bass-locked kick"},
+      {"artist": "Sister Sledge", "title": "We Are Family", "why": "Chorus lift through snare, clap and open hats over the same plain four"},
+      {"artist": "The Trammps", "title": "Disco Inferno", "why": "Live kit energy and tom fills without leaving the disco pulse"},
+      {"artist": "Donna Summer", "title": "Bad Girls", "why": "Guitar and kit interlock around a hard backbeat and a straight kick"}
+    ],
+    "sources": [
+      {"source": "Toni Bechtold, Rafael Jerjen, Florian Hoesl, Lorenz Kilchenmann and Olivier Senn, The Lucerne Groove Library, Behavior Research Methods, 2026", "url": "https://osf.io/sfwcg/", "supports": "skeleton, repetition, interplay, dynamics"},
+      {"source": "Olivier Senn, Lorenz Kilchenmann, Toni Bechtold and Florian Hoesl, Lucerne Groove Research Library, 2017, and PLOS ONE, 2018", "url": "https://www.grooveresearch.ch/", "supports": "skeleton, dynamics"},
+      {"source": "Peter Shapiro, Turn the Beat Around: The Secret History of Disco, 2005", "url": "", "supports": "era_region, sections"},
+      {"source": "Rick Snoman, Dance Music Manual (4th ed.), 2019", "url": "", "supports": "sections, fake_signs"}
+    ],
+    "confidence": {"skeleton": "high", "sections": "high", "interplay": "high"}
+  },
+  {
+    "id": "Disco-Dance/Drums/philly-disco",
+    "genre": "Disco-Dance",
+    "instrument": "Drums",
+    "style": "philly-disco",
+    "app_id": null,
+    "also_called": ["philadelphia-disco", "mfsb-disco", "sweet-philly-disco"],
+    "era_region": "Philadelphia, US, 1973-1979",
+    "tempo_bpm": [108, 122],
+    "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+    "feel": "straight",
+    "swing": "none (straight 16ths with a relaxed, slightly behind backbeat)",
+    "setup": "Live acoustic kit with a soft 20 inch kick, a fat snare tuned low, 14 inch hi-hats with a wide wash, light ride, and two toms; tambourine and congas sit outside the kit",
+    "skeleton": "Kick on every quarter but softer than New York disco. Snare on 2 and 4 with a fat, slightly late backbeat and light ghosts around it. Hats run eighth notes with an open lift on the offbeat, and 16th skips fill the gaps so the top feels busy without getting loud. Toms stay out of the verse and appear in the fills.",
+    "figure_length_bars": 1,
+    "repetition": "Steady one-bar loop with a looser surface than New York disco; the bass and strings carry the variation",
+    "variation": "Adds a light kick on the 'a' of 3, a ghost snare on the 'e' or 'a' of the bar, or a 16th hat skip in bar 3 and bar 7",
+    "phrase_ends": "A short snare and tom cascade in the last two beats of bar 8, often with a bass fill underneath and a string swell over the top",
+    "sections": {
+      "intro": "Strings or piano state the hook over a light hat and kick pulse for 8 bars",
+      "verse": "Soft four, fat backbeat, ghost notes, wide hat wash, no toms",
+      "pre_chorus": "A string or horn climb, a light snare build, and a bar of toms into the chorus",
+      "chorus": "Harder backbeat, clap added, open hats wider, tom answers at the phrase ends",
+      "bridge": "Kit drops to hat and kick or out entirely while the strings carry a key change",
+      "breakdown": "Percussion and bass feature, 8 bars, with a soft snare build back",
+      "solo": "Light groove under a Rhodes or guitar solo, ghost notes intact",
+      "outro": "Loop and fade, or a sustained tonic chord with a last tom and crash"
+    },
+    "dynamics": "Soft quarter kicks (6 to 7), a fat but not loud backbeat (7 to 8), ghost snares (1 to 2), a wide hat wash (3 to 5) that sits under the strings",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The bass rolls through the chord in the space the kick leaves, so the kick stays plain and the bass carries the motion. The hat wash and tambourine fill the top while the strings and horns answer in two-bar phrases. The snare stays out of the way of the string attacks.",
+    "fake_signs": [
+      "A hard dry kick and snare that turn the arrangement into New York disco",
+      "No ghost notes, so the backbeat sounds programmed rather than played",
+      "Busy toms in the verse competing with the string line",
+      "A loud hat wash that covers the strings and the vocal",
+      "The same kit density in the verse and the chorus"
+    ],
+    "references": [
+      {"artist": "MFSB", "title": "TSOP (The Sound of Philadelphia)", "why": "The MFSB kit and the string hook in the same arrangement"},
+      {"artist": "The O'Jays", "title": "I Love Music", "why": "Soft four with a busy hat wash under a vocal group"},
+      {"artist": "Harold Melvin and the Blue Notes", "title": "Bad Luck", "why": "Fat backbeat and a rolling bass with strings above"},
+      {"artist": "Lou Rawls", "title": "See You When I Git There", "why": "Relaxed Philly groove with a light kit and a strong string line"}
+    ],
+    "sources": [
+      {"source": "Olivier Senn, Lorenz Kilchenmann, Toni Bechtold and Florian Hoesl, Lucerne Groove Research Library, 2017, and PLOS ONE, 2018", "url": "https://www.grooveresearch.ch/", "supports": "skeleton, dynamics"},
+      {"source": "Peter Shapiro, Turn the Beat Around: The Secret History of Disco, 2005", "url": "", "supports": "era_region, sections"},
+      {"source": "Alice Echols, Hot Stuff: Disco and the Remaking of American Culture, 2010", "url": "", "supports": "interplay"},
+      {"source": "No dedicated Philadelphia disco drum method found; the Philly feel is described from the disco transcription studies and the recordings listed", "url": "", "supports": "variation, phrase_ends"}
+    ],
+    "confidence": {"skeleton": "high", "sections": "medium", "interplay": "medium", "variation": "low", "phrase_ends": "low"}
+  },
+  {
+    "id": "Disco-Dance/Drums/hi-nrg",
+    "genre": "Disco-Dance",
+    "instrument": "Drums",
+    "style": "hi-nrg",
+    "app_id": null,
+    "also_called": ["high-energy", "hi-energy", "san-francisco-hi-nrg"],
+    "era_region": "US (San Francisco) and UK, 1979-1989",
+    "tempo_bpm": [124, 140],
+    "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+    "feel": "straight",
+    "swing": "none (machine-tight straight 16ths)",
+    "setup": "Drum machine plus live kit or electronic pads: LinnDrum, Oberheim DMX or TR-808 kick and clap, a tight gated snare, bright 14 inch hats, two electronic toms and a crash",
+    "skeleton": "Kick on every quarter, hard and even. Snare and clap together on 2 and 4. Closed 16th hats run through the bar with an open hat on every offbeat. Tom and snare fills are machine-fast and land on the last beat of bar 4 and the last two beats of bar 8.",
+    "figure_length_bars": 1,
+    "repetition": "Strict machine loop; the arrangement changes by adding or removing layers, not by changing the groove",
+    "variation": "Adds a 16th kick before beat 3 or beat 4, a clap pickup on the 'and' of 4, or a 16th hat run in bar 3 and bar 7",
+    "phrase_ends": "A one-beat snare and tom fill in bar 4, a two-beat snare roll with crash in bar 8, and a one-bar machine fill into the middle eight",
+    "sections": {
+      "intro": "Drum machine pattern and clap for 8 bars, often with a filtered sweep",
+      "verse": "Kick, clap, snare and hats; toms and crash out; the arp or bass carries the hook",
+      "pre_chorus": "Snare roll or 16th clap build over 4 bars, with the kick dropping on the last beat",
+      "chorus": "Full kit, doubled clap, open hats, crash on bar 1, tom answers at the ends",
+      "bridge": "Kick and clap only, or a machine break, then a four-bar build",
+      "breakdown": "Drums out for a synth or vocal break, returning with a one-bar machine fill",
+      "solo": "Full loop with extra clap and tom syncopation under the synth solo",
+      "outro": "Loop strips to kick and clap, then a cold stop or a fade"
+    },
+    "dynamics": "Hard even kicks (8 to 9), a doubled backbeat (8 to 9), bright hats (5 to 7), and fills that stay at the same level rather than crescendoing like a live kit",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The bass pumps straight octaves in the space between kicks, the clap doubles the snare, and the synth brass and piano answer on the offbeats. The arp runs underneath the chorus and drops out of the verse, so the kit is the only constant.",
+    "fake_signs": [
+      "A loose live snare and room sound in a machine-tight arrangement",
+      "No clap layer, so the backbeat thins out on small speakers",
+      "A rock fill instead of a machine roll and crash",
+      "Hats that stop between sections instead of running through the bar",
+      "A disco string section where the style needs brass and sequencers"
+    ],
+    "references": [
+      {"artist": "Sylvester", "title": "You Make Me Feel (Mighty Real)", "why": "Live vocal over a hard machine four and a doubled backbeat"},
+      {"artist": "Patrick Cowley", "title": "Menergy", "why": "Sequencer and drum machine locked to a straight octave bass"},
+      {"artist": "Dead or Alive", "title": "You Spin Me Round (Like a Record)", "why": "Machine-tight kit, gated snare and a synth hook"},
+      {"artist": "Divine", "title": "Native Love (Step by Step)", "why": "Clap-driven hi-NRG backbeat with a hard four"}
+    ],
+    "sources": [
+      {"source": "Rick Snoman, Dance Music Manual (4th ed.), 2019", "url": "", "supports": "setup, sections, fake_signs"},
+      {"source": "Simon Reynolds, Energy Flash, 1998", "url": "", "supports": "era_region, sections"},
+      {"source": "Mark Butler, Unlocking the Groove, 2006", "url": "", "supports": "repetition"},
+      {"source": "No dedicated hi-NRG drum method or dataset found; the machine-kit practice is described from the recordings listed and from general dance-production manuals", "url": "", "supports": "skeleton, interplay, dynamics"}
+    ],
+    "confidence": {"skeleton": "low", "sections": "medium", "interplay": "low", "dynamics": "low"}
+  },
+  {
+    "id": "Disco-Dance/Drums/italo-disco",
+    "genre": "Disco-Dance",
+    "instrument": "Drums",
+    "style": "italo-disco",
+    "app_id": null,
+    "also_called": ["italo", "italo-dance", "spaghetti-disco"],
+    "era_region": "Italy and central Europe, 1983-1989",
+    "tempo_bpm": [100, 128],
+    "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+    "feel": "straight",
+    "swing": "none (drum-machine straight 16ths)",
+    "setup": "Drum machine (LinnDrum, Oberheim DMX or TR-808) with a gated snare, electronic toms, a dry kick, bright hats and a clap; often a live kit layered for the fills",
+    "skeleton": "Kick on every quarter. Gated snare and clap on 2 and 4, with a big reverb tail. Electronic toms answer on the 16th steps between beats. Hats run eighth notes with an open lift on the offbeat, and the fill in bar 4 and bar 8 is a descending electronic tom run.",
+    "figure_length_bars": 1,
+    "repetition": "Strict machine loop, with the arpeggio and the filter providing the movement",
+    "variation": "Moves a tom to a different 16th, adds a 16th kick before beat 3, or swaps the open hat for a closed 16th run in bar 3 and bar 7",
+    "phrase_ends": "A one-beat electronic tom run in bar 4, a two-beat tom and gated-snare fill with crash in bar 8, and a filtered drum break at the end of a 16 bar section",
+    "sections": {
+      "intro": "Drum machine, arpeggio and a filtered kick for 8 bars",
+      "verse": "Four, gated snare, clap and hats, with the arp narrowed and the toms out",
+      "pre_chorus": "A tom run and a snare build over 4 bars, with the kick dropping on the last beat",
+      "chorus": "Full machine kit, wider hats, crash on bar 1, tom answers at the ends",
+      "bridge": "Kick and clap with the arp alone, or drums out for a synth break",
+      "breakdown": "Filtered drums and arp, 8 bars, then a tom fill back to the chorus",
+      "solo": "Full loop under the synth solo, with extra electronic tom answers",
+      "outro": "Loop and arp with the filter closing, or a hard edit on beat 1"
+    },
+    "dynamics": "Hard dry kicks (7 to 9), a gated backbeat (8), electronic toms (5 to 7), and hats that stay even (4 to 6) so the arp keeps the top",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The bass pushes octaves on the offbeats while the kick stays plain, and the arp fills the 16ths between them. The gated snare owns 2 and 4 and the electronic toms answer it. Piano chords fill the gaps without doubling the arp.",
+    "fake_signs": [
+      "A natural live snare instead of the gated machine snare",
+      "No electronic toms, so the fills sound like a rock kit",
+      "Hats and arp both running 16ths in the same register",
+      "A bass line with no offbeat push, so the machine pattern has no swing inside it",
+      "Crash on every bar instead of at section downbeats"
+    ],
+    "references": [
+      {"artist": "Baltimora", "title": "Tarzan Boy", "why": "Drum machine, gated snare and electronic tom fills under an arp hook"},
+      {"artist": "Gazebo", "title": "I Like Chopin", "why": "Soft machine four with a piano and string layer"},
+      {"artist": "Ryan Paris", "title": "Dolce Vita", "why": "Italo kit and bass with a spoken verse"},
+      {"artist": "Sabrina", "title": "Boys (Summertime Love)", "why": "Hard four, clap and a bright synth hook"}
+    ],
+    "sources": [
+      {"source": "Rick Snoman, Dance Music Manual (4th ed.), 2019", "url": "", "supports": "setup, sections"},
+      {"source": "Mark Vail, The Synthesizer, 2014", "url": "", "supports": "setup, era_region"},
+      {"source": "Simon Reynolds, Rip It Up and Start Again, 2005", "url": "", "supports": "era_region, sections"},
+      {"source": "No dedicated Italo-disco drum method or dataset found; the machine-kit practice is described from the recordings listed", "url": "", "supports": "skeleton, variation, interplay"}
+    ],
+    "confidence": {"skeleton": "low", "sections": "medium", "interplay": "low", "variation": "low"}
+  },
+  {
+    "id": "Disco-Dance/Drums/eurodance",
+    "genre": "Disco-Dance",
+    "instrument": "Drums",
+    "style": "eurodance",
+    "app_id": null,
+    "also_called": ["euro-house", "90s-eurodance", "euro-NRG"],
+    "era_region": "Germany, Italy, Netherlands and Sweden, 1992-1999",
+    "tempo_bpm": [126, 145],
+    "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+    "feel": "straight",
+    "swing": "none (hard-quantised straight 16ths)",
+    "setup": "Drum machine and sampler: hard kick, tight snare with a clap layer, bright closed hats, open hats, a crash and a short tom sample; the kit is built for a small speaker and a big room",
+    "skeleton": "Kick on every quarter, mixed loud and dry. Snare and clap on 2 and 4. Closed hats on the offbeat 8ths and open hats between them, with a 16th hat run in the chorus. The bass pumps on the offbeats, so the kick and bass never share a step. Fills are clap and snare builds into a one-beat stop.",
+    "figure_length_bars": 1,
+    "repetition": "Strict loop through the verse and chorus; the lift comes from the piano and vocal, not from the kit",
+    "variation": "Adds a clap on the 'e' of 3, a 16th kick before beat 4, or a one-beat stop at the end of bar 3 and bar 7",
+    "phrase_ends": "A one-beat clap and snare build in bar 4, a two-beat build with a full stop on the last 8th of bar 8, and a one-bar build into the final chorus",
+    "sections": {
+      "intro": "Kick, offbeat bass and a hat pattern for 8 bars, with the synth hook entering on bar 5",
+      "verse": "Kick, clap and hats; the piano out; the rap vocal over a narrow groove",
+      "pre_chorus": "Snare and clap build over 4 bars, with the kick dropping on the last beat",
+      "chorus": "Full kit, doubled clap, open hats, crash on bar 1, piano stabs on the offbeats",
+      "bridge": "Kick and clap only, or a filtered break, then a four-bar build",
+      "breakdown": "Drums out under the piano or voice, returning with a one-bar clap build",
+      "solo": "Full loop with extra clap syncopation under the synth lead",
+      "outro": "Loop strips to kick and clap, then a hard stop on beat 1"
+    },
+    "dynamics": "Loud even kicks (8 to 9), a hard clap and snare (8 to 9), hats (5 to 7), and builds that rise in density rather than in velocity",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and bass alternate: the kick owns the beat and the bass owns the offbeat, which is the pump. The clap doubles the snare, the piano stabs with the bass, and the synth lead answers the vocal. The rap verse leaves the chorus harmony out.",
+    "fake_signs": [
+      "Bass and kick landing on the same step, which flattens the pump",
+      "No clap layer on 2 and 4, so the chorus does not lift",
+      "A live room kit instead of a dry sampled kick and clap",
+      "A rock fill at the section break instead of a build and a stop",
+      "Hats that swing in a hard-quantised arrangement"
+    ],
+    "references": [
+      {"artist": "Snap!", "title": "Rhythm Is a Dancer", "why": "Rap verse and sung chorus over a dry four and a synth hook"},
+      {"artist": "Haddaway", "title": "What Is Love", "why": "Piano stabs and a hard clap backbeat"},
+      {"artist": "Corona", "title": "The Rhythm of the Night", "why": "Offbeat bass pump and a piano-led chorus"},
+      {"artist": "2 Unlimited", "title": "No Limit", "why": "Hard four, rap verse and a shouted chorus hook"}
+    ],
+    "sources": [
+      {"source": "Rick Snoman, Dance Music Manual (4th ed.), 2019", "url": "", "supports": "setup, sections, fake_signs"},
+      {"source": "John Seabrook, The Song Machine, 2015", "url": "", "supports": "sections, era_region"},
+      {"source": "Simon Reynolds, Energy Flash, 1998", "url": "", "supports": "era_region, interplay"},
+      {"source": "No dedicated Eurodance drum method or dataset found; the kit practice is described from the recordings listed and from general dance-production manuals", "url": "", "supports": "skeleton, variation, dynamics"}
+    ],
+    "confidence": {"skeleton": "low", "sections": "medium", "interplay": "medium", "variation": "low"}
+  },
+  {
+    "id": "Disco-Dance/Drums/nu-disco",
+    "genre": "Disco-Dance",
+    "instrument": "Drums",
+    "style": "nu-disco",
+    "app_id": null,
+    "also_called": ["neo-disco", "disco-house", "re-edit-disco"],
+    "era_region": "Europe and US, 2001-present",
+    "tempo_bpm": [100, 124],
+    "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+    "feel": "straight",
+    "swing": "none (straight 16ths with a live, slightly loose hat and ghost-note feel)",
+    "setup": "Live kit or a sampled break: a warm kick, a crisp snare with light ghosts, 14 inch hats, a ride, two toms, plus congas, shaker and tambourine outside the kit",
+    "skeleton": "Kick on every quarter with a live, unquantised feel. Snare on 2 and 4 with ghost notes around it. Hats run 16ths with an open hat on the offbeat 8ths, and the 16th notes between are uneven in a played way. Toms and snare answer in the last beat of bar 4 and the last two beats of bar 8.",
+    "figure_length_bars": 2,
+    "repetition": "A two-bar live loop that repeats for 8 bars, with small ghost-note and hat changes at the phrase edges",
+    "variation": "Moves a ghost note, adds a 16th kick on the 'a' of 2, or opens the hat for a bar in bar 3 and bar 7",
+    "phrase_ends": "A one-beat snare and tom pickup in bar 4, a two-beat live fill in bar 8, and a percussion break at the end of a 16 bar section",
+    "sections": {
+      "intro": "Drums and percussion, then the bass riff, filter opening over 8 bars",
+      "verse": "Full live groove, narrow filter, ghost notes and a busy hat, no crash",
+      "pre_chorus": "A filter opening, a tambourine or shaker lift, and a snare pickup",
+      "chorus": "Wider hat, crash on bar 1, toms at the ends, percussion doubled",
+      "bridge": "Groove break with drums and bass, keys out, 8 to 16 bars",
+      "breakdown": "Dub section with the vocal delayed and the filter swept",
+      "solo": "Live groove under a synth or guitar solo, with extra percussion",
+      "outro": "Loop and percussion, filter closing, open for a DJ mix"
+    },
+    "dynamics": "Warm kicks (7 to 8), a crisp backbeat (7 to 8), ghosts (1 to 3), and hats that move between 3 and 6 rather than sitting flat",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The live bass leads and the kick follows it as much as the other way round; the bass plays around the kick with dead notes and 16th pickups. Keys and guitar comp in the gaps, percussion carries the top, and the vocal sits inside the groove.",
+    "fake_signs": [
+      "A machine-straight four with no hat or ghost-note movement",
+      "Bass playing a plain root pump instead of a played line",
+      "Keys and guitar comping the same rhythm in the same register",
+      "A filter that opens in one bar instead of across a section",
+      "No percussion layer, so the groove reads as house"
+    ],
+    "references": [
+      {"artist": "Metro Area", "title": "Miura", "why": "Live-feel disco groove with a played bass and percussion"},
+      {"artist": "Hercules and Love Affair", "title": "Blind", "why": "Live kit, congas and a disco string arrangement"},
+      {"artist": "Todd Terje", "title": "Inspector Norse", "why": "Loose hats and a bass-led groove rather than a machine loop"},
+      {"artist": "Lindstrom", "title": "I Feel Space", "why": "Filtered disco loop with a live percussion top"}
+    ],
+    "sources": [
+      {"source": "Simon Reynolds, Retromania, 2011", "url": "", "supports": "era_region, sections"},
+      {"source": "Peter Shapiro, Turn the Beat Around: The Secret History of Disco, 2005", "url": "", "supports": "interplay"},
+      {"source": "Bill Brewster and Frank Broughton, Last Night a DJ Saved My Life, 1999", "url": "", "supports": "era_region"},
+      {"source": "No dedicated nu-disco drum method or dataset found; the live-feel practice is described from the recordings listed", "url": "", "supports": "skeleton, variation, phrase_ends"}
+    ],
+    "confidence": {"skeleton": "low", "sections": "low", "interplay": "medium", "variation": "low"}
+  },
+  {
+    "id": "Disco-Dance/Drums/french-touch",
+    "genre": "Disco-Dance",
+    "instrument": "Drums",
+    "style": "french-touch",
+    "app_id": null,
+    "also_called": ["french-house", "filter-disco", "filter-house"],
+    "era_region": "France, 1995-2008",
+    "tempo_bpm": [100, 124],
+    "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+    "feel": "straight",
+    "swing": "none (sample-tight straight 16ths, inheriting the feel of the sampled record)",
+    "setup": "Sampled disco or funk break plus a drum machine: a dry sampled kick, a tight snare and clap, closed and open hats, a short crash, and a filter across the drum bus",
+    "skeleton": "Kick on every quarter, dry and sampled. Snare and clap on 2 and 4. Closed 16th hats run through the bar with an open hat on the offbeat. The kit is a loop, so it repeats exactly; the variation comes from the filter and from muting layers, not from new fills.",
+    "figure_length_bars": 1,
+    "repetition": "A one-bar loop repeated for 8 or 16 bars; the filter is the only thing that changes",
+    "variation": "Drops the last 16th hat, moves the clap to a 16th before beat 3, or mutes the open hat for a bar in bar 3 and bar 7",
+    "phrase_ends": "A one-beat filter or mute drop in bar 4, a two-beat loop drop with a crash in bar 8, and a full-bar drum dropout before the final chorus",
+    "sections": {
+      "intro": "Loop with the filter half closed, drums first, then bass, then chords",
+      "verse": "Filter opens a little, the loop and bass carry the groove, vocal enters",
+      "pre_chorus": "A filter sweep and a clap build, with the kick and bass dropping for a beat",
+      "chorus": "Filter open, clap doubled, crash on bar 1, hats brighter",
+      "bridge": "Filter break with drums out or narrowed, 8 bars",
+      "breakdown": "Vocoder or dub section with the loop delayed and filtered",
+      "solo": "Loop and filter movement under the lead",
+      "outro": "Loop returns, filter closes, hard edit or fade"
+    },
+    "dynamics": "Dry sampled kicks (8), a tight clap and snare (7 to 8), hats (4 to 6), and no crescendo: the filter does the dynamic work",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The loop is the arrangement, so the kick, snare, hat and bass all keep the timing of the sampled record. The bass is filtered and often doubled by a synth. The clap is the only part that can be added or removed without breaking the loop.",
+    "fake_signs": [
+      "A clean programmed four with none of the sampled record's room or swing",
+      "Filter moves at random instead of at section boundaries",
+      "A live drum fill where the style needs an edit or a dropout",
+      "Every layer present in every section, so the arrangement never breathes",
+      "A quantised hat that fights the sampled kick"
+    ],
+    "references": [
+      {"artist": "Daft Punk", "title": "One More Time", "why": "Filtered disco loop, dry four and a celebratory chorus lift"},
+      {"artist": "Stardust", "title": "Music Sounds Better with You", "why": "A single filtered loop carried by the arrangement and the vocal"},
+      {"artist": "Modjo", "title": "Lady (Hear Me Tonight)", "why": "Sampled disco guitar and a tight dry kit"},
+      {"artist": "Cassius", "title": "1999", "why": "Filter-house drums with a hard clap and a looped groove"}
+    ],
+    "sources": [
+      {"source": "Ben Cardew, Daft Punk's Discovery: The Future Unfurled, 2021", "url": "", "supports": "era_region, sections, setup"},
+      {"source": "Simon Reynolds, Retromania, 2011", "url": "", "supports": "era_region, sections"},
+      {"source": "Bill Brewster and Frank Broughton, Last Night a DJ Saved My Life, 1999", "url": "", "supports": "interplay"},
+      {"source": "No dedicated French touch drum method or dataset found; the loop-and-filter practice is described from the recordings listed", "url": "", "supports": "skeleton, variation, phrase_ends"}
+    ],
+    "confidence": {"skeleton": "low", "sections": "medium", "interplay": "low", "variation": "low"}
+  }
+]

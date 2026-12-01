@@ -1,0 +1,1657 @@
+[
+ {
+  "id": "Electronic/Voices/classic-house",
+  "genre": "Electronic",
+  "instrument": "Voices",
+  "style": "classic-house",
+  "app_id": null,
+  "also_called": [
+   "house vocal",
+   "gospel-house backing"
+  ],
+  "era_region": "Chicago and New York, 1985-1995",
+  "tempo_bpm": [
+   120,
+   128
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none (straight 16ths)",
+  "setup": "Three female backing singers or a stacked sampled phrase, close-mic'd and doubled, with a short room and no long tail",
+  "skeleton": "Triads stab on every offbeat eighth, sung on an open 'ooh' or a clipped 'yeah'. The top voice stays below the lead. Each stab is cut before the next kick, and the breath is taken in the gap on beat 1.",
+  "figure_length_bars": 1,
+  "repetition": "The four stabs repeat for 16 or 32 bars and carry the whole hook without a new phrase",
+  "variation": "After 8 bars the stabs on the 'and' of 2 and the 'and' of 4 move to the first inversion; the chorus doubles the stack an octave above the verse",
+  "phrase_ends": "The last bar of 8 adds stabs on beat 4 and the 'a' of 4, a four-stab answer into the drop",
+  "sections": {
+   "intro": "One filtered 'ooh' held under the kick",
+   "verse": "Offbeat triad stabs, top voice under the lead",
+   "pre_chorus": "Inversions on the 'and' of 2 and 4",
+   "chorus": "Stack doubled an octave up, harder cut-offs",
+   "bridge": "Stack out, lead alone",
+   "breakdown": "One held triad, filtered",
+   "solo": "Stack answers the lead in the gaps",
+   "outro": "Stack thins to one voice, then out"
+  },
+  "dynamics": "Velocity 6 to 7, strongest on the 'and' of 2; cut-offs are hard and the breaths sit only in the gaps",
+  "register": "MIDI 48..72",
+  "harmony": "Major and minor triads in root position and first inversion; no sevenths, the colour belongs to the lead",
+  "interplay": "Fills the offbeats the kick leaves and answers the piano stabs; the stack stays under the lead and never doubles the bass",
+  "fake_signs": [
+   "A choir pad sustaining through the bar instead of stabbing",
+   "Four-part jazz voicings in a house hook",
+   "Stack sung on the downbeat with the kick",
+   "No breath before the chorus entry"
+  ],
+  "references": [
+   {
+    "artist": "Inner City",
+    "title": "Good Life",
+    "why": "Backing stack stabbing between the kicks"
+   },
+   {
+    "artist": "Robin S",
+    "title": "Show Me Love",
+    "why": "House hook with a doubled backing answer"
+   },
+   {
+    "artist": "Marshall Jefferson",
+    "title": "Move Your Body",
+    "why": "Gospel-inflected backing under the piano"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+    "url": "",
+    "supports": "skeleton, interplay"
+   },
+   {
+    "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+    "url": "",
+    "supports": "sections, setup"
+   },
+   {
+    "source": "Mark Harrison, The Pop Piano Book, 1995",
+    "url": "",
+    "supports": "harmony"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Electronic/Voices/deep-house",
+  "genre": "Electronic",
+  "instrument": "Voices",
+  "style": "deep-house",
+  "app_id": null,
+  "also_called": [
+   "deep house vocal",
+   "breathy house stack"
+  ],
+  "era_region": "New York and New Jersey, late 1980s to 1990s",
+  "tempo_bpm": [
+   118,
+   125
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; the stack sits slightly behind the beat",
+  "setup": "Two breathy female voices stacked close, low-passed, with a soft room and a long release",
+  "skeleton": "A held triad enters on beat 1 on an 'ah' and runs through the whole first half. A softer first-inversion triad enters on beat 3 and holds to the end. Both cut-offs are soft, with a breath before the second chord.",
+  "figure_length_bars": 1,
+  "repetition": "The two held chords repeat for 16 bars and change only when the Rhodes changes",
+  "variation": "The two chords take an added ninth after 8 bars; the entries and lengths stay lazy",
+  "phrase_ends": "The last bar of 8 releases the first chord early and lets the second run into the next section without a fill",
+  "sections": {
+   "intro": "One low 'ah' under the filtered chord",
+   "verse": "Two held triads, the second entering on beat 3",
+   "pre_chorus": "Added ninth on the first chord",
+   "chorus": "Stack opens slightly, still soft",
+   "bridge": "Stack out, lead alone",
+   "breakdown": "One held triad, no words",
+   "solo": "Stack answers the Rhodes in the gaps",
+   "outro": "Stack decays into the filter fade"
+  },
+  "dynamics": "Velocity 4 to 5; no accent is louder than a normal sung note and the release is as important as the attack",
+  "register": "MIDI 48..77",
+  "harmony": "Triads with an added ninth, no sevenths; the stack stays below the Rhodes and never doubles the bass",
+  "interplay": "Sits around the Rhodes and the vocal lead and leaves the kick's quarter notes and the bass's offbeat fifth clear",
+  "fake_signs": [
+   "A bright, hard-tuned choir stab",
+   "Triads with no ninth colour",
+   "Stack entering exactly on the kick",
+   "Stack singing every 16th"
+  ],
+  "references": [
+   {
+    "artist": "Larry Heard",
+    "title": "Can You Feel It",
+    "why": "Breathy vocal texture over a soft kick"
+   },
+   {
+    "artist": "Kings of Tomorrow",
+    "title": "Finally",
+    "why": "Backing stack behind a close lead"
+   },
+   {
+    "artist": "Kerri Chandler",
+    "title": "Rain",
+    "why": "Late chord entries with the Rhodes"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+    "url": "",
+    "supports": "skeleton, interplay"
+   },
+   {
+    "source": "Mark Harrison, The Pop Piano Book, 1995",
+    "url": "",
+    "supports": "harmony"
+   },
+   {
+    "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+    "url": "",
+    "supports": "setup"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Electronic/Voices/tech-house",
+  "genre": "Electronic",
+  "instrument": "Voices",
+  "style": "tech-house",
+  "app_id": null,
+  "also_called": [
+   "tech house vocal",
+   "vocal chop"
+  ],
+  "era_region": "London and Ibiza, late 1990s to 2000s",
+  "tempo_bpm": [
+   122,
+   128
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "light, long 16th about 55-60% on the vocal chops",
+  "setup": "One close-mic'd voice, tightly edited into single syllables with a clipped consonant and no tail",
+  "skeleton": "Single syllables on the 'a' of each beat, a clipped 'eh' or 'uh', each one cut before the next kick. The voice is treated as percussion, not as a melody, and there is no sustained note in the bar.",
+  "figure_length_bars": 1,
+  "repetition": "The four chops loop for 16 bars; the same sample is re-triggered rather than re-sung",
+  "variation": "The third and fourth chops change pitch after 8 bars, the first two stay identical",
+  "phrase_ends": "The last bar of 8 doubles to four chops on the 'e' of 3, beat 4, the 'e' of 4 and the 'a' of 4, a short vocal fill",
+  "sections": {
+   "intro": "One filtered chop per bar",
+   "verse": "Four chops on the 'a' of each beat",
+   "pre_chorus": "Third and fourth chops change pitch",
+   "chorus": "Full four chops with the stab",
+   "bridge": "Chops out, one held syllable",
+   "breakdown": "One chop, heavily filtered",
+   "solo": "Chops trade with the conga",
+   "outro": "Chops thin to one"
+  },
+  "dynamics": "Velocity 5 to 6; every chop is short and dry and the cut-off is harder than the attack",
+  "register": "MIDI 52..79",
+  "harmony": "Single notes, root and fifth only; no chord stack in the verse",
+  "interplay": "Lands in the gaps between the kick and the rolling bass and answers the conga; the chop is mixed like a percussion hit",
+  "fake_signs": [
+   "A long sung phrase in a chopped-vocal style",
+   "Chops with reverb tails",
+   "Chops on the downbeat with the kick",
+   "A full triad where the style uses a single syllable"
+  ],
+  "references": [
+   {
+    "artist": "Green Velvet",
+    "title": "Flash",
+    "why": "Clipped vocal syllables used as percussion"
+   },
+   {
+    "artist": "Dennis Ferrer",
+    "title": "Hey Hey",
+    "why": "Short vocal hook repeating over the groove"
+   },
+   {
+    "artist": "Claude VonStroke",
+    "title": "The Whistler",
+    "why": "Vocal fragments trading with the percussion"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+    "url": "",
+    "supports": "skeleton, interplay"
+   },
+   {
+    "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+    "url": "",
+    "supports": "sections, setup"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Electronic/Voices/techno",
+  "genre": "Electronic",
+  "instrument": "Voices",
+  "style": "techno",
+  "app_id": null,
+  "also_called": [
+   "Detroit techno vocal",
+   "vocoder chant"
+  ],
+  "era_region": "Detroit and Berlin, 1985 to now",
+  "tempo_bpm": [
+   125,
+   140
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none (straight 16ths)",
+  "setup": "One low voice through a vocoder or a short sampler, dry with a long room send and almost no vibrato",
+  "skeleton": "A long root chant fills the first half of the bar, then a shorter root and a fifth hold the second half. The words are monosyllables, the delivery is flat and the cut-off is abrupt at the bar line. No breath is audible between phrases.",
+  "figure_length_bars": 1,
+  "repetition": "The same three-note chant repeats for 16 or 32 bars; it is a texture, not a hook",
+  "variation": "The last held note moves from the fifth to the second after 16 bars, a colder interval",
+  "phrase_ends": "The last bar of 16 releases the root early and leaves one held fifth into the breakdown",
+  "sections": {
+   "intro": "One filtered root chant",
+   "verse": "Root, root, fifth over the bar",
+   "pre_chorus": "Last note moves to the second",
+   "chorus": "Chant doubled by the vocoder",
+   "bridge": "Voice out, drums alone",
+   "breakdown": "One long root under the pad",
+   "solo": "Voice trades one bar with the bleep",
+   "outro": "Voice cut on the bar line"
+  },
+  "dynamics": "Velocity 5 to 6, flat and machine-like; no crescendo and no breath",
+  "register": "MIDI 45..72",
+  "harmony": "Root, second and fifth only, no thirds; the voice is tuned to the kick's key",
+  "interplay": "Sits under the metallic percussion and above the sub; it never competes with the bleep lead",
+  "fake_signs": [
+   "A soulful vibrato in a machine chant",
+   "A chord stack under the vocoder chant",
+   "Audible breaths between phrases",
+   "A new melody every 8 bars"
+  ],
+  "references": [
+   {
+    "artist": "Jeff Mills",
+    "title": "The Bells",
+    "why": "Machine textures that leave the voice sparse"
+   },
+   {
+    "artist": "Model 500",
+    "title": "No UFO's",
+    "why": "Flat vocal fragments under a Detroit pulse"
+   },
+   {
+    "artist": "Robert Hood",
+    "title": "Minus",
+    "why": "One repeated vocal mark in a bare mix"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+    "url": "",
+    "supports": "skeleton, interplay"
+   },
+   {
+    "source": "Dan Sicko, Techno Rebels: The Renegades of Electronic Funk (2nd ed.), 2010",
+    "url": "",
+    "supports": "sections, era_region"
+   },
+   {
+    "source": "Mark Vail, The Synthesizer, 2014",
+    "url": "",
+    "supports": "setup"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Electronic/Voices/minimal",
+  "genre": "Electronic",
+  "instrument": "Voices",
+  "style": "minimal",
+  "app_id": null,
+  "also_called": [
+   "minimal techno vocal",
+   "vocal grain"
+  ],
+  "era_region": "Berlin and Detroit, 1990s to 2000s",
+  "tempo_bpm": [
+   120,
+   130
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none (straight 16ths)",
+  "setup": "One female voice, filtered to a narrow band and sampled as a single grain, with a short room and no reverb tail",
+  "skeleton": "One short root syllable on the 'e' of 4, almost a sample fragment, and silence for the rest of the bar. The grain is cut before it can form a word and the breath is never heard.",
+  "figure_length_bars": 1,
+  "repetition": "The same grain repeats for 16 or 32 bars; in many sections it disappears entirely",
+  "variation": "The grain moves up to the fifth after 16 bars, the only change in the loop",
+  "phrase_ends": "There is no fill; the last bar of a phrase simply drops the grain and leaves the kick",
+  "sections": {
+   "intro": "No voice",
+   "verse": "One grain on the 'e' of 4",
+   "pre_chorus": "Grain moves to the fifth",
+   "chorus": "Grain plus one quiet echo",
+   "bridge": "Grain out",
+   "breakdown": "One grain every second bar",
+   "solo": "Grain answers the rim click",
+   "outro": "Grain out, silence"
+  },
+  "dynamics": "Velocity 4; the grain is quieter than the rim click and never accents",
+  "register": "MIDI 50..74",
+  "harmony": "One note at a time, root or fifth; no chord and no third",
+  "interplay": "Answers the rim click in the gaps and leaves the kick and sub untouched; one event per bar at most",
+  "fake_signs": [
+   "A full vocal phrase in a style built on fragments",
+   "Reverb on the grain",
+   "A chord stack under the kick",
+   "A grain every beat"
+  ],
+  "references": [
+   {
+    "artist": "Plastikman",
+    "title": "Spastik",
+    "why": "Tiny vocal and percussive fragments in a bare mix"
+   },
+   {
+    "artist": "Robert Hood",
+    "title": "Minimal Nation",
+    "why": "A single vocal mark repeating"
+   },
+   {
+    "artist": "Ricardo Villalobos",
+    "title": "Easy Lee",
+    "why": "Space around one vocal grain"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+    "url": "",
+    "supports": "skeleton, interplay"
+   },
+   {
+    "source": "Dan Sicko, Techno Rebels: The Renegades of Electronic Funk (2nd ed.), 2010",
+    "url": "",
+    "supports": "sections"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Electronic/Voices/acid",
+  "genre": "Electronic",
+  "instrument": "Voices",
+  "style": "acid",
+  "app_id": null,
+  "also_called": [
+   "acid house vocal",
+   "acid shout"
+  ],
+  "era_region": "Chicago, 1987 to now",
+  "tempo_bpm": [
+   120,
+   135
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none (straight 16ths)",
+  "setup": "One shouted voice, close and dry with a short slap and no reverb, mixed loud against the 303",
+  "skeleton": "Six short shouts spread across the bar, on 1, the 'a' of 1, the 'and' of 2, the 'e' of 3, beat 4 and the 'a' of 4. Each is a root, third or fifth, clipped hard. The voice is a percussive hook, not a sung line.",
+  "figure_length_bars": 1,
+  "repetition": "The six shouts repeat for 16 bars while the 303 changes filter",
+  "variation": "The third and fourth shouts swap root and fifth after 8 bars, turning the phrase around",
+  "phrase_ends": "The last bar of 8 crowds four shouts into the last two beats, root, third, fifth and root",
+  "sections": {
+   "intro": "One filtered shout under the kick",
+   "verse": "Six shouts across the bar",
+   "pre_chorus": "Shouts swap root and fifth",
+   "chorus": "Shouts doubled with a short delay",
+   "bridge": "Voice out, 303 alone",
+   "breakdown": "One shout, filtered",
+   "solo": "Shouts answer the 303 accents",
+   "outro": "Shouts cut with the filter"
+  },
+  "dynamics": "Velocity 6 to 8, hard on the downbeats and clipped between them; no legato",
+  "register": "MIDI 48..76",
+  "harmony": "Root, third and fifth, no sevenths; the third is the chord's own third, never a minor third over a major chord",
+  "interplay": "The 303 owns the midrange, so the shouts are short and land between its accents; the voice never doubles the bass",
+  "fake_signs": [
+   "A smooth sung phrase over a 303",
+   "Reverb on the shout in a dry acid mix",
+   "Shouts on every 16th",
+   "A chord stack instead of a single voice"
+  ],
+  "references": [
+   {
+    "artist": "Phuture",
+    "title": "Acid Tracks",
+    "why": "Spoken and shouted fragments over a 303"
+   },
+   {
+    "artist": "Josh Wink",
+    "title": "Higher State of Consciousness",
+    "why": "Short vocal shouts against a filter sweep"
+   },
+   {
+    "artist": "Hardfloor",
+    "title": "Acperience",
+    "why": "Dry vocal marks in a dense acid mix"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+    "url": "",
+    "supports": "skeleton, interplay"
+   },
+   {
+    "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+    "url": "",
+    "supports": "sections"
+   },
+   {
+    "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+    "url": "",
+    "supports": "setup"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Electronic/Voices/electro",
+  "genre": "Electronic",
+  "instrument": "Voices",
+  "style": "electro",
+  "app_id": null,
+  "also_called": [
+   "electro-funk vocal",
+   "vocoder"
+  ],
+  "era_region": "New York and Detroit, 1982 to 1990s",
+  "tempo_bpm": [
+   100,
+   130
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none (straight 16ths)",
+  "setup": "A vocoder fed by one voice and a three-note chord source, with a short room and a hard, square cut-off",
+  "skeleton": "A vocoder triad on each beat, short and square, on an 'ee' or 'oh' vowel. The root is doubled in the mid register and the top voice is flat. Each chord is cut before the next snare, with no breath between.",
+  "figure_length_bars": 1,
+  "repetition": "The four triads repeat for the whole track; the hook is the timbre, not the melody",
+  "variation": "The triads on beats 2 and 4 move to the first inversion after 8 bars, the classic vocoder lift",
+  "phrase_ends": "The last bar of 8 answers with four alternating root and first-inversion triads in the last two beats",
+  "sections": {
+   "intro": "One robotic 'oh' under the beat",
+   "verse": "Triad on each beat",
+   "pre_chorus": "Beats 2 and 4 invert",
+   "chorus": "Vocoder doubled, harder cut-offs",
+   "bridge": "Vocoder out, talkbox line",
+   "breakdown": "One held vocoder chord",
+   "solo": "Vocoder trades with the synth lead",
+   "outro": "Vocoder cut on the last snare"
+  },
+  "dynamics": "Velocity 6 to 7, even and machine-like; the only accent is the first beat",
+  "register": "MIDI 48..79",
+  "harmony": "Major and minor triads in root position and first inversion, no sevenths; the vocoder flattens the intonation on purpose",
+  "interplay": "Sits with the 808 cowbell and the syncopated kick and leaves the snare's 2 and 4 to the drum machine",
+  "fake_signs": [
+   "A natural, unprocessed voice in a vocoder style",
+   "Legato chords with a long tail",
+   "Triads on the offbeat instead of the beat",
+   "A human vibrato on the robot line"
+  ],
+  "references": [
+   {
+    "artist": "Afrika Bambaataa",
+    "title": "Planet Rock",
+    "why": "Vocoder and machine percussion in a square groove"
+   },
+   {
+    "artist": "Cybotron",
+    "title": "Clear",
+    "why": "Robotic vocal marks over an electro beat"
+   },
+   {
+    "artist": "Model 500",
+    "title": "No UFO's",
+    "why": "Flat vocoder textures under a Detroit bass"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+    "url": "",
+    "supports": "skeleton, interplay"
+   },
+   {
+    "source": "Dan Sicko, Techno Rebels: The Renegades of Electronic Funk (2nd ed.), 2010",
+    "url": "",
+    "supports": "sections, era_region"
+   },
+   {
+    "source": "Mark Vail, The Synthesizer, 2014",
+    "url": "",
+    "supports": "setup"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Electronic/Voices/breakbeat",
+  "genre": "Electronic",
+  "instrument": "Voices",
+  "style": "breakbeat",
+  "app_id": null,
+  "also_called": [
+   "big beat vocal",
+   "breakbeat shout"
+  ],
+  "era_region": "UK, late 1990s",
+  "tempo_bpm": [
+   125,
+   140
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "straight; big-beat push under 52%, no triplet swing",
+  "setup": "A small shout choir or a sampled crowd, doubled and compressed, with a short room and a loud, dry attack",
+  "skeleton": "Root-fifth shouts on each beat, held for a full beat so the sample tail rings over the break. The vowel is an open 'hey' and the cut is hard on the next beat. There is no harmony note in the verse.",
+  "figure_length_bars": 1,
+  "repetition": "The four shouts loop for 16 bars with the break; the sample is the hook",
+  "variation": "Beat 3 splits into two shorter shouts after 8 bars, the second lighter",
+  "phrase_ends": "The last bar of 8 answers with four half-beat shouts in the last two beats, accenting the offbeats",
+  "sections": {
+   "intro": "One shout under the break",
+   "verse": "Root-fifth shout on every beat",
+   "pre_chorus": "Beat 3 splits into two shouts",
+   "chorus": "Full shout choir with the hook sample",
+   "bridge": "Shouts out, break alone",
+   "breakdown": "One shouted phrase",
+   "solo": "Shouts trade with the break",
+   "outro": "Shouts cut on the final crash"
+  },
+  "dynamics": "Velocity 7 to 8, hard on every beat; the offbeat shouts in the fill are lighter",
+  "register": "MIDI 45..76",
+  "harmony": "Root and fifth only, no third in the verse; the chorus may add the third",
+  "interplay": "The break is the riff and the shout is the hook; the choir lands with the snare and never covers the ghost notes",
+  "fake_signs": [
+   "A polite chamber choir in a big-beat track",
+   "Long sustained pads instead of shouts",
+   "Shouts on the offbeats only",
+   "No sample tail on the shout"
+  ],
+  "references": [
+   {
+    "artist": "The Prodigy",
+    "title": "Firestarter",
+    "why": "Shouted vocal hook over a break"
+   },
+   {
+    "artist": "Fatboy Slim",
+    "title": "Right Here, Right Now",
+    "why": "Big-beat vocal sample as the hook"
+   },
+   {
+    "artist": "The Chemical Brothers",
+    "title": "Block Rockin' Beats",
+    "why": "Shout fragments trading with the break"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+    "url": "",
+    "supports": "skeleton, interplay"
+   },
+   {
+    "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+    "url": "",
+    "supports": "sections"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Electronic/Voices/drum-and-bass",
+  "genre": "Electronic",
+  "instrument": "Voices",
+  "style": "drum-and-bass",
+  "app_id": null,
+  "also_called": [
+   "drum and bass vocal",
+   "liquid vocal"
+  ],
+  "era_region": "UK, 1994 to now",
+  "tempo_bpm": [
+   165,
+   178
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none (straight 16ths)",
+  "setup": "Two female voices, one close and one airy, stacked and low-passed, with a plate tail and a soft compressor",
+  "skeleton": "A root triad across beat 1 and a half, a first-inversion triad from the 'and' of 2, and a root triad on beat 4, all on an 'ooh'. The voices sit above the sub and breathe at the half bar.",
+  "figure_length_bars": 1,
+  "repetition": "The two chords repeat for 16 bars under the two-step and change with the chord",
+  "variation": "The three triads re-voice with the octave and ninth after 8 bars, the entries unchanged",
+  "phrase_ends": "The last bar of 8 lets the root triad run into the drop, with one audible breath",
+  "sections": {
+   "intro": "One airy 'ooh' under the filtered break",
+   "verse": "Two held triads per bar",
+   "pre_chorus": "Re-voiced with octave and ninth",
+   "chorus": "Stack doubled, wider and louder",
+   "bridge": "Stack out, lead alone",
+   "breakdown": "One held triad with the hats",
+   "solo": "Stack answers the lead in the gaps",
+   "outro": "Stack decays into the reverb tail"
+  },
+  "dynamics": "Velocity 5 to 6, soft attacks; the breath at the half bar is part of the groove",
+  "register": "MIDI 50..79",
+  "harmony": "Triads with octave and ninth, no sevenths; the top voice stays under the lead",
+  "interplay": "Sits in the midrange above the sub and under the break; the release leaves the snare on 2 and 4 clear",
+  "fake_signs": [
+   "A dry close vocal with no air",
+   "Stack singing 16ths over a two-step",
+   "A choir that covers the snare",
+   "No breath before the drop"
+  ],
+  "references": [
+   {
+    "artist": "Goldie",
+    "title": "Inner City Life",
+    "why": "Airy vocal stack over a two-step and sub"
+   },
+   {
+    "artist": "LTJ Bukem",
+    "title": "Demon's Theme",
+    "why": "Long vocal pads above a rolling bass"
+   },
+   {
+    "artist": "Photek",
+    "title": "Ni Ten Ichi Ryu",
+    "why": "Sparse vocal texture in a dense break"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+    "url": "",
+    "supports": "skeleton, interplay"
+   },
+   {
+    "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+    "url": "",
+    "supports": "sections"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Electronic/Voices/jungle",
+  "genre": "Electronic",
+  "instrument": "Voices",
+  "style": "jungle",
+  "app_id": null,
+  "also_called": [
+   "ragga jungle vocal",
+   "jungle chant"
+  ],
+  "era_region": "UK, 1992-1997",
+  "tempo_bpm": [
+   160,
+   175
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; the swing comes from the chopped break",
+  "setup": "One shouted ragga voice, close and dry with a short delay throw on the last word of each phrase",
+  "skeleton": "A shouted root call on the downbeat, the 'a' of 1, the 'and' of 2, the 'and' of 3, beat 4 and the 'and' of 4. The second and fifth colour the call. The delivery is chanted, not sung, and every word is cut short.",
+  "figure_length_bars": 1,
+  "repetition": "The call repeats for 8 or 16 bars over the re-chopped break; the delay throw marks the phrase end",
+  "variation": "The second shout moves to the second and the last to the fifth after 8 bars, a ragga answer",
+  "phrase_ends": "The last bar of 8 crowds five shouts into the last two beats, root, second, root, fifth, root, with a delay throw on the last",
+  "sections": {
+   "intro": "One filtered chant under the break",
+   "verse": "Full call across the bar",
+   "pre_chorus": "Second and last shouts change pitch",
+   "chorus": "Chant doubled with the hook",
+   "bridge": "Voice out, dub delay",
+   "breakdown": "One chant with the siren",
+   "solo": "Chant trades with the break",
+   "outro": "Chant cut on the last snare"
+  },
+  "dynamics": "Velocity 7 to 8, hard on the downbeats; the delay throw is the only soft event",
+  "register": "MIDI 45..74",
+  "harmony": "Root, second and fifth, no third; the chant is modal and percussive",
+  "interplay": "The chopped break owns the syncopation, so the chant sits on the pulse and answers in the gaps; the delay fills the space the break leaves",
+  "fake_signs": [
+   "A sung R&B phrase over a jungle break",
+   "Clean, dry vocals with no delay",
+   "Chant on every 16th",
+   "A chord stack in a single-line ragga style"
+  ],
+  "references": [
+   {
+    "artist": "Shy FX",
+    "title": "Original Nuttah",
+    "why": "Ragga chant over a chopped break"
+   },
+   {
+    "artist": "M-Beat",
+    "title": "Incredible",
+    "why": "Shouted hook with a delay throw"
+   },
+   {
+    "artist": "Congo Natty",
+    "title": "Jungle Revolution",
+    "why": "Chant and dub space in a jungle mix"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Michael Veal, Dub: Soundscapes and Shattered Songs in Jamaican Reggae, 2007",
+    "url": "",
+    "supports": "skeleton, interplay"
+   },
+   {
+    "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+    "url": "",
+    "supports": "sections"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Electronic/Voices/uk-garage",
+  "genre": "Electronic",
+  "instrument": "Voices",
+  "style": "uk-garage",
+  "app_id": null,
+  "also_called": [
+   "UK garage vocal",
+   "2-step vocal"
+  ],
+  "era_region": "London, 1997-2002",
+  "tempo_bpm": [
+   130,
+   136
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "6+6+6+6"
+   }
+  ],
+  "feel": "shuffle",
+  "swing": "shuffled 2-step, long 16th about 60-66%",
+  "setup": "One close female voice, chopped and re-triggered, with a short room and a hard consonant cut",
+  "skeleton": "On the 24-step grid the voice chops on the first and fourth triplet of each beat, the fourth being the swung skip. The chops skip the downbeats, so the vocal sits in the holes the 2-step leaves. Each syllable is cut before the next snare.",
+  "figure_length_bars": 1,
+  "repetition": "The chop pattern repeats for 16 bars; the skip is the hook",
+  "variation": "The second and sixth chops move to the second and fifth after 8 bars",
+  "phrase_ends": "The last bar of 8 answers with six chops in the last two beats, root, fifth, third, root, fifth, root",
+  "sections": {
+   "intro": "One filtered chop on the skip",
+   "verse": "Chops on the first triplet of each beat",
+   "pre_chorus": "Second and sixth chops change pitch",
+   "chorus": "Chops doubled with the organ stab",
+   "bridge": "Voice out, organ alone",
+   "breakdown": "One chop per bar",
+   "solo": "Chops trade with the shaker",
+   "outro": "Chops cut on the last skip"
+  },
+  "dynamics": "Velocity 6 to 7, short and clipped; the skip carries the accent and the downbeats are silent",
+  "register": "MIDI 50..79",
+  "harmony": "Single notes, root, second, third and fifth; the organ carries the chord",
+  "interplay": "The 2-step kick and snare leave holes and the chops fill them; the voice stays clear of the sub and the organ stabs",
+  "fake_signs": [
+   "Straight 16th chops instead of a triplet skip",
+   "A sustained vocal line over the 2-step",
+   "Vocal chops landing on the snare instead of the skip",
+   "A full chord stack in a single-line chop"
+  ],
+  "references": [
+   {
+    "artist": "Artful Dodger",
+    "title": "Movin' Too Fast",
+    "why": "Chopped vocal riding a shuffled 2-step"
+   },
+   {
+    "artist": "MJ Cole",
+    "title": "Sincere",
+    "why": "Close vocal with triplet placement"
+   },
+   {
+    "artist": "So Solid Crew",
+    "title": "21 Seconds",
+    "why": "Sparse vocal chops behind the MCs"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+    "url": "",
+    "supports": "skeleton, interplay"
+   },
+   {
+    "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+    "url": "",
+    "supports": "sections"
+   },
+   {
+    "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+    "url": "",
+    "supports": "setup"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Electronic/Voices/dubstep",
+  "genre": "Electronic",
+  "instrument": "Voices",
+  "style": "dubstep",
+  "app_id": null,
+  "also_called": [
+   "half-step vocal",
+   "dubstep vocal"
+  ],
+  "era_region": "South London, 2005 to now",
+  "tempo_bpm": [
+   138,
+   142
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "half-time",
+  "swing": "none; the backbeat is on 3",
+  "setup": "One low voice, low-passed and delayed, with a long room and a dark plate",
+  "skeleton": "A root held across three beats on an 'ooh', then a fifth in the last beat. The entry is soft and the tail runs into the delay. There is no motion in the middle of the bar, which leaves the sub and the snare on 3 alone.",
+  "figure_length_bars": 1,
+  "repetition": "The long root repeats for 16 bars; the delay tail is the only change",
+  "variation": "The root releases two steps early and a quiet third fills the tail after 8 bars",
+  "phrase_ends": "The last bar of 16 leaves the fifth hanging into the delay and drops the root, a soft turn into the second drop",
+  "sections": {
+   "intro": "One filtered root with the pad",
+   "verse": "Root held, fifth in the last beat",
+   "pre_chorus": "Root releases early, third in the tail",
+   "chorus": "Voice low and wide under the drop",
+   "bridge": "Voice out, sub alone",
+   "breakdown": "One root with the delay",
+   "solo": "Voice answers the snare",
+   "outro": "Voice decays into the tail"
+  },
+  "dynamics": "Velocity 4 to 5, soft and dark; the decay is longer than the note",
+  "register": "MIDI 43..70",
+  "harmony": "Root, third and fifth, no seventh; the voice stays below the midrange lead",
+  "interplay": "The sub owns the bar and the snare on 3 is the backbeat, so the voice floats above both with a long tail",
+  "fake_signs": [
+   "A bright pop vocal over a half-time drop",
+   "A busy 16th vocal phrase",
+   "A dry close voice with no delay",
+   "A bright chord pad in the half-time space"
+  ],
+  "references": [
+   {
+    "artist": "Skream",
+    "title": "Midnight Request Line",
+    "why": "Sparse vocal texture over a wide sub"
+   },
+   {
+    "artist": "Digital Mystikz",
+    "title": "Anti War Dub",
+    "why": "Dub delay around a single vocal mark"
+   },
+   {
+    "artist": "Benga and Coki",
+    "title": "Night",
+    "why": "Dark vocal space under a half-time snare"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Michael Veal, Dub: Soundscapes and Shattered Songs in Jamaican Reggae, 2007",
+    "url": "",
+    "supports": "skeleton, interplay"
+   },
+   {
+    "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+    "url": "",
+    "supports": "sections"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Electronic/Voices/trance",
+  "genre": "Electronic",
+  "instrument": "Voices",
+  "style": "trance",
+  "app_id": null,
+  "also_called": [
+   "uplifting trance vocal",
+   "ethereal vocal"
+  ],
+  "era_region": "Europe, 1993 to now",
+  "tempo_bpm": [
+   130,
+   140
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none (straight 16ths)",
+  "setup": "One airy female voice, doubled and wide, with a long hall and a bright top",
+  "skeleton": "A wide triad held for three beats on an 'aah', then a higher ninth-coloured first inversion in the last beat. The top voice reaches over the pad and the entry is on the beat. The cut-off is soft and the breath is taken at the half bar.",
+  "figure_length_bars": 1,
+  "repetition": "The two held chords repeat for 16 or 32 bars and lift only at the drop",
+  "variation": "The first chord takes the ninth instead of the fifth after 8 bars, brightening the opening",
+  "phrase_ends": "The last bar of 16 releases the first chord early and lets the second run into the drop with a breath",
+  "sections": {
+   "intro": "One filtered 'aah' under the pad",
+   "verse": "Two held triads per bar",
+   "pre_chorus": "Ninth added to the first chord",
+   "chorus": "Stack doubled and wide with the supersaw",
+   "bridge": "Stack out, piano alone",
+   "breakdown": "One held triad, exposed",
+   "solo": "Stack answers the lead",
+   "outro": "Stack decays into the hall"
+  },
+  "dynamics": "Velocity 6, even and wide; the chorus widens the stereo image rather than raising the level",
+  "register": "MIDI 53..82",
+  "harmony": "Triads with an added ninth, no sevenths; the top voice stays under the lead",
+  "interplay": "Sits above the rolling bass and under the lead; the half-bar breath leaves the offbeat open hat clear",
+  "fake_signs": [
+   "A dry close vocal in a wide trance mix",
+   "Stack singing 16ths over the rolling bass",
+   "No breath at the half bar",
+   "A choir that covers the lead"
+  ],
+  "references": [
+   {
+    "artist": "Paul van Dyk",
+    "title": "For an Angel",
+    "why": "Ethereal vocal texture over a rolling bass"
+   },
+   {
+    "artist": "Gouryella",
+    "title": "Gouryella",
+    "why": "Wide vocal pad lifting into the drop"
+   },
+   {
+    "artist": "Robert Miles",
+    "title": "Children",
+    "why": "Soft vocal colour under a piano lead"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+    "url": "",
+    "supports": "skeleton, interplay"
+   },
+   {
+    "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+    "url": "",
+    "supports": "sections, setup"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Electronic/Voices/synthwave",
+  "genre": "Electronic",
+  "instrument": "Voices",
+  "style": "synthwave",
+  "app_id": null,
+  "also_called": [
+   "retrowave vocal",
+   "outrun vocal"
+  ],
+  "era_region": "international, 2005 to now, styled on the 1980s",
+  "tempo_bpm": [
+   80,
+   118
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none (straight 16ths)",
+  "setup": "A stacked triad through a gated reverb, mixed like a 1980s backing-vocal pad with a hard cut",
+  "skeleton": "A held triad on each beat, alternating root position and first inversion on an 'ooh'. The gate cuts the tail before the next beat and the entries are square. There is no breath between chords.",
+  "figure_length_bars": 1,
+  "repetition": "The four chords repeat for 16 bars and change only with the progression",
+  "variation": "All four chords settle on root position after 8 bars, which makes the bar flatter and more machine-like",
+  "phrase_ends": "The last bar of 8 splits the last two beats into four half-beat chords, a gated answer into the chorus",
+  "sections": {
+   "intro": "One gated 'ooh' under the arp",
+   "verse": "Held triad on each beat",
+   "pre_chorus": "All chords root position",
+   "chorus": "Stack doubled with the lead",
+   "bridge": "Stack out, arp alone",
+   "breakdown": "One held triad",
+   "solo": "Stack answers the lead",
+   "outro": "Stack cut on the gated snare"
+  },
+  "dynamics": "Velocity 6, even and gated; the gate is the accent and there is no crescendo",
+  "register": "MIDI 48..79",
+  "harmony": "Major and minor triads in root position and first inversion, no sevenths",
+  "interplay": "Sits under the analog lead and above the octave bass; the gate leaves the gated snare clear",
+  "fake_signs": [
+   "A dry modern vocal in a gated style",
+   "Long natural tails on the stack",
+   "A swung stack over a square arp",
+   "A four-part jazz voicing in a triad pad"
+  ],
+  "references": [
+   {
+    "artist": "Kavinsky",
+    "title": "Nightcall",
+    "why": "Gated vocal texture in a retro mix"
+   },
+   {
+    "artist": "The Midnight",
+    "title": "Sunset",
+    "why": "Stacked backing under an analog lead"
+   },
+   {
+    "artist": "Miami Nights 1984",
+    "title": "Ocean Drive",
+    "why": "Machine-like vocal pad over an octave bass"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Mark Vail, The Synthesizer, 2014",
+    "url": "",
+    "supports": "setup, skeleton"
+   },
+   {
+    "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+    "url": "",
+    "supports": "sections"
+   },
+   {
+    "source": "Mark Harrison, The Pop Piano Book, 1995",
+    "url": "",
+    "supports": "harmony"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Electronic/Voices/idm",
+  "genre": "Electronic",
+  "instrument": "Voices",
+  "style": "idm",
+  "app_id": null,
+  "also_called": [
+   "intelligent dance music vocal",
+   "braindance vocal"
+  ],
+  "era_region": "UK and Europe, 1992 to now",
+  "tempo_bpm": [
+   90,
+   160
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; fragments are placed off the grid",
+  "setup": "One voice, heavily edited into fragments with reversed tails and hard cuts, no reverb except a short room",
+  "skeleton": "Four isolated syllables on the 'e' of 1, the 'and' of 2, the 'a' of 3 and the 'and' of 4, each cut before it can settle. The vowels are clipped 'ik' and 'ah'. There is no legato and no breath between the fragments.",
+  "figure_length_bars": 1,
+  "repetition": "The fragments repeat for 8 bars, then mutate by one cut rather than looping indefinitely",
+  "variation": "The second syllable drops to the fourth and the third to the root after 8 bars, making the phrase lopsided",
+  "phrase_ends": "The last bar of 8 scatters four fragments through the last two beats and ends on a fifth at the last 16th, a dry cut rather than a cadence",
+  "sections": {
+   "intro": "One reversed fragment",
+   "verse": "Four isolated syllables",
+   "pre_chorus": "One fragment removed",
+   "chorus": "Fragments doubled with the edited break",
+   "bridge": "Voice out, texture alone",
+   "breakdown": "One fragment every second bar",
+   "solo": "Fragments trade with the drums",
+   "outro": "Everything cuts on the last fragment"
+  },
+  "dynamics": "Velocity 5 to 6, abrupt and uneven; some fragments jump in level for no musical reason",
+  "register": "MIDI 48..81",
+  "harmony": "Single notes, root, second, fourth and fifth; no chord stack",
+  "interplay": "The drums are the melody, so the voice is another edited texture; there is no fixed kick or snare relationship to protect",
+  "fake_signs": [
+   "A straight sung hook over an edited break",
+   "Even, quantised vocal placement",
+   "Long reverb tails on the fragments",
+   "A sustained chord under the vocal fragments"
+  ],
+  "references": [
+   {
+    "artist": "Aphex Twin",
+    "title": "Windowlicker",
+    "why": "Vocal fragments edited into the rhythm"
+   },
+   {
+    "artist": "Squarepusher",
+    "title": "Come On My Selector",
+    "why": "Abrupt vocal cuts over edited drums"
+   },
+   {
+    "artist": "Boards of Canada",
+    "title": "Roygbiv",
+    "why": "Dusty vocal samples under a sparse machine beat"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Curtis Roads, Microsound, 2001",
+    "url": "",
+    "supports": "sections"
+   },
+   {
+    "source": "No dedicated backing-vocal method for IDM found",
+    "url": "",
+    "supports": "skeleton, harmony, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "harmony": "low",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Electronic/Voices/trip-hop",
+  "genre": "Electronic",
+  "instrument": "Voices",
+  "style": "trip-hop",
+  "app_id": null,
+  "also_called": [
+   "Bristol vocal",
+   "dark trip-hop vocal"
+  ],
+  "era_region": "Bristol, 1991 to now",
+  "tempo_bpm": [
+   70,
+   95
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "straight, dragged behind the sampled break",
+  "setup": "One close female voice, dark and low-passed, with a short plate and a whisper double",
+  "skeleton": "A dark triad held through the first half on an 'mmm', then a late first-inversion triad from the 'e' of 3. The second entry is behind the beat and the cut-off is soft. A breath sits between the two chords.",
+  "figure_length_bars": 1,
+  "repetition": "The two chords repeat for 8 or 16 bars and change with the sample",
+  "variation": "The two chords re-voice with the octave and ninth after 8 bars, the lazy entries unchanged",
+  "phrase_ends": "The last bar of 8 lets the first chord run into the second without a fill and fades the last word",
+  "sections": {
+   "intro": "One whispered 'mmm' under the sample",
+   "verse": "Two held triads, late entries",
+   "pre_chorus": "Re-voiced with octave and ninth",
+   "chorus": "Stack doubled with the strings",
+   "bridge": "Stack out, lead alone",
+   "breakdown": "One held triad with the vinyl noise",
+   "solo": "Stack answers the lead",
+   "outro": "Stack fades into the sample"
+  },
+  "dynamics": "Velocity 4 to 5, soft and dark; the whisper double is quieter than the main voice",
+  "register": "MIDI 45..72",
+  "harmony": "Triads with octave and ninth, no sevenths; the stack stays low and dark",
+  "interplay": "Sits behind the sampled break and under the lead; the late entry leaves the snare's ghost notes audible",
+  "fake_signs": [
+   "A bright modern vocal over a dusty break",
+   "Stack exactly on the grid",
+   "A dry voice with no plate",
+   "A choir that covers the sample"
+  ],
+  "references": [
+   {
+    "artist": "Portishead",
+    "title": "Glory Box",
+    "why": "Dark close vocal over a slow break"
+   },
+   {
+    "artist": "Massive Attack",
+    "title": "Teardrop",
+    "why": "Soft vocal texture under a sparse beat"
+   },
+   {
+    "artist": "Tricky",
+    "title": "Hell Is Round the Corner",
+    "why": "Dragged vocal against a sampled loop"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Michael Veal, Dub: Soundscapes and Shattered Songs in Jamaican Reggae, 2007",
+    "url": "",
+    "supports": "skeleton, interplay"
+   },
+   {
+    "source": "Mike Senior, Mixing Secrets for the Small Studio (2nd ed.), 2018",
+    "url": "",
+    "supports": "sections, dynamics"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Electronic/Voices/downtempo",
+  "genre": "Electronic",
+  "instrument": "Voices",
+  "style": "downtempo",
+  "app_id": null,
+  "also_called": [
+   "chillout vocal",
+   "downbeat vocal"
+  ],
+  "era_region": "international, late 1990s to 2000s",
+  "tempo_bpm": [
+   80,
+   110
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none (straight 16ths)",
+  "setup": "Two warm female voices, stacked close with a soft room and a gentle compressor",
+  "skeleton": "A warm triad on beat 1, a ninth-coloured inversion on the 'and' of 2 and a root-position return on beat 4. The vowels are open 'ooh' and 'ah', the entries are soft and the breaths are audible before each chord.",
+  "figure_length_bars": 1,
+  "repetition": "The three chords repeat for 16 bars and change with the keys",
+  "variation": "The middle chord drops the ninth to the octave and the last chord takes the ninth after 8 bars",
+  "phrase_ends": "The last bar of 8 shortens the middle chord and lets root position plus a ninth answer in the last two beats",
+  "sections": {
+   "intro": "One soft 'ooh' under the keys",
+   "verse": "Three chords with audible breaths",
+   "pre_chorus": "Ninth moves between the chords",
+   "chorus": "Stack widens with the pad",
+   "bridge": "Stack out, keys alone",
+   "breakdown": "One held triad",
+   "solo": "Stack answers the lead",
+   "outro": "Stack decays into the chord ring-out"
+  },
+  "dynamics": "Velocity 4 to 5, soft and breathy; the breath before each entry is part of the sound",
+  "register": "MIDI 45..74",
+  "harmony": "Triads with an added ninth, no sevenths; the stack stays under the lead and above the bass",
+  "interplay": "Sits between the warm keys and the soft kick and leaves the rim on 2 and 4 clear",
+  "fake_signs": [
+   "A hard, loud stack in a soft mix",
+   "No breath before the entries",
+   "Stack singing on every beat",
+   "A dry voice with no room"
+  ],
+  "references": [
+   {
+    "artist": "Zero 7",
+    "title": "In the Waiting Line",
+    "why": "Soft stacked backing behind a close lead"
+   },
+   {
+    "artist": "Bonobo",
+    "title": "Kong",
+    "why": "Warm vocal texture over a downtempo groove"
+   },
+   {
+    "artist": "Nightmares on Wax",
+    "title": "You Wish",
+    "why": "Laid-back vocal colour under the keys"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+    "url": "",
+    "supports": "skeleton, interplay"
+   },
+   {
+    "source": "Mark Harrison, The Pop Piano Book, 1995",
+    "url": "",
+    "supports": "harmony"
+   },
+   {
+    "source": "Mike Senior, Mixing Secrets for the Small Studio (2nd ed.), 2018",
+    "url": "",
+    "supports": "sections"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Electronic/Voices/psychill",
+  "genre": "Electronic",
+  "instrument": "Voices",
+  "style": "psychill",
+  "app_id": null,
+  "also_called": [
+   "psybient vocal",
+   "psychedelic chillout vocal"
+  ],
+  "era_region": "international, 2000s to now",
+  "tempo_bpm": [
+   90,
+   110
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none (straight 16ths)",
+  "setup": "A four-voice cluster, heavily reverbed and delayed, with a slow attack and no words",
+  "skeleton": "A four-note cluster held for three beats on an 'aah', then a higher cluster in the last beat. The first cluster releases on beat 3 and restates softly. The delay carries the tail into the next bar and there is no consonant attack.",
+  "figure_length_bars": 1,
+  "repetition": "The two clusters repeat for 16 bars; the delay is the main source of change",
+  "variation": "The first cluster lowers its top note from the ninth to the octave after 8 bars",
+  "phrase_ends": "The last bar of 16 leaves the higher cluster hanging into the delay, a soft turn rather than a cadence",
+  "sections": {
+   "intro": "One filtered cluster with the pad",
+   "verse": "Two held clusters per bar",
+   "pre_chorus": "Top note moves to the octave",
+   "chorus": "Cluster widens with the delay",
+   "bridge": "Voice out, texture alone",
+   "breakdown": "One cluster every second bar",
+   "solo": "Cluster answers the lead",
+   "outro": "Cluster decays into the delay tail"
+  },
+  "dynamics": "Velocity 3 to 4, slow attacks and long decays; nothing accents",
+  "register": "MIDI 43..72",
+  "harmony": "Four-note clusters built from root, third, fifth and ninth, no sevenths",
+  "interplay": "Floats above the soft kick and the sub and sits inside the pad; the delay fills the space the percussion leaves",
+  "fake_signs": [
+   "A dry close choir in a delayed mix",
+   "A hard consonant attack",
+   "A busy vocal rhythm over a floating pad",
+   "A triad with no upper colour"
+  ],
+  "references": [
+   {
+    "artist": "Shpongle",
+    "title": "Divine Moments of Truth",
+    "why": "Reverbed vocal clusters over evolving pads"
+   },
+   {
+    "artist": "Bluetech",
+    "title": "Prayers for Rain",
+    "why": "Soft vocal texture with dub tails"
+   },
+   {
+    "artist": "Carbon Based Lifeforms",
+    "title": "Arecibo",
+    "why": "Wordless vocal colour in a wide ambient mix"
+   }
+  ],
+  "sources": [
+   {
+    "source": "David Toop, Ocean of Sound, 1995",
+    "url": "",
+    "supports": "sections"
+   },
+   {
+    "source": "No dedicated backing-vocal method for psychill found",
+    "url": "",
+    "supports": "skeleton, harmony, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "harmony": "low",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Electronic/Voices/ambient",
+  "genre": "Electronic",
+  "instrument": "Voices",
+  "style": "ambient",
+  "app_id": null,
+  "also_called": [
+   "ambient vocal",
+   "drone vocal"
+  ],
+  "era_region": "international, 1970s to now",
+  "tempo_bpm": [
+   60,
+   90
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "free",
+  "swing": "none; the pulse floats",
+  "setup": "One voice or a small wordless choir, recorded in a large room with a long reverb and no close mic",
+  "skeleton": "A root-fifth drone held for the whole bar on an 'mmm', with no attack after the first and no words. If the bar changes at all the drone re-attacks at the midpoint and fades instead of holding straight through.",
+  "figure_length_bars": 1,
+  "repetition": "The drone may repeat for 32 bars or disappear for a whole section",
+  "variation": "The drone re-attacks at the midpoint after 8 bars; sometimes a fifth enters for the second half",
+  "phrase_ends": "There is no fill; the last bar of a phrase simply thins to one voice or to silence",
+  "sections": {
+   "intro": "One root drone, long reverb",
+   "verse": "Root-fifth drone, no words",
+   "pre_chorus": "One voice drops out",
+   "chorus": "Small choir on the same drone",
+   "bridge": "Voice out, pad alone",
+   "breakdown": "One voice, very low",
+   "solo": "A single fifth enters",
+   "outro": "Drone decays into the reverb tail"
+  },
+  "dynamics": "Velocity 2 to 3, no accents; the decay is the event",
+  "register": "MIDI 36..67",
+  "harmony": "Root and fifth only, no third; the drone leaves the mode open",
+  "interplay": "There is no rhythm section to lock with; the voice sits inside the pad's decay and marks time only when a pulse is wanted",
+  "fake_signs": [
+   "A close-mic'd pop vocal with words",
+   "A chord change every bar",
+   "A vibrato that draws attention",
+   "A short, dry note in a long-reverb piece"
+  ],
+  "references": [
+   {
+    "artist": "Brian Eno",
+    "title": "1/1",
+    "why": "Wordless vocal colour inside a slow pad"
+   },
+   {
+    "artist": "Aphex Twin",
+    "title": "Blue Calx",
+    "why": "A soft vocal drone under a wide pad"
+   },
+   {
+    "artist": "Biosphere",
+    "title": "Poa Alpina",
+    "why": "Sparse vocal marks inside a long decay"
+   }
+  ],
+  "sources": [
+   {
+    "source": "David Toop, Ocean of Sound, 1995",
+    "url": "",
+    "supports": "sections"
+   },
+   {
+    "source": "No dedicated backing-vocal method for ambient found",
+    "url": "",
+    "supports": "skeleton, harmony, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "harmony": "low",
+   "interplay": "low"
+  }
+ }
+]

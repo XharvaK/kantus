@@ -1,0 +1,706 @@
+[
+ {
+  "id": "Disco-Dance/Synth/disco",
+  "genre": "Disco-Dance",
+  "instrument": "Synth",
+  "style": "disco",
+  "app_id": null,
+  "also_called": [
+   "disco-string-machine",
+   "solina-disco",
+   "disco-pad"
+  ],
+  "era_region": "US and Europe, 1974-1980",
+  "tempo_bpm": [
+   110,
+   130
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none (straight 16ths; the pad holds across the bar)",
+  "setup": "String machine (ARP String Ensemble, Solina, Crumar) with a slow attack and a wide chorus, plus a monophonic brass or lead synth (Minimoog, ARP Odyssey) for the answers",
+  "skeleton": "A sustained string-machine chord on the downbeat, held for a bar or a half bar, with the top voice moving by step. Short brass or lead stabs answer the vocal in the gaps, usually on the last two beats of a phrase. The pad stays under the mix and the stabs sit above it.",
+  "figure_length_bars": 1,
+  "repetition": "A one-bar pad held for 8 bars; the chord changes are the movement and the stabs are the only rhythm",
+  "variation": "Adds a second pad chord on beat 3, opens the voicing an octave in bar 3, or answers with a brass stab on the 'and' of 4 in bar 7",
+  "phrase_ends": "A one-beat brass answer in bar 4; a two-beat brass and pad swell in bar 8 into the chorus",
+  "sections": {
+   "intro": "String pad alone or with a slow filter opening, 4 to 8 bars",
+   "verse": "Pad sustained under the vocal, stabs sparse",
+   "pre_chorus": "Pad climbs and the brass answers every bar",
+   "chorus": "Pad wider, brass doubled, stabs on the offbeats",
+   "bridge": "Pad and voice, brass out",
+   "breakdown": "Pad alone, or a synth sweep and no chords",
+   "solo": "Brass or lead solo over the pad",
+   "outro": "Pad holds the tonic, brass answers, then a final chord"
+  },
+  "dynamics": "Pad even (5 to 6), brass stabs (7 to 8), and a chorus lift through wider voicings rather than a louder pad",
+  "register": "MIDI 48..88 (C3 to E6; middle C = 60 = C3)",
+  "harmony": "Triads and add9 in the pad, open fifths in the low strings, brass stabs on chord tones; no dense clusters, because the pad must stay transparent",
+  "interplay": "The pad fills the midrange above the bass and below the vocal, and the brass stabs answer the vocal in the gaps the strings leave. The pad and the string section in Round 2 must not double the same voicing.",
+  "fake_signs": [
+   "A fast saw pad with no slow attack or chorus",
+   "Pad chords on every beat instead of sustained",
+   "A pad voiced in the same octave as the vocal",
+   "Brass stabs that land on the kick instead of in the gaps",
+   "No change in pad width between the verse and the chorus"
+  ],
+  "references": [
+   {
+    "artist": "Chic",
+    "title": "Le Freak",
+    "why": "String pad and brass answers over a disco groove"
+   },
+   {
+    "artist": "Sister Sledge",
+    "title": "We Are Family",
+    "why": "Sustained strings under a vocal group"
+   },
+   {
+    "artist": "The Trammps",
+    "title": "Disco Inferno",
+    "why": "String machine pad with brass stabs"
+   },
+   {
+    "artist": "Donna Summer",
+    "title": "Bad Girls",
+    "why": "Synth and strings sharing the top of the arrangement"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Mark Vail, The Synthesizer, 2014",
+    "url": "",
+    "supports": "setup, register, dynamics"
+   },
+   {
+    "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+    "url": "",
+    "supports": "sections, fake_signs"
+   },
+   {
+    "source": "Peter Shapiro, Turn the Beat Around: The Secret History of Disco, 2005",
+    "url": "",
+    "supports": "era_region, sections"
+   },
+   {
+    "source": "No dedicated disco synthesizer method or dataset found; the pad and brass practice is described from the recordings listed and from general synthesis guides",
+    "url": "",
+    "supports": "skeleton, variation"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "harmony": "medium",
+   "variation": "low"
+  }
+ },
+ {
+  "id": "Disco-Dance/Synth/philly-disco",
+  "genre": "Disco-Dance",
+  "instrument": "Synth",
+  "style": "philly-disco",
+  "app_id": null,
+  "also_called": [
+   "philly-string-synth",
+   "mfsb-string-machine",
+   "sweet-string-pad"
+  ],
+  "era_region": "Philadelphia, US, 1973-1979",
+  "tempo_bpm": [
+   108,
+   122
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none (straight 16ths; the pad moves in half bars)",
+  "setup": "String machine or early poly synth with a warm, slow attack and a wide stereo chorus, doubling the real string section or replacing it on smaller dates",
+  "skeleton": "A four-note string chord held for a bar, voiced with the third and seventh inside and the octave on top. The pad swells rather than stabs, and it moves to a new chord on beat 1 or beat 3. The top voice often doubles the string melody a third below.",
+  "figure_length_bars": 1,
+  "repetition": "One sustained chord per bar for 8 bars; the movement is in the voice leading, not the rhythm",
+  "variation": "Adds a ninth to the top voice, re-voices the second chord up a third, or doubles the top voice an octave in bar 3 and bar 7",
+  "phrase_ends": "A one-bar swell and a step up in the top voice in bar 4; a two-bar crescendo into the chorus with the voicing opened",
+  "sections": {
+   "intro": "Pad and strings state the harmony, 8 bars",
+   "verse": "Soft pad under the vocal, top voice low",
+   "pre_chorus": "Pad swells and the top voice rises",
+   "chorus": "Wider voicing, brighter chorus, doubled top voice",
+   "bridge": "Pad alone under the key change",
+   "breakdown": "Pad and voice, no rhythm section",
+   "solo": "Pad under the Rhodes or guitar solo",
+   "outro": "Pad holds the tonic and fades, or ends on a sustained chord"
+  },
+  "dynamics": "Soft and even (4 to 6), with a slow swell rather than an accent; the chorus is wider, not louder",
+  "register": "MIDI 48..88 (C3 to E6; middle C = 60 = C3)",
+  "harmony": "Major and minor seventh chords with a ninth on top, four-note voicings, the third and seventh inside; open fifths in the low voice; smooth voice leading between bars",
+  "interplay": "The pad doubles the string section and sits under the vocal and above the Rhodes. It leaves the midrange to the voice and the bass, and it never doubles the horn line at the same octave.",
+  "fake_signs": [
+   "A thin two-note pad instead of a four-note string voicing",
+   "Fast attack and no swell",
+   "The pad doubling the vocal melody exactly",
+   "A bright digital pad in a warm analog arrangement",
+   "Chord changes on every beat"
+  ],
+  "references": [
+   {
+    "artist": "MFSB",
+    "title": "TSOP (The Sound of Philadelphia)",
+    "why": "String machine and real strings in unison"
+   },
+   {
+    "artist": "The O'Jays",
+    "title": "I Love Music",
+    "why": "Warm pad under a vocal group"
+   },
+   {
+    "artist": "Harold Melvin and the Blue Notes",
+    "title": "Bad Luck",
+    "why": "Slow string swell over a rolling bass"
+   },
+   {
+    "artist": "Lou Rawls",
+    "title": "See You When I Git There",
+    "why": "String pad and horns sharing the top"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Mark Vail, The Synthesizer, 2014",
+    "url": "",
+    "supports": "setup, harmony, register"
+   },
+   {
+    "source": "Alice Echols, Hot Stuff: Disco and the Remaking of American Culture, 2010",
+    "url": "",
+    "supports": "sections, interplay"
+   },
+   {
+    "source": "No dedicated Philadelphia disco synthesizer method found; the string pad is described from the recordings listed and from general synthesis guides",
+    "url": "",
+    "supports": "skeleton, variation, phrase_ends"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "harmony": "medium",
+   "variation": "low"
+  }
+ },
+ {
+  "id": "Disco-Dance/Synth/hi-nrg",
+  "genre": "Disco-Dance",
+  "instrument": "Synth",
+  "style": "hi-nrg",
+  "app_id": null,
+  "also_called": [
+   "hi-nrg-brass",
+   "sequencer-hi-nrg",
+   "80s-dance-synth"
+  ],
+  "era_region": "US (San Francisco) and UK, 1979-1989",
+  "tempo_bpm": [
+   124,
+   140
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none (machine-tight straight 16ths)",
+  "setup": "Poly synth brass (Juno-60, Prophet-5, Oberheim OB-X) with a short attack, plus a monophonic sequencer or arpeggiator (Juno, SH-101, Pro-One) and a string machine for the pad",
+  "skeleton": "Brass stabs on the offbeat 8ths and on the backbeat, short and hard, doubling the piano. The sequencer runs a 16th arpeggio underneath the chorus and drops out in the verse. The string pad holds the chord under both.",
+  "figure_length_bars": 1,
+  "repetition": "A one-bar brass pattern repeated for 8 bars; the arp runs continuously and the filter opens in the chorus",
+  "variation": "Moves a stab to the 'a' of 3, opens the last chord to a sus4, or doubles the arp an octave in bar 3 and bar 7",
+  "phrase_ends": "A one-beat brass stab in bar 4; a two-beat brass and arp run in bar 8 into the chorus",
+  "sections": {
+   "intro": "Arp and pad with the drum machine, 8 bars",
+   "verse": "Brass stabs on the backbeat, arp filtered down, pad soft",
+   "pre_chorus": "Arp opens and the brass drops out for the last beat",
+   "chorus": "Brass stabs and arp together, pad wide, filter open",
+   "bridge": "Arp alone over the pad, brass out",
+   "breakdown": "Pad and voice, or a single brass stab per bar",
+   "solo": "Arp under the synth solo, brass answers at the ends",
+   "outro": "Arp and brass loop, filter closes, then a final stab"
+  },
+  "dynamics": "Hard brass stabs (8), arp even (5 to 7), pad soft (4 to 5); the chorus lifts by opening the filter and adding the arp",
+  "register": "MIDI 48..96 (C3 to C7; middle C = 60 = C3)",
+  "harmony": "Triads and sus4 in the brass, arpeggiated root, third, fifth and octave in the sequencer, open fifths in the pad; no jazz extensions",
+  "interplay": "The brass doubles the piano stabs and the arp fills the 16ths that the bass and piano leave. The pad sits under both. The arp and the bass must not occupy the same octave.",
+  "fake_signs": [
+   "Slow string-like brass with no attack",
+   "An arp that stops and starts with every chord",
+   "Brass and piano playing different rhythms",
+   "An arp in the same octave as the bass",
+   "No filter change between the verse and the chorus"
+  ],
+  "references": [
+   {
+    "artist": "Sylvester",
+    "title": "You Make Me Feel (Mighty Real)",
+    "why": "Brass stabs and a sequencer over a hard four"
+   },
+   {
+    "artist": "Dead or Alive",
+    "title": "You Spin Me Round (Like a Record)",
+    "why": "Synth brass and arp in the chorus"
+   },
+   {
+    "artist": "Patrick Cowley",
+    "title": "Menergy",
+    "why": "Sequencer arp locked to a drum machine"
+   },
+   {
+    "artist": "Divine",
+    "title": "Native Love (Step by Step)",
+    "why": "Hard brass stabs at hi-NRG tempo"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Mark Vail, The Synthesizer, 2014",
+    "url": "",
+    "supports": "setup, register"
+   },
+   {
+    "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+    "url": "",
+    "supports": "sections, fake_signs"
+   },
+   {
+    "source": "Simon Reynolds, Energy Flash, 1998",
+    "url": "",
+    "supports": "era_region"
+   },
+   {
+    "source": "No dedicated hi-NRG synthesizer method found; the brass and arp practice is described from the recordings listed",
+    "url": "",
+    "supports": "skeleton, variation, harmony"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "harmony": "low",
+   "variation": "low"
+  }
+ },
+ {
+  "id": "Disco-Dance/Synth/italo-disco",
+  "genre": "Disco-Dance",
+  "instrument": "Synth",
+  "style": "italo-disco",
+  "app_id": null,
+  "also_called": [
+   "italo-arp",
+   "italo-sequencer",
+   "spaghetti-arp"
+  ],
+  "era_region": "Italy and central Europe, 1983-1989",
+  "tempo_bpm": [
+   100,
+   128
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none (drum-machine straight 16ths)",
+  "setup": "Poly synth arpeggiator (Juno-60, Jupiter-8, Prophet-5) with a short plucky envelope, a stereo chorus and a tempo-synced delay; a string machine or pad underneath",
+  "skeleton": "A continuous 16th-note arpeggio through the chord, root, third, fifth, octave, ascending or ascending-descending, repeated without a rest. The arp is the hook and the pad at once. It runs through the verse at a lower register and opens an octave in the chorus.",
+  "figure_length_bars": 1,
+  "repetition": "Strict mechanical one-bar arpeggio; the chord change moves the notes, the rhythm never changes",
+  "variation": "Turns the arp descending for a bar, adds a ninth at the top, or doubles the root on the last 16th in bar 3 and bar 7",
+  "phrase_ends": "A one-beat run up to the octave in bar 4; a two-beat run with a chromatic approach in bar 8 into the chorus",
+  "sections": {
+   "intro": "Arp alone or with the drum machine, filter opening, 8 bars",
+   "verse": "Arp in the middle register, filter narrow, pad soft",
+   "pre_chorus": "Arp climbs and the filter opens",
+   "chorus": "Arp an octave up, filter open, pad wide",
+   "bridge": "Arp out for a pad or piano break",
+   "breakdown": "A single sustained chord, then the arp returns",
+   "solo": "Arp under the synth solo, with the filter moving",
+   "outro": "Arp continues, filter closes, then a hard edit"
+  },
+  "dynamics": "Even 16ths (5 to 7), with a slight accent on beat 1 and the octave; the chorus lifts through register and filter, not velocity",
+  "register": "MIDI 48..96 (C3 to C7; middle C = 60 = C3)",
+  "harmony": "Triads and minor sevenths arpeggiated root, third, fifth, octave; a ninth at the top of a phrase; no chord stacks, because the lane is monophonic",
+  "interplay": "The arp occupies the 16ths that the bass and piano leave. The bass answers on the offbeats, the piano plays chords between arp notes, and the pad holds the chord. The arp stays above the bass and below the lead.",
+  "fake_signs": [
+   "An arp that changes direction at random",
+   "Arp and bass in the same octave",
+   "A long release that smears the 16ths together",
+   "No filter or register change between the verse and the chorus",
+   "The arp doubling the vocal melody instead of the chord"
+  ],
+  "references": [
+   {
+    "artist": "Baltimora",
+    "title": "Tarzan Boy",
+    "why": "Continuous 16th arp as the hook"
+   },
+   {
+    "artist": "Gazebo",
+    "title": "I Like Chopin",
+    "why": "Arp and piano sharing the harmony"
+   },
+   {
+    "artist": "Ryan Paris",
+    "title": "Dolce Vita",
+    "why": "Arp under a spoken verse"
+   },
+   {
+    "artist": "Sabrina",
+    "title": "Boys (Summertime Love)",
+    "why": "Arp opening an octave in the chorus"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Mark Vail, The Synthesizer, 2014",
+    "url": "",
+    "supports": "setup, register, harmony"
+   },
+   {
+    "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+    "url": "",
+    "supports": "sections"
+   },
+   {
+    "source": "Simon Reynolds, Rip It Up and Start Again, 2005",
+    "url": "",
+    "supports": "era_region"
+   },
+   {
+    "source": "No dedicated Italo-disco synthesizer method found; the arpeggio practice is described from the recordings listed",
+    "url": "",
+    "supports": "skeleton, variation, phrase_ends"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "harmony": "low",
+   "variation": "low"
+  }
+ },
+ {
+  "id": "Disco-Dance/Synth/eurodance",
+  "genre": "Disco-Dance",
+  "instrument": "Synth",
+  "style": "eurodance",
+  "app_id": null,
+  "also_called": [
+   "euro-lead",
+   "90s-dance-lead",
+   "hoover-adjacent-lead"
+  ],
+  "era_region": "Germany, Italy, Netherlands and Sweden, 1992-1999",
+  "tempo_bpm": [
+   126,
+   145
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none (hard-quantised straight 16ths)",
+  "setup": "Bright saw or square lead (Juno, Nord Lead, Virus, later soft synths) with a short attack, portamento off and a stereo delay; a second synth for the brass or rave stabs",
+  "skeleton": "A monophonic 16th-note hook in a minor key: the riff runs root, b3, 4, 5 and octave in a syncopated pattern, with rests that leave room for the piano stabs. The hook states the chorus melody and answers the vocal in the verse.",
+  "figure_length_bars": 2,
+  "repetition": "A two-bar hook repeated for 8 bars, with the last bar varied at the section end.",
+  "variation": "Moves the accent from beat 2 to the 'and' of 2, adds a grace note, or climbs to the octave in bar 3 and bar 7",
+  "phrase_ends": "A one-beat octave pickup in bar 4; a two-beat climb and a held octave in bar 8 into the chorus",
+  "sections": {
+   "intro": "The hook alone over drums and offbeat bass, 8 bars",
+   "verse": "The hook answers the rap in the gaps, filtered",
+   "pre_chorus": "The hook climbs and the filter opens",
+   "chorus": "The hook doubles the vocal melody an octave up, bright and wide",
+   "bridge": "The hook drops out for the piano break",
+   "breakdown": "A single held note or a filtered sweep",
+   "solo": "The hook becomes the solo, with extra octave jumps",
+   "outro": "The hook repeats and stops on the tonic"
+  },
+  "dynamics": "Even lead (7 to 8), with the octave accents at 9; the chorus lifts through doubling and delay, not through a louder single line",
+  "register": "MIDI 55..96 (G3 to C7; middle C = 60 = C3)",
+  "harmony": "Key-relative degrees: root, b3, 4, fifth and octave; the b3 gives the minor colour and the hook stays in the minor key through the i-VI-III-VII progression rather than following each chord.",
+  "interplay": "The lead answers the vocal and never doubles it in the verse. It sits above the piano stabs and the offbeat bass, and it leaves the low midrange to the rap. In the chorus it doubles the sung melody an octave up.",
+  "fake_signs": [
+   "A lead that plays a scale instead of the chord",
+   "A straight 8th arpeggio with no syncopation",
+   "The hook doubling the vocal in the verse",
+   "Long portamento slides in a hard-quantised arrangement",
+   "A soft pad lead where the style needs a bright saw"
+  ],
+  "references": [
+   {
+    "artist": "Snap!",
+    "title": "Rhythm Is a Dancer",
+    "why": "Lead hook answering a rap vocal"
+   },
+   {
+    "artist": "Haddaway",
+    "title": "What Is Love",
+    "why": "Bright lead over piano stabs"
+   },
+   {
+    "artist": "Corona",
+    "title": "The Rhythm of the Night",
+    "why": "Hook doubled in the chorus"
+   },
+   {
+    "artist": "2 Unlimited",
+    "title": "No Limit",
+    "why": "Hard lead and rave stabs at the top of the tempo range"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Mark Vail, The Synthesizer, 2014",
+    "url": "",
+    "supports": "setup, register"
+   },
+   {
+    "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+    "url": "",
+    "supports": "sections, fake_signs"
+   },
+   {
+    "source": "John Seabrook, The Song Machine, 2015",
+    "url": "",
+    "supports": "era_region, sections"
+   },
+   {
+    "source": "No dedicated Eurodance synthesizer method found; the lead practice is described from the recordings listed",
+    "url": "",
+    "supports": "skeleton, variation, harmony"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "harmony": "low",
+   "variation": "low"
+  }
+ },
+ {
+  "id": "Disco-Dance/Synth/nu-disco",
+  "genre": "Disco-Dance",
+  "instrument": "Synth",
+  "style": "nu-disco",
+  "app_id": null,
+  "also_called": [
+   "neo-disco-arp",
+   "cosmic-arp",
+   "disco-house-synth"
+  ],
+  "era_region": "Europe and US, 2001-present",
+  "tempo_bpm": [
+   100,
+   124
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none (straight 16ths with a played, slightly loose arp)",
+  "setup": "Analog or virtual-analog poly synth (Juno, Prophet, Korg Polysix) with a soft attack, a low-pass filter and a tempo-synced delay; the arp is often played by hand rather than latched",
+  "skeleton": "A sparse arpeggio in eighth notes, root, fifth, octave, third, with rests between notes and a delay that fills the gaps. It runs under the verse and opens in the chorus. The pad holds a chord underneath but stays out of the arp's octave.",
+  "figure_length_bars": 2,
+  "repetition": "A two-bar arp phrase repeated for 8 bars, with the delay creating the density the notes leave out",
+  "variation": "Adds a ninth at the top, drops a note for a bar, or moves the octave to the 'and' of 3 in bar 3 and bar 7",
+  "phrase_ends": "A one-beat rising arp figure in bar 4; a two-beat run with a delay tail in bar 8 into the chorus",
+  "sections": {
+   "intro": "Arp with the filter closed and the delay wide, 8 bars",
+   "verse": "Sparse arp, pad soft, filter half open",
+   "pre_chorus": "Filter opens and the arp climbs",
+   "chorus": "Arp an octave up, delay shorter, pad wide",
+   "bridge": "Arp out for the groove break",
+   "breakdown": "A single delayed note or a filtered sweep",
+   "solo": "Arp under the lead, with the filter moving",
+   "outro": "Arp repeats, filter closes, delay tail ends the track"
+  },
+  "dynamics": "Played and uneven (5 to 7), with the delay and filter doing the lift; no hard accents",
+  "register": "MIDI 48..92 (C3 to G6; middle C = 60 = C3)",
+  "harmony": "Triads and minor sevenths arpeggiated root, fifth, octave and third; a ninth at the top of a phrase; open fifths in the pad",
+  "interplay": "The arp fills the gaps the live bass and percussion leave, and the delay makes the space sound full. The pad sits below the arp and above the bass. The arp never doubles the vocal melody.",
+  "fake_signs": [
+   "A dense 16th arp with no rests",
+   "A hard-quantised arp in a live-feel groove",
+   "No delay, so the arp sounds dry and thin",
+   "Arp and pad in the same octave",
+   "The filter opening in one bar instead of across a section"
+  ],
+  "references": [
+   {
+    "artist": "Metro Area",
+    "title": "Miura",
+    "why": "Sparse cosmic arp over a live disco groove"
+   },
+   {
+    "artist": "Lindstrom",
+    "title": "I Feel Space",
+    "why": "Delayed arp and filtered pad"
+   },
+   {
+    "artist": "Todd Terje",
+    "title": "Inspector Norse",
+    "why": "Played arp with space and delay"
+   },
+   {
+    "artist": "Hercules and Love Affair",
+    "title": "Blind",
+    "why": "Synth layers around a live rhythm section"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Mark Vail, The Synthesizer, 2014",
+    "url": "",
+    "supports": "setup, register"
+   },
+   {
+    "source": "Simon Reynolds, Retromania, 2011",
+    "url": "",
+    "supports": "era_region, sections"
+   },
+   {
+    "source": "No dedicated nu-disco synthesizer method found; the arp practice is described from the recordings listed",
+    "url": "",
+    "supports": "skeleton, variation, harmony"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "low",
+   "harmony": "low",
+   "variation": "low"
+  }
+ },
+ {
+  "id": "Disco-Dance/Synth/french-touch",
+  "genre": "Disco-Dance",
+  "instrument": "Synth",
+  "style": "french-touch",
+  "app_id": null,
+  "also_called": [
+   "filter-sweep-pad",
+   "french-house-pad",
+   "filtered-chord-swell"
+  ],
+  "era_region": "France, 1995-2008",
+  "tempo_bpm": [
+   100,
+   124
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none (sample-tight straight 16ths)",
+  "setup": "Poly synth pad or a sampled disco chord through a resonant low-pass filter with a slow envelope and a long release; a second synth for the talkbox or vocoder lead",
+  "skeleton": "A four-note filtered chord held for a bar, struck on the downbeat and left to decay while the filter opens. A second chord on beat 3 keeps the harmony moving. The pad is the arrangement: it swells across 8 or 16 bars rather than playing a rhythm.",
+  "figure_length_bars": 1,
+  "repetition": "One chord per bar, repeated without rhythmic variation; the filter sweep is the only change",
+  "variation": "Adds a ninth to the top voice, moves the second chord to the 'and' of 2, or doubles the pad an octave in bar 3 and bar 7",
+  "phrase_ends": "A one-beat filter swell in bar 4; a two-beat chord swell with the filter fully open in bar 8 into the chorus",
+  "sections": {
+   "intro": "Pad with the filter closed, 8 to 16 bars",
+   "verse": "Pad half open under the vocal, one chord per bar",
+   "pre_chorus": "Filter sweeps open over 4 bars",
+   "chorus": "Filter fully open, pad wider, a second chord on beat 3",
+   "bridge": "Pad out, or a single filtered chord",
+   "breakdown": "Pad narrow and delayed under the vocoder",
+   "solo": "Pad under the talkbox lead",
+   "outro": "Filter closes on the pad, then a hard edit"
+  },
+  "dynamics": "Soft attacks (5 to 6), long releases, and a filter sweep instead of a velocity change",
+  "register": "MIDI 48..88 (C3 to E6; middle C = 60 = C3)",
+  "harmony": "Major and minor seventh chords with a ninth on top, four-note voicings, open fifths in the low voice; no plain triads",
+  "interplay": "The pad fills the space above the bass and below the vocal, and its filter moves with the drum bus so the whole mix breathes. It leaves the midrange clear for the vocal and never doubles the filtered keyboard chords in the Keys folder at the same octave.",
+  "fake_signs": [
+   "A static pad with no filter movement",
+   "Short dry chords instead of long swells",
+   "Plain triads with no seventh or ninth",
+   "A pad that changes chord on every beat",
+   "A bright digital pad in a warm filtered arrangement"
+  ],
+  "references": [
+   {
+    "artist": "Daft Punk",
+    "title": "One More Time",
+    "why": "Filtered pad swelling across the arrangement"
+   },
+   {
+    "artist": "Stardust",
+    "title": "Music Sounds Better with You",
+    "why": "One chord loop with the filter as the hook"
+   },
+   {
+    "artist": "Modjo",
+    "title": "Lady (Hear Me Tonight)",
+    "why": "Filtered chords under a dry kit"
+   },
+   {
+    "artist": "Cassius",
+    "title": "1999",
+    "why": "Filter-house pad with a long release"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Mark Vail, The Synthesizer, 2014",
+    "url": "",
+    "supports": "setup, register"
+   },
+   {
+    "source": "Ben Cardew, Daft Punk's Discovery: The Future Unfurled, 2021",
+    "url": "",
+    "supports": "era_region, sections, setup"
+   },
+   {
+    "source": "Simon Reynolds, Retromania, 2011",
+    "url": "",
+    "supports": "era_region, sections"
+   },
+   {
+    "source": "No dedicated French touch synthesizer method found; the filtered pad practice is described from the recordings listed",
+    "url": "",
+    "supports": "skeleton, variation, harmony"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "harmony": "low",
+   "variation": "low"
+  }
+ }
+]

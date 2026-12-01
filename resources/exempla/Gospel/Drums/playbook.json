@@ -1,0 +1,590 @@
+[
+  {
+    "id": "Gospel/Drums/traditional-gospel",
+    "genre": "Gospel",
+    "instrument": "Drums",
+    "style": "traditional-gospel",
+    "app_id": "gospel",
+    "also_called": [
+      "church gospel",
+      "sanctuary gospel",
+      "devotional gospel"
+    ],
+    "era_region": "US, 1930s to present",
+    "tempo_bpm": [
+      60,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none in 4/4; the 12/8 variant is a triplet shuffle (see gospel-shuffle)",
+    "setup": "20 or 22 inch kick, deep 5.5 or 6.5 inch snare, 20 or 22 inch ride, 14 inch hats, one crash; light sticks or rods for the devotional sections",
+    "skeleton": "Ride carries the 8th-note pulse; kick on 1 and 3; snare on 2 and 4 with the hi-hat foot doubling the backbeat; no 16th hats in the verse; the last beat of a phrase is left open for the choir.",
+    "figure_length_bars": 1,
+    "repetition": "One groove for the verse and one for the chorus, repeated for whole sections; changes only at 4-bar and 8-bar boundaries",
+    "variation": "Adds a kick push on the 'and' of 2 or 3, a ghost snare on the last 16th, or a ride bell accent on the last beat; the drive doubles the hats but not the tempo",
+    "phrase_ends": "A 1-beat snare and tom fill inside bar 4; a 2-beat tom run into the chorus in bar 8; the last bar of a vamp ends on a crash and a held chord",
+    "sections": {
+      "intro": "Ride and hi-hat foot only for 4 bars, then kick and snare on bar 5",
+      "verse": "Ride 8ths, kick 1 and 3, snare 2 and 4, no crash",
+      "pre_chorus": "Walk-up in the last bar with a small snare fill in beat 4",
+      "chorus": "Crash on bar 1, ride bell or 8th hats, kick on 1, the 'a' of 1, 3 and the 'a' of 3, harder backbeat",
+      "bridge": "Half-time or stop; ride alone under the organ",
+      "breakdown": "Choir pause: ride or silence, no fills",
+      "solo": "Keeps the ride and answers the organ in 2-bar phrases",
+      "outro": "Amen cadence; the final crash lands on the last tonic only"
+    },
+    "dynamics": "Ride 5-7 with a lift on the downbeats; snare 7-9 on the backbeat; ghost notes 1-3 only in the drive; crash 8-9 once per section",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks the kick to the bass's beat-1 and beat-3 roots; leaves beat 4 open for the choir; follows the organ's swell rather than leading it",
+    "fake_signs": [
+      "Pop backbeat with closed 16th hats instead of a ride",
+      "A crash every 8 bars instead of once per section",
+      "16th-note hats and busy ghost notes in a slow devotional verse",
+      "Filling under the choir pause instead of leaving it open",
+      "A dead-straight grid with no triplet undercurrent"
+    ],
+    "references": [
+      {
+        "artist": "Mahalia Jackson",
+        "title": "Move On Up a Little Higher",
+        "why": "Slow devotional feel and the church cadence"
+      },
+      {
+        "artist": "Rev. James Cleveland",
+        "title": "Peace Be Still",
+        "why": "Organ-led traditional band with a walking bass"
+      },
+      {
+        "artist": "Aretha Franklin",
+        "title": "Amazing Grace",
+        "why": "Live church drumming that rides rather than crashes"
+      },
+      {
+        "artist": "The Staple Singers",
+        "title": "Uncloudy Day",
+        "why": "Sparse guitar-led traditional groove"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Chris Johnson, Pop, R&B and Gospel Drumming, Hal Leonard",
+        "url": "https://www.halleonard.com/product/288909/pop-rb-and-gospel-drumming",
+        "supports": "skeleton, sections, dynamics, interplay"
+      },
+      {
+        "source": "Larnell Lewis, Seven Gospel Beats That You Must Know, Drumeo lesson",
+        "url": "https://www.youtube.com/watch?v=8C042ZMLR98",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Vincent Golly, Analyzing Gospel Chops, AMA Verlag, 2018",
+        "url": "",
+        "supports": "variation, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "medium",
+      "dynamics": "high"
+    }
+  },
+  {
+    "id": "Gospel/Drums/quartet",
+    "genre": "Gospel",
+    "instrument": "Drums",
+    "style": "quartet",
+    "app_id": null,
+    "also_called": [
+      "gospel quartet",
+      "jubilee quartet",
+      "quartet singing"
+    ],
+    "era_region": "US, 1940s to 1970s, revived from the 1990s",
+    "tempo_bpm": [
+      76,
+      118
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none, or a light triplet undercurrent; the older 12/8 rocking variant is gospel-shuffle",
+    "setup": "Small kit: 20 inch kick, snare with a press-roll action, one ride, closed hats; tambourine and hand claps from the group; guitar and bass carry the low end",
+    "skeleton": "Kick on 1 and 3; snare and claps together on 2 and 4; ride on the downbeats with closed hats on the offbeats; a press roll on the snare fills the last bar of a section.",
+    "figure_length_bars": 1,
+    "repetition": "Two-beat cell repeated for the whole song; the only written change is the press roll at the section end",
+    "variation": "Adds a kick on the 'and' of 2, an open hat on the 'and' of 4, or a ghost snare on the last 16th",
+    "phrase_ends": "Press roll across beat 4 in the last bar of a verse or chorus; a unison hit ends the tag",
+    "sections": {
+      "intro": "Tambourine and guitar set the tempo, drums enter on bar 3",
+      "verse": "Two-beat feel, light ride, snare and claps on 2 and 4",
+      "pre_chorus": "Press roll in the last bar",
+      "chorus": "Harder snare, tambourine 8ths, ride bell",
+      "bridge": "Stop-time or a cappella, drums out",
+      "breakdown": "A cappella, claps only",
+      "solo": "Guitar break over the two-beat",
+      "outro": "Tag twice, then a final unison hit"
+    },
+    "dynamics": "Snare 7-9, claps 4-6, ride 5-7, press roll builds from 4 to 8 across the bar",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Snare and claps share the backbeat; the bass and bass singer own beats 1 and 3; the guitar chops on the offbeats and leaves the voices alone",
+    "fake_signs": [
+      "A modern pop kit with 16th hats in a 1950s arrangement",
+      "No tambourine and no claps on 2 and 4",
+      "Chords on every beat with no space for the voices",
+      "No press roll or cymbal lift at the section change",
+      "A full drum solo in a two-and-a-half-minute quartet song"
+    ],
+    "references": [
+      {
+        "artist": "The Soul Stirrers",
+        "title": "Touch the Hem of His Garment",
+        "why": "Sparse backing behind a lead quartet voice"
+      },
+      {
+        "artist": "Paul Simon with the Dixie Hummingbirds",
+        "title": "Loves Me Like a Rock",
+        "why": "Two-beat groove with hand claps"
+      },
+      {
+        "artist": "The Mighty Clouds of Joy",
+        "title": "Mighty High",
+        "why": "Later quartet with a full kit and a disco-adjacent drive"
+      },
+      {
+        "artist": "The Golden Gate Quartet",
+        "title": "Rock My Soul",
+        "why": "Jubilee quartet phrasing and a light backbeat"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated quartet drum method or dataset found; the kit detail is drawn from quartet recordings and the histories below",
+        "url": "",
+        "supports": "skeleton, variation"
+      },
+      {
+        "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Horace Clarence Boyer, How Sweet the Sound: The Golden Age of Gospel, 1995",
+        "url": "",
+        "supports": "era_region, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Gospel/Drums/contemporary-gospel",
+    "genre": "Gospel",
+    "instrument": "Drums",
+    "style": "contemporary-gospel",
+    "app_id": null,
+    "also_called": [
+      "modern gospel",
+      "gospel chops",
+      "urban gospel"
+    ],
+    "era_region": "US, 1990s to present",
+    "tempo_bpm": [
+      70,
+      108
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the pocket sits slightly behind the click rather than swinging",
+    "setup": "22 inch kick, dry 5.5 inch snare, 14 inch hats, two crashes, 8, 10 and 12 inch toms tuned high for linear fills; rods for the devotional sections",
+    "skeleton": "kick on 1, the 'a' of 1, 3, the 'and' of 3 and the 'and' of 4; snare on 2 and 4 with ghost notes on the 'a' of 2 and the last 16th; 16th hats accented on the downbeats; an open hat on the 'and' of 4 in the chorus; linear gospel fills at 4-bar and 8-bar boundaries.",
+    "figure_length_bars": 2,
+    "repetition": "A 2-bar cell repeated through the verse; the chorus opens the hats and the kick but keeps the same ghost-note map",
+    "variation": "Adds a kick on the 'and' of 2, moves the last beat to toms, or replaces a ghost note with a flam; fills stay in the last beat of bar 4 and the last 2 beats of bar 8",
+    "phrase_ends": "Small linear fill in the last beat of bar 4; a longer linear run over the last 2 beats of bar 8; the vamp ends with a unison stop",
+    "sections": {
+      "intro": "Filtered groove or a 1-bar fill into the verse",
+      "verse": "Tight kick and ghost notes, 16th hats, no crash",
+      "pre_chorus": "Floor tom or doubled snare build, 1 beat of silence before the chorus",
+      "chorus": "Crash on bar 1, open hat on the 'and' of 4, busier kick, harder backbeat",
+      "bridge": "Half-time for 4 to 8 bars, then a fill back to the drive",
+      "breakdown": "Choir pause: stop on beat 1, organ holds, drums out",
+      "solo": "Keeps the pocket and answers the organ with 1-bar linear fills",
+      "outro": "Vamp, tag, unison stop or a ride-out with ad-libs"
+    },
+    "dynamics": "Kick 8-9 on the downbeats, snare 8-9 on the backbeat, ghosts 1-3, hats 6-8 with 3-5 between; the chorus adds 1 to every accent",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and bass share the 16th syncopation; ghost notes leave room for the bass; the drummer fills only where the vocal stops; the organ pad covers the sustain",
+    "fake_signs": [
+      "A straight pop groove with no ghost notes and no linear fills",
+      "Crashing on every 8-bar boundary instead of at section starts",
+      "A rock tom fill in place of a linear 16th grouping",
+      "No open hat or hat lift in the chorus",
+      "Playing the same density through the verse, chorus and vamp"
+    ],
+    "references": [
+      {
+        "artist": "Kirk Franklin",
+        "title": "Stomp",
+        "why": "Programmed-adjacent modern gospel pocket with a live kit"
+      },
+      {
+        "artist": "Hezekiah Walker",
+        "title": "Every Praise",
+        "why": "Bright 16th-hat chorus and a hard backbeat"
+      },
+      {
+        "artist": "Donnie McClurkin",
+        "title": "Stand",
+        "why": "Slow contemporary gospel with heavy ghost notes"
+      },
+      {
+        "artist": "Fred Hammond",
+        "title": "No Weapon",
+        "why": "Bass and kick lock under a choir"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Chris Johnson, Pop, R&B and Gospel Drumming, Hal Leonard",
+        "url": "https://www.halleonard.com/product/288909/pop-rb-and-gospel-drumming",
+        "supports": "skeleton, sections, dynamics, interplay"
+      },
+      {
+        "source": "Larnell Lewis, Seven Gospel Beats That You Must Know, Drumeo lesson",
+        "url": "https://www.youtube.com/watch?v=8C042ZMLR98",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Vincent Golly, Analyzing Gospel Chops, AMA Verlag, 2018",
+        "url": "",
+        "supports": "variation, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high",
+      "dynamics": "high"
+    }
+  },
+  {
+    "id": "Gospel/Drums/praise-break",
+    "genre": "Gospel",
+    "instrument": "Drums",
+    "style": "praise-break",
+    "app_id": null,
+    "also_called": [
+      "shout break",
+      "shout music",
+      "praise break shout"
+    ],
+    "era_region": "US black church, 1970s to present",
+    "tempo_bpm": [
+      130,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the triplet feel is in the organ, not in the drums",
+    "setup": "22 inch kick, snare tuned high and dry, 14 inch hats, ride bell, two crashes, toms for the 2-bar fills",
+    "skeleton": "Kick on every beat with 16th pushes, snare on 2 and 4, ride bell on 8ths, crash on the first beat of each 8-bar shout; the band stops on beat 1 every 4 or 8 bars and restarts together.",
+    "figure_length_bars": 2,
+    "repetition": "A 2-bar shout cell repeated 4 times, with a stop or a key lift every 8 bars",
+    "variation": "Adds a kick on the 'and' of 2, an open hat on the 'and' of 4, or a 1-bar tom fill; the last 2 bars of a shout double the crash",
+    "phrase_ends": "A 1-bar snare and tom fill at the end of every 4-bar phrase; the final bar ends on a unison hit with the band",
+    "sections": {
+      "intro": "Organ gliss or a drum pickup, 1 or 2 bars",
+      "verse": "The shout figure at full energy for 8 bars",
+      "pre_chorus": "Stop-time bar or a break on beat 1",
+      "chorus": "Shout repeats with the organ an octave higher and the bass walking",
+      "bridge": "Key lift or an organ-and-drum trade",
+      "breakdown": "One bar of drums alone, or claps with no band",
+      "solo": "Organ solo or a drum-and-organ trade over the shout",
+      "outro": "Final unison hit on beat 1, then silence or a held chord"
+    },
+    "dynamics": "Everything 8-9; crashes on the first beat of each 8-bar phrase, ghost notes almost absent",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The drums answer the organ's shout lick; the bass doubles the lick or walks; the band stops and starts with the drums; the choir claps on 2 and 4",
+    "fake_signs": [
+      "Playing it at 110 BPM",
+      "No stop-time and no unison hits, so the band sounds like it is looping",
+      "Crashing on every bar instead of every 8-bar phrase",
+      "A generic rock fill instead of a 2-bar shout fill",
+      "No key lift and no organ lead"
+    ],
+    "references": [
+      {
+        "artist": "Hezekiah Walker",
+        "title": "Every Praise",
+        "why": "Fast praise with a shouting choir"
+      },
+      {
+        "artist": "Israel & New Breed",
+        "title": "Again I Say Rejoice",
+        "why": "Live praise break energy and band stops"
+      },
+      {
+        "artist": "Kirk Franklin",
+        "title": "Stomp",
+        "why": "Fast syncopated gospel with a break"
+      },
+      {
+        "artist": "Kurt Carr",
+        "title": "God Great God",
+        "why": "Full-band shout with organ lead"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Vincent Golly, Analyzing Gospel Chops, AMA Verlag, 2018",
+        "url": "",
+        "supports": "variation, phrase_ends"
+      },
+      {
+        "source": "Chris Johnson, Pop, R&B and Gospel Drumming, Hal Leonard",
+        "url": "https://www.halleonard.com/product/288909/pop-rb-and-gospel-drumming",
+        "supports": "skeleton, sections, dynamics, interplay"
+      },
+      {
+        "source": "Larnell Lewis, Seven Gospel Beats That You Must Know, Drumeo lesson",
+        "url": "https://www.youtube.com/watch?v=8C042ZMLR98",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Gospel/Drums/gospel-shuffle",
+    "genre": "Gospel",
+    "instrument": "Drums",
+    "style": "gospel-shuffle",
+    "app_id": null,
+    "also_called": [
+      "12/8 gospel",
+      "rocking gospel",
+      "triplet gospel"
+    ],
+    "era_region": "US, 1940s to present",
+    "tempo_bpm": [
+      84,
+      116
+    ],
+    "meters": [
+      {
+        "meter": "12/8",
+        "grouping": "3+3+3+3"
+      }
+    ],
+    "feel": "shuffle",
+    "swing": "full triplet shuffle; the ride plays the four beats and the hat closes the third triplet",
+    "setup": "20 or 22 inch kick, snare with wires, ride, closed hats, one crash; light sticks; the kit stays small",
+    "skeleton": "Ride on the four beats, closed hat on the third triplet of each beat, kick on 1 and 3, snare on 2 and 4; the last triplet of the bar is the fill slot; no 16th notes.",
+    "figure_length_bars": 1,
+    "repetition": "The same 12/8 cell for the whole song; the only change is the fill in the last triplet of a 4-bar phrase",
+    "variation": "Adds a kick on the third triplet of 2, opens the hat on the last triplet of 4, or plays a triplet snare fill in the last group",
+    "phrase_ends": "A triplet snare and tom fill across the last two beats of bar 4 and bar 8; a crash on the first beat of the drive",
+    "sections": {
+      "intro": "Ride and hat alone for 2 bars, then piano and bass",
+      "verse": "Light ride and hat, soft backbeat, no crash",
+      "pre_chorus": "Walk-up in the last bar with a triplet snare fill",
+      "chorus": "Ride bell, tambourine, harder backbeat, crash on bar 1",
+      "bridge": "Half-time or a stop; ride continues under the organ",
+      "breakdown": "Choir pause: ride alone or silence",
+      "solo": "Keeps the 12/8 and answers the piano on the snare",
+      "outro": "Tag, amen cadence, ride still going"
+    },
+    "dynamics": "Ride 5-7 with a lift on the four beats; hat 3-5; snare 7-9; the fill triplet rises to 8",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Ride and hat define the triplet grid for the bass and piano; the snare leaves the third triplet open for the piano's comp; the bass walks with the kick on 1 and 3",
+    "fake_signs": [
+      "A 4/4 pop groove labelled 12/8",
+      "Hi-hat on every 8th instead of the third triplet of each beat",
+      "Straight 16th hats over a triplet bass",
+      "Bass on the beat only, with no triplet pickup",
+      "Crashing every 4 bars in a 12-bar phrase"
+    ],
+    "references": [
+      {
+        "artist": "Mahalia Jackson",
+        "title": "Precious Lord, Take My Hand",
+        "why": "Slow triplet feel with a church cadence"
+      },
+      {
+        "artist": "The Swan Silvertones",
+        "title": "Mary Don't You Weep",
+        "why": "Rocking 12/8 quartet shuffle"
+      },
+      {
+        "artist": "Rev. James Cleveland",
+        "title": "Peace Be Still",
+        "why": "Slow 12/8 with organ and walking bass"
+      },
+      {
+        "artist": "Aretha Franklin",
+        "title": "Amazing Grace",
+        "why": "Live 12/8 feel with a full band"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Larnell Lewis, Seven Gospel Beats That You Must Know, Drumeo lesson",
+        "url": "https://www.youtube.com/watch?v=8C042ZMLR98",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Chris Johnson, Pop, R&B and Gospel Drumming, Hal Leonard",
+        "url": "https://www.halleonard.com/product/288909/pop-rb-and-gospel-drumming",
+        "supports": "skeleton, sections, dynamics, interplay"
+      },
+      {
+        "source": "No dedicated gospel-shuffle drum method found; the 12/8 ride and hat pattern is drawn from quartet and congregational recordings",
+        "url": "",
+        "supports": "sections, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Gospel/Drums/worship",
+    "genre": "Gospel",
+    "instrument": "Drums",
+    "style": "worship",
+    "app_id": null,
+    "also_called": [
+      "praise and worship",
+      "congregational worship",
+      "slow worship"
+    ],
+    "era_region": "Global church, 1990s to present",
+    "tempo_bpm": [
+      60,
+      76
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the 6/8 variant is a compound feel, not a swing",
+    "setup": "Small kit or cajon: soft 20 inch kick, snare with brushes or a side stick, quiet hats, one crash used once; rods for the verse",
+    "skeleton": "Soft kick on 1 and 3, side stick on 3, quiet 8th hats; no 16ths and no crash until the bridge; the kit enters on the second verse or the chorus.",
+    "figure_length_bars": 1,
+    "repetition": "One half-time cell for the whole song; the kit may sit out the first verse entirely",
+    "variation": "Adds a soft kick pickup on the last 16th, opens the hat on the 'and' of 2, or moves from side stick to a soft snare in the chorus",
+    "phrase_ends": "A 2-step tom pickup in the last beat of bar 8 into the bridge; the final bar lands on a soft kick and no crash",
+    "sections": {
+      "intro": "No drums; piano or pad alone for 8 bars",
+      "verse": "Kit out or side stick only, quiet hats, no fills",
+      "pre_chorus": "Side stick to soft snare, bass to half notes",
+      "chorus": "Soft kick and snare, 8th shaker or hat, no crash",
+      "bridge": "One crash on bar 1, full kit for 8 bars, then a pull-back",
+      "breakdown": "Band drops to piano and pad, or stops for voices",
+      "solo": "A short piano or guitar line between verses, never under the congregation",
+      "outro": "Repeat the tag, hold the tonic, no final crash"
+    },
+    "dynamics": "Kick 3-5, side stick 4-5, hats 2-3, crash 5-6 once at the bridge",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The drums follow the piano and pad, not the other way round; the bass plays whole notes and leaves the vocal range open; the kit stays out until the song needs it",
+    "fake_signs": [
+      "A full pop groove in the first verse",
+      "A crash at every 8-bar boundary",
+      "16th hats and fills under the vocal",
+      "Bass playing 8th notes from bar 1",
+      "The same density in the verse and the bridge"
+    ],
+    "references": [
+      {
+        "artist": "Hillsong Worship",
+        "title": "What a Beautiful Name",
+        "why": "Slow build with a late drum entry"
+      },
+      {
+        "artist": "Bethel Music",
+        "title": "Goodness of God",
+        "why": "Sparse verse and a wide bridge"
+      },
+      {
+        "artist": "Chris Tomlin",
+        "title": "How Great Is Our God",
+        "why": "Congregational tempo and a soft backbeat"
+      },
+      {
+        "artist": "Tim Hughes",
+        "title": "Here I Am to Worship",
+        "why": "Devotional verse with no kit"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Larnell Lewis, Seven Gospel Beats That You Must Know, Drumeo lesson",
+        "url": "https://www.youtube.com/watch?v=8C042ZMLR98",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Chris Johnson, Pop, R&B and Gospel Drumming, Hal Leonard",
+        "url": "https://www.halleonard.com/product/288909/pop-rb-and-gospel-drumming",
+        "supports": "skeleton, sections, dynamics, interplay"
+      },
+      {
+        "source": "No dedicated worship drum method or dataset found; the half-time detail is drawn from congregational recordings and the Larnell Lewis ballad lesson",
+        "url": "",
+        "supports": "sections, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "interplay": "medium"
+    }
+  }
+]

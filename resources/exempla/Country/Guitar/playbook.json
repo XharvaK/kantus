@@ -1,0 +1,522 @@
+[
+ {
+  "id": "Country/Guitar/country-two-beat",
+  "genre": "Country",
+  "instrument": "Guitar",
+  "style": "country-two-beat",
+  "app_id": null,
+  "also_called": ["boom-chuck guitar", "flattop two-beat", "Hank-era acoustic"],
+  "era_region": "US South and Nashville, about 1947-1965",
+  "tempo_bpm": [90, 130],
+  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+  "feel": "straight",
+  "swing": "none; the pulse is felt in two, beats 1 and 3",
+  "setup": "Dreadnought flattop with a heavy flatpick, bronze strings, close-miked at the twelfth fret; no pickup, no compression, the pick noise left in",
+  "skeleton": "The boom-chuck: a low root-fifth dyad on beat 1, a three-note chuck on beat 2, the fifth-octave boom on beat 3 and the chuck again on beat 4. The thumb plays the booms, the fingers or the pick catch the chucks, and every chord is released as the next one starts.",
+  "figure_length_bars": 1,
+  "repetition": "The two-beat repeats bar for bar for as long as the chord lasts; the guitar is the metronome of the style and is not expected to vary",
+  "variation": "Almost none inside a verse: a walk-up 5-6-b7 replaces the last chuck at the end of a four-bar line, and the bass note on beat 3 may drop an octave in the chorus",
+  "phrase_ends": "Bar 4 of a phrase gets a 5-6-b7 walk into the next chord; the last bar of a verse adds a sixth-flat-seventh dyad on the 'and' of 4",
+  "sections": {
+   "intro": "Four bars of chuck alone, no booms, to set the tempo",
+   "verse": "Full boom-chuck, booms at 7 and chucks at 5-6, no fills",
+   "pre_chorus": "The same two-beat with a crescendo and a walk-up in the last bar",
+   "chorus": "Chucks move up an octave and gain a third note, booms louder",
+   "bridge": "Chuck only, the booms left to the bass",
+   "breakdown": "One strum per bar, everything else silent",
+   "solo": "Boom-chuck under the fiddle or steel, no fills between phrases",
+   "outro": "Turnaround twice, then a beat-1 boom and a ringing chuck"
+  },
+  "dynamics": "Booms 6-7, chucks 5-6, chorus 7-8; the backbeat chucks are the loudest notes and the beat-3 boom is the quietest",
+  "register": "MIDI 45..79 (open-position chords around C3 to G4)",
+  "harmony": "Root and fifth for the booms, root-third-fifth for the chucks; no sevenths except the b7 in the walk-up, no added ninths until the chorus",
+  "interplay": "The booms lock with the bass root and the kick, the chucks land with the snare on 2 and 4; the guitar leaves beat 4 of the last bar to the fiddle or steel answer",
+  "fake_signs": [
+   "Strumming every 8th instead of separating boom and chuck",
+   "Chucks on beats 1 and 3, so the guitar fights the bass",
+   "Every chord held for a whole bar, with no release between chords",
+   "A pick attack so soft that the chuck loses its percussive edge",
+   "A chorus played at the same volume as the verse"
+  ],
+  "references": [
+   {"artist": "Hank Williams", "title": "Hey Good Lookin'", "why": "Boom-chuck under a vocal, with the chucks answering the lyric"},
+   {"artist": "Buck Owens", "title": "Act Naturally", "why": "Dry two-beat guitar with no fill between lines"},
+   {"artist": "George Jones", "title": "White Lightning", "why": "Fast two-beat where the guitar holds the tempo"},
+   {"artist": "Loretta Lynn", "title": "You Ain't Woman Enough", "why": "Acoustic two-beat behind a woman's voice, chucks kept low"}
+  ],
+  "sources": [
+   {"source": "Fred Sokolow, Complete Country Guitar, Mel Bay, 1983 (2015 edition)", "url": "", "supports": "skeleton, harmony, register"},
+   {"source": "Chas Williams, The Nashville Number System, 11th ed., 2023", "url": "", "supports": "sections"},
+   {"source": "Ralph Denyer, The Guitar Handbook, 1982", "url": "", "supports": "setup"}
+  ],
+  "confidence": {"skeleton": "high", "sections": "medium", "harmony": "high", "interplay": "medium"}
+ },
+ {
+  "id": "Country/Guitar/train-beat",
+  "genre": "Country",
+  "instrument": "Guitar",
+  "style": "train-beat",
+  "app_id": null,
+  "also_called": ["freight-train guitar", "chop-and-roll", "Cash-style acoustic"],
+  "era_region": "US, about 1955-1975, rockabilly and country touring bands",
+  "tempo_bpm": [120, 160],
+  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+  "feel": "straight",
+  "swing": "none; the forward lean comes from the snare roll, not the guitar",
+  "setup": "Dreadnought or a hollowbody electric with a dry amp, flatpick, palm muting the strings between chops so each chord is a short 'chick'",
+  "skeleton": "A dry chop on beats 2 and 4 only, with beats 1 and 3 left to the bass and kick. The right hand damps the strings immediately after the attack, so the chord lasts a 16th and never covers the snare roll.",
+  "figure_length_bars": 1,
+  "repetition": "The chop repeats unchanged while the verse runs; the guitar is there to mark the backbeat, not to solo",
+  "variation": "The last chop of a phrase gets a sixth-flat-seventh dyad on the 'and' of 4, or drops out for a bar while the roll takes over",
+  "phrase_ends": "The last bar of an eight adds a short 5-6-b7 walk after the beat-4 chop; the final bar of the song stops on beat 1",
+  "sections": {
+   "intro": "Four bars of chop alone, or the chop entering after one solo guitar bar",
+   "verse": "Chop on 2 and 4, short and dry, no low strings",
+   "pre_chorus": "The same chop with the last beat doubled",
+   "chorus": "Chop opens to a fuller chord and a higher register, still short",
+   "bridge": "Chop drops to a single bass note on 2",
+   "breakdown": "Guitar tacet while the snare roll carries the bar",
+   "solo": "Chop under the soloist, no fills, the soloist owns the 16ths",
+   "outro": "Last chop on beat 2, then a beat-1 stop together with the band"
+  },
+  "dynamics": "Chop at 6 in the verse and 7 in the chorus, all chops equal inside a bar; the guitar never accents the 16ths the snare is playing",
+  "register": "MIDI 45..76 (open chords, G3 to E5)",
+  "harmony": "Root-third-fifth triads in open position, no bass boom and no extensions; the sixth-flat-seventh dyad is the only colour and only at a phrase end",
+  "interplay": "The chop lands with the snare on 2 and 4 and stays off the bass drum; the guitar leaves every 16th to the snare and every low note to the bass",
+  "fake_signs": [
+   "A sustained chord that rings through the snare roll",
+   "Guitar playing 16th-note strums under the train beat",
+   "Chop on beats 1 and 3, doubling the kick",
+   "A big reverb tail on a style that wants a dry room",
+   "Chop at the same level in the verse and the chorus"
+  ],
+  "references": [
+   {"artist": "Johnny Cash", "title": "Folsom Prison Blues", "why": "Dry backbeat chop under the 16th snare roll"},
+   {"artist": "Johnny Cash", "title": "Big River", "why": "Fast train beat with the guitar marking only 2 and 4"},
+   {"artist": "George Strait", "title": "High Tone Woman", "why": "Modern recording of the same dry chop"},
+   {"artist": "Charlie Daniels", "title": "The Devil Went Down to Georgia", "why": "Train-beat backing before the fiddle break"}
+  ],
+  "sources": [
+   {"source": "Fred Sokolow, Complete Country Guitar, Mel Bay, 1983 (2015 edition)", "url": "", "supports": "skeleton, harmony, register"},
+   {"source": "Chas Williams, The Nashville Number System, 11th ed., 2023", "url": "", "supports": "sections"},
+   {"source": "Ralph Denyer, The Guitar Handbook, 1982", "url": "", "supports": "setup"}
+  ],
+  "confidence": {"skeleton": "high", "sections": "medium", "harmony": "high", "interplay": "medium"}
+ },
+ {
+  "id": "Country/Guitar/honky-tonk",
+  "genre": "Country",
+  "instrument": "Guitar",
+  "style": "honky-tonk",
+  "app_id": null,
+  "also_called": ["shuffle guitar", "Ray Price comp", "barroom acoustic"],
+  "era_region": "US, Texas and Nashville, about 1950-1970",
+  "tempo_bpm": [100, 140],
+  "meters": [{"meter": "4/4", "grouping": "6+6+6+6"}],
+  "feel": "shuffle",
+  "swing": "long eighth about 62-66% of the beat, on the 16th-triplet grid",
+  "setup": "Flattop or a hollowbody through a small amp, flatpick, light palm mute; the tone is dry and mid-forward so the chuck reads under the piano and fiddle",
+  "skeleton": "A shuffle boom-chuck-a: the root-fifth bass on the beat, a short chuck on the swung eighth of each beat. The bass notes alternate root and fifth, and the chucks sit exactly where the drummer's rim click and the piano's right hand land.",
+  "figure_length_bars": 1,
+  "repetition": "The shuffle comp repeats every bar; the bass note changes with the chord while the rhythm stays fixed",
+  "variation": "One chuck per bar turns into a sixth-flat-seventh dyad, or the beat-3 bass note drops to the fifth instead of the root",
+  "phrase_ends": "Bar 4 gets a 5-6-b7 walk in place of the last two chucks; the last bar of a verse repeats the walk and lands on the root-fifth",
+  "sections": {
+   "intro": "Piano and bass first, guitar enters on the second four with the plain shuffle",
+   "verse": "Boom-chuck-a at 6, chucks light, no fills",
+   "pre_chorus": "The same comp with the chucks pushed a triplet later",
+   "chorus": "Chucks louder, bass notes on every beat, a sixth added to the last chuck",
+   "bridge": "Guitar drops to the swung eighths alone",
+   "breakdown": "One bass note and one chuck per bar, the rest silent",
+   "solo": "Shuffle comp under the fiddle or piano solo",
+   "outro": "Turnaround twice, then a root-fifth and a final chuck on beat 1"
+  },
+  "dynamics": "Bass notes 7, chucks 5-6, chorus 7; the swung eighth is softer than the beat, which is what makes the shuffle read",
+  "register": "MIDI 45..79 (open and first-position chords)",
+  "harmony": "Root and fifth in the bass, root-third-fifth in the chucks; the sixth and flat seventh appear only in the walk-ups, no ninths",
+  "interplay": "The bass notes lock with the walking bass and the kick, the chucks with the rim click on 2 and 4; the guitar leaves the offbeat triplets to the piano",
+  "fake_signs": [
+   "Straight 8ths under a shuffle vocal",
+   "Chucks on every triplet, so the comp becomes a wash",
+   "No swing in the right hand while the bass walks triplets",
+   "A long ringing chord that covers the piano's broken chord",
+   "The same comp in the verse and the chorus, with no dynamic step"
+  ],
+  "references": [
+   {"artist": "Ray Price", "title": "Crazy Arms", "why": "Shuffle guitar locked to a walking bass"},
+   {"artist": "Hank Williams", "title": "Your Cheatin' Heart", "why": "Sparse barroom comp with a hard backbeat"},
+   {"artist": "Lefty Frizzell", "title": "If You've Got the Money I've Got the Time", "why": "Fast shuffle with the guitar on the swung eighth"},
+   {"artist": "Webb Pierce", "title": "There Stands the Glass", "why": "Slow honky-tonk where the guitar stays out of the piano's way"}
+  ],
+  "sources": [
+   {"source": "Fred Sokolow, Complete Country Guitar, Mel Bay, 1983 (2015 edition)", "url": "", "supports": "skeleton, harmony, register"},
+   {"source": "Chas Williams, The Nashville Number System, 11th ed., 2023", "url": "", "supports": "sections"},
+   {"source": "Ralph Denyer, The Guitar Handbook, 1982", "url": "", "supports": "setup"}
+  ],
+  "confidence": {"skeleton": "high", "sections": "medium", "harmony": "high", "interplay": "medium"}
+ },
+ {
+  "id": "Country/Guitar/western-swing",
+  "genre": "Country",
+  "instrument": "Guitar",
+  "style": "western-swing",
+  "app_id": null,
+  "also_called": ["Freddie Green comp", "four-to-the-bar guitar", "dance-band rhythm guitar"],
+  "era_region": "US Southwest, about 1935-1955, Texas and Oklahoma",
+  "tempo_bpm": [128, 168],
+  "meters": [{"meter": "4/4", "grouping": "6+6+6+6"}],
+  "feel": "swing",
+  "swing": "long eighth about 60-66% of the beat, on the 16th-triplet grid",
+  "setup": "Arched-top acoustic or a hollowbody electric with a dry amp, heavy strings, no pick or a very stiff one; the action is high so the chords can be hit hard and damped at once",
+  "skeleton": "Four-to-the-bar chords: a short, damped shell on every beat, with a swung push on the 'and' of 2 and 4. The wrist moves like a drummer's, the chord sounds for a triplet and stops, and the guitar carries the pulse while the horns phrase over it.",
+  "figure_length_bars": 1,
+  "repetition": "The four-to-the-bar comp repeats unchanged; only the chord and the last push change from bar to bar",
+  "variation": "The beat-4 push opens to a ninth shell, or the beat-3 chord moves to a fifth-octave inversion under a horn riff",
+  "phrase_ends": "Bar 4 of a phrase ends on a sixth-octave-third shell; the last bar adds a push on the 'and' of 4 and a damped stop on beat 1",
+  "sections": {
+   "intro": "Four bars of four-to-the-bar under a written horn or fiddle riff",
+   "verse": "Comp at 6, pushes on 2 and 4, no fills",
+   "pre_chorus": "The same comp with the pushes doubled",
+   "chorus": "Comp at 7, pushes on every beat's swung eighth",
+   "bridge": "Comp drops to beats 1 and 3 only",
+   "breakdown": "Guitar tacet for four bars",
+   "solo": "Four-to-the-bar under the fiddle and steel solos",
+   "outro": "Comp continues under the head, then a damped final chord"
+  },
+  "dynamics": "Every beat at 5-6, the swung pushes at 5, the chorus at 6-7; the chord is always short, and the silence between attacks is part of the feel",
+  "register": "MIDI 45..79 (shells around C3 to G4)",
+  "harmony": "Three-note shells: root, third and seventh on dominant chords, root, third and sixth on major chords; ninths only on a push, no extensions in the anchor",
+  "interplay": "The guitar locks with the ride cymbal and the walking bass, and leaves the offbeat triplets to the piano and horns; the pushes fill the gaps the horns leave",
+  "fake_signs": [
+   "Long ringing chords instead of short damped shells",
+   "Straight 8ths under a swung fiddle",
+   "Guitar playing a country two-beat instead of four-to-the-bar",
+   "Every beat voiced as a full six-note chord",
+   "No push on the 'and' of 2 and 4, so the comp loses its lift"
+  ],
+  "references": [
+   {"artist": "Bob Wills and His Texas Playboys", "title": "Take Me Back to Tulsa", "why": "Four-to-the-bar guitar under a horn head"},
+   {"artist": "Bob Wills and His Texas Playboys", "title": "San Antonio Rose", "why": "Damped shells and swung pushes behind the fiddle"},
+   {"artist": "Asleep at the Wheel", "title": "The Letter That Johnny Walker Read", "why": "Modern western-swing comp with the same short attack"},
+   {"artist": "Spade Cooley", "title": "Shame on You", "why": "Dance-band guitar carrying the pulse"}
+  ],
+  "sources": [
+   {"source": "Fred Sokolow, Complete Country Guitar, Mel Bay, 1983 (2015 edition)", "url": "", "supports": "skeleton, harmony, register"},
+   {"source": "Winnie Winston and Bill Keith, Pedal Steel Guitar, Oak Publications, 1975", "url": "", "supports": "sections"},
+   {"source": "Chas Williams, The Nashville Number System, 11th ed., 2023", "url": "", "supports": "sections"}
+  ],
+  "confidence": {"skeleton": "high", "sections": "medium", "harmony": "high", "interplay": "medium"}
+ },
+ {
+  "id": "Country/Guitar/bluegrass",
+  "genre": "Country",
+  "instrument": "Guitar",
+  "style": "bluegrass",
+  "app_id": null,
+  "also_called": ["flatpicking", "G-run guitar", "Carter-style backup"],
+  "era_region": "US Appalachia and the Southeast, about 1945 to present",
+  "tempo_bpm": [120, 170],
+  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+  "feel": "straight",
+  "swing": "none; the drive comes from the bass and mandolin, not from swing",
+  "setup": "Dreadnought with a stiff flatpick, medium or heavy strings, high action; no pickup, no effects, the microphone on the body",
+  "skeleton": "A flatpicked bass run rather than a strum: root and fifth on the quarters, then a third-fifth-sixth walk in the second half of the bar. One note at a time, the pick alternating down-up, with a G-run at every phrase end.",
+  "figure_length_bars": 1,
+  "repetition": "The run repeats for as long as the chord lasts, with the chord tones changing; the guitar is a timekeeper and a link between chords, not a soloist in the verse",
+  "variation": "The second half of the bar changes to 6-b7 or 3-5-6, and the last bar before a break adds a full G-run",
+  "phrase_ends": "Bar 4 gets a short 3-5-6 run; bar 8 gets the full G-run down to the root, the signal that a break is starting",
+  "sections": {
+   "intro": "A G-run alone, four bars, or a bass run under a fiddle",
+   "verse": "Root-fifth quarters with a short run at the end of each line",
+   "pre_chorus": "The run becomes continuous 8ths",
+   "chorus": "The same runs, louder, with the bass runs under the quartet",
+   "bridge": "Guitar drops to chop-like quarter notes",
+   "breakdown": "Guitar tacet while the banjo or fiddle breaks",
+   "solo": "The guitar takes an eight-bar flatpicked break",
+   "outro": "Tag, then a G-run and a beat-1 chord"
+  },
+  "dynamics": "Runs 6-7, quarters 5-6, breaks 8; the pick attack is even, and the accent is on the first note of each run rather than on every beat",
+  "register": "MIDI 43..79 (open strings to the seventh position)",
+  "harmony": "Chord tones on the quarters, a sixth and flat seventh as passing notes in the run, no chords and no extensions; the guitar outlines the harmony one note at a time",
+  "interplay": "The quarters lock with the upright bass and the mandolin chop; the guitar leaves the 8th-note rolls to the banjo and the melody to the fiddle or voice",
+  "fake_signs": [
+   "Strummed chords instead of single-note bass runs",
+   "A drum kit playing a full backbeat under the guitar",
+   "Every run the same G-run, in every key and at every phrase end",
+   "Long sustained notes with no fifth on the backbeat",
+   "A pickup and a compressor where the style wants a microphone and a pick"
+  ],
+  "references": [
+   {"artist": "Bill Monroe", "title": "Blue Moon of Kentucky", "why": "Guitar bass runs under the high lonesome vocal"},
+   {"artist": "Flatt and Scruggs", "title": "Foggy Mountain Breakdown", "why": "Flatpicked runs trading with the banjo"},
+   {"artist": "The Stanley Brothers", "title": "Rank Stranger", "why": "Slow bluegrass with the guitar linking every chord"},
+   {"artist": "Alison Krauss and Union Station", "title": "The Lucky One", "why": "Modern bluegrass guitar that stays out of the vocal"}
+  ],
+  "sources": [
+   {"source": "Fred Sokolow, Complete Country Guitar, Mel Bay, 1983 (2015 edition)", "url": "", "supports": "skeleton, harmony, register"},
+   {"source": "Brian Wicklund, The American Fiddle Method, Volume 1, Mel Bay, 1999", "url": "", "supports": "sections"},
+   {"source": "Ralph Denyer, The Guitar Handbook, 1982", "url": "", "supports": "setup"}
+  ],
+  "confidence": {"skeleton": "high", "sections": "medium", "harmony": "high", "interplay": "medium"}
+ },
+ {
+  "id": "Country/Guitar/outlaw-country",
+  "genre": "Country",
+  "instrument": "Guitar",
+  "style": "outlaw-country",
+  "app_id": null,
+  "also_called": ["Telecaster country", "chicken-pick guitar", "Haggard-style lead"],
+  "era_region": "US, Austin and Nashville, about 1968-1985",
+  "tempo_bpm": [90, 130],
+  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+  "feel": "straight",
+  "swing": "none; the backbeat sits slightly behind the beat",
+  "setup": "Telecaster into a clean blackface-style amp, bridge pickup, a little slapback; palm muting and hybrid picking, no chorus or heavy drive",
+  "skeleton": "A clipped single-note fill in the holes of the vocal: one note on the 'and' of 1, one on the 'and' of 2, and a short two-note answer on the 'e' of 4. Every note is damped after the attack, and the guitar is silent while the singer is moving.",
+  "figure_length_bars": 1,
+  "repetition": "The same three or four gaps repeat through the verse; the fill is a signature, not a solo",
+  "variation": "The answer on the 'e' of 4 moves from the second to the fourth, or the first gap drops out for a bar to let the vocal breathe",
+  "phrase_ends": "The last bar of a verse climbs 5-6-b7-R in clipped eighths; the final bar of the song stops on the riff and a beat-1 chord",
+  "sections": {
+   "intro": "The riff alone, four bars, dry and close",
+   "verse": "Gap fills only, three or four notes a bar",
+   "pre_chorus": "The fills double and climb",
+   "chorus": "Fuller Telecaster line, still clipped, opening on the band's bar-1 hit",
+   "bridge": "Guitar holds one long note under the vocal",
+   "breakdown": "Guitar tacet, bass and drums only",
+   "solo": "Eight bars of Telecaster over the groove",
+   "outro": "Riff repeats and stops on a beat-1 hit or fades"
+  },
+  "dynamics": "Gap notes 5-6, chorus 7, solo 8; the silence between phrases is as important as the notes, and no fill is louder than the vocal",
+  "register": "MIDI 45..82 (low E3 to Bb5, mostly the middle of the neck)",
+  "harmony": "Major pentatonic and mixolydian lines, chord tones on the strong beats, a flat seventh as the bluesy passing note; no chord stacks and no thirds held under the vocal",
+  "interplay": "The fills answer the vocal at the end of each line and stay out of the snare's backbeat; the guitar leaves the low end to the bass and the midrange to the piano",
+  "fake_signs": [
+   "A polished, reverberant guitar where the style wants a dry close sound",
+   "Fills through every vocal line instead of in the gaps",
+   "A high-gain rock tone instead of a clean Telecaster",
+   "Bends held wide and slow in a style that clips every note",
+   "A doubled, chorused guitar where one dry track is the sound"
+  ],
+  "references": [
+   {"artist": "Waylon Jennings", "title": "Are You Sure Hank Done It This Way", "why": "Dry Telecaster riff and clipped fills"},
+   {"artist": "Merle Haggard", "title": "Mama Tried", "why": "Chicken-picked fills between the vocal lines"},
+   {"artist": "Willie Nelson", "title": "Blue Eyes Crying in the Rain", "why": "Sparse guitar that leaves the song to the voice"},
+   {"artist": "Kris Kristofferson", "title": "Me and Bobby McGee", "why": "Plain acoustic-electric backing with no fill under the lyric"}
+  ],
+  "sources": [
+   {"source": "Fred Sokolow, Complete Country Guitar, Mel Bay, 1983 (2015 edition)", "url": "", "supports": "skeleton, harmony, register"},
+   {"source": "Chas Williams, The Nashville Number System, 11th ed., 2023", "url": "", "supports": "sections"},
+   {"source": "Ralph Denyer, The Guitar Handbook, 1982", "url": "", "supports": "setup"}
+  ],
+  "confidence": {"skeleton": "high", "sections": "medium", "harmony": "high", "interplay": "medium"}
+ },
+ {
+  "id": "Country/Guitar/modern-country",
+  "genre": "Country",
+  "instrument": "Guitar",
+  "style": "modern-country",
+  "app_id": null,
+  "also_called": ["arena-country guitar", "pop-country drive", "Nashville electric"],
+  "era_region": "US, Nashville, about 2005 to present",
+  "tempo_bpm": [90, 130],
+  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+  "feel": "straight",
+  "swing": "none; straight 8ths, with the loop or the drum grid setting the pocket",
+  "setup": "Acoustic guitar through a bright DI and a compressed electric through a clean amp; light strings, a capo for the open voicings, and a doubler or a second take on the chorus",
+  "skeleton": "Root-fifth power chords on straight 8ths, damped between attacks, with the fifth-octave shape on beat 3 so the loop moves without a chord change. The part is a drive layer under the vocal, and the electric doubles it in the chorus.",
+  "figure_length_bars": 1,
+  "repetition": "The 8th-note loop repeats bar after bar; it is a production layer, and the chord change is carried by the bass and the pad",
+  "variation": "The second 8th of beat 2 moves to the fifth-octave shape and the second 8th of beat 3 returns to the root-fifth; the chorus doubles the attacks and adds a higher open fifth",
+  "phrase_ends": "Bar 4 keeps the loop and adds one extra 8th on the 'and' of 4; bar 8 walks 5-6-b7 into the chorus",
+  "sections": {
+   "intro": "Filtered loop, no low end, four or eight bars",
+   "verse": "Damped open5 8ths, low in the mix",
+   "pre_chorus": "The loop drops to quarter notes and the guitar thins",
+   "chorus": "Doubled open5 8ths, brighter and wider, opening on the chorus hit",
+   "bridge": "Guitar tacet or a single sustained open5 under the piano",
+   "breakdown": "One muted open5 per bar, the rest silent",
+   "solo": "The loop stays, the lead guitar takes the hook",
+   "outro": "The loop stops on the hook's last note or a beat-1 chord"
+  },
+  "dynamics": "Verse 5-6, chorus 7-8; the attacks are even, and the lift comes from density and doubling rather than from accents",
+  "register": "MIDI 40..79 (open5 shapes from low E3 to G4)",
+  "harmony": "Root and fifth only in the verse, with the third left to the pad; the chorus may add the octave, and a 6 or b7 appears only in the walk-up",
+  "interplay": "The 8ths lock with the kick and the shaker, the open5 leaves the thirds to the pad and the vocal; the guitar drops out under the pre-chorus vocal and returns on the chorus downbeat",
+  "fake_signs": [
+   "A verse as loud and dense as the chorus, with no pre-chorus drop",
+   "Long sustained chords under a pop backbeat instead of damped 8ths",
+   "No doubled guitar in the chorus, so the lift disappears",
+   "A raw, unprocessed acoustic in a mix that wants a bright DI",
+   "Chord voicings with the third in the low register, muddying the vocal"
+  ],
+  "references": [
+   {"artist": "Keith Urban", "title": "Somebody Like You", "why": "Bright acoustic 8ths driving a pop-country chorus"},
+   {"artist": "Shania Twain", "title": "Any Man of Mine", "why": "Damped guitar loop under a big chorus"},
+   {"artist": "Florida Georgia Line", "title": "Cruise", "why": "Layered open5 guitar and a programmed pocket"},
+   {"artist": "Chris Stapleton", "title": "Tennessee Whiskey", "why": "Sparse guitar that leaves the vocal and the organ in front"}
+  ],
+  "sources": [
+   {"source": "Fred Sokolow, Complete Country Guitar, Mel Bay, 1983 (2015 edition)", "url": "", "supports": "harmony, register"},
+   {"source": "Chas Williams, The Nashville Number System, 11th ed., 2023", "url": "", "supports": "sections"},
+   {"source": "No dedicated method for modern country pop-guitar layering found; the double-track and loop practices are drawn from production writing, so skeleton and interplay stay medium and low", "url": "", "supports": "interplay (low only)"}
+  ],
+  "confidence": {"skeleton": "medium", "sections": "medium", "harmony": "high", "interplay": "low"}
+ },
+ {
+  "id": "Country/Guitar/americana",
+  "genre": "Country",
+  "instrument": "Guitar",
+  "style": "americana",
+  "app_id": null,
+  "also_called": ["roots acoustic", "fingerpicked country", "songwriter guitar"],
+  "era_region": "US, about 1995 to present, Nashville and the indie roots circuit",
+  "tempo_bpm": [80, 120],
+  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+  "feel": "straight",
+  "swing": "light, long 16th about 55-60% in places, felt rather than grid-swung",
+  "setup": "Small-body acoustic with a thumb pick and bare fingers, or a hollowbody with the tone rolled back; room microphone, no compression, the finger noise left in",
+  "skeleton": "A loose fingerpicked pattern: root on 1, fifth on the 'and', third and fifth through the middle, and a second on the 'and' of 4. The thumb keeps the root, the fingers fill the chord, and the timing is deliberately not squared.",
+  "figure_length_bars": 1,
+  "repetition": "The pattern repeats but is never identical twice; the thumb stays, the fingers vary by a note or a rest",
+  "variation": "The second half repeats the root an octave up, or the last note becomes a sixth; one bar in four drops to a single thumbed root",
+  "phrase_ends": "Bar 4 gets a quiet 5-6-b7 walk; the last bar of a verse stops on the root and leaves the next line to the voice",
+  "sections": {
+   "intro": "The fingerpicked figure alone, four bars",
+   "verse": "Voice, guitar and bass, no drums until verse 2",
+   "pre_chorus": "The pattern thins to the thumb and one finger",
+   "chorus": "Fuller picking, a second guitar or a strummed layer",
+   "bridge": "Guitar drops to a single held chord",
+   "breakdown": "One thumbed root per bar",
+   "solo": "The guitar takes a fingerpicked eight",
+   "outro": "The last line repeated, the picking dropping out one voice at a time"
+  },
+  "dynamics": "Verse 4-5, chorus 6, with the thumb louder than the fingers; no accent is ever hard, and the quietest bar is usually the one before the chorus",
+  "register": "MIDI 45..79 (first position to the fifth fret)",
+  "harmony": "Root, third and fifth with a sixth or a second as passing colour; no sevenths in the anchor, and the added notes are melody, not chord extensions",
+  "interplay": "The thumb locks with the bass root, the fingers answer the vocal; the guitar leaves the midrange to the steel or fiddle and never fills while the singer is moving",
+  "fake_signs": [
+   "A quantised fingerpicking pattern with every note the same length",
+   "Strummed chords where the style wants thumb and fingers",
+   "A stadium-size guitar sound on an intimate arrangement",
+   "Every bar identical, with no human variation in the fingers",
+   "A chorus at the same density as the verse"
+  ],
+  "references": [
+   {"artist": "Jason Isbell", "title": "Cover Me Up", "why": "Sparse fingerpicked guitar under a close vocal"},
+   {"artist": "The Avett Brothers", "title": "I and Love and You", "why": "Loose picking with the thumb carrying the bar"},
+   {"artist": "Brandi Carlile", "title": "The Story", "why": "Acoustic guitar that leaves the voice in front"},
+   {"artist": "Wilco", "title": "California Stars", "why": "Plain roots guitar with no fill under the lyric"}
+  ],
+  "sources": [
+   {"source": "Fred Sokolow, Complete Country Guitar, Mel Bay, 1983 (2015 edition)", "url": "", "supports": "skeleton, harmony, register"},
+   {"source": "Chas Williams, The Nashville Number System, 11th ed., 2023", "url": "", "supports": "sections"},
+   {"source": "Ralph Denyer, The Guitar Handbook, 1982", "url": "", "supports": "setup"}
+  ],
+  "confidence": {"skeleton": "high", "sections": "medium", "harmony": "high", "interplay": "medium"}
+ },
+ {
+  "id": "Country/Guitar/folk-rock",
+  "genre": "Country",
+  "instrument": "Guitar",
+  "style": "folk-rock",
+  "app_id": null,
+  "also_called": ["jangly 12-string", "Byrds-style guitar", "acoustic rock strum"],
+  "era_region": "US West Coast and London, about 1964-1975",
+  "tempo_bpm": [95, 135],
+  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+  "feel": "straight",
+  "swing": "none; straight 8ths from the right hand",
+  "setup": "Twelve-string acoustic or a six-string with a capo and a bright compressor, into a clean amp; light gauge strings, a thin pick, and a touch of plate reverb",
+  "skeleton": "Straight 8th-note strums with the top strings ringing: a full triad on every 8th, accented on the beat and lighter on the 'and'. The right hand never stops, and the chord changes are anticipated by an 8th at the end of the bar.",
+  "figure_length_bars": 1,
+  "repetition": "The 8th-note strum repeats for the whole verse; the guitar is a bed, and the vocal carries the phrase",
+  "variation": "The second 8th of beat 3 or 4 moves to a first-inversion triad; the chorus doubles the strum and adds the open high strings",
+  "phrase_ends": "Bar 4 keeps the strum and lifts to the first inversion; the last bar of a verse adds a tambourine-like accent on the 'and' of 4",
+  "sections": {
+   "intro": "The strummed figure alone, four bars, with the 12-string ringing",
+   "verse": "8th strums at 6, organ pad underneath",
+   "pre_chorus": "The strum moves to quarter notes and thins",
+   "chorus": "Doubled 8th strums, tambourine louder, opening on the chorus hit",
+   "bridge": "The strum drops to one chord per bar",
+   "breakdown": "Guitar tacet or a single held triad",
+   "solo": "8th strums under the lead guitar or organ",
+   "outro": "Chorus strums repeated with a tag, or a fade on the verse groove"
+  },
+  "dynamics": "Verse 6, chorus 7-8, with the downbeat accent and a lighter 'and'; the 8ths are even, and the lift comes from the doubled layer, not from a new rhythm",
+  "register": "MIDI 45..79 (capo 1-3, open chords to the fifth fret)",
+  "harmony": "Root-third-fifth triads in open and first-inversion shapes, with the octave and fifth ringing on top; no sevenths, no added ninths, the jangle comes from the voicing rather than extensions",
+  "interplay": "The 8ths lock with the bass and the tambourine, and the guitar leaves the midrange to the organ; it never plays a fill while the vocal is moving",
+  "fake_signs": [
+   "A heavy rock kit under a light acoustic strum",
+   "Strummed chords with no top-string ring, so the jangle disappears",
+   "Bass playing a riff instead of doubling the guitar roots",
+   "No tambourine or organ, leaving the midrange empty",
+   "A chorus identical in density to the verse"
+  ],
+  "references": [
+   {"artist": "The Byrds", "title": "Mr. Tambourine Man", "why": "12-string 8th strums with the top strings ringing"},
+   {"artist": "The Band", "title": "The Weight", "why": "Plain acoustic strum under a story vocal"},
+   {"artist": "Crosby, Stills and Nash", "title": "Suite: Judy Blue Eyes", "why": "Layered acoustic strums that build across sections"},
+   {"artist": "Linda Ronstadt and the Stone Poneys", "title": "Different Drum", "why": "Bright folk-rock strum with a light backbeat"}
+  ],
+  "sources": [
+   {"source": "Fred Sokolow, Complete Country Guitar, Mel Bay, 1983 (2015 edition)", "url": "", "supports": "skeleton, harmony, register"},
+   {"source": "Chas Williams, The Nashville Number System, 11th ed., 2023", "url": "", "supports": "sections"},
+   {"source": "Ralph Denyer, The Guitar Handbook, 1982", "url": "", "supports": "setup"}
+  ],
+  "confidence": {"skeleton": "high", "sections": "medium", "harmony": "high", "interplay": "medium"}
+ },
+ {
+  "id": "Country/Guitar/country-ballad",
+  "genre": "Country",
+  "instrument": "Guitar",
+  "style": "country-ballad",
+  "app_id": null,
+  "also_called": ["Nashville ballad guitar", "waltz guitar", "slow country picking"],
+  "era_region": "US, Nashville, about 1957 to present",
+  "tempo_bpm": [60, 80],
+  "meters": [{"meter": "3/4", "grouping": "4+4+4"}],
+  "feel": "straight",
+  "swing": "none; the waltz is straight with a gentle rubato",
+  "setup": "Small-body acoustic or a nylon-string with bare fingers, a room microphone and a long natural decay; no pick, no compression, and the low strings allowed to bloom",
+  "skeleton": "In 3/4, one slow broken chord per bar: root on 1, third on 2, fifth on 3, each note left to ring. In 4/4 the same shape spreads across four beats with the thumb on 1 and 3.",
+  "figure_length_bars": 1,
+  "repetition": "The arpeggio repeats bar for bar; the chord changes carry the song",
+  "variation": "A second appears on the 'and' of 3 as a pickup, or the third moves to a sixth under the last line of a verse",
+  "phrase_ends": "Bar 4 gets a quiet 5-6-b7 walk; bar 8 of the last chorus adds a chromatic A into the final tonic",
+  "sections": {
+   "intro": "Solo guitar, four or eight bars, rubato",
+   "verse": "Root-third-fifth arpeggio at 5, no fills",
+   "pre_chorus": "The arpeggio rises an octave and slows",
+   "chorus": "Fuller picking, the fifth doubled, strings or steel entering",
+   "bridge": "Held chords, no arpeggio",
+   "breakdown": "One root per bar",
+   "solo": "Arpeggio under the steel or piano solo",
+   "outro": "Ritardando, final arpeggio, held tonic"
+  },
+  "dynamics": "Verse 4-5, chorus 6, with a long crescendo across the last chorus; the thumb is louder than the fingers and the last note of each bar is the quietest",
+  "register": "MIDI 45..76 (first position, low E3 to E5)",
+  "harmony": "Root, third and fifth, with a sixth or ninth only in the chorus; no sevenths in the verse, and the final tonic is always major",
+  "interplay": "The thumb follows the bass root on 1, the fingers leave the vocal's register free; the guitar stops when the steel answers, and never plays a fill under the last line",
+  "fake_signs": [
+   "A 4/4 arpeggio under a 3/4 lyric",
+   "Strummed chords where the style wants single-note picking",
+   "Every bar the same with no dynamic growth to the last chorus",
+   "A bright pick attack on a part that should be fingers and room",
+   "Fills under the vocal instead of in the gaps"
+  ],
+  "references": [
+   {"artist": "Patsy Cline", "title": "Crazy", "why": "Sparse guitar under a slow 4/4 ballad vocal"},
+   {"artist": "Tammy Wynette", "title": "Stand by Your Man", "why": "Slow build from guitar and voice to a full chorus"},
+   {"artist": "George Jones", "title": "He Stopped Loving Her Today", "why": "Quiet arpeggio that leaves the last verse bare"},
+   {"artist": "Anne Murray", "title": "Could I Have This Dance", "why": "Country waltz with a simple root-third-fifth picking"}
+  ],
+  "sources": [
+   {"source": "Fred Sokolow, Complete Country Guitar, Mel Bay, 1983 (2015 edition)", "url": "", "supports": "skeleton, harmony, register"},
+   {"source": "Chas Williams, The Nashville Number System, 11th ed., 2023", "url": "", "supports": "sections"},
+   {"source": "Ralph Denyer, The Guitar Handbook, 1982", "url": "", "supports": "setup"}
+  ],
+  "confidence": {"skeleton": "high", "sections": "medium", "harmony": "high", "interplay": "medium"}
+ }
+]

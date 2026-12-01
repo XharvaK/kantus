@@ -1,0 +1,588 @@
+[
+  {
+    "id": "Gospel/Keys/traditional-gospel",
+    "genre": "Gospel",
+    "instrument": "Keys",
+    "style": "traditional-gospel",
+    "app_id": "gospelSoul",
+    "also_called": [
+      "church gospel keys",
+      "sanctuary organ",
+      "Hammond gospel"
+    ],
+    "era_region": "US, 1930s to present",
+    "tempo_bpm": [
+      60,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none in 4/4; the 12/8 variant is a triplet comp (see gospel-shuffle)",
+    "setup": "Hammond B-3 or C-3 through a Leslie 122, drawbars 888000000 with percussion; acoustic piano doubling or answering; Leslie slow in the verse and fast in the chorus",
+    "skeleton": "Left hand holds root and fifth on 1 and 3; right hand plays a triad on 1 and 3 with a ninth-colour push on the 'and' of 2 and the 'and' of 4; the last 2 beats of a phrase walk up through the ninth to a fourth chord.",
+    "figure_length_bars": 1,
+    "repetition": "One comp for the verse and a fuller one for the chorus; the walk-up appears only at the end of a 4-bar or 8-bar phrase",
+    "variation": "The push on the 'and' of 2 becomes a fourth chord, the beat-3 chord opens to a dominant cluster, or the last push moves to a 13th",
+    "phrase_ends": "A walk-up through the ninth to a fourth chord in the last 2 beats of bar 4 and bar 8; the amen cadence is IV to I with a suspended 4 resolving",
+    "sections": {
+      "intro": "Organ swell on the tonic, Leslie slow, no rhythm",
+      "verse": "Left hand root and fifth, right hand triad plus ninth pushes, piano answers in the gaps",
+      "pre_chorus": "Walk-up in the last bar, right hand climbs to the ninth",
+      "chorus": "Fuller drawbars, Leslie fast, four-note clusters on every beat",
+      "bridge": "Key lift or minor detour, organ alone for 4 bars",
+      "breakdown": "Choir pause: hold the chord, no comp",
+      "solo": "Right-hand organ solo over the vamp, left hand keeps the root and fifth",
+      "outro": "Amen cadence, tonic held with the Leslie fast"
+    },
+    "dynamics": "Leslie slow and drawbars 888000000 in the verse, Leslie fast and 888800000 in the chorus; right hand 6-8, left hand 5-7; the push is softer than the downbeat",
+    "register": "MIDI 36..84 (C2 to C6; middle C = 60 = C3)",
+    "harmony": "Triads with added 9, 6 and flat 7; 7-3-6-2-5-1 motion, backcycling, passing diminished chords and a IV chord in bar 6; the amen cadence is IV to I or ii-V-I with a suspended 4",
+    "interplay": "Organ holds while the piano answers; the left hand stays out of the bass's octave; the right hand stays below or above the choir's range when the choir sings",
+    "fake_signs": [
+      "Block chords on every beat with no push and no walk-up",
+      "A static organ patch with no Leslie movement and no drawbar change",
+      "Piano and organ comping the same rhythm at the same time",
+      "16th-note runs in a slow devotional verse",
+      "No IV chord and no amen cadence at the end"
+    ],
+    "references": [
+      {
+        "artist": "Mahalia Jackson",
+        "title": "Move On Up a Little Higher",
+        "why": "Organ swell and a slow gospel cadence"
+      },
+      {
+        "artist": "Rev. James Cleveland",
+        "title": "Peace Be Still",
+        "why": "Hammond-led traditional choir arrangement"
+      },
+      {
+        "artist": "Aretha Franklin",
+        "title": "Amazing Grace",
+        "why": "Live church piano and organ sharing the comp"
+      },
+      {
+        "artist": "The Staple Singers",
+        "title": "Uncloudy Day",
+        "why": "Sparse traditional harmony"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, Gospel Keyboard Styles, Hal Leonard, 2002",
+        "url": "https://www.halleonard.com/product/290537/gospel-keyboard-styles",
+        "supports": "skeleton, harmony, sections"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, Hal Leonard, 1995",
+        "url": "",
+        "supports": "register, harmony"
+      },
+      {
+        "source": "Mark Vail, The Hammond Organ: Beauty in the B, 1997",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
+        "url": "",
+        "supports": "sections, era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "harmony": "high",
+      "dynamics": "high"
+    }
+  },
+  {
+    "id": "Gospel/Keys/quartet",
+    "genre": "Gospel",
+    "instrument": "Keys",
+    "style": "quartet",
+    "app_id": null,
+    "also_called": [
+      "gospel quartet piano",
+      "boom-chuck gospel piano"
+    ],
+    "era_region": "US, 1940s to 1970s",
+    "tempo_bpm": [
+      76,
+      118
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none, or a light triplet undercurrent",
+    "setup": "Upright piano, or a Hammond with the Leslie slow; no pad and no synth",
+    "skeleton": "Boom-chuck: left hand root and fifth on 1 and 3, right hand a triad on 2 and 4 with a ninth-colour pickup on the last 'and' of the bar.",
+    "figure_length_bars": 1,
+    "repetition": "One boom-chuck cell for the whole song; the piano is often absent, so the part must not crowd the voices",
+    "variation": "Moves the pickup to the 'and' of 3, lifts the beat-4 chord to the ninth, or walks up in the last bar",
+    "phrase_ends": "A walk-up through the ninth and a fourth chord in the last 2 beats of a chorus; the tag ends on the tonic",
+    "sections": {
+      "intro": "Root and fifth only, under the guitar",
+      "verse": "Boom-chuck, right hand on 2 and 4",
+      "pre_chorus": "Walk-up in the last bar",
+      "chorus": "Same cell with a ninth on the beat-4 chord",
+      "bridge": "Drops out or holds the tonic for the a cappella line",
+      "breakdown": "A cappella, keys out",
+      "solo": "Keeps the boom-chuck under the guitar break",
+      "outro": "Tag, walk-up, tonic"
+    },
+    "dynamics": "Left hand 7 on 1, 6 on 3; right hand 7 on 2 and 4, pickup 5; no ghost notes",
+    "register": "MIDI 36..84 (C2 to C6; middle C = 60 = C3)",
+    "harmony": "Major and minor triads with a ninth on the push; no extended reharmonisation, because the voices carry the colour",
+    "interplay": "Leaves 2 and 4 to the snare and claps; stays below the lead voice; the left hand stays out of the bass's way",
+    "fake_signs": [
+      "A busy modern comp under a 1950s quartet",
+      "Extensions on every chord",
+      "No walk-up at the section change",
+      "Playing in the same register as the lead voice",
+      "A bright digital piano with no body"
+    ],
+    "references": [
+      {
+        "artist": "The Soul Stirrers",
+        "title": "Touch the Hem of His Garment",
+        "why": "Sparse piano under a lead voice"
+      },
+      {
+        "artist": "Paul Simon with the Dixie Hummingbirds",
+        "title": "Loves Me Like a Rock",
+        "why": "Boom-chuck piano with claps"
+      },
+      {
+        "artist": "The Mighty Clouds of Joy",
+        "title": "Mighty High",
+        "why": "Later quartet with a fuller band"
+      },
+      {
+        "artist": "The Golden Gate Quartet",
+        "title": "Rock My Soul",
+        "why": "Upright piano two-beat"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, Gospel Keyboard Styles, Hal Leonard, 2002",
+        "url": "https://www.halleonard.com/product/290537/gospel-keyboard-styles",
+        "supports": "skeleton, harmony, sections"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, Hal Leonard, 1995",
+        "url": "",
+        "supports": "register, harmony"
+      },
+      {
+        "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
+        "url": "",
+        "supports": "sections, era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Gospel/Keys/contemporary-gospel",
+    "genre": "Gospel",
+    "instrument": "Keys",
+    "style": "contemporary-gospel",
+    "app_id": null,
+    "also_called": [
+      "modern gospel keys",
+      "Rhodes gospel",
+      "gospel chords"
+    ],
+    "era_region": "US, 1990s to present",
+    "tempo_bpm": [
+      70,
+      108
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the comp sits behind the click",
+    "setup": "Rhodes Mk I or a warm digital EP, plus a Hammond pad; acoustic piano for the ballad sections; chorus and delay on the EP",
+    "skeleton": "Left hand shell (root and flat 7, or root, 3 and flat 7) on 1 and 3 with pushes on the 'a' of 1 and the 'a' of 3; right hand ninth and 13th clusters answering the vocal on 1, the 'and' of 2, 3 and the 'and' of 4.",
+    "figure_length_bars": 2,
+    "repetition": "A 2-bar comp repeated through the verse; the chorus doubles the right-hand rhythm but keeps the same shells",
+    "variation": "The 'and' of 2 becomes a suspended 2 chord, the last push opens to a 13th, or the left hand moves to a fifth and flat seventh turnaround",
+    "phrase_ends": "A 1-beat pick-up in bar 4; a walk 3-4-5 in the last 2 beats of bar 8; the vamp ends on a tonic cluster",
+    "sections": {
+      "intro": "Rhodes hook over a pad, no comp",
+      "verse": "Sparse shell plus ninth clusters in the gaps",
+      "pre_chorus": "Opens to 13ths and climbs",
+      "chorus": "Fuller clusters, organ pad, brighter EP",
+      "bridge": "Half-time pad for 4 bars, then a fill back",
+      "breakdown": "Choir pause: hold the cluster, no rhythm",
+      "solo": "Answers the organ with 1-bar comps",
+      "outro": "Vamp, tag, tonic cluster"
+    },
+    "dynamics": "Downbeats 7-8, pushes 5-6, ghosts avoided; the chorus adds 1",
+    "register": "MIDI 36..84 (C2 to C6; middle C = 60 = C3)",
+    "harmony": "Shells plus 9, 11 and 13; 7-3-6-2-5-1 motion, backcycling and a IV chord in bar 6; a suspended 4 resolves to the third",
+    "interplay": "Answers the vocal rather than doubling it; the organ pad holds what the Rhodes leaves; the left hand stays out of the bass's octave",
+    "fake_signs": [
+      "Block chords on every beat with no space for the vocal",
+      "Plain triads with no 9th or 13th",
+      "A piano and a Rhodes playing the same voicing",
+      "Runs under the lead line",
+      "No vamp and no organ pad"
+    ],
+    "references": [
+      {
+        "artist": "Kirk Franklin",
+        "title": "Stomp",
+        "why": "Modern gospel comp with a Rhodes and organ pad"
+      },
+      {
+        "artist": "Hezekiah Walker",
+        "title": "Every Praise",
+        "why": "Bright gospel piano in the chorus"
+      },
+      {
+        "artist": "Donnie McClurkin",
+        "title": "Stand",
+        "why": "Slow contemporary gospel harmony"
+      },
+      {
+        "artist": "Fred Hammond",
+        "title": "No Weapon",
+        "why": "Extended chords under a choir"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, Gospel Keyboard Styles, Hal Leonard, 2002",
+        "url": "https://www.halleonard.com/product/290537/gospel-keyboard-styles",
+        "supports": "skeleton, harmony, sections"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, Hal Leonard, 1995",
+        "url": "",
+        "supports": "register, harmony"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, Sher Music, 1989",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
+        "url": "",
+        "supports": "sections, era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Gospel/Keys/praise-break",
+    "genre": "Gospel",
+    "instrument": "Keys",
+    "style": "praise-break",
+    "app_id": null,
+    "also_called": [
+      "shout keys",
+      "shout organ",
+      "praise break organ"
+    ],
+    "era_region": "US black church, 1970s to present",
+    "tempo_bpm": [
+      130,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the triplet feel is in the right-hand licks, not in the comp",
+    "setup": "Hammond B-3, Leslie fast, drawbars full, percussion on; no piano and no pad",
+    "skeleton": "Left hand pumps root and fifth on every beat; right hand plays 8-note pentatonic shout runs from the fifth to the octave, then a descending lick in the last 2 beats.",
+    "figure_length_bars": 2,
+    "repetition": "A 2-bar shout lick repeated 4 times, with a stop or a key lift every 8 bars",
+    "variation": "The run climbs through the third and ninth, the last 2 beats turn into a descending lick, or the whole lick moves up a step at the key lift",
+    "phrase_ends": "A descending lick 8-R-6-5-3-R-6-5 in the last 2 beats of every 4-bar phrase; the final bar lands on the tonic",
+    "sections": {
+      "intro": "Organ gliss up to the first shout chord",
+      "verse": "The 8-note run at full energy",
+      "pre_chorus": "Stop on beat 1, then re-enter",
+      "chorus": "Run an octave higher with the Leslie fast",
+      "bridge": "Key lift, same lick up a step",
+      "breakdown": "One bar of drums, organ out",
+      "solo": "Organ solo over the shout, left hand pumping",
+      "outro": "Final unison chord on beat 1"
+    },
+    "dynamics": "Left hand 8-9 on every beat, right hand 7-8 with the top note accented; no soft playing",
+    "register": "MIDI 36..84 (C2 to C6; middle C = 60 = C3)",
+    "harmony": "Pentatonic runs over a root-fifth pedal, with a flat 7 and 9 in the shout chords; the lick follows the key, not the bar's chord",
+    "interplay": "The organ leads and the bass doubles the lick; the drums answer the run; the left hand and the bass share the root",
+    "fake_signs": [
+      "Block chords with no right-hand run",
+      "A slow tempo",
+      "Leslie slow and drawbars half out",
+      "No stop-time and no key lift",
+      "A piano comping under the organ shout"
+    ],
+    "references": [
+      {
+        "artist": "Hezekiah Walker",
+        "title": "Every Praise",
+        "why": "Fast praise with an organ lead"
+      },
+      {
+        "artist": "Israel & New Breed",
+        "title": "Again I Say Rejoice",
+        "why": "Live shout and band stops"
+      },
+      {
+        "artist": "Kirk Franklin",
+        "title": "Stomp",
+        "why": "Fast gospel with a keyboard hook"
+      },
+      {
+        "artist": "Kurt Carr",
+        "title": "God Great God",
+        "why": "Organ-led shout"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, Gospel Keyboard Styles, Hal Leonard, 2002",
+        "url": "https://www.halleonard.com/product/290537/gospel-keyboard-styles",
+        "supports": "skeleton, harmony, sections"
+      },
+      {
+        "source": "Mark Vail, The Hammond Organ: Beauty in the B, 1997",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, Sher Music, 1989",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Gospel/Keys/gospel-shuffle",
+    "genre": "Gospel",
+    "instrument": "Keys",
+    "style": "gospel-shuffle",
+    "app_id": null,
+    "also_called": [
+      "12/8 gospel keys",
+      "rocking gospel piano",
+      "triplet gospel"
+    ],
+    "era_region": "US, 1940s to present",
+    "tempo_bpm": [
+      84,
+      116
+    ],
+    "meters": [
+      {
+        "meter": "12/8",
+        "grouping": "3+3+3+3"
+      }
+    ],
+    "feel": "shuffle",
+    "swing": "full triplet shuffle; every comp note sits on a triplet",
+    "setup": "Piano or Hammond with the Leslie slow; the piano carries the triplet comp and the organ holds",
+    "skeleton": "Left hand root and fifth on beats 1 and 3; right hand a triad on 1, a ninth on the third triplet of 2 and the triad again on 4; the last 2 beats walk up.",
+    "figure_length_bars": 1,
+    "repetition": "The same triplet comp for the whole song; the walk-up appears at the end of a 4-bar phrase",
+    "variation": "The third-triplet chord becomes a suspended fourth, the beat-4 chord opens to the ninth, or the last 2 beats walk 3-4-5",
+    "phrase_ends": "A walk-up 3-4-5 in the last 2 beats of bar 4 and bar 8; the tag ends on the tonic",
+    "sections": {
+      "intro": "Piano alone for 2 bars, then bass and ride",
+      "verse": "Triplet comp, left hand on 1 and 3",
+      "pre_chorus": "Walk-up in the last bar",
+      "chorus": "Ninth on the beat-4 chord, fuller organ",
+      "bridge": "Minor detour or key lift, organ alone",
+      "breakdown": "Choir pause: hold the chord",
+      "solo": "Piano solo over the triplet comp",
+      "outro": "Amen cadence with the ride still going"
+    },
+    "dynamics": "Right hand 6-7, left hand 6-7, the third triplet softer than the beat; no accents on every triplet",
+    "register": "MIDI 36..84 (C2 to C6; middle C = 60 = C3)",
+    "harmony": "Triads plus 9 and 6; the comp is chord-relative, with a fourth chord in the walk-up; no 16th notes",
+    "interplay": "The piano comps on the second and third triplets and leaves the third triplet of beat 1 to the bass; the organ holds",
+    "fake_signs": [
+      "Straight 8ths labelled 12/8",
+      "A comp on every triplet",
+      "16th-note runs that break the grid",
+      "No walk-up at the section change",
+      "A bright pop piano with no body"
+    ],
+    "references": [
+      {
+        "artist": "Mahalia Jackson",
+        "title": "Precious Lord, Take My Hand",
+        "why": "Slow triplet piano"
+      },
+      {
+        "artist": "The Swan Silvertones",
+        "title": "Mary Don't You Weep",
+        "why": "Rocking 12/8 comp"
+      },
+      {
+        "artist": "Rev. James Cleveland",
+        "title": "Peace Be Still",
+        "why": "Slow 12/8 organ and piano"
+      },
+      {
+        "artist": "Aretha Franklin",
+        "title": "Amazing Grace",
+        "why": "Live triplet feel"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, Gospel Keyboard Styles, Hal Leonard, 2002",
+        "url": "https://www.halleonard.com/product/290537/gospel-keyboard-styles",
+        "supports": "skeleton, harmony, sections"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, Hal Leonard, 1995",
+        "url": "",
+        "supports": "register, harmony"
+      },
+      {
+        "source": "Mark Vail, The Hammond Organ: Beauty in the B, 1997",
+        "url": "",
+        "supports": "setup, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Gospel/Keys/worship",
+    "genre": "Gospel",
+    "instrument": "Keys",
+    "style": "worship",
+    "app_id": null,
+    "also_called": [
+      "praise and worship keys",
+      "ambient worship piano",
+      "congregational keys"
+    ],
+    "era_region": "Global church, 1990s to present",
+    "tempo_bpm": [
+      60,
+      76
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the 6/8 variant is compound, not swung",
+    "setup": "Grand piano or a felt piano, plus a warm pad; no organ and no bright EP; reverb and a long release",
+    "skeleton": "Left hand holds root and fifth for the whole bar; right hand a soft triad on 1 and a ninth on 3, both sustained; the last 2 beats of bar 8 move to a fourth chord.",
+    "figure_length_bars": 1,
+    "repetition": "One sustained cell for the whole song; the piano may play alone in the first verse",
+    "variation": "The beat-3 ninth settles back to the triad, the last 2 beats move to a fourth chord, or the whole voicing opens an octave in the bridge",
+    "phrase_ends": "A fourth chord in the last 2 beats of bar 8 into the bridge; the final bar holds the tonic with no run",
+    "sections": {
+      "intro": "Piano alone, no pad",
+      "verse": "Sustained root and fifth, soft triad",
+      "pre_chorus": "Ninth on beat 3, pad opens",
+      "chorus": "Wider voicing, slightly louder, no runs",
+      "bridge": "Opens an octave, pad at full width for 8 bars",
+      "breakdown": "Piano and pad only, or silence",
+      "solo": "A short line between verses, never under the congregation",
+      "outro": "Tag, tonic held, pad fading"
+    },
+    "dynamics": "Right hand 4-5, left hand 4-5, no accents; the bridge adds 1",
+    "register": "MIDI 36..84 (C2 to C6; middle C = 60 = C3)",
+    "harmony": "Triads with an added 9, wide spacing between the hands, no dense clusters; the pad doubles the sustained notes",
+    "interplay": "Follows the vocal and the congregation; leaves the middle register open; the pad holds what the piano releases",
+    "fake_signs": [
+      "A busy gospel comp in a slow worship verse",
+      "Runs and fills under the vocal",
+      "A bright organ or EP lead",
+      "Every bar changing voicing",
+      "A crash or a big ending"
+    ],
+    "references": [
+      {
+        "artist": "Hillsong Worship",
+        "title": "What a Beautiful Name",
+        "why": "Slow pad and piano build"
+      },
+      {
+        "artist": "Bethel Music",
+        "title": "Goodness of God",
+        "why": "Sustained piano under a congregational chorus"
+      },
+      {
+        "artist": "Chris Tomlin",
+        "title": "How Great Is Our God",
+        "why": "Simple congregational piano"
+      },
+      {
+        "artist": "Tim Hughes",
+        "title": "Here I Am to Worship",
+        "why": "Devotional verse with piano alone"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated modern worship keyboard method or dataset found; the pad and whole-note detail is drawn from congregational recordings and the sources above",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Bob Kauflin, Worship Matters, Crossway, 2008",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Mark Harrison, Gospel Keyboard Styles, Hal Leonard, 2002",
+        "url": "https://www.halleonard.com/product/290537/gospel-keyboard-styles",
+        "supports": "skeleton, harmony, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  }
+]

@@ -1,0 +1,952 @@
+[
+  {
+    "id": "Pop/Guitar/modern-pop",
+    "genre": "Pop",
+    "instrument": "Guitar",
+    "style": "modern-pop",
+    "app_id": null,
+    "also_called": [
+      "clean-pop-stabs",
+      "add9-pop-comping"
+    ],
+    "era_region": "Global, 2012-present",
+    "tempo_bpm": [
+      90,
+      125
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, played a few milliseconds behind the programmed drums",
+    "setup": "Clean single-coil electric into a small combo or a DI with light compression, bright tone, no reverb; the strings are damped between stabs with the side of the picking hand",
+    "skeleton": "A three-note add9 stab on beat 1 and beat 3, each held for one beat, with the strings muted between. The top note of the stab is the hook the vocal answers, and the chord changes shape only when the harmony does.",
+    "figure_length_bars": 2,
+    "repetition": "The two stabs per bar repeat exactly for a whole verse; the guitar is a texture under the vocal, not a counter-melody",
+    "variation": "One stab per 4-bar phrase changes shape, usually the beat-4 stab dropping its ninth to a plain octave",
+    "phrase_ends": "Phrases stop on the 'and' of 4 so the final vocal syllable lands in a gap",
+    "sections": {
+      "intro": "Stab alone, filtered, on beat 1 only",
+      "verse": "Stabs on beats 1 and 3, damped between",
+      "pre_chorus": "Stabs move to every beat, brighter tone",
+      "chorus": "8th-note strums of the same shape with accents on beats 1 and 3",
+      "bridge": "Guitar out for 4 bars, then a single held chord",
+      "breakdown": "One stab on beat 1 per bar under the vocal",
+      "solo": "Stabs continue under the lead line",
+      "outro": "Stabs stop on the final downbeat, chord left ringing"
+    },
+    "dynamics": "Verse stabs at 4-5, chorus strums at 6-7; the damped in-between 16ths sit at 2-3 and never accent",
+    "register": "MIDI 45..72 (clean comping below the vocal; middle C = 60 = C3)",
+    "harmony": "Add9 stacks (root, fifth, ninth) with a major or minor third only where the chord quality is known; the third is otherwise left to the vocal and keys",
+    "interplay": "Doubles the bass root on beat 1 and leaves the 'and' of 2 and the 'and' of 4 open for the vocal and the keys",
+    "fake_signs": [
+      "Full six-string strums where the record has three-note shapes",
+      "Guitar doubling the vocal melody note for note through the verse",
+      "Identical velocity on the stab and the mute, so the pick attack disappears",
+      "Reverb wash on a part that is meant to be dry and close"
+    ],
+    "references": [
+      {
+        "artist": "Harry Styles",
+        "title": "As It Was",
+        "why": "Sparse clean part that leaves the vocal alone"
+      },
+      {
+        "artist": "Dua Lipa",
+        "title": "Don't Start Now",
+        "why": "Muted guitar answering the bass"
+      },
+      {
+        "artist": "Shawn Mendes",
+        "title": "There's Nothing Holdin' Me Back",
+        "why": "Percussive muted comping under a pop vocal"
+      },
+      {
+        "artist": "Taylor Swift",
+        "title": "Style",
+        "why": "Clean electric chord work with a chorus-drenched edge"
+      }
+    ],
+    "sources": [
+      {
+        "source": "EGDB (Electric Guitar Database), Chen et al., 2022",
+        "url": "",
+        "supports": "skeleton, register"
+      },
+      {
+        "source": "Ralph Denyer, The Guitar Handbook, 1982",
+        "url": "",
+        "supports": "harmony, setup"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "dynamics, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Pop/Guitar/80s-pop",
+    "genre": "Pop",
+    "instrument": "Guitar",
+    "style": "80s-pop",
+    "app_id": null,
+    "also_called": [
+      "chorus-arpeggio-guitar",
+      "eighties-clean-guitar"
+    ],
+    "era_region": "UK and US, 1982-1989",
+    "tempo_bpm": [
+      105,
+      125
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; hard grid, delay timed to the record rather than the player",
+    "setup": "Clean single-coil with a compressor into a chorus pedal, wide double-track, dotted-8th delay; the delay is what makes one guitar sound like two",
+    "skeleton": "An 8th-note arpeggio climbing root, fifth, octave, fifth in a bright register, repeating the shape so the delay answers the top note. The chord is implied by the arpeggio, not stated in blocks.",
+    "figure_length_bars": 2,
+    "repetition": "The arpeggio is a fixed 1-bar cycle repeated for 8 or 16 bars; only the chord under it changes",
+    "variation": "At the end of a 4-bar group the arpeggio turns upward to the ninth instead of falling back to the fifth",
+    "phrase_ends": "Phrases close on the octave on beat 4, or by letting the delay tail run through the section join",
+    "sections": {
+      "intro": "Arpeggio alone with delay",
+      "verse": "Arpeggio at low level, delay narrow",
+      "pre_chorus": "Arpeggio doubles to 16ths and opens in level",
+      "chorus": "Arpeggio wide, double-tracked, delay at full",
+      "bridge": "Single-note line replaces the arpeggio",
+      "breakdown": "One held chord per bar, arpeggio out",
+      "solo": "Arpeggio continues under the solo",
+      "outro": "Arpeggio alone into the fade"
+    },
+    "dynamics": "Arpeggio notes at 4-5, chorus 7; the delay repeats sit under the dry signal and are never accented",
+    "register": "MIDI 52..83 (bright arpeggio above the vocal; middle C = 60 = C3)",
+    "harmony": "Add9 and sus4 colours inside the arpeggio; the third is usually left to the keys so the guitar can hold through a chord change",
+    "interplay": "Locks with the 8th-note bass pulse and stays out of the vocal octave; the delay fills the gaps the vocal leaves",
+    "fake_signs": [
+      "Dry arpeggio with no chorus or delay, which removes the 80s space",
+      "Arpeggio that changes direction at random instead of cycling the same shape",
+      "Block chords on every beat instead of an arpeggio",
+      "Every arpeggio note at the same velocity, flattening the pick pattern"
+    ],
+    "references": [
+      {
+        "artist": "Tears for Fears",
+        "title": "Everybody Wants to Rule the World",
+        "why": "Clean arpeggio and delay under a pop chorus"
+      },
+      {
+        "artist": "a-ha",
+        "title": "Take On Me",
+        "why": "Acoustic strum and bright electric layers"
+      },
+      {
+        "artist": "Madonna",
+        "title": "Like a Prayer",
+        "why": "Chorus guitar answering a vocal hook"
+      },
+      {
+        "artist": "Whitney Houston",
+        "title": "I Wanna Dance with Somebody",
+        "why": "Clean guitar locked to an 8th-note pop pulse"
+      }
+    ],
+    "sources": [
+      {
+        "source": "EGDB (Electric Guitar Database), Chen et al., 2022",
+        "url": "",
+        "supports": "skeleton, register"
+      },
+      {
+        "source": "Ralph Denyer, The Guitar Handbook, 1982",
+        "url": "",
+        "supports": "harmony, setup"
+      },
+      {
+        "source": "Bobby Owsinski, The Mixing Engineer's Handbook, 2017",
+        "url": "",
+        "supports": "dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Pop/Guitar/dance-pop",
+    "genre": "Pop",
+    "instrument": "Guitar",
+    "style": "dance-pop",
+    "app_id": null,
+    "also_called": [
+      "disco-scratch-guitar",
+      "offbeat-pop-guitar"
+    ],
+    "era_region": "US and Europe, 1978-present",
+    "tempo_bpm": [
+      115,
+      128
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; 16ths straight and pushed slightly ahead of the kick",
+    "setup": "Bright single-coil in the bridge position, clean amp, compressor, short 16th-note muting; doubled with a DI and high-passed around 200 Hz",
+    "skeleton": "16th-note muted scratching with the right hand: chord roots on beat 1 and the offbeat 16ths, dead notes everywhere else. The fretting hand holds a two- or three-note shape and lifts for the dead notes, so the part is percussion as much as harmony.",
+    "figure_length_bars": 2,
+    "repetition": "One 1-bar cell repeated for the whole section with the same dead-note placement; the guitar does not develop",
+    "variation": "One 16th per bar opens into a real note, usually the 'a' of 2 or the 'and' of 4",
+    "phrase_ends": "The last 16th of a 4-bar group stays dead so the drum fill lands alone",
+    "sections": {
+      "intro": "Scratch alone, filtered, kick not yet in",
+      "verse": "Scratch with roots only, dead notes on every other 16th",
+      "pre_chorus": "Scratch thins to 8ths, then stops for the last 2 beats",
+      "chorus": "Full 16th scratch with roots and fifths, brighter and louder",
+      "bridge": "Guitar drops out for 4 bars, returns with 8th stabs",
+      "breakdown": "Dead-note scratch only, no pitch",
+      "solo": "Scratch continues under the vocal ad-libs",
+      "outro": "Scratch strips to 8ths and stops on the final hit"
+    },
+    "dynamics": "Dead notes at 3, real notes at 5-7, accents only on beats 1 and 3; the part never gets louder than the snare",
+    "register": "MIDI 45..76 (scratch around the middle of the neck; middle C = 60 = C3)",
+    "harmony": "Single notes on root and fifth; thirds are avoided because the keys and vocal carry the chord quality",
+    "interplay": "Locked to the bass offbeat 16ths and to the closed hat; leaves the downbeat to the four-on-the-floor kick",
+    "fake_signs": [
+      "Full strums instead of muted single notes, smearing the 16th grid",
+      "Dead notes with an audible pitch, so the scratch turns into a chord",
+      "Guitar on the downbeat with the kick, blurring the four-on-the-floor",
+      "Uniform velocity between ghosted and real notes"
+    ],
+    "references": [
+      {
+        "artist": "Dua Lipa",
+        "title": "Don't Start Now",
+        "why": "Offbeat scratch locked to a disco bass"
+      },
+      {
+        "artist": "Kylie Minogue",
+        "title": "Can't Get You Out of My Head",
+        "why": "Sparse guitar answering a four-on-the-floor kick"
+      },
+      {
+        "artist": "Lady Gaga",
+        "title": "Bad Romance",
+        "why": "Muted guitar in a club-pop arrangement"
+      },
+      {
+        "artist": "Robyn",
+        "title": "Dancing On My Own",
+        "why": "Clean guitar under a dry vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "EGDB (Electric Guitar Database), Chen et al., 2022",
+        "url": "",
+        "supports": "skeleton, register"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "dynamics, interplay"
+      },
+      {
+        "source": "Ralph Denyer, The Guitar Handbook, 1982",
+        "url": "",
+        "supports": "harmony, setup"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Pop/Guitar/synth-pop",
+    "genre": "Pop",
+    "instrument": "Guitar",
+    "style": "synth-pop",
+    "app_id": null,
+    "also_called": [
+      "sequenced-pop-guitar",
+      "chorus-delay-guitar"
+    ],
+    "era_region": "UK and Germany, 1980-1990 and 2006-present",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the guitar follows a click or a sequence",
+    "setup": "Clean electric through a chorus and a long delay, or a DI with an envelope filter for a synth-like attack; low register, no distortion",
+    "skeleton": "A sparse 8th-note arpeggio from the root to the fifth and octave, doubling the synth sequence an octave down. The guitar is a human layer on a machine part, so it never swings.",
+    "figure_length_bars": 2,
+    "repetition": "The arpeggio is a strict loop; the guitar is the only element allowed a little pick noise",
+    "variation": "The top note of the arpeggio moves from the ninth to the octave once every 4 bars",
+    "phrase_ends": "The last arpeggio note is left ringing at the end of each 4-bar group; there is no fill",
+    "sections": {
+      "intro": "Arpeggio alone under the synth pad",
+      "verse": "Arpeggio at low level, narrow filter",
+      "pre_chorus": "Arpeggio moves to 16ths",
+      "chorus": "Arpeggio open and wide, one octave up",
+      "bridge": "Guitar out, one held note returns on bar 7",
+      "breakdown": "No guitar under the isolated vocal",
+      "solo": "Arpeggio continues under the lead line",
+      "outro": "Arpeggio stops on the last chord"
+    },
+    "dynamics": "Arpeggio at 4, chorus at 6; nothing is accented hard, because the sequence supplies the attack",
+    "register": "MIDI 40..72 (low arpeggio under the pad; middle C = 60 = C3)",
+    "harmony": "Open fifths and octaves only, so the guitar can sit under any chord quality the synths play",
+    "interplay": "Doubles the synth arpeggio an octave down and leaves the midrange to the pad and the vocal",
+    "fake_signs": [
+      "Distorted power chords in a part that is meant to be clean and thin",
+      "Humanised arpeggio drifting against a fixed sequence",
+      "Guitar playing the lead melody instead of doubling the sequence",
+      "Long reverb tails smearing the 16th grid"
+    ],
+    "references": [
+      {
+        "artist": "New Order",
+        "title": "Bizarre Love Triangle",
+        "why": "Clean guitar doubling a sequenced arrangement"
+      },
+      {
+        "artist": "Depeche Mode",
+        "title": "Enjoy the Silence",
+        "why": "Guitar as texture under a synth hook"
+      },
+      {
+        "artist": "Pet Shop Boys",
+        "title": "West End Girls",
+        "why": "Sparse guitar in a machine-led mix"
+      },
+      {
+        "artist": "CHVRCHES",
+        "title": "The Mother We Share",
+        "why": "Modern synth-pop guitar layered under synths"
+      }
+    ],
+    "sources": [
+      {
+        "source": "EGDB (Electric Guitar Database), Chen et al., 2022",
+        "url": "",
+        "supports": "skeleton, register"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "sections, setup"
+      },
+      {
+        "source": "Ralph Denyer, The Guitar Handbook, 1982",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Pop/Guitar/indie-pop",
+    "genre": "Pop",
+    "instrument": "Guitar",
+    "style": "indie-pop",
+    "app_id": null,
+    "also_called": [
+      "jangly-pop-guitar",
+      "capo-strum-guitar"
+    ],
+    "era_region": "US and UK, 2004-present",
+    "tempo_bpm": [
+      100,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 8ths with a loose wrist, slightly ahead of the kick",
+    "setup": "Clean single-coil through a bright amp with a touch of spring reverb, capo high on the neck, 8th-note down-up strums",
+    "skeleton": "8th-note down-up strums of a three-note add9 shape in a high register, accented on beats 1 and 3. The strumming hand never stops moving, even through the rests.",
+    "figure_length_bars": 2,
+    "repetition": "The same 8th strum runs through verse and chorus; the guitar gains level rather than notes in the chorus",
+    "variation": "The last strum of each 4-bar group moves up to the ninth",
+    "phrase_ends": "Phrases end on a dead strum, or on an open ringing chord when the drums fill into the next section",
+    "sections": {
+      "intro": "Arpeggio alone, no strums",
+      "verse": "8th strums at low level",
+      "pre_chorus": "Strum moves to quarter notes",
+      "chorus": "Full 8th strums, brighter and louder",
+      "bridge": "Strum out, one clean chord per bar",
+      "breakdown": "Single held chord per bar under the vocal",
+      "solo": "Strum continues under the lead",
+      "outro": "Strum stops on the final chord"
+    },
+    "dynamics": "Verse 5-6, chorus 7, one accent on beat 1 only; the rest of the strums stay even",
+    "register": "MIDI 55..86 (capo-high jangle above the vocal; middle C = 60 = C3)",
+    "harmony": "Add9 and sus2 shapes; thirds are implied by the keys and the vocal",
+    "interplay": "Rides above the vocal with the tambourine and leaves the low mid clear for the bass",
+    "fake_signs": [
+      "Strumming with a stiff wrist so every 8th has the same length",
+      "Low, muddy barre chords in a part that wants a high capo",
+      "Guitar filling every gap the vocal leaves",
+      "Stadium reverb on a dry indie-pop mix"
+    ],
+    "references": [
+      {
+        "artist": "Phoenix",
+        "title": "1901",
+        "why": "Bright 8th strums and a high riff"
+      },
+      {
+        "artist": "Vampire Weekend",
+        "title": "A-Punk",
+        "why": "Fast clean strums with a single-note answer"
+      },
+      {
+        "artist": "Two Door Cinema Club",
+        "title": "What You Know",
+        "why": "Jangly riff over 8th-note strums"
+      },
+      {
+        "artist": "Alvvays",
+        "title": "Archie, Marry Me",
+        "why": "Clean guitar riding above a dry kit"
+      }
+    ],
+    "sources": [
+      {
+        "source": "EGDB (Electric Guitar Database), Chen et al., 2022",
+        "url": "",
+        "supports": "skeleton, register"
+      },
+      {
+        "source": "Ralph Denyer, The Guitar Handbook, 1982",
+        "url": "",
+        "supports": "setup, harmony"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Pop/Guitar/acoustic-pop",
+    "genre": "Pop",
+    "instrument": "Guitar",
+    "style": "acoustic-pop",
+    "app_id": null,
+    "also_called": [
+      "fingerpicked-pop-guitar",
+      "singer-songwriter-guitar"
+    ],
+    "era_region": "US and UK, 2000-present",
+    "tempo_bpm": [
+      80,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; even 8ths with a natural thumb-led pulse",
+    "setup": "Steel-string acoustic, thumb and two fingers, capo 2 to 4, close mic plus a room pair; no pick",
+    "skeleton": "Fingerpicked 8ths: thumb on the root at beats 1 and 3, fingers on the fifth, octave and ninth between. The pattern is continuous and each bass note rings into the next beat.",
+    "figure_length_bars": 2,
+    "repetition": "The picking pattern is fixed for a whole song; only the fretting hand changes chord",
+    "variation": "One extra note at the end of a phrase, usually the ninth on the 'and' of 3 or the fifth on the 'and' of 4",
+    "phrase_ends": "The last bar of a phrase ends on a single thumb note on beat 1 and lets the chord ring",
+    "sections": {
+      "intro": "Thumb and fingers alone, no other instrument",
+      "verse": "Pattern at low level, bass notes only in the first bar",
+      "pre_chorus": "Pattern doubles to 16ths, thumb louder",
+      "chorus": "Full pattern with the ninth on top, brighter attack",
+      "bridge": "Block chords instead of the pattern",
+      "breakdown": "Bass note per bar only",
+      "solo": "Pattern continues under the vocal ad-libs",
+      "outro": "Last chord left to ring, no final strum"
+    },
+    "dynamics": "Thumb at 5-6, fingers at 3-4, chorus 6-7; the thumb never plays the vocal melody",
+    "register": "MIDI 43..79 (open-position acoustic range; middle C = 60 = C3)",
+    "harmony": "Open chords with added 9ths and suspended 4ths, no barre chords in the verse",
+    "interplay": "The thumb locks with the bass root and the fingers leave the vocal's range empty",
+    "fake_signs": [
+      "Quantised arpeggio with every note at the same velocity",
+      "Fingers playing the vocal melody instead of a chord figure",
+      "Pick attack on a part that should be thumb and nails",
+      "Barre chords in a verse that wants open strings"
+    ],
+    "references": [
+      {
+        "artist": "Ed Sheeran",
+        "title": "Thinking Out Loud",
+        "why": "Thumb-led fingerpicking under a close vocal"
+      },
+      {
+        "artist": "Jason Mraz",
+        "title": "I'm Yours",
+        "why": "Open-chord pattern with a light touch"
+      },
+      {
+        "artist": "Vance Joy",
+        "title": "Riptide",
+        "why": "Simple fingerpicking that leaves space for the voice"
+      },
+      {
+        "artist": "Sara Bareilles",
+        "title": "Love Song",
+        "why": "Acoustic guitar supporting a piano-led pop arrangement"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ralph Denyer, The Guitar Handbook, 1982",
+        "url": "",
+        "supports": "setup, harmony"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "dynamics, sections"
+      },
+      {
+        "source": "No dedicated method for acoustic pop fingerstyle found; the pattern is drawn from recorded practice and marked medium",
+        "url": "",
+        "supports": "skeleton (medium only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Pop/Guitar/power-ballad",
+    "genre": "Pop",
+    "instrument": "Guitar",
+    "style": "power-ballad",
+    "app_id": null,
+    "also_called": [
+      "ballad-clean-guitar",
+      "stadium-arpeggio-guitar"
+    ],
+    "era_region": "US and UK, 1984-present",
+    "tempo_bpm": [
+      65,
+      85
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; slow and even, each note left to ring",
+    "setup": "Clean electric with a wide delay and a large reverb for the verse arpeggio, switching to doubled open fifths in the chorus, light overdrive only in the final chorus",
+    "skeleton": "A quarter-note arpeggio root, fifth, octave, fifth, each note ringing for a full beat. The chorus replaces it with whole-note open fifths and a slow 8th strum.",
+    "figure_length_bars": 2,
+    "repetition": "The 1-bar arpeggio repeats for the whole verse; the guitar adds width, not notes",
+    "variation": "The fourth beat moves to the ninth once every 4 bars, and the last phrase before the chorus climbs",
+    "phrase_ends": "The arpeggio stops on beat 3 of the last bar and lets the chord ring into the chorus",
+    "sections": {
+      "intro": "Arpeggio alone, long reverb",
+      "verse": "Arpeggio with no chord layer",
+      "pre_chorus": "Arpeggio climbs to the ninth on beat 4",
+      "chorus": "Open fifths doubled, slow 8th strums",
+      "bridge": "Single-note line over the arpeggio",
+      "breakdown": "One held fifth per bar",
+      "solo": "Lead line over open fifths",
+      "outro": "Fifths ring out, no final strum"
+    },
+    "dynamics": "Verse 4, pre-chorus 5, chorus 7-8; the final chorus is the only place the guitar distorts",
+    "register": "MIDI 40..78 (low arpeggio and doubled fifths; middle C = 60 = C3)",
+    "harmony": "Open fifths in the chorus so the guitar never fights the vocal's third; add9 colour in the verse",
+    "interplay": "Doubles the piano's left hand in the verse and the bass root in the chorus",
+    "fake_signs": [
+      "Fast 16th arpeggios at 70 BPM instead of ringing quarter notes",
+      "Full distorted chords through the first verse",
+      "Tremolo picking where the style wants one clean pick per beat",
+      "Fifths with a major third added, fighting the vocal"
+    ],
+    "references": [
+      {
+        "artist": "Bon Jovi",
+        "title": "Always",
+        "why": "Clean arpeggio into doubled stadium fifths"
+      },
+      {
+        "artist": "Adele",
+        "title": "Set Fire to the Rain",
+        "why": "Guitar entering as the ballad builds"
+      },
+      {
+        "artist": "Celine Dion",
+        "title": "It's All Coming Back to Me Now",
+        "why": "Wide arpeggio under a large vocal"
+      },
+      {
+        "artist": "Extreme",
+        "title": "More Than Words",
+        "why": "Clean arpeggio carrying an acoustic ballad"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ralph Denyer, The Guitar Handbook, 1982",
+        "url": "",
+        "supports": "harmony, setup"
+      },
+      {
+        "source": "Bobby Owsinski, The Mixing Engineer's Handbook, 2017",
+        "url": "",
+        "supports": "dynamics"
+      },
+      {
+        "source": "No dedicated method for power-ballad guitar found; the arpeggio is drawn from recorded practice and marked medium",
+        "url": "",
+        "supports": "skeleton (medium only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Pop/Guitar/k-pop",
+    "genre": "Pop",
+    "instrument": "Guitar",
+    "style": "k-pop",
+    "app_id": null,
+    "also_called": [
+      "idol-funk-guitar",
+      "edited-scratch-guitar"
+    ],
+    "era_region": "South Korea, 2010-present",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; hard quantised 16ths, every mute edited",
+    "setup": "Clean single-coil with a compressor and a short slap delay, high-passed and panned away from the keys; no reverb",
+    "skeleton": "16th-note muted scratching with chord roots on the offbeats and one real fifth on the 'a' of 1 and the 'a' of 3. Every 4 bars the scratch drops for a beat while the band stops.",
+    "figure_length_bars": 2,
+    "repetition": "The 1-bar cell is copied through the verse; arrangement changes come from the drums and bass, not the guitar",
+    "variation": "One bar in four opens the mute for a full note on the 'a' of 2",
+    "phrase_ends": "The 8-bar boundary gets a 1-beat stop and the scratch returns on the 'and' of 1",
+    "sections": {
+      "intro": "Scratch alone on the hook motif",
+      "verse": "Scratch with roots, one real note per half bar",
+      "pre_chorus": "Scratch thins to 8ths and stops on beat 4",
+      "chorus": "Full scratch, brighter and louder",
+      "bridge": "Guitar out for 4 bars, one note returns",
+      "breakdown": "Single scratch 16th before the drop",
+      "solo": "Dance break: scratch trades 1-bar figures with the bass",
+      "outro": "Hard stop on beat 1 after the final scratch"
+    },
+    "dynamics": "Scratch at 3-4, real notes at 6-7, chorus 7-8; the ghosted 16ths stay below 3 so the vocal reads",
+    "register": "MIDI 45..76 (mid-neck scratch above the kick; middle C = 60 = C3)",
+    "harmony": "Root and fifth only; thirds come from the keys, and the guitar is treated as percussion",
+    "interplay": "Locked to the bass syncopation and to the clap; the guitar leaves beat 1 empty for the kick",
+    "fake_signs": [
+      "One scratch loop with no beat-4 stop at the 8-bar boundary",
+      "Full chords on the offbeats instead of dead notes",
+      "Guitar that ignores the band's choreographed stops",
+      "Reverb on a part that is meant to be bone dry"
+    ],
+    "references": [
+      {
+        "artist": "BTS",
+        "title": "Dynamite",
+        "why": "Funk-pop scratch under a vocal hook"
+      },
+      {
+        "artist": "NewJeans",
+        "title": "Super Shy",
+        "why": "Sparse clean guitar in an edited pop mix"
+      },
+      {
+        "artist": "TWICE",
+        "title": "Fancy",
+        "why": "Muted guitar locked to a dance arrangement"
+      },
+      {
+        "artist": "Red Velvet",
+        "title": "Psycho",
+        "why": "Clean guitar entering where the arrangement lifts"
+      }
+    ],
+    "sources": [
+      {
+        "source": "EGDB (Electric Guitar Database), Chen et al., 2022",
+        "url": "",
+        "supports": "skeleton, register"
+      },
+      {
+        "source": "John Seabrook, The Song Machine, 2015",
+        "url": "",
+        "supports": "sections, interplay (medium only)"
+      },
+      {
+        "source": "No dedicated English-language method for K-pop guitar found",
+        "url": "",
+        "supports": "sections, interplay (low only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Guitar/j-pop",
+    "genre": "Pop",
+    "instrument": "Guitar",
+    "style": "j-pop",
+    "app_id": null,
+    "also_called": [
+      "kayokyoku-guitar",
+      "bright-pop-strum"
+    ],
+    "era_region": "Japan, 1995-present",
+    "tempo_bpm": [
+      120,
+      180
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; bright 8ths pushed slightly ahead of the kick",
+    "setup": "Bright clean electric, double-tracked, compressed, no reverb; 8th down-up strums with the pick close to the bridge",
+    "skeleton": "8th-note down-up strums of a three-note add9 shape in a high register, accented on beats 1 and 3, with the last strum of the bar on a plain octave shape so the top voice moves.",
+    "figure_length_bars": 2,
+    "repetition": "The strum pattern is constant; only the chord and the top note change",
+    "variation": "Every second bar ends on the octave instead of the ninth, and the final chorus doubles the top note an octave up",
+    "phrase_ends": "Every 4 bars ends on the octave, held through the join into the next section",
+    "sections": {
+      "intro": "Strums alone at full brightness",
+      "verse": "Strums at low level, top note on the octave",
+      "pre_chorus": "Strums move to quarter notes",
+      "chorus": "Full 8th strums, double-tracked",
+      "bridge": "One clean chord per bar",
+      "breakdown": "Single strum per bar under the piano",
+      "solo": "Strums continue under the lead",
+      "outro": "Strums land on the final unison hit"
+    },
+    "dynamics": "Strums 6-7, accents on beats 1 and 3; the part stays bright without being harsh",
+    "register": "MIDI 48..84 (high strums above the piano; middle C = 60 = C3)",
+    "harmony": "Add9 and octave shapes, thirds left to the piano",
+    "interplay": "Doubles the piano's right hand and the bass octave pops; leaves the 16th before the chorus empty",
+    "fake_signs": [
+      "Slow sparse strums that cannot keep up with a 150 BPM chorus",
+      "Muddy low chords instead of high bright shapes",
+      "Strum pattern that never accents beat 1",
+      "No lift on the last strum of a 4-bar group"
+    ],
+    "references": [
+      {
+        "artist": "YOASOBI",
+        "title": "Yoru ni Kakeru",
+        "why": "Fast bright strums under a dense arrangement"
+      },
+      {
+        "artist": "Official HIGE DANdism",
+        "title": "Pretender",
+        "why": "Clean guitar answering a piano hook"
+      },
+      {
+        "artist": "Kenshi Yonezu",
+        "title": "Lemon",
+        "why": "High strums lifting the pre-chorus"
+      },
+      {
+        "artist": "Perfume",
+        "title": "Polyrhythm",
+        "why": "Tight guitar figures in an electronic pop mix"
+      }
+    ],
+    "sources": [
+      {
+        "source": "EGDB (Electric Guitar Database), Chen et al., 2022",
+        "url": "",
+        "supports": "skeleton, register"
+      },
+      {
+        "source": "Ralph Denyer, The Guitar Handbook, 1982",
+        "url": "",
+        "supports": "harmony, setup"
+      },
+      {
+        "source": "No dedicated English-language method for J-pop guitar found",
+        "url": "",
+        "supports": "sections, interplay (low only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Guitar/city-pop",
+    "genre": "Pop",
+    "instrument": "Guitar",
+    "style": "city-pop",
+    "app_id": null,
+    "also_called": [
+      "aor-clean-guitar",
+      "tokyo-comping-guitar"
+    ],
+    "era_region": "Japan, 1978-1990",
+    "tempo_bpm": [
+      95,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none to very light; the 16ths sit a touch behind the grid on funkier cuts",
+    "setup": "Clean Strat-style single-coil through a bright amp and a chorus, light touch, panned hard left against the Rhodes on the right",
+    "skeleton": "16th-note comping: root on beat 1, a ghosted 16th, then a fifth or ninth on the offbeats, with the seventh colour carried by the top note of the figure.",
+    "figure_length_bars": 2,
+    "repetition": "The 1-bar cell repeats with the chord; the touch is even and the ghost notes stay quiet",
+    "variation": "The 'a' of 4 becomes a chromatic-adjacent colour once every 2 bars, usually the eleventh or the second",
+    "phrase_ends": "Phrases end with a ninth on the 'and' of 4, held through the section join",
+    "sections": {
+      "intro": "Comping under the Rhodes hook",
+      "verse": "Roots and ghosts only, top note low",
+      "pre_chorus": "Ninths enter on the offbeats",
+      "chorus": "Full comping with ninths, brighter",
+      "bridge": "One chord per bar",
+      "breakdown": "Roots and ghosts, no colour notes",
+      "solo": "Comping continues under the synth or sax solo",
+      "outro": "Comping to the fade, last note on the 'and' of 4"
+    },
+    "dynamics": "Ghosts at 3, chord tones at 5-6, accents never fall on the downbeat",
+    "register": "MIDI 45..81 (mid-neck comping; middle C = 60 = C3)",
+    "harmony": "Root, fifth, ninth and eleventh; the seventh is implied by the line rather than played as a block",
+    "interplay": "Interlocks with the Rhodes comping and the bass octave pops, never landing on the same 16th as the keys",
+    "fake_signs": [
+      "Plain triads with no sevenths or ninths",
+      "Comping that lands on the same 16ths as the Rhodes",
+      "Heavy distortion instead of a clean chorus tone",
+      "Even velocity between ghost notes and chord tones"
+    ],
+    "references": [
+      {
+        "artist": "Tatsuro Yamashita",
+        "title": "Ride on Time",
+        "why": "Clean 16th comping over a boogie bass"
+      },
+      {
+        "artist": "Mariya Takeuchi",
+        "title": "Plastic Love",
+        "why": "Chorus guitar locked to a syncopated groove"
+      },
+      {
+        "artist": "Anri",
+        "title": "Remember Summer Days",
+        "why": "Bright comping under extended chords"
+      },
+      {
+        "artist": "Toshiki Kadomatsu",
+        "title": "If You...",
+        "why": "Guitar and Rhodes interlocking in a glossy mix"
+      }
+    ],
+    "sources": [
+      {
+        "source": "EGDB (Electric Guitar Database), Chen et al., 2022",
+        "url": "",
+        "supports": "skeleton, register"
+      },
+      {
+        "source": "Ralph Denyer, The Guitar Handbook, 1982",
+        "url": "",
+        "supports": "harmony, setup"
+      },
+      {
+        "source": "No dedicated English-language method for city pop guitar found",
+        "url": "",
+        "supports": "sections, interplay (low only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  }
+]

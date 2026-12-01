@@ -1,0 +1,553 @@
+[
+  {
+    "id": "ProgRock/Guitar/prog-5-4",
+    "genre": "ProgRock",
+    "instrument": "Guitar",
+    "style": "prog-5-4",
+    "app_id": null,
+    "also_called": [
+      "five-four-guitar",
+      "3+2 triad comping"
+    ],
+    "era_region": "UK and US, 1969-present",
+    "tempo_bpm": [
+      96,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "5/4",
+        "grouping": "12+8"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight sixteenths; the lilt comes from 12+8, not from swing)",
+    "setup": "Clean or lightly driven electric through a valve amp: a Stratocaster or Les Paul on the bridge pickup with the tone rolled back, light compression and a touch of plate reverb; a 12-string acoustic doubles the arpeggios in the intro",
+    "skeleton": "Triad stabs on beat 1 (step 1), beat 3 (step 9) and the 2-group start (step 13), each held about a beat; a higher inversion answers on beat 5 (step 17). The fretting hand keeps the shape barred so the 3-group rings while the picking hand rests.",
+    "figure_length_bars": 2,
+    "repetition": "The three group-head stabs repeat for two bars; only the beat-5 inversion moves.",
+    "variation": "Every second pass turns the beat-5 triad into a first inversion and adds a dead-note chuck on the 'and' of beat 5.",
+    "phrase_ends": "Bar 4 answers the 2-group with two clipped inversions; bar 8 climbs four triad inversions into the chorus.",
+    "sections": {
+      "intro": "Arpeggiated triads alone for 4 bars, clean and unprocessed; the pick traces the 3-group while the 2-group rings.",
+      "verse": "Three palm-muted stabs at steps 1, 9 and 13; the inside of the 3-group stays empty for the vocal.",
+      "pre_chorus": "Open the voicings into eighth-note strums through the 2-group and cut on its last sixteenth.",
+      "chorus": "Higher inversions and down-up strums on the group heads, with a ringing 9th on beat 5.",
+      "bridge": "Drop to single-note octaves or a clean arpeggio in a new position; no chord stabs.",
+      "breakdown": "Tacet, or hold one low power chord while the organ takes the lead.",
+      "solo": "Comp on step 1 and step 13 only; leave the middle register to the soloist.",
+      "outro": "Restate the intro arpeggio and hit the tonic triad once on the 3-group head."
+    },
+    "dynamics": "Group heads at 7-8 with a firm pick attack; the beat-5 inversion at 6; dead-note chucks at 3.",
+    "register": "MIDI 45..84 (A2 to C6; middle C = 60 = C3)",
+    "harmony": "Close triads and first inversions; add9 on the last beat of the 2-group; open fifths when the riff doubles the bass.",
+    "interplay": "Locks the triad stabs to the kick on steps 1, 9 and 13; the middle of the 3-group is left to the voice and the keys.",
+    "fake_signs": [
+      "Strumming a 4/4 pattern and squeezing the fifth beat in at the end",
+      "Every stab in root position, so the top line jumps instead of stepping",
+      "Letting all three stabs ring together into a muddy wash",
+      "The same density in the verse and the chorus",
+      "Filling the 3-group with continuous sixteenths where the vocal needs air"
+    ],
+    "references": [
+      {
+        "artist": "Jethro Tull",
+        "title": "Living in the Past",
+        "why": "clean 5/4 guitar riff that states the 3+2 split"
+      },
+      {
+        "artist": "Radiohead",
+        "title": "15 Step",
+        "why": "guitar and bass share the 5/4 group accents under a dry texture"
+      },
+      {
+        "artist": "Tool",
+        "title": "The Grudge",
+        "why": "heavy 5/4 riff with a displaced accent at the group boundary"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mick Goodrick, The Advancing Guitarist, Hal Leonard, 1987",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "William Leavitt, A Modern Method for Guitar, Vol. 1, Berklee Press, 1966",
+        "url": "",
+        "supports": "register, variation"
+      },
+      {
+        "source": "Edward Macan, Rocking the Classics, Oxford University Press, 1997",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "ProgRock/Guitar/prog-7-8",
+    "genre": "ProgRock",
+    "instrument": "Guitar",
+    "style": "prog-7-8",
+    "app_id": null,
+    "also_called": [
+      "seven-eight-guitar",
+      "2+2+3 power-chord riff"
+    ],
+    "era_region": "UK and US, 1969-present",
+    "tempo_bpm": [
+      104,
+      144
+    ],
+    "meters": [
+      {
+        "meter": "7/8",
+        "grouping": "4+4+6"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight; the forward lean comes from the long 6-step group)",
+    "setup": "Standard or dropped-D electric with humbuckers into a mid-gain amp; power chords on the low strings, dry close pick attack, no reverb",
+    "skeleton": "Power chord on the first eighth of each group (steps 1, 5 and 9), held two sixteenths in the short groups and four in the long group; a dead-note chuck closes the long group on step 13. The fretting hand holds the fifth shape and lifts for the chuck.",
+    "figure_length_bars": 2,
+    "repetition": "The two short power chords repeat unchanged for four bars; the long group is re-struck on every third pass.",
+    "variation": "Every fourth bar the second group gains a chuck and the long group re-strikes the chord on its last eighth.",
+    "phrase_ends": "Bar 4 leaves the long group to ring after one hit; bar 8 answers with a chuck and a low fifth across the last two eighths.",
+    "sections": {
+      "intro": "Riff alone for 4 bars, amp bright; drums enter with hi-hat on the second cycle.",
+      "verse": "Palm-muted fifths on steps 1, 5 and 9; the long group rings and the short groups stay clipped.",
+      "pre_chorus": "Open the muting and add double-stop stabs inside the long group, then cut for a bar of 4/4.",
+      "chorus": "Full chords on the three group heads, downstrokes throughout and a ringing octave on the last eighth.",
+      "bridge": "Clean arpeggio or a half-time 7/8 figure an octave up; no power chords.",
+      "breakdown": "Riff and drums only; the guitar states 2+2+3 alone for 4 bars.",
+      "solo": "Play the riff under the solo and drop out for the last two bars.",
+      "outro": "Thin to group 1 only and end on the long group."
+    },
+    "dynamics": "Group heads at 8-9, clipped tails at 4-5, the chuck at 3; the long group is left to decay.",
+    "register": "MIDI 45..84 (A2 to C6; middle C = 60 = C3)",
+    "harmony": "Root-fifth power chords; the third comes from the keys. A fourth-up move on the third group head is the only pitch change.",
+    "interplay": "Doubles the bass and kick on steps 1, 5 and 9; the long group is shared with the keys' held chord.",
+    "fake_signs": [
+      "Playing 7/8 as 4/4 with a rushed extra eighth",
+      "Letting the long group ring through the next downbeat",
+      "The same muting on all three groups, so 2+2+3 becomes an even pulse",
+      "A 4/4 chord change that resets the riff early",
+      "No difference between the riff and the chorus chords"
+    ],
+    "references": [
+      {
+        "artist": "Genesis",
+        "title": "Dance on a Volcano",
+        "why": "7/8 riff with the long group as the hook"
+      },
+      {
+        "artist": "Rush",
+        "title": "Tom Sawyer",
+        "why": "the instrumental 7/8 passage builds from the same 2+2+3 shape"
+      },
+      {
+        "artist": "King Crimson",
+        "title": "Discipline",
+        "why": "interlocking 7/8 guitar lines with clipped group heads"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mick Goodrick, The Advancing Guitarist, Hal Leonard, 1987",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "William Leavitt, A Modern Method for Guitar, Vol. 1, Berklee Press, 1966",
+        "url": "",
+        "supports": "register, variation"
+      },
+      {
+        "source": "Edward Macan, Rocking the Classics, Oxford University Press, 1997",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "ProgRock/Guitar/prog-7-4",
+    "genre": "ProgRock",
+    "instrument": "Guitar",
+    "style": "prog-7-4",
+    "app_id": null,
+    "also_called": [
+      "seven-four-guitar",
+      "4+3 wide comping"
+    ],
+    "era_region": "UK and US, 1969-present",
+    "tempo_bpm": [
+      88,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "7/4",
+        "grouping": "16+12"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight; the 4+3 answer is the pulse)",
+    "setup": "Wide-voiced electric on the neck pickup with light overdrive and a slow tremolo; a baritone guitar doubles the low 4-group",
+    "skeleton": "Triads on beat 1 and beat 3, a first inversion on beat 5 (step 17) and a second inversion on beat 7 (step 25). The 4-group is voiced low and even; the 3-group answers higher and lighter, with the fretting hand holding each shape for a full beat.",
+    "figure_length_bars": 2,
+    "repetition": "The 4-group repeats every bar; the 3-group inversion changes only on the second pass.",
+    "variation": "The second pass adds a triad on beat 4 (step 13) and lifts beat 7 to a 9th.",
+    "phrase_ends": "Bar 4 answers the 3-group with a two-chord turn; bar 8 walks the triad up in half notes and holds the last inversion.",
+    "sections": {
+      "intro": "Clean wide triads alone, one chord per bar; the 4+3 split is stated with no drums.",
+      "verse": "Triads on beats 1 and 5, a shorter answer on beat 7; the 4-group is left to ring under the voice.",
+      "pre_chorus": "Strum eighths through the 4-group and climb the 3-group in thirds.",
+      "chorus": "Bigger voicings on beats 1 and 5, a ringing 9th on beat 7, all downstrokes.",
+      "bridge": "Move to 4/4 or 5/4 with one held chord; no comping.",
+      "breakdown": "Tacet; the keys and bass carry the 4+3.",
+      "solo": "Comp on beats 1 and 5 only and stay below the solo register.",
+      "outro": "Restate the wide opening chord and end on the 3-group start."
+    },
+    "dynamics": "Beat 1 at 7, beat 5 at 8, beat 7 at 6; the 4-group is even and the 3-group is louder and lighter.",
+    "register": "MIDI 45..84 (A2 to C6; middle C = 60 = C3)",
+    "harmony": "Wide triads with the third on top; add9 and sus4 on beat 7; open fifths when the baritone doubles.",
+    "interplay": "Marks beats 1 and 5 with the kick and bass; beat 6 is left open for the keys' answer.",
+    "fake_signs": [
+      "Chopping the bar into 4+4 and filling at the end of the 4-group",
+      "Voicing the 3-group in the same register as the 4-group",
+      "Every beat attacked the same way, so the 4+3 split disappears",
+      "A 4/4 strum with one beat removed instead of a deliberate 3-group",
+      "The same chord shape through both groups with no lift at beat 5"
+    ],
+    "references": [
+      {
+        "artist": "Pink Floyd",
+        "title": "Money",
+        "why": "7/4 riff built on the 4+3 split"
+      },
+      {
+        "artist": "Porcupine Tree",
+        "title": "The Sound of Muzak",
+        "why": "7/4 comping under a straight vocal"
+      },
+      {
+        "artist": "Peter Gabriel",
+        "title": "Solsbury Hill",
+        "why": "7/4 acoustic strum with a broad 4+3 answer"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mick Goodrick, The Advancing Guitarist, Hal Leonard, 1987",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "William Leavitt, A Modern Method for Guitar, Vol. 1, Berklee Press, 1966",
+        "url": "",
+        "supports": "register, variation"
+      },
+      {
+        "source": "Edward Macan, Rocking the Classics, Oxford University Press, 1997",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "ProgRock/Guitar/prog-9-8",
+    "genre": "ProgRock",
+    "instrument": "Guitar",
+    "style": "prog-9-8",
+    "app_id": null,
+    "also_called": [
+      "nine-eight-guitar",
+      "2+2+2+3 arpeggio"
+    ],
+    "era_region": "UK and US, 1969-present",
+    "tempo_bpm": [
+      100,
+      138
+    ],
+    "meters": [
+      {
+        "meter": "9/8",
+        "grouping": "4+4+4+6"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight; the three short groups set up the long answer)",
+    "setup": "Clean single-coil guitar with a compressed, glassy tone and long delay; fingerpicked or hybrid-picked, no distortion",
+    "skeleton": "A fingerpicked single-note arpeggio: R-5 in the first group, R-8 in the second, 5-R in the third, then a 5-b3-R close across the long group. The fretting hand holds the chord shape while the thumb and fingers alternate.",
+    "figure_length_bars": 2,
+    "repetition": "The three short groups repeat every bar; the long group is re-voiced on every second pass.",
+    "variation": "The second pass replaces the second group's octave with the fourth and ends the long group on the octave.",
+    "phrase_ends": "Bar 4 stops the long group on one high note; bar 8 runs 5-b3-R across the last four steps.",
+    "sections": {
+      "intro": "Arpeggio alone with delay for 8 bars; the four group starts are stated clearly.",
+      "verse": "Root-fifth-octave picking around the group starts; the long group is left to ring.",
+      "pre_chorus": "Add a third above and climb through the long group in eighths.",
+      "chorus": "Double the arpeggio an octave up with wider delay and accents on all four group heads.",
+      "bridge": "Sustained single notes under the keys; no arpeggio.",
+      "breakdown": "Tacet, or one repeated high note per bar.",
+      "solo": "Play the arpeggio under the solo and leave the long group open.",
+      "outro": "Thin to the first group only and end on the root."
+    },
+    "dynamics": "Group heads at 7, the inner notes at 4-5, the long-group descent at 6; the delay tail is kept low.",
+    "register": "MIDI 45..84 (A2 to C6; middle C = 60 = C3)",
+    "harmony": "Modal A minor arpeggios: R, b3, 5, 8, with 9 and 11 as passing tones in the long group.",
+    "interplay": "Follows the kick on the four group starts; the long group is where the keys and voice answer.",
+    "fake_signs": [
+      "Playing a constant 6/8 arpeggio with one stray eighth",
+      "Starting every group on the same string and register",
+      "Letting the delay smear the group starts",
+      "Filling the long group every bar so it never breathes",
+      "No difference between the verse arpeggio and the chorus line"
+    ],
+    "references": [
+      {
+        "artist": "Genesis",
+        "title": "Firth of Fifth",
+        "why": "clean 9/8 arpeggios under the piano"
+      },
+      {
+        "artist": "Dream Theater",
+        "title": "Metropolis, Pt. 1",
+        "why": "9/8 guitar doubling the keyboard line"
+      },
+      {
+        "artist": "Porcupine Tree",
+        "title": "Anesthetize",
+        "why": "long-form meter changes around a 9/8 core"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mick Goodrick, The Advancing Guitarist, Hal Leonard, 1987",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "William Leavitt, A Modern Method for Guitar, Vol. 1, Berklee Press, 1966",
+        "url": "",
+        "supports": "register, variation"
+      },
+      {
+        "source": "Edward Macan, Rocking the Classics, Oxford University Press, 1997",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "ProgRock/Guitar/prog-11-8",
+    "genre": "ProgRock",
+    "instrument": "Guitar",
+    "style": "prog-11-8",
+    "app_id": null,
+    "also_called": [
+      "eleven-eight-guitar",
+      "2+2+3+2+2 riff"
+    ],
+    "era_region": "UK and US, 1969-present",
+    "tempo_bpm": [
+      96,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "11/8",
+        "grouping": "4+4+6+4+4"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight; the long third group is the only stretch)",
+    "setup": "Dry mid-gain electric with a cocked wah or clean boost; power chords and single-note answers, tight palm muting, no room reverb",
+    "skeleton": "Power chord on all five group starts (steps 1, 5, 9, 15 and 19), each clipped after two sixteenths; the long third group holds three sixteenths and ends with a dead-note chuck on step 13. The fretting hand keeps the fifth shape and shifts once for the long group.",
+    "figure_length_bars": 2,
+    "repetition": "All five group heads repeat for two bars; the long group's chuck and answer are the only moving parts.",
+    "variation": "Every second bar the long group adds a chuck on step 13 and the fourth group re-strikes the fifth on step 17.",
+    "phrase_ends": "Bar 4 drops the last two groups; bar 8 climbs the five group heads and lands on the tonic with a dead-note cut.",
+    "sections": {
+      "intro": "Riff alone for 4 bars, all five groups stated; drums enter on the second cycle.",
+      "verse": "Muted fifths on steps 1, 5, 9, 15 and 19; the long group held, no extra notes.",
+      "pre_chorus": "Open the long group into a three-note climb and add double stops.",
+      "chorus": "Full chords on the five group heads with octave doublings and a ringing fifth in the long group.",
+      "bridge": "Switch to 4/4 or 7/8 with a single repeated chord; no five-group riff.",
+      "breakdown": "Riff and drums only; the guitar states the five groups plainly.",
+      "solo": "Drop to the riff's roots and let the lead take the long group.",
+      "outro": "End on the first group with one power chord and a dead-note cut."
+    },
+    "dynamics": "The five group heads at 8, inner steps at 4, the long-group answer at 6, the final group at 7.",
+    "register": "MIDI 45..84 (A2 to C6; middle C = 60 = C3)",
+    "harmony": "Root-fifth power chords with a fourth or fifth answer in the long group; no thirds in the guitar.",
+    "interplay": "Doubles the kick and bass on all five group starts; the keys hold the long group.",
+    "fake_signs": [
+      "Playing 11/8 as 4/4 plus three eighths with no long-group shape",
+      "Accenting only group 1 and letting the last pair go flat",
+      "Letting the long group ring across the fourth group",
+      "The same voicing on every group, so there is no tension and release",
+      "A chorus that only gets louder, not wider"
+    ],
+    "references": [
+      {
+        "artist": "Porcupine Tree",
+        "title": "Herd Culling",
+        "why": "11/8 riff with the long group third"
+      },
+      {
+        "artist": "King Crimson",
+        "title": "Larks' Tongues in Aspic, Part Two",
+        "why": "11/8 opening bar with clipped group heads"
+      },
+      {
+        "artist": "King Crimson",
+        "title": "Discipline",
+        "why": "interlocking odd-meter guitars"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mick Goodrick, The Advancing Guitarist, Hal Leonard, 1987",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "William Leavitt, A Modern Method for Guitar, Vol. 1, Berklee Press, 1966",
+        "url": "",
+        "supports": "register, variation"
+      },
+      {
+        "source": "Edward Macan, Rocking the Classics, Oxford University Press, 1997",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "ProgRock/Guitar/math-rock-mixed",
+    "genre": "ProgRock",
+    "instrument": "Guitar",
+    "style": "math-rock-mixed",
+    "app_id": null,
+    "also_called": [
+      "math-rock-guitar",
+      "4/4+7/8 cycle"
+    ],
+    "era_region": "US, UK and Japan, 1990s-present",
+    "tempo_bpm": [
+      112,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "4/4+7/8",
+        "grouping": "4+4+4+4+4+4+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (click-tight straight sixteenths; no shuffle)",
+    "setup": "Clean bright single-coil guitar with a compressor and a short room reverb; standard tuning or an open math-rock tuning for tapped figures, no distortion",
+    "skeleton": "A clean single-note pattern: the 4/4 group starts at steps 1, 5, 9 and 13 alternate root, octave and b3; the 7/8 bar continues on steps 17, 21 and 25 and answers with b3-5-R over steps 25 to 29. The fretting hand changes shape on every group and the picking hand keeps even sixteenths.",
+    "figure_length_bars": 2,
+    "repetition": "The 4/4 bar repeats exactly; the 7/8 bar repeats its first two groups and varies the six-step tail.",
+    "variation": "Every second cycle the tail jumps to the octave and the fourth 4/4 group opens to the fifth.",
+    "phrase_ends": "Bar 4 shortens the tail to one note; bar 8 runs the tail as a three-note descent and cuts on the last sixteenth.",
+    "sections": {
+      "intro": "Riff alone with no count-in; the 4/4+7/8 cycle is stated twice.",
+      "verse": "Dry single-note pattern with the kick and snare following the cycle; no chord stabs.",
+      "pre_chorus": "Add a second guitar a third above, or a sixteenth build on the 7/8 tail.",
+      "chorus": "Open the pattern into double stops and a brighter pickup; the cycle continues.",
+      "bridge": "Change to 5/4 or 9/8, or drop to a clean held chord.",
+      "breakdown": "Riff and drums only, or a clean arpeggio interlude.",
+      "solo": "Play the pattern under a short solo and leave the 7/8 tail to the lead.",
+      "outro": "Thin the cycle to the 4/4 bar and end on a unison hit."
+    },
+    "dynamics": "4/4 group starts at 7, the 7/8 first two groups at 6, the six-step tail at 5 with one accent at 8 on its last note.",
+    "register": "MIDI 45..84 (A2 to C6; middle C = 60 = C3)",
+    "harmony": "Modal A minor single notes: R, b3, 5, 8; no stacked thirds, the harmony comes from the bass and second guitar.",
+    "interplay": "Locks with the kick on every 4/4 group start and on 7/8 groups 1 and 3; the bass doubles the tail.",
+    "fake_signs": [
+      "Playing the 7/8 bar as 4/4 with two sixteenths missing",
+      "Keeping a 4/4 backbeat through the 7/8 bar and resolving late",
+      "Letting the pattern ring through the meter change",
+      "Vamping one meter for 16 bars instead of stating the cycle",
+      "Quantizing every note to the same length so the tail has no shape"
+    ],
+    "references": [
+      {
+        "artist": "Don Caballero",
+        "title": "Fire Back About Your New Baby's Sex",
+        "why": "4/4+7/8 cycle carried by the guitar"
+      },
+      {
+        "artist": "Hella",
+        "title": "Biblical Violence",
+        "why": "dry clipped guitar in mixed meter"
+      },
+      {
+        "artist": "Battles",
+        "title": "Atlas",
+        "why": "looped guitar pattern over a shifting cycle"
+      },
+      {
+        "artist": "Tera Melos",
+        "title": "Frozen Zoo",
+        "why": "clean tapped line in mixed meter"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mick Goodrick, The Advancing Guitarist, Hal Leonard, 1987",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Steve Vai, Vaideology, Hal Leonard, 2019",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated math-rock guitar method found; the 4/4+7/8 figures are extrapolated from the Goodrick material and the recordings listed",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  }
+]

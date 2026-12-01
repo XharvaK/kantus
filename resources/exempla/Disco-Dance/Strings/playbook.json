@@ -1,0 +1,701 @@
+[
+  {
+    "id": "Disco-Dance/Strings/disco",
+    "genre": "Disco-Dance",
+    "instrument": "Strings",
+    "style": "disco",
+    "app_id": null,
+    "also_called": [
+      "disco-strings",
+      "disco-string-section",
+      "new-york-disco-strings"
+    ],
+    "era_region": "US (New York, Philadelphia, Miami), 1974-1980",
+    "tempo_bpm": [
+      110,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths with a light section vibrato)",
+    "setup": "16 to 30 players: violins I and II, viola, cello and double bass, recorded close and bright with a little plate; the top line is doubled at the octave and the section plays with a light vibrato",
+    "skeleton": "The section plays two three-note chords per bar, root, fifth and octave, on beats 1 and 3, each held for half a bar. The top voice steps to the ninth or the third at the phrase ends while the lower voices hold. The strings are a colour above the vocal, not a counter-melody, and they breathe between phrases.",
+    "figure_length_bars": 1,
+    "repetition": "Two sustained chords per bar, repeated for 8 and 16 bars; the chord changes move the shape and the rhythm does not vary",
+    "variation": "The second chord arrives on the 'and' of 3 and opens to the ninth, the top voice steps up at the phrase end, or the section rests for a bar under the vocal",
+    "phrase_ends": "A two-chord descent in the last two beats of bar 4; a rising inversion and a ninth chord in bar 8 that lifts into the chorus",
+    "sections": {
+      "intro": "A string swell or a naked string hook, 4 to 8 bars",
+      "verse": "Two sustained chords per bar, low in the mix, no movement",
+      "pre_chorus": "The top voice climbs by step and the second chord arrives late",
+      "chorus": "Wider voicings, a second chord on the 'and' of 3, one step louder",
+      "bridge": "Strings and voice only, or a single held chord",
+      "breakdown": "Strings out, then a swell back in on the last bar",
+      "solo": "A written counterline under the solo, no fills",
+      "outro": "The pad holds the tonic, then a final chord on beat 1 with the horns"
+    },
+    "dynamics": "Even bowing at 6, with the phrase-end chord at 7; the section swells rather than accents, and the chorus is one step louder than the verse",
+    "register": "MIDI 55..88 (G3 to E6; middle C = 60 = C3)",
+    "harmony": "Root, fifth and octave in the pad, with the third or the ninth added on the second chord; major and minor triads only in the verse; the ninth appears at cadences and in the chorus",
+    "interplay": "The strings share the second half of the bar with the horns and the guitar, so the three answer the vocal in turn. The pad sits above the keys and below the lead vocal, and it leaves the downbeat to the bass and the kick.",
+    "fake_signs": [
+      "A full string pad through the whole track instead of answering in phrases",
+      "Heavy vibrato and a long reverb in a dry disco mix",
+      "Low string clusters that muddy the bass",
+      "The strings louder than the vocal in the chorus",
+      "Every phrase attacked together on beat 1"
+    ],
+    "references": [
+      {
+        "artist": "Chic",
+        "title": "Le Freak",
+        "why": "A short string answer above the chank"
+      },
+      {
+        "artist": "Sister Sledge",
+        "title": "We Are Family",
+        "why": "Strings opening in the chorus over the same groove"
+      },
+      {
+        "artist": "The Trammps",
+        "title": "Disco Inferno",
+        "why": "A string pad that stays under the vocal"
+      },
+      {
+        "artist": "Donna Summer",
+        "title": "Bad Girls",
+        "why": "A section swell into the chorus"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Peter Shapiro, Turn the Beat Around: The Secret History of Disco, 2005",
+        "url": "",
+        "supports": "era_region, sections, skeleton, interplay"
+      },
+      {
+        "source": "Alice Echols, Hot Stuff: Disco and the Remaking of American Culture, 2010",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration (3rd ed.), 2002",
+        "url": "",
+        "supports": "harmony, register, setup"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Disco-Dance/Strings/philly-disco",
+    "genre": "Disco-Dance",
+    "instrument": "Strings",
+    "style": "philly-disco",
+    "app_id": null,
+    "also_called": [
+      "philly-strings",
+      "philadelphia-string-section",
+      "sweet-philly-strings"
+    ],
+    "era_region": "Philadelphia, US, 1973-1979",
+    "tempo_bpm": [
+      108,
+      122
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths with a legato, behind-the-beat section)",
+    "setup": "A full section of 20 to 30 players with a string contractor, recorded in a live room with the rhythm section; the cellos hold the root and the violins carry the melody, with a warm room sound and no close miking",
+    "skeleton": "The section plays one four-part written chord per bar on beat 1 and holds it for the whole bar, with the third and seventh in the inner voices and the ninth on top. The phrase moves by re-voicing, not by rhythm: the top voice steps to a new colour on beat 3 while the lower voices hold. There are no stabs and no short notes.",
+    "figure_length_bars": 1,
+    "repetition": "One sustained chord per bar, repeated for 8 or 16 bars; the harmony changes under the held voices and the rhythm stays still",
+    "variation": "The section re-attacks on beat 3 and moves the top voice from the ninth to the major seventh, or rests for a bar under the vocal",
+    "phrase_ends": "A rising pair of inversions in beats 3 and 4 of bar 4; a two-bar swell in bar 8 with the top voice climbing to the ninth into the chorus",
+    "sections": {
+      "intro": "The section states the hook alone, 8 bars",
+      "verse": "Low sustained chords under the voice, one re-voicing per bar",
+      "pre_chorus": "The top voice climbs by step and the chord opens to the ninth",
+      "chorus": "Wider voicings, a re-attack on beat 3, one step louder",
+      "bridge": "Strings carry the key lift with the horns",
+      "breakdown": "Strings out, or a single cello note under the vocal",
+      "solo": "A written counterline under the flute solo, with the cellos holding the root",
+      "outro": "A sustained tonic chord, then a slow release with the last vocal"
+    },
+    "dynamics": "Soft attacks at 5 to 6 with a swell to 7 in the chorus; the inner voices stay even and the section never accents above the vocal",
+    "register": "MIDI 50..86 (D3 to D6; middle C = 60 = C3)",
+    "harmony": "Four-part close harmony with the third and seventh inner and the ninth on top; major sevenths and ninths on the major chords, minor ninths on the minor chords; inversions rather than root position, and no clusters",
+    "interplay": "The strings and the horns trade two-bar answers, so only one section moves at a time. The strings sit above the Rhodes and below the vocal, and they never mark the backbeat with the snare.",
+    "fake_signs": [
+      "Short stabs in a style built on sustained chords",
+      "Plain triads where the style needs sevenths and ninths",
+      "A dry, close string sound instead of a warm room",
+      "Strings and horns playing the same rhythm at the same time",
+      "Heavy vibrato on every player, so the section sounds out of tune"
+    ],
+    "references": [
+      {
+        "artist": "MFSB",
+        "title": "TSOP (The Sound of Philadelphia)",
+        "why": "A full string section stating the hook"
+      },
+      {
+        "artist": "The O'Jays",
+        "title": "I Love Music",
+        "why": "Sustained strings under a vocal group"
+      },
+      {
+        "artist": "Harold Melvin and the Blue Notes",
+        "title": "Bad Luck",
+        "why": "A string swell into the chorus"
+      },
+      {
+        "artist": "Lou Rawls",
+        "title": "See You When I Git There",
+        "why": "Strings trading answers with the horns"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Alice Echols, Hot Stuff: Disco and the Remaking of American Culture, 2010",
+        "url": "",
+        "supports": "era_region, sections, skeleton, interplay"
+      },
+      {
+        "source": "Peter Shapiro, Turn the Beat Around: The Secret History of Disco, 2005",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration (3rd ed.), 2002",
+        "url": "",
+        "supports": "harmony, register, setup"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Disco-Dance/Strings/hi-nrg",
+    "genre": "Disco-Dance",
+    "instrument": "Strings",
+    "style": "hi-nrg",
+    "app_id": null,
+    "also_called": [
+      "hi-nrg-strings",
+      "high-energy-string-machine",
+      "machine-strings"
+    ],
+    "era_region": "US (San Francisco) and UK, 1979-1989",
+    "tempo_bpm": [
+      124,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (machine-tight straight 16ths)",
+    "setup": "A string machine (Solina, ARP String Ensemble or a sampled string pad) with a fast attack and a short release, playing a four-note chord on every quarter; no live players and no room sound",
+    "skeleton": "The pad attacks a four-note chord on every beat and holds it for three 16ths, so the strings pulse with the kick. The top note sits on the octave or the ninth, and the chord opens to the flat seventh on beat 3. The pattern is a machine loop and never varies its rhythm.",
+    "figure_length_bars": 1,
+    "repetition": "The same quarter-note pulse repeats for 8 and 16 bars, identical in the verse and the chorus",
+    "variation": "The beat-3 chord opens to the flat seventh, the last chord re-attacks on the 'and' of 4, or the pad drops out for a bar before the break",
+    "phrase_ends": "A re-attack on the 'and' of 4 with the ninth in bar 4; a final chord on the 'and' of 4 of bar 8 that rings into the chorus",
+    "sections": {
+      "intro": "The pad pulses with the drum machine, 8 bars",
+      "verse": "Quarter-note pulse under the piano and vocal",
+      "pre_chorus": "The pad holds a single chord per bar while the arp climbs",
+      "chorus": "Full pulse with the ninth on top and a wider chord",
+      "bridge": "Pad out for the synth break",
+      "breakdown": "One chord per bar, filtered",
+      "solo": "The pulse continues under the synth solo",
+      "outro": "The pad stops on a cold beat-1 hit"
+    },
+    "dynamics": "Even quarter attacks at 7 with the last one at 8; no ghost notes and no soft verse level, because the pad is part of the machine",
+    "register": "MIDI 55..86 (G3 to D6; middle C = 60 = C3)",
+    "harmony": "Four-note chords with the root, fifth, octave and ninth; the flat seventh on the beat-3 chord; major and minor triads with an added ninth, no close clusters",
+    "interplay": "The pad pulses with the kick and the piano stabs, so it thickens the four-on-the-floor rather than marking the offbeats. It sits above the synth bass and below the lead, and it doubles the piano's top note in the chorus.",
+    "fake_signs": [
+      "A slow string swell in a machine-tight arrangement",
+      "No pulse, so the pad washes over the four-on-the-floor",
+      "A live section with human bowing in a synth track",
+      "Low clusters that fight the synth bass",
+      "The same chord in the verse and the chorus"
+    ],
+    "references": [
+      {
+        "artist": "Sylvester",
+        "title": "You Make Me Feel (Mighty Real)",
+        "why": "A string machine pulsing with the four"
+      },
+      {
+        "artist": "Patrick Cowley",
+        "title": "Menergy",
+        "why": "A synth string pad over a machine bass"
+      },
+      {
+        "artist": "Dead or Alive",
+        "title": "You Spin Me Round (Like a Record)",
+        "why": "A hard string pulse under a synth hook"
+      },
+      {
+        "artist": "Divine",
+        "title": "Native Love (Step by Step)",
+        "why": "A pad that opens in the chorus"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture, 1998",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup, sections"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration (3rd ed.), 2002",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "No dedicated hi-NRG string-machine method found; the pulse practice is described from the recordings listed",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Disco-Dance/Strings/italo-disco",
+    "genre": "Disco-Dance",
+    "instrument": "Strings",
+    "style": "italo-disco",
+    "app_id": null,
+    "also_called": [
+      "italo-strings",
+      "italo-string-machine",
+      "italo-pad"
+    ],
+    "era_region": "Italy and central Europe, 1983-1989",
+    "tempo_bpm": [
+      100,
+      128
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (drum-machine straight 16ths)",
+    "setup": "A string machine or a poly synth pad with a slow attack and a long release, playing one wide chord per bar; the pad sits under the arpeggio and is mixed lower than the piano",
+    "skeleton": "One wide four-note chord on beat 1, held for the whole bar. The pad swells rather than pulses, and the only re-articulation is on beat 3 in the chorus. The arpeggio carries the rhythm and the pad carries the harmony.",
+    "figure_length_bars": 1,
+    "repetition": "One chord per bar for 8 and 16 bars; the chord changes move the pad and the attack stays on beat 1",
+    "variation": "The chord re-attacks on beat 3, the top voice moves to the third, or the pad drops out for a bar under the vocal",
+    "phrase_ends": "A re-voicing with the third on top in bar 4; a wider chord on beat 3 of bar 8 that rings into the chorus",
+    "sections": {
+      "intro": "The pad alone with the arpeggio, 8 bars",
+      "verse": "One wide chord per bar, low under the vocal",
+      "pre_chorus": "The pad opens to the ninth and swells",
+      "chorus": "A re-attack on beat 3 and a wider chord",
+      "bridge": "Pad out, or a single chord under the arp",
+      "breakdown": "One filtered chord per bar",
+      "solo": "The pad holds under the synth solo",
+      "outro": "The pad closes with the filter, then a final chord"
+    },
+    "dynamics": "Even long bows at 5 to 6 with no accent; the pad opens through the filter and the envelope rather than a harder attack",
+    "register": "MIDI 52..88 (E3 to E6; middle C = 60 = C3)",
+    "harmony": "Wide four-note chords with root, fifth, octave and ninth; minor sevenths on the minor chords; no close harmony and no low bass notes",
+    "interplay": "The pad sits under the arpeggio and above the bass, filling the sustained top while the arpeggio moves. It leaves the offbeats to the piano and the cowbell and never doubles the arp rhythm.",
+    "fake_signs": [
+      "A pulsing pad in a style built on one sustained chord",
+      "A live string section in a drum-machine arrangement",
+      "The pad in the same octave as the arpeggio",
+      "No filter movement, so the pad never opens in the chorus",
+      "A close cluster that muddies the piano"
+    ],
+    "references": [
+      {
+        "artist": "Baltimora",
+        "title": "Tarzan Boy",
+        "why": "A wide string pad under the arpeggio"
+      },
+      {
+        "artist": "Gazebo",
+        "title": "I Like Chopin",
+        "why": "A string machine holding the harmony"
+      },
+      {
+        "artist": "Ryan Paris",
+        "title": "Dolce Vita",
+        "why": "A pad that opens in the chorus"
+      },
+      {
+        "artist": "Sabrina",
+        "title": "Boys (Summertime Love)",
+        "why": "A wide chord under a bright piano"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Reynolds, Rip It Up and Start Again: Postpunk 1978-1984, 2005",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup, sections"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer: A Comprehensive Guide to Understanding, Programming, Playing, and Recording the Ultimate Electronic Music Instrument, 2014",
+        "url": "",
+        "supports": "setup"
+      },
+      {
+        "source": "No dedicated Italo-disco string method found; the pad practice is read from the recordings listed",
+        "url": "",
+        "supports": "skeleton, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Disco-Dance/Strings/eurodance",
+    "genre": "Disco-Dance",
+    "instrument": "Strings",
+    "style": "eurodance",
+    "app_id": null,
+    "also_called": [
+      "euro-strings",
+      "90s-dance-strings",
+      "offbeat-string-stabs"
+    ],
+    "era_region": "Germany, Italy, Netherlands and Sweden, 1992-1999",
+    "tempo_bpm": [
+      126,
+      145
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (hard-quantised straight 16ths)",
+    "setup": "A sampled or synth string section playing short offbeat chords with the piano; bright, compressed and wide, with no room and no slow attack",
+    "skeleton": "The strings hit a three-note chord on every offbeat 8th, one per beat, as short as the piano stab. The last offbeat of the bar is accented, and nothing sounds on the beats. The pad is a doubling layer, not a bed.",
+    "figure_length_bars": 1,
+    "repetition": "A strict one-bar offbeat loop for 8 and 16 bars, identical under the rap verse and the sung chorus",
+    "variation": "A softer double on the 'a' of 2 and another on the 'a' of 4, or eighth-note pushes in the last two beats before the final chorus",
+    "phrase_ends": "A softer double on the 'a' of 4 in bar 4; eighth-note pushes in beats 3 and 4 of bar 8 with the last one accented",
+    "sections": {
+      "intro": "Offbeat string chords with the piano hook, 8 bars",
+      "verse": "Strings out, or one quiet chord per bar under the rap",
+      "pre_chorus": "The chords return on the last two beats of each bar as a build",
+      "chorus": "Full offbeat chords with the piano and brass",
+      "bridge": "Strings out under the piano and voice",
+      "breakdown": "One chord per bar, filtered",
+      "solo": "Offbeat chords under the synth lead",
+      "outro": "The loop stops on a cold beat-1 hit"
+    },
+    "dynamics": "Offbeat chords at 8 with the last one at 9; the doubles sit at 7; no accent on the beat and no soft verse level",
+    "register": "MIDI 52..86 (E3 to D6; middle C = 60 = C3)",
+    "harmony": "Major and minor triads in root position with the fifth on top; an added ninth on the last stab of a phrase; no sevenths, because the piano carries the colour",
+    "interplay": "The strings double the piano and brass on the same offbeats, so all three land as one stab. They leave the beats to the kick and the bass pump and stay below the synth lead.",
+    "fake_signs": [
+      "Sustained strings under a rap verse instead of offbeat stabs",
+      "A slow attack that smears the piano stab",
+      "Chords on the beat instead of the offbeat",
+      "A live section with human timing in a quantised track",
+      "No strings in the chorus, so the stab loses its weight"
+    ],
+    "references": [
+      {
+        "artist": "Snap!",
+        "title": "Rhythm Is a Dancer",
+        "why": "Offbeat string and piano stabs under a rap"
+      },
+      {
+        "artist": "Haddaway",
+        "title": "What Is Love",
+        "why": "Strings doubling the offbeat pump"
+      },
+      {
+        "artist": "Corona",
+        "title": "The Rhythm of the Night",
+        "why": "Bright offbeat chords over a dry four"
+      },
+      {
+        "artist": "2 Unlimited",
+        "title": "No Limit",
+        "why": "Hard string stabs at the top of the tempo range"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture, 1998",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "John Seabrook, The Song Machine: Inside the Hit Factory, 2015",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup, sections"
+      },
+      {
+        "source": "No dedicated Eurodance string method found; the offbeat stab practice is described from the recordings listed",
+        "url": "",
+        "supports": "skeleton, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Disco-Dance/Strings/nu-disco",
+    "genre": "Disco-Dance",
+    "instrument": "Strings",
+    "style": "nu-disco",
+    "app_id": null,
+    "also_called": [
+      "neo-disco-strings",
+      "played-disco-strings",
+      "small-string-section"
+    ],
+    "era_region": "Europe and US, 2001-present",
+    "tempo_bpm": [
+      100,
+      124
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths with a played, slightly behind-the-beat entry)",
+    "setup": "A small live section of six to ten players recorded with room, entering late in the bar and holding; light bowing and restrained vibrato, mixed above the Rhodes",
+    "skeleton": "The section enters on the 'a' of 1 with a three-note chord, root, fifth and ninth, and holds to the bar line. It waits for the vocal to land before it enters, and it re-attacks on beat 3 only at the phrase ends. The part is a colour, not a counter-melody.",
+    "figure_length_bars": 1,
+    "repetition": "One entry per bar, repeated for 8 bars; the phrase edges move the entry and the rhythm stays still",
+    "variation": "The section waits for beat 2 instead of the 'a' of 1, the top voice opens to the ninth, or the pad drops out for a bar",
+    "phrase_ends": "A re-attack on beat 3 and a plainer triad on beat 4 in bar 4; a two-chord answer in bar 8 that rings into the chorus",
+    "sections": {
+      "intro": "Strings out, then a single swell in the last two bars",
+      "verse": "One late entry per bar, low under the vocal",
+      "pre_chorus": "The entry moves earlier and the chord opens to the ninth",
+      "chorus": "Wider chords, a re-attack on beat 3, one step louder",
+      "bridge": "Strings out for the groove break",
+      "breakdown": "A single held chord under the vocal",
+      "solo": "A written counterline under the solo",
+      "outro": "The pad thins to one chord per two bars, then stops with the loop"
+    },
+    "dynamics": "Soft entries at 6 with the phrase-end re-attack at 7; the section never accents above the vocal and the chorus is one step louder",
+    "register": "MIDI 50..82 (D3 to A#5; middle C = 60 = C3)",
+    "harmony": "Root, fifth and ninth in the pad, with the third added on the phrase-end chord; major and minor triads with an added ninth; no low bass notes",
+    "interplay": "The strings fill the midrange above the Rhodes and below the vocal, entering after the downbeat so the bass and kick stay clear. They answer the vocal at the phrase ends and leave the offbeats to the guitar and percussion.",
+    "fake_signs": [
+      "A full section through the whole track instead of late entries",
+      "Heavy vibrato in a small live section",
+      "A quantised entry on the downbeat with the kick",
+      "The same voicing in the verse and the chorus",
+      "Strings louder than the vocal"
+    ],
+    "references": [
+      {
+        "artist": "Metro Area",
+        "title": "Miura",
+        "why": "Small string section entering above a live groove"
+      },
+      {
+        "artist": "Hercules and Love Affair",
+        "title": "Blind",
+        "why": "Strings and horns answering a vocal"
+      },
+      {
+        "artist": "Todd Terje",
+        "title": "Inspector Norse",
+        "why": "A late string entry with space around it"
+      },
+      {
+        "artist": "Lindstrom",
+        "title": "I Feel Space",
+        "why": "A filtered string pad inside a loop"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Reynolds, Retromania: Pop Culture's Addiction to Its Own Past, 2011",
+        "url": "",
+        "supports": "era_region, sections, interplay"
+      },
+      {
+        "source": "Peter Shapiro, Turn the Beat Around: The Secret History of Disco, 2005",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration (3rd ed.), 2002",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "No dedicated nu-disco string method found; the late-entry practice is read from the recordings listed",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Disco-Dance/Strings/french-touch",
+    "genre": "Disco-Dance",
+    "instrument": "Strings",
+    "style": "french-touch",
+    "app_id": null,
+    "also_called": [
+      "french-house-strings",
+      "filtered-string-swell",
+      "filter-disco-strings"
+    ],
+    "era_region": "France, 1995-2008",
+    "tempo_bpm": [
+      100,
+      124
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (sample-tight straight 16ths; the timing belongs to the sampled record)",
+    "setup": "A sampled disco string swell filtered with the chord loop; one chord per bar with a long tail, no live players and no room of its own",
+    "skeleton": "One four-note chord on beat 1, held for the whole bar. The tail is as important as the attack, and the filter opens and closes across the swell. There are no re-articulations and no fills; the loop is one bar long.",
+    "figure_length_bars": 1,
+    "repetition": "A one-bar swell repeats for 8 and 16 bars without variation; the filter and the mute are the arrangement",
+    "variation": "A second chord arrives on the 'and' of 3 with the ninth, the chord opens to the fifth, or the swell drops out for the filter break",
+    "phrase_ends": "A second chord on the 'and' of 3 in bar 4 that rings across the last beat; a held chord on beat 3 of bar 8 that rings into the filter opening",
+    "sections": {
+      "intro": "The swell behind a half-closed filter, 8 to 16 bars",
+      "verse": "One chord per bar, filter half open",
+      "pre_chorus": "The filter sweeps open over 4 bars",
+      "chorus": "Filter fully open, the swell wider",
+      "bridge": "The strings drop out for the filter break",
+      "breakdown": "A single filtered chord per bar under the vocoder",
+      "solo": "The loop continues under the lead with the filter moving",
+      "outro": "The filter closes on the swell, then a hard edit"
+    },
+    "dynamics": "Even attacks at 6 with no accent; the apparent dynamics come from the filter, and the strokes stay identical",
+    "register": "MIDI 48..82 (C3 to A#5; middle C = 60 = C3)",
+    "harmony": "Four-note chords with the ninth on top; major and minor sevenths on the implied harmony; no plain triads and no low bass notes",
+    "interplay": "The swell fills the space the bass leaves while the filter is open, and it sits above the vocal and below the brass sample. The strings and the keys share the same filter, so they open and close together.",
+    "fake_signs": [
+      "Short dry stabs with no tail",
+      "No filter movement across the section",
+      "A live section with human bowing over a sample-tight loop",
+      "Plain triads with no seventh or ninth",
+      "A swell on every beat, so the loop has no space"
+    ],
+    "references": [
+      {
+        "artist": "Daft Punk",
+        "title": "One More Time",
+        "why": "A filtered string and chord swell with a long tail"
+      },
+      {
+        "artist": "Stardust",
+        "title": "Music Sounds Better with You",
+        "why": "One loop carried by the filter"
+      },
+      {
+        "artist": "Modjo",
+        "title": "Lady (Hear Me Tonight)",
+        "why": "A sampled string swell under a dry kit"
+      },
+      {
+        "artist": "Cassius",
+        "title": "1999",
+        "why": "Filter-house strings with a hard attack and a soft tail"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ben Cardew, Daft Punk's Discovery: The Future Unfurled, 2021",
+        "url": "",
+        "supports": "era_region, sections, setup"
+      },
+      {
+        "source": "Simon Reynolds, Retromania: Pop Culture's Addiction to Its Own Past, 2011",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "No dedicated French touch string method found; the filtered swell practice is described from the recordings listed",
+        "url": "",
+        "supports": "skeleton, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  }
+]

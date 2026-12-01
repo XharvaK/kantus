@@ -1,0 +1,755 @@
+[
+  {
+    "id": "Hip-Hop/Drums/boom-bap",
+    "genre": "Hip-Hop",
+    "instrument": "Drums",
+    "style": "boom-bap",
+    "app_id": "boombap",
+    "also_called": [
+      "boom bap",
+      "east-coast-boom-bap",
+      "mpc-swing"
+    ],
+    "era_region": "US East Coast, about 1988-1998",
+    "tempo_bpm": [
+      85,
+      95
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "heavy, 16ths at about 55-62% (MPC/SP-1200 push)",
+    "setup": "Sampled break or a programmed kit: dry 12-13 inch snare, tight kick, dusty closed hats, vinyl noise; MPC60, MPC3000 or SP-1200 as the usual tools",
+    "skeleton": "Kick on beat 1 and the swung 'e' of 2, again on beat 3, and on the swung 8th of 4; snare on 2 and 4 with a soft 16th ghost before each; closed hats on swung 8ths with an occasional 16th pickup; small fills stay inside one beat, and the bar-8 fill can open to two beats with snare and toms.",
+    "figure_length_bars": 2,
+    "repetition": "One- or two-bar loop repeated for the whole verse, with dropouts rather than new patterns",
+    "variation": "Adds one kick push, one ghost, or an open-hat lift every 4 bars; drops the hats for a bar under a vocal tag",
+    "phrase_ends": "Small snare pickup in the last beat of bar 4; bigger snare and tom fill or a one-bar drum dropout in bar 8",
+    "sections": {
+      "intro": "Loop alone, low-pass filtered, often with a vocal or film sample; four or eight bars, no bass",
+      "verse": "Full break and bass; sample thinned to a chop; hats sparse so consonants read",
+      "pre_chorus": "No separate pre-chorus; a two-bar filter lift or a vocal pickup into the hook",
+      "chorus": "Main sample hook returns in full, second vocal layer, brighter drums; crash or open hat on bar 1",
+      "bridge": "Drums drop to kick, snare and a filtered loop, or the DJ cuts the record; eight bars",
+      "breakdown": "One or two bars of naked sample or vocal before the beat returns",
+      "solo": "DJ break or scratch chorus over the same loop; drums stay in the pocket",
+      "outro": "Elements mute one by one under the loop, or the sample cuts dead on a downbeat"
+    },
+    "dynamics": "Backbeat snares at 7-8, beat-1 kick at 8-9, ghost snares at 1-3, hats 4-6 with a slight accent on the downbeat",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and snare are a single sampled gesture; bass locks to the kick or doubles the sample low end; keys and horn chops answer the vocal rather than filling the middle",
+    "fake_signs": [
+      "Straight, grid-perfect 16ths with no swing and no ghost snares",
+      "A busy walking bass under a two-chord loop",
+      "Every sample chop at the same velocity and length",
+      "Crashes on bars 3 and 5 instead of section downbeats",
+      "A clean, wide modern mix with no sample grit"
+    ],
+    "references": [
+      {
+        "artist": "Nas",
+        "title": "N.Y. State of Mind",
+        "why": "Sparse, swung drum loop and a bass line that owns the low end"
+      },
+      {
+        "artist": "Gang Starr",
+        "title": "Mass Appeal",
+        "why": "Dry, hard snare and a two-bar loop that barely changes"
+      },
+      {
+        "artist": "Mobb Deep",
+        "title": "Shook Ones, Pt. II",
+        "why": "Dusty filtered sample and a heavy, unhurried backbeat"
+      },
+      {
+        "artist": "Black Moon",
+        "title": "Who Got da Props?",
+        "why": "MPC swing and a kick that leans behind the grid"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Joseph G. Schloss, Making Beats: The Art of Sample-Based Hip-Hop, 2004",
+        "url": "",
+        "supports": "skeleton, repetition, phrase_ends"
+      },
+      {
+        "source": "The Lucerne Groove Library (2026 Expansion), OSF",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Hip-Hop/Drums/g-funk",
+    "genre": "Hip-Hop",
+    "instrument": "Drums",
+    "style": "g-funk",
+    "app_id": "hiphop",
+    "also_called": [
+      "west-coast-g-funk",
+      "gfunk",
+      "gangsta-funk"
+    ],
+    "era_region": "US West Coast, about 1992-1998",
+    "tempo_bpm": [
+      90,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light, hats sit slightly behind the grid; no hard triplet swing",
+    "setup": "Programmed drum machine or sampled funk break: dry snare, soft kick, bright 8th hats, deep 808 sine bass, Rhodes or electric piano",
+    "skeleton": "Kick on 1, the '&' of 2, beat 3, and the 'a' of 4; snare on 2 and 4 with a lazy ghost; closed hats on 8ths with an open lift at phrase ends; fills are half-bar snare and tom answers.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar funk cell repeated under the verse, with the lead answering every second bar",
+    "variation": "Moves one kick, adds a ghost, or opens the hat at the end of a 4-bar phrase",
+    "phrase_ends": "Half-bar snare and tom answer in bar 4; a longer tom and snare fill in bar 8 before the hook",
+    "sections": {
+      "intro": "Filtered groove or the lead motif alone for four to eight bars, often with a spoken aside",
+      "verse": "808 and drums in a slow pocket; Rhodes sustains; the lead answers only at phrase ends",
+      "pre_chorus": "No separate pre-chorus; a two-bar filter lift or a vocal pickup",
+      "chorus": "Lead doubles the vocal hook, 808 moves more, hats open slightly; crash on bar 1",
+      "bridge": "Minor-key detour or a breakdown to 808, Rhodes and vocal; eight bars",
+      "breakdown": "Drums out, 808 sustain and a filtered lead, then a snare roll back in",
+      "solo": "Lead solo over the same vamp with the drums kept dry",
+      "outro": "Groove vamps and fades, or ends on a sustained 808 and a lead note"
+    },
+    "dynamics": "Dry snare at 7-8, kick at 8, ghost notes at 1-3, hats 4-6 with a lazy late feel, open hat at 5",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "808 holds long roots under the kick and glides; the whiny lead answers the vocal in the upper octave; Rhodes and guitar stay out of the lead's way",
+    "fake_signs": [
+      "A short, thin bass instead of a long 808 with audible glide",
+      "The whiny lead with no portamento or pitch bend",
+      "Busy 16th hats that fight the lazy backbeat",
+      "Bright modern piano instead of dark Rhodes",
+      "Lead and vocal fighting in the same octave"
+    ],
+    "references": [
+      {
+        "artist": "Dr. Dre",
+        "title": "Nuthin' but a 'G' Thang",
+        "why": "Deep 808 under a lazy funk drum pocket"
+      },
+      {
+        "artist": "Snoop Dogg",
+        "title": "Gin and Juice",
+        "why": "Rhodes chords and a whiny lead answering the vocal"
+      },
+      {
+        "artist": "2Pac",
+        "title": "California Love",
+        "why": "Wide West Coast groove with a talk-box style lead"
+      },
+      {
+        "artist": "Warren G",
+        "title": "Regulate",
+        "why": "Smooth 808 glide and a sparse, behind-the-beat snare"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup, sections, dynamics"
+      },
+      {
+        "source": "Bobby Owsinski, The Mixing Engineer's Handbook, 2017",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "No dedicated G-funk drum method found; the pocket is reconstructed from West Coast recordings and general hip-hop production practice",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Hip-Hop/Drums/southern-bounce",
+    "genre": "Hip-Hop",
+    "instrument": "Drums",
+    "style": "southern-bounce",
+    "app_id": null,
+    "also_called": [
+      "new-orleans-bounce",
+      "bounce",
+      "nola-bounce"
+    ],
+    "era_region": "US New Orleans, about 1991-2005",
+    "tempo_bpm": [
+      92,
+      104
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; 16th and 32nd trill rolls instead",
+    "setup": "808 kick, sharp clap, tight snare, bright hats, brass or piano samples",
+    "skeleton": "Kick on 1, the 'a' of 1, the '&' of 2, beat 3, and the '&' of 3; snare on 2 and 4 with a clap on 3; hats on 8ths that break into 16th trills in the last beat of each 2-bar cell.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar bounce cell repeated under the verse; the chant hook repeats it in the same register",
+    "variation": "Adds a clap pickup, a kick on the 'a' of 3, or one more trill layer at the end of a 4-bar phrase",
+    "phrase_ends": "Snare and tom pickup inside bar 4; a longer 16th snare roll with crash in bar 8",
+    "sections": {
+      "intro": "A chant, a call-out, or four bars of kick, clap and trill hats",
+      "verse": "Full bounce pattern, 808 following the kick, hats opening into rolls at phrase ends",
+      "pre_chorus": "No separate pre-chorus; a two-bar chant lift",
+      "chorus": "Chant doubles, clap gets louder, hats add a second trill layer; crash on bar 1",
+      "bridge": "Call-and-response between lead and chant, or a brass break",
+      "breakdown": "Drums drop to kick and chant, then a hat roll brings the beat back",
+      "solo": "Brass or piano sample solo over the same bounce cell",
+      "outro": "Chant repeats and fades, or the track cuts on a clap"
+    },
+    "dynamics": "Kick 8-9, clap 7-8, snare 6-7, hats 4-6 with the trill accents at 6-8",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The 808 kick and clap anchor the chant; trill hats fill the top; brass and piano answer the hook and leave the vocal midrange open",
+    "fake_signs": [
+      "Straight 8th hats with no trill rolls at phrase ends",
+      "A polite, low-energy clap instead of a sharp forward one",
+      "A melodic bass line that fights the chant",
+      "Clean, quantized rolls that sound like a preset",
+      "No call-and-response between lead and hook"
+    ],
+    "references": [
+      {
+        "artist": "Juvenile",
+        "title": "Back That Azz Up",
+        "why": "Classic bounce kick, clap and chant hook"
+      },
+      {
+        "artist": "Master P",
+        "title": "Make 'Em Say Uhh!",
+        "why": "Call-and-response chant over a sparse bounce beat"
+      },
+      {
+        "artist": "Big Tymers",
+        "title": "Still Fly",
+        "why": "Bright bounce hats and a forward clap"
+      },
+      {
+        "artist": "Hot Boys",
+        "title": "I Need a Hot Girl",
+        "why": "Fast trill hats and a simple 808 root"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup, sections, dynamics"
+      },
+      {
+        "source": "Jeff Chang, Can't Stop Won't Stop, 2005",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "No dedicated Southern-bounce drum method found; the pocket is reconstructed from New Orleans recordings and general 808 production practice",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Hip-Hop/Drums/trap",
+    "genre": "Hip-Hop",
+    "instrument": "Drums",
+    "style": "trap",
+    "app_id": "trap",
+    "also_called": [
+      "atlanta-trap",
+      "808-trap",
+      "modern-trap"
+    ],
+    "era_region": "US Atlanta, about 2003-present",
+    "tempo_bpm": [
+      130,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none; 16th hats with triplet-style rolls at phrase ends",
+    "setup": "808 sine sub, tight kick, layered snare or clap, crisp 16th hats, dark bell or pluck",
+    "skeleton": "Kick on 1 and 3 with one syncopated push per 2-bar cell; snare or clap on 3 only; 808 follows the kick and holds through the bar; closed hats on 8ths, 16ths or a triplet-style burst in the last beat; open hat at the end of a phrase.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar drum cell repeated under the verse; the hats change density every 2 or 4 bars",
+    "variation": "Adds a kick push, a 16th hat, a ghost, or an open-hat lift without changing the backbeat",
+    "phrase_ends": "Snare and tom pickup inside the last beat of bar 4; longer 16th roll plus crash in bar 8",
+    "sections": {
+      "intro": "Bell or piano loop alone, often filtered, with the 808 entering on bar 5",
+      "verse": "Sparse kick and 808, snare on 3, hats in 8ths with a 16th or triplet burst at phrase ends",
+      "pre_chorus": "No separate pre-chorus; a two-bar hat build or a filter lift",
+      "chorus": "Denser hats, brighter lead, fuller 808; crash on bar 1",
+      "bridge": "Drums drop to 808 and vocal, or the beat switches to a half-time feel",
+      "breakdown": "One bar of naked 808 or a vocal tag before the drop",
+      "solo": "Lead melody over the same 808 pattern with the hats stripped back",
+      "outro": "Loop mutes down to bell and 808, or cuts on a downbeat"
+    },
+    "dynamics": "Kick 8-9, snare or clap 8-9, hats 4-6 with the roll accents at 6-8, 808 at 8-9",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "808 locks to the kick and glides; hats carry the rhythm; bells and pads stay high and sparse; the vocal owns the middle",
+    "fake_signs": [
+      "An 808 with short separated notes and no glide or overlap",
+      "Hats locked to straight 16ths with no rolls or rests",
+      "A snare on 2 and 4 instead of the felt half-time 3",
+      "Every 808 note at the same pitch and length",
+      "Too many melodic layers crowding the vocal"
+    ],
+    "references": [
+      {
+        "artist": "T.I.",
+        "title": "24's",
+        "why": "Early Atlanta trap with a sparse kick and rolling hats"
+      },
+      {
+        "artist": "Young Jeezy",
+        "title": "Soul Survivor",
+        "why": "Dark bell loop over a slow 808"
+      },
+      {
+        "artist": "Migos",
+        "title": "Versace",
+        "why": "Triplet-style hat rolls and a repeating 808"
+      },
+      {
+        "artist": "Future",
+        "title": "Mask Off",
+        "why": "Flute-like lead over a half-time trap pocket"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "skeleton, sections, setup"
+      },
+      {
+        "source": "Amir Said, The BeatTips Manual, 2008",
+        "url": "",
+        "supports": "skeleton, variation, phrase_ends"
+      },
+      {
+        "source": "Bobby Owsinski, The Mixing Engineer's Handbook, 2017",
+        "url": "",
+        "supports": "dynamics, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Hip-Hop/Drums/drill",
+    "genre": "Hip-Hop",
+    "instrument": "Drums",
+    "style": "drill",
+    "app_id": null,
+    "also_called": [
+      "chicago-drill",
+      "uk-drill",
+      "sliding-808"
+    ],
+    "era_region": "US Chicago, about 2011-2016; UK, 2016-present",
+    "tempo_bpm": [
+      135,
+      145
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none; 16th hats with short rolls and gaps",
+    "setup": "Sparse kick, single snare or clap, sliding 808, cold piano or bell, 16th hats",
+    "skeleton": "Kick on 1 and the 'a' of 2 with an '&' of 3 push; snare or clap on 3 only; 808 slides between root, b3, 4 and 5; hats in 16ths with gaps and short rolls; no open hat in the verse.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar cell repeated almost unchanged; the 808 slide is the main variation",
+    "variation": "Moves one 808 target, adds a rim tick, or opens a hat gap every 4 bars",
+    "phrase_ends": "Snare and tom pickup inside the last beat of bar 4; a longer 808 slide and snare roll in bar 8",
+    "sections": {
+      "intro": "Filtered piano or bell cell with a vocal ad-lib, no drums",
+      "verse": "Sparse kick and sliding 808, snare on 3, hats in 16ths with rests",
+      "pre_chorus": "No separate pre-chorus; a one-bar hat gap or filter lift",
+      "chorus": "808 moves more, hats roll, a second melodic layer joins; crash on bar 1",
+      "bridge": "Beat switch or a drop to piano and vocal",
+      "breakdown": "One or two bars of 808 slide and ad-lib",
+      "solo": "Bell or piano line over the same 808 with the drums sparse",
+      "outro": "Loop cuts or fades quickly"
+    },
+    "dynamics": "Kick 8-9, snare 8-9, hats 4-6 with gap accents, 808 8-9",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The sliding 808 is the melodic anchor; the snare on 3 is the only backbeat; the piano or bell stays out of the vocal's octave",
+    "fake_signs": [
+      "An 808 that jumps between pitches with no glide",
+      "A busy snare pattern instead of the single beat-3 backbeat",
+      "Warm, wide chords instead of a cold narrow loop",
+      "Hats with no gaps",
+      "A sung chorus that overwhelms the dry close vocal"
+    ],
+    "references": [
+      {
+        "artist": "Chief Keef",
+        "title": "I Don't Like",
+        "why": "Sparse Chicago drum pattern and a blunt 808"
+      },
+      {
+        "artist": "Lil Durk",
+        "title": "Dis Ain't What U Want",
+        "why": "Cold melodic loop over a sliding 808"
+      },
+      {
+        "artist": "Pop Smoke",
+        "title": "Dior",
+        "why": "UK drill production with a sparse snare and 808 slide"
+      },
+      {
+        "artist": "Headie One",
+        "title": "Know Better",
+        "why": "UK drill hats with gaps and a dry vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup, sections, dynamics"
+      },
+      {
+        "source": "No dedicated drill drum method found; the pocket is reconstructed from Chicago and UK recordings and general 808 production practice",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Hip-Hop/Drums/lo-fi",
+    "genre": "Hip-Hop",
+    "instrument": "Drums",
+    "style": "lo-fi",
+    "app_id": "lofi",
+    "also_called": [
+      "lo-fi-hip-hop",
+      "lofi-beats",
+      "chillhop"
+    ],
+    "era_region": "Global, about 2010-present, rooted in 1990s sample-based production",
+    "tempo_bpm": [
+      70,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "loose, no fixed percentage; hats and chops drag behind the grid",
+    "setup": "Soft sampled or programmed kit, vinyl noise, tape saturation, low-pass filter, Rhodes or piano loop",
+    "skeleton": "Soft kick on 1, the '&' of 2, and 3; low snare on 2 and 4 with lazy ghosts; quiet 8th hats that drag; fills are soft snare and tom pickups.",
+    "figure_length_bars": 2,
+    "repetition": "Two- or four-bar loop repeated for the whole track, with filter and dropout changes",
+    "variation": "Adds a ghost, a soft kick, or a hat 16th every 4 bars; opens the filter in the hook",
+    "phrase_ends": "Soft snare and tom pickup inside the last beat of bar 4; a slightly longer roll or a tape-stop in bar 8",
+    "sections": {
+      "intro": "Loop alone with vinyl crackle, often low-pass filtered",
+      "verse": "Soft drums and bass enter; the loop continues unchanged",
+      "pre_chorus": "No separate pre-chorus; a filter opening or a two-bar dropout",
+      "chorus": "Second melodic layer or vocal sample joins; drums slightly louder but still soft",
+      "bridge": "Drums drop out and the loop runs alone for two or four bars",
+      "breakdown": "A filtered bar of loop and vocal",
+      "solo": "Melodic sample or Rhodes line over the loop with the drums low",
+      "outro": "Loop fades or cuts with a tape-stop"
+    },
+    "dynamics": "Kick 5-6, snare 4-5, ghosts 1-2, hats 3-4, no hard accents",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The sample loop owns the harmony; bass plays simple roots slightly late; drums stay soft and leave the loop and vocal on top",
+    "fake_signs": [
+      "Clean, bright, quantized drums with hard transients",
+      "A loud busy bass that masks the sample",
+      "No vinyl noise, tape wobble, or filter movement",
+      "A full modern chorus arrangement instead of a loop with dropouts",
+      "Swing on the drums but not on the sample chops"
+    ],
+    "references": [
+      {
+        "artist": "Nujabes",
+        "title": "Feather",
+        "why": "Soft dusty drums under a warm Rhodes loop"
+      },
+      {
+        "artist": "J Dilla",
+        "title": "Time: The Donut of the Heart",
+        "why": "Loose, late drums and a filtered soul chop"
+      },
+      {
+        "artist": "DJ Shadow",
+        "title": "Midnight in a Perfect World",
+        "why": "Vinyl texture and a slow, heavy loop"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "setup, dynamics, sections"
+      },
+      {
+        "source": "Joseph G. Schloss, Making Beats, 2004",
+        "url": "",
+        "supports": "repetition, variation"
+      },
+      {
+        "source": "No dedicated lo-fi hip-hop drum method found; the pocket is reconstructed from lo-fi recordings and general sample-based production practice",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Hip-Hop/Drums/jazz-rap",
+    "genre": "Hip-Hop",
+    "instrument": "Drums",
+    "style": "jazz-rap",
+    "app_id": null,
+    "also_called": [
+      "jazz-hip-hop",
+      "jazzrap",
+      "sample-based-jazz"
+    ],
+    "era_region": "US, about 1989-1998",
+    "tempo_bpm": [
+      85,
+      105
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light, long 16th about 55-60%; sampled jazz swing, 16ths at about 56-62%, loose and human",
+    "setup": "Sampled jazz break: ride, brushed snare, upright bass, jazz piano; soft kick",
+    "skeleton": "Light kick on 1, the '&' of 2, and 3; brushy snare on 2 and 4; ride 8ths with a skipped 16th; ghost notes late in the bar; fills are brushy snare and tom answers.",
+    "figure_length_bars": 2,
+    "repetition": "One- or two-bar break repeated under the verse; the sample is the fixed part",
+    "variation": "Adds a ghost, a ride skip, or a bass walk every 4 bars; the hook opens to a fuller break",
+    "phrase_ends": "Brushy snare and tom pickup inside the last beat of bar 4; a longer snare roll or a horn stab in bar 8",
+    "sections": {
+      "intro": "Break and bass alone, or a horn sample, for four to eight bars",
+      "verse": "Full break, walking bass and sparse piano comping; sample filtered slightly",
+      "pre_chorus": "No separate pre-chorus; a two-bar horn or piano lift",
+      "chorus": "Horn or piano hook doubles the vocal, drums open to ride; crash on bar 1",
+      "bridge": "Horn solo or sampled breakdown over the same changes",
+      "breakdown": "Drums drop to ride and bass for two bars",
+      "solo": "Horn or vibes solo over the break",
+      "outro": "Loop vamps and fades, or ends on a sampled horn stab"
+    },
+    "dynamics": "Kick 5-6, snare 5-6, ride 4-5 with a light skip, ghosts 1-3",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Upright-style bass walks under the break; piano comps on the offbeats; the ride and ghost snare keep the swing; horns answer the vocal",
+    "fake_signs": [
+      "Stiff straight 16ths under a jazz sample",
+      "A bass line of roots only with no walking motion",
+      "Block triads instead of 7th and 9th voicings",
+      "A loud heavy kick that buries the ride and upright bass",
+      "No ghost notes or ride variation"
+    ],
+    "references": [
+      {
+        "artist": "A Tribe Called Quest",
+        "title": "Check the Rhime",
+        "why": "Swinging jazz break with a light kick and busy ride"
+      },
+      {
+        "artist": "De La Soul",
+        "title": "Stakes Is High",
+        "why": "Sampled jazz loop with a walking bass under the verse"
+      },
+      {
+        "artist": "Digable Planets",
+        "title": "Rebirth of Slick (Cool Like Dat)",
+        "why": "Upright bass and a cool, behind-the-beat ride"
+      },
+      {
+        "artist": "Guru",
+        "title": "Jazzmatazz",
+        "why": "Live jazz players over a sampled break"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Joseph G. Schloss, Making Beats, 2004",
+        "url": "",
+        "supports": "repetition, variation, phrase_ends"
+      },
+      {
+        "source": "Adam Krims, Rap Music and the Poetics of Identity, 2000",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated jazz-rap drum method found; the swing is measured from sampled jazz breaks and reconstructed from recordings",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Hip-Hop/Drums/phonk",
+    "genre": "Hip-Hop",
+    "instrument": "Drums",
+    "style": "phonk",
+    "app_id": null,
+    "also_called": [
+      "memphis-phonk",
+      "drift-phonk",
+      "phonk-house"
+    ],
+    "era_region": "US Memphis, about 1992-2000; global revival, 2015-present",
+    "tempo_bpm": [
+      130,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none; tape-saturated and slightly dragged",
+    "setup": "Distorted 808, heavy kick, dusty snare, cowbell synth, horror pad, tape hiss",
+    "skeleton": "Heavy kick on 1, the '&' of 2, 3, and the '&' of 3; snare on 2 and 4; 8th hats; a cowbell riff on the synth carries the hook; fills are tape-stop or snare pickups.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar Memphis cell repeated for the whole track; the cowbell riff is the fixed hook",
+    "variation": "Adds a kick, a ghost, or a rim tick every 4 bars; the tape stop replaces the fill at section ends",
+    "phrase_ends": "Snare and tom pickup inside the last beat of bar 4; a tape-stop or a bigger snare roll in bar 8",
+    "sections": {
+      "intro": "Cowbell or vocal chop alone, with tape noise and a filtered 808",
+      "verse": "Full distorted 808, dusty drums, and the cowbell riff repeating",
+      "pre_chorus": "No separate pre-chorus; a one-bar tape stop or filter lift",
+      "chorus": "Cowbell doubles with a vocal chop, 808 distorts harder; crash on bar 1",
+      "bridge": "Drums drop out and the 808 slides alone for four bars",
+      "breakdown": "A bar of vocal chop and tape stop",
+      "solo": "Cowbell or 808 line over the dusty drums",
+      "outro": "Loop cuts, slows to a stop, or fades quickly"
+    },
+    "dynamics": "Kick 8-9, snare 6-7, hats 4-5, rim tick 3, 808 9",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The distorted 808 and cowbell own the low and high ends; the dusty drums sit between them; vocal chops answer the riff",
+    "fake_signs": [
+      "A clean undistorted 808 and cowbell",
+      "No tape hiss or saturation on the drums",
+      "A busy melodic arrangement instead of one riff and a vocal chop",
+      "Modern trap hats with no Memphis drag",
+      "A sung chorus in a style that uses chants and chops"
+    ],
+    "references": [
+      {
+        "artist": "Three 6 Mafia",
+        "title": "Late Nite Tip",
+        "why": "Memphis drum machine drag and a dark 808"
+      },
+      {
+        "artist": "Tommy Wright III",
+        "title": "Meet Yo Maker",
+        "why": "Dusty Memphis pocket with a simple repeating riff"
+      },
+      {
+        "artist": "Freddie Dredd",
+        "title": "GTG",
+        "why": "Modern phonk with a distorted cowbell and heavy 808"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Jeff Chang, Can't Stop Won't Stop, 2005",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "No dedicated phonk drum method found; the pocket is reconstructed from Memphis recordings and modern phonk production practice",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low"
+    }
+  }
+]

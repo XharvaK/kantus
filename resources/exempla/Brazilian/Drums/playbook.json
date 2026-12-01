@@ -1,0 +1,735 @@
+[
+  {
+    "id": "Brazilian/Drums/bossa-nova",
+    "genre": "Brazilian",
+    "instrument": "Drums",
+    "style": "bossa-nova",
+    "app_id": "bossa",
+    "also_called": [
+      "bossa",
+      "bossa nova"
+    ],
+    "era_region": "Brazil, 1958 to present",
+    "tempo_bpm": [
+      120,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none in the grid; a light long-short lilt of about 52-54% in the ride and cross-stick, played rather than notated",
+    "setup": "Small jazz kit: dry 18 or 20 inch kick, tight snare with a cross-stick, flat 13 or 14 inch hats, thin crash, 16 inch ride; brushes optional",
+    "skeleton": "Kick plays the surdo pulse on beats 1 and 3; cross-stick on beats 2 and 4 with an occasional pickup on the 'a' of 2 or the '&' of 4; closed hats or ride keep straight 8ths with the downbeat slightly stronger; fills are one-beat cross-stick and tom pickups, never longer than a beat.",
+    "figure_length_bars": 1,
+    "repetition": "The one-bar pattern repeats almost unchanged for a whole verse; the variation is in the comping instruments, not the kit",
+    "variation": "An extra kick on the 'and' of 2 or the 'a' of 4, a cross-stick pickup at the end of bar 4, a ride bell accent at phrase ends",
+    "phrase_ends": "A one-beat cross-stick and mid-tom pickup in the last beat of bar 4; a two-beat tom and cross-stick fill in bar 8 before the chorus or solo",
+    "sections": {
+      "intro": "Cross-stick and kick alone, or brushes on the snare, for 4 to 8 bars",
+      "verse": "The full one-bar pattern at low volume, hats or ride in straight 8ths, cross-stick light",
+      "pre_chorus": "Cross-stick thins to beats 2 and 4; a soft tom pickup in the last bar",
+      "chorus": "Ride or hats move to 16ths, cross-stick louder, a crash on bar 1, and the kick adds the 'a' of 4",
+      "bridge": "Brushes or rim only, or a half-time feel with kick on 1 and cross-stick on 3",
+      "breakdown": "Drums drop out, or keep just the cross-stick on 2 and 4 under piano and voice",
+      "solo": "The pattern stays light under a guitar or flute solo, with an occasional open hat",
+      "outro": "Fade on the pattern, or a last kick and crash on beat 1 with the cross-stick left ringing"
+    },
+    "dynamics": "Kick 7 to 8 on the beat and 5 to 6 on a pickup; cross-stick 6 to 7; hats 4 to 5 with the downbeat a little stronger; no accents above 7 in a verse",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The cross-stick leaves the vocal and the guitar's syncopated chords clear; the kick marks the harmonic changes with the bass; the hats never crowd the guitar's batida",
+    "fake_signs": [
+      "A loud rock backbeat on 2 and 4 instead of a light cross-stick",
+      "Kick on every beat, which erases the surdo's 1 and 3 pulse",
+      "16th-note hats with machine-even accents where the style wants straight 8ths and air",
+      "Fills longer than one beat, which turn bossa into smooth jazz",
+      "A rim click on every offbeat, which clutters the guitar's batida"
+    ],
+    "references": [
+      {
+        "artist": "João Gilberto",
+        "title": "Chega de Saudade",
+        "why": "The batida and the light kit that stays out of its way"
+      },
+      {
+        "artist": "Stan Getz and João Gilberto",
+        "title": "The Girl from Ipanema",
+        "why": "Cross-stick and brushes at a conversational volume"
+      },
+      {
+        "artist": "Antônio Carlos Jobim",
+        "title": "Wave",
+        "why": "Ride cymbal and light kick under a through-composed harmony"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Duduka Da Fonseca and Bob Weiner, Brazilian Rhythms for Drumset, 1991",
+        "url": "",
+        "supports": "skeleton, dynamics, variation"
+      },
+      {
+        "source": "Ed Uribe, The Essence of Brazilian Percussion and Drum Set, 1993",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "sections, interplay, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium",
+      "dynamics": "high"
+    }
+  },
+  {
+    "id": "Brazilian/Drums/samba",
+    "genre": "Brazilian",
+    "instrument": "Drums",
+    "style": "samba",
+    "app_id": "samba",
+    "also_called": [
+      "samba de roda",
+      "samba carioca"
+    ],
+    "era_region": "Brazil, 1910s to present",
+    "tempo_bpm": [
+      92,
+      116
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none in the grid; a light long-short lilt in the caixa and tamborim, about 55-58% on the long sixteenth",
+    "setup": "Kit adapted from the bateria: kick as surdo with a damped beat 1 and an open beat 2, snare as caixa playing teleco-teco 16ths, closed hat or agogô bell for the tamborim part, rim for the repique",
+    "skeleton": "Kick plays the surdo: a short damped stroke on beat 1 and an open accent on beat 2; snare keeps continuous 16ths with the beat accented and ghosts between; closed hat marks the offbeat 16ths; the tamborim or rim adds the syncopated 3+3+2 cell; a fill is a caixa roll into a two-beat tom break.",
+    "figure_length_bars": 1,
+    "repetition": "One or two bars repeated for long stretches; the caixa stream is the constant and the surdo and tamborim carry the variation",
+    "variation": "The surdo adds a pickup on the 'a' of 2, the caixa accent moves from the beat to the 'a' of 1, the tamborim shifts to the 3+3+2 cell",
+    "phrase_ends": "A one-beat caixa roll and surdo pickup in the last beat of bar 4; a two-beat tom and caixa break into a parada at bar 8",
+    "sections": {
+      "intro": "Bateria break of 4 to 8 bars, or a cavaquinho and pandeiro pickup, ending with a parada",
+      "verse": "Surdo on 1 and 2, caixa teleco-teco at medium volume, tamborim cell, light hat",
+      "pre_chorus": "Caixa accents thicken and the surdo adds the 'a' of 2 pickup; the tamborim moves higher",
+      "chorus": "Everything doubles: caixa accents louder, tamborim higher, a crash or agogô accent on bar 1, bass adds octaves",
+      "bridge": "Bateria thins to surdo and tamborim for the ponte, then a two-bar build back",
+      "breakdown": "A parada: all voices stop on one hit, the puxador sings alone, then the bateria re-enters",
+      "solo": "The groove stays under the cavaquinho or flute solo with the caixa at medium volume",
+      "outro": "Repeated refrain with a final parada on beat 1, or a fade on the bateria"
+    },
+    "dynamics": "Surdo beat 2 at 8 and beat 1 at 5; caixa beat accents 6 to 7 and ghosts 2 to 3; tamborim 6 to 7; hats 4 to 5; paradas at 9",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Surdo and bass mark 1 and 2 together; caixa and tamborim share the sixteenth grid and hand off accents so they never double every stroke; the cavaquinho comps in the gaps between the vocal lines",
+    "fake_signs": [
+      "Surdo playing every sixteenth like a kick drum instead of the 1-2 half-note pulse",
+      "Caixa and tamborim playing identical patterns, so the interlock disappears",
+      "A triplet shuffle applied to the whole kit instead of the 16th-note samba lilt",
+      "Bass playing a rock eighth-note root pulse with no fifth or anticipation",
+      "Fills that ignore the parada, so the ensemble never lands together"
+    ],
+    "references": [
+      {
+        "artist": "Cartola",
+        "title": "As Rosas Não Falam",
+        "why": "Surdo and caixa at a chamber volume under the voice"
+      },
+      {
+        "artist": "Paulinho da Viola",
+        "title": "Foi um Rio que Passou em Minha Vida",
+        "why": "The classic samba pulse with the tamborim answering the vocal"
+      },
+      {
+        "artist": "Clara Nunes",
+        "title": "Conto de Areia",
+        "why": "A fuller bateria with the caixa stream and agogô on top"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Brazilian Rhythmic Instruments Dataset (BRID), 2018",
+        "url": "https://zenodo.org/records/14051323",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Duduka Da Fonseca and Bob Weiner, Brazilian Rhythms for Drumset, 1991",
+        "url": "",
+        "supports": "skeleton, variation, sections"
+      },
+      {
+        "source": "Ed Uribe, The Essence of Brazilian Percussion and Drum Set, 1993",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium",
+      "dynamics": "high"
+    }
+  },
+  {
+    "id": "Brazilian/Drums/batucada",
+    "genre": "Brazilian",
+    "instrument": "Drums",
+    "style": "batucada",
+    "app_id": null,
+    "also_called": [
+      "bateria",
+      "samba batucada"
+    ],
+    "era_region": "Brazil, 1930s to present",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the sixteenth grid is even, with the lift coming from the call-and-response phrasing",
+    "setup": "Full bateria reduced to one kit: kick and floor tom for the surdo family, snare for the caixa and repique, rim and closed hat for the tamborim and agogô, crash for the apito breaks",
+    "skeleton": "A two-bar call and response. Bar 1 states the surdo pulse with the caixa stream and a tamborim call; bar 2 answers with a different tamborim figure; the last beat of a 4- or 8-bar block is a parada where every voice lands on the same hit.",
+    "figure_length_bars": 2,
+    "repetition": "The two-bar call repeats, but the answer changes every second or fourth block; a batucada is a chain of breaks, not a loop",
+    "variation": "The tamborim answer moves from the offbeat 16ths to the 3+3+2 cell, the repique adds a syncopated double, the surdo drops to beat 2 only before a parada",
+    "phrase_ends": "A one-beat unison parada in the last beat of bar 4; a two-beat call and a full stop on beat 1 at bar 8",
+    "sections": {
+      "intro": "One instrument alone (tamborim or repique) states the call, then the surdos enter on the next 2-bar block",
+      "verse": "Full bateria at medium volume, call and response between repique and tamborim",
+      "pre_chorus": "The calls shorten to one bar and the surdos add the 'a' of 2 pickup",
+      "chorus": "Everyone plays the same parada figure, accents louder, agogô and caixa on top",
+      "bridge": "A new call, often a 3+3+2 figure, with the surdos on beat 2 only",
+      "breakdown": "A single surdo and the apito, then a stop",
+      "solo": "The repique takes a two-bar solo over the surdo pulse",
+      "outro": "A final parada on beat 1, or the bateria walks off with the surdo alone"
+    },
+    "dynamics": "Surdo 7 to 9 on beat 2 and 4 to 6 on beat 1; caixa 6 to 7 with ghosts 2 to 3; tamborim 7 to 8; paradas at 9; the apito is not a drum lane and is cued in the arrangement",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Every voice has a call and a rest; the surdo family is the floor, the caixa and repique trade sixteenths, the tamborim and agogô mark the top; nobody plays a continuous solo",
+    "fake_signs": [
+      "Every voice playing continuously with no call and response and no rests",
+      "A drum-kit backbeat under a batucada, which turns it into samba-rock",
+      "The same tamborim figure in every two-bar block, so the answer never changes",
+      "Surdo accents on every beat instead of the 2-strong, 1-damped pair",
+      "No parada, so the ensemble never stops together and the breaks lose their weight"
+    ],
+    "references": [
+      {
+        "artist": "Carlinhos Brown",
+        "title": "A Namorada",
+        "why": "Layered Brazilian percussion with clear call-and-response blocks"
+      },
+      {
+        "artist": "Airto Moreira",
+        "title": "Fingers",
+        "why": "Small-ensemble batucada with the surdo pulse exposed"
+      },
+      {
+        "artist": "Monobloco",
+        "title": "Monobloco Ao Vivo",
+        "why": "A large bateria in a modern street-batucada setting"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Brazilian Rhythmic Instruments Dataset (BRID), 2018",
+        "url": "https://zenodo.org/records/14051323",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Ed Uribe, The Essence of Brazilian Percussion and Drum Set, 1993",
+        "url": "",
+        "supports": "skeleton, sections, variation"
+      },
+      {
+        "source": "Alma Guillermoprieto, Samba, 1990",
+        "url": "",
+        "supports": "sections, interplay, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium",
+      "dynamics": "high"
+    }
+  },
+  {
+    "id": "Brazilian/Drums/partido-alto",
+    "genre": "Brazilian",
+    "instrument": "Drums",
+    "style": "partido-alto",
+    "app_id": null,
+    "also_called": [
+      "partido alto",
+      "samba de partido-alto"
+    ],
+    "era_region": "Rio de Janeiro, Brazil, 1930s to present",
+    "tempo_bpm": [
+      96,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "a light long-short lilt, long sixteenth about 55-58% and short about 42-45%, carried by the tamborim and caixa on a straight grid",
+    "setup": "Dry kit: tight snare, cross-stick or tamborim on the rim, closed hats, low floor tom for the surdo, light crash",
+    "skeleton": "Kick on 1 and 3, the 1 short and the 3 open; cross-stick plays the tamborim cell on the '&' of every beat; snare keeps a light backbeat on 2 and 4 with occasional ghost 16ths before it; closed hat in 8ths with a long-short lilt.",
+    "figure_length_bars": 1,
+    "repetition": "The cell repeats with small changes every four bars; the response voices, not the kit, carry the form",
+    "variation": "The tamborim cell moves to the 3+3+2 shape, the snare ghost moves to the 'a' of 2, the kick adds the 'a' of 4 before the refrain",
+    "phrase_ends": "A one-beat tamborim and snare pickup in the last beat of bar 4; a two-beat tom and rim break into the refrain at bar 8",
+    "sections": {
+      "intro": "Tamborim and pandeiro alone for 2 to 4 bars, then the surdo enters",
+      "verse": "Full circle groove at low volume under the soloist, response voices on the refrain",
+      "pre_chorus": "The tamborim accent thickens and the surdo adds the 'a' of 4",
+      "chorus": "Tamborim and caixa accents thicken, the bass adds the octave, the response group sings",
+      "bridge": "A new tamborim call over the same harmony, or a break with hand percussion only",
+      "breakdown": "Surdo and voice alone for 2 bars, then the circle re-enters",
+      "solo": "The tamborim answers each sung line and the kit stays at verse volume",
+      "outro": "The refrain repeats and stops on a parada, or fades with the circle continuing"
+    },
+    "dynamics": "Surdo 8 on beat 3 and 6 on beat 1; tamborim 6 to 8; caixa 5 to 6 with ghosts 2 to 3; hats 4 to 5; the response group is louder than the soloist",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The tamborim answers the sung line and the caixa stays under it; the bass answers the tamborim, not the kick; the last sixteenth of the bar is left open for the vocal pickup",
+    "fake_signs": [
+      "A straight rock backbeat with no tamborim cell, which removes the swing",
+      "Swing written as triplet sixteenths and played mechanically instead of a light lilt",
+      "Bass playing through the vocal pickup instead of leaving the last sixteenth open",
+      "Tamborim and caixa locked to the same accents, so the interlock vanishes",
+      "No response group, so the call has nothing to answer it"
+    ],
+    "references": [
+      {
+        "artist": "Martinho da Vila",
+        "title": "Casa de Bamba",
+        "why": "The archetypal partido-alto call and response"
+      },
+      {
+        "artist": "Candeia",
+        "title": "Dia de Graça",
+        "why": "Tamborim and caixa interlock with a light swing"
+      },
+      {
+        "artist": "Chico Buarque",
+        "title": "Partido Alto",
+        "why": "A composed partido-alto with the cell stated clearly"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Duduka Da Fonseca and Bob Weiner, Brazilian Rhythms for Drumset, 1991",
+        "url": "",
+        "supports": "skeleton, variation, dynamics"
+      },
+      {
+        "source": "Ed Uribe, The Essence of Brazilian Percussion and Drum Set, 1993",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "No dedicated partido-alto drumset method or dataset found; the style is covered inside general samba methods and recordings, so its section behaviour is inferred",
+        "url": "",
+        "supports": "sections, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "low",
+      "interplay": "medium",
+      "dynamics": "high"
+    }
+  },
+  {
+    "id": "Brazilian/Drums/baiao",
+    "genre": "Brazilian",
+    "instrument": "Drums",
+    "style": "baiao",
+    "app_id": null,
+    "also_called": [
+      "baião",
+      "baiao de viola"
+    ],
+    "era_region": "Northeast Brazil, 1940s to present",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the lift is a forward lean into beat 1, and the accordion's triplet turns are ornaments over a straight grid",
+    "setup": "Kit as zabumba and triangle: kick and floor tom for the bom, snare for the stick tá, closed hat for the triangle, small crash for the refrain",
+    "skeleton": "Kick plays the zabumba's bom on beats 1 and 2; snare plays the stick tá on the '&' of 1 and 2, with a pushed tá on the 'a' of 2 as the variation; closed hat keeps the triangle's 8ths; fills are two-beat zabumba doubles landing on a bom.",
+    "figure_length_bars": 1,
+    "repetition": "One bar repeats through a verse; the accordion and voice carry the variation",
+    "variation": "The second tá moves from the '&' to the 'a' of 2, the bom doubles on the 'a' of 1, the triangle moves from 8ths to 16ths in the refrain",
+    "phrase_ends": "A one-beat zabumba double in the last beat of bar 4; a two-beat bom and tá break into the refrain at bar 8",
+    "sections": {
+      "intro": "Solo accordion for 4 to 8 bars, with the zabumba entering on the last two",
+      "verse": "Full trio at a moderate level, accordion melody, zabumba bom-tá, triangle 8ths",
+      "pre_chorus": "The zabumba accent moves to the offbeat and the bass adds the fifth above the root",
+      "chorus": "Accordion block chords with triplet turns, zabumba accent on the tá, triangle 16ths",
+      "bridge": "A detour to the relative minor or subdominant, zabumba on the bom only",
+      "breakdown": "Accordion and voice alone, then a two-bar zabumba call back into the refrain",
+      "solo": "The accordion solos over the full zabumba pattern with the triangle continuous",
+      "outro": "The refrain repeats, the accordion adds a final turn, and the trio lands on beat 1"
+    },
+    "dynamics": "Bom 7 to 8 on beat 1 and 7 on beat 2; tá 5 to 6; triangle 4 to 5; the refrain lifts the tá to 7 and the bom to 8",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The bass doubles the bom and leaves the tá to the drum; the triangle shimmers without doubling the zabumba's accents; the accordion answers the voice in the gaps",
+    "fake_signs": [
+      "Zabumba played as a straight rock kick and snare with no bom-tá alternation",
+      "Accordion holding static block chords with no triplet turn or ornament",
+      "Triangle playing the same accents as the zabumba instead of a steady shimmer",
+      "Bass playing a walking jazz line instead of the two-beat root and fifth",
+      "A 4/4 pop backbeat under a 2/4 baião, which flattens the lean"
+    ],
+    "references": [
+      {
+        "artist": "Luiz Gonzaga",
+        "title": "Asa Branca",
+        "why": "The zabumba's bom-tá under the accordion's melody"
+      },
+      {
+        "artist": "Luiz Gonzaga and Humberto Teixeira",
+        "title": "Baião",
+        "why": "The style's founding recording and its two-beat pulse"
+      },
+      {
+        "artist": "Dominguinhos",
+        "title": "Eu Só Quero um Xodó",
+        "why": "A modern baião with the triangle and zabumba forward"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Duduka Da Fonseca and Bob Weiner, Brazilian Rhythms for Drumset, 1991",
+        "url": "",
+        "supports": "skeleton, variation, dynamics"
+      },
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "sections, interplay, fake_signs"
+      },
+      {
+        "source": "John P. Murphy, Music in Brazil, 2006",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium",
+      "dynamics": "high"
+    }
+  },
+  {
+    "id": "Brazilian/Drums/forro",
+    "genre": "Brazilian",
+    "instrument": "Drums",
+    "style": "forro",
+    "app_id": null,
+    "also_called": [
+      "forró",
+      "forro pe-de-serra"
+    ],
+    "era_region": "Northeast Brazil, 1950s to present",
+    "tempo_bpm": [
+      110,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the drive comes from the continuous zabumba push, with the second tá slightly late",
+    "setup": "Kit as a forró trio: kick and floor tom for the zabumba bom, snare for the stick tá, closed hat for the triangle, small crash for refrain entries",
+    "skeleton": "Kick on beat 1 with a second bom on beat 2; snare plays the tá on the offbeat 16ths and doubles on the 'a' of 2; closed hat keeps the triangle's 8ths or 16ths; the push is continuous with no backbeat, and fills are short zabumba doubles into a bom.",
+    "figure_length_bars": 1,
+    "repetition": "A one-bar loop for long stretches; the accordion and voice carry the form",
+    "variation": "The tá doubles on the 'a' of 1, the second bom moves to the '&' of 2, the triangle doubles to 16ths in the refrain",
+    "phrase_ends": "A one-beat tá double in the last beat of bar 4; a two-beat bom and tá break at bar 8 before the refrain",
+    "sections": {
+      "intro": "Zabumba and triangle alone for 2 to 4 bars, then the accordion enters",
+      "verse": "Voice and accordion melody over the full zabumba push, triangle continuous, bass on the bom",
+      "pre_chorus": "The zabumba adds stick doubles and the bass walks up to the fifth",
+      "chorus": "Accordion offbeat chords, zabumba louder, triangle 16ths, a crash on bar 1",
+      "bridge": "A minor-key or subdominant detour, often with a zabumba break",
+      "breakdown": "A stop-time bar, then the trio re-enters on the refrain",
+      "solo": "The accordion solos over the full zabumba pattern",
+      "outro": "The refrain repeats and the trio stops on beat 1 with the zabumba ringing"
+    },
+    "dynamics": "Bom 7 to 8; tá 5 to 6 in the verse and 7 in the refrain; triangle 4 to 5; the refrain raises the whole kit by one level",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The bass locks to the bom and leaves the tá strokes to the drum; the triangle keeps a steady sixteenth shimmer; the accordion answers the vocal on the offbeats",
+    "fake_signs": [
+      "A soft or programmed zabumba with no stick sound and no late second tá",
+      "Triangle playing only on beats, with no sixteenth shimmer",
+      "Accordion playing sustained pads instead of answering the voice",
+      "Bass playing a funk or rock line under a 2/4 forró",
+      "A pop drum kit with a backbeat and closed hats, which turns forró into generic dance pop"
+    ],
+    "references": [
+      {
+        "artist": "Luiz Gonzaga",
+        "title": "Asa Branca",
+        "why": "The baião and forró root with the zabumba forward"
+      },
+      {
+        "artist": "Dominguinhos",
+        "title": "Eu Só Quero um Xodó",
+        "why": "A modern forró with a busy zabumba and triangle"
+      },
+      {
+        "artist": "Jackson do Pandeiro",
+        "title": "Sebastiana",
+        "why": "The Northeast groove at a fast, driving tempo"
+      },
+      {
+        "artist": "Elba Ramalho",
+        "title": "De Volta pro Aconchego",
+        "why": "A stage forró with the full trio push"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Duduka Da Fonseca and Bob Weiner, Brazilian Rhythms for Drumset, 1991",
+        "url": "",
+        "supports": "skeleton, variation, dynamics"
+      },
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "fake_signs"
+      },
+      {
+        "source": "No dedicated forró drumset method or dataset found; forró coverage comes from baião methods and recordings, so its section behaviour and interplay are inferred",
+        "url": "",
+        "supports": "sections, interplay, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "interplay": "low",
+      "dynamics": "medium"
+    }
+  },
+  {
+    "id": "Brazilian/Drums/mpb",
+    "genre": "Brazilian",
+    "instrument": "Drums",
+    "style": "mpb",
+    "app_id": null,
+    "also_called": [
+      "música popular brasileira",
+      "musica popular brasileira"
+    ],
+    "era_region": "Brazil, 1965 to present",
+    "tempo_bpm": [
+      62,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the time follows the lyric, with rubato sections and a light samba or bossa lilt where the song asks for it",
+    "setup": "Small kit with brushes and rods: dry kick, snare, closed hats, ride, two toms, one crash; the sound is dark and unprocessed",
+    "skeleton": "Kick marks 1 and 3 lightly; cross-stick on 2 and 4; ride or brushes keep 8ths; the pattern follows the vocal and thins on long syllables; fills are cymbal swells and one-beat cross-stick turnarounds.",
+    "figure_length_bars": 2,
+    "repetition": "The pattern changes with each section; MPB avoids a fixed loop across a whole song",
+    "variation": "Brushes replace sticks in a verse, the ride opens in a chorus, the kick drops out under a rubato bridge, the cross-stick moves to the rim",
+    "phrase_ends": "A one-beat cross-stick or brush sweep in the last beat of bar 4; a two-beat tom and cymbal swell at bar 8 into the next section",
+    "sections": {
+      "intro": "Drums silent, or brushes on the snare under a solo piano or guitar",
+      "verse": "Cross-stick and light kick, brushes or closed hats, no crash",
+      "pre_chorus": "The kick doubles to 8ths and the snare moves to a soft backbeat",
+      "chorus": "Ride opens, cross-stick louder, light crash on bar 1, bass moves to longer notes",
+      "bridge": "Drums drop out or move to a half-time feel with a cymbal swell",
+      "breakdown": "Voice and one instrument, no tempo",
+      "solo": "The kit colors the solo with brushes and cymbal accents rather than driving",
+      "outro": "A short tag, a held chord, or a fade on the piano figure"
+    },
+    "dynamics": "Kick 5 to 7, cross-stick 5 to 7, brushes 3 to 5, cymbal swells 6 to 8; the verse stays under 6 and the chorus reaches 8",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The kit leaves the vocal and the piano's counterline clear; the kick follows the bass's harmonic rhythm rather than a fixed pattern; cymbal swells mark the form without filling it",
+    "fake_signs": [
+      "A fixed pop drum loop under a lyric that changes feel between sections",
+      "A loud backbeat and crash on every section change",
+      "No brushes, no cymbal swells, no rubato",
+      "Fills that cover the vocal instead of answering it",
+      "A quantized kit with identical velocity on every stroke"
+    ],
+    "references": [
+      {
+        "artist": "Chico Buarque",
+        "title": "Construção",
+        "why": "A through-composed form where the kit follows the words"
+      },
+      {
+        "artist": "Milton Nascimento",
+        "title": "Travessia",
+        "why": "Rubato verses and a light, coloristic kit"
+      },
+      {
+        "artist": "Elis Regina",
+        "title": "Como Nossos Pais",
+        "why": "A dramatic MPB arrangement with the kit building under the voice"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "skeleton, interplay, fake_signs, dynamics"
+      },
+      {
+        "source": "John P. Murphy, Music in Brazil, 2006",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated MPB drumset method or dataset found; MPB is learned from recordings and general Brazilian rhythm methods, so its section behaviour is inferred",
+        "url": "",
+        "supports": "sections, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "interplay": "medium",
+      "dynamics": "medium"
+    }
+  },
+  {
+    "id": "Brazilian/Drums/samba-funk",
+    "genre": "Brazilian",
+    "instrument": "Drums",
+    "style": "samba-funk",
+    "app_id": null,
+    "also_called": [
+      "samba rock",
+      "samba funk"
+    ],
+    "era_region": "Brazil, 1970 to present",
+    "tempo_bpm": [
+      95,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a light long-short lilt on the ghost notes, about 53-55%, with the backbeat straight",
+    "setup": "Tight funk kit: 20 or 22 inch kick, crisp snare, closed hats, ride, one crash, tambourine or rim for the samba cell",
+    "skeleton": "Kick on 1, the '&' of 1, the '&' of 2, 3, the '&' of 3 and the '&' of 4; snare backbeat on 2 and 4 with two ghost 16ths after each; closed hats in 16ths with the beat accented; rim or tambourine marks the samba cell; fills are one-beat snare and tom breaks.",
+    "figure_length_bars": 2,
+    "repetition": "A two-bar funk loop with the samba ghosts varied every four bars",
+    "variation": "The kick adds the 'a' of 3, the snare ghosts move to the 'e' of 2, the rim cell moves to the 3+3+2 shape, the hats open on the '&' of 4",
+    "phrase_ends": "A one-beat snare and tom pickup in the last beat of bar 4; a two-beat snare and tom break at bar 8 into the chorus",
+    "sections": {
+      "intro": "Bass riff and a drum break for 4 to 8 bars, horns entering on the last bar",
+      "verse": "Tight funk pocket with samba ghosts, hats in 16ths, rim cell under the vocal",
+      "pre_chorus": "The snare moves to a 16th build and the kick drops out on the last beat",
+      "chorus": "Louder backbeat, hats in 16ths, a crash on bar 1, tambourine on the top",
+      "bridge": "A samba break with surdo and tamborim figures on the kit, or a key change",
+      "breakdown": "Bass and drums alone for 2 to 4 bars, then a stop",
+      "solo": "The groove stays full under a guitar or horn solo",
+      "outro": "The riff repeats and the band lands on a unison hit, or fades on the groove"
+    },
+    "dynamics": "Kick 7 to 9, snare 7 to 8 with ghosts 2 to 3, hats 4 to 6, rim 5 to 6, crash 9; the chorus is one level above the verse",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and bass share the accent map; the snare ghosts leave room for the keys' stabs; the rim cell answers the vocal and stops when the horn section enters",
+    "fake_signs": [
+      "A straight rock or disco beat with a samba sample pasted on top",
+      "No samba ghosting on the snare, so the funk loses its Brazilian accent",
+      "Kick and bass playing different accents",
+      "Hats at one flat velocity with no beat accent",
+      "Fills that erase the backbeat instead of answering it"
+    ],
+    "references": [
+      {
+        "artist": "Banda Black Rio",
+        "title": "Maria Fumaça",
+        "why": "The Rio samba-funk rhythm section at its tightest"
+      },
+      {
+        "artist": "Jorge Ben",
+        "title": "Ponta de Lança Africano (Umbabarauma)",
+        "why": "A samba groove with a funk backbeat and heavy percussion"
+      },
+      {
+        "artist": "Tim Maia",
+        "title": "Sossego",
+        "why": "Brazilian soul-funk with a syncopated kick and clean backbeat"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Uribe, The Essence of Brazilian Percussion and Drum Set, 1993",
+        "url": "",
+        "supports": "skeleton, variation, dynamics"
+      },
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "interplay, fake_signs"
+      },
+      {
+        "source": "No dedicated samba-funk drumset method or dataset found; the style is covered in recordings and general samba methods, so its section behaviour is inferred",
+        "url": "",
+        "supports": "sections, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "interplay": "medium",
+      "dynamics": "medium"
+    }
+  }
+]

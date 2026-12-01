@@ -1,0 +1,516 @@
+[
+ {
+  "id": "MENA/Strings/maqsum",
+  "genre": "MENA",
+  "instrument": "Strings",
+  "style": "maqsum",
+  "app_id": null,
+  "also_called": ["kamanja section", "arab string section"],
+  "era_region": "Egypt and the eastern Arab world, 1900s to present",
+  "tempo_bpm": [90, 130],
+  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+  "feel": "straight",
+  "swing": "none; the bow changes stay on the grid and the expression comes from bow speed, not from a swing",
+  "setup": "Four to six violins with viola and cello, bowed close and soft, or a small synth-string pad doubling them. Clean bow changes, little vibrato on the pad, and the section sits under the voice.",
+  "skeleton": "The section bows a three-part chord on beat 1 and re-attacks it on beat 3, holding through the teks. In the chorus it moves to every beat and doubles the top voice at the octave. It never plays the darbuka's teks.",
+  "figure_length_bars": 1,
+  "repetition": "The two-attack bar repeats under the verse; the chord changes with the harmony and the rhythm of the bow does not.",
+  "variation": "The beat-3 attack opens to root, fifth and octave, the third moves to the top voice, or the section drops out for a bar and lets the oud answer.",
+  "phrase_ends": "The last bar of a phrase suspends on the flat seventh and third and resolves to root and fifth on the 'and' of 4, under the vocal cadence.",
+  "sections": {
+   "intro": "A single violin holds the tonic while the oud states the maqam, then the section enters on beat 1.",
+   "verse": "Two attacks a bar, low dynamics, no counterline under the voice.",
+   "pre_chorus": "The section climbs a third and shortens the bow, leaving air for the darbuka ornaments.",
+   "chorus": "Every-beat attacks, octave on top, louder bow, the section doubling the vocal line.",
+   "bridge": "The section drops to a root and fifth drone under a taqsim.",
+   "breakdown": "Tacet, or a single long tonic note under the drum solo.",
+   "solo": "Short answering phrases between the soloist's lines, never over them.",
+   "outro": "A final root and fifth held through the last dum."
+  },
+  "dynamics": "Verse 3 to 4, chorus 5 to 7; the top voice carries the accent and the inner voices stay even, so the pad thickens without getting louder.",
+  "register": "MIDI 55..84 (G2 to C5; middle C = 60 = C3)",
+  "harmony": "Chord-relative root, third and fifth. The third follows the chord, so it is minor over Dm and Gm and major over Bb and C. No seventh in the pad and no b3 over a major chord.",
+  "interplay": "Locks with the bass root and the vocal phrase ends; leaves the teks, the 16ths and the ornaments to the darbuka, riq and oud.",
+  "fake_signs": [
+   "A pad that plays through every sung line at full volume",
+   "The same chord on every beat with no bow change",
+   "A string section doubling the darbuka teks",
+   "Vibrato on every note of a slow pad",
+   "A high pad that covers the voice's octave"
+  ],
+  "references": [
+   {"artist": "Umm Kulthum", "title": "Darit el-Ayyam", "why": "The string section answers the vocal only at phrase ends"},
+   {"artist": "Abdel Halim Hafez", "title": "Qari'at al-Fingan", "why": "A close, soft pad under a long maqsum verse"},
+   {"artist": "Fairuz", "title": "Waraqu al-Asfar", "why": "A small section with the violin doubling the voice an octave above"}
+  ],
+  "sources": [
+   {"source": "Johnny Farraj, MaqamWorld, maqam and iqa' pages, 2001-2018", "url": "https://www.maqamworld.com/en/iqaa.php", "supports": "harmony, skeleton"},
+   {"source": "Johnny Farraj and Sami Abu Shumays, Inside Arabic Music, 2019", "url": "", "supports": "sections, interplay"},
+   {"source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996", "url": "", "supports": "harmony, sections"},
+   {"source": "Scott L. Marcus, Music in Egypt: Experiencing Music, Expressing Culture, 2007", "url": "", "supports": "sections, interplay"}
+  ],
+  "confidence": {"skeleton": "medium", "sections": "medium", "harmony": "medium", "interplay": "medium"}
+ },
+ {
+  "id": "MENA/Strings/baladi",
+  "genre": "MENA",
+  "instrument": "Strings",
+  "style": "baladi",
+  "app_id": null,
+  "also_called": ["low strings"],
+  "era_region": "Egypt, 1900s to present",
+  "tempo_bpm": [80, 120],
+  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+  "feel": "straight",
+  "swing": "none; slow straight bows, with the pad allowed to sit behind the dums",
+  "setup": "Two cellos, two violas and violins only in their lower octave. Heavy bow, slow attack and a dark tone; the section is felt as weight under the doubled dum, not as a melody.",
+  "skeleton": "Cellos and violas hold a low root and fifth from beat 1, re-attack on beat 4 and lean across the bar line. The violins enter only in the chorus, doubling the top voice an octave above the viola.",
+  "figure_length_bars": 2,
+  "repetition": "The pad repeats every two bars and the bow change stays late; the section changes when the chord changes, not when the drum ornaments.",
+  "variation": "The beat-4 attack moves to the 'and' of 4, the violins take the third for one pass, or the cellos drop to the root alone under a quiet verse.",
+  "phrase_ends": "The last bar resolves the flat seventh and fourth suspension to root and third on the 'and' of 4, landing with the final dum.",
+  "sections": {
+   "intro": "Cellos state the low fifth under the darbuka, violas enter after 4 bars.",
+   "verse": "One low pad, late re-attack, no violins.",
+   "pre_chorus": "Violas take the third and the bow shortens slightly.",
+   "chorus": "Violins join an octave above, the pad is louder and the re-attack moves to the 'a' of 4.",
+   "bridge": "The section drops to a cello pedal while the melody moves to maqsum.",
+   "breakdown": "Tacet through the drum solo.",
+   "solo": "A single cello answers the soloist at phrase ends.",
+   "outro": "The low fifth holds through the last doubled dum and releases."
+  },
+  "dynamics": "Verse 3, chorus 5, with the cello always stronger than the violins; the pad swells into beat 4 and drops on beat 1.",
+  "register": "MIDI 43..76 (G1 to E4; middle C = 60 = C3)",
+  "harmony": "Root and fifth in the low register, with the third only at cadences. The seventh is a suspension, never a chord tone, and the section avoids the voice's octave.",
+  "interplay": "Locks with the bass and the frame drum on the first dum; leaves the teks to the riq and the melody to the voice, and never fills the gap between vocal lines.",
+  "fake_signs": [
+   "A bright violin pad over the doubled dum",
+   "An attack on every beat, which erases the weight of the first dum",
+   "The section playing the vocal melody in the same octave",
+   "A short staccato bow where the style needs a long one",
+   "A chord change on beat 3 that ignores the late re-attack"
+  ],
+  "references": [
+   {"artist": "Muhammad Abdel Wahab", "title": "'Aziza", "why": "Low strings weighting the doubled dum"},
+   {"artist": "Hassan al-Haffar", "title": "Talumuni Wa Lam Tarthu Li Hali", "why": "A slow baladi where the pad stays under the voice"},
+   {"artist": "Muhammad Khayri", "title": "Qadd Malik Ya Hilwa", "why": "A folk baladi with a dark low string colour"}
+  ],
+  "sources": [
+   {"source": "Johnny Farraj and Sami Abu Shumays, Inside Arabic Music, 2019", "url": "", "supports": "sections, interplay, harmony"},
+   {"source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996", "url": "", "supports": "harmony, sections"},
+   {"source": "Scott L. Marcus, Music in Egypt: Experiencing Music, Expressing Culture, 2007", "url": "", "supports": "sections, interplay"},
+   {"source": "Johnny Farraj, MaqamWorld, iqa' pages, 2001-2018", "url": "https://www.maqamworld.com/en/iqaa.php", "supports": "skeleton"}
+  ],
+  "confidence": {"skeleton": "medium", "sections": "medium", "harmony": "medium", "interplay": "medium"}
+ },
+ {
+  "id": "MENA/Strings/saidi",
+  "genre": "MENA",
+  "instrument": "Strings",
+  "style": "saidi",
+  "app_id": null,
+  "also_called": ["tahtib strings"],
+  "era_region": "Upper Egypt, 1900s to present",
+  "tempo_bpm": [100, 140],
+  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+  "feel": "straight",
+  "swing": "none; straight 16ths, with the drone attacks placed on the middle dum pair",
+  "setup": "Violins in unison over a viola drone, with one cello on the root. Bright, slightly nasal tone so the section sits beside the mizmar without covering it.",
+  "skeleton": "A root and fifth drone held from beat 1, re-attacked on the 'and' of 2 and on beat 3 so the string weight lands with the middle dum pair. The violins double the mizmar only in the chorus.",
+  "figure_length_bars": 1,
+  "repetition": "The drone bar repeats through the verse and the tahtib break; the middle-pair attacks are the fixed point and the top voice moves.",
+  "variation": "A fifth attack on the 'and' of 4, the third added above the drone on beat 3, or the violins taking the mizmar's answer for one pass.",
+  "phrase_ends": "The tahtib break ends on the middle pair with the claps, and the final bar holds the fifth through the last dum.",
+  "sections": {
+   "intro": "The drone enters under the mizmar call, no violins in the top octave.",
+   "verse": "Drone with three attacks a bar, the mizmar carrying the melody.",
+   "pre_chorus": "The third is added on beat 3 and the drone grows louder.",
+   "chorus": "Violins double the mizmar, the drone is at full bow and the cello digs in.",
+   "bridge": "Tahtib break: the strings drop out and the claps take over.",
+   "breakdown": "A cello pedal under the drum solo.",
+   "solo": "The section answers the mizmar solo in the gaps between phrases.",
+   "outro": "The fifth is held through the last middle dum pair."
+  },
+  "dynamics": "Drone 4 to 5, middle-pair attacks 6, chorus 6 to 7; the accent is on the pair and the first dum stays under it.",
+  "register": "MIDI 55..86 (G2 to D5; middle C = 60 = C3)",
+  "harmony": "Open fifth drone with the third added only on the answer. No seventh, and no third in the verse, so the mizmar owns the colour.",
+  "interplay": "Locks with the claps and the bass on the middle dum pair; leaves the teks and the first dum to the darbuka and stays out of the mizmar's register.",
+  "fake_signs": [
+   "A full triad drone under the mizmar in the verse",
+   "String attacks on every beat of the tahtib break",
+   "The section doubling the mizmar in unison instead of an octave above",
+   "A bright vibrato that clashes with the reed",
+   "No drop-out for the tahtib break"
+  ],
+  "references": [
+   {"artist": "Abdel Halim Hafez", "title": "Sawwah", "why": "Strings weighting the middle dum pair under a mizmar line"},
+   {"artist": "Abdel Halim Hafez", "title": "Zayy el-Hawa", "why": "A chorus where the violins double the melody an octave above"},
+   {"artist": "Hossam Ramzy", "title": "Saaidi", "why": "A percussion-led reading of the cycle the strings follow"}
+  ],
+  "sources": [
+   {"source": "Johnny Farraj, MaqamWorld, iqa' pages, 2001-2018", "url": "https://www.maqamworld.com/en/iqaa.php", "supports": "skeleton, harmony"},
+   {"source": "Scott L. Marcus, Music in Egypt: Experiencing Music, Expressing Culture, 2007", "url": "", "supports": "sections, interplay"},
+   {"source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996", "url": "", "supports": "harmony, sections"},
+   {"source": "Ali Jihad Racy, Making Music in the Arab World: The Culture and Artistry of Tarab, 2003", "url": "", "supports": "dynamics, sections"}
+  ],
+  "confidence": {"skeleton": "medium", "sections": "medium", "harmony": "medium", "interplay": "medium"}
+ },
+ {
+  "id": "MENA/Strings/malfuf",
+  "genre": "MENA",
+  "instrument": "Strings",
+  "style": "malfuf",
+  "app_id": null,
+  "also_called": ["malfouf violin"],
+  "era_region": "Egypt and the Levant, 1900s to present",
+  "tempo_bpm": [110, 150],
+  "meters": [{"meter": "2/4", "grouping": "3+3+2"}],
+  "feel": "straight",
+  "swing": "none; short straight strokes, with the two teks given a light bounce",
+  "setup": "A single violin, close-miked, playing in the lower half of the bow. No section and no pad: the violin is one line against the drum.",
+  "skeleton": "Three short strokes in 3+3+2: the fifth on the dum, the third on the first tek and the root on the second tek, with the last two sixteenths resting. The bow leaves the string between strokes.",
+  "figure_length_bars": 1,
+  "repetition": "The three-stroke cell repeats for the whole section at two bars to a 4/4 phrase; the violin varies one note per pass at most.",
+  "variation": "A passing fourth on the last sixteenth, the third moved to the second tek, or the root held across the bar line for one pass.",
+  "phrase_ends": "A short tag at bar 4 and the plain cell at bar 8; the final bar ends on the root with the dum.",
+  "sections": {
+   "intro": "The violin states the cell alone with the darbuka for 2 bars.",
+   "verse": "Three strokes a bar, no sustain, under the voice.",
+   "pre_chorus": "A passing note is added between the strokes and the bow shortens.",
+   "chorus": "The violin doubles the voice an octave above and the strokes grow harder.",
+   "bridge": "A switch to a 4/4 line for 4 bars, then back to the cell.",
+   "breakdown": "Tacet through the drum and clap break.",
+   "solo": "The violin trades two-bar phrases with the darbuka.",
+   "outro": "The cell slows and stops on the root."
+  },
+  "dynamics": "Dum 6, first tek 5, second tek 6, no accent above 7; the strokes are short and even, and the silence is part of the figure.",
+  "register": "MIDI 55..79 (G2 to G4; middle C = 60 = C3)",
+  "harmony": "Chord tones only: fifth, third and root as single notes, one per stroke. No chord and no seventh, so the line stays out of the voice's way.",
+  "interplay": "Locks with the darbuka on the three strokes and with the bass on the dum; leaves the last two sixteenths to the drum and the melody.",
+  "fake_signs": [
+   "A sustained pad in a cycle that needs three short strokes",
+   "A note on every sixteenth, which fills the rest at the end",
+   "The violin playing a full scale run each bar",
+   "A sustained vibrato on a stroke that should stop dead",
+   "A 4+4 grouping that puts a violin stroke on the last sixteenth"
+  ],
+  "references": [
+   {"artist": "Fairuz", "title": "Ya Dara Duri Fina", "why": "A short violin answer inside the malfuf cell"},
+   {"artist": "Umm Kulthum", "title": "Amal Hayati", "why": "Malfuf inside a longer form, with the violin answering the voice"},
+   {"artist": "El-Funoun Ensemble", "title": "Tulbah", "why": "A folk ensemble violin over the three-stroke cycle"}
+  ],
+  "sources": [
+   {"source": "Johnny Farraj, MaqamWorld, iqa' pages, 2001-2018", "url": "https://www.maqamworld.com/en/iqaa.php", "supports": "skeleton, harmony"},
+   {"source": "Johnny Farraj and Sami Abu Shumays, Inside Arabic Music, 2019", "url": "", "supports": "interplay, sections"},
+   {"source": "No dedicated violin method for malfuf found; the three-stroke placement follows the iqa' and the recordings above", "url": "", "supports": "skeleton, variation, dynamics"}
+  ],
+  "confidence": {"skeleton": "low", "sections": "medium", "harmony": "medium", "interplay": "medium"}
+ },
+ {
+  "id": "MENA/Strings/ayoub",
+  "genre": "MENA",
+  "instrument": "Strings",
+  "style": "ayoub",
+  "app_id": null,
+  "also_called": ["zar strings"],
+  "era_region": "Egypt and North Africa, 1900s to present",
+  "tempo_bpm": [100, 150],
+  "meters": [{"meter": "2/4", "grouping": "4+4"}],
+  "feel": "straight",
+  "swing": "none; one even bow per bar, no lilt",
+  "setup": "A small section or a synth-string pad holding one cluster per bar. Dark, even bow, no vibrato, and the pad is mixed low so the chant stays in front.",
+  "skeleton": "A four-note cluster on root, third, fifth and octave is bowed once at the start of the bar and held through both dums. No re-attack, no ornament, one bow change per bar.",
+  "figure_length_bars": 1,
+  "repetition": "The same held cluster repeats for 16 or 32 bars while the chant changes; the strings are a fixed colour, not a moving part.",
+  "variation": "The top voice drops to the flat seventh, the cluster thins to root, third and fifth, or the section drops out for four bars and returns on a swell.",
+  "phrase_ends": "There is no internal phrase end; the section ends when the chant ends, on a held tonic that releases with the final dum.",
+  "sections": {
+   "intro": "The pad enters on the first bar under the frame drum, no attack above 4.",
+   "verse": "One cluster a bar, dark and even.",
+   "pre_chorus": "The cluster gains the flat seventh and the bow lengthens.",
+   "chorus": "The pad is louder and the octave returns on top.",
+   "bridge": "A single root and fifth held while the chant moves.",
+   "breakdown": "Tacet through the drum and clap break.",
+   "solo": "A long tonic note under the solo, no movement.",
+   "outro": "The tonic holds and fades with the loop."
+  },
+  "dynamics": "A flat 3 to 5 with a slow swell into the second dum; no accents, because the percussion owns the accents in a trance loop.",
+  "register": "MIDI 45..79 (A1 to G4; middle C = 60 = C3)",
+  "harmony": "A four-note cluster with the octave on top. The third follows the chord, and the flat seventh appears only as a darkening of the top voice, never as a chord.",
+  "interplay": "Locks with the def and claps on the two dums by holding across them; leaves every tek and every ornament to the percussion.",
+  "fake_signs": [
+   "A rhythmic string part in a trance loop",
+   "A new chord on every bar of a chant",
+   "Bright vibrato that pulls attention from the voice",
+   "A string crescendo at the end of every four bars",
+   "A staccato attack on the dums"
+  ],
+  "references": [
+   {"artist": "Noureddine Khourshid", "title": "Atani Zamani", "why": "A held string colour under a long chant"},
+   {"artist": "Sheikh Hamza Shakkur", "title": "Tajallat Wa-njalat Laylan", "why": "A trance where the accompaniment barely moves"},
+   {"artist": "Hossam Ramzy", "title": "Zaar", "why": "The loop the strings hold across"}
+  ],
+  "sources": [
+   {"source": "Johnny Farraj, MaqamWorld, iqa' pages, 2001-2018", "url": "https://www.maqamworld.com/en/iqaa.php", "supports": "skeleton, harmony"},
+   {"source": "Johnny Farraj and Sami Abu Shumays, Inside Arabic Music, 2019", "url": "", "supports": "interplay, sections"},
+   {"source": "No dedicated string method for the ayoub zar loop found; the held cluster is inferred from the trance recordings above", "url": "", "supports": "skeleton, variation, dynamics"}
+  ],
+  "confidence": {"skeleton": "low", "sections": "medium", "harmony": "medium", "interplay": "medium"}
+ },
+ {
+  "id": "MENA/Strings/masmoudi",
+  "genre": "MENA",
+  "instrument": "Strings",
+  "style": "masmoudi",
+  "app_id": null,
+  "also_called": ["masmoudi saghir strings"],
+  "era_region": "Egypt and the eastern Arab world, 1900s to present",
+  "tempo_bpm": [70, 110],
+  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+  "feel": "straight",
+  "swing": "none; long slow bows, the line phrased across the bar rather than on the beat",
+  "setup": "A full kamanja section with violas and cellos, long bows and a wide, slow vibrato. The line doubles the voice an octave above the cello, and the section is mixed as one body.",
+  "skeleton": "The 4/4 masmoudi saghir, not the 8-beat kebir: a single line in the violins, fifth on beat 1, a fourth on the 'and' of 2, the third on beat 3 and the root on the 'and' of 4, each held. The cellos follow an octave below on the dums.",
+  "figure_length_bars": 2,
+  "repetition": "The two-bar line repeats through the verse, and the section follows the voice rather than the drum; only the cadence changes.",
+  "variation": "The 'and' of 2 holds the fifth instead of falling to the fourth, the third is delayed to the 'a' of 3, or the cellos take the line alone for two bars.",
+  "phrase_ends": "The line descends third, second, tonic and leaps to the fifth on the 'and' of 4, a long-breathed turn that lands with the final unison dum.",
+  "sections": {
+   "intro": "The cellos state the tonic under the percussion, the violins enter after 8 bars.",
+   "verse": "The full line, long bows, under the voice.",
+   "pre_chorus": "The section climbs to the fifth and the vibrato widens.",
+   "chorus": "The line moves up an octave, the cellos double the root and the bow is fuller.",
+   "bridge": "A short taqsim-like passage for the solo violin over a cello pedal.",
+   "breakdown": "Tacet through the drum solo, then a two-bar re-entry.",
+   "solo": "The section answers the voice at the end of each line, never during it.",
+   "outro": "The tonic is held through the last three dums and released together."
+  },
+  "dynamics": "A long swell from 3 to 6 inside each phrase, with the peak on beat 3 and a drop on the 'and' of 4; the chorus is one step louder throughout.",
+  "register": "MIDI 48..84 (C2 to C5; middle C = 60 = C3)",
+  "harmony": "A single line that walks fifth, fourth, third and root over the maqam's tonal centre, doubled at the octave by the cellos. Sevenths are passing notes, never chord tones.",
+  "interplay": "Locks with the voice's phrase shape and with the bass on the dums; leaves the riq's 16ths and the darbuka's ornaments alone.",
+  "fake_signs": [
+   "A string line that changes harmony on every beat",
+   "Short bows under a slow tarab vocal",
+   "The section playing the drum rhythm instead of the melody",
+   "A wide vibrato that starts on the attack",
+   "A string crescendo at every bar line"
+  ],
+  "references": [
+   {"artist": "Muhammad Abdel Wahab", "title": "Bint el-Balad", "why": "A long string line over the slow cycle"},
+   {"artist": "Umm Kulthum", "title": "Ruba'iyyat al-Khayam", "why": "Strings phrasing across the bar under a tarab voice"},
+   {"artist": "Sabah Fakhri", "title": "Zarani al-Mahbub", "why": "A heavy masmoudi with the section at full bow"}
+  ],
+  "sources": [
+   {"source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996", "url": "", "supports": "harmony, sections"},
+   {"source": "Johnny Farraj and Sami Abu Shumays, Inside Arabic Music, 2019", "url": "", "supports": "sections, interplay"},
+   {"source": "Ali Jihad Racy, Making Music in the Arab World: The Culture and Artistry of Tarab, 2003", "url": "", "supports": "sections, dynamics"},
+   {"source": "Johnny Farraj, MaqamWorld, iqa' pages, 2001-2018", "url": "https://www.maqamworld.com/en/iqaa.php", "supports": "skeleton"}
+  ],
+  "confidence": {"skeleton": "medium", "sections": "medium", "harmony": "medium", "interplay": "medium"}
+ },
+ {
+  "id": "MENA/Strings/chaabi",
+  "genre": "MENA",
+  "instrument": "Strings",
+  "style": "chaabi",
+  "app_id": null,
+  "also_called": ["moroccan violin"],
+  "era_region": "Morocco, 1960s to present",
+  "tempo_bpm": [90, 130],
+  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+  "feel": "straight",
+  "swing": "none; straight phrases with the violin sitting slightly behind the percussion",
+  "setup": "One or two violins, close and slightly nasal, answering the voice and the qanun. Short phrases with fast turns between them, and no pad.",
+  "skeleton": "The violin answers only in the gaps: a fifth on the 'and' of 1, then sixth, fifth, third, fifth and fourth across the bar. Each note is short and ornamented with a turn; nothing sustains through the voice.",
+  "figure_length_bars": 1,
+  "repetition": "The answer repeats after each vocal line and is varied by ornament rather than by rhythm; the violin and qanun trade the same space.",
+  "variation": "The last two answers rise to the sixth and settle on the fifth, the turn is doubled, or the violin drops out and leaves the gap to the qanun.",
+  "phrase_ends": "The refrain ends with the violin doubling the voice's last phrase an octave above, then a short cadence on the tonic with the drum tag.",
+  "sections": {
+   "intro": "The violin states a short unaccompanied phrase, then the oud answers.",
+   "verse": "Answers in the gaps, nothing under the voice.",
+   "pre_chorus": "The phrases lengthen and the ornaments double.",
+   "chorus": "The violin doubles the voice an octave above and the qanun takes the answers.",
+   "bridge": "The violin trades two-bar phrases with the oud and qanun.",
+   "breakdown": "Tacet behind an a cappella vocal line.",
+   "solo": "A violin solo over the shifted percussion accents.",
+   "outro": "The last refrain phrase doubles the voice and ends on the tonic."
+  },
+  "dynamics": "Answers 5 to 6, chorus doubling 6 to 7, ornaments lighter than the main note; the violin never matches the voice's volume.",
+  "register": "MIDI 55..81 (G2 to A4; middle C = 60 = C3)",
+  "harmony": "Chord tones plus the sixth and flat seventh as passing notes, following the maqam's tonal centre rather than a chord chart. The third is the maqam's third and is never forced major.",
+  "interplay": "Locks with the voice's phrase ends and the qanun's answers; leaves the middle of each vocal line empty and never doubles the oud.",
+  "fake_signs": [
+   "Continuous violin runs with no space for the voice",
+   "A sustained pad under an ornamented vocal",
+   "The violin and qanun playing the same answer at once",
+   "A Western major third forced over a minor phrase",
+   "Ornaments written as even 16ths with no turn"
+  ],
+  "references": [
+   {"artist": "Nass El Ghiwane", "title": "Essiniya", "why": "A violin answer that pushes against the vocal"},
+   {"artist": "Hajja El Hamdaouia", "title": "Mahmouma", "why": "A springy chaabi with short violin turns"},
+   {"artist": "Najat Aatabou", "title": "J'en ai marre", "why": "A modern chaabi where the violin doubles the refrain"}
+  ],
+  "sources": [
+   {"source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006", "url": "", "supports": "era_region"},
+   {"source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996", "url": "", "supports": "harmony, sections"},
+   {"source": "No dedicated violin method for Moroccan chaabi found; the answer phrases are inferred from the recordings above", "url": "", "supports": "skeleton, variation, dynamics"}
+  ],
+  "confidence": {"skeleton": "low", "sections": "medium", "harmony": "medium", "interplay": "medium"}
+ },
+ {
+  "id": "MENA/Strings/khaleeji",
+  "genre": "MENA",
+  "instrument": "Strings",
+  "style": "khaleeji",
+  "app_id": null,
+  "also_called": ["gulf strings"],
+  "era_region": "The Arabian Gulf, mid 1900s to present",
+  "tempo_bpm": [75, 130],
+  "meters": [{"meter": "6/8", "grouping": "6+6"}],
+  "feel": "straight",
+  "swing": "none; the 6/8 is two groups of three eighths, with one bow change per group",
+  "setup": "Violins with an oud in unison, or a synth-string pad. Soft bow, one double stop per group, and the section sits under the voice and the claps.",
+  "skeleton": "Root and fifth on the first dum of each 6/16 group, root and third on the second, each held for the group. The section doubles the oud's line in the chorus and otherwise stays a pad.",
+  "figure_length_bars": 1,
+  "repetition": "The two-stop bar repeats through the sawt verse; the claps and the oud vary while the pad holds its shape.",
+  "variation": "The second stop gains the octave, the first stop thins to the fifth alone, or the section rests for one group and lets the oud answer.",
+  "phrase_ends": "The tawshih closes on the flat seventh and third suspension resolving to root and fifth with the final dum.",
+  "sections": {
+   "intro": "The oud states the phrase, the strings enter on the second group.",
+   "verse": "Two double stops a bar, soft, under the voice.",
+   "pre_chorus": "The octave is added and the bow lengthens.",
+   "chorus": "The section doubles the oud and the voice, louder and higher.",
+   "bridge": "A new cycle with the strings on a single pedal.",
+   "breakdown": "Tacet behind the claps and mirwas.",
+   "solo": "Short answers to the oud solo at phrase ends.",
+   "outro": "The final double stop holds through the last dum."
+  },
+  "dynamics": "Verse 3 to 4, chorus 5 to 6; the first stop of each group is stronger and the second is a soft answer.",
+  "register": "MIDI 55..84 (G2 to C5; middle C = 60 = C3)",
+  "harmony": "Root, third and fifth double stops, chord-relative. No seventh, and the third stays out of the first group so the voice has the colour.",
+  "interplay": "Locks with the oud and the tabl on the first dum of each group; leaves the sixteenth between the eighths to the claps and the voice.",
+  "fake_signs": [
+   "A 4/4 pad that ignores the 6/8 groups",
+   "The section playing through the claps at full bow",
+   "A triplet shuffle imposed on the string pad",
+   "Double stops with a major third over a minor phrase",
+   "One long note per bar with no group change"
+  ],
+  "references": [
+   {"artist": "Mohammed Abdu", "title": "Al Amaken", "why": "Strings and oud sharing one phrase under the voice"},
+   {"artist": "Talal Maddah", "title": "Maqadir", "why": "A sawt where the pad holds the 6/8 sway"},
+   {"artist": "Miami Band", "title": "Shiloha Sheila", "why": "A modern dance arrangement with a bright string pad"}
+  ],
+  "sources": [
+   {"source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006", "url": "", "supports": "era_region, sections"},
+   {"source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996", "url": "", "supports": "harmony, sections"},
+   {"source": "Mary Ellen Donald, Arabic Tambourine, 1985, which includes the Saudi and 6/8 rhythms", "url": "", "supports": "skeleton"}
+  ],
+  "confidence": {"skeleton": "medium", "sections": "medium", "harmony": "medium", "interplay": "medium"}
+ },
+ {
+  "id": "MENA/Strings/rai",
+  "genre": "MENA",
+  "instrument": "Strings",
+  "style": "rai",
+  "app_id": null,
+  "also_called": ["rai synth strings"],
+  "era_region": "Western Algeria, 1970s to present",
+  "tempo_bpm": [95, 140],
+  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+  "feel": "straight",
+  "swing": "none; straight 16ths, the pad on the grid and the lift left to the drums",
+  "setup": "A synth-string patch or a small section playing straight pop clusters, bright and wide with a slow attack. The pad is mixed behind the voice and the accordion.",
+  "skeleton": "A four-note cluster on beat 1 and another on the 'and' of 3, each held. The pad marks the chord changes and leaves the syncopation to the bendir and darbuka.",
+  "figure_length_bars": 1,
+  "repetition": "The one-bar pad repeats through verse and chorus; the chord changes with the harmony and the rhythm never varies.",
+  "variation": "The second cluster moves to beat 4, the pad drops out for the pre-chorus, or the top voice moves to the octave for the chorus.",
+  "phrase_ends": "The chorus tag holds the tonic cluster through beats 2 and 4 and cuts with the band on the final hit.",
+  "sections": {
+   "intro": "The pad enters under the accordion hook, one cluster a bar.",
+   "verse": "One cluster on beat 1, low, under the voice.",
+   "pre_chorus": "The second cluster moves to beat 4 and the pad opens.",
+   "chorus": "Both clusters, octave on top, the pad at full width.",
+   "bridge": "The pad drops out for the rap verse and returns on the last bar.",
+   "breakdown": "Tacet behind voice and synth.",
+   "solo": "A long tonic cluster under the accordion solo.",
+   "outro": "The tonic cluster holds and cuts with the final cadence."
+  },
+  "dynamics": "Verse 4, chorus 6, attack slow enough that the cluster swells after the beat; the pad never accents the syncopated dums.",
+  "register": "MIDI 48..79 (C2 to G4; middle C = 60 = C3)",
+  "harmony": "Root, third, fifth and octave clusters, chord-relative. No seventh, because the pad would collide with the voice's melodic seventh.",
+  "interplay": "Locks with the bass root and the chord changes; leaves the backbeat to the bendir and the hook to the accordion.",
+  "fake_signs": [
+   "A pad on every 16th instead of one cluster a bar",
+   "A sharp, fast attack on a slow rai ballad",
+   "Sevenths stacked under a modal vocal line",
+   "The pad louder than the voice in the verse",
+   "A chord change that ignores the bass cell"
+  ],
+  "references": [
+   {"artist": "Khaled", "title": "Didi", "why": "A synth-string pad behind a dance rai hook"},
+   {"artist": "Rachid Taha", "title": "Ya Rayah", "why": "A wide pad under a modern arrangement"},
+   {"artist": "Cheb Mami", "title": "Parisien du Nord", "why": "A production where strings and drum machine share the bed"}
+  ],
+  "sources": [
+   {"source": "Marc Schade-Poulsen, Men and Popular Music in Algeria: The Social Significance of Rai, 1999", "url": "", "supports": "sections, interplay"},
+   {"source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006", "url": "", "supports": "era_region"},
+   {"source": "No dedicated string or synth-pad transcription for rai found; the voicing is inferred from the recordings above", "url": "", "supports": "skeleton, harmony, variation"}
+  ],
+  "confidence": {"skeleton": "low", "sections": "medium", "harmony": "low", "interplay": "medium"}
+ },
+ {
+  "id": "MENA/Strings/dabke",
+  "genre": "MENA",
+  "instrument": "Strings",
+  "style": "dabke",
+  "app_id": null,
+  "also_called": ["levantine strings"],
+  "era_region": "The Levant, 1900s to present",
+  "tempo_bpm": [110, 150],
+  "meters": [{"meter": "6/8", "grouping": "6+6"}],
+  "feel": "straight",
+  "swing": "none; straight 6/8, the tempo set by the dancers",
+  "setup": "Two violins in octaves with the mijwiz, bright and hard-bowed, doubling the melody line. No pad and no harmony: the section is a reinforcement of the lead.",
+  "skeleton": "The violins double the mijwiz in octaves on four short strokes: root and fourth in the first group, fifth and third in the second. Each stroke stops before the next, and the last group is left to the claps.",
+  "figure_length_bars": 1,
+  "repetition": "The four-stroke line repeats for the whole dance break, sometimes for many minutes; the fiddle varies one note per pass at most.",
+  "variation": "The last stroke rises from the third to the fourth, the fifth is held across the group, or the violins drop out and leave the line to the mijwiz.",
+  "phrase_ends": "The refrain ends on the fourth with the stomp, and the long finale repeats the last group and stops on the tonic.",
+  "sections": {
+   "intro": "The mijwiz calls, the violins enter in octaves on the second phrase.",
+   "verse": "Four short strokes a bar under the voice, no ornament.",
+   "pre_chorus": "The line climbs and the bow hardens.",
+   "chorus": "The violins double the mijwiz and the voice at full bow.",
+   "bridge": "Dance break: the strings drop out for the claps and drum.",
+   "breakdown": "Tacet.",
+   "solo": "The violins trade the call with the mijwiz.",
+   "outro": "The last phrase repeats and stops on the tonic with the stomp."
+  },
+  "dynamics": "Strokes 6 to 7, chorus 7 to 8, with the first stroke of each group the strongest; the strings follow the dancers' accents, not the drum fill.",
+  "register": "MIDI 55..86 (G2 to D5; middle C = 60 = C3)",
+  "harmony": "Unison in octaves on root, fourth, fifth and third, with no chord. The third is the maqam's third and stays unaltered.",
+  "interplay": "Locks with the mijwiz, the claps and the drum stomp; leaves the teks and the last group to the percussion and never adds a counterline.",
+  "fake_signs": [
+   "A string pad instead of an octave doubling",
+   "Harmony thirds under a unison folk line",
+   "A slow, soft bow on a dance that needs hard strokes",
+   "The violins playing through the clap break",
+   "A string tempo that drifts away from the dancers"
+  ],
+  "references": [
+   {"artist": "Fairuz", "title": "Dal'ouna", "why": "Violins doubling a Levantine dance line"},
+   {"artist": "Fares Karam", "title": "El Tannoura", "why": "A modern dabke with a hard-bowed string line"},
+   {"artist": "Omar Souleyman", "title": "Warni Warni", "why": "A fast dance where the melody line is doubled in octaves"}
+  ],
+  "sources": [
+   {"source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006", "url": "", "supports": "era_region, sections"},
+   {"source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996", "url": "", "supports": "harmony, sections"},
+   {"source": "Johnny Farraj, MaqamWorld, iqa' pages, 2001-2018", "url": "https://www.maqamworld.com/en/iqaa.php", "supports": "skeleton, harmony"}
+  ],
+  "confidence": {"skeleton": "medium", "sections": "medium", "harmony": "medium", "interplay": "medium"}
+ }
+]

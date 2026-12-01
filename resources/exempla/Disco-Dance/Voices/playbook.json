@@ -1,0 +1,721 @@
+[
+  {
+    "id": "Disco-Dance/Voices/disco",
+    "genre": "Disco-Dance",
+    "instrument": "Voices",
+    "style": "disco",
+    "app_id": null,
+    "also_called": [
+      "disco-backing-vocals",
+      "disco-trio",
+      "disco-choir"
+    ],
+    "era_region": "US (New York, Philadelphia, Miami), 1974-1980",
+    "tempo_bpm": [
+      110,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths with a bright, on-the-beat section)",
+    "setup": "A three-part female backing trio, or two women and one man on the low part, close-miked and doubled, with a bright breathy tone; open 'aah' and rounded 'ooh' vowels and cut-offs together on the consonant",
+    "skeleton": "The trio rests through the first half of the bar and sings a three-part 'aah' on the 'and' of 3, holding to the bar line. The top voice sits a third above the lead and the bottom voice fills the third below. At the phrase ends the trio answers with two chords, the second one higher, and the cut-off is clean on the bar line.",
+    "figure_length_bars": 1,
+    "repetition": "The same one-bar answer repeats for 8 and 16 bars while the lead carries the verse; the trio only changes at the chorus",
+    "variation": "The entry moves from the 'and' of 3 to beat 4, the chord opens to the octave, or the trio doubles the lead in unison for one phrase",
+    "phrase_ends": "A chord on beat 3 and a higher chord on the 'and' of 4 in bar 4; a two-chord answer across beats 3 and 4 of bar 8 into the chorus",
+    "sections": {
+      "intro": "A wordless 'ooh' pad with the string hook, 4 to 8 bars",
+      "verse": "Short 'aah' answers on the second half of the bar, low under the lead",
+      "pre_chorus": "The trio enters earlier and holds a single chord across the bar",
+      "chorus": "A written 'ooh' pad on beat 1 plus the 'aah' answer, higher and louder",
+      "bridge": "The trio sings a cappella with the strings, or drops out",
+      "breakdown": "A single held 'ooh' under the percussion break",
+      "solo": "Short answers under the instrumental, no lead doubling",
+      "outro": "The 'ooh' pad repeats and fades with the strings"
+    },
+    "dynamics": "Answers at 6 with the phrase-end chord at 7; the trio never sings above the lead, and the chorus adds a pad rather than a louder answer",
+    "register": "MIDI 48..82 (C3 to A#5; middle C = 60 = C3)",
+    "harmony": "Three-part close harmony, a third above and a third below the lead; triads with the third in an inner voice and the ninth only at cadences; the low part stays on the root or the fifth",
+    "interplay": "The trio answers the lead in the gaps the strings and horns leave, so only one sweetening layer moves at a time. It sits above the keys and behind the lead, and it never doubles the lead melody in the verse.",
+    "fake_signs": [
+      "A single doubled lead vocal instead of a written trio",
+      "Sustained 'ooh' pads through the whole verse",
+      "The backing louder than the lead",
+      "Every phrase attacked together on beat 1",
+      "A dry, close vocal with no breath or room"
+    ],
+    "references": [
+      {
+        "artist": "Chic",
+        "title": "Le Freak",
+        "why": "A tight trio answering the lead in the gaps"
+      },
+      {
+        "artist": "Sister Sledge",
+        "title": "We Are Family",
+        "why": "A written backing harmony in the chorus"
+      },
+      {
+        "artist": "The Trammps",
+        "title": "Disco Inferno",
+        "why": "A shout chorus under a lead"
+      },
+      {
+        "artist": "Donna Summer",
+        "title": "Bad Girls",
+        "why": "Backing answers that stay behind the lead"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Peter Shapiro, Turn the Beat Around: The Secret History of Disco, 2005",
+        "url": "",
+        "supports": "era_region, sections, skeleton, interplay"
+      },
+      {
+        "source": "Alice Echols, Hot Stuff: Disco and the Remaking of American Culture, 2010",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Anne Peckham, The Contemporary Singer: Elements of Vocal Technique (Berklee Press), 2000",
+        "url": "",
+        "supports": "setup, register"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Disco-Dance/Voices/philly-disco",
+    "genre": "Disco-Dance",
+    "instrument": "Voices",
+    "style": "philly-disco",
+    "app_id": null,
+    "also_called": [
+      "philly-backing-vocals",
+      "philadelphia-choir",
+      "sweet-philly-vocals"
+    ],
+    "era_region": "Philadelphia, US, 1973-1979",
+    "tempo_bpm": [
+      108,
+      122
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths with a gospel-inflected, behind-the-beat choir)",
+    "setup": "A mixed choir of four to six voices with a gospel background, recorded live with the rhythm section; open vowels, wide vibrato on the top part, and a call-and-response feel",
+    "skeleton": "The choir sings a four-part 'ooh' chord on beat 1 and holds it for the whole bar, with the top voice on the ninth and the bottom on the root. The re-attack comes on beat 3 at the phrase ends only. The lead sings over the chord, and the choir answers after the lead line with a soft swell.",
+    "figure_length_bars": 1,
+    "repetition": "One held chord per bar for 8 or 16 bars; the choir is a bed and the harmony moves under it",
+    "variation": "The choir re-attacks on beat 3 with the same voicing, the top voice moves to the major seventh, or the choir drops out for a bar under the lead",
+    "phrase_ends": "A re-voiced chord with the third on top in bar 4; a two-chord swell in bar 8 that lifts into the chorus",
+    "sections": {
+      "intro": "A wordless 'ooh' chord with the strings, 8 bars",
+      "verse": "A held four-part chord under the lead, one re-attack at the phrase end",
+      "pre_chorus": "The top voice climbs and the choir swells",
+      "chorus": "Wider voicing, the ninth on top, one step louder",
+      "bridge": "The choir carries the key lift with the strings",
+      "breakdown": "The choir drops to a single held note",
+      "solo": "A written counterline under the solo",
+      "outro": "A sustained tonic chord, then a slow release with the lead"
+    },
+    "dynamics": "Soft entries at 5 to 6 and a swell to 7 in the chorus; the choir never accents above the lead and the inner voices stay even",
+    "register": "MIDI 48..79 (C3 to G5; middle C = 60 = C3)",
+    "harmony": "Four-part close harmony with the third and seventh inner and the ninth on top; major sevenths and ninths on the major chords, minor ninths on the minor chords; no clusters and no unison shouting",
+    "interplay": "The choir doubles the string harmony in the chorus and answers the lead after each line in the verse. It sits above the Rhodes and behind the lead, and it leaves the horns their two-bar answers.",
+    "fake_signs": [
+      "A single doubled lead instead of a four-part choir",
+      "Plain triads where the style needs sevenths and ninths",
+      "A hard, shouted attack in a sustained choir part",
+      "The choir louder than the lead",
+      "No re-attack at the phrase ends, so the chord sits dead"
+    ],
+    "references": [
+      {
+        "artist": "MFSB",
+        "title": "TSOP (The Sound of Philadelphia)",
+        "why": "A wordless choir over a string hook"
+      },
+      {
+        "artist": "The O'Jays",
+        "title": "I Love Music",
+        "why": "A four-part choir under a lead"
+      },
+      {
+        "artist": "Harold Melvin and the Blue Notes",
+        "title": "Bad Luck",
+        "why": "A gospel-inflected answer after the lead line"
+      },
+      {
+        "artist": "Lou Rawls",
+        "title": "See You When I Git There",
+        "why": "A soft choir swell into the chorus"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Alice Echols, Hot Stuff: Disco and the Remaking of American Culture, 2010",
+        "url": "",
+        "supports": "era_region, sections, skeleton, interplay"
+      },
+      {
+        "source": "Peter Shapiro, Turn the Beat Around: The Secret History of Disco, 2005",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Anne Peckham, The Contemporary Singer: Elements of Vocal Technique (Berklee Press), 2000",
+        "url": "",
+        "supports": "setup, register"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Disco-Dance/Voices/hi-nrg",
+    "genre": "Disco-Dance",
+    "instrument": "Voices",
+    "style": "hi-nrg",
+    "app_id": null,
+    "also_called": [
+      "hi-nrg-backing-vocals",
+      "high-energy-trio",
+      "machine-disco-vocals"
+    ],
+    "era_region": "US (San Francisco) and UK, 1979-1989",
+    "tempo_bpm": [
+      124,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (machine-tight straight 16ths)",
+    "setup": "A female trio, doubled and compressed, with a high bright 'ah' and a short 'ooh'; the parts are stacked in close harmony and the cut-offs are hard, with the same plate as the snare",
+    "skeleton": "The trio sings short 'ah' stabs on beat 1, the 'and' of 2, beat 3 and the 'and' of 4, on the same rhythm as the piano and brass. Each stab is one syllable, cut hard. In the chorus the trio holds a long 'ooh' on beat 3 and answers with a ninth on the 'and' of 4.",
+    "figure_length_bars": 1,
+    "repetition": "A strict one-bar stab pattern for 8 and 16 bars, identical under the verse and the chorus except for level",
+    "variation": "A softer double on the 'e' of 1 and another on the 'a' of 4, or the beat-3 stab held as a long 'ooh' before a break",
+    "phrase_ends": "A held 'ooh' on beat 3 and a ninth answer on the 'and' of 4 in bar 4; a rising stab in bar 8 into the chorus",
+    "sections": {
+      "intro": "A wordless 'ooh' with the synth brass, 8 bars",
+      "verse": "Short 'ah' stabs on the piano rhythm, low in the mix",
+      "pre_chorus": "The stabs thin to one per bar while the synth arp climbs",
+      "chorus": "Full stabs plus a long 'ooh' on beat 3, highest level",
+      "bridge": "The trio out for the synth break",
+      "breakdown": "One held 'ooh' per bar, filtered",
+      "solo": "Short stabs under the synth solo",
+      "outro": "The stabs stop on a cold beat-1 hit"
+    },
+    "dynamics": "Hard stabs at 8 with the last one at 9; no soft verse level and no ghost syllables, because the trio is part of the machine layer",
+    "register": "MIDI 50..80 (D3 to G#5; middle C = 60 = C3)",
+    "harmony": "Three-part close harmony a third above and a third below the lead; triads with an added ninth on the last stab; the top part sits high and bright",
+    "interplay": "The trio doubles the piano and brass rhythm, so the three land as one stab. It sits above the synth bass and behind the lead, and it leaves the offbeat space between stabs to the arp.",
+    "fake_signs": [
+      "A sustained choir pad instead of short stabs",
+      "A live, loose trio over a machine-tight track",
+      "The trio and the brass on different rhythms",
+      "A dark, chesty tone in a bright electronic mix",
+      "No long 'ooh' in the chorus, so the lift is only a level change"
+    ],
+    "references": [
+      {
+        "artist": "Sylvester",
+        "title": "You Make Me Feel (Mighty Real)",
+        "why": "A high trio on short stabs over a machine four"
+      },
+      {
+        "artist": "Patrick Cowley",
+        "title": "Menergy",
+        "why": "Stacked vocals locked to synth brass"
+      },
+      {
+        "artist": "Dead or Alive",
+        "title": "You Spin Me Round (Like a Record)",
+        "why": "Hard vocal stabs at the top of the tempo range"
+      },
+      {
+        "artist": "Divine",
+        "title": "Native Love (Step by Step)",
+        "why": "A shouted chorus hook over a machine beat"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture, 1998",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup, sections"
+      },
+      {
+        "source": "Anne Peckham, The Contemporary Singer: Elements of Vocal Technique (Berklee Press), 2000",
+        "url": "",
+        "supports": "setup, register"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated hi-NRG backing-vocal method found; the stab practice is described from the recordings listed",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Disco-Dance/Voices/italo-disco",
+    "genre": "Disco-Dance",
+    "instrument": "Voices",
+    "style": "italo-disco",
+    "app_id": null,
+    "also_called": [
+      "italo-vocals",
+      "italo-backing",
+      "italo-airy-voice"
+    ],
+    "era_region": "Italy and central Europe, 1983-1989",
+    "tempo_bpm": [
+      100,
+      128
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (drum-machine straight 16ths)",
+    "setup": "A single female voice or a small unison group, airy and thin, with a soft 'aah' and a lot of reverb; the part doubles the top of the string machine and sits behind the lead",
+    "skeleton": "The voice sings one long note per half bar: the root held for a beat, silence, then the third held for a beat. The phrase falls back to the root at the end of the turnaround. It is a colour line, not a harmony group, and the vowels are open and breathy.",
+    "figure_length_bars": 1,
+    "repetition": "Two long notes per bar for 8 and 16 bars; the chord changes move the notes and the rhythm stays still",
+    "variation": "The second note moves from the third to the fifth, a short root is added on the 'a' of 4, or the line drops out for a bar",
+    "phrase_ends": "A fall from the second to the root in beat 4 of bar 4; a two-note fall to the root in bar 8 that settles before the chorus",
+    "sections": {
+      "intro": "A wordless 'aah' with the string pad, 8 bars",
+      "verse": "Two long notes per bar, low and airy",
+      "pre_chorus": "The line climbs to the fifth and holds",
+      "chorus": "The line doubles the string pad an octave up",
+      "bridge": "The voice out for the synth break",
+      "breakdown": "One held note per bar, filtered",
+      "solo": "A wordless line under the synth solo",
+      "outro": "The line fades with the filter"
+    },
+    "dynamics": "Soft and even at 5 to 6 with no accent and no vibrato; the voice is mixed like a pad, and the filter, not the singer, makes the dynamic",
+    "register": "MIDI 52..82 (E3 to A#5; middle C = 60 = C3)",
+    "harmony": "Root, third and fifth only, in a single line; major and minor thirds by the chord; no sevenths and no harmony stack, because the string pad carries the harmony",
+    "interplay": "The voice doubles the top of the string machine, so the two move in parallel and read as one airy layer. It stays above the piano and below the lead, and it leaves the offbeats to the arp and the cowbell.",
+    "fake_signs": [
+      "A full choir singing block harmony in a thin synth arrangement",
+      "A chesty, close vocal with no reverb",
+      "The voice in the same octave as the lead",
+      "Short rhythmic syllables in a part built on long notes",
+      "Heavy vibrato on a line that should be flat and airy"
+    ],
+    "references": [
+      {
+        "artist": "Baltimora",
+        "title": "Tarzan Boy",
+        "why": "An airy wordless line over a synth pad"
+      },
+      {
+        "artist": "Gazebo",
+        "title": "I Like Chopin",
+        "why": "A thin vocal doubling the string machine"
+      },
+      {
+        "artist": "Ryan Paris",
+        "title": "Dolce Vita",
+        "why": "A soft 'aah' behind the lead"
+      },
+      {
+        "artist": "Sabrina",
+        "title": "Boys (Summertime Love)",
+        "why": "A bright unison hook over a machine four"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Reynolds, Rip It Up and Start Again: Postpunk 1978-1984, 2005",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup, sections"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer: A Comprehensive Guide to Understanding, Programming, Playing, and Recording the Ultimate Electronic Music Instrument, 2014",
+        "url": "",
+        "supports": "setup"
+      },
+      {
+        "source": "No dedicated Italo-disco vocal method found; the airy doubling practice is read from the recordings listed",
+        "url": "",
+        "supports": "skeleton, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Disco-Dance/Voices/eurodance",
+    "genre": "Disco-Dance",
+    "instrument": "Voices",
+    "style": "eurodance",
+    "app_id": null,
+    "also_called": [
+      "euro-vocals",
+      "90s-dance-chorus",
+      "eurodance-chant"
+    ],
+    "era_region": "Germany, Italy, Netherlands and Sweden, 1992-1999",
+    "tempo_bpm": [
+      126,
+      145
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (hard-quantised straight 16ths)",
+    "setup": "A female chorus of three or four voices, doubled and tuned, with a unison 'oh' chant and a bright 'aah'; the vocal is a hook layer, not a choir, and it is compressed with the piano",
+    "skeleton": "The chorus sings a unison 'oh' on every offbeat 8th, one short syllable per beat, with the last one accented. In the chorus the line moves from the root to the third and the fifth in eighth notes. The rap verse has no sung backing, only the chant on the last bar before the chorus.",
+    "figure_length_bars": 1,
+    "repetition": "A strict one-bar offbeat chant for 8 and 16 bars, identical in every chorus",
+    "variation": "The third offbeat moves to the fifth, a second 'oh' is added on the 'a' of 4, or the chant drops out for the rap verse",
+    "phrase_ends": "A second 'oh' on the 'a' of 4 in bar 4; an eighth-note rise to the fifth across beats 3 and 4 of bar 8",
+    "sections": {
+      "intro": "The chant with the piano hook, 8 bars",
+      "verse": "The chant out under the rap, or one syllable per bar",
+      "pre_chorus": "The chant returns on the last two beats of each bar as a build",
+      "chorus": "Full unison chant plus a sung 'aah' pad",
+      "bridge": "A single voice with the piano, then a build",
+      "breakdown": "The chant out, one held note under the vocoder",
+      "solo": "The chant under the synth lead",
+      "outro": "The chant stops on a cold beat-1 hit"
+    },
+    "dynamics": "Offbeat syllables at 8 with the last at 9; the doubles sit at 7; there is no harmony stack in the verse and no soft chant in the chorus",
+    "register": "MIDI 50..82 (D3 to A#5; middle C = 60 = C3)",
+    "harmony": "Unison chant with the third and fifth added in the chorus; no sevenths and no close harmony, because the piano and the synth carry the chord",
+    "interplay": "The chant doubles the offbeat piano stab and the bass pump, so all three land together. It leaves the beats to the kick and the rap, and it sits below the synth hook.",
+    "fake_signs": [
+      "A full choir singing harmony under a rap verse",
+      "Chant syllables on the beat instead of the offbeat",
+      "A live, untuned chorus in a hard-quantised track",
+      "The chant louder than the lead",
+      "No chant in the chorus, so the hook disappears"
+    ],
+    "references": [
+      {
+        "artist": "Snap!",
+        "title": "Rhythm Is a Dancer",
+        "why": "A unison chant under a rap verse"
+      },
+      {
+        "artist": "Haddaway",
+        "title": "What Is Love",
+        "why": "A offbeat vocal hook doubled with the piano"
+      },
+      {
+        "artist": "Corona",
+        "title": "The Rhythm of the Night",
+        "why": "A female chorus over a dry four"
+      },
+      {
+        "artist": "2 Unlimited",
+        "title": "No Limit",
+        "why": "A shouted hook at the top of the tempo range"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture, 1998",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "John Seabrook, The Song Machine: Inside the Hit Factory, 2015",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup, sections"
+      },
+      {
+        "source": "No dedicated Eurodance vocal method found; the chant practice is described from the recordings listed",
+        "url": "",
+        "supports": "skeleton, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Disco-Dance/Voices/nu-disco",
+    "genre": "Disco-Dance",
+    "instrument": "Voices",
+    "style": "nu-disco",
+    "app_id": null,
+    "also_called": [
+      "neo-disco-vocals",
+      "played-disco-backing",
+      "close-harmony-disco"
+    ],
+    "era_region": "Europe and US, 2001-present",
+    "tempo_bpm": [
+      100,
+      124
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths with a played, conversational section)",
+    "setup": "A close-harmony trio of two women and one man, low and conversational, recorded with a warm room; rounded vowels, soft cut-offs and a little breath in the sound",
+    "skeleton": "The trio sings short 'ooh' stabs on the 'and' of 1 and the 'and' of 3, low and close, with the melody in the middle voice. The stabs are short and the cut-offs are soft. The trio answers the lead in the gaps rather than doubling it.",
+    "figure_length_bars": 1,
+    "repetition": "A one-bar answer repeats for 8 bars, with one stab moving at the phrase edge",
+    "variation": "A ninth chord appears on the 'a' of 2, the second stab opens to the flat seventh, or one stab is dropped for a bar",
+    "phrase_ends": "A doubled chord in beat 3 and a held flat seventh across beat 4 of bar 4; a written two-bar answer in bars 7 and 8 that ends on a ninth",
+    "sections": {
+      "intro": "A wordless 'ooh' with the chord loop, 8 bars",
+      "verse": "Two short stabs per bar, low under the lead",
+      "pre_chorus": "The stabs open to the ninth and the trio enters earlier",
+      "chorus": "Wider voicing and a held chord at the end of each phrase",
+      "bridge": "The trio out for the groove break",
+      "breakdown": "A single held chord under the vocal",
+      "solo": "Short answers under the guitar or Rhodes solo",
+      "outro": "The stabs thin to one per bar, then stop with the loop"
+    },
+    "dynamics": "Played and soft at 5 to 7, with the held chord at 7; the trio never shouts and the verse keeps the stabs under 6",
+    "register": "MIDI 48..78 (C3 to F#5; middle C = 60 = C3)",
+    "harmony": "Close three-part harmony with the melody in the middle; shell voicings with the flat seventh and the ninth; no unison and no octave doublings",
+    "interplay": "The trio answers the lead in the gaps the guitar and clavinet leave, and it sits above the Rhodes and below the lead. It shares the offbeats with the guitar but stays out of the guitar's register.",
+    "fake_signs": [
+      "A large choir with a wide vibrato in a close, small arrangement",
+      "Block harmony on every beat with no gaps",
+      "The trio on the downbeat with the kick",
+      "Plain triads with no seventh or ninth",
+      "The same stabs in the verse and the chorus"
+    ],
+    "references": [
+      {
+        "artist": "Metro Area",
+        "title": "Miura",
+        "why": "Close backing voices inside a live groove"
+      },
+      {
+        "artist": "Hercules and Love Affair",
+        "title": "Blind",
+        "why": "A written backing under a lead"
+      },
+      {
+        "artist": "Todd Terje",
+        "title": "Inspector Norse",
+        "why": "A sparse wordless answer with space"
+      },
+      {
+        "artist": "Lindstrom",
+        "title": "I Feel Space",
+        "why": "A filtered vocal colour inside a loop"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Reynolds, Retromania: Pop Culture's Addiction to Its Own Past, 2011",
+        "url": "",
+        "supports": "era_region, sections, interplay"
+      },
+      {
+        "source": "Peter Shapiro, Turn the Beat Around: The Secret History of Disco, 2005",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Anne Peckham, The Contemporary Singer: Elements of Vocal Technique (Berklee Press), 2000",
+        "url": "",
+        "supports": "setup, register"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated nu-disco vocal method found; the close-harmony answer is read from the recordings listed",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Disco-Dance/Voices/french-touch",
+    "genre": "Disco-Dance",
+    "instrument": "Voices",
+    "style": "french-touch",
+    "app_id": null,
+    "also_called": [
+      "french-house-vocals",
+      "filtered-vocal",
+      "vocoder-backing"
+    ],
+    "era_region": "France, 1995-2008",
+    "tempo_bpm": [
+      100,
+      124
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (sample-tight straight 16ths; the timing belongs to the sampled loop)",
+    "setup": "A single filtered or vocoded voice, or a small unison group, wordless 'ooh' and 'aah', with a long release; the vocal is treated as a sample and shares the filter with the chord loop",
+    "skeleton": "The voice sings one long note per half bar, the root held through beats 1 and 2, then the minor third through beats 3 and 4, with a short cut at the end of the bar. The part is wordless and the filter opens across 8 or 16 bars. There is no vibrato and no breath between notes.",
+    "figure_length_bars": 1,
+    "repetition": "A one-bar vocal loop repeats for 8 and 16 bars without variation; the filter and the mute are the arrangement",
+    "variation": "The second note drops to the minor third, the tail is cut on the last 16th, or the voice drops out for the vocoder break",
+    "phrase_ends": "A fall from the minor third to the root in beat 4 of bar 4; a two-note filtered phrase in bar 8 that rings into the filter opening",
+    "sections": {
+      "intro": "A wordless 'ooh' behind a half-closed filter, 8 to 16 bars",
+      "verse": "Two long notes per bar, filter half open",
+      "pre_chorus": "The filter sweeps open over 4 bars",
+      "chorus": "Filter fully open, a second voice added in unison",
+      "bridge": "The voice out for the filter break",
+      "breakdown": "A vocoded single note under the loop",
+      "solo": "The loop continues under the lead with the filter moving",
+      "outro": "The filter closes on the vocal, then a hard edit"
+    },
+    "dynamics": "Even and flat at 6 with no vibrato and no accent; the apparent dynamics come from the filter and the strokes stay identical",
+    "register": "MIDI 48..78 (C3 to F#5; middle C = 60 = C3)",
+    "harmony": "Root and minor third only, in a single line; no harmony stack and no sevenths, because the chord loop carries the harmony",
+    "interplay": "The voice shares the filter with the chord loop, so it brightens and darkens with the keys. It sits above the loop and behind the lead, and it leaves the beats to the drums and the bass.",
+    "fake_signs": [
+      "A natural, unprocessed voice over a filtered loop",
+      "A full choir singing harmony instead of a single line",
+      "Syllables on the beat in a part that should float over it",
+      "No filter on the vocal while the chords are filtered",
+      "Heavy vibrato in a sampled vocal"
+    ],
+    "references": [
+      {
+        "artist": "Daft Punk",
+        "title": "One More Time",
+        "why": "A filtered vocal loop with a long release"
+      },
+      {
+        "artist": "Stardust",
+        "title": "Music Sounds Better with You",
+        "why": "One vocal loop carried by the filter"
+      },
+      {
+        "artist": "Modjo",
+        "title": "Lady (Hear Me Tonight)",
+        "why": "A filtered vocal under a dry kit"
+      },
+      {
+        "artist": "Cassius",
+        "title": "1999",
+        "why": "A vocoded colour line inside a filter-house loop"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ben Cardew, Daft Punk's Discovery: The Future Unfurled, 2021",
+        "url": "",
+        "supports": "era_region, sections, setup"
+      },
+      {
+        "source": "Simon Reynolds, Retromania: Pop Culture's Addiction to Its Own Past, 2011",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "No dedicated French touch vocal method found; the filtered loop practice is described from the recordings listed",
+        "url": "",
+        "supports": "skeleton, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  }
+]

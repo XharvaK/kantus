@@ -1,0 +1,541 @@
+[
+  {
+    "id": "ProgRock/Bass/prog-5-4",
+    "genre": "ProgRock",
+    "instrument": "Bass",
+    "style": "prog-5-4",
+    "app_id": "indiePick",
+    "also_called": [
+      "five-four-bass",
+      "3+2 bass"
+    ],
+    "era_region": "UK and US, 1969-present",
+    "tempo_bpm": [
+      96,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "5/4",
+        "grouping": "12+8"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight subdivision; the lilt comes from the unequal groups, not from swing)",
+    "setup": "P-bass or J-bass with roundwounds, pick or fingers, light compression and a touch of overdrive; a Rickenbacker-style bridge pickup for clank when the riff needs edge",
+    "skeleton": "Root on beat 1, on beat 3 (step 9) and on the 2-group start (step 13); a fifth on the last beat of the 2-group. Long notes through the 3-group, one melodic turn in the 2-group, so the 3+2 split is shared with the kick.",
+    "figure_length_bars": 2,
+    "repetition": "Locks the 3+2 root hits for 2 bars, adding passing fifths only in beat 5.",
+    "variation": "Adds an octave on the 'and' of 3 or turns the last beat into b7 every second bar.",
+    "phrase_ends": "Bar 4 gets a fifth and b7 inside the last beat; bar 8 walks R-5-b7-A into the chorus.",
+    "sections": {
+      "intro": "Bass alone or with keys states the riff for 4 or 8 bars, roots on the group starts, no fills.",
+      "verse": "Roots on 1, 9 and 13, held through the 3-group, a fifth on the last beat; no busy subdivision.",
+      "pre_chorus": "Pedal the root or climb stepwise; cut silent on the last beat before the chorus.",
+      "chorus": "Octave pops on beat 2, a fuller last beat, and a chromatic approach into the next bar.",
+      "bridge": "Sustained roots or a new meter; drop to half notes and let the keys carry the harmony.",
+      "breakdown": "Bass and drums only, or tacet for 4 bars; return with a pick-up on the last group.",
+      "solo": "Lock with the kick and leave the upper register to the soloist; add one chromatic approach per phrase.",
+      "outro": "Simplify to group-start roots, then land on the tonic on beat 1 or on the 3-group start."
+    },
+    "dynamics": "Beats 1 and 4 hit 8-9; inner eighth pickups sit at 5-6; muted dead notes at 3.",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Roots, fifths, octaves and b7; chromatic approach (A) only in the last beat of a phrase.",
+    "interplay": "Doubles the kick on steps 1, 9 and 13; leaves the middle of the 3-group to the vocal and the keys.",
+    "fake_signs": [
+      "Treating 5/4 as 4/4 with an extra root tacked on",
+      "Ignoring the beat-4 group head where the kick lands",
+      "Playing continuous 16ths without resting in the 3-group",
+      "No octave or register lift in the chorus"
+    ],
+    "references": [
+      {
+        "artist": "Jethro Tull",
+        "title": "Living in the Past",
+        "why": "bass states the 5/4 riff with the kick"
+      },
+      {
+        "artist": "Yes",
+        "title": "Roundabout",
+        "why": "melodic prog bass with octave and fifth movement"
+      },
+      {
+        "artist": "Radiohead",
+        "title": "15 Step",
+        "why": "5/4 bass and drum pattern under a digital texture"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Christopher Maloney, Progressive Rock Bass, Musicians Institute Press",
+        "url": "",
+        "supports": "skeleton, variation, phrase_ends"
+      },
+      {
+        "source": "Ed Friedland, Hal Leonard Bass Method Complete Edition, 1998",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Edward Macan, Rocking the Classics, 1997",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "ProgRock/Bass/prog-7-8",
+    "genre": "ProgRock",
+    "instrument": "Bass",
+    "style": "prog-7-8",
+    "app_id": null,
+    "also_called": [
+      "seven-eight-bass",
+      "2+2+3 bass"
+    ],
+    "era_region": "UK and US, 1969-present",
+    "tempo_bpm": [
+      104,
+      144
+    ],
+    "meters": [
+      {
+        "meter": "7/8",
+        "grouping": "4+4+6"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight subdivision; the lilt comes from the unequal groups, not from swing)",
+    "setup": "P-bass or J-bass with roundwounds, pick or fingers, light compression and a touch of overdrive; a Rickenbacker-style bridge pickup for clank when the riff needs edge",
+    "skeleton": "Root on the three group starts (steps 1, 5 and 9), an octave inside the long group (step 12) and a fifth on the last eighth. The long group is the only place the line turns.",
+    "figure_length_bars": 2,
+    "repetition": "Cycles the 2+2+3 riff strictly for 2 or 4 bars; only the closing 3-eighth group varies.",
+    "variation": "Inserts a short b7 inside the second group and holds the second root every second bar.",
+    "phrase_ends": "Bar 4 answers with 5-b7 inside the long group; bar 8 walks 5-b7-A-R across its last four steps.",
+    "sections": {
+      "intro": "Bass alone or with keys states the riff for 4 or 8 bars, roots on the group starts, no fills.",
+      "verse": "Roots on 1, 5 and 9, octave inside the 3-group, fifth on the last eighth.",
+      "pre_chorus": "Pedal the root or climb stepwise; cut silent on the last beat before the chorus.",
+      "chorus": "Octave on every group start, a b7 inside the long group, stronger last-eighth push.",
+      "bridge": "Sustained roots or a new meter; drop to half notes and let the keys carry the harmony.",
+      "breakdown": "Bass and drums only, or tacet for 4 bars; return with a pick-up on the last group.",
+      "solo": "Lock with the kick and leave the upper register to the soloist; add one chromatic approach per phrase.",
+      "outro": "Simplify to group-start roots, then land on the tonic on beat 1 or on the 3-group start."
+    },
+    "dynamics": "Group heads (1, 5, 9) attack at 8-9; trailing eighths sit at 5-6; ghost pickups at 3.",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Roots, fifths, octaves and b7; the long group is the only place for a chromatic approach.",
+    "interplay": "Locks all three group starts with the kick; leaves the inside of the 2-groups to the snare and keys.",
+    "fake_signs": [
+      "Smoothing over the 2+2+3 grouping with steady quarter notes",
+      "Missing the chromatic turn at the end of the 3-group",
+      "Staying on whole notes while the kit drives the odd cycle",
+      "Flat velocity across accented and unaccented eighths"
+    ],
+    "references": [
+      {
+        "artist": "Genesis",
+        "title": "Dance on a Volcano",
+        "why": "7/8 bass riff with a 2+2+3 shape"
+      },
+      {
+        "artist": "Rush",
+        "title": "Tom Sawyer",
+        "why": "driving 7/8 bass under a hard-rock kit"
+      },
+      {
+        "artist": "Tool",
+        "title": "Schism",
+        "why": "bass marking displaced 7/8 and 5/8 groups"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Christopher Maloney, Progressive Rock Bass, Musicians Institute Press",
+        "url": "",
+        "supports": "skeleton, variation, phrase_ends"
+      },
+      {
+        "source": "Ed Friedland, Hal Leonard Bass Method Complete Edition, 1998",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Edward Macan, Rocking the Classics, 1997",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "ProgRock/Bass/prog-7-4",
+    "genre": "ProgRock",
+    "instrument": "Bass",
+    "style": "prog-7-4",
+    "app_id": null,
+    "also_called": [
+      "seven-four-bass",
+      "4+3 bass"
+    ],
+    "era_region": "UK and US, 1969-present",
+    "tempo_bpm": [
+      88,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "7/4",
+        "grouping": "16+12"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight subdivision; the lilt comes from the unequal groups, not from swing)",
+    "setup": "P-bass or J-bass with roundwounds, pick or fingers, light compression and a touch of overdrive; a Rickenbacker-style bridge pickup for clank when the riff needs edge",
+    "skeleton": "Long roots on beat 1, beat 3 and the 3-group start (beat 5); a fifth and root answer inside the 3-group. The 4-group is sustained, the 3-group turns.",
+    "figure_length_bars": 2,
+    "repetition": "Holds the 4+3 bass anchor across 2-bar phrases, walking briefly through beats 6-7 at phrase ends.",
+    "variation": "Adds an octave on beat 4 and changes the 3-group answer to b7.",
+    "phrase_ends": "Bar 4 turns the last beat to 5-b7; bar 8 walks 5-b7-A-R across the last two beats.",
+    "sections": {
+      "intro": "Bass alone or with keys states the riff for 4 or 8 bars, roots on the group starts, no fills.",
+      "verse": "Roots on 1, 3 and 5 held long, fifth and root inside the 3-group; no fills in the 4-group.",
+      "pre_chorus": "Pedal the root or climb stepwise; cut silent on the last beat before the chorus.",
+      "chorus": "Roots on every group start, octave lift on beat 3, a fuller 3-group answer.",
+      "bridge": "Sustained roots or a new meter; drop to half notes and let the keys carry the harmony.",
+      "breakdown": "Bass and drums only, or tacet for 4 bars; return with a pick-up on the last group.",
+      "solo": "Lock with the kick and leave the upper register to the soloist; add one chromatic approach per phrase.",
+      "outro": "Simplify to group-start roots, then land on the tonic on beat 1 or on the 3-group start."
+    },
+    "dynamics": "Beats 1 and 5 lead at 8-9; passing tones sit at 5-7; dead-note pickups at 3-4.",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Roots, fifths, octaves and b7; the 3-group is where the line leaves the root.",
+    "interplay": "Locks beat 1 and beat 5 with the kick; leaves beat 3 and the inside of the 3-group for the drums and keys.",
+    "fake_signs": [
+      "Splitting 7/4 into unrelated 4/4 and 3/4 phrases",
+      "Walking like jazz instead of locking the prog riff",
+      "Dropping out on beat 5 where the 3-group starts",
+      "Identical phrasing in verse and chorus"
+    ],
+    "references": [
+      {
+        "artist": "Pink Floyd",
+        "title": "Money",
+        "why": "7/4 bass riff built on the 4+3 split"
+      },
+      {
+        "artist": "Porcupine Tree",
+        "title": "The Sound of Muzak",
+        "why": "7/4 bass with a syncopated answer"
+      },
+      {
+        "artist": "Mahavishnu Orchestra",
+        "title": "The Dance of Maya",
+        "why": "7/4 fusion bass under a wide groove"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Christopher Maloney, Progressive Rock Bass, Musicians Institute Press",
+        "url": "",
+        "supports": "skeleton, variation, phrase_ends"
+      },
+      {
+        "source": "Ed Friedland, Hal Leonard Bass Method Complete Edition, 1998",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Edward Macan, Rocking the Classics, 1997",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "ProgRock/Bass/prog-9-8",
+    "genre": "ProgRock",
+    "instrument": "Bass",
+    "style": "prog-9-8",
+    "app_id": null,
+    "also_called": [
+      "nine-eight-bass",
+      "2+2+2+3 bass"
+    ],
+    "era_region": "UK and US, 1969-present",
+    "tempo_bpm": [
+      100,
+      138
+    ],
+    "meters": [
+      {
+        "meter": "9/8",
+        "grouping": "4+4+4+6"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight subdivision; the lilt comes from the unequal groups, not from swing)",
+    "setup": "P-bass or J-bass with roundwounds, pick or fingers, light compression and a touch of overdrive; a Rickenbacker-style bridge pickup for clank when the riff needs edge",
+    "skeleton": "Root on all four group starts (steps 1, 5, 9 and 13), a fifth on the last eighth of the long group. The short groups drive; the long group answers.",
+    "figure_length_bars": 2,
+    "repetition": "Repeats the 2+2+2+3 anchor cell, using the final 3-eighth group for octave or b7 motion.",
+    "variation": "Adds an octave inside the first group and a fifth inside the third.",
+    "phrase_ends": "Bar 4 walks 5-b7 inside the long group; bar 8 walks 5-b7-A across its last three steps.",
+    "sections": {
+      "intro": "Bass alone or with keys states the riff for 4 or 8 bars, roots on the group starts, no fills.",
+      "verse": "Roots on the four group starts, fifth on the last eighth; no subdivision inside the short groups.",
+      "pre_chorus": "Pedal the root or climb stepwise; cut silent on the last beat before the chorus.",
+      "chorus": "Roots on every group start, octave inside group 2, b7 inside the long group.",
+      "bridge": "Sustained roots or a new meter; drop to half notes and let the keys carry the harmony.",
+      "breakdown": "Bass and drums only, or tacet for 4 bars; return with a pick-up on the last group.",
+      "solo": "Lock with the kick and leave the upper register to the soloist; add one chromatic approach per phrase.",
+      "outro": "Simplify to group-start roots, then land on the tonic on beat 1 or on the 3-group start."
+    },
+    "dynamics": "Four group heads punch at 8-9; inner passing notes sit at 5-6.",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Roots, fifths, octaves and b7; the long group is the only place for a chromatic approach.",
+    "interplay": "Locks all four group starts with the kick; the snare and keys answer inside the groups.",
+    "fake_signs": [
+      "Playing 9/8 as a compound 3+3+3 shuffle",
+      "Ignoring the fourth group head on step 13",
+      "Overcrowding the short 2-groups with 16th runs",
+      "No turnaround approach into bar 5 or bar 9"
+    ],
+    "references": [
+      {
+        "artist": "Genesis",
+        "title": "Firth of Fifth",
+        "why": "9/8 bass under a classical keyboard figure"
+      },
+      {
+        "artist": "Dave Brubeck",
+        "title": "Blue Rondo a la Turk",
+        "why": "9/8 as 2+2+2+3 with a walking bass"
+      },
+      {
+        "artist": "Dream Theater",
+        "title": "Metropolis, Pt. 1",
+        "why": "9/8 and 7/8 bass inside a prog-metal frame"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Christopher Maloney, Progressive Rock Bass, Musicians Institute Press",
+        "url": "",
+        "supports": "skeleton, variation, phrase_ends"
+      },
+      {
+        "source": "Ed Friedland, Hal Leonard Bass Method Complete Edition, 1998",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Edward Macan, Rocking the Classics, 1997",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "ProgRock/Bass/prog-11-8",
+    "genre": "ProgRock",
+    "instrument": "Bass",
+    "style": "prog-11-8",
+    "app_id": null,
+    "also_called": [
+      "eleven-eight-bass",
+      "2+2+3+2+2 bass"
+    ],
+    "era_region": "UK and US, 1969-present",
+    "tempo_bpm": [
+      96,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "11/8",
+        "grouping": "4+4+6+4+4"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight subdivision; the lilt comes from the unequal groups, not from swing)",
+    "setup": "P-bass or J-bass with roundwounds, pick or fingers, light compression and a touch of overdrive; a Rickenbacker-style bridge pickup for clank when the riff needs edge",
+    "skeleton": "Root on all five group starts (steps 1, 5, 9, 15 and 19), a fifth inside the long group, a held root through the last pair. The single long group is the only stretch with a melodic answer.",
+    "figure_length_bars": 2,
+    "repetition": "Holds the 2+2+3+2+2 root-and-fifth skeleton strictly; variations stay inside the last 2-group.",
+    "variation": "Turns the long-group fifth into b7 and adds an octave on the final sixteenth.",
+    "phrase_ends": "Bar 4 walks 5-b7 inside the long group; bar 8 walks 5-b7-A-R across the last four steps.",
+    "sections": {
+      "intro": "Bass alone or with keys states the riff for 4 or 8 bars, roots on the group starts, no fills.",
+      "verse": "Roots on the five group starts, fifth inside the long group, held root through the last pair.",
+      "pre_chorus": "Pedal the root or climb stepwise; cut silent on the last beat before the chorus.",
+      "chorus": "Roots on every group start, octave inside the long group and on the final sixteenth.",
+      "bridge": "Sustained roots or a new meter; drop to half notes and let the keys carry the harmony.",
+      "breakdown": "Bass and drums only, or tacet for 4 bars; return with a pick-up on the last group.",
+      "solo": "Lock with the kick and leave the upper register to the soloist; add one chromatic approach per phrase.",
+      "outro": "Simplify to group-start roots, then land on the tonic on beat 1 or on the 3-group start."
+    },
+    "dynamics": "Steps 1 and 9 (3-group head) lead at 8-9; steps 5, 15, 19 anchor at 7; inner notes at 5.",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Roots, fifths, octaves and b7; the long group is the only place the line leaves the root.",
+    "interplay": "Locks all five group starts with the kick; leaves the inside of the short groups to the snare and keys.",
+    "fake_signs": [
+      "Losing track of the central 3-eighth group",
+      "Sustaining a single whole note across the entire 11/8 bar",
+      "Failing to lock pick attack with the kick on group heads",
+      "Randomly shifting the riff accent from bar to bar"
+    ],
+    "references": [
+      {
+        "artist": "Porcupine Tree",
+        "title": "Herd Culling",
+        "why": "11/8 throughout, with the long group stated by the riff"
+      },
+      {
+        "artist": "Dream Theater",
+        "title": "The Dance of Eternity",
+        "why": "a meter showcase with 11/8 inside it"
+      },
+      {
+        "artist": "King Crimson",
+        "title": "Discipline",
+        "why": "interlocking odd-meter bass and guitar"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Christopher Maloney, Progressive Rock Bass, Musicians Institute Press",
+        "url": "",
+        "supports": "skeleton, variation, phrase_ends"
+      },
+      {
+        "source": "Ed Friedland, Hal Leonard Bass Method Complete Edition, 1998",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Edward Macan, Rocking the Classics, 1997",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "ProgRock/Bass/math-rock-mixed",
+    "genre": "ProgRock",
+    "instrument": "Bass",
+    "style": "math-rock-mixed",
+    "app_id": null,
+    "also_called": [
+      "math-rock-bass",
+      "mixed-meter bass"
+    ],
+    "era_region": "UK and US, 1969-present",
+    "tempo_bpm": [
+      112,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "4/4+7/8",
+        "grouping": "4+4+4+4+4+4+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight subdivision; the lilt comes from the unequal groups, not from swing)",
+    "setup": "P-bass or J-bass with roundwounds, pick or fingers, light compression and a touch of overdrive; a Rickenbacker-style bridge pickup for clank when the riff needs edge",
+    "skeleton": "One written bar is a 4/4 bar then a 7/8 bar: root on each 4/4 group start (1, 5, 9, 13), then root on 17, 21 and 25 with a fifth on the last eighth of the 7/8 bar. The bass announces the cycle with the drums.",
+    "figure_length_bars": 2,
+    "repetition": "Repeats the 30-step 4/4+7/8 cell with angular rests, varying only the final three eighths of the 7/8 bar.",
+    "variation": "Changes the second 4/4 group to a third and adds a b7 inside the second 7/8 group.",
+    "phrase_ends": "Bar 4 walks 5-b7 inside the last 7/8 group; bar 8 walks 5-b7-A across its last four steps.",
+    "sections": {
+      "intro": "Bass alone or with keys states the riff for 4 or 8 bars, roots on the group starts, no fills.",
+      "verse": "Roots on the 4/4 group starts and the 7/8 group starts; a third inside the 4/4, a fifth in the last 7/8 group.",
+      "pre_chorus": "Pedal the root or climb stepwise; cut silent on the last beat before the chorus.",
+      "chorus": "Roots on every group start, octave on 9 and 21, b7 inside the last 7/8 group.",
+      "bridge": "Sustained roots or a new meter; drop to half notes and let the keys carry the harmony.",
+      "breakdown": "Bass and drums only, or tacet for 4 bars; return with a pick-up on the last group.",
+      "solo": "Lock with the kick and leave the upper register to the soloist; add one chromatic approach per phrase.",
+      "outro": "Simplify to group-start roots, then land on the tonic on beat 1 or on the 3-group start."
+    },
+    "dynamics": "Dry pick or tap attack: riff peaks at 8-9, syncopated offbeats at 6, muted ghosts at 3.",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Roots, fifths, thirds and b7; the 4/4 half is root-driven, the 7/8 half melodic.",
+    "interplay": "Locks the cycle with the kick; leaves the 4/4 backbeat and the 7/8 long group to the drums and keys.",
+    "fake_signs": [
+      "Playing heavy sustained metal roots instead of crisp interlocking lines",
+      "Missing the metric handoff from step 16 into the 7/8 bar",
+      "Filling every 16th step with no rests",
+      "Ignoring the 7/8 turnaround into the next 4/4 downbeat"
+    ],
+    "references": [
+      {
+        "artist": "Don Caballero",
+        "title": "Fire Back About Your New Baby's Sex",
+        "why": "bass following a shifting 4/4 and 7/8 cycle"
+      },
+      {
+        "artist": "Hella",
+        "title": "Biblical Violence",
+        "why": "bass and drums trading odd groupings"
+      },
+      {
+        "artist": "Tera Melos",
+        "title": "Frozen Zoo",
+        "why": "mixed-meter bass with a dry, punky attack"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Christopher Maloney, Progressive Rock Bass, Musicians Institute Press",
+        "url": "",
+        "supports": "skeleton, variation, phrase_ends"
+      },
+      {
+        "source": "Ed Friedland, Hal Leonard Bass Method Complete Edition, 1998",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Edward Macan, Rocking the Classics, 1997",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated math-rock bass method found; figures follow the progressive-rock method in Maloney and the recorded practice of the style.",
+        "url": "",
+        "supports": "skeleton, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  }
+]

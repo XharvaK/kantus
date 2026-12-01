@@ -1,0 +1,922 @@
+[
+  {
+    "id": "Pop/Horns/modern-pop",
+    "genre": "Pop",
+    "instrument": "Horns",
+    "style": "modern-pop",
+    "app_id": null,
+    "also_called": [
+      "pop-horn-stabs",
+      "three-piece-pop-section"
+    ],
+    "era_region": "Global, 2012-present",
+    "tempo_bpm": [
+      90,
+      125
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, stabs cut short with the mute hand",
+    "setup": "Three-piece section (trumpet, tenor sax, trombone), cup or straight mutes, close-miked, heavily compressed so the stabs read as one event",
+    "skeleton": "A short three-note stab on the 'and' of 2 and a softer one on the 'and' of 4, both cut off after an 8th. The section plays answers to the vocal, never through it, and the downbeats are left empty.",
+    "figure_length_bars": 2,
+    "repetition": "The same two stabs per bar repeat for a whole section; the horns are an event, not a riff",
+    "variation": "One extra stab per 4 bars, usually on beat 1 before a chorus, and the last stab of a phrase thins to a fifth",
+    "phrase_ends": "Phrases end with a bare fifth on the 'a' of 4, or with no stab at all so the vocal lands alone",
+    "sections": {
+      "intro": "No horns, or one bar of stabs before the first vocal",
+      "verse": "Stabs on the 'and' of 2 only, low in the mix",
+      "pre_chorus": "Second stab returns on the 'and' of 4, brighter",
+      "chorus": "Both stabs, fuller voicing, doubled by the synth brass",
+      "bridge": "Horns out for the stripped section",
+      "breakdown": "One long pad note per bar",
+      "solo": "Stabs answer the lead line on every second bar",
+      "outro": "Final stab on beat 1, then silence"
+    },
+    "dynamics": "Stabs at 6-7 with a hard attack and a short release; the second stab in the bar sits one level lower than the first",
+    "register": "MIDI 46..74 (written for trumpet, tenor and trombone; middle C = 60 = C3)",
+    "harmony": "Root, fifth and octave with the third added only where the chord quality is known; stabs avoid the ninth so they never clash with the vocal",
+    "interplay": "Answers the vocal on the 'and' of 2 and the 'and' of 4, leaving every downbeat to the kick and bass",
+    "fake_signs": [
+      "Horns sustaining through the vocal line instead of stabbing between phrases",
+      "Every stab with an identical voicing regardless of the chord",
+      "No breath before the stab, so the attack is soft and late",
+      "Section louder than the snare on the chorus"
+    ],
+    "references": [
+      {
+        "artist": "Beyoncé",
+        "title": "Crazy in Love",
+        "why": "Short horn stabs answering a vocal"
+      },
+      {
+        "artist": "Justin Timberlake",
+        "title": "Suit & Tie",
+        "why": "Section stabs placed off the downbeat"
+      },
+      {
+        "artist": "Dua Lipa",
+        "title": "Love Again",
+        "why": "Brass sampled and re-cut as pop stabs"
+      },
+      {
+        "artist": "Mark Ronson and Bruno Mars",
+        "title": "Uptown Funk",
+        "why": "Tight section answers with a hard cut-off"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+        "url": "",
+        "supports": "register, harmony, setup"
+      },
+      {
+        "source": "Philip Farkas, The Art of Brass Playing, 1962",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "No dedicated method for pop horn-section playing found; section placement is drawn from arranging texts and marked medium",
+        "url": "",
+        "supports": "sections, interplay (low to medium only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Horns/80s-pop",
+    "genre": "Pop",
+    "instrument": "Horns",
+    "style": "80s-pop",
+    "app_id": null,
+    "also_called": [
+      "eighties-brass-section",
+      "synth-brass-doubled-horns"
+    ],
+    "era_region": "UK and US, 1982-1989",
+    "tempo_bpm": [
+      105,
+      125
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; hard grid, everything on the click",
+    "setup": "Four-piece section doubling synth brass, bright trumpets, tenor and trombone, gated reverb on the room mics",
+    "skeleton": "A stab on the 'and' of 1, a harder one on beat 3 and a short tag on the 'and' of 4. The section plays the same rhythm as the synth-brass patch, so the two read as one sound.",
+    "figure_length_bars": 2,
+    "repetition": "The three-stab cell repeats for 8 bars; the horn section is a doubling layer, not a solo voice",
+    "variation": "Every second 4-bar group lifts the 'and' of 3 by a fourth, and the last chorus doubles the stabs in octaves",
+    "phrase_ends": "Phrases close on a rising pair of stabs in the last beat, pushing into the chorus",
+    "sections": {
+      "intro": "No horns, synth brass only",
+      "verse": "One stab on the 'and' of 1",
+      "pre_chorus": "Stabs on the 'and' of 1 and beat 3",
+      "chorus": "Full three-stab cell, doubled an octave up",
+      "bridge": "Horns out, one sustained note",
+      "breakdown": "Section drops to a single held chord",
+      "solo": "Horns trade 1-bar answers with the sax or synth solo",
+      "outro": "Stabs continue into the fade"
+    },
+    "dynamics": "Stabs at 7-8, short and hard; the tag on the 'and' of 4 always sits softer than the beat-3 stab",
+    "register": "MIDI 48..79 (trumpet-led section; middle C = 60 = C3)",
+    "harmony": "Root, fifth and octave triads in close position, doubled by synth brass; thirds only on major chords",
+    "interplay": "Doubles the synth-brass stabs and locks with the gated snare; leaves the vocal's midrange clear",
+    "fake_signs": [
+      "Horns playing a smooth pad where the record has hard stabs",
+      "Section not doubled by synth brass, so it sounds thin",
+      "Stabs with long reverb tails instead of a gated cut",
+      "Every stab on the downbeat, losing the offbeat answer"
+    ],
+    "references": [
+      {
+        "artist": "Billy Ocean",
+        "title": "Caribbean Queen",
+        "why": "Bright section stabs over a drum machine"
+      },
+      {
+        "artist": "Whitney Houston",
+        "title": "I Wanna Dance with Somebody",
+        "why": "Synth brass and horns locked together"
+      },
+      {
+        "artist": "Madonna",
+        "title": "Holiday",
+        "why": "Short brass answers in a dance-pop mix"
+      },
+      {
+        "artist": "a-ha",
+        "title": "Take On Me",
+        "why": "Synth-brass stabs the section doubles"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+        "url": "",
+        "supports": "register, harmony"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, sections"
+      },
+      {
+        "source": "No dedicated method for 1980s pop horn sections found; placement is drawn from arranging texts and marked medium",
+        "url": "",
+        "supports": ""
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Horns/dance-pop",
+    "genre": "Pop",
+    "instrument": "Horns",
+    "style": "dance-pop",
+    "app_id": null,
+    "also_called": [
+      "disco-horn-riff",
+      "club-brass-section"
+    ],
+    "era_region": "US and Europe, 1978-present",
+    "tempo_bpm": [
+      115,
+      128
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths locked to the kick",
+    "setup": "Three- or four-piece section, open bells, bright and short, recorded close and compressed so the riff cuts through a club mix",
+    "skeleton": "A unison riff on root and fifth, hitting beat 1, the 'a' of 1, beat 3 and the 'a' of 3, with fifths on the 'e' of 2 and the 'e' of 4, written to sit in the gaps between the offbeat hats.",
+    "figure_length_bars": 2,
+    "repetition": "The 1-bar riff repeats for 8 or 16 bars; the section is a hook, so it stays almost fixed",
+    "variation": "The last bar of each 8 changes the final note to the octave and adds a pickup on the 'a' of 4",
+    "phrase_ends": "Phrases end with an octave on the 'a' of 4, cut short so the next section starts clean",
+    "sections": {
+      "intro": "Riff alone over the filtered kick",
+      "verse": "Riff drops to root and fifth on beats 1 and 3",
+      "pre_chorus": "Riff thins to 8ths, then stops for the last 2 beats",
+      "chorus": "Full riff with octave answers",
+      "bridge": "Horns out, one held note returns",
+      "breakdown": "Single stab on beat 1 per bar",
+      "solo": "Riff continues under the vocal ad-libs",
+      "outro": "Riff stops on the final downbeat"
+    },
+    "dynamics": "Riff notes at 7-8, short and even; the octave answer is the only accent above 8",
+    "register": "MIDI 45..76 (trumpet and tenor unison; middle C = 60 = C3)",
+    "harmony": "Unison root and fifth lines, with the third added only on the final chord of a phrase",
+    "interplay": "Sits between the offbeat open hats and the bass octaves; never plays on the four-on-the-floor downbeat",
+    "fake_signs": [
+      "Section playing whole notes through a club mix",
+      "Riff on the downbeat with the kick, blurring the groove",
+      "Long reverb on a part that needs to be dry and short",
+      "No octave answer at the end of an 8-bar phrase"
+    ],
+    "references": [
+      {
+        "artist": "Dua Lipa",
+        "title": "Love Again",
+        "why": "Brass hook cut into a dance-pop groove"
+      },
+      {
+        "artist": "Chic",
+        "title": "Le Freak",
+        "why": "Section riff locked to a four-on-the-floor kick"
+      },
+      {
+        "artist": "Beyoncé",
+        "title": "Crazy in Love",
+        "why": "Short brass answers over a club beat"
+      },
+      {
+        "artist": "Mark Ronson and Bruno Mars",
+        "title": "Uptown Funk",
+        "why": "Dry, tight section riff with an octave tag"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+        "url": "",
+        "supports": "register, harmony"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "dynamics, interplay"
+      },
+      {
+        "source": "No dedicated method for club horn sections found; the riff is drawn from recorded practice and marked medium",
+        "url": "",
+        "supports": "skeleton (medium only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Horns/synth-pop",
+    "genre": "Pop",
+    "instrument": "Horns",
+    "style": "synth-pop",
+    "app_id": null,
+    "also_called": [
+      "synth-brass-line",
+      "sparse-pop-horns"
+    ],
+    "era_region": "UK and Germany, 1980-1990 and 2006-present",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; everything to a click",
+    "setup": "Two horns (trumpet and tenor) doubling a synth-brass patch, or a sampled section, played long and even with little vibrato",
+    "skeleton": "A long root held for a beat, then the fifth held for a beat, doubling the synth-brass pad rather than playing a line. The part is a colour, not a hook.",
+    "figure_length_bars": 2,
+    "repetition": "The two holds repeat for the whole section; the synth carries the rhythm and the horns carry the weight",
+    "variation": "Every 4 bars the second hold drops to the root, or the pair moves up an octave for one bar",
+    "phrase_ends": "Phrases end on the fifth, held into the next section with no re-articulation",
+    "sections": {
+      "intro": "No horns, synth pad only",
+      "verse": "One root hold per bar",
+      "pre_chorus": "Fifth added above the root hold",
+      "chorus": "Both holds at full level, doubled by the synth",
+      "bridge": "Horns out entirely",
+      "breakdown": "No horns under the isolated vocal",
+      "solo": "One long note under the lead line",
+      "outro": "Final fifth held to the end"
+    },
+    "dynamics": "Holds at 5-6 with a slow attack; the section never accents, because the sequence supplies the rhythm",
+    "register": "MIDI 40..72 (low, pad-like register; middle C = 60 = C3)",
+    "harmony": "Root and fifth only, so the line sits under any chord quality the synths play",
+    "interplay": "Doubles the synth-brass patch and stays out of the arpeggio's register",
+    "fake_signs": [
+      "Horns playing a rhythmic riff over a sequenced arrangement",
+      "Bright staccato attacks where the style wants a slow pad",
+      "Section in the same octave as the synth arpeggio, muddying both",
+      "Vibrato wide enough to sound like a solo, not a section"
+    ],
+    "references": [
+      {
+        "artist": "a-ha",
+        "title": "Take On Me",
+        "why": "Synth brass the horns would double"
+      },
+      {
+        "artist": "Tears for Fears",
+        "title": "Everybody Wants to Rule the World",
+        "why": "Long brass-like pads under a pop chorus"
+      },
+      {
+        "artist": "Pet Shop Boys",
+        "title": "West End Girls",
+        "why": "Sparse brass colour in a machine-led mix"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, sections"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+        "url": "",
+        "supports": "register, harmony"
+      },
+      {
+        "source": "No dedicated source for live horns in synth pop found; the pad role is an arranging inference, so interplay is low",
+        "url": "",
+        "supports": "interplay (low only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Horns/indie-pop",
+    "genre": "Pop",
+    "instrument": "Horns",
+    "style": "indie-pop",
+    "app_id": null,
+    "also_called": [
+      "indie-brass-stabs",
+      "small-pop-horn-section"
+    ],
+    "era_region": "US and UK, 2004-present",
+    "tempo_bpm": [
+      100,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight, played slightly loose against a dry kit",
+    "setup": "Three-piece section recorded in a room with one microphone pair, no reverb added, trumpets and trombone with a sax on the bottom",
+    "skeleton": "Short stabs on the 'and' of 2 and the 'and' of 4, with the downbeats left to the guitar. The section plays two-note and three-note voicings, never a full triad in the low register.",
+    "figure_length_bars": 2,
+    "repetition": "The two stabs repeat for a whole verse; the horns enter and leave with the arrangement",
+    "variation": "One extra stab on beat 1 at the start of a chorus, and the last stab of a phrase moves up a third",
+    "phrase_ends": "Phrases end with a two-note stab on the 'a' of 4, or by simply stopping",
+    "sections": {
+      "intro": "No horns",
+      "verse": "One stab on the 'and' of 2",
+      "pre_chorus": "Second stab on the 'and' of 4",
+      "chorus": "Both stabs, fuller voicing, room sound up",
+      "bridge": "Horns out for 4 bars",
+      "breakdown": "Single long note under the vocal",
+      "solo": "Stabs answer the guitar riff",
+      "outro": "One stab on the final downbeat"
+    },
+    "dynamics": "Stabs at 5-6, loose attack, no compression; the room is part of the sound",
+    "register": "MIDI 50..77 (trumpet, tenor and trombone in a small room; middle C = 60 = C3)",
+    "harmony": "Root, fifth and octave; thirds added only where the guitar leaves them out",
+    "interplay": "Answers the guitar's offbeat strums and stays out of the vocal's way; the section is mixed as one instrument with the kit",
+    "fake_signs": [
+      "Over-compressed section with no room sound",
+      "Horns playing a full triad in a low register",
+      "Stabs on every downbeat, covering the guitar",
+      "Section loud enough to mask the vocal in the verse"
+    ],
+    "references": [
+      {
+        "artist": "Vampire Weekend",
+        "title": "Oxford Comma",
+        "why": "Small horn section answering a guitar riff"
+      },
+      {
+        "artist": "Arcade Fire",
+        "title": "Wake Up",
+        "why": "Brass entering as the arrangement lifts"
+      },
+      {
+        "artist": "Sufjan Stevens",
+        "title": "Chicago",
+        "why": "Room-recorded brass under a vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+        "url": "",
+        "supports": "register, harmony"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "dynamics, setup"
+      },
+      {
+        "source": "No dedicated method for indie pop horn sections found; placement is drawn from recorded practice and marked medium",
+        "url": "",
+        "supports": "sections (medium only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Horns/acoustic-pop",
+    "genre": "Pop",
+    "instrument": "Horns",
+    "style": "acoustic-pop",
+    "app_id": null,
+    "also_called": [
+      "solo-trumpet-pop",
+      "flugelhorn-ballad-line"
+    ],
+    "era_region": "US and UK, 2000-present",
+    "tempo_bpm": [
+      80,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; free phrasing around the vocal, no swing",
+    "setup": "One trumpet or flugelhorn, close-miked with a room mic, no mute, played softly so the breath is audible",
+    "skeleton": "A single line holding the root for a beat and the fifth for a beat, an octave below the vocal. One player, no section, and the rests matter as much as the notes.",
+    "figure_length_bars": 2,
+    "repetition": "The two holds repeat, but the player is expected to vary the length of each note by ear",
+    "variation": "One phrase in four ends on the ninth instead of the fifth, following the vocal",
+    "phrase_ends": "Phrases end on a long fifth that fades under the vocal, never with a flourish",
+    "sections": {
+      "intro": "No horn, or one long note under the piano",
+      "verse": "One root hold per bar",
+      "pre_chorus": "Fifth added, slightly louder",
+      "chorus": "Long notes between vocal lines",
+      "bridge": "Horn out for the stripped bar",
+      "breakdown": "No horn",
+      "solo": "The horn takes the melody for 8 bars",
+      "outro": "One last fifth, left to fade"
+    },
+    "dynamics": "Holds at 4-5 with a soft attack and audible breath; the horn never rises above the guitar",
+    "register": "MIDI 55..79 (trumpet and flugelhorn mid register; middle C = 60 = C3)",
+    "harmony": "Root and fifth, with the ninth as the only colour tone; thirds left to the vocal",
+    "interplay": "Fills the gaps between vocal lines and doubles the piano's top voice at phrase ends",
+    "fake_signs": [
+      "Sampled trumpet with no breath before the note",
+      "Horn playing a busy line through the vocal",
+      "Wide vibrato from the first beat of a long note",
+      "Section-sized voicing from a single player"
+    ],
+    "references": [
+      {
+        "artist": "Bon Iver",
+        "title": "Holocene",
+        "why": "Single horn colour under a close vocal"
+      },
+      {
+        "artist": "Sufjan Stevens",
+        "title": "Chicago",
+        "why": "Soft brass under a songwriter arrangement"
+      },
+      {
+        "artist": "Ed Sheeran",
+        "title": "Thinking Out Loud",
+        "why": "The space a lone horn has to work in"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Philip Farkas, The Art of Brass Playing, 1962",
+        "url": "",
+        "supports": "skeleton, dynamics, register"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "dynamics, setup"
+      },
+      {
+        "source": "No dedicated source for solo horn in acoustic pop found; the role is an arranging inference, so interplay is low",
+        "url": "",
+        "supports": "interplay (low only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Horns/power-ballad",
+    "genre": "Pop",
+    "instrument": "Horns",
+    "style": "power-ballad",
+    "app_id": null,
+    "also_called": [
+      "ballad-brass-pad",
+      "stadium-horn-section"
+    ],
+    "era_region": "US and UK, 1984-present",
+    "tempo_bpm": [
+      65,
+      85
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; slow and even, no rhythmic subdivision inside the hold",
+    "setup": "Six-piece section (three trumpets, two trombones, one horn) recorded wide with a large room, no mutes, sustained",
+    "skeleton": "The section holds a root, fifth and octave through the bar, re-striking the voicing at beat 3 so the pad breathes with the chord. In the final chorus the same voicing is doubled an octave up and the dynamics open.",
+    "figure_length_bars": 2,
+    "repetition": "The voicing repeats bar for bar; the section is a breath-supported bed under the piano and vocal",
+    "variation": "The second half of the verse opens to R+5+9, and the final chorus doubles the top octave",
+    "phrase_ends": "Phrases hold through the bar line with no re-articulation, so the change of chord is the only event",
+    "sections": {
+      "intro": "No horns, piano and pad only",
+      "verse": "One long voicing per bar",
+      "pre_chorus": "Voicing opens to R+5+9",
+      "chorus": "Full section, doubled octave up",
+      "bridge": "Horns out, then a single held chord",
+      "breakdown": "Section down to one note",
+      "solo": "Long chords under the guitar solo",
+      "outro": "Final chord held to silence"
+    },
+    "dynamics": "Verse 4, chorus 7-8; the section swells into the chorus and pulls back at every verse return",
+    "register": "MIDI 40..78 (three trumpets, two trombones and a horn; middle C = 60 = C3)",
+    "harmony": "Root, fifth and octave, with the third added only on major chords; no extensions except the ninth in the pre-chorus",
+    "interplay": "Sits under the piano and vocal, doubling the string pad rather than the melody",
+    "fake_signs": [
+      "Section playing rhythmic stabs in a sustained ballad",
+      "Horns in the same octave as the strings, thickening the low mid",
+      "No dynamic swell between verse and final chorus",
+      "Every bar re-attacked instead of held through the chord change"
+    ],
+    "references": [
+      {
+        "artist": "Adele",
+        "title": "Set Fire to the Rain",
+        "why": "Orchestral lift in the final chorus"
+      },
+      {
+        "artist": "Celine Dion",
+        "title": "It's All Coming Back to Me Now",
+        "why": "Wide sustained pad under a large vocal"
+      },
+      {
+        "artist": "Bon Jovi",
+        "title": "Always",
+        "why": "Brass-weight chorus in a stadium ballad"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+        "url": "",
+        "supports": "register, harmony, setup"
+      },
+      {
+        "source": "Bobby Owsinski, The Mixing Engineer's Handbook, 2017",
+        "url": "",
+        "supports": "dynamics"
+      },
+      {
+        "source": "No dedicated method for ballad horn sections found; the pad role is an arranging inference, so interplay is low",
+        "url": "",
+        "supports": "interplay (low only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Horns/k-pop",
+    "genre": "Pop",
+    "instrument": "Horns",
+    "style": "k-pop",
+    "app_id": null,
+    "also_called": [
+      "idol-brass-stabs",
+      "kpop-horn-hits"
+    ],
+    "era_region": "South Korea, 2010-present",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; hard quantised stabs, every hit edited to the frame",
+    "setup": "Four-piece section or a sampled brass stack, bright and dry, compressed hard, panned wide against the synths",
+    "skeleton": "Stabs on beat 1, the 'and' of 2, beat 3 and the 'and' of 4, cut short so each hit lands with the claps. The section is part of the percussion as much as the harmony.",
+    "figure_length_bars": 2,
+    "repetition": "The four-stab cell keeps its rhythm all song; the section re-voices it for each chorus",
+    "variation": "One bar in four opens the beat-3 stab to a ninth, and the 8-bar boundary adds an octave hit on the 'a' of 4",
+    "phrase_ends": "Every 8 bars ends with an octave stab on the 'a' of 4, timed with the band's stop",
+    "sections": {
+      "intro": "One stab on the hook motif",
+      "verse": "Stabs on beat 1 and the 'and' of 2",
+      "pre_chorus": "All four stabs, thinner voicing",
+      "chorus": "Full four stabs, doubled octave up",
+      "bridge": "Horns out for 4 bars",
+      "breakdown": "Single stab before the drop",
+      "solo": "Dance break: stabs trade with the synth",
+      "outro": "Hard stop on beat 1 after the last stab"
+    },
+    "dynamics": "Stabs at 7-9, all short; the first stab of the bar is the loudest and the rest step down",
+    "register": "MIDI 48..79 (trumpet and trombone section; middle C = 60 = C3)",
+    "harmony": "Root, fifth and octave, with the ninth as the only colour tone; thirds from the keys",
+    "interplay": "Locks with the claps and the band's stops; the section is panned wide so the vocal's midrange stays open",
+    "fake_signs": [
+      "Section sustaining behind a dance break",
+      "One static four-stab loop with no 8-bar octave hit",
+      "Stabs that ignore the band's choreographed stops",
+      "Horns buried under synths in the chorus"
+    ],
+    "references": [
+      {
+        "artist": "BTS",
+        "title": "Dynamite",
+        "why": "Brass stabs locked to a pop-funk arrangement"
+      },
+      {
+        "artist": "TWICE",
+        "title": "Fancy",
+        "why": "Short section hits under a dance chorus"
+      },
+      {
+        "artist": "Red Velvet",
+        "title": "Psycho",
+        "why": "Brass entering where the arrangement lifts"
+      }
+    ],
+    "sources": [
+      {
+        "source": "John Seabrook, The Song Machine, 2015",
+        "url": "",
+        "supports": "sections, interplay (medium only)"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+        "url": "",
+        "supports": "register, harmony"
+      },
+      {
+        "source": "No dedicated English-language method for K-pop horn sections found",
+        "url": "",
+        "supports": "sections, interplay (low only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Horns/j-pop",
+    "genre": "Pop",
+    "instrument": "Horns",
+    "style": "j-pop",
+    "app_id": null,
+    "also_called": [
+      "kayokyoku-brass",
+      "bright-pop-horn-line"
+    ],
+    "era_region": "Japan, 1995-present",
+    "tempo_bpm": [
+      120,
+      180
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; bright and slightly ahead of the beat",
+    "setup": "Four-piece brass section, open bells, bright and compressed, recorded tight so it can sit beside a busy piano",
+    "skeleton": "A four-piece line on root, fifth, sixth and octave, phrased as two 16ths at the top of each beat across the bar and answered by the piano's right hand.",
+    "figure_length_bars": 2,
+    "repetition": "The line repeats every 2 bars; the section doubles the piano hook rather than improvising",
+    "variation": "The 'and' of 3 rises to the ninth once every 4 bars, and the last bar of a section doubles the line in octaves",
+    "phrase_ends": "Phrases end on the octave in the last beat, cut short with the band's stop",
+    "sections": {
+      "intro": "Line alone with the piano hook",
+      "verse": "Line at low level, first two beats only",
+      "pre_chorus": "Full line, brighter",
+      "chorus": "Line doubled octave up",
+      "bridge": "Horns out, one held note",
+      "breakdown": "Single note under the piano",
+      "solo": "Line answers the lead melody",
+      "outro": "Line lands on the final unison hit"
+    },
+    "dynamics": "Line at 6-7, short and even; the section is mixed under the piano's top voice",
+    "register": "MIDI 52..81 (trumpet-led, bright register; middle C = 60 = C3)",
+    "harmony": "Root, fifth, sixth and octave; thirds and ninths only where the chord is known",
+    "interplay": "Doubles the piano's right hand and answers the vocal at phrase ends, staying out of the bass's way",
+    "fake_signs": [
+      "Slow sustained section in a fast J-pop chorus",
+      "Horns playing the vocal melody instead of the piano hook",
+      "Dull, dark tone beside a bright piano",
+      "No octave doubling in the final chorus"
+    ],
+    "references": [
+      {
+        "artist": "Official HIGE DANdism",
+        "title": "Pretender",
+        "why": "Brass answering a piano hook"
+      },
+      {
+        "artist": "Kenshi Yonezu",
+        "title": "Lemon",
+        "why": "Bright section hits lifting a chorus"
+      },
+      {
+        "artist": "YOASOBI",
+        "title": "Yoru ni Kakeru",
+        "why": "Dense arrangement where a section has to stay tight"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+        "url": "",
+        "supports": "register, harmony"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "sections (medium only, arrangement context)"
+      },
+      {
+        "source": "No dedicated English-language method for J-pop horn sections found",
+        "url": "",
+        "supports": "sections, interplay (low only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Horns/city-pop",
+    "genre": "Pop",
+    "instrument": "Horns",
+    "style": "city-pop",
+    "app_id": null,
+    "also_called": [
+      "aor-brass-section",
+      "tokyo-studio-horns"
+    ],
+    "era_region": "Japan, 1978-1990",
+    "tempo_bpm": [
+      95,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none to very light; the section sits inside a studio pocket",
+    "setup": "Five-piece section (three trumpets, tenor, trombone), open bells, recorded dry and close, panned wide against the Rhodes",
+    "skeleton": "Section stabs on the 'and' of 2 and the 'and' of 4 built as dominant-7 shells (root, flat 7, third), the brass colour that defines the style. Long tags at phrase ends.",
+    "figure_length_bars": 2,
+    "repetition": "The two stabs repeat for 8 bars; the section answers the Rhodes comping rather than the vocal",
+    "variation": "Every second 4-bar group adds a stab on beat 1, and the last phrase tags with a rising shell",
+    "phrase_ends": "Phrases end with a shell on the 'and' of 4, held through the join into the next section",
+    "sections": {
+      "intro": "Section stab over the Rhodes hook",
+      "verse": "One stab on the 'and' of 2",
+      "pre_chorus": "Both stabs, brighter",
+      "chorus": "Both stabs plus beat-1 hits, fuller voicing",
+      "bridge": "Section out, one long chord",
+      "breakdown": "Single shell per bar",
+      "solo": "Section answers the synth or sax solo",
+      "outro": "Stabs continue into the fade"
+    },
+    "dynamics": "Stabs at 6-7, short and even; the shell is voiced so the flat 7 is the top note",
+    "register": "MIDI 46..77 (trumpet and trombone section; middle C = 60 = C3)",
+    "harmony": "Dominant-7 shells (root, flat 7, third) and ninths on major chords; the section supplies the chord colour the Rhodes leaves out",
+    "interplay": "Answers the Rhodes comping on the offbeats and never lands on the same 16th as the keys",
+    "fake_signs": [
+      "Plain triads with no seventh colour",
+      "Section playing on the downbeat with the bass",
+      "Long reverb on a dry 80s studio section",
+      "Every stab the same voicing regardless of chord"
+    ],
+    "references": [
+      {
+        "artist": "Tatsuro Yamashita",
+        "title": "Ride on Time",
+        "why": "Brass stabs over a boogie groove"
+      },
+      {
+        "artist": "Mariya Takeuchi",
+        "title": "Plastic Love",
+        "why": "Section answers inside a glossy mix"
+      },
+      {
+        "artist": "Anri",
+        "title": "Remember Summer Days",
+        "why": "Bright horns over extended chords"
+      },
+      {
+        "artist": "Toshiki Kadomatsu",
+        "title": "If You...",
+        "why": "Brass and Rhodes interlocking"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+        "url": "",
+        "supports": "register, harmony"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony (medium only, voicing context)"
+      },
+      {
+        "source": "No dedicated English-language method for city pop horn sections found",
+        "url": "",
+        "supports": "sections, interplay (low only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  }
+]

@@ -1,0 +1,722 @@
+[
+  {
+    "id": "Cinematic/Bass/trailer-hybrid",
+    "genre": "Cinematic",
+    "instrument": "Bass",
+    "style": "trailer-hybrid",
+    "app_id": null,
+    "also_called": [
+      "trailer-sub",
+      "hybrid-low-end"
+    ],
+    "era_region": "US and Europe, about 2000-present",
+    "tempo_bpm": [
+      90,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight grid; the low end is felt as much as heard)",
+    "setup": "Sub synth (sine or triangle) doubled by low strings (cellos and basses) or a low piano left hand. No acoustic bass. Short attack, long sustain, no audible finger noise.",
+    "skeleton": "Root lands with the kick and the braam on beat 1 and is held through beat 2; it re-articulates on beat 3 and clears the last beat before a hit. In half-time cues the whole bar can be one long root with a single re-articulation, and the octave or fifth only appears when the cue changes section.",
+    "figure_length_bars": 2,
+    "repetition": "The root repeats for 4 or 8 bars without melodic movement; the cue changes by adding layers above, not by moving the bass.",
+    "variation": "An octave, or a fifth above the root, on the last beat of a 4-bar block; one chromatic approach into a new section.",
+    "phrase_ends": "Bar 4 holds the root or drops out on beat 4; bar 8 walks up by step or falls a semitone into the braam, then stops.",
+    "sections": {
+      "intro": "Tacet, or a single low root under the first texture with no rhythm",
+      "verse": "One long root per bar, locked to the kick on 1 and 3, silence in the last beat",
+      "pre_chorus": "Roots shorten to half notes and climb to the fifth; the last beat is silent before the hit",
+      "chorus": "Root on every beat with the kick, octave on the last beat, and a chromatic approach into the next bar",
+      "bridge": "Sustained root under the drop; no rhythm until the last bar",
+      "breakdown": "Tacet, or one low hit on beat 1",
+      "solo": "Root with octave punctuation on the hits",
+      "outro": "One root held to the end, with a final low hit on beat 1 and a long decay"
+    },
+    "dynamics": "Beat 1 is the loudest note (8-9); beat 3 is 6-7; the last beat is silent. There is no ghost-note detail, and the note length is controlled by the envelope, not by the player.",
+    "register": "MIDI 28..45 (sub and low string register; middle C = 60 = C3)",
+    "harmony": "Root only, with the fifth or octave as a section marker. Modal cues may hold the tonic under changing chords as a pedal. No walking, no fills.",
+    "interplay": "Locks to the kick and the braam. Leaves the midrange to strings and pads, and stops before every hit so the low end has a clean edge.",
+    "fake_signs": [
+      "A melodic bassline moving under a static trailer texture",
+      "Notes that end abruptly instead of decaying with the hit",
+      "Bass and kick landing a 16th apart, which thins the low end",
+      "Octave jumps in every bar, which makes the cue sound like pop",
+      "Sub and low strings both playing full-range, so the low end turns to mud"
+    ],
+    "references": [
+      {
+        "artist": "Hans Zimmer",
+        "title": "Dream Is Collapsing",
+        "why": "Long low root under a half-time hybrid percussion build"
+      },
+      {
+        "artist": "Zack Hemsey",
+        "title": "Mind Heist",
+        "why": "Sub held through layer changes instead of moving melodically"
+      },
+      {
+        "artist": "Two Steps from Hell",
+        "title": "Heart of Courage",
+        "why": "Low strings doubling the root on the big hits"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Fred Karlin and Rayburn Wright, On the Track: A Guide to Contemporary Film Scoring (2nd ed.), 2004",
+        "url": "",
+        "supports": "sections, phrase_ends"
+      },
+      {
+        "source": "Ed Friedland, Hal Leonard Bass Method Complete Edition, 1998",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "No dedicated Cinematic trailer bass method or real-player dataset found; the figure is reconstructed from scoring practice and hybrid low-end programming",
+        "url": "",
+        "supports": "skeleton, repetition, variation, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Cinematic/Bass/epic-ostinato",
+    "genre": "Cinematic",
+    "instrument": "Bass",
+    "style": "epic-ostinato",
+    "app_id": null,
+    "also_called": [
+      "ostinato-low-strings",
+      "epic-bass"
+    ],
+    "era_region": "US and Europe, about 1990-present",
+    "tempo_bpm": [
+      100,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 8th or 16th ostinato)",
+    "setup": "Low strings: cellos and double basses playing the ostinato in octaves, or a synth bass doubling them. Detached bowing or a short envelope so each note speaks.",
+    "skeleton": "Root on every 8th with an octave jump on the last 8th of the bar; the pattern is the cell, so the chord tone stays the root even when the harmony moves. Accents fall on beats 1 and 3 with the low drum.",
+    "figure_length_bars": 1,
+    "repetition": "Strict. The cell repeats for 8 or 16 bars while layers enter above; the bass is the anchor, not the melody.",
+    "variation": "The octave jump moves to the fifth, or drops out for one bar to let the upper layer state the cell alone.",
+    "phrase_ends": "Bar 4 keeps the cell and adds a fifth on the last 8th; bar 8 climbs 5-6-b7 or drops to the root and holds into the next section.",
+    "sections": {
+      "intro": "Cell stated alone in low strings, one octave down, at low velocity",
+      "verse": "Root 8ths with the octave jump, locked to the low drum",
+      "pre_chorus": "Cell continues; accents widen and the octave jump doubles to 16ths in the last bar",
+      "chorus": "Full low strings on the cell, octave jump on the last 8th, root doubled by low brass",
+      "bridge": "Cell drops to half notes or tacet while the upper strings take the ostinato",
+      "breakdown": "One long root per bar, no rhythm",
+      "solo": "Cell continues under the percussion feature, unaltered",
+      "outro": "Cell thins to root quarter notes and stops on a single low note"
+    },
+    "dynamics": "Accents on beats 1 and 3 (8-9), even 8ths at 6-7, octave jump 7-8. The line does not crescendo note by note; the section does.",
+    "register": "MIDI 28..48 (low strings; middle C = 60 = C3)",
+    "harmony": "Root and octave, with the fifth as the only alternative. Modal or minor-key harmony; the bass holds the tonic across chord changes where the cue is modal.",
+    "interplay": "Locks accent for accent with the low drum and the lower ostinato line. Leaves the upper octave to the melody and never doubles the cell in the same register as the violas.",
+    "fake_signs": [
+      "A walking or melodic bass under a repeating string cell",
+      "Even 8ths with no accent on 1 and 3, so the cell loses its weight",
+      "The bass changing notes every bar while the ostinato repeats",
+      "Legato bowing that smears the 8th rhythm",
+      "A bass fill at every 4-bar line instead of at layer boundaries"
+    ],
+    "references": [
+      {
+        "artist": "Hans Zimmer",
+        "title": "Time",
+        "why": "Low strings repeating a cell with accents on 1 and 3"
+      },
+      {
+        "artist": "Hans Zimmer",
+        "title": "Like a Dog Chasing Cars",
+        "why": "Heavy low string ostinato under layered brass"
+      },
+      {
+        "artist": "Two Steps from Hell",
+        "title": "Heart of Courage",
+        "why": "Octave low-string drive under an epic build"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Samuel Adler, The Study of Orchestration (4th ed.), 2016",
+        "url": "",
+        "supports": "skeleton, register"
+      },
+      {
+        "source": "Ed Friedland, Hal Leonard Bass Method Complete Edition, 1998",
+        "url": "",
+        "supports": "harmony, dynamics"
+      },
+      {
+        "source": "No dedicated Cinematic epic-ostinato bass method or real-player dataset found; the figure is reconstructed from orchestral ostinato practice",
+        "url": "",
+        "supports": "repetition, variation, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Cinematic/Bass/emotional-piano",
+    "genre": "Cinematic",
+    "instrument": "Bass",
+    "style": "emotional-piano",
+    "app_id": null,
+    "also_called": [
+      "piano-cue-bass",
+      "low-piano-left-hand"
+    ],
+    "era_region": "US and Europe, about 1980-present",
+    "tempo_bpm": [
+      60,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight grid with rubato)",
+    "setup": "Low piano left hand, or a solo cello doubling the piano's lowest note. In a small ensemble the bass is often the piano itself; when a separate bass enters it plays arco with no vibrato.",
+    "skeleton": "Root on beat 1 held for two beats, the fifth on beat 3, and a step down or a chromatic approach in the last beat. The bass moves only when the harmony moves, and it never plays a rhythm busier than the piano's left hand.",
+    "figure_length_bars": 2,
+    "repetition": "Very steady; the same root-fifth frame repeats while the right hand carries the melody.",
+    "variation": "The fifth becomes a third, or the last beat walks to the next root, at a phrase end.",
+    "phrase_ends": "Bar 4 holds the root through beat 4; bar 8 approaches the next chord by step or semitone and lets the piano cadence land alone.",
+    "sections": {
+      "intro": "Tacet; the piano plays alone",
+      "verse": "Root on 1, fifth on 3, held; no rhythm in between",
+      "pre_chorus": "Root moves to half notes with a stepwise descent; the piano thins",
+      "chorus": "Root and fifth in octaves, one note per half bar, under the string entry",
+      "bridge": "Long pedal on the tonic while the harmony passes above",
+      "breakdown": "Tacet under solo piano",
+      "solo": "Root only, one note per bar",
+      "outro": "Final root held to the end of the cue, then released"
+    },
+    "dynamics": "Soft: 4-6, with the beat-1 root slightly stronger than the fifth. The dynamic shape follows the piano's phrase, not a fixed pattern.",
+    "register": "MIDI 36..55 (low piano or cello; middle C = 60 = C3)",
+    "harmony": "Roots and fifths, with thirds only as passing notes. The bass follows the written chord, not a scale, and holds the tonic under modal passages.",
+    "interplay": "Follows the piano's left hand exactly, so the two do not collide. Leaves the tenor register free for the melody and drops out wherever the piano is exposed.",
+    "fake_signs": [
+      "A bass playing 8th notes under a slow piano theme",
+      "Bass and piano left hand doubling the same octave, which muddies the low end",
+      "Bass entering before the theme has been stated",
+      "Every note at the same velocity, ignoring the piano's phrase",
+      "A bass fill at the cadence instead of a held root"
+    ],
+    "references": [
+      {
+        "artist": "Michael Nyman",
+        "title": "The Heart Asks Pleasure First",
+        "why": "Piano-led cue where the low end stays out of the way"
+      },
+      {
+        "artist": "Thomas Newman",
+        "title": "Any Other Name",
+        "why": "Sparse low support under a piano theme"
+      },
+      {
+        "artist": "Yann Tiersen",
+        "title": "Comptine d'un autre ete",
+        "why": "Left-hand bass figure that carries harmony without rhythm"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1998",
+        "url": "",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Fred Karlin and Rayburn Wright, On the Track: A Guide to Contemporary Film Scoring (2nd ed.), 2004",
+        "url": "",
+        "supports": "sections, phrase_ends"
+      },
+      {
+        "source": "No dedicated Cinematic emotional-piano bass method or real-player dataset found; the figure is reconstructed from piano-cue practice",
+        "url": "",
+        "supports": "repetition, variation, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Cinematic/Bass/suspense-pulse",
+    "genre": "Cinematic",
+    "instrument": "Bass",
+    "style": "suspense-pulse",
+    "app_id": null,
+    "also_called": [
+      "tension-sub",
+      "pulse-bass"
+    ],
+    "era_region": "US and Europe, about 1970-present",
+    "tempo_bpm": [
+      70,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (metronomic pulse)",
+    "setup": "Synth sub with a short envelope, or a muted low piano note. The pulse is often the same layer as the drone; the bass is a clock, not a line.",
+    "skeleton": "Root on every 8th at an even low velocity, with no accent except beat 1. The pitch does not move until the harmony changes, and a semitone above the root (b2) appears as the tension marker in the last bar of a block.",
+    "figure_length_bars": 2,
+    "repetition": "Rigid and unvaried for 8 or 16 bars; the pulse is the suspense.",
+    "variation": "The pulse doubles to 16ths, or the b2 replaces the root on the last two 8ths of the bar.",
+    "phrase_ends": "No fill: the pulse either continues or stops. A stop on beat 4 of the last bar is the usual phrase end.",
+    "sections": {
+      "intro": "Long low drone, no pulse",
+      "verse": "Root 8ths at even velocity, no accent",
+      "pre_chorus": "Pulse doubles to 16ths and rises one velocity level",
+      "chorus": "Root 8ths with a b2 on the last 8th of every second bar",
+      "bridge": "Drone only, pulse out for 4 bars",
+      "breakdown": "Silence, or one low hit",
+      "solo": "Pulse under the percussion feature, pitch static",
+      "outro": "Pulse stops on a low root and lets it ring"
+    },
+    "dynamics": "Narrow: 3-5, with beat 1 at 6. No accents inside the bar, because an accent turns the clock into a groove.",
+    "register": "MIDI 28..43 (sub register; middle C = 60 = C3)",
+    "harmony": "Root only, with b2 as the tension interval and the fifth as a rare release. Modal and static.",
+    "interplay": "Locks to the pulsing synth or muted piano and stops with the drums so the silence is total. Leaves the high held tone untouched.",
+    "fake_signs": [
+      "A moving bassline under a static suspense drone",
+      "Accents or ghost notes inside the pulse",
+      "The pulse changing rhythm every bar",
+      "A fill or run at the stop",
+      "Sub notes long enough to smear the next pulse"
+    ],
+    "references": [
+      {
+        "artist": "Bernard Herrmann",
+        "title": "Prelude (Psycho)",
+        "why": "Static harmony with relentless rhythmic drive"
+      },
+      {
+        "artist": "Trent Reznor and Atticus Ross",
+        "title": "Hand Covers Bruise",
+        "why": "Low pulse and drone instead of a bassline"
+      },
+      {
+        "artist": "Clint Mansell",
+        "title": "Lux Aeterna",
+        "why": "A repeating low pulse that builds by density"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Fred Karlin and Rayburn Wright, On the Track: A Guide to Contemporary Film Scoring (2nd ed.), 2004",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Michel Chion, Audio-Vision: Sound on Screen, 1994",
+        "url": "",
+        "supports": "dynamics, interplay"
+      },
+      {
+        "source": "No dedicated Cinematic suspense-pulse bass method or real-player dataset found; the figure is reconstructed from thriller scoring practice",
+        "url": "",
+        "supports": "repetition, variation, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "Cinematic/Bass/action-percussion",
+    "genre": "Cinematic",
+    "instrument": "Bass",
+    "style": "action-percussion",
+    "app_id": null,
+    "also_called": [
+      "action-low-end",
+      "chase-bass"
+    ],
+    "era_region": "US and Europe, about 1995-present",
+    "tempo_bpm": [
+      120,
+      170
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16th grid)",
+    "setup": "Synth sub plus low strings playing short staccato notes. The bass is an accent layer, not a groove: every note lands on a drum hit and stops before the next.",
+    "skeleton": "Root on beat 1 and on the 'a' of 2, doubling the kick cell; a fifth on the 'and' of 4. Notes are short, with silence between them, so the accent map of the drums reads through.",
+    "figure_length_bars": 2,
+    "repetition": "The cell repeats for 4 bars, then the accents displace with the drums at the next cut.",
+    "variation": "The fifth moves to b7, or the last two 16ths become a chromatic pickup into the next sequence.",
+    "phrase_ends": "Bar 4 ends on a short root hit with one beat of silence; bar 8 runs 5-b7-A into the next sequence and stops.",
+    "sections": {
+      "intro": "One low hit on beat 1, no pulse",
+      "verse": "Short roots on the kick cell, fifth on the 'and' of 4",
+      "pre_chorus": "Roots double to 16ths and the last beat clears for the hit",
+      "chorus": "Root and fifth on every accent, with the low strings doubling the sub",
+      "bridge": "Break: one long low note, then the cell returns displaced",
+      "breakdown": "Tacet except the final hit",
+      "solo": "Bass accents the percussion feature with short root hits",
+      "outro": "Final root on the cut, short, no ring"
+    },
+    "dynamics": "Hard and even: 8-9 on every accent, no soft notes. The rest between notes matters more than the note itself.",
+    "register": "MIDI 28..50 (sub and low strings; middle C = 60 = C3)",
+    "harmony": "Root and fifth, with b7 as the colour tone. No scale runs; the bass marks accents, it does not solo.",
+    "interplay": "Shares one accent map with kick, low toms and low strings. Every note is a hit; the bass never plays across a picture cut.",
+    "fake_signs": [
+      "A continuous 8th-note bass under a cut-driven percussion track",
+      "Notes left ringing across the next hit",
+      "A bass run or fill at the cut instead of a single accent",
+      "Bass accents that do not line up with the kick",
+      "The bass soloing under an action cue"
+    ],
+    "references": [
+      {
+        "artist": "Hans Zimmer",
+        "title": "Molossus",
+        "why": "Short low hits sharing the accent map with percussion"
+      },
+      {
+        "artist": "Junkie XL",
+        "title": "Brothers in Arms",
+        "why": "Cut-driven low end with silence between hits"
+      },
+      {
+        "artist": "Steve Jablonsky",
+        "title": "Arrival to Earth",
+        "why": "Low strings and sub doubling the accents"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Fred Karlin and Rayburn Wright, On the Track: A Guide to Contemporary Film Scoring (2nd ed.), 2004",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer (2nd ed.), 2017",
+        "url": "",
+        "supports": "setup, interplay"
+      },
+      {
+        "source": "No dedicated Cinematic action-percussion bass method or real-player dataset found; the figure is reconstructed from action scoring practice",
+        "url": "",
+        "supports": "repetition, variation, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Cinematic/Bass/fantasy-orchestral",
+    "genre": "Cinematic",
+    "instrument": "Bass",
+    "style": "fantasy-orchestral",
+    "app_id": null,
+    "also_called": [
+      "waltz-bass",
+      "orchestral-waltz-low"
+    ],
+    "era_region": "US and Europe, about 1930-present",
+    "tempo_bpm": [
+      90,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 3/4 waltz)",
+    "setup": "Double basses and cellos, pizzicato for the light waltzes and arco for the broad ones, with the root doubled by bassoon or low brass at the peak.",
+    "skeleton": "Root on beat 1, fifth on beat 2 and beat 3, light and detached. The pattern holds for 8 or 16 bars; the only change is a passing third or a walk to the next root at the phrase end.",
+    "figure_length_bars": 2,
+    "repetition": "Steady for a whole waltz section; the melody and inner strings supply the interest.",
+    "variation": "The third replaces the fifth on beat 3, or the beat-3 note drops an octave, at the B section.",
+    "phrase_ends": "Bar 4 keeps the frame and adds a passing note on beat 3; bar 8 walks 5-b7-A into the return of the theme.",
+    "sections": {
+      "intro": "Tacet under the harp or solo wind",
+      "verse": "Root, fifth, fifth, pizzicato, light",
+      "pre_chorus": "Crescendo on the same frame; beat 3 moves to the third",
+      "chorus": "Arco, root and fifth with the low brass doubling, wider tone",
+      "bridge": "Relative key; the frame continues but thinner",
+      "breakdown": "Tacet under the solo wind",
+      "solo": "Light pizzicato frame under the solo",
+      "outro": "Frame slows and stops on the tonic on beat 1 with a timpani roll"
+    },
+    "dynamics": "Beat 1 at 7-8, beats 2 and 3 at 4-5. The lilt comes from that difference; even velocity flattens the waltz.",
+    "register": "MIDI 28..55 (basses and cellos; middle C = 60 = C3)",
+    "harmony": "Root, fifth and third, all chord tones. The waltz frame outlines the harmony on its own; chromatic notes appear only as approaches at phrase ends.",
+    "interplay": "Frames the waltz for the melody and the inner strings. Leaves beats 2 and 3 light so the 'pah-pah' chords sit above the bass without crowding it.",
+    "fake_signs": [
+      "Root on all three beats, which erases the waltz lilt",
+      "A pop backbeat or a 4/4 bass figure under a 3/4",
+      "Heavy legato bowing that blurs beats 2 and 3",
+      "A bass fill or run at every phrase end",
+      "The bass in the same octave as the cello melody"
+    ],
+    "references": [
+      {
+        "artist": "Howard Shore",
+        "title": "The Shire",
+        "why": "Light 3/4 frame with pizzicato low strings"
+      },
+      {
+        "artist": "John Williams",
+        "title": "Hedwig's Theme",
+        "why": "Waltz bass under a celesta melody"
+      },
+      {
+        "artist": "Joe Hisaishi",
+        "title": "The Path of the Wind",
+        "why": "Waltz-like travel cue with a clear root-fifth frame"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Samuel Adler, The Study of Orchestration (4th ed.), 2016",
+        "url": "",
+        "supports": "skeleton, register"
+      },
+      {
+        "source": "Nikolai Rimsky-Korsakov, Principles of Orchestration, 1922",
+        "url": "",
+        "supports": "harmony, dynamics"
+      },
+      {
+        "source": "No dedicated Cinematic fantasy-orchestral bass method or real-player dataset found; the figure is reconstructed from orchestral waltz practice",
+        "url": "",
+        "supports": "repetition, variation, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Cinematic/Bass/ambient-score",
+    "genre": "Cinematic",
+    "instrument": "Bass",
+    "style": "ambient-score",
+    "app_id": null,
+    "also_called": [
+      "drone-bass",
+      "sub-drone"
+    ],
+    "era_region": "US and Europe, about 1975-present",
+    "tempo_bpm": [
+      50,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (no countable pulse in most cues)",
+    "setup": "A sustained sub drone, bowed double bass, or a low synth pad with the attack removed. One note can last a whole section.",
+    "skeleton": "One root per bar, held for the full bar, with a fifth appearing only at a texture change. There is no rhythm and no re-articulation; the note is a floor, not a line.",
+    "figure_length_bars": 2,
+    "repetition": "Static. The drone holds for 8 or 16 bars; the harmonic change is the only event.",
+    "variation": "The fifth replaces the root for one bar, or a chromatic approach slides into the next section.",
+    "phrase_ends": "No fill. The drone either continues into the next texture or fades under it.",
+    "sections": {
+      "intro": "Drone alone, no harmony change",
+      "verse": "One root per bar, held",
+      "pre_chorus": "Fifth enters under the pad swell",
+      "chorus": "Root and fifth alternating by bar, still sustained",
+      "bridge": "Drone drops out for 4 bars",
+      "breakdown": "Silence",
+      "solo": "Drone with a slow filter opening",
+      "outro": "Drone fades with the last texture"
+    },
+    "dynamics": "Very low and even: 2-4. Any change is a slow fade, not an accent.",
+    "register": "MIDI 28..45 (sub and low strings; middle C = 60 = C3)",
+    "harmony": "Tonic drone, with the fifth as the only consonant alternative. Modal, often without a third.",
+    "interplay": "Sits under the pad and never marks a chord change. Leaves the midrange and the top to the sustained material and uses silence as an event.",
+    "fake_signs": [
+      "A rhythmic bass figure under a static pad",
+      "Notes re-articulated every bar, which adds a pulse the cue does not have",
+      "Short notes with no release",
+      "A bass fill or movement at the texture change",
+      "Drone and pad in the same octave, so the low end loses its floor"
+    ],
+    "references": [
+      {
+        "artist": "Brian Eno",
+        "title": "1/1 (Music for Airports)",
+        "why": "Static low drone under slow harmonic change"
+      },
+      {
+        "artist": "Vangelis",
+        "title": "Blade Runner Blues",
+        "why": "Long sub under sustained pads"
+      },
+      {
+        "artist": "Hans Zimmer",
+        "title": "Cornfield Chase",
+        "why": "Minimal low end under a repeating upper figure"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Brian Eno, liner notes to Ambient 1: Music for Airports, 1978",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "David Toop, Ocean of Sound, 1995",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "No dedicated Cinematic ambient-score bass method or real-player dataset found; the figure is reconstructed from ambient practice",
+        "url": "",
+        "supports": "repetition, variation, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "Cinematic/Bass/western-score",
+    "genre": "Cinematic",
+    "instrument": "Bass",
+    "style": "western-score",
+    "app_id": null,
+    "also_called": [
+      "western-pizz",
+      "lope-bass"
+    ],
+    "era_region": "US, about 1939-present",
+    "tempo_bpm": [
+      80,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (6/8 lope: heavy first dotted quarter, light second)",
+    "setup": "Upright bass pizzicato, or low strings with a short detached bow. No electric bass and no sub; the sound is acoustic and dry.",
+    "skeleton": "Root on the first dotted quarter, fifth on the second, with a two-note pickup on the last 16ths of the bar leaning into the next. The bass and the bass drum land together on the heavy beat.",
+    "figure_length_bars": 2,
+    "repetition": "The lope repeats for 8 or 16 bars; the melody and the upper strings carry the variation.",
+    "variation": "A walking pickup replaces the fifth, or the octave appears on the second dotted quarter at the B section.",
+    "phrase_ends": "Bar 4 adds a two-note pickup; bar 8 walks 5-6-b7 or drops to the root and holds for the final hit.",
+    "sections": {
+      "intro": "Tacet under the solo guitar or harmonica",
+      "verse": "Root on the heavy beat, fifth on the light beat, pickup at the bar end",
+      "pre_chorus": "Pickup doubles to 8ths and the fifth moves to the sixth",
+      "chorus": "Full lope with the root doubled by timpani and low brass",
+      "bridge": "Minor or modal B section with the lope intact",
+      "breakdown": "Root only on the heavy beat, no fifth",
+      "solo": "Lope under the solo with a walking pickup",
+      "outro": "Two-bar tag, final root on the downbeat with the full chord"
+    },
+    "dynamics": "Heavy beat 7-8, light beat 4-5, pickup 5-6. The contrast between the two dotted quarters is the style.",
+    "register": "MIDI 33..55 (upright bass; middle C = 60 = C3)",
+    "harmony": "Root and fifth, with the sixth and b7 on the pickup. Chord tones only; no scale runs except the pickup.",
+    "interplay": "Locks with the bass drum on the heavy beat and with the upper strings on the light beat. Leaves the melody's octave clear and never fills the lope's gap.",
+    "fake_signs": [
+      "A straight 4/4 walking bass under a 6/8 lope",
+      "Equal weight on both dotted quarters",
+      "A descending pentatonic run in every bar",
+      "Electric bass or sub synth in a period western cue",
+      "The pickup played on the beat instead of leaning into the next bar"
+    ],
+    "references": [
+      {
+        "artist": "Ennio Morricone",
+        "title": "The Good, the Bad and the Ugly (Main Title)",
+        "why": "Pizzicato lope under a solo line"
+      },
+      {
+        "artist": "Elmer Bernstein",
+        "title": "The Magnificent Seven",
+        "why": "March-like western bass with a strong heavy beat"
+      },
+      {
+        "artist": "Jerome Moross",
+        "title": "The Big Country",
+        "why": "Wide 6/8 lope with open intervals"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Kathryn Kalinak, Film Music: A Very Short Introduction, 2010",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Ed Friedland, Hal Leonard Bass Method Complete Edition, 1998",
+        "url": "",
+        "supports": "harmony, register, dynamics"
+      },
+      {
+        "source": "No dedicated Cinematic western-score bass method or real-player dataset found; the figure is reconstructed from period scoring practice",
+        "url": "",
+        "supports": "repetition, variation, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  }
+]

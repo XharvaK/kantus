@@ -1,0 +1,432 @@
+[
+  {
+    "id": "Nordic/Bass/polska",
+    "genre": "Nordic",
+    "instrument": "Bass",
+    "style": "polska",
+    "app_id": null,
+    "also_called": [
+      "polsk bas",
+      "polska bass"
+    ],
+    "era_region": "Sweden, Norway, Denmark, Finland and the Nordic diaspora, 1700s to present",
+    "tempo_bpm": [
+      96,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "akssak",
+    "swing": "none; the line follows the tune's long-short-short beat. Beat 1 is the long root, beat 2 is often open, and beat 3 is the short lift. This is not a waltz oom-pah-pah.",
+    "setup": "Double bass with gut or synthetic strings and fingers, or a warm electric bass with flatwounds and the tone rolled off. The bass may share the low end with a harmonium or accordion drone, so it can stay simple.",
+    "skeleton": "Root on the long beat 1, held through most of the beat; beat 2 is often open or gets a short passing tone; a fifth or octave on beat 3 gives the lift. The line leans across the bar; it does not pump root-fifth-root on every beat.",
+    "figure_length_bars": 2,
+    "repetition": "One-bar cell repeated across an 8-bar strain, with the root changing with the chord; the dance needs a stable long beat 1.",
+    "variation": "Adds a dead-note ghost on beat 2 or an octave pickup at the end of bar 3 or bar 7; keeps beat 2 light.",
+    "phrase_ends": "A fifth-to-chromatic approach in the last beat of bar 4; a longer walk (5, 6, b7, A) in bar 8 into the next strain.",
+    "sections": {
+      "intro": "Tacet, or a single long tonic under the fiddle; enter on the first full strain.",
+      "verse": "A part: root on the long beat 1, fifth or octave on beat 3, beat 2 open; leave the fiddle's ornaments clear.",
+      "pre_chorus": "Last 2 bars before the B part: add a short passing tone on beat 2 and a fifth on the 'and' of 3.",
+      "chorus": "B part: fuller tone, a stronger octave on beat 3, and a short pickup at the end of bar 4; the long beat 1 stays the anchor.",
+      "bridge": "A C part or mode shift: hold a tonic pedal or move to the new root on beat 1 only.",
+      "breakdown": "Rest for 2 to 4 bars, or hold a single low tonic under the fiddle.",
+      "solo": "Spelmans solo over the same cell; keep the long beat 1 and the lift on 3, and avoid busy walking.",
+      "outro": "Final strain: simplify to root on 1 and fifth on 3, then a long tonic."
+    },
+    "dynamics": "Root on 1 is strong (8-9), the fifth or octave on 3 is medium (6-7), ghost notes are soft (3-4); beat 2 is often silent.",
+    "register": "MIDI 28..52 (E1 to E3; middle C = 60 = C3)",
+    "harmony": "Roots, fifths, octaves and occasional modal colour (b3, 4, b7); approach the next root by step or with a chromatic A at the end of a strain. The test chart is D minor with natural-minor colour and a raised sixth available.",
+    "interplay": "Locks to the kick on the long beat 1 and the lift on beat 3; leaves beat 2 to the fiddle's short bow and the accordion's light chord; never masks the melody's ornaments.",
+    "fake_signs": [
+      "Pumping root-fifth-root on all three beats, which turns the polska into a waltz.",
+      "Playing a constant walking line under the melody.",
+      "Putting the strongest note on beat 2 instead of the long beat 1.",
+      "Adding a chord change every bar.",
+      "Playing with a bright, clicky attack that covers the fiddle's low register."
+    ],
+    "references": [
+      {
+        "artist": "Väsen and Hawktail",
+        "title": "Strykarepolska",
+        "why": "Double bass locks to the long beat 1 and leaves air on beat 2."
+      },
+      {
+        "artist": "Väsen and Hawktail",
+        "title": "Your Town Polska",
+        "why": "A modern polska with a clear bass pulse under ornamented fiddle."
+      },
+      {
+        "artist": "Hedningarna",
+        "title": "Kruspolska",
+        "why": "A drone-heavy polska with a low end that leans on the first beat."
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Nordic folk bass method found; the line is described from the dance rhythm research and the folk-music textbooks cited here",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "Mats Nilsson, The Swedish Polska, 2017",
+        "url": "",
+        "supports": "skeleton, feel"
+      },
+      {
+        "source": "Bjørn Aksdal and Sven Nyhus (eds.), Fanitullen: Innføring i norsk og samisk folkemusikk, 1993",
+        "url": "",
+        "supports": "era_region, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "Nordic/Bass/halling",
+    "genre": "Nordic",
+    "instrument": "Bass",
+    "style": "halling",
+    "app_id": null,
+    "also_called": [
+      "hallingbass",
+      "halling dance bass"
+    ],
+    "era_region": "Norway, especially Hallingdal, Valdres and Telemark, 1700s to present",
+    "tempo_bpm": [
+      104,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the duple pulse is springy but even, with a lift on the 'and' of 2.",
+    "setup": "Double bass or a warm electric bass with flatwounds; the accordion may share the low end, so the bass can stay sparse.",
+    "skeleton": "Root on beat 1, fifth on beat 2, with a short pickup on the 'and' of 2. The second beat is light and short; the line is more rhythmic than the polska's but still leaves the fiddle's ornaments clear.",
+    "figure_length_bars": 2,
+    "repetition": "A two-bar cell with a stable first beat and a small pickup in bar 2; the dancer needs a clear spring.",
+    "variation": "Adds a dead-note ghost on the 'a' of 1 or an octave pickup on the 'a' of 2; keeps the second beat light.",
+    "phrase_ends": "A fifth-to-chromatic approach in the last beat of bar 4; a short walk (5, 6, A) in bar 8 into the next strain.",
+    "sections": {
+      "intro": "Tacet, or a single tonic under the fiddle; enter on the first full strain.",
+      "verse": "A part: root on 1, fifth on 2, pickup on the 'and' of 2.",
+      "pre_chorus": "Last 2 bars before the B part: add a passing tone on the 'a' of 1 and a stronger pickup on the 'and' of 2.",
+      "chorus": "B part: fuller tone, a stronger fifth on 2, and a short pickup at the end of bar 4.",
+      "bridge": "A C part or slower halling variant: hold a pedal or play only beat 1.",
+      "breakdown": "Rest for 2 to 4 bars, or hold a single low tonic.",
+      "solo": "Solo dance section over the same cell; keep the spring and avoid busy walking.",
+      "outro": "Final strain: root on 1, fifth on 2, then a long tonic."
+    },
+    "dynamics": "Root on 1 is strong (8-9), fifth on 2 is medium (6-7), the pickup is light (4-5); ghost notes are soft (3).",
+    "register": "MIDI 28..52 (E1 to E3; middle C = 60 = C3)",
+    "harmony": "Roots, fifths and octaves with occasional modal colour (b3, 4, b7); approach the next root by step or with a chromatic A at the end of a strain.",
+    "interplay": "Locks to the kick on 1 and the pickup on the 'and' of 2; leaves beat 2's chord to the accordion and the fiddle's ornaments to the melody.",
+    "fake_signs": [
+      "A heavy rock backbeat on 2 with a long, loud note.",
+      "Pumping eighth notes through the whole bar.",
+      "Ignoring the pickup on the 'and' of 2, which removes the spring.",
+      "A bright, clicky attack that covers the fiddle.",
+      "Adding a chord change every bar."
+    ],
+    "references": [
+      {
+        "artist": "Annbjørg Lien",
+        "title": "Halling Etter Mosafinn",
+        "why": "A solo halling with a clear heavy 1 and a light, springy 2."
+      },
+      {
+        "artist": "Annbjørg Lien",
+        "title": "Nordfjordhallingen",
+        "why": "A dance pulse with air around the beat and room for ornament."
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Nordic folk bass method found; the line is described from the dance rhythm research and the folk-music textbooks cited here",
+        "url": "",
+        "supports": "skeleton, sections, harmony"
+      },
+      {
+        "source": "Bjørn Aksdal and Sven Nyhus (eds.), Fanitullen: Innføring i norsk og samisk folkemusikk, 1993",
+        "url": "",
+        "supports": "era_region, feel"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "Nordic/Bass/waltz",
+    "genre": "Nordic",
+    "instrument": "Bass",
+    "style": "waltz",
+    "app_id": null,
+    "also_called": [
+      "valsbass",
+      "waltz bass"
+    ],
+    "era_region": "Sweden, Norway, Denmark, Finland and the Nordic diaspora, 1800s to present",
+    "tempo_bpm": [
+      84,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; three even beats. This is the waltz, not the polska: do not add the long-short-short lilt.",
+    "setup": "Double bass or a warm electric bass with flatwounds; the accordion or piano shares the harmony, so the bass can play a simple root-fifth waltz.",
+    "skeleton": "Root on beat 1, fifth on beats 2 and 3, light and legato. The classic waltz oom-pah-pah, but softer and rounder than a pop waltz; beat 1 is the only strong beat.",
+    "figure_length_bars": 2,
+    "repetition": "A steady one-bar cell across 8-bar strains; the waltz needs a clear turning pulse, not a busy line.",
+    "variation": "Adds a third on beat 3 or a short passing tone on the 'and' of 2; keeps the three beats even.",
+    "phrase_ends": "A fifth-to-chromatic approach in the last beat of bar 4; a short walk (5, 6, b7, A) in bar 8 into the next strain.",
+    "sections": {
+      "intro": "Tacet, or a single tonic under the fiddle; enter on the first full strain.",
+      "verse": "A part: root on 1, fifth on 2 and 3, light and even.",
+      "pre_chorus": "Last 2 bars before the B part: add a passing tone on the 'and' of 2 and a stronger fifth on 3.",
+      "chorus": "B part: fuller tone, a third on beat 3, and a short pickup at the end of bar 4.",
+      "bridge": "A C part or minor-key waltz: hold a pedal or play only beat 1.",
+      "breakdown": "Rest for 2 to 4 bars, or hold a single low tonic.",
+      "solo": "Spelmans solo over the same cell; keep the even waltz pulse and avoid busy walking.",
+      "outro": "Final strain: root on 1, fifth on 2 and 3, then a long tonic."
+    },
+    "dynamics": "Root on 1 is strong (7-8), fifths on 2 and 3 are medium (5-6); no accent on 2 or 3 that would sound like a backbeat.",
+    "register": "MIDI 28..52 (E1 to E3; middle C = 60 = C3)",
+    "harmony": "Roots, fifths, thirds and occasional modal colour; the waltz may be major or minor. Approach the next root by step or with a chromatic A at the end of a strain.",
+    "interplay": "Locks to the kick on 1 and the chord on 2 and 3; leaves the offbeats for the accordion or piano; never masks the melody's turn.",
+    "fake_signs": [
+      "Playing the polska's long-short-short lilt over a waltz.",
+      "A rock backbeat on 2 with a long, loud note.",
+      "Pumping all three beats with the same accent.",
+      "A constant walking line that obscures the waltz turn.",
+      "A bright, clicky attack that covers the melody."
+    ],
+    "references": [
+      {
+        "artist": "Väsen",
+        "title": "Josefins Dopvals",
+        "why": "A light, even waltz with a clear 1 and soft 2 and 3."
+      },
+      {
+        "artist": "Hedningarna",
+        "title": "Ful-Valsen",
+        "why": "A dark folk waltz with a drone and a steady turning pulse."
+      },
+      {
+        "artist": "Väsen",
+        "title": "Vals efter Gustaf Strutz",
+        "why": "Traditional waltz phrasing with air around the beat."
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Nordic folk bass method found; the line is described from the dance rhythm research and the folk-music textbooks cited here",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Bjørn Aksdal et al., Trollstilt: Lærebok i tradisjonsmusikk, 1998",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Bjørn Aksdal and Sven Nyhus (eds.), Fanitullen: Innføring i norsk og samisk folkemusikk, 1993",
+        "url": "",
+        "supports": "era_region, feel"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Nordic/Bass/schottis",
+    "genre": "Nordic",
+    "instrument": "Bass",
+    "style": "schottis",
+    "app_id": null,
+    "also_called": [
+      "schottische bass",
+      "skottis bass"
+    ],
+    "era_region": "Sweden, Norway, Denmark and the Nordic diaspora, 1800s to present",
+    "tempo_bpm": [
+      100,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a light hop, not a shuffle. The second beat is a lift, not a backbeat.",
+    "setup": "Double bass or a warm electric bass with flatwounds; the accordion or piano plays the offbeat chords, so the bass can stay on root and fifth.",
+    "skeleton": "Root on beat 1, fifth on beat 2, with a short octave or chromatic pickup on the 'a' of 2. The second beat is a lift; the bass should not sound like a rock backbeat.",
+    "figure_length_bars": 2,
+    "repetition": "A two-bar cell with a stable first beat and a small hop in bar 2.",
+    "variation": "Adds a dead-note ghost on the 'a' of 1 or an octave pickup on the 'a' of 2; keeps the second beat light.",
+    "phrase_ends": "A fifth-to-chromatic approach in the last beat of bar 4; a short walk (5, 6, A) in bar 8 into the next strain.",
+    "sections": {
+      "intro": "Tacet, or a single tonic under the fiddle; enter on the first full strain.",
+      "verse": "A part: root on 1, fifth on 2, pickup on the 'a' of 2.",
+      "pre_chorus": "Last 2 bars before the B part: add a passing tone on the 'a' of 1 and a stronger pickup on the 'a' of 2.",
+      "chorus": "B part: fuller tone, a stronger fifth on 2, and a short pickup at the end of bar 4.",
+      "bridge": "A C part or minor-key schottis: hold a pedal or play only beat 1.",
+      "breakdown": "Rest for 2 to 4 bars, or hold a single low tonic.",
+      "solo": "Spelmans solo over the same cell; keep the hop and avoid busy walking.",
+      "outro": "Final strain: root on 1, fifth on 2, then a long tonic."
+    },
+    "dynamics": "Root on 1 is strong (7-8), fifth on 2 is medium (5-6), the pickup is light (4); the offbeat chord is left to the accordion.",
+    "register": "MIDI 28..52 (E1 to E3; middle C = 60 = C3)",
+    "harmony": "Roots, fifths and octaves with occasional modal colour; approach the next root by step or with a chromatic A at the end of a strain.",
+    "interplay": "Locks to the kick on 1 and the pickup on the 'a' of 2; leaves the offbeat chord to the accordion or piano; never masks the melody's hop.",
+    "fake_signs": [
+      "A heavy rock backbeat on 2 with a long, loud note.",
+      "Turning the schottis into a fast polka with a driving 16th bass.",
+      "Ignoring the pickup on the 'a' of 2, which removes the hop.",
+      "Pumping eighth notes through the whole bar.",
+      "A bright, clicky attack that covers the melody."
+    ],
+    "references": [
+      {
+        "artist": "Väsen",
+        "title": "Skräplandschottis",
+        "why": "A light, hopping schottis with a clear offbeat lift."
+      },
+      {
+        "artist": "Väsen",
+        "title": "Garageschottis",
+        "why": "A loose, playful schottis with a second-beat lift."
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Nordic folk bass method found; the line is described from the dance rhythm research and the folk-music textbooks cited here",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Bjørn Aksdal et al., Trollstilt: Lærebok i tradisjonsmusikk, 1998",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Bjørn Aksdal and Sven Nyhus (eds.), Fanitullen: Innføring i norsk og samisk folkemusikk, 1993",
+        "url": "",
+        "supports": "era_region, feel"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "Nordic/Bass/drone-tunes",
+    "genre": "Nordic",
+    "instrument": "Bass",
+    "style": "drone-tunes",
+    "app_id": null,
+    "also_called": [
+      "drone bass",
+      "bordun bass"
+    ],
+    "era_region": "Sweden, Norway, Finland and the Nordic diaspora, 1700s to present",
+    "tempo_bpm": [
+      60,
+      96
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the pulse is steady and open, with no backbeat. The tunes are modal drones, not chord progressions.",
+    "setup": "Double bass or a warm electric bass; the bass is the drone, often with a harmonium or fiddle holding the same tonic. No chord changes are needed.",
+    "skeleton": "A continuous tonic drone, usually root and fifth, held across the bar. The bass may move to the fifth or octave at a phrase turn, but it returns to the tonic. The tune is modal, not a chord progression.",
+    "figure_length_bars": 4,
+    "repetition": "A long drone repeated for the whole strain; the melody carries the variation.",
+    "variation": "Moves to the fifth or octave for one beat at a phrase turn, then returns to the tonic; never adds a chord change.",
+    "phrase_ends": "A fifth or octave at the end of bar 8, then a return to the tonic; no cadence.",
+    "sections": {
+      "intro": "Drone alone or with the harmonium for 4 to 8 bars.",
+      "verse": "A part: tonic drone, root and fifth, no chord changes.",
+      "pre_chorus": "Last 2 bars before the B part: move to the fifth for one beat, then back to the tonic.",
+      "chorus": "B part: the same drone with a slightly stronger tone; the melody is the focus.",
+      "bridge": "A C part or mode shift: move the drone to the new tonic only if the mode changes.",
+      "breakdown": "Drone alone, or rest and let the harmonium hold the tonic.",
+      "solo": "Melodic solo over the drone; the bass stays on the tonic and fifth.",
+      "outro": "Fade on the tonic drone, or end on a single low tonic."
+    },
+    "dynamics": "Soft to medium (4-6); the drone should support the melody without pulsing like a pop bass. A slight swell at the phrase turn is enough.",
+    "register": "MIDI 28..48 (E1 to C3; middle C = 60 = C3)",
+    "harmony": "Modal, not functional: the drone is the tonic and fifth. The melody may use b3, 4, 5, b7 or a raised fourth; do not add chord changes or a V-I cadence.",
+    "interplay": "Locks to the harmonium or fiddle drone on the tonic and fifth; leaves the melody free to move through the mode; never implies a chord progression.",
+    "fake_signs": [
+      "Playing a pop bass line with chord changes under a static drone.",
+      "Adding a V-I cadence at the end of the strain.",
+      "Pulsing eighth notes as if the tune were a pop song.",
+      "A bright, clicky attack that covers the drone.",
+      "Moving the bass to a new root when the mode has not changed."
+    ],
+    "references": [
+      {
+        "artist": "Annbjørg Lien",
+        "title": "Droneslaget",
+        "why": "A drone-led tune with a static harmonic field and a free melody."
+      },
+      {
+        "artist": "Väsen",
+        "title": "Långdrösen",
+        "why": "A long, drone-like tune with a steady, open pulse."
+      },
+      {
+        "artist": "Hedningarna",
+        "title": "Gorrlaus",
+        "why": "A dark, drone-heavy folk tune with a processional feel."
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Nordic folk bass method found; the line is described from the dance rhythm research and the folk-music textbooks cited here",
+        "url": "",
+        "supports": "skeleton, sections, harmony"
+      },
+      {
+        "source": "Bjørn Aksdal and Sven Nyhus (eds.), Fanitullen: Innføring i norsk og samisk folkemusikk, 1993",
+        "url": "",
+        "supports": "era_region, feel"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low"
+    }
+  }
+]

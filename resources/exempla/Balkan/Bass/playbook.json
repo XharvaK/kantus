@@ -1,0 +1,1071 @@
+[
+  {
+    "id": "Balkan/Bass/kopanitsa",
+    "genre": "Balkan",
+    "instrument": "Bass",
+    "style": "kopanitsa",
+    "app_id": null,
+    "also_called": [
+      "kopanica",
+      "kopanitza",
+      "gankino horo"
+    ],
+    "era_region": "Bulgaria, 20th century to present",
+    "tempo_bpm": [
+      120,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "11/8",
+        "grouping": "4+4+6+4+4"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight sixteenths; the lift comes from the grouping, not from swing)",
+    "setup": "Electric bass, fingers, worn roundwound strings, tone rolled back; in a brass-band setting the tuba doubles the same line an octave down.",
+    "skeleton": "Root on 1, 9 and 15, fifth on 5, 13 and 19, held through each group; a chromatic approach on 22 into the next bar. The bass lands with the kick dum, never with the snare tek.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar cell repeated; the root and fifth positions are fixed by the dance.",
+    "variation": "Pops to the octave on 13 or turns the final approach into a dead note; 1-2 steps.",
+    "phrase_ends": "A fifth to root lift in the last group of bar 4; a 5, b7, 6, 5, 4, A walk in bar 8.",
+    "sections": {
+      "intro": "Tacet, or one sustained tonic under the accordion for 4 bars.",
+      "verse": "Root on 1, 9 and 15, fifth on 5, 13 and 19, held through each group, no fills.",
+      "pre_chorus": "Last 2 bars: pedal on the dominant and a chromatic approach on 22.",
+      "chorus": "Adds the octave on 13 and a fifth on 22, higher velocity, locked to the kick.",
+      "bridge": "Pedal on the tonic under the clarinet solo; drops out for 4 bars.",
+      "breakdown": "Tacet, or one root per bar under the tapan.",
+      "solo": "Repeats the cell under the clarinet or accordion solo.",
+      "outro": "Final root on the last dum, held, then a short chromatic fall."
+    },
+    "dynamics": "Roots 8-9, fifths 5-7, approach 4-5; the long 3-group is held, not re-attacked.",
+    "register": "MIDI 33..50",
+    "harmony": "",
+    "interplay": "Locks to the kick dum; leaves the tek to the snare and the space between group heads to the clarinet.",
+    "fake_signs": [
+      "A root on every eighth",
+      "Equal note lengths through the 3-group",
+      "A walking line that ignores the group heads",
+      "Slap or pop attacks in a wedding-band line"
+    ],
+    "references": [
+      {
+        "artist": "Ivo Papasov",
+        "title": "Kopanitsa (Orpheus Ascending, 1989)",
+        "why": "Wedding-band drive and clarinet phrasing over the 11/8, with the drum set marking the five group heads."
+      },
+      {
+        "artist": "Ivo Papasov",
+        "title": "Balkanology (1991)",
+        "why": "Electric bass and accordion locking to the tapan under fast dance tempos."
+      },
+      {
+        "artist": "Kočani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "Asymmetric-meter brass playing with a heavy low end and a busy tapan."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "variation, phrase_ends"
+      },
+      {
+        "source": "Borislav Petrov, Bulgarian Rhythms: Past, Present and Future, Dutch Journal of Music Theory 17(3), 2012",
+        "url": "",
+        "supports": "meters"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Balkan/Bass/ruchenitsa",
+    "genre": "Balkan",
+    "instrument": "Bass",
+    "style": "ruchenitsa",
+    "app_id": null,
+    "also_called": [
+      "rachenitsa",
+      "ruchenica",
+      "handkerchief dance"
+    ],
+    "era_region": "Bulgaria, 20th century to present",
+    "tempo_bpm": [
+      140,
+      180
+    ],
+    "meters": [
+      {
+        "meter": "7/8",
+        "grouping": "4+4+6"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight sixteenths; the lift comes from the grouping, not from swing)",
+    "setup": "Electric bass, fingers, bright enough to cut through the accordion and clarinet.",
+    "skeleton": "Root on 1 and 9, fifth on 5 and 11, octave on 13, chromatic approach on 14; the long 3-group carries the movement.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar cell repeated; the 2+2+3 pulse is fixed.",
+    "variation": "A dead note on 4 or the octave brought back to the fifth on 13; 1-2 steps.",
+    "phrase_ends": "A running R, 5, b7, 5, 4, A turnaround through the 3-group.",
+    "sections": {
+      "intro": "Tacet until the tapan has played one bar.",
+      "verse": "Root on 1 and 9, fifth on 5 and 11, octave on 13.",
+      "pre_chorus": "Last 2 bars: dominant pedal, approach on 14.",
+      "chorus": "Adds the octave on 5 and a fifth on 13, louder.",
+      "bridge": "Pedal on the tonic under the clarinet solo.",
+      "breakdown": "Tacet, or one root per bar.",
+      "solo": "Repeats the cell under the solo.",
+      "outro": "Final root on the last dum."
+    },
+    "dynamics": "Roots 8, fifths 5-6, octave 5, approach 4.",
+    "register": "MIDI 33..50",
+    "harmony": "",
+    "interplay": "Kick dum on 1 and 9, bass root on the same; the snare and accordion take 3 and 7.",
+    "fake_signs": [
+      "Even eighth-note roots",
+      "Ignoring the 3-group",
+      "Long sustained notes in a fast dance",
+      "A rock backbeat feel in the bass"
+    ],
+    "references": [
+      {
+        "artist": "Ivo Papasov",
+        "title": "Bulchenska Ratchenitsa (Orpheus Ascending, 1989)",
+        "why": "A full wedding-band ruchenitsa: clarinet lead, accordion answers, bass and drum locked to 2+2+3."
+      },
+      {
+        "artist": "Ivo Papasov",
+        "title": "Balkanology (1991)",
+        "why": "Fast Bulgarian dance playing with the long 3-group clearly articulated."
+      },
+      {
+        "artist": "Kočani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "Macedonian brass reading of the same 7/8 dance family."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "variation, phrase_ends"
+      },
+      {
+        "source": "Global Grooves Rhythm Dataset v1.0 (Nuremberg University of Music), 2026",
+        "url": "https://zenodo.org/records/22058189",
+        "supports": "repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Balkan/Bass/lesnoto",
+    "genre": "Balkan",
+    "instrument": "Bass",
+    "style": "lesnoto",
+    "app_id": null,
+    "also_called": [
+      "lesno",
+      "lesnoto horo",
+      "easy dance"
+    ],
+    "era_region": "North Macedonia and Bulgarian Pirin, 20th century to present",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "7/8",
+        "grouping": "6+4+4"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight sixteenths; the lift comes from the grouping, not from swing)",
+    "setup": "Electric bass or upright, fingers, warm tone; long notes are the point.",
+    "skeleton": "Root on 1, fifth on 5 inside the long group, root on 7, fifth on 11, octave and approach in the last group.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar cell with the long group sustained; the bass breathes with the dance.",
+    "variation": "Octave on 5 or the fifth on 13; 1-2 steps.",
+    "phrase_ends": "A root, 5, b7, A turnaround in the last group.",
+    "sections": {
+      "intro": "Tacet, or a single low tonic under the accordion drone.",
+      "verse": "Root on 1, fifth on 5 inside the long group, root on 7, fifth on 11.",
+      "pre_chorus": "Last 2 bars: dominant pedal, octave on 13.",
+      "chorus": "Adds the octave on 5 and a fifth on 13, slightly louder.",
+      "bridge": "Pedal on the tonic, drops out for 4 bars.",
+      "breakdown": "Tacet for 4 bars.",
+      "solo": "Repeats the cell under the clarinet solo.",
+      "outro": "Final root on the last dum, held."
+    },
+    "dynamics": "Root 7-8, fifth 4-5, approach 4; the long group is one held sound.",
+    "register": "MIDI 33..50",
+    "harmony": "",
+    "interplay": "Doubles the tapan dum at 1, 7 and 11; leaves the short groups to the snare and accordion.",
+    "fake_signs": [
+      "A new bass note on every eighth",
+      "Walking through the long group",
+      "A 2+2+3 accent pattern",
+      "A bright slap tone"
+    ],
+    "references": [
+      {
+        "artist": "Kočani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "Slow Macedonian oro and cocek material with a weighted long group."
+      },
+      {
+        "artist": "Various artists",
+        "title": "Dances of the World's Peoples, Vol. 1 (1957)",
+        "why": "Field-style dance band recordings from Macedonia and the Balkans, useful for the slow 3+2+2 feel."
+      },
+      {
+        "artist": "Taraf de Haïdouks",
+        "title": "Honourable Brigands, Magic Horses and Evil Eye (1994)",
+        "why": "Village band texture and rubato lead phrasing that suit the slow line dance."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Borislav Petrov, Bulgarian Rhythms: Past, Present and Future, Dutch Journal of Music Theory 17(3), 2012",
+        "url": "",
+        "supports": "meters"
+      },
+      {
+        "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Balkan electric bass method found; the bass figures in this folder are the bank's own reading of the dance accent maps",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Balkan/Bass/daichovo",
+    "genre": "Balkan",
+    "instrument": "Bass",
+    "style": "daichovo",
+    "app_id": null,
+    "also_called": [
+      "daichovo horo",
+      "dajcovo"
+    ],
+    "era_region": "Bulgaria, 20th century to present",
+    "tempo_bpm": [
+      120,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "9/8",
+        "grouping": "4+4+4+6"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight sixteenths; the lift comes from the grouping, not from swing)",
+    "setup": "Electric bass, fingers, controlled low end; the long group needs sustain.",
+    "skeleton": "Root on 1 and 9, fifth on 5, fifth on 13, octave on 15, approach on 17 inside the long group.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar cell repeated; the four short groups are roots and fifths, the long group moves.",
+    "variation": "Dead note on 4 or the octave on 13; 1-2 steps.",
+    "phrase_ends": "A R, 5, b7, 6, A walk through the long group.",
+    "sections": {
+      "intro": "Tacet for 2 bars.",
+      "verse": "Root on 1 and 9, fifth on 5 and 13, octave on 15.",
+      "pre_chorus": "Last 2 bars: dominant pedal, approach on 17.",
+      "chorus": "Adds the octave on 13 and a fifth on 17.",
+      "bridge": "Pedal on the tonic under the solo.",
+      "breakdown": "Tacet, or one root per bar.",
+      "solo": "Repeats the cell.",
+      "outro": "Final root on the long group."
+    },
+    "dynamics": "Roots 8, fifths 5-6, octave 6, approach 5.",
+    "register": "MIDI 33..50",
+    "harmony": "",
+    "interplay": "Kick dum on 1, 5, 9 and 13; bass shares the heads and leaves 17 to the tom.",
+    "fake_signs": [
+      "Three equal beats",
+      "Even notes through the long group",
+      "A root on every eighth",
+      "No approach into the next bar"
+    ],
+    "references": [
+      {
+        "artist": "Ivo Papasov",
+        "title": "Balkanology (1991)",
+        "why": "Wedding-band sets that move through the Bulgarian dance meters at speed."
+      },
+      {
+        "artist": "Kočani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "Brass and tapan handling of additive meters with a long final group."
+      },
+      {
+        "artist": "Fanfare Ciocărlia",
+        "title": "Iag Bari (2001)",
+        "why": "Fast Balkan dance tempos and tight brass punctuation."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "variation"
+      },
+      {
+        "source": "Borislav Petrov, Bulgarian Rhythms: Past, Present and Future, Dutch Journal of Music Theory 17(3), 2012",
+        "url": "",
+        "supports": "meters"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Balkan/Bass/elenino-horo",
+    "genre": "Balkan",
+    "instrument": "Bass",
+    "style": "elenino-horo",
+    "app_id": null,
+    "also_called": [
+      "elenino",
+      "elenino horo"
+    ],
+    "era_region": "Bulgaria, Elena region, 20th century to present",
+    "tempo_bpm": [
+      130,
+      170
+    ],
+    "meters": [
+      {
+        "meter": "13/8",
+        "grouping": "4+4+4+4+4+6"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight sixteenths; the lift comes from the grouping, not from swing)",
+    "setup": "Electric bass, fingers, even tone across the range; the line must survive six group heads.",
+    "skeleton": "Root on 1, 9 and 17, fifth on 5, 13 and 21, octave on 23, approach on 25; held through each group.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar cell repeated; the six group heads are fixed.",
+    "variation": "Dead note on 14 or the long-group fifth down to the root on 21; 1-2 steps.",
+    "phrase_ends": "A R, 5, b7, 5, 4, A walk through the long group.",
+    "sections": {
+      "intro": "Tacet for 2 bars.",
+      "verse": "Root on 1, 9 and 17, fifth on 5, 13 and 21, octave on 23.",
+      "pre_chorus": "Last 2 bars: dominant pedal, approach on 25.",
+      "chorus": "Adds the octave on 21 and a fifth on 25.",
+      "bridge": "Pedal on the tonic, drops out for 4 bars.",
+      "breakdown": "Tacet for 4 bars.",
+      "solo": "Repeats the cell under the solo.",
+      "outro": "Final root on 21, held."
+    },
+    "dynamics": "Roots 8-9, fifths 6, octave 5, approach 4-5.",
+    "register": "MIDI 33..50",
+    "harmony": "",
+    "interplay": "Doubles the kick dum on the heads; leaves the teks to the snare and accordion.",
+    "fake_signs": [
+      "Four beats plus a pickup",
+      "A walking line through the long group",
+      "Root on every eighth",
+      "A backbeat feel"
+    ],
+    "references": [
+      {
+        "artist": "Ivo Papasov",
+        "title": "Orpheus Ascending (1989)",
+        "why": "Clarinet-led Bulgarian dance music with a virtuosic, fast pulse."
+      },
+      {
+        "artist": "Kočani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "Brass-band energy across asymmetric meters."
+      },
+      {
+        "artist": "Fanfare Ciocărlia",
+        "title": "Iag Bari (2001)",
+        "why": "Fast dance tempos with a heavy low end."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Daniel Goldberg, What's the Meter of Elenino Horo? Rhythm and Timing in Drumming for a Bulgarian Folk Dance, Analytical Approaches to World Music 7(2), 2019",
+        "url": "",
+        "supports": "skeleton, repetition"
+      },
+      {
+        "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Balkan/Bass/paidushko",
+    "genre": "Balkan",
+    "instrument": "Bass",
+    "style": "paidushko",
+    "app_id": null,
+    "also_called": [
+      "pajdusko",
+      "paidushka",
+      "limp dance"
+    ],
+    "era_region": "Bulgaria, 20th century to present",
+    "tempo_bpm": [
+      140,
+      180
+    ],
+    "meters": [
+      {
+        "meter": "5/8",
+        "grouping": "4+6"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight sixteenths; the lift comes from the grouping, not from swing)",
+    "setup": "Electric bass, fingers, tight low end; short notes suit the fast dance.",
+    "skeleton": "Root on 1 and 5, fifth on 3 and 7, octave on 9, approach on 10; the 2+3 limp is doubled.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar cell repeated for the whole dance.",
+    "variation": "Octave on 3 or the fifth on 9; 1-2 steps.",
+    "phrase_ends": "A R, 5, b7, 5, 4, A walk through the long group.",
+    "sections": {
+      "intro": "Tacet for 2 bars.",
+      "verse": "Root on 1 and 5, fifth on 3 and 7, octave on 9.",
+      "pre_chorus": "Last bar: dominant pedal, approach on 10.",
+      "chorus": "Adds the octave on 3 and a fifth on 9.",
+      "bridge": "Pedal on the tonic.",
+      "breakdown": "Tacet for 4 bars.",
+      "solo": "Repeats the cell.",
+      "outro": "Final root on 5."
+    },
+    "dynamics": "Roots 8, fifths 5, octave 5, approach 4.",
+    "register": "MIDI 33..50",
+    "harmony": "",
+    "interplay": "Kick dum on 1 and 5, bass root on the same; the snare and accordion take 3 and 7.",
+    "fake_signs": [
+      "Equal beats in a 5/8",
+      "A root on every eighth",
+      "Long notes through the dance",
+      "A rock backbeat"
+    ],
+    "references": [
+      {
+        "artist": "Ivo Papasov",
+        "title": "Orpheus Ascending (1989)",
+        "why": "Wedding-band phrasing over the short Bulgarian dances."
+      },
+      {
+        "artist": "Ivo Papasov",
+        "title": "Balkanology (1991)",
+        "why": "Clarinet and accordion trading phrases over a fast 5/8."
+      },
+      {
+        "artist": "Kočani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "The 5/8 limp inside a brass-band set."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Global Grooves Rhythm Dataset v1.0 (Nuremberg University of Music), 2026",
+        "url": "https://zenodo.org/records/22058189",
+        "supports": "repetition"
+      },
+      {
+        "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Borislav Petrov, Bulgarian Rhythms: Past, Present and Future, Dutch Journal of Music Theory 17(3), 2012",
+        "url": "",
+        "supports": "meters"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Balkan/Bass/pravo-horo",
+    "genre": "Balkan",
+    "instrument": "Bass",
+    "style": "pravo-horo",
+    "app_id": null,
+    "also_called": [
+      "pravo",
+      "straight dance"
+    ],
+    "era_region": "Bulgaria, 20th century to present",
+    "tempo_bpm": [
+      100,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight sixteenths)",
+    "setup": "Electric bass, fingers, warm round tone; the line is simple and must groove for minutes.",
+    "skeleton": "Root on 1, fifth on the second eighth, octave on the last sixteenth, repeated on beat 2; the lift is on the offbeat.",
+    "figure_length_bars": 1,
+    "repetition": "Two-beat cell repeated for the whole open dance.",
+    "variation": "Octave on the second eighth or a dead note on beat 2; 1-2 steps.",
+    "phrase_ends": "A whole-bar turnaround R, 5, 8, 5, b7, 4, A in the last bar of the strain.",
+    "sections": {
+      "intro": "Tacet for 4 bars.",
+      "verse": "Root on 1, fifth on the second eighth, octave on the last sixteenth, repeated on beat 2.",
+      "pre_chorus": "Last 2 bars: dominant pedal.",
+      "chorus": "Adds the octave on beat 2 and a fourth on the last sixteenth.",
+      "bridge": "Pedal on the tonic under the solo.",
+      "breakdown": "Tacet for 4 bars.",
+      "solo": "Repeats the cell.",
+      "outro": "Final root on 1, held."
+    },
+    "dynamics": "Roots 8, fifths 5-6, octave 5; a small lift on beat 2.",
+    "register": "MIDI 33..50",
+    "harmony": "",
+    "interplay": "Locks with the kick on both beats; leaves the offbeat to the accordion and snare.",
+    "fake_signs": [
+      "A rock 4/4 root line",
+      "Equal quarters with no fifth",
+      "No lift on beat 2",
+      "Overplaying through the dance"
+    ],
+    "references": [
+      {
+        "artist": "Ivo Papasov",
+        "title": "Orpheus Ascending (1989)",
+        "why": "The basic Bulgarian wedding-band dance pulse, with clarinet on top."
+      },
+      {
+        "artist": "Ivo Papasov",
+        "title": "Balkanology (1991)",
+        "why": "Electric bass and accordion holding down a long open dance."
+      },
+      {
+        "artist": "Kočani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "A brass-band reading of the straight 2/4 dance."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "variation, phrase_ends"
+      },
+      {
+        "source": "Borislav Petrov, Bulgarian Rhythms: Past, Present and Future, Dutch Journal of Music Theory 17(3), 2012",
+        "url": "",
+        "supports": "meters"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Balkan/Bass/cocek",
+    "genre": "Balkan",
+    "instrument": "Bass",
+    "style": "cocek",
+    "app_id": null,
+    "also_called": [
+      "chochek",
+      "kyuchek",
+      "cocek dance"
+    ],
+    "era_region": "Balkans (Roma), 19th century to present",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight sixteenths)",
+    "setup": "Electric bass or tuba, fingers, round tone; the riff is syncopated and repeats.",
+    "skeleton": "Root on 1 and 9, fifth on 5, octave on the and of 2, fifth on 13, b7 and approach on 15 and 16.",
+    "figure_length_bars": 1,
+    "repetition": "Two-bar riff; the second bar adds the tek-tek answer.",
+    "variation": "The octave down to the fifth on 7 or the b7 down to the fourth on 15; 1-2 steps.",
+    "phrase_ends": "A R, 5, b7, 5, 4, 3, A turnaround across beats 3 and 4.",
+    "sections": {
+      "intro": "Bass riff alone for 4 bars, tapan enters on bar 3.",
+      "verse": "Root on 1, fifth on the and of 2, octave on 4, b7 on beat 4.",
+      "pre_chorus": "Last 2 bars: dominant pedal, approach on 16.",
+      "chorus": "Adds the octave on 7 and a fourth on 15.",
+      "bridge": "Riff repeated under the clarinet or trumpet solo.",
+      "breakdown": "Tacet, or one root per bar.",
+      "solo": "Repeats the riff.",
+      "outro": "Final root on 1 with the final dum."
+    },
+    "dynamics": "Root 8-9, fifth 6, octave 6, b7 6, approach 5.",
+    "register": "MIDI 33..50",
+    "harmony": "",
+    "interplay": "Locks with the kick on 1 and the and of 2; leaves beat 4 to the snare and brass.",
+    "fake_signs": [
+      "Straight eighth-note roots",
+      "A rock backbeat feel",
+      "No octave on the and of 2",
+      "A bass line that never approaches"
+    ],
+    "references": [
+      {
+        "artist": "Kočani Orkestar",
+        "title": "Burkan Cocek (L'Orient Est Rouge, 1997)",
+        "why": "A Roma brass cocek with a displaced accent and a heavy beat 4."
+      },
+      {
+        "artist": "Goran Bregović",
+        "title": "Kalašnjikov (Underground, 1995)",
+        "why": "The classic cocek groove at a mid tempo, with brass and drum set."
+      },
+      {
+        "artist": "Kočani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "Brass-band cocek and oro playing with a tapan."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
+        "url": "",
+        "supports": "skeleton, variation"
+      },
+      {
+        "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Balkan/Bass/serbian-brass",
+    "genre": "Balkan",
+    "instrument": "Bass",
+    "style": "serbian-brass",
+    "app_id": null,
+    "also_called": [
+      "trubaci",
+      "trubacki orkestar",
+      "brass band"
+    ],
+    "era_region": "Serbia, 19th century to present",
+    "tempo_bpm": [
+      110,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight sixteenths)",
+    "setup": "Tuba or electric bass, fingers; in a brass band the tuba is the bass and the electric bass doubles it.",
+    "skeleton": "Root on 1, fifth on 3 and 4, octave on 5, fifth on 7, approach on 8; a marching root-fifth, not a walking line.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar oom-pah cell, strict; the tune changes every 16 bars.",
+    "variation": "Dead note on 4 or b7 on 7; 1-2 steps.",
+    "phrase_ends": "A whole-bar turnaround R, 5, 5, 8, 5, b7, 4, A.",
+    "sections": {
+      "intro": "Tuba dum and snare roll for 4 bars.",
+      "verse": "Root on 1, fifth on 3, octave on 5, fifth on 7.",
+      "pre_chorus": "Last 2 bars: dominant pedal.",
+      "chorus": "Adds the octave on 3 and a b7 on 7.",
+      "bridge": "Pedal on the tonic under the trumpet solo.",
+      "breakdown": "Tacet, or one root per bar.",
+      "solo": "Repeats the oom-pah under the solo.",
+      "outro": "Final root on 1, held."
+    },
+    "dynamics": "Root 8, fifth 6, octave 7, approach 5.",
+    "register": "MIDI 33..50",
+    "harmony": "",
+    "interplay": "Tuba and kick share 1 and 5; the snare and tenor horns answer on beat 2; trumpets lead.",
+    "fake_signs": [
+      "Sustained tuba notes",
+      "A walking line under a march",
+      "No octave on beat 2",
+      "No approach at the phrase end"
+    ],
+    "references": [
+      {
+        "artist": "Fanfare Ciocărlia and Boban Marković Orkestar",
+        "title": "Balkan Brass Battle (2011)",
+        "why": "Serbian and Romanian brass bands trading fast kolo and cocek material."
+      },
+      {
+        "artist": "Goran Bregović",
+        "title": "Underground (1995)",
+        "why": "The Boban Markovic Orkestar in a soundtrack setting, with a tight tuba and snare."
+      },
+      {
+        "artist": "Kočani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "Macedonian brass band with a tapan driving the march pulse."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Borislav Petrov, Bulgarian Rhythms: Past, Present and Future, Dutch Journal of Music Theory 17(3), 2012",
+        "url": "",
+        "supports": "meters"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Balkan/Bass/romanian-hora",
+    "genre": "Balkan",
+    "instrument": "Bass",
+    "style": "romanian-hora",
+    "app_id": null,
+    "also_called": [
+      "hora",
+      "hora mare"
+    ],
+    "era_region": "Romania, 19th century to present",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight sixteenths)",
+    "setup": "Electric bass or double bass, fingers, warm tone; the hora is slow enough for long notes.",
+    "skeleton": "Root on 1, fifth on 5 and 9, octave on 11, approach on 12; the first beat is heavy and the next two are light.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar cell repeated; the 3/4 rolls rather than waltzes.",
+    "variation": "The beat-3 fifth down to the root or the octave down to the fifth; 1-2 steps.",
+    "phrase_ends": "A R, 5, b7, A turnaround across the last beat.",
+    "sections": {
+      "intro": "Tacet for 4 bars.",
+      "verse": "Root on 1, fifth on 5 and 9, octave on 11.",
+      "pre_chorus": "Last 2 bars: dominant pedal.",
+      "chorus": "Adds the octave on 5 and a fifth on 11.",
+      "bridge": "Pedal on the tonic under the cimbalom or clarinet solo.",
+      "breakdown": "Tacet for 4 bars.",
+      "solo": "Repeats the cell.",
+      "outro": "Final root on 1, held."
+    },
+    "dynamics": "Root 8, fifths 5-6, octave 5, approach 4.",
+    "register": "MIDI 33..50",
+    "harmony": "",
+    "interplay": "Locks with the kick on 1; the accordion and cimbalom take beats 2 and 3.",
+    "fake_signs": [
+      "A waltz feel with a heavy 2 and 3",
+      "Roots only",
+      "A new note on every eighth",
+      "A rock bass tone"
+    ],
+    "references": [
+      {
+        "artist": "Fanfare Ciocărlia",
+        "title": "Hora din Petrosnitza (Iag Bari, 2001)",
+        "why": "A village hora in three, with tuba, accordion and brass."
+      },
+      {
+        "artist": "Taraf de Haïdouks",
+        "title": "Hora din Caval (1994)",
+        "why": "A lautari hora with violin lead and a rolling accompaniment."
+      },
+      {
+        "artist": "Fanfare Ciocărlia",
+        "title": "Iag Bari (2001)",
+        "why": "Romanian brass dance playing at speed."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Béla Bartók, Rumanian Folk Music, 1967",
+        "url": "",
+        "supports": "skeleton, phrase_ends"
+      },
+      {
+        "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Balkan electric bass method found; the bass figures in this folder are the bank's own reading of the dance accent maps",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Balkan/Bass/sirba",
+    "genre": "Balkan",
+    "instrument": "Bass",
+    "style": "sirba",
+    "app_id": null,
+    "also_called": [
+      "sarba",
+      "sirba batuta"
+    ],
+    "era_region": "Romania, 19th century to present",
+    "tempo_bpm": [
+      130,
+      180
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight sixteenths)",
+    "setup": "Electric bass or tuba, fingers, tight and fast; short notes at dance tempo.",
+    "skeleton": "Root on 1, fifth on 3, root on 5, octave on 7, approach on 8; a running root-fifth with a push on beat 2.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar riff repeated for the whole fast dance.",
+    "variation": "Octave on 3 or a dead note on 6; 1-2 steps.",
+    "phrase_ends": "A whole-bar turnaround R, 5, 5, 8, R, b7, 4, A.",
+    "sections": {
+      "intro": "Bass riff and tapan for 4 bars.",
+      "verse": "Root on 1, fifth on 3, root on 5, octave on 7.",
+      "pre_chorus": "Last 2 bars: dominant pedal.",
+      "chorus": "Adds the octave on 3 and a b7 on 6.",
+      "bridge": "Riff repeated under the violin or clarinet solo.",
+      "breakdown": "Tacet for 4 bars.",
+      "solo": "Repeats the riff.",
+      "outro": "Final root on the last eighth."
+    },
+    "dynamics": "Root 8, fifth 5, octave 6, approach 5.",
+    "register": "MIDI 33..50",
+    "harmony": "",
+    "interplay": "Kick dum on 1 and 5, bass root on the same; the cimbalom and violin take the offbeats.",
+    "fake_signs": [
+      "Hora tempo",
+      "Long notes through the fast dance",
+      "No push on beat 2",
+      "A rock backbeat"
+    ],
+    "references": [
+      {
+        "artist": "Taraf de Haïdouks",
+        "title": "Sirba (Honourable Brigands, Magic Horses and Evil Eye, 1994)",
+        "why": "A lautari sirba with a fast root-fifth accompaniment and violin lead."
+      },
+      {
+        "artist": "Fanfare Ciocărlia",
+        "title": "Iag Bari (2001)",
+        "why": "Romanian brass dance sets that include hora and sirba."
+      },
+      {
+        "artist": "Taraf de Haïdouks",
+        "title": "Honourable Brigands, Magic Horses and Evil Eye (1994)",
+        "why": "Village band energy and ornamented lead playing."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Béla Bartók, Rumanian Folk Music, 1967",
+        "url": "",
+        "supports": "skeleton, phrase_ends"
+      },
+      {
+        "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Balkan electric bass method found; the bass figures in this folder are the bank's own reading of the dance accent maps",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Balkan/Bass/kalamatianos",
+    "genre": "Balkan",
+    "instrument": "Bass",
+    "style": "kalamatianos",
+    "app_id": null,
+    "also_called": [
+      "kalamatianos syrtos",
+      "syrtos kalamatianos"
+    ],
+    "era_region": "Greece, 19th century to present",
+    "tempo_bpm": [
+      100,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "7/8",
+        "grouping": "6+4+4"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight sixteenths; the lift comes from the grouping, not from swing)",
+    "setup": "Electric bass or laouto, fingers; the pulse is an eighth-note root-fifth through the dance.",
+    "skeleton": "Root on 1, 7 and 11, fifth on 3, 5, 9 and 13, octave on 4, 8 and 12, approach on 14; an eighth-note pulse, not long notes.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar cell repeated; the line dance needs the same 3+2+2.",
+    "variation": "The octave on 4 down to the fifth or the octave on 12 down to the fifth; 1-2 steps.",
+    "phrase_ends": "A R, 5, b7, A turnaround in the last group.",
+    "sections": {
+      "intro": "Tacet for 4 bars.",
+      "verse": "Eighth-note root-fifth pulse, root on 1, 7 and 11.",
+      "pre_chorus": "Last 2 bars: dominant pedal.",
+      "chorus": "Adds the octave on 4 and 12, louder.",
+      "bridge": "Pedal on the tonic under the clarinet solo.",
+      "breakdown": "Tacet for 4 bars.",
+      "solo": "Repeats the pulse.",
+      "outro": "Final root on 1, held."
+    },
+    "dynamics": "Roots 6-8, fifths 5-6, octave 5, approach 5.",
+    "register": "MIDI 33..50",
+    "harmony": "",
+    "interplay": "Locks with the kick on 1, 7 and 11; leaves the long group's interior to the clarinet and laouto.",
+    "fake_signs": [
+      "A 2+2+3 accent pattern",
+      "Long notes through the line dance",
+      "A rock backbeat",
+      "No octave lift"
+    ],
+    "references": [
+      {
+        "artist": "Lela Oikonomidou with Folk Orchestra cond. Spyros Peristeris",
+        "title": "Kalamatianos (1957)",
+        "why": "A mid-century Greek dance band reading of the 7/8 line dance."
+      },
+      {
+        "artist": "Tassos Chalkias",
+        "title": "Two Kalamatianos Dances of Epirus (1960s)",
+        "why": "Clarinet-led kalamatianos with ornamentation between the group heads."
+      },
+      {
+        "artist": "Various artists",
+        "title": "Dances of the World's Peoples, Vol. 1 (1957)",
+        "why": "Greek and Balkan dance band recordings with clear 3+2+2 phrasing."
+      }
+    ],
+    "sources": [
+      {
+        "source": "National Inventory of Intangible Cultural Heritage of Greece, Kalamatianos Dance, 2025",
+        "url": "",
+        "supports": "meters, skeleton"
+      },
+      {
+        "source": "No dedicated Balkan electric bass method found; the bass figures in this folder are the bank's own reading of the dance accent maps",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low"
+    }
+  }
+]

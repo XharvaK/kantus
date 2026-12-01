@@ -1,0 +1,1166 @@
+[
+ {
+  "id": "Balkan/Strings/kopanitsa",
+  "genre": "Balkan",
+  "instrument": "Strings",
+  "style": "kopanitsa",
+  "app_id": null,
+  "also_called": [
+   "kopanica",
+   "kopanitza",
+   "gankino horo"
+  ],
+  "era_region": "Bulgaria and the Bulgarian diaspora, 20th century to present",
+  "tempo_bpm": [
+   120,
+   160
+  ],
+  "meters": [
+   {
+    "meter": "11/8",
+    "grouping": "4+4+6+4+4"
+   }
+  ],
+  "feel": "aksak",
+  "swing": "none (straight sixteenths; the bow reads the grouping, not a swing)",
+  "setup": "A three-violin section with a viola and cello, or a two-violin folk section, played arco with a broad vibrato; the cello takes the root an octave below the violins and the viola fills the fifth.",
+  "skeleton": "A sustained root, fifth and octave pad on 1, held through the two short groups, re-attacked on the long group (9), and re-attacked on 19; the bow changes only at the group heads and the pad never pulses on the eighths.",
+  "figure_length_bars": 1,
+  "repetition": "The same three bow changes every bar for the strain; the pad on 9 is the section's landmark.",
+  "variation": "A re-attack on 13 or 15, a four-note chord at the strain end, or a cut-off before the next section; never more than three steps.",
+  "phrase_ends": "Bar 4 re-attacks on 21; bar 8 opens a four-note chord on 19 and holds it into the next section.",
+  "sections": {
+   "intro": "The section enters on 1 after the clarinet's first phrase, soft and low.",
+   "verse": "Sustained pads on 1, 9 and 19, mixed under the clarinet.",
+   "pre_chorus": "Last 2 bars: a re-attack on 13 and a crescendo into the B strain.",
+   "chorus": "The pad moves up an octave, adds the ninth, and re-attacks on all five heads.",
+   "bridge": "Out, or a single low drone under the clarinet solo.",
+   "breakdown": "One pad on 1, held through the tapan solo.",
+   "solo": "A low drone only, no re-attacks.",
+   "outro": "The final pad on 1 is held through the accelerando and cut with the last dum."
+  },
+  "dynamics": "The pad on 1 is the loudest, 9 is held and fuller, and 19 is a soft re-attack; no accent falls on the offbeats.",
+  "register": "MIDI 48..79",
+  "harmony": "Root, fifth and octave, with the third added only in the chorus and at cadences; the open fifth keeps the drone stable over the minor and dominant bars.",
+  "interplay": "Locks the bow changes with the accordion's left hand and the tapan dum, leaves the space between the pads to the clarinet, and stays below the clarinet's register.",
+  "fake_signs": [
+   "A pulsing pad on every eighth",
+   "A bright attack that cuts through the clarinet",
+   "A chord change inside the long group",
+   "A tremolo that fills the rests",
+   "A crescendo at every 4-bar line"
+  ],
+  "references": [
+   {
+    "artist": "Ivo Papasov",
+    "title": "Kopanitsa (Orpheus Ascending, 1989)",
+    "why": "the five group heads and the clarinet phrasing over the 11/8"
+   },
+   {
+    "artist": "Ivo Papasov",
+    "title": "Balkanology (1991)",
+    "why": "wedding-band drive with bass and accordion locked to the tapan"
+   },
+   {
+    "artist": "Kocani Orkestar",
+    "title": "L'Orient Est Rouge (1997)",
+    "why": "a heavy low end and a busy tapan under the brass"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+    "url": "",
+    "supports": "sections, interplay"
+   },
+   {
+    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+    "url": "",
+    "supports": "harmony"
+   },
+   {
+    "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
+    "url": "",
+    "supports": "sections"
+   },
+   {
+    "source": "Borislav Petrov, Bulgarian Rhythms: Past, Present and Future, Dutch Journal of Music Theory 17(3), 2012",
+    "url": "",
+    "supports": "meters, dynamics"
+   },
+   {
+    "source": "No dedicated Balkan string-section method found; the bowing and divisi are the bank's own reading of the ensemble role",
+    "url": "",
+    "supports": "skeleton"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Balkan/Strings/ruchenitsa",
+  "genre": "Balkan",
+  "instrument": "Strings",
+  "style": "ruchenitsa",
+  "app_id": null,
+  "also_called": [
+   "ruchenica",
+   "rachenitsa",
+   "rucenica"
+  ],
+  "era_region": "Bulgaria, 20th century to present",
+  "tempo_bpm": [
+   140,
+   180
+  ],
+  "meters": [
+   {
+    "meter": "7/8",
+    "grouping": "4+4+6"
+   }
+  ],
+  "feel": "aksak",
+  "swing": "none (straight sixteenths; the bow reads the grouping, not a swing)",
+  "setup": "A two- or three-violin section with viola, arco, bright and narrow; the bows change together on 1, 5 and 9 and the 3-group is held, not pulsed.",
+  "skeleton": "A pad on 1, a re-attack on 5, and a third pad on 9 held through the 3-group; the section breathes on 7 and 9.",
+  "figure_length_bars": 1,
+  "repetition": "The same three bow changes every bar, with the 3-group pad as the signature.",
+  "variation": "A re-attack on 13, a four-note chord on 11, or a cut-off at the bar line.",
+  "phrase_ends": "Bar 4 answers on 13; bar 8 fills the 3-group and lands on 1.",
+  "sections": {
+   "intro": "The section enters on 1 after the tapan's first bar.",
+   "verse": "Pads on 1 and 5, the 3-group held.",
+   "pre_chorus": "Last 2 bars: a re-attack on 11 and a crescendo into the B strain.",
+   "chorus": "Fuller pads on 1 and 5 and a four-note chord on 11.",
+   "bridge": "Out under the clarinet solo.",
+   "breakdown": "One low pad on 1 under the tapan.",
+   "solo": "A drone on 1 only.",
+   "outro": "A final pad on 1 and a short answer on 13."
+  },
+  "dynamics": "The pad on 1 is the accent, 5 is softer, and 9 is the fullest; the 3-group is held, not accented.",
+  "register": "MIDI 50..81",
+  "harmony": "Root, fifth and octave, with the third added on the 3-group chord; the open fifth keeps the minor and dominant bars stable.",
+  "interplay": "Locks the bow changes with the bass on 1 and 5, holds the 3-group under the clarinet's answer, and leaves 7 open.",
+  "fake_signs": [
+   "A pulsing pad on every eighth",
+   "A 4/4 backbeat under the 2+2+3",
+   "A bright attack on the 3-group",
+   "A chord change inside the held pad",
+   "A fill at every 4-bar line"
+  ],
+  "references": [
+   {
+    "artist": "Ivo Papasov",
+    "title": "Bulchenska Ratchenitsa (Orpheus Ascending, 1989)",
+    "why": "the 2+2+3 lilt and the clarinet answering the 3-group"
+   },
+   {
+    "artist": "Ivo Papasov",
+    "title": "Balkanology (1991)",
+    "why": "the dance at full band tempo with the bass on the heads"
+   },
+   {
+    "artist": "Kocani Orkestar",
+    "title": "L'Orient Est Rouge (1997)",
+    "why": "the long 3-group as the loudest part of the bar"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+    "url": "",
+    "supports": "sections, interplay"
+   },
+   {
+    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+    "url": "",
+    "supports": "harmony"
+   },
+   {
+    "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
+    "url": "",
+    "supports": "sections"
+   },
+   {
+    "source": "Borislav Petrov, Bulgarian Rhythms: Past, Present and Future, Dutch Journal of Music Theory 17(3), 2012",
+    "url": "",
+    "supports": "meters, dynamics"
+   },
+   {
+    "source": "No dedicated Balkan string-section method found; the bowing and divisi are the bank's own reading of the ensemble role",
+    "url": "",
+    "supports": "skeleton"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Balkan/Strings/lesnoto",
+  "genre": "Balkan",
+  "instrument": "Strings",
+  "style": "lesnoto",
+  "app_id": null,
+  "also_called": [
+   "lesnoto oro",
+   "leshnoto"
+  ],
+  "era_region": "Macedonia and the wider Balkan region, 20th century to present",
+  "tempo_bpm": [
+   90,
+   130
+  ],
+  "meters": [
+   {
+    "meter": "7/8",
+    "grouping": "6+4+4"
+   }
+  ],
+  "feel": "aksak",
+  "swing": "none (straight sixteenths; the bow reads the grouping, not a swing)",
+  "setup": "A low two-violin and cello section, or a single violin with a cello, played with a slow, heavy bow and no vibrato on the long first group; the sound is a dark drone under the voice.",
+  "skeleton": "An open-fifth drone on 1 held through the long six-step group, then on 7 and 11; the bow changes only at the group heads and the pad is never pulsed.",
+  "figure_length_bars": 1,
+  "repetition": "The same three bow changes every bar; the long first group is always the heaviest.",
+  "variation": "The pad on 7 adds the octave, the last pad cuts off early, or the third is added on 11.",
+  "phrase_ends": "Bar 4 lets the last pad ring; bar 8 cuts off after two steps.",
+  "sections": {
+   "intro": "One low drone on 1 under the accordion.",
+   "verse": "Open-fifth pads on 1, 7 and 11.",
+   "pre_chorus": "The pad on 11 adds the third and holds.",
+   "chorus": "A thicker pad on 7 and a longer ring on 11.",
+   "bridge": "Out under the clarinet.",
+   "breakdown": "One pad on 1 with the voice.",
+   "solo": "A drone on 1 only.",
+   "outro": "The final pad on 1 is held until it decays."
+  },
+  "dynamics": "Only three bow changes per bar; the pad on 1 is the loudest and 11 is a soft lift.",
+  "register": "MIDI 45..76",
+  "harmony": "Root and fifth only on the long groups, with the octave or third added on the middle group; the open fifth keeps the drone stable.",
+  "interplay": "Follows the accordion's left hand on 1, 7 and 11, leaves the space inside the long group to the voice, and stays below the clarinet.",
+  "fake_signs": [
+   "A pulsing pad on every beat",
+   "A bright violin lead over a slow line dance",
+   "A chord change inside the long first group",
+   "A tremolo that fills the rests",
+   "A crescendo at every 4-bar line"
+  ],
+  "references": [
+   {
+    "artist": "Kocani Orkestar",
+    "title": "L'Orient Est Rouge (1997)",
+    "why": "a slow, weighted line dance with the long first group"
+   },
+   {
+    "artist": "Taraf de Haidouks",
+    "title": "Honourable Brigands, Magic Horses and Evil Eye (1994)",
+    "why": "rubato lead lines over a heavy dance pulse"
+   },
+   {
+    "artist": "Various artists",
+    "title": "Dances of the World's Peoples, Vol. 1 (1957)",
+    "why": "a field-level record of the line dance and its accent map"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+    "url": "",
+    "supports": "sections, interplay"
+   },
+   {
+    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+    "url": "",
+    "supports": "harmony"
+   },
+   {
+    "source": "Borislav Petrov, Bulgarian Rhythms: Past, Present and Future, Dutch Journal of Music Theory 17(3), 2012",
+    "url": "",
+    "supports": "meters, dynamics"
+   },
+   {
+    "source": "No dedicated Balkan string-section method found; the bowing and divisi are the bank's own reading of the ensemble role",
+    "url": "",
+    "supports": "skeleton"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Balkan/Strings/daichovo",
+  "genre": "Balkan",
+  "instrument": "Strings",
+  "style": "daichovo",
+  "app_id": null,
+  "also_called": [
+   "daichovo horo",
+   "daichovo oro"
+  ],
+  "era_region": "Bulgaria, 20th century to present",
+  "tempo_bpm": [
+   120,
+   160
+  ],
+  "meters": [
+   {
+    "meter": "9/8",
+    "grouping": "4+4+4+6"
+   }
+  ],
+  "feel": "aksak",
+  "swing": "none (straight sixteenths; the bow reads the grouping, not a swing)",
+  "setup": "A three-violin section with viola and cello, arco, bright but not edgy; the bows change on the four heads and the long group is held.",
+  "skeleton": "A pad on each of the first three heads (1, 5, 9) and a longer pad on 13 that rings through the long group; the section answers on 17 only when the strain needs it.",
+  "figure_length_bars": 1,
+  "repetition": "The same four bow changes every bar; the long group is the only held pad.",
+  "variation": "A re-attack on 17, the third added on 11, or a cut-off at the end of the long group.",
+  "phrase_ends": "Bar 4 answers on 16; bar 8 fills the long group and holds the final chord.",
+  "sections": {
+   "intro": "The section enters on 1 after the tapan's two bars.",
+   "verse": "Pads on 1, 5, 9 and 13.",
+   "pre_chorus": "Last 2 bars: a pad on 15 and a held 17 into the B strain.",
+   "chorus": "Fuller pads on all four heads and an answer on 17.",
+   "bridge": "Out under the clarinet solo.",
+   "breakdown": "One pad on 1 under the tapan.",
+   "solo": "A drone on 1 only.",
+   "outro": "A final pad on 1 and a unison cut-off on the long group."
+  },
+  "dynamics": "The pad on 1 is heaviest, 5 and 9 are medium, and 13 is held and softer.",
+  "register": "MIDI 50..81",
+  "harmony": "Root, fifth and octave on the heads, with the third added on 11 or 13; the open fifth keeps the dominant bar stable.",
+  "interplay": "Locks the four bow changes with the bass roots and fifths, answers the accordion, and leaves the long group to the clarinet after the attack.",
+  "fake_signs": [
+   "A pulsing pad on every eighth",
+   "A 3/4 waltz feel under the 2+2+2+3",
+   "A pad that ignores the group heads",
+   "A chord change inside the held long group",
+   "A fill at every 4-bar line"
+  ],
+  "references": [
+   {
+    "artist": "Ivo Papasov",
+    "title": "Balkanology (1991)",
+    "why": "four short groups answered by a long last group"
+   },
+   {
+    "artist": "Kocani Orkestar",
+    "title": "L'Orient Est Rouge (1997)",
+    "why": "the long group as a landing and a re-set"
+   },
+   {
+    "artist": "Fanfare Ciocarlia",
+    "title": "Iag Bari (2001)",
+    "why": "brass phrasing across the 2+2+2+3"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+    "url": "",
+    "supports": "sections, interplay"
+   },
+   {
+    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+    "url": "",
+    "supports": "harmony"
+   },
+   {
+    "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
+    "url": "",
+    "supports": "sections"
+   },
+   {
+    "source": "Borislav Petrov, Bulgarian Rhythms: Past, Present and Future, Dutch Journal of Music Theory 17(3), 2012",
+    "url": "",
+    "supports": "meters, dynamics"
+   },
+   {
+    "source": "No dedicated Balkan string-section method found; the bowing and divisi are the bank's own reading of the ensemble role",
+    "url": "",
+    "supports": "skeleton"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Balkan/Strings/elenino-horo",
+  "genre": "Balkan",
+  "instrument": "Strings",
+  "style": "elenino-horo",
+  "app_id": null,
+  "also_called": [
+   "elenino oro",
+   "elenino horo"
+  ],
+  "era_region": "Bulgaria (Thrace and the Rhodopes), 20th century to present",
+  "tempo_bpm": [
+   130,
+   170
+  ],
+  "meters": [
+   {
+    "meter": "13/8",
+    "grouping": "4+4+4+4+4+6"
+   }
+  ],
+  "feel": "aksak",
+  "swing": "none (straight sixteenths; the bow reads the grouping, not a swing)",
+  "setup": "A three-violin section with viola and cello, arco, bright; the bows change on the six heads and the long last group is held from 21.",
+  "skeleton": "A pad on each of the six heads (1, 5, 9, 13, 17, 21), held two steps on the short groups and through the start of the long group.",
+  "figure_length_bars": 1,
+  "repetition": "The same six bow changes every bar; the long group is the release.",
+  "variation": "A re-attack on 25, the third added on 19, or a cut-off at the end of the long group.",
+  "phrase_ends": "Bar 4 answers on 24; bar 8 fills the long group and holds the last chord.",
+  "sections": {
+   "intro": "The section enters on 3 after the tapan's two bars.",
+   "verse": "Pads on the six heads, short and even.",
+   "pre_chorus": "Last 2 bars: pads on 19 and 21 push into the B strain.",
+   "chorus": "Fuller pads, the first and third heads held longer, and an answer on 25.",
+   "bridge": "Out under the clarinet or accordion solo.",
+   "breakdown": "One pad on 1 under the tapan.",
+   "solo": "A drone on 1 only.",
+   "outro": "A final pad on 21 held through the accelerando."
+  },
+  "dynamics": "The six heads are even, with a slight accent on 1 and 21; the long group is softer than the short groups.",
+  "register": "MIDI 52..83",
+  "harmony": "Root, fifth and octave, with the third added at the cadence; the open fifth keeps the long group stable.",
+  "interplay": "Locks the six bow changes with the bass roots and fifths and the tapan dum; leaves the long group to the clarinet after 21.",
+  "fake_signs": [
+   "A pulsing pad on every eighth",
+   "A 4/4 backbeat under the 13/8",
+   "A pad that ignores the six heads",
+   "A chord change inside the long group",
+   "A fill at every 4-bar line"
+  ],
+  "references": [
+   {
+    "artist": "Ivo Papasov",
+    "title": "Orpheus Ascending (1989)",
+    "why": "the 13/8 showpiece at wedding-band speed"
+   },
+   {
+    "artist": "Kocani Orkestar",
+    "title": "L'Orient Est Rouge (1997)",
+    "why": "five short groups and a long sixth under the brass"
+   },
+   {
+    "artist": "Fanfare Ciocarlia",
+    "title": "Iag Bari (2001)",
+    "why": "the long last group as the place to breathe and re-set"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+    "url": "",
+    "supports": "sections, interplay"
+   },
+   {
+    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+    "url": "",
+    "supports": "harmony"
+   },
+   {
+    "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
+    "url": "",
+    "supports": "sections"
+   },
+   {
+    "source": "Borislav Petrov, Bulgarian Rhythms: Past, Present and Future, Dutch Journal of Music Theory 17(3), 2012",
+    "url": "",
+    "supports": "meters, dynamics"
+   },
+   {
+    "source": "No dedicated Balkan string-section method found; the bowing and divisi are the bank's own reading of the ensemble role",
+    "url": "",
+    "supports": "skeleton"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Balkan/Strings/paidushko",
+  "genre": "Balkan",
+  "instrument": "Strings",
+  "style": "paidushko",
+  "app_id": null,
+  "also_called": [
+   "paidushko horo",
+   "baidushko"
+  ],
+  "era_region": "Bulgaria and Macedonia, 20th century to present",
+  "tempo_bpm": [
+   140,
+   180
+  ],
+  "meters": [
+   {
+    "meter": "5/8",
+    "grouping": "4+6"
+   }
+  ],
+  "feel": "aksak",
+  "swing": "none (straight sixteenths; the bow reads the grouping, not a swing)",
+  "setup": "A two-violin section with viola, arco, short bow strokes; the pad is held only two steps and the end of the long group is left silent.",
+  "skeleton": "An open-fifth pad on 1 and 5, each held two steps; the end of the long group is silent so the 2+3 limp is not filled in.",
+  "figure_length_bars": 1,
+  "repetition": "The two pads repeat for the strain; the silent end of the long group is the signature.",
+  "variation": "A short pad on 3, a pad on 7, or a cut-off at the end of the long group.",
+  "phrase_ends": "Bar 4 answers on 8; bar 8 fills the long group and lands on 1.",
+  "sections": {
+   "intro": "The section enters on 1 after the tapan's two bars.",
+   "verse": "Pads on 1 and 5, the long group's end silent.",
+   "pre_chorus": "Last 2 bars: a pad on 7 and a held 5 into the B strain.",
+   "chorus": "Fuller pads and a short answer on 3.",
+   "bridge": "Out under the clarinet.",
+   "breakdown": "One pad on 1, ringing.",
+   "solo": "A drone on 1 only.",
+   "outro": "A final pad on 1 and a cut-off on 5."
+  },
+  "dynamics": "The pad on 1 is heaviest, 5 is the long-group accent, and the last two steps are silent.",
+  "register": "MIDI 48..79",
+  "harmony": "Root and fifth only, no third, so the pad fits the major or minor quality without deciding it.",
+  "interplay": "Locks the pads with the bass root on 1 and 5 and the high drum on 3 and 7, and leaves the end of the long group to the clarinet.",
+  "fake_signs": [
+   "A pad on every eighth",
+   "A 4/4 backbeat under the 5/8",
+   "A pad that covers the end of the long group",
+   "A third that fights the mode",
+   "A crash on every bar"
+  ],
+  "references": [
+   {
+    "artist": "Ivo Papasov",
+    "title": "Orpheus Ascending (1989)",
+    "why": "the 2+3 limp kept sharp under a fast clarinet"
+   },
+   {
+    "artist": "Ivo Papasov",
+    "title": "Balkanology (1991)",
+    "why": "the short group answered by the long group"
+   },
+   {
+    "artist": "Kocani Orkestar",
+    "title": "L'Orient Est Rouge (1997)",
+    "why": "the dance's unequal groups under a full band"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+    "url": "",
+    "supports": "sections, interplay"
+   },
+   {
+    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+    "url": "",
+    "supports": "harmony"
+   },
+   {
+    "source": "Borislav Petrov, Bulgarian Rhythms: Past, Present and Future, Dutch Journal of Music Theory 17(3), 2012",
+    "url": "",
+    "supports": "meters, dynamics"
+   },
+   {
+    "source": "No dedicated Balkan string-section method found; the bowing and divisi are the bank's own reading of the ensemble role",
+    "url": "",
+    "supports": "skeleton"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Balkan/Strings/pravo-horo",
+  "genre": "Balkan",
+  "instrument": "Strings",
+  "style": "pravo-horo",
+  "app_id": null,
+  "also_called": [
+   "pravo",
+   "pravo oro"
+  ],
+  "era_region": "Bulgaria, 20th century to present",
+  "tempo_bpm": [
+   100,
+   140
+  ],
+  "meters": [
+   {
+    "meter": "2/4",
+    "grouping": "4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none (straight sixteenths; the bow reads the grouping, not a swing)",
+  "setup": "A two- or three-violin section with viola, arco, short and lifted; the bow lifts on beat 2 and the last eighth is left to the clarinet.",
+  "skeleton": "An open-fifth pad on 1 held two steps and a lifted pad on 7 held two steps; beat 2 is answered rather than marked on every eighth.",
+  "figure_length_bars": 1,
+  "repetition": "The two pads repeat for the dance; the lift on 7 is the fixed point.",
+  "variation": "A short pad on 5, a pad on 8, or a longer ring on 7.",
+  "phrase_ends": "Bar 4 answers on 8; bar 8 fills the second beat and lands on 1.",
+  "sections": {
+   "intro": "The section enters on the first beat after the clarinet's four bars.",
+   "verse": "Pads on 1 and 7, the lift on beat 2.",
+   "pre_chorus": "Last 2 bars: a pad on 5 and a held 7 into the B strain.",
+   "chorus": "Fuller pad on 7 and an answer on 8.",
+   "bridge": "Out under the clarinet.",
+   "breakdown": "One pad on 1, ringing.",
+   "solo": "A drone on 1 only.",
+   "outro": "A final pad on 1 and a short answer on 7."
+  },
+  "dynamics": "The pad on 1 is heavy and the pad on 7 is a lifted accent; the second eighth of beat 1 is silent.",
+  "register": "MIDI 50..81",
+  "harmony": "Root and fifth on 1, the third added on 7 where the dominant quality is clear.",
+  "interplay": "Locks the pad on 1 with the bass and the lift on 7 with the high drum, and stays under the clarinet.",
+  "fake_signs": [
+   "A backbeat on 2 and 4 of a 4/4 bar",
+   "A pad on every eighth",
+   "A pad on beat 1 only",
+   "A third on the minor bar that fights the mode",
+   "A crash at every 4-bar line"
+  ],
+  "references": [
+   {
+    "artist": "Ivo Papasov",
+    "title": "Orpheus Ascending (1989)",
+    "why": "the basic line dance with a lifted second beat"
+   },
+   {
+    "artist": "Ivo Papasov",
+    "title": "Balkanology (1991)",
+    "why": "two even beats played as a dance, not a march"
+   },
+   {
+    "artist": "Kocani Orkestar",
+    "title": "L'Orient Est Rouge (1997)",
+    "why": "the offbeat answer under the melody"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+    "url": "",
+    "supports": "sections, interplay"
+   },
+   {
+    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+    "url": "",
+    "supports": "harmony"
+   },
+   {
+    "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
+    "url": "",
+    "supports": "sections"
+   },
+   {
+    "source": "Borislav Petrov, Bulgarian Rhythms: Past, Present and Future, Dutch Journal of Music Theory 17(3), 2012",
+    "url": "",
+    "supports": "meters, dynamics"
+   },
+   {
+    "source": "No dedicated Balkan string-section method found; the bowing and divisi are the bank's own reading of the ensemble role",
+    "url": "",
+    "supports": "skeleton"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Balkan/Strings/cocek",
+  "genre": "Balkan",
+  "instrument": "Strings",
+  "style": "cocek",
+  "app_id": null,
+  "also_called": [
+   "kochek",
+   "chochek"
+  ],
+  "era_region": "Serbia, Macedonia, Bulgaria and the Roma diaspora, 20th century to present",
+  "tempo_bpm": [
+   90,
+   130
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none (straight sixteenths; the bow reads the grouping, not a swing)",
+  "setup": "A taraf violin section, one to three players, arco with a narrow vibrato; the double stops follow the dance's displaced accents, not the offbeats.",
+  "skeleton": "Open-fifth double stops on 1, 7 and 9 and a short pair on 13 and 15; the chord on 7 is the displaced dum and the pair on 13 and 15 is the tek-tek.",
+  "figure_length_bars": 1,
+  "repetition": "The same five attacks every bar; the pair on 13 and 15 is the signature.",
+  "variation": "A double stop on 5, a hold on 13, or a cut-off before the next bar.",
+  "phrase_ends": "Bar 4 ends with the pair on 13 and 15; bar 8 turns with a held chord on 13 and silence before the next bar.",
+  "sections": {
+   "intro": "The section rests while the tuba and tapan state the riff.",
+   "verse": "Double stops on 1, 7, 9 and the pair on 13 and 15.",
+   "pre_chorus": "Last 2 bars: a double stop on 11 and a held 13 into the refrain.",
+   "chorus": "Fuller double stops and a louder pair on 13 and 15.",
+   "bridge": "The violin takes the lead, or drops out for the clarinet.",
+   "breakdown": "One double stop on 1 under the tapan.",
+   "solo": "The same accents, softer, under the solo.",
+   "outro": "A final double stop on 1 and a held tonic over the tek-tek."
+  },
+  "dynamics": "The double stop on 7 is the loudest, 1 and 9 are medium, and the pair on 13 and 15 is a light answer.",
+  "register": "MIDI 45..76",
+  "harmony": "Root and fifth double stops, with the third added only where the chord quality is clear; the open fifth keeps the minor and dominant bars stable.",
+  "interplay": "Shares the displaced accents with the tapan and guitar, answers the darbuka on 13 and 15, and leaves the offbeats to the accordion or horns.",
+  "fake_signs": [
+   "A double stop on every eighth",
+   "A 4/4 backbeat under the cocek",
+   "No pair on 13 and 15",
+   "A vibrato so wide it blurs the accents",
+   "A chord change inside the held double stop"
+  ],
+  "references": [
+   {
+    "artist": "Kocani Orkestar",
+    "title": "Burkan Cocek (L'Orient Est Rouge, 1997)",
+    "why": "the displaced dum and the tek-tek on beat 4"
+   },
+   {
+    "artist": "Goran Bregovic",
+    "title": "Kalasnjikov (Underground, 1995)",
+    "why": "the cocek limp under a brass-band riff"
+   },
+   {
+    "artist": "Kocani Orkestar",
+    "title": "L'Orient Est Rouge (1997)",
+    "why": "a Roma brass cocek with tuba and tapan locked together"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
+    "url": "",
+    "supports": "sections, interplay"
+   },
+   {
+    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+    "url": "",
+    "supports": "harmony"
+   },
+   {
+    "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
+    "url": "",
+    "supports": "sections"
+   },
+   {
+    "source": "No dedicated Balkan string-section method found; the bowing and divisi are the bank's own reading of the ensemble role",
+    "url": "",
+    "supports": "skeleton"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Balkan/Strings/serbian-brass",
+  "genre": "Balkan",
+  "instrument": "Strings",
+  "style": "serbian-brass",
+  "app_id": null,
+  "also_called": [
+   "trubaci",
+   "trubacki"
+  ],
+  "era_region": "Serbia, 20th century to present",
+  "tempo_bpm": [
+   110,
+   150
+  ],
+  "meters": [
+   {
+    "meter": "2/4",
+    "grouping": "4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none (straight sixteenths; the bow reads the grouping, not a swing)",
+  "setup": "An optional unison violin line in the wedding-band version of a trubacki band; a pure brass band has no strings, and the card describes the layer a violinist adds when one is present.",
+  "skeleton": "A single-note outline of root, third, fifth and third on the four eighths, doubling the trumpet's outline rather than the tuba; the line closes on the root at the tune change.",
+  "figure_length_bars": 1,
+  "repetition": "The same four-note outline every bar, with the closing root at the tune change.",
+  "variation": "A root on 8, a fifth on 6, or a held last note.",
+  "phrase_ends": "Bar 4 answers on 6; bar 8 holds the last note and stops with the horns.",
+  "sections": {
+   "intro": "The violin rests; the tuba and snare state the march.",
+   "verse": "A single-note outline doubling the trumpet.",
+   "pre_chorus": "Last 4 bars: a root on 6 and a held 7 into the next tune.",
+   "chorus": "The outline moves up an octave under the trumpets.",
+   "bridge": "Out under the trumpet solo.",
+   "breakdown": "Out; the snare solo needs no strings.",
+   "solo": "A quiet outline under the solo.",
+   "outro": "A final root on 1 with the last brass hit."
+  },
+  "dynamics": "The outline is even and light; the root on 1 is the only accent.",
+  "register": "MIDI 55..84",
+  "harmony": "A single-note line, root, third and fifth, no double stops; the third follows the chord quality of the bar.",
+  "interplay": "Locks the outline with the trumpet and tenor horns, leaves the tuba's downbeat alone, and stays under the brass.",
+  "fake_signs": [
+   "A rock backbeat under the march",
+   "A double-stop pad under the brass",
+   "A violin solo in a pure trubacki set",
+   "A line that doubles the tuba instead of the trumpet",
+   "A wide vibrato that covers the horns"
+  ],
+  "references": [
+   {
+    "artist": "Fanfare Ciocarlia and Boban Markovic Orkestar",
+    "title": "Balkan Brass Battle (2011)",
+    "why": "trumpet and tenor horn trading the tune over a march pulse"
+   },
+   {
+    "artist": "Goran Bregovic",
+    "title": "Underground (1995)",
+    "why": "the brass-band march with a tuba root-fifth"
+   },
+   {
+    "artist": "Kocani Orkestar",
+    "title": "L'Orient Est Rouge (1997)",
+    "why": "the snare's tek-tek and the tuba's lift on beat 2"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
+    "url": "",
+    "supports": "sections, interplay"
+   },
+   {
+    "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
+    "url": "",
+    "supports": "sections"
+   },
+   {
+    "source": "No dedicated Balkan string-section method found; the bowing and divisi are the bank's own reading of the ensemble role",
+    "url": "",
+    "supports": "skeleton, sections, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "low",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Balkan/Strings/romanian-hora",
+  "genre": "Balkan",
+  "instrument": "Strings",
+  "style": "romanian-hora",
+  "app_id": null,
+  "also_called": [
+   "hora",
+   "hora mare"
+  ],
+  "era_region": "Romania and Moldavia, 20th century to present",
+  "tempo_bpm": [
+   90,
+   130
+  ],
+  "meters": [
+   {
+    "meter": "3/4",
+    "grouping": "4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none (straight sixteenths; the bow reads the grouping, not a swing)",
+  "setup": "A taraf violin section, one or two players with a cello, arco with a narrow vibrato; the pads are open fifths and the last beat cuts off.",
+  "skeleton": "An open-fifth pad on each beat (1, 5, 9), held through the beat; the first and last beats are open fifths and the middle beat can add the octave, with the last pad cutting off after two steps.",
+  "figure_length_bars": 1,
+  "repetition": "The three pads repeat for the strain; the middle pad is the only change.",
+  "variation": "The middle pad adds the octave, the last pad holds, or the first pad adds the third.",
+  "phrase_ends": "Bar 4 answers on 10 and 12; bar 8 cuts the last pad after two steps.",
+  "sections": {
+   "intro": "The section enters on 1 after the violin or clarinet's four bars.",
+   "verse": "Pads on 1, 5 and 9, the middle one with the octave.",
+   "pre_chorus": "Last 2 bars: a pad on 9 and a held 11 into the B strain.",
+   "chorus": "Fuller pads and a longer ring on the last beat.",
+   "bridge": "Out under the cimbalom or clarinet.",
+   "breakdown": "One pad on 1, ringing.",
+   "solo": "The violin takes the lead, or a drone on 1 only.",
+   "outro": "A final pad on 1 held until the next sirba or the slow ending."
+  },
+  "dynamics": "The pad on 1 is the heaviest, 5 is lighter, and 9 is a soft lift; the last beat cuts off.",
+  "register": "MIDI 48..79",
+  "harmony": "Open fifths, with the octave added on the middle beat; the third is added only where the chord quality is clear.",
+  "interplay": "Locks the pads with the bass root on 1 and fifth on 2 and 3, answers the cimbalom, and leaves the last eighth to the lead.",
+  "fake_signs": [
+   "A waltz oom-pah with a heavy 2 and 3",
+   "A pad on every eighth",
+   "A pad on beat 1 only",
+   "A chord change inside the held beat",
+   "A drum fill at every 4-bar line"
+  ],
+  "references": [
+   {
+    "artist": "Fanfare Ciocarlia",
+    "title": "Hora din Petrosnitza (Iag Bari, 2001)",
+    "why": "a slow circle dance in three with a heavy first beat"
+   },
+   {
+    "artist": "Taraf de Haidouks",
+    "title": "Hora din Caval (1994)",
+    "why": "violin and cimbalom trading the hora line"
+   },
+   {
+    "artist": "Fanfare Ciocarlia",
+    "title": "Iag Bari (2001)",
+    "why": "the hora's lift on the last eighth"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Bela Bartok, Rumanian Folk Music, 1967",
+    "url": "",
+    "supports": "sections, harmony"
+   },
+   {
+    "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
+    "url": "",
+    "supports": "sections, interplay"
+   },
+   {
+    "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
+    "url": "",
+    "supports": "sections"
+   },
+   {
+    "source": "No dedicated Balkan string-section method found; the bowing and divisi are the bank's own reading of the ensemble role",
+    "url": "",
+    "supports": "skeleton"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Balkan/Strings/sirba",
+  "genre": "Balkan",
+  "instrument": "Strings",
+  "style": "sirba",
+  "app_id": null,
+  "also_called": [
+   "sarba",
+   "sirba"
+  ],
+  "era_region": "Romania and Moldavia, 20th century to present",
+  "tempo_bpm": [
+   130,
+   180
+  ],
+  "meters": [
+   {
+    "meter": "2/4",
+    "grouping": "4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none (straight sixteenths; the bow reads the grouping, not a swing)",
+  "setup": "A fast taraf violin section, one or two players with a cello, short strokes; the double stops are one eighth long and the first beat is left to the bass.",
+  "skeleton": "Short open-fifth double stops on 3, 7 and 8, with the first beat left to the bass so the running dance stays light.",
+  "figure_length_bars": 1,
+  "repetition": "The same three double stops every bar; the pair on 7 and 8 is the push.",
+  "variation": "A double stop on 1, a fifth on 6, or a held 7 at the section end.",
+  "phrase_ends": "Bar 4 answers on 6 and 8; bar 8 holds the last double stop and lands on 1.",
+  "sections": {
+   "intro": "The section enters on 3 after the tapan and bass's four bars.",
+   "verse": "Double stops on 3, 7 and 8.",
+   "pre_chorus": "Last 2 bars: a double stop on 6 and a held 7 into the B strain.",
+   "chorus": "Fuller double stops and an answer on 1.",
+   "bridge": "Out under the violin or clarinet solo.",
+   "breakdown": "One double stop on 1, ringing.",
+   "solo": "The section plays the tune, or drops to a drone.",
+   "outro": "A final double stop on 1 and a cut-off on 8."
+  },
+  "dynamics": "The pair on 7 and 8 is the accent and 3 is lighter; the first beat is silent.",
+  "register": "MIDI 52..83",
+  "harmony": "Root and fifth double stops, no third, so the fast changes stay stable.",
+  "interplay": "Locks the double stops with the cimbalom and accordion offbeats, leaves the running line to the bass and lead, and stays out of the clarinet's way.",
+  "fake_signs": [
+   "A double stop on every beat",
+   "Long ringing chords through the fast changes",
+   "A rock backbeat",
+   "No push on 7 and 8",
+   "A fill at every 4-bar line"
+  ],
+  "references": [
+   {
+    "artist": "Taraf de Haidouks",
+    "title": "Sirba (Honourable Brigands, Magic Horses and Evil Eye, 1994)",
+    "why": "the fast running root-fifth and the tek-tek on beat 2"
+   },
+   {
+    "artist": "Fanfare Ciocarlia",
+    "title": "Iag Bari (2001)",
+    "why": "a sirba at chase tempo with the lead on top"
+   },
+   {
+    "artist": "Taraf de Haidouks",
+    "title": "Honourable Brigands, Magic Horses and Evil Eye (1994)",
+    "why": "violin ornaments over a fast 2/4"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Bela Bartok, Rumanian Folk Music, 1967",
+    "url": "",
+    "supports": "sections, harmony"
+   },
+   {
+    "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
+    "url": "",
+    "supports": "sections, interplay"
+   },
+   {
+    "source": "No dedicated Balkan string-section method found; the bowing and divisi are the bank's own reading of the ensemble role",
+    "url": "",
+    "supports": "skeleton"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Balkan/Strings/kalamatianos",
+  "genre": "Balkan",
+  "instrument": "Strings",
+  "style": "kalamatianos",
+  "app_id": null,
+  "also_called": [
+   "kalamatiano",
+   "syrtos kalamatianos"
+  ],
+  "era_region": "Greece and the Greek diaspora, 20th century to present",
+  "tempo_bpm": [
+   100,
+   140
+  ],
+  "meters": [
+   {
+    "meter": "7/8",
+    "grouping": "6+4+4"
+   }
+  ],
+  "feel": "aksak",
+  "swing": "none (straight sixteenths; the bow reads the grouping, not a swing)",
+  "setup": "A two-violin section with viola, arco, bright and narrow; a small group uses one violin and a laouto, and the card describes the string layer in a larger folk orchestra.",
+  "skeleton": "A pad on each group head (1, 7, 11), held through the group, with the long first group otherwise left to the clarinet; the section answers on 3 or 13 only at the refrain.",
+  "figure_length_bars": 1,
+  "repetition": "The three pads repeat for the strain; the long first group is always the heaviest.",
+  "variation": "A four-note chord on 4, a re-attack on 9, or a held last pad.",
+  "phrase_ends": "Bar 4 answers on 12; bar 8 holds the last pad through the bar line.",
+  "sections": {
+   "intro": "The section rests while the clarinet or violin states the head.",
+   "verse": "Pads on 1, 7 and 11.",
+   "pre_chorus": "Last bar: a pad on 9 and a held 11 into the refrain.",
+   "chorus": "Fuller pads on the three heads and an answer on 9.",
+   "bridge": "Out under the clarinet solo.",
+   "breakdown": "One pad on 1 under the daouli.",
+   "solo": "A drone on 1 only.",
+   "outro": "A final pad on 1 held through the slow ending."
+  },
+  "dynamics": "The pad on 1 is heaviest, 7 and 11 are medium, and the answer on 4 is light.",
+  "register": "MIDI 48..79",
+  "harmony": "Root, fifth and octave, with the third added on the answer chord; the open fifth keeps the long group stable.",
+  "interplay": "Locks the heads with the daouli dum and the bass, answers the clarinet between the groups, and stays below the lead violin.",
+  "fake_signs": [
+   "A 4/4 backbeat under the 3+2+2",
+   "A pad on every eighth",
+   "A bright violin lead over a line dance",
+   "The same 7/8 shape as ruchenitsa",
+   "A fill at every 4-bar line"
+  ],
+  "references": [
+   {
+    "artist": "Lela Oikonomidou with Folk Orchestra cond. Spyros Peristeris",
+    "title": "Kalamatianos (1957)",
+    "why": "the long first group and the two short answers"
+   },
+   {
+    "artist": "Tassos Chalkias",
+    "title": "Two Kalamatianos Dances of Epirus (1960s)",
+    "why": "clarinet ornaments between the group heads"
+   },
+   {
+    "artist": "Various artists",
+    "title": "Dances of the World's Peoples, Vol. 1 (1957)",
+    "why": "the line dance and its step accents on 1, 7 and 11"
+   }
+  ],
+  "sources": [
+   {
+    "source": "National Inventory of Intangible Cultural Heritage of Greece, Kalamatianos Dance, 2025",
+    "url": "",
+    "supports": "sections"
+   },
+   {
+    "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+    "url": "",
+    "supports": "harmony"
+   },
+   {
+    "source": "No dedicated Balkan string-section method found; the bowing and divisi are the bank's own reading of the ensemble role",
+    "url": "",
+    "supports": "skeleton, sections, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "low",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ }
+]

@@ -1,0 +1,487 @@
+[
+  {
+    "id": "Germanic/Bass/waltz",
+    "genre": "Germanic",
+    "instrument": "Bass",
+    "style": "waltz",
+    "app_id": null,
+    "also_called": [
+      "German-waltz",
+      "folk-waltz"
+    ],
+    "era_region": "Austria, Bavaria and German-speaking Europe, about 1800 to the present",
+    "tempo_bpm": [
+      132,
+      176
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the Viennese lift is a slight early beat 2 in performance, not a triplet subdivision",
+    "setup": "Electric or upright bass with fingers; flatwound or tapewound strings for a round, short decay. In a folk band a tuba or bass accordion doubles the line.",
+    "skeleton": "Root on beat 1 held through the beat, fifth on beat 2, fifth on beat 3; beat 1 long and the afterbeats short; the last beat of a phrase walks 6, b7, A into the next bar.",
+    "figure_length_bars": 1,
+    "repetition": "The one-bar cell repeats for four or eight bars; the walk appears only at the phrase end.",
+    "variation": "Take the beat-3 fifth up an octave in bar 3, add a sixth in bar 7, and walk 6, b7, A in bar 8.",
+    "phrase_ends": "Bar 4 walks b7 to A in its last beat; bar 8 climbs 5, 6, b7, A and lands on the octave.",
+    "sections": {
+      "intro": "Root on beat 1 only, or a two-bar root-fifth pedal under the accordion.",
+      "verse": "The root-fifth-fifth cell, beat 1 long and afterbeats short.",
+      "pre_chorus": "Not standard; hold the root for four bars or walk up to the dominant.",
+      "chorus": "Refrain: the fifth moves to the octave on beat 2, stronger velocities, a walk in the last bar.",
+      "bridge": "Trio: simple root-fifth, often a key change; leave the melody to the clarinet.",
+      "breakdown": "Bass out for four bars, or a root pedal under the accordion.",
+      "solo": "Keep the cell; add a passing sixth or a chromatic approach at phrase ends.",
+      "outro": "Land on the tonic on beat 1 and let it ring, or walk up to the final chord."
+    },
+    "dynamics": "Beat 1 at 7 or 8, beats 2 and 3 at 5 or 6; the pickup notes in a walk stay under the beat-1 weight.",
+    "register": "MIDI 28..52",
+    "harmony": "Chord root and fifth; the third only as a passing note; a sixth, minor seventh or chromatic approach at phrase ends. No extended chords.",
+    "interplay": "Locks with the kick on beat 1 and with the chord on beats 2 and 3; leaves the offbeats and the melody to the accordion and clarinet.",
+    "fake_signs": [
+      "A walking line in every bar instead of the oom-pah frame",
+      "Long afterbeats that smear the three-beat lilt",
+      "A root-only pedal with no fifth",
+      "A rock or pop syncopation that anticipates beat 1",
+      "A fill in the bass at every phrase"
+    ],
+    "references": [
+      {
+        "artist": "Johann Strauss II",
+        "title": "An der schönen blauen Donau",
+        "why": "The Viennese waltz at its most transparent: listen to how the bass marks beat 1 and the chord answers on 2 and 3."
+      },
+      {
+        "artist": "Johann Strauss II",
+        "title": "Geschichten aus dem Wienerwald",
+        "why": "A waltz with a slow introduction and a clear lift on beat 2; useful for the difference between the written triple and the performed lilt."
+      },
+      {
+        "artist": "Johann Strauss II",
+        "title": "Kaiser-Walzer",
+        "why": "A large-form waltz with a march-like introduction and a steady oom-pah under the melody."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Hal Leonard Bass Method, 1998",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Don Michael Randel (ed.), The Harvard Dictionary of Music (4th ed.), 2003",
+        "url": "",
+        "supports": "era_region, meters, tempo_bpm"
+      },
+      {
+        "source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Volume 8: Europe, 2000",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Germanic waltz bass method or dataset found; the skeleton is reconstructed from general descriptions of the dance and standard dance-band practice",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Germanic/Bass/landler",
+    "genre": "Germanic",
+    "instrument": "Bass",
+    "style": "landler",
+    "app_id": null,
+    "also_called": [
+      "Ländler",
+      "Laendler"
+    ],
+    "era_region": "Austria, Bavaria, Switzerland and German-speaking Europe, 18th century to the present",
+    "tempo_bpm": [
+      76,
+      104
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; beat 2 is clipped short, not swung",
+    "setup": "Electric or upright bass with fingers, round and short decay; a tuba doubles in a brass band.",
+    "skeleton": "Root on beat 1 held, short fifth on beat 2, sixth on beat 3; bar 2 turns beat 3 into a chromatic approach; beat 2 is clipped.",
+    "figure_length_bars": 2,
+    "repetition": "The two-bar phrase repeats; bar 2 carries the answer and the pickup.",
+    "variation": "In bar 1, take beat 3 to the flat seventh or the chromatic approach; bar 2 keeps its final approach.",
+    "phrase_ends": "The second bar of each phrase ends with 6 and A across beat 3; the fourth and eighth bars widen the pickup and land on beat 1.",
+    "sections": {
+      "intro": "Root on beat 1 only, or a two-bar root-fifth pedal.",
+      "verse": "The two-bar cell; beat 2 short, beat 3 sings.",
+      "pre_chorus": "Not standard; hold the root or walk to the dominant.",
+      "chorus": "Refrain: the same cell with stronger beat 1 and a sixth or octave lift on beat 3.",
+      "bridge": "Trio: root-fifth only, often a key change.",
+      "breakdown": "Bass out for four bars, or a root pedal.",
+      "solo": "Keep the cell; add the sixth on beat 3 and the chromatic approach in bar 2.",
+      "outro": "Land on the tonic on beat 1 and let it ring; the last beat 2 stays short."
+    },
+    "dynamics": "Beat 1 at 7; beat 2 at 5 and short; beat 3 at 5; the approach in bar 2 at 5 or 6.",
+    "register": "MIDI 28..52",
+    "harmony": "Root, fifth and sixth; the third only as a passing note; chromatic approach at the phrase end. No extensions.",
+    "interplay": "Locks with the kick on beat 1 and the side stick on beat 2; the clipped beat 2 leaves room for the melody's short note.",
+    "fake_signs": [
+      "A waltz bass with long afterbeats",
+      "A walking line in every bar",
+      "The fifth on beat 1 instead of the root",
+      "No pickup in bar 2",
+      "The same articulation on all three beats"
+    ],
+    "references": [
+      {
+        "artist": "Gustav Mahler",
+        "title": "Symphony No. 1, second movement",
+        "why": "A Ländler in a concert work: listen for the heavy beat 1, the clipped beat 2 and the two-bar answering phrase."
+      },
+      {
+        "artist": "Franz Schubert",
+        "title": "Landler from 36 Originaltänze, D. 365",
+        "why": "Short piano Ländler with a clear two-bar phrase and a pickup across beat 3."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Hal Leonard Bass Method, 1998",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Don Michael Randel (ed.), The Harvard Dictionary of Music (4th ed.), 2003",
+        "url": "",
+        "supports": "era_region, meters, tempo_bpm"
+      },
+      {
+        "source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Volume 8: Europe, 2000",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Germanic landler bass method or dataset found; the skeleton is reconstructed from general descriptions of the dance and standard dance-band practice",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Germanic/Bass/polka",
+    "genre": "Germanic",
+    "instrument": "Bass",
+    "style": "polka",
+    "app_id": null,
+    "also_called": [
+      "folk-polka",
+      "Bavarian-polka"
+    ],
+    "era_region": "Bohemia, Bavaria, Austria and German-speaking communities, about 1830 to the present",
+    "tempo_bpm": [
+      116,
+      152
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Electric or upright bass with fingers; short notes, no sustain; a tuba doubles in a brass band.",
+    "skeleton": "Root on beat 1 held through the beat, fifth on beat 2; the last bar of a phrase turns inside beat 2 with 5, 6, A.",
+    "figure_length_bars": 1,
+    "repetition": "The one-bar cell repeats strictly for four bars; the refrain takes the octave lift.",
+    "variation": "Use the octave on beat 2 in bars 3 and 7, and the 5, 6, A turn in bar 8.",
+    "phrase_ends": "Bar 4 ends with a short walk in its last beat; bar 8 turns 5, 6, A across beat 2 into the refrain.",
+    "sections": {
+      "intro": "Root on beat 1 and fifth on beat 2, for two or four bars.",
+      "verse": "The two-beat cell; both notes short.",
+      "pre_chorus": "Not standard; hold the root or walk to the dominant.",
+      "chorus": "Refrain: octave on beat 2, stronger beat 1, a walk in the last bar.",
+      "bridge": "Trio: root-fifth only, often a key change.",
+      "breakdown": "Bass out for two bars, or a root pedal.",
+      "solo": "Keep the two-beat frame; add an octave or a sixth at phrase ends.",
+      "outro": "Land on the tonic on beat 1; the last beat 2 is short."
+    },
+    "dynamics": "Beat 1 at 8, beat 2 at 6; the pickup notes stay at 5 or 6.",
+    "register": "MIDI 28..52",
+    "harmony": "Root and fifth; octave on beat 2 for the lift; sixth and chromatic approach at phrase ends. No extensions.",
+    "interplay": "Locks with the kick on beat 1 and the snare on beat 2; the short notes leave room for the accordion's chord and the brass answer.",
+    "fake_signs": [
+      "Long sustained notes that blur the two-beat",
+      "A walking line in every bar",
+      "A rock eighth-note pulse",
+      "No octave lift in the refrain",
+      "A bass fill in every phrase"
+    ],
+    "references": [
+      {
+        "artist": "Johann Strauss II",
+        "title": "Tritsch-Tratsch-Polka",
+        "why": "A fast concert polka; the two-beat frame and the offbeat answers are easy to hear."
+      },
+      {
+        "artist": "Jaromír Vejvoda",
+        "title": "Beer Barrel Polka (Škoda lásky)",
+        "why": "The best-known polka tune; listen to the bass on 1 and the chord on 2 under the melody."
+      },
+      {
+        "artist": "Bedřich Smetana",
+        "title": "Polka from The Bartered Bride",
+        "why": "A stage polka with a clear two-beat accompaniment and a four-bar phrase."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Hal Leonard Bass Method, 1998",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Charles Keil and Angeliki V. Keil, Polka Happiness, 1992",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Don Michael Randel (ed.), The Harvard Dictionary of Music (4th ed.), 2003",
+        "url": "",
+        "supports": "era_region, meters, tempo_bpm"
+      },
+      {
+        "source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Volume 8: Europe, 2000",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Germanic polka bass method or dataset found; the skeleton is reconstructed from general descriptions of the dance and standard dance-band practice",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Germanic/Bass/zwiefacher",
+    "genre": "Germanic",
+    "instrument": "Bass",
+    "style": "zwiefacher",
+    "app_id": null,
+    "also_called": [
+      "Zwiefach",
+      "Zwiefache"
+    ],
+    "era_region": "Bavaria, especially Lower Bavaria, the Hallertau and the Upper Palatinate, 18th century to the present",
+    "tempo_bpm": [
+      116,
+      144
+    ],
+    "meters": [
+      {
+        "meter": "3/4+2/4",
+        "grouping": "4+4+4+4+4"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none; the only irregularity is the 3/4 to 2/4 switch",
+    "setup": "Electric or upright bass with fingers; the line marks both downbeats of the cycle.",
+    "skeleton": "3/4 bar: root, fifth, fifth. 2/4 bar: root, fifth. The 2/4 bar ends with a sixth pickup at phrase ends.",
+    "figure_length_bars": 1,
+    "repetition": "The 20-step cycle repeats; both downbeats are marked on every pass.",
+    "variation": "In the 3/4 bar, take beat 3 to the sixth; in the 2/4 bar, add the sixth pickup on the 'and' of 2.",
+    "phrase_ends": "Every fourth or eighth cycle ends with the 6 or A pickup in the 2/4 bar; the final cycle lands on the 3/4 tonic.",
+    "sections": {
+      "intro": "Root on the 3/4 downbeat and root on the 2/4 downbeat, for one cycle.",
+      "verse": "The full cycle; both downbeats marked.",
+      "pre_chorus": "Not standard; hold the root through one cycle.",
+      "chorus": "Refrain: octave on the 3/4 beat 2, stronger downbeats, a sixth pickup in the 2/4 bar.",
+      "bridge": "Trio: root-fifth only, often a key change.",
+      "breakdown": "Bass out for one cycle, or a root pedal.",
+      "solo": "Keep the cycle; add the sixth pickup at the end of the 2/4 bar.",
+      "outro": "Land on the 3/4 tonic and let it ring."
+    },
+    "dynamics": "Both downbeats at 7 or 8; the inner fifths at 5; the pickup at 5.",
+    "register": "MIDI 28..52",
+    "harmony": "Root and fifth; sixth as a pickup; no extensions.",
+    "interplay": "Locks with the kick on both downbeats; the 2/4 fifth answers the accordion chord; the switch is never blurred.",
+    "fake_signs": [
+      "A 5/4 bar",
+      "A waltz line that ignores the 2/4 bar",
+      "A polka line that ignores the 3/4 bar",
+      "No downbeat on the 2/4 bar",
+      "A fill that hides the switch"
+    ],
+    "references": [
+      {
+        "artist": "Kapelle Hallertau",
+        "title": "Eisenkeilnest",
+        "why": "A 1953 recording of an Altbayrischer Zwiefacher; listen for the 3/4 and 2/4 pair and the step change."
+      },
+      {
+        "artist": "Dachauer Bauernkapelle",
+        "title": "Die neun Dörfer",
+        "why": "A 1929 recording of a zwiefacher; the pair repeats without a tempo change."
+      },
+      {
+        "artist": "Dellnhauser Musikanten",
+        "title": "Suserl",
+        "why": "A well-known sung and played zwiefacher from Lower Bavaria; the melody marks the switch."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Hal Leonard Bass Method, 1998",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Felix Hoerburger, Die Zwiefachen: Gestaltung und Umgestaltung der Tanzmelodien im nördlichen Altbayern, 1956",
+        "url": "",
+        "supports": "meters, sections"
+      },
+      {
+        "source": "Don Michael Randel (ed.), The Harvard Dictionary of Music (4th ed.), 2003",
+        "url": "",
+        "supports": "era_region, meters, tempo_bpm"
+      },
+      {
+        "source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Volume 8: Europe, 2000",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Germanic zwiefacher bass method or dataset found; the skeleton is reconstructed from general descriptions of the dance and standard dance-band practice",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Germanic/Bass/marsch",
+    "genre": "Germanic",
+    "instrument": "Bass",
+    "style": "marsch",
+    "app_id": null,
+    "also_called": [
+      "German-march",
+      "parade-march"
+    ],
+    "era_region": "Germany, Austria and German-speaking Europe, 18th century to the present",
+    "tempo_bpm": [
+      96,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Electric or upright bass with fingers; the line doubles the bass drum on both beats.",
+    "skeleton": "Root on beat 1, fifth or root on beat 2, both even; the last bar turns inside beat 2 with 5, b7, A.",
+    "figure_length_bars": 1,
+    "repetition": "Strict and even for four or eight bars; the trio may take the root on both beats.",
+    "variation": "In bar 3, return beat 2 to the root; in bar 7, walk 5, b7, A into the trio.",
+    "phrase_ends": "Bar 4 holds both downbeats; bar 8 walks 5, b7, A across beat 2 and lands on beat 1.",
+    "sections": {
+      "intro": "Root on both downbeats for four bars.",
+      "verse": "The strict two-beat; no offbeat.",
+      "pre_chorus": "Not standard; hold the root or a two-bar roll under the snare.",
+      "chorus": "Refrain: root on both beats, stronger; a walk in the last bar.",
+      "bridge": "Trio: root-fifth only, often a key change.",
+      "breakdown": "Bass out or root pedal.",
+      "solo": "Keep the two downbeats; the melody carries the detail.",
+      "outro": "Land on the tonic on beat 1; the last beat 2 is strong."
+    },
+    "dynamics": "First beat at 7, second at 6; the walk at 6.",
+    "register": "MIDI 28..52",
+    "harmony": "Root and fifth; root on beat 2 when the melody sits on the dominant; b7 and chromatic approach at the trio.",
+    "interplay": "Locks with the bass drum and kick on both downbeats; leaves the 16th-note detail to the snare and the melody.",
+    "fake_signs": [
+      "An offbeat kick",
+      "A walking line in every bar",
+      "A long note on beat 1 that smears the second downbeat",
+      "No walk into the trio",
+      "A polka-style octave pop"
+    ],
+    "references": [
+      {
+        "artist": "Johann Gottfried Piefke",
+        "title": "Preußens Gloria",
+        "why": "A parade march with even downbeats and a decorated snare; the bass drum is the floor."
+      },
+      {
+        "artist": "Carl Teike",
+        "title": "Alte Kameraden",
+        "why": "A concert march with a clear trio and a snare that carries the 16th-note detail."
+      },
+      {
+        "artist": "Ludwig van Beethoven",
+        "title": "Yorckscher Marsch",
+        "why": "A short march with a strict two-beat and a simple harmonic frame."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Hal Leonard Bass Method, 1998",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Don Michael Randel (ed.), The Harvard Dictionary of Music (4th ed.), 2003",
+        "url": "",
+        "supports": "era_region, meters, tempo_bpm"
+      },
+      {
+        "source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Volume 8: Europe, 2000",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Germanic marsch bass method or dataset found; the skeleton is reconstructed from general descriptions of the dance and standard dance-band practice",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low",
+      "harmony": "medium"
+    }
+  }
+]

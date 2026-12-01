@@ -1,0 +1,821 @@
+[
+  {
+    "id": "African/Bass/afrobeat",
+    "genre": "African",
+    "instrument": "Bass",
+    "style": "afrobeat",
+    "app_id": "afrobeat",
+    "also_called": [
+      "afro-beat bass",
+      "Fela bass",
+      "Afro-funk bass"
+    ],
+    "era_region": "Nigeria and Ghana, about 1968-1979; revived worldwide since the late 1990s",
+    "tempo_bpm": [
+      100,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the line is straight while the percussion implies a 12/8 bell",
+    "setup": "Fender Jazz or Precision with flatwounds or light roundwounds, played with fingers and the tone rolled back; a short, dry amp sound with enough low-end definition to sit under congas and shekere",
+    "skeleton": "Root on the One and again on the 'a' of 1, fifth on the 'and' of 2, root on beat 3, flat seventh on the 'a' of 3, fifth on the 'e' of 4. The line locks with the kick on 1 and 3 and leaves the middle of the bar to the drums.",
+    "figure_length_bars": 2,
+    "repetition": "A 1-bar cell repeated for many bars, with the drummer and horns changing around it",
+    "variation": "Lifts the fifth to the octave, turns the flat seventh into a fourth, or adds a chromatic approach at the end of an 8-bar phrase",
+    "phrase_ends": "A fourth, fifth, flat seventh and chromatic approach in the last two beats of bar 4; a longer 6-b7-A climb at bar 8",
+    "sections": {
+      "intro": "Root and fifth vamp for 4 or 8 bars while the percussion sets the cycle",
+      "verse": "The anchor cell under the vocal, long notes, wide gaps",
+      "pre_chorus": "A short climb to the fourth and fifth, then a rest before the horn entry",
+      "chorus": "Busier cell with octaves, a fifth on beat 2 and higher velocity",
+      "bridge": "Holds the root and fifth under an organ or sax solo",
+      "breakdown": "Drops out or holds one root while the percussion features",
+      "solo": "Keeps the vamp, adds one octave per pass",
+      "outro": "Vamp thins to root and fifth, final hit with the band"
+    },
+    "dynamics": "One and beat 3 at 8 to 9, pickups at 6 to 7, approach notes at 6; the line is firm, never busy",
+    "register": "MIDI 28..52 (E1 to E3; middle C = 60 = C3)",
+    "harmony": "Minor pentatonic with a flat seventh; roots, fifths, fourths and octaves; the chromatic approach (A) appears only at phrase ends",
+    "interplay": "Locks with the kick on the One and beat 3, answers the horn riffs, and leaves the 16th middle to congas and shekere",
+    "fake_signs": [
+      "A root on every beat, which turns the conversation into a pulse",
+      "Slap or pop technique in a fingerstyle idiom",
+      "A busy 16th line that fills the gaps the drums need",
+      "No flat seventh or fourth, so the line sounds like rock",
+      "Every bar identical for minutes with no octave or approach at the phrase end"
+    ],
+    "references": [
+      {
+        "artist": "Fela Kuti",
+        "title": "Water No Get Enemy",
+        "why": "A bass cell that repeats for minutes while the horns and drums move around it"
+      },
+      {
+        "artist": "Fela Kuti",
+        "title": "Zombie",
+        "why": "The root-fifth-flat seventh conversation under a dense percussion layer"
+      },
+      {
+        "artist": "Tony Allen",
+        "title": "No Accommodation for Lagos",
+        "why": "Bass and kick locking on the One while the kit plays off the grid"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Tony Allen with Michael E. Veal, Tony Allen: An Autobiography of the Master Drummer of Afrobeat, 2013",
+        "url": "",
+        "supports": "interplay, repetition"
+      },
+      {
+        "source": "Michael E. Veal, Fela: The Life and Times of an African Musical Icon, 2000",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "John Miller Chernoff, African Rhythm and African Sensibility, 1979",
+        "url": "",
+        "supports": "skeleton, harmony, interplay"
+      },
+      {
+        "source": "No dedicated afrobeat bass method found; the line rests on the recordings and on the rhythm-section descriptions above",
+        "url": "",
+        "supports": "skeleton, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "African/Bass/afrobeats",
+    "genre": "African",
+    "instrument": "Bass",
+    "style": "afrobeats",
+    "app_id": null,
+    "also_called": [
+      "afrobeats bass",
+      "Afropop bass",
+      "Nigerian pop bass"
+    ],
+    "era_region": "Nigeria, Ghana and the diaspora, 2010 to present",
+    "tempo_bpm": [
+      95,
+      115
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; long notes on a straight grid",
+    "setup": "Round electric bass or a sub synth, fingers, tone low; often doubled by a log-drum or sub layer. Compression and a short glide at phrase ends.",
+    "skeleton": "Root held from the One, fifth before beat 2, root on beat 3 and an octave on the 'a' of 3. Long notes, few of them; the bass holds still while the kick cell moves.",
+    "figure_length_bars": 2,
+    "repetition": "The same 1-bar shape for a whole section; the vocal and the kick carry the variation",
+    "variation": "Drops the pickup to the flat seventh, turns the octave into a fifth, or slides into the next chord",
+    "phrase_ends": "A fourth, fifth, flat seventh and chromatic approach in the last two beats of bar 4; a slide or a single held root at bar 8",
+    "sections": {
+      "intro": "Root and octave only, often filtered",
+      "verse": "Long root, one fifth, one octave; almost nothing else",
+      "pre_chorus": "Holds the root through the build, then rests for the drop",
+      "chorus": "Same shape with the octave louder and a slide into beat 1",
+      "bridge": "Sub drone or silence",
+      "breakdown": "Root only, or out",
+      "solo": "Keeps the shape under the instrumental hook",
+      "outro": "Root and octave, stop on the One"
+    },
+    "dynamics": "One at 9, pickup at 6, octave at 6 to 7; the bass is the floor, not the melody",
+    "register": "MIDI 28..52 (E1 to E3; middle C = 60 = C3)",
+    "harmony": "Root, fifth, octave and flat seventh; minor pentatonic; no passing-note runs and no walking",
+    "interplay": "Shares the low end with the kick cell, leaves the middle to the vocal and the guitar plucks, and never doubles the shaker",
+    "fake_signs": [
+      "A busy 16th bassline under a three-note kick cell",
+      "Slap and pop in a style built on long round notes",
+      "A new note on every beat, which fights the kick",
+      "No octave or slide at the phrase end",
+      "A bass that plays the vocal melody"
+    ],
+    "references": [
+      {
+        "artist": "Burna Boy",
+        "title": "Ye",
+        "why": "A held root and one octave under a full vocal"
+      },
+      {
+        "artist": "Wizkid",
+        "title": "Ojuelegba",
+        "why": "Long notes and wide gaps in the low end"
+      },
+      {
+        "artist": "Davido",
+        "title": "Fall",
+        "why": "The octave lift that answers the kick cell"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+        "url": "",
+        "supports": "era_region"
+      },
+      {
+        "source": "No dedicated bass method or transcription for 2010s Afrobeats found; the line rests on released recordings and production practice",
+        "url": "",
+        "supports": "skeleton, variation, harmony"
+      },
+      {
+        "source": "John Seabrook, The Song Machine: Inside the Hit Factory, 2015",
+        "url": "",
+        "supports": "sections, repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "African/Bass/highlife",
+    "genre": "African",
+    "instrument": "Bass",
+    "style": "highlife",
+    "app_id": null,
+    "also_called": [
+      "dance-band highlife bass",
+      "palm-wine bass"
+    ],
+    "era_region": "Ghana, 1920s onward; Nigeria from the 1930s",
+    "tempo_bpm": [
+      104,
+      124
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      },
+      {
+        "meter": "12/8",
+        "grouping": "3+3+3+3"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none on 4/4; the older palm-wine style is felt in 12/8 triplets",
+    "setup": "Electric bass with flatwounds, fingers, warm and round; upright bass in the older palm-wine line-ups. The bass supports the guitar mainline rather than leading.",
+    "skeleton": "The highlife box: root and fifth in 8ths under the guitar, a sixth on beat 4, and an octave or third at phrase ends. Even, unflashy and always on the beat.",
+    "figure_length_bars": 2,
+    "repetition": "The box repeats for a whole verse while the guitars change chords around it",
+    "variation": "Starts on the octave, closes on the third, or walks 5-6-b7 at the phrase end",
+    "phrase_ends": "A fifth, sixth, flat seventh and chromatic approach in the last two beats of bar 4; a return to the root at bar 8",
+    "sections": {
+      "intro": "Root and fifth under the guitar mainline",
+      "verse": "The box, soft and even",
+      "pre_chorus": "A two-bar walk up to the fifth",
+      "chorus": "The box with a louder octave and a sixth at the end of each 2 bars",
+      "bridge": "Holds the root under a guitar or horn solo",
+      "breakdown": "Root only, or out with the kit",
+      "solo": "Keeps the box under the solo",
+      "outro": "Box thins to root and fifth, final hit"
+    },
+    "dynamics": "Root 8, fifth 5 to 6, sixth 6; nothing accented hard except the first beat of a phrase",
+    "register": "MIDI 28..52 (E1 to E3; middle C = 60 = C3)",
+    "harmony": "Triad tones, sixth and occasional flat seventh; the root-fifth box with a walking close; major keys dominate, minor highlife uses the same box on the minor root",
+    "interplay": "Locks with the kick on 1 and 3, stays out of the guitar's midrange arpeggio, and leaves the horn stabs alone",
+    "fake_signs": [
+      "A funk or rock bassline with syncopated 16ths",
+      "A walking jazz line in a dance-band highlife",
+      "No sixth or octave at the phrase end, so the box never turns",
+      "A bass that doubles the guitar arpeggio note for note",
+      "Slap technique"
+    ],
+    "references": [
+      {
+        "artist": "E.T. Mensah",
+        "title": "All for You",
+        "why": "The root-fifth box under a full horn section"
+      },
+      {
+        "artist": "Prince Nico Mbarga",
+        "title": "Sweet Mother",
+        "why": "A slow highlife where the bass holds the floor for the guitar"
+      },
+      {
+        "artist": "Osibisa",
+        "title": "Sunshine Day",
+        "why": "A heavier highlife where the bass pushes the horns"
+      }
+    ],
+    "sources": [
+      {
+        "source": "John Collins, Highlife Time, 1994",
+        "url": "",
+        "supports": "skeleton, sections, harmony"
+      },
+      {
+        "source": "J.H. Kwabena Nketia, The Music of Africa, 1974",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+        "url": "",
+        "supports": "era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "African/Bass/juju",
+    "genre": "African",
+    "instrument": "Bass",
+    "style": "juju",
+    "app_id": null,
+    "also_called": [
+      "juju bass",
+      "Yoruba juju bass"
+    ],
+    "era_region": "Nigeria (Yoruba), 1930s onward; peak 1970s and 1980s",
+    "tempo_bpm": [
+      104,
+      124
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a light 16th flow",
+    "setup": "Electric bass with flatwounds, fingers, warm and short; the bass sits under three interlocking guitars and answers the talking drum, not the other way round",
+    "skeleton": "Root on the One, fifth on the 'a' of 1, root before beat 2, fifth before beat 3, root on beat 4. A sparse root-fifth line that leaves the middle of the bar to the dundun.",
+    "figure_length_bars": 2,
+    "repetition": "The same frame for long stretches; the talking drum and guitars vary",
+    "variation": "Lifts the first fifth to the octave, turns the second into a fourth, or rests for a bar while the talking drum speaks",
+    "phrase_ends": "A fifth, sixth, flat seventh and chromatic approach in the last two beats of bar 4; a root and octave answer at bar 8",
+    "sections": {
+      "intro": "Root and fifth under the guitar interlock, talking drum calls",
+      "verse": "Sparse line, wide gaps for the vocal and the drum language",
+      "pre_chorus": "A short climb, then a rest",
+      "chorus": "Fuller line with octaves, still leaving the middle open",
+      "bridge": "Holds the root under the talking drum feature",
+      "breakdown": "Root only, or out",
+      "solo": "Keeps the frame under the guitar solo",
+      "outro": "Vamp thins to root, final hit"
+    },
+    "dynamics": "Root 7 to 8, fifth 6, octave 6; no hard accents except the One",
+    "register": "MIDI 28..52 (E1 to E3; middle C = 60 = C3)",
+    "harmony": "Root, fifth, fourth and octave; triad tones; major and minor juju use the same shape, with the third only at phrase ends",
+    "interplay": "Locks with the kick on the One, leaves the midrange to the interlocking guitars, and answers the talking drum's low strokes",
+    "fake_signs": [
+      "A busy 16th line that covers the talking drum",
+      "A rock backbeat bass with distorted tone",
+      "No space in the middle of the bar",
+      "A bass that plays the guitar ostinato exactly",
+      "A walking jazz line"
+    ],
+    "references": [
+      {
+        "artist": "King Sunny Ade",
+        "title": "Synchro System",
+        "why": "A sparse bass frame under three guitars and a talking drum"
+      },
+      {
+        "artist": "King Sunny Ade",
+        "title": "Ja Funmi",
+        "why": "A long vamp where the bass holds one shape"
+      },
+      {
+        "artist": "Ebenezer Obey",
+        "title": "Aimasiko",
+        "why": "A gentler juju with a soft root-fifth bass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Christopher Alan Waterman, Juju: A Social History and Ethnography of an African Popular Music, 1990",
+        "url": "",
+        "supports": "sections, interplay, harmony"
+      },
+      {
+        "source": "J.H. Kwabena Nketia, The Music of Africa, 1974",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "No dedicated juju bass method found; the line rests on Waterman and on released recordings",
+        "url": "",
+        "supports": "skeleton, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "African/Bass/soukous",
+    "genre": "African",
+    "instrument": "Bass",
+    "style": "soukous",
+    "app_id": null,
+    "also_called": [
+      "Congolese rumba bass",
+      "sebene bass",
+      "kwassa kwassa bass"
+    ],
+    "era_region": "Congo (Kinshasa and Brazzaville), 1960s to 1990s",
+    "tempo_bpm": [
+      118,
+      138
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a hard attack",
+    "setup": "Electric bass with light roundwounds, fingers or a pick, bright and percussive; the bass is the engine under the sebene guitars",
+    "skeleton": "A repeating sebene cell: root on the One, a 16th later a fifth, an answer on the 'and' of 1, then a root or flat seventh on beat 3 and a fifth or root on beat 4. It repeats and it drives; it does not solo.",
+    "figure_length_bars": 2,
+    "repetition": "One cell for the whole sebene, often several minutes",
+    "variation": "Lifts an answer to the octave, turns the flat seventh into a sixth, or adds a chromatic approach at the phrase end",
+    "phrase_ends": "A fourth, fifth, flat seventh and chromatic approach in the last two beats of bar 4; the same with an octave at bar 8",
+    "sections": {
+      "intro": "Root and fifth under the guitar theme",
+      "verse": "A simpler rumba line, longer notes",
+      "pre_chorus": "A two-bar climb into the sebene",
+      "chorus": "The full sebene cell, 16ths and octaves",
+      "bridge": "Keeps the cell under the guitar solo",
+      "breakdown": "Root and fifth only",
+      "solo": "Cell with one extra octave per pass",
+      "outro": "Cell thins, stop on the One"
+    },
+    "dynamics": "Root 8, answers 6 to 7, octave 7; the attack is hard and even",
+    "register": "MIDI 28..52 (E1 to E3; middle C = 60 = C3)",
+    "harmony": "Root, fifth, flat seventh, sixth and fourth; major and minor rumba both use the cell, with the third implied by the guitars",
+    "interplay": "Locks with the kick on 1 and 3, drives the guitars, and leaves the snare backbeat alone",
+    "fake_signs": [
+      "A soft, long-note pop bass under a sebene",
+      "A walking line instead of a repeating cell",
+      "No octave or sixth in the answers",
+      "A bass that stops when the sebene starts",
+      "Slap technique"
+    ],
+    "references": [
+      {
+        "artist": "Franco and le TPOK Jazz",
+        "title": "Mario",
+        "why": "A rumba that turns into a sebene over one bass cell"
+      },
+      {
+        "artist": "Kanda Bongo Man",
+        "title": "Kwasa Kwasa",
+        "why": "The hard, repeating sebene bass under a fast guitar"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Gary Stewart, Rumba on the River: A History of the Popular Music of the Two Congos, 2000",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "Bob W. White, Rumba Rules: The Politics of Dance Music in Mobutu's Zaire, 2008",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated soukous bass method found; the cell rests on the sebene recordings and on the histories above",
+        "url": "",
+        "supports": "skeleton, variation"
+      },
+      {
+        "source": "Ed Friedland, Hal Leonard Bass Method Complete Edition, 1998",
+        "url": "",
+        "supports": "harmony, register"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "high",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "African/Bass/mbalax",
+    "genre": "African",
+    "instrument": "Bass",
+    "style": "mbalax",
+    "app_id": null,
+    "also_called": [
+      "Senegalese mbalax bass",
+      "mbalax bass"
+    ],
+    "era_region": "Senegal, 1970s onward",
+    "tempo_bpm": [
+      112,
+      128
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the syncopation comes from sabar phrasing, not from swing",
+    "setup": "Electric bass with light roundwounds, fingers, bright and percussive; often doubled by a synth or a second bass in the studio",
+    "skeleton": "A busy melodic line derived from sabar phrasing: two roots at the top, a fifth on the 'a' of 1, a root before beat 2, then flat seventh and fourth on the way to the next bar. The bass is a percussion voice, not just a root.",
+    "figure_length_bars": 2,
+    "repetition": "A 1-bar cell that shifts with the sabar phrases rather than staying fixed",
+    "variation": "Lifts the second root to the octave, turns the last fifth into a third, or drops a note to leave the tama space",
+    "phrase_ends": "A fifth, sixth, flat seventh and chromatic approach in the last two beats of bar 4; a busier sabar-derived fill at bar 8",
+    "sections": {
+      "intro": "Root and fifth under the sabar, sparse",
+      "verse": "The busy cell under the vocal",
+      "pre_chorus": "A climb, then a two-beat rest before the chorus",
+      "chorus": "Full cell with octaves, locked to the sabar accents",
+      "bridge": "Holds the root under a tama feature",
+      "breakdown": "Root only, or out",
+      "solo": "Cell with extra 16ths under the sabar solo",
+      "outro": "Cell thins, final hit"
+    },
+    "dynamics": "Root 8, 16th answers 6 to 7, octave 7; accents follow the sabar, not the bar line",
+    "register": "MIDI 28..52 (E1 to E3; middle C = 60 = C3)",
+    "harmony": "Root, fifth, fourth, flat seventh and third; minor pentatonic and dorian; the line outlines the mode rather than a chord progression",
+    "interplay": "Locks with the kick on the One, answers the sabar strokes, and leaves the snare backbeat to the kit",
+    "fake_signs": [
+      "A plain root-fifth pop line under a sabar",
+      "A walking jazz line",
+      "No 16th syncopation at all",
+      "A bass that doubles the kick on every beat",
+      "A line that ignores the sabar accents"
+    ],
+    "references": [
+      {
+        "artist": "Youssou N'Dour",
+        "title": "Immigrés",
+        "why": "A busy, sabar-derived bass under a full mbalax band"
+      },
+      {
+        "artist": "Youssou N'Dour",
+        "title": "Set",
+        "why": "The 16th answers that lock with the sabar"
+      },
+      {
+        "artist": "Étoile de Dakar",
+        "title": "Thiely",
+        "why": "A leaner mbalax where the bass carries more of the rhythm"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "No dedicated mbalax bass method or transcription found; the line rests on released recordings",
+        "url": "",
+        "supports": "skeleton, variation, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "African/Bass/amapiano",
+    "genre": "African",
+    "instrument": "Bass",
+    "style": "amapiano",
+    "app_id": null,
+    "also_called": [
+      "log drum bass",
+      "amapiano log drum",
+      "yanos bass"
+    ],
+    "era_region": "South Africa (Gauteng), 2010s to present",
+    "tempo_bpm": [
+      110,
+      115
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a straight grid with a laid-back placement",
+    "setup": "A log drum patch or a deep sub bass with a short percussive envelope and a little pitch glide; three or four pitches only, low register, no chord movement in the part",
+    "skeleton": "Root on the One, root on the 'a' of 1, fifth before beat 2, root on the 'e' of 3 and a flat seventh on beat 4. Three pitches and one shape, repeated for the whole section.",
+    "figure_length_bars": 2,
+    "repetition": "The same shape for minutes; the chords and pads are the moving parts",
+    "variation": "Turns the second root into an octave, the fifth into a fourth, or slides into the next chord",
+    "phrase_ends": "A fifth, flat seventh and chromatic approach in the last two beats of bar 4; a single slide into the next chord at bar 8",
+    "sections": {
+      "intro": "Log drum alone for 4 to 8 bars, filtered",
+      "verse": "The three-note shape under the chords",
+      "pre_chorus": "Shape thins, then drops out for a bar",
+      "chorus": "Full shape with the octave and a brighter attack",
+      "bridge": "Holds one note or drops out",
+      "breakdown": "Log drum only, no pads",
+      "solo": "Keeps the shape under a piano or log-drum solo",
+      "outro": "Shape thins to the root, stop"
+    },
+    "dynamics": "One at 9, octave at 7, flat seventh at 7; the part is loud but static",
+    "register": "MIDI 28..43 (E1 to G2; middle C = 60 = C3). The log drum sits low and percussive, not melodic in the midrange.",
+    "harmony": "Root, fifth, flat seventh and octave; minor; no chord tones above the third, because the pads carry the harmony",
+    "interplay": "Shares the low end with the kick, leaves the middle of the bar to the pads, and never plays under the vocal's strongest line",
+    "fake_signs": [
+      "A melodic bassline with a new note on every 16th",
+      "A bass that plays the chord changes note for note",
+      "A bright midrange tone instead of a low percussive log drum",
+      "No pitch glide at the phrase end",
+      "A bass that fills the space the log drum is supposed to own"
+    ],
+    "references": [
+      {
+        "artist": "Kabza De Small and DJ Maphorisa",
+        "title": "eMcimbini",
+        "why": "The three-note log-drum shape that anchors the whole track"
+      },
+      {
+        "artist": "MFR Souls",
+        "title": "Love You Tonight",
+        "why": "A log drum under a full chord loop"
+      },
+      {
+        "artist": "Kabza De Small",
+        "title": "Sponono",
+        "why": "A near-static log drum that still moves the floor"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated amapiano bass method or transcription found; the log-drum shape rests on released recordings and on South African production practice",
+        "url": "",
+        "supports": "skeleton, variation, harmony"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "African/Bass/ethio-jazz",
+    "genre": "African",
+    "instrument": "Bass",
+    "style": "ethio-jazz",
+    "app_id": null,
+    "also_called": [
+      "Ethiopian jazz bass",
+      "Ethio-groove bass"
+    ],
+    "era_region": "Ethiopia (Addis Ababa), 1960s and 1970s; revived since 2005",
+    "tempo_bpm": [
+      84,
+      112
+    ],
+    "meters": [
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a 6/8 lilt on a 12-step grid, not a triplet shuffle",
+    "setup": "Electric bass with flatwounds or an upright, fingers, warm and round; the line supports a modal head and stays out of the horns",
+    "skeleton": "A modal 6/8 ostinato: root, fifth, then root, fourth and flat seventh. It outlines the tezeta colour without stating a full scale, and repeats under the horn head.",
+    "figure_length_bars": 2,
+    "repetition": "One ostinato for a long modal section",
+    "variation": "Turns the fourth into a third, the flat seventh into a fifth, or adds a chromatic approach in the second group",
+    "phrase_ends": "A fifth, flat seventh and chromatic approach in the second group of bar 4; the same with an octave at bar 8",
+    "sections": {
+      "intro": "Root and fifth under a piano or vibraphone vamp",
+      "verse": "The modal ostinato under the vocal",
+      "pre_chorus": "A short climb in the second group",
+      "chorus": "The ostinato with the fourth and flat seventh louder",
+      "bridge": "Holds the root under an organ or vibes solo",
+      "breakdown": "Root only, or out with the kit",
+      "solo": "Ostinato under a long horn solo",
+      "outro": "Ostinato thins, stop on the tonic"
+    },
+    "dynamics": "Root 8, fourth and fifth 5 to 6, flat seventh 6; the line breathes with the 6/8, not the bar line",
+    "register": "MIDI 28..52 (E1 to E3; middle C = 60 = C3)",
+    "harmony": "Tezeta colour: root, fourth, fifth, flat seventh and minor third; modal, with no functional cadence and no chromatic harmony",
+    "interplay": "Locks with the kick on both dotted-quarter beats, leaves the 3rd and 5th 16ths to the melody, and never doubles the piano vamp",
+    "fake_signs": [
+      "A 4/4 walking bass under a 6/8 head",
+      "A ii-V-I cadence in a modal style",
+      "A busy 16th line that covers the horns",
+      "A bright slapping tone",
+      "A bass that changes chord every bar in a one-chord vamp"
+    ],
+    "references": [
+      {
+        "artist": "Mulatu Astatke",
+        "title": "Yègellé Tezeta",
+        "why": "A modal 6/8 ostinato under a piano and horn head"
+      },
+      {
+        "artist": "Hailu Mergia",
+        "title": "Tche Belew",
+        "why": "An organ-led vamp with a simple, repeating bass"
+      },
+      {
+        "artist": "Mulatu Astatke",
+        "title": "Yekermo Sew",
+        "why": "A slow 6/8 where the bass holds the mode"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Francis Falceto, Éthiopiques series liner notes, Buda Musique, 1994-2013",
+        "url": "",
+        "supports": "era_region, sections, harmony"
+      },
+      {
+        "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+        "url": "",
+        "supports": "era_region"
+      },
+      {
+        "source": "No dedicated ethio-jazz bass method found; the ostinato rests on the recordings and on the liner notes above",
+        "url": "",
+        "supports": "skeleton, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "African/Bass/gnawa",
+    "genre": "African",
+    "instrument": "Bass",
+    "style": "gnawa",
+    "app_id": null,
+    "also_called": [
+      "Gnawa bass",
+      "guembri line",
+      "gnaoua bass"
+    ],
+    "era_region": "Morocco, with Sahelian roots; documented since the 19th century",
+    "tempo_bpm": [
+      92,
+      128
+    ],
+    "meters": [
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a repeating 6/8 cycle that thickens rather than speeds up",
+    "setup": "Electric bass standing in for the guembri: flatwounds, fingers, a dark tone and a short decay; the part is a repetitive low ostinato, not a melodic line",
+    "skeleton": "The guembri pattern on electric bass: root on the One, root on the 3rd 16th, fifth on the 5th, then the same shape with a flat seventh in the second group. Hypnotic, low and unvaried.",
+    "figure_length_bars": 2,
+    "repetition": "One cycle for many minutes, with density added at section changes",
+    "variation": "Turns the first fifth into a fourth, the second group's fifth into an octave, or adds one extra low root",
+    "phrase_ends": "Flat seventh, fifth and chromatic approach in the second group of bar 4; the cycle then repeats rather than resolving",
+    "sections": {
+      "intro": "Root and fifth alone, the call",
+      "verse": "The cycle under the vocal response",
+      "pre_chorus": "Density rises, roots double",
+      "chorus": "Full cycle with the octave",
+      "bridge": "Holds the root under a guembri or qraqeb feature",
+      "breakdown": "Voices and qraqeb only, bass out",
+      "solo": "Cycle under a long guembri solo",
+      "outro": "Cycle slows and stops on the root"
+    },
+    "dynamics": "Root 8, fifth 6, fourth 6; the build is in repetition, not in accents",
+    "register": "MIDI 28..52 (E1 to E3; middle C = 60 = C3)",
+    "harmony": "Root, fifth, fourth, flat seventh and octave; modal, with one chord for long stretches and no cadence",
+    "interplay": "Doubles the guembri's low dum, answers the qraqeb tek strokes, and never plays between the cycle's notes",
+    "fake_signs": [
+      "A 4/4 rock bassline under a gnawa cycle",
+      "A melodic solo line instead of a repeating ostinato",
+      "A chord change every bar",
+      "A bright roundwound tone",
+      "A tempo rise instead of a density rise"
+    ],
+    "references": [
+      {
+        "artist": "Maleem Mahmoud Ghania with Pharoah Sanders",
+        "title": "The Trance of Seven Colors",
+        "why": "The guembri cycle at full trance density"
+      },
+      {
+        "artist": "Hamid El Kasri",
+        "title": "Gnawa tradition (live repertoire)",
+        "why": "A modern master's low ostinato under a long vocal"
+      },
+      {
+        "artist": "Randy Weston",
+        "title": "Blue Moses",
+        "why": "A jazz translation of the gnawa bass cycle"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Randy Weston with Willard Jenkins, African Rhythms: The Autobiography of Randy Weston, 2010",
+        "url": "",
+        "supports": "interplay, sections"
+      },
+      {
+        "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "No dedicated gnawa bass method found; the line is a translation of the guembri pattern heard on the recordings above",
+        "url": "",
+        "supports": "skeleton, variation"
+      },
+      {
+        "source": "Ed Friedland, Hal Leonard Bass Method Complete Edition, 1998",
+        "url": "",
+        "supports": "harmony, register"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  }
+]

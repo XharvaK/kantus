@@ -1,0 +1,780 @@
+[
+  {
+    "id": "Soul-RnB/Keys/motown",
+    "genre": "Soul-RnB",
+    "instrument": "Keys",
+    "style": "motown",
+    "app_id": null,
+    "also_called": [
+      "detroit-piano",
+      "hitsville-keys",
+      "motown-piano"
+    ],
+    "era_region": "Detroit, US, about 1961-1972",
+    "tempo_bpm": [
+      110,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the piano pushes 16th-note stabs against a straight rhythm section",
+    "setup": "Upright piano with a bright, hard attack, or a Wurlitzer electric piano; Hammond organ doubling the piano in the chorus; no chorusing or heavy reverb",
+    "skeleton": "Left hand open fifth on 1 and 3, held; right hand short triads on the offbeats and the backbeat, usually beats 1, the 'and' of 2, 3 and the 'and' of 4. The chords are percussive and leave the middle open for the vocal.",
+    "figure_length_bars": 1,
+    "repetition": "The one-bar comp repeats with tiny variations; the piano is a rhythm instrument first",
+    "variation": "A triad inverts, one stab is added or dropped, the right hand moves up an octave in the chorus",
+    "phrase_ends": "A one-beat chord push in bar 4; a two-beat climb through inversions in bar 8",
+    "sections": {
+      "intro": "Short chord hits with the band, no sustained pads",
+      "verse": "Sparse offbeat triads over held fifths, low dynamic",
+      "pre_chorus": "A two-bar climb with the bass, chords getting shorter",
+      "chorus": "Brighter, higher inversions, organ doubling, more stabs",
+      "bridge": "Sustained organ or piano chords, fewer attacks",
+      "breakdown": "Tacet or one chord per bar under the vocal",
+      "solo": "Comping continues under a sax or organ solo, with extra fills",
+      "outro": "Repeated chorus stabs, then a final beat-1 chord"
+    },
+    "dynamics": "Short, hard attacks on the stabs, soft held fifths underneath; accents on 2 and 4; never louder than the vocal",
+    "register": "MIDI 40..79",
+    "harmony": "Triads and open fifths, occasional 6th or add9; no dense jazz voicings; the piano doubles the bass root on strong beats",
+    "interplay": "Leaves beat 1 to the bass and kick, answers the vocal in the gaps, doubles the string line at cadences; organ fills the top in the chorus",
+    "fake_signs": [
+      "Sustained pads instead of short percussive stabs",
+      "Dense two-hand jazz voicings crowding the vocal",
+      "Every chord on the downbeat, with no offbeat push",
+      "A soft, washed piano tone with long reverb"
+    ],
+    "references": [
+      {
+        "artist": "The Supremes",
+        "title": "You Can't Hurry Love",
+        "why": "Percussive piano stabs under a four-on-the-floor groove"
+      },
+      {
+        "artist": "The Four Tops",
+        "title": "Reach Out I'll Be There",
+        "why": "Piano and organ pushing the band hit"
+      },
+      {
+        "artist": "Marvin Gaye",
+        "title": "I Heard It Through the Grapevine",
+        "why": "Sparse chords under a minor-key vocal"
+      },
+      {
+        "artist": "The Temptations",
+        "title": "Ain't Too Proud to Beg",
+        "why": "Bright stabs answering the horn line"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "skeleton, harmony, voicings"
+      },
+      {
+        "source": "Zoro, The Commandments of R&B Drumming, 1998",
+        "url": "",
+        "supports": "interplay, sections"
+      },
+      {
+        "source": "No dedicated Motown keyboard method found; the card rests on the era's recordings and the general soul and pop piano references",
+        "url": "",
+        "supports": "sections, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "harmony": "high",
+      "interplay": "medium",
+      "sections": "low"
+    }
+  },
+  {
+    "id": "Soul-RnB/Keys/stax-southern-soul",
+    "genre": "Soul-RnB",
+    "instrument": "Keys",
+    "style": "stax-southern-soul",
+    "app_id": null,
+    "also_called": [
+      "memphis-organ",
+      "booker-t-style",
+      "southern-soul-keys"
+    ],
+    "era_region": "Memphis, US, about 1961-1975",
+    "tempo_bpm": [
+      70,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the organ sits behind the beat and lets notes decay",
+    "setup": "Hammond B-3 through a Leslie, drawbars set bright but not shrill; piano doubling in the chorus; no reverb, amp close-miked",
+    "skeleton": "Left hand two-note shell (root and flat seventh) held for a bar; right hand short triads on 1 and the 'and' of 2, with an answer on beat 3. Long gaps, gospel grace notes, no continuous comping.",
+    "figure_length_bars": 1,
+    "repetition": "Very strict; the organ states a figure and then rests for whole bars",
+    "variation": "One stab moves a 16th, a sixth replaces the fifth, or the organ drops out for a bar",
+    "phrase_ends": "A single chord push on the 'and' of 4 in bar 4; a two-chord gospel cadence in bar 8",
+    "sections": {
+      "intro": "Organ states the riff alone or with guitar, no piano",
+      "verse": "Sparse stabs and long holds, low in the mix",
+      "pre_chorus": "A two-bar gospel walk with the bass",
+      "chorus": "Brighter drawbars, piano doubles, more stabs",
+      "bridge": "Organ feature, sustained chords and Leslie speed change",
+      "breakdown": "One held chord or tacet",
+      "solo": "Organ solo with full drawbars over the same pocket",
+      "outro": "Held tonic chord with Leslie, or a cold stop"
+    },
+    "dynamics": "Firm attacks, long decays, no sustained pad; accents on 2 and 4, softer answers in between",
+    "register": "MIDI 40..84",
+    "harmony": "Triads with a flat seventh in the left hand, 6ths and 9ths as colour, gospel passing diminished chords at cadences",
+    "interplay": "Leaves the bass to Duck Dunn, answers the vocal and horns, doubles the guitar riff; the organ owns the sustained top",
+    "fake_signs": [
+      "Continuous block chords with no rests",
+      "A clean digital organ with no Leslie motion",
+      "Jazz extensions in every chord",
+      "The organ playing the bass line"
+    ],
+    "references": [
+      {
+        "artist": "Booker T. & the M.G.'s",
+        "title": "Green Onions",
+        "why": "Sparse organ stabs over a dry pocket"
+      },
+      {
+        "artist": "Sam & Dave",
+        "title": "Soul Man",
+        "why": "Organ answering the horn line"
+      },
+      {
+        "artist": "Otis Redding",
+        "title": "Respect",
+        "why": "Short chords and long gaps"
+      },
+      {
+        "artist": "Wilson Pickett",
+        "title": "In the Midnight Hour",
+        "why": "Organ holding the top under a sparse arrangement"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Zoro, The Commandments of R&B Drumming, 1998",
+        "url": "",
+        "supports": "interplay, sections"
+      },
+      {
+        "source": "No dedicated Stax keyboard method found; the card rests on the era's recordings and the general soul and pop piano references",
+        "url": "",
+        "supports": "sections, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "harmony": "high",
+      "interplay": "medium",
+      "sections": "low"
+    }
+  },
+  {
+    "id": "Soul-RnB/Keys/philly-soul",
+    "genre": "Soul-RnB",
+    "instrument": "Keys",
+    "style": "philly-soul",
+    "app_id": "rhodesGroove",
+    "also_called": [
+      "philly-rhodes",
+      "tsop-keys",
+      "philadelphia-keys"
+    ],
+    "era_region": "Philadelphia, US, about 1970-1979",
+    "tempo_bpm": [
+      100,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light 16th-note shuffle, long 16th about 55-58%; the Rhodes comps in 8ths over it",
+    "setup": "Fender Rhodes Mk I through a clean amp or DI, treble up, chorus off; acoustic piano doubling in the chorus; strings and horns carry the top",
+    "skeleton": "Left hand root-fifth on 1 and 3; right hand three-note 9th chords on the beat and the 'and' of 2, with a syncopated push on the 'and' of 3 and the 'and' of 4. Wide, smooth voicings, no clusters.",
+    "figure_length_bars": 1,
+    "repetition": "The 8th-note comp repeats through a verse with small voice-leading changes",
+    "variation": "A 9th becomes a 6th, an inversion moves up, one stab is added at the four-bar line",
+    "phrase_ends": "A two-chord push in the last beat of bar 4; a rising inversion run in bar 8",
+    "sections": {
+      "intro": "Rhodes chords and strings, no drums for four bars",
+      "verse": "Smooth 8th-note comping, mid register, under the vocal",
+      "pre_chorus": "Chords climb, strings swell, more syncopation",
+      "chorus": "Higher inversions, piano doubles, wider voicings, more attacks",
+      "bridge": "Sustained Rhodes and strings, fewer attacks",
+      "breakdown": "Rhodes and voice alone, then a rolled chord back in",
+      "solo": "Comping continues under a sax or guitar solo",
+      "outro": "Repeated chorus voicings, fade or sustained tonic"
+    },
+    "dynamics": "Even, warm attacks; accents on 1 and 3, softer offbeats; the Rhodes should sing, not cut",
+    "register": "MIDI 40..84",
+    "harmony": "Major 7ths, minor 7ths, 9ths and 6ths in wide voicings; root-fifth left hand; smooth voice leading, no altered dominants",
+    "interplay": "Locks with the bass 8th flow, leaves the vocal midrange open, doubles the string line at cadences",
+    "fake_signs": [
+      "Narrow triads with no 7th or 9th",
+      "A hard, bell-like Rhodes with no warmth",
+      "Every chord on the beat with no syncopation",
+      "Clusters or altered dominants in a smooth Philly arrangement"
+    ],
+    "references": [
+      {
+        "artist": "The O'Jays",
+        "title": "Love Train",
+        "why": "Smooth Rhodes and piano over a rolling groove"
+      },
+      {
+        "artist": "Billy Paul",
+        "title": "Me and Mrs. Jones",
+        "why": "Wide 9th voicings under a jazz-inflected vocal"
+      },
+      {
+        "artist": "The Stylistics",
+        "title": "You Make Me Feel Brand New",
+        "why": "Rhodes comping under a string bed"
+      },
+      {
+        "artist": "Harold Melvin & the Blue Notes",
+        "title": "If You Don't Know Me by Now",
+        "why": "Slow, warm chords with space"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "skeleton, harmony, voicings"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony, voicings"
+      },
+      {
+        "source": "Zoro, The Commandments of R&B Drumming, 1998",
+        "url": "",
+        "supports": "interplay, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "harmony": "high",
+      "interplay": "high",
+      "sections": "medium"
+    }
+  },
+  {
+    "id": "Soul-RnB/Keys/soul-ballad",
+    "genre": "Soul-RnB",
+    "instrument": "Keys",
+    "style": "soul-ballad",
+    "app_id": null,
+    "also_called": [
+      "ballad-piano",
+      "slow-soul-keys",
+      "deep-soul-piano"
+    ],
+    "era_region": "US, about 1961-present",
+    "tempo_bpm": [
+      58,
+      76
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; rolled chords and rubato are allowed at section ends",
+    "setup": "Acoustic piano, close and warm, or Rhodes for the later wing; strings or a soft pad underneath; sustain pedal used for legato, not wash",
+    "skeleton": "Left hand open fifth or octave on 1, held; right hand a broken chord, one note at a time, root-fifth-octave-third across the bar. The piano carries the harmony and the vocal carries the time.",
+    "figure_length_bars": 1,
+    "repetition": "The arpeggio pattern repeats, with the chord changing every bar",
+    "variation": "The top note moves, the arpeggio starts on the fifth, one chord is rolled instead of broken",
+    "phrase_ends": "A rolled chord in the last beat of bar 4; a two-beat arpeggio climb in bar 8",
+    "sections": {
+      "intro": "Solo piano, four or eight bars, rubato allowed",
+      "verse": "Voice and piano, or piano and guitar, no drums",
+      "pre_chorus": "Chords climb, the left hand moves stepwise",
+      "chorus": "Fuller voicings, octaves in the left hand, strings enter",
+      "bridge": "Key lift or relative minor, rolled chords, then a pause",
+      "breakdown": "Piano and voice alone, one bar of silence",
+      "solo": "Piano fills under a sax solo, sparse",
+      "outro": "Ritardando into a sustained tonic chord"
+    },
+    "dynamics": "Soft to medium, with a long crescendo across the song; the final chorus is the only loud moment",
+    "register": "MIDI 36..84",
+    "harmony": "Triads, 7ths, suspended chords and gospel passing chords; wide left-hand spacing; chromatic bass motion at cadences",
+    "interplay": "Sets the harmony for the bass and strings, leaves the vocal completely exposed in the verse, follows the singer's timing",
+    "fake_signs": [
+      "A rigid arpeggio with identical velocity on every note",
+      "Dense block chords in the first verse",
+      "No pedal or no rubato at phrase ends",
+      "A bright, percussive piano in an intimate ballad"
+    ],
+    "references": [
+      {
+        "artist": "Percy Sledge",
+        "title": "When a Man Loves a Woman",
+        "why": "Sparse piano under a raw vocal"
+      },
+      {
+        "artist": "Etta James",
+        "title": "At Last",
+        "why": "Slow rolled chords and a string bed"
+      },
+      {
+        "artist": "Whitney Houston",
+        "title": "Saving All My Love for You",
+        "why": "Piano builds from solo verse to full chorus"
+      },
+      {
+        "artist": "Al Green",
+        "title": "Let's Stay Together",
+        "why": "Warm organ and piano under a laid-back vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "skeleton, harmony, sections"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Bobby Owsinski, The Mixing Engineer's Handbook, 2017",
+        "url": "",
+        "supports": "dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "harmony": "high",
+      "interplay": "medium",
+      "sections": "high"
+    }
+  },
+  {
+    "id": "Soul-RnB/Keys/new-jack-swing",
+    "genre": "Soul-RnB",
+    "instrument": "Keys",
+    "style": "new-jack-swing",
+    "app_id": null,
+    "also_called": [
+      "njs-keys",
+      "swingbeat-stabs",
+      "teddy-riley-keys"
+    ],
+    "era_region": "New York and Minneapolis, US, about 1987-1995",
+    "tempo_bpm": [
+      95,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "hard 16th-note swing close to 2:1, written on a triplet grid (24 steps per bar)",
+    "setup": "Bright digital piano or FM bell layered with a sampled stab; short decay, light chorus, gated reverb optional; bass and drums carry the low end",
+    "skeleton": "Left hand two-note shell on 1 and 3; right hand short triads on 1, the '&' of 2, beat 3 and the '&' of 4, all on the swung grid. The chords are percussive and answer the vocal.",
+    "figure_length_bars": 1,
+    "repetition": "Loop-based; the stabs repeat with the drum loop",
+    "variation": "A stab moves one triplet step, an inversion changes, or the last group is left empty for the drop",
+    "phrase_ends": "A short stab in the last triplet group of bar 4; a two-chord push in bar 8",
+    "sections": {
+      "intro": "A single stab loop under the vocal catchphrase",
+      "verse": "Sparse stabs, low register, under the vocal",
+      "pre_chorus": "A two-bar filtered build or a stop",
+      "chorus": "Fuller stabs, higher inversions, bell layer",
+      "bridge": "Rap section: one chord per bar, no stabs",
+      "breakdown": "One-bar stop, then the stab returns",
+      "solo": "Loop continues under a rap or talkbox",
+      "outro": "Stab loop and a cold stop"
+    },
+    "dynamics": "Hard, short attacks with bright velocity; gaps are as important as the stabs",
+    "register": "MIDI 40..88",
+    "harmony": "Triads and add9 chords, minor 7ths, occasional sus; simple functions, no jazz substitution",
+    "interplay": "Locks with the swung kick and the snare flam, answers the vocal, leaves the low end to bass and drums",
+    "fake_signs": [
+      "Straight 16th stabs on a swung track",
+      "Long sustained pads instead of short stabs",
+      "Dense jazz voicings",
+      "The keys playing the bass line"
+    ],
+    "references": [
+      {
+        "artist": "Bobby Brown",
+        "title": "My Prerogative",
+        "why": "Short, bright stabs over a swung loop"
+      },
+      {
+        "artist": "Bell Biv DeVoe",
+        "title": "Poison",
+        "why": "Percussive chords answering the vocal"
+      },
+      {
+        "artist": "Guy",
+        "title": "Groove Me",
+        "why": "Teddy Riley's layered stab sound"
+      },
+      {
+        "artist": "Wreckx-N-Effect",
+        "title": "Rump Shaker",
+        "why": "Sparse chords under a rap"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, Modern Pop Keyboard, 2016",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup"
+      },
+      {
+        "source": "Zoro, The Commandments of R&B Drumming, 1998",
+        "url": "",
+        "supports": "interplay, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "harmony": "high",
+      "interplay": "high",
+      "sections": "medium"
+    }
+  },
+  {
+    "id": "Soul-RnB/Keys/90s-rnb",
+    "genre": "Soul-RnB",
+    "instrument": "Keys",
+    "style": "90s-rnb",
+    "app_id": null,
+    "also_called": [
+      "quiet-storm-keys",
+      "hip-hop-soul-keys",
+      "rhodes-rnb"
+    ],
+    "era_region": "US, about 1991-2000",
+    "tempo_bpm": [
+      80,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light, long 16th about 52-55%; the Rhodes comps slightly late",
+    "setup": "Fender Rhodes or Wurlitzer through a dark amp, plus a DX7 bell or warm pad; chorus and a short room, no long reverb",
+    "skeleton": "Left hand root and flat seventh held for a bar; right hand three-note 7th/9th chords on 1, the '&' of 2, the '&' of 3 and the '&' of 4. Smooth, round, slightly behind the beat.",
+    "figure_length_bars": 1,
+    "repetition": "The loop repeats with small voice-leading changes at the four-bar line",
+    "variation": "A 9th replaces the 7th, an inversion moves, one stab is added before the chorus",
+    "phrase_ends": "A one-beat chord push in bar 4; a two-beat run through inversions in bar 8",
+    "sections": {
+      "intro": "Filtered Rhodes loop, four bars",
+      "verse": "Sparse chords, low register, under the vocal",
+      "pre_chorus": "A four-bar lift with wider voicings",
+      "chorus": "Fuller chords, bell or pad doubles the top",
+      "bridge": "Half-time or rap: one chord per bar",
+      "breakdown": "Rhodes and voice, then a stop",
+      "solo": "Comping under vocal ad-libs",
+      "outro": "Loop and fade"
+    },
+    "dynamics": "Soft, round attacks, accents on 1 and 3, offbeats lighter; never percussive",
+    "register": "MIDI 40..84",
+    "harmony": "Minor 7ths, major 7ths, 9ths, 11ths, occasional altered dominant; smooth voice leading",
+    "interplay": "Sits between the bass and the vocal, doubles the bell hook, leaves the snare and hats clear",
+    "fake_signs": [
+      "Hard, percussive piano in a smooth Rhodes style",
+      "Triads with no 7th or 9th",
+      "Every chord on the downbeat",
+      "A bright, digital tone with no warmth"
+    ],
+    "references": [
+      {
+        "artist": "TLC",
+        "title": "Creep",
+        "why": "Smooth Rhodes under a programmed pocket"
+      },
+      {
+        "artist": "SWV",
+        "title": "Weak",
+        "why": "Warm 9th chords under a layered vocal"
+      },
+      {
+        "artist": "Mary J. Blige",
+        "title": "Real Love",
+        "why": "Hip-hop soul chords with a bell top"
+      },
+      {
+        "artist": "Aaliyah",
+        "title": "One in a Million",
+        "why": "Sparse, late chords in a wide mix"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, Modern Pop Keyboard, 2016",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony, voicings"
+      },
+      {
+        "source": "Zoro, The Commandments of R&B Drumming, 1998",
+        "url": "",
+        "supports": "interplay, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "harmony": "high",
+      "interplay": "high",
+      "sections": "medium"
+    }
+  },
+  {
+    "id": "Soul-RnB/Keys/neo-soul",
+    "genre": "Soul-RnB",
+    "instrument": "Keys",
+    "style": "neo-soul",
+    "app_id": "neoSoulExtended",
+    "also_called": [
+      "neo-soul-rhodes",
+      "soulquarian-keys",
+      "dirty-chords"
+    ],
+    "era_region": "US, about 1995-2010",
+    "tempo_bpm": [
+      70,
+      95
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light, long 16th about 52-56%; the chords land late and the top voice drags",
+    "setup": "Fender Rhodes Mk I or a Wurlitzer through a warm amp, light chorus and tremolo; acoustic piano for the harder wing; no digital brightness",
+    "skeleton": "Left hand root and flat seventh, sometimes root and third, held; right hand dense three- or four-note clusters (7#9, 13, sus, add9) on 1, the '&' of 2, the '&' of 3 and the 'e' of 4. The chords are dirty, wide and late.",
+    "figure_length_bars": 1,
+    "repetition": "The shape repeats but the top voice moves; no two passes are identical",
+    "variation": "A 9th becomes a 13th, a cluster gains or loses a note, the last chord slides up a semitone",
+    "phrase_ends": "A cluster push in the last beat of bar 4; a two-beat slide through two dirty chords in bar 8",
+    "sections": {
+      "intro": "Rhodes loop, four to eight bars, no drums",
+      "verse": "Sparse dirty chords, low dynamic, lots of space",
+      "pre_chorus": "Often none; a two-bar chord lift",
+      "chorus": "Brighter voicings, more attacks, higher top voice",
+      "bridge": "Modal detour, sustained clusters",
+      "breakdown": "Rhodes and voice alone",
+      "solo": "Rhodes solo over the same pocket",
+      "outro": "Vamp, ad-libs, long fade"
+    },
+    "dynamics": "Soft attacks, uneven by design; accents on 1 and the '&' of 2, ghosted upper notes",
+    "register": "MIDI 36..84",
+    "harmony": "7#9, 13, 9, sus4, add9 and quartal clusters; dorian and mixolydian colour; chromatic slides at phrase ends",
+    "interplay": "Leaves the bass root alone, answers the vocal, stays out of the snare's way; the Rhodes and bass share the harmonic space",
+    "fake_signs": [
+      "Clean triads where the style needs 7#9 and 13",
+      "Perfectly quantized chords",
+      "Identical velocity on every note of a cluster",
+      "Dense chords in the vocal's midrange"
+    ],
+    "references": [
+      {
+        "artist": "D'Angelo",
+        "title": "Brown Sugar",
+        "why": "Dirty Rhodes clusters and a late pocket"
+      },
+      {
+        "artist": "Erykah Badu",
+        "title": "On & On",
+        "why": "Warm, sparse chords under a conversational vocal"
+      },
+      {
+        "artist": "Jill Scott",
+        "title": "A Long Walk",
+        "why": "Rhodes comping with space and slides"
+      },
+      {
+        "artist": "Maxwell",
+        "title": "Ascension (Don't Ever Wonder)",
+        "why": "Lush 9th and 13th voicings"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, Modern Pop Keyboard, 2016",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony, voicings"
+      },
+      {
+        "source": "Gospel Musicians, Fundamentals of Neo-Soul, 2015",
+        "url": "",
+        "supports": "skeleton, harmony, voicings"
+      },
+      {
+        "source": "Zoro, The Commandments of R&B Drumming, 1998",
+        "url": "",
+        "supports": "interplay, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "harmony": "high",
+      "interplay": "high",
+      "sections": "medium"
+    }
+  },
+  {
+    "id": "Soul-RnB/Keys/contemporary-rnb",
+    "genre": "Soul-RnB",
+    "instrument": "Keys",
+    "style": "contemporary-rnb",
+    "app_id": null,
+    "also_called": [
+      "alt-rnb-keys",
+      "atmospheric-keys",
+      "pad-rnb"
+    ],
+    "era_region": "Global, about 2010-present",
+    "tempo_bpm": [
+      65,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none; the chords are placed for space, not for groove",
+    "setup": "Soft Rhodes or a wide detuned pad, heavy low-pass filtering, long reverb and delay; often a single sustained chord per bar",
+    "skeleton": "Left hand open fifth on 1, held; right hand one add9 or sus cluster at 1 and the '&' of 3, held long. Two attacks per bar is normal; the harmony is unresolved and the midrange stays empty.",
+    "figure_length_bars": 2,
+    "repetition": "Loop-based and very strict; the arrangement changes through texture and filtering",
+    "variation": "The top voice moves a step, the chord is filtered, one attack is dropped",
+    "phrase_ends": "A single cluster in the last beat of bar 4; a filtered chord swell in bar 8",
+    "sections": {
+      "intro": "One filtered chord, four bars",
+      "verse": "One chord per bar, low dynamic",
+      "pre_chorus": "Often absent; a filter lift",
+      "chorus": "Wider voicing, a second layer, slightly more attacks",
+      "bridge": "One sustained chord, no drums",
+      "breakdown": "Near silence, one chord",
+      "solo": "No solo; the vocal ad-lib is the lead",
+      "outro": "Filtered loop and fade"
+    },
+    "dynamics": "Low and even; the chord changes carry the emotion, not the velocity",
+    "register": "MIDI 36..84",
+    "harmony": "Maj7, add9, sus2, sus4 and quartal voicings; unresolved and open; no functional jazz runs",
+    "interplay": "Leaves the centre for the vocal, moves with the pad and sub, never doubles the bass root",
+    "fake_signs": [
+      "Dense block chords in a sparse arrangement",
+      "A bright, dry piano with no space",
+      "Functional jazz substitutions where the style needs static colour",
+      "Chords that fill the vocal's midrange"
+    ],
+    "references": [
+      {
+        "artist": "Frank Ocean",
+        "title": "Thinkin Bout You",
+        "why": "One wide chord per bar under a close vocal"
+      },
+      {
+        "artist": "The Weeknd",
+        "title": "Earned It",
+        "why": "Sustained, filtered chords with a sub"
+      },
+      {
+        "artist": "H.E.R.",
+        "title": "Focus",
+        "why": "Soft add9 voicings and a lot of space"
+      },
+      {
+        "artist": "Daniel Caesar",
+        "title": "Best Part",
+        "why": "Minimal guitar and keys under an exposed voice"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated contemporary R&B keyboard method or dataset found; the card rests on production practice and the soul lineage",
+        "url": "",
+        "supports": "skeleton, sections, phrase_ends"
+      },
+      {
+        "source": "Mark Harrison, Modern Pop Keyboard, 2016",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "dynamics"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "harmony": "medium",
+      "interplay": "medium",
+      "sections": "low"
+    }
+  }
+]

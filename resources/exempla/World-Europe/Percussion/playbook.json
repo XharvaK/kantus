@@ -1,0 +1,304 @@
+[
+ {
+  "id": "World-Europe/Percussion/flamenco-buleria",
+  "genre": "World-Europe",
+  "instrument": "Percussion",
+  "style": "flamenco-buleria",
+  "app_id": null,
+  "also_called": ["bulerias", "palmas y cajon", "compas de bulerias"],
+  "era_region": "Andalusia, Spain (Jerez de la Frontera, Seville, Cadiz), mid 19th century to the present",
+  "tempo_bpm": [96, 132],
+  "meters": [{"meter": "12/8", "grouping": "3+3+3+3"}],
+  "feel": "aksak: a twelve-eighth cycle written as four dotted-quarter beats whose accents fall 3+3+2+2+2 eighths apart",
+  "swing": "none; the eighths are even and the lift comes from the displaced accents, not from a shuffle",
+  "setup": "Two or more palmeros clapping dry, close-miked hands with no reverb, and one cajon with the internal snares off, tuned low and dry; the cajon sits behind the claps in level and never covers the cante",
+  "skeleton": "Twelve eighths in one cycle. Palmas take counts 12, 3, 6, 8 and 10 (steps 1, 4, 7, 9 and 11); the cajon bass tone doubles counts 12, 3 and 6 and the slap answers counts 8 and 10. Counts 1, 2, 4, 5, 7, 9 and 11 carry no cajon, so the claps stay dry and the cycle keeps leaning forward instead of settling into a waltz.",
+  "figure_length_bars": 1,
+  "repetition": "The cajon repeats its one-bar compas through a whole letra without change; the palmas repeat the same five accents and change only their loudness.",
+  "variation": "One to three strokes per cycle: a cajon slap on count 5, a bass tone on count 8, a palmas ghost between counts 8 and 10, or a slap in the last count of the cycle.",
+  "phrase_ends": "The cierre: the last two or three eighths of a cycle become a cajon run and the palmas stop, so the next cycle starts out of silence rather than on top of a roll.",
+  "sections": {
+   "intro": "Palmas alone or with the guitar's first rasgueo; the cajon enters on a llamada at the top of a cycle",
+   "verse": "Letra: cajon bass on 12, 3 and 6, slaps on 8 and 10, palmas at medium weight, nothing added",
+   "pre_chorus": "No pop pre-chorus: a two-cycle subida lifts the palmas by one dynamic step before the estribillo",
+   "chorus": "Estribillo: palmas add jaleo claps between the accents and the cajon plays the same compas harder",
+   "bridge": "Falseta or baile solo: cajon and palmas only, with no fill until the cycle turns",
+   "breakdown": "Palmas alone, or palmas and one cajon stroke per dotted quarter while the dancer's foot carries the five accents",
+   "solo": "The cajon answers the dancer's footwork inside the compas, adding strokes only in the counts the foot leaves empty",
+   "outro": "Cierre: the last cycle ends on a three-stroke cajon run, or stops dead on count 10"
+  },
+  "dynamics": "Palmas accents at 7 to 9, cajon bass at 6 to 8, cajon slap at 5 to 7, palmas ghosts at 2 to 3; the five accents must always be the loudest strokes in the cycle.",
+  "register": "n/a",
+  "harmony": "No fixed pitch; the cajon is tuned low enough to sit under the guitar's bass strings, the palmas are unpitched and short, and the slap is brighter than the bass tone but never louder.",
+  "interplay": "The palmas and the guitar's thumb carry the compas; the cajon doubles the thumb and answers the palmas on counts 8 and 10; the cante floats across the accents and never lands on them; the dancer's foot marks the same five counts.",
+  "fake_signs": [
+   "A straight 4/4 clap pattern with a 3-3-2 backbeat pretending to be the compas",
+   "Cajon on all four dotted-quarter pulses, which turns the bulerias into a waltz",
+   "Palmas on every eighth at one velocity, which flattens the 3+3+2+2+2 accent map",
+   "A cajon fill that erases the cycle instead of landing back on count 12",
+   "Reverb on the claps, which makes the palmas sound like a sample rather than hands"
+  ],
+  "references": [
+   {"artist": "Camaron de la Isla", "title": "Homenaje a Federico", "why": "Palmas and cajon hold the twelve count while the voice floats over it"},
+   {"artist": "Paco de Lucia", "title": "El Chorruelo", "why": "Guitar-led bulerias; the cajon and claps answer the thumb rather than the beat"},
+   {"artist": "Camaron de la Isla", "title": "Viejo mundo", "why": "Late-1970s bulerias with very sparse percussion and a relaxed compas"}
+  ],
+  "sources": [
+   {"source": "Gerhard Graf-Martinez, Flamenco Guitar Method, Vol. 1, 2002", "url": "", "supports": "skeleton, dynamics, phrase_ends"},
+   {"source": "Claus Schreiner (ed.), Flamenco: Gypsy Dance and Music from Andalusia, 1990", "url": "", "supports": "sections, era_region, interplay"},
+   {"source": "Global Grooves Rhythm Dataset v1.0, 2026", "url": "https://zenodo.org/records/22058189", "supports": "skeleton"}
+  ],
+  "confidence": {"skeleton": "medium", "sections": "medium", "interplay": "medium"}
+ },
+ {
+  "id": "World-Europe/Percussion/flamenco-rumba",
+  "genre": "World-Europe",
+  "instrument": "Percussion",
+  "style": "flamenco-rumba",
+  "app_id": null,
+  "also_called": ["rumba flamenca", "rumba de palmas", "rumba gitana"],
+  "era_region": "Andalusia and Catalonia, Spain, about 1950 to the present",
+  "tempo_bpm": [90, 118],
+  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+  "feel": "straight, with a light push on the upstrokes and no triplet feel",
+  "swing": "none; straight 16ths, and the lift comes from the accented 'and' of 2 and 'and' of 4",
+  "setup": "Palmas close to the microphone, a cajon tuned a little higher than in bulerias, and a light shaker; no congas, no tambourine, and no flamenco 12-count anywhere in the part",
+  "skeleton": "A 4/4 dance groove. Palmas hit beat 1, the 'and' of 2, beat 3 and the 'and' of 4 (steps 1, 7, 9 and 15). The cajon bass takes beats 1 and 3, and the slap answers beat 2 and its 'e' and beat 4 and its 'e' (steps 5, 6, 13 and 14). A shaker keeps straight eighths. Nothing suggests a twelve-beat cycle.",
+  "figure_length_bars": 1,
+  "repetition": "The two-bar cell repeats for the whole copla; the shaker never stops and the palmas never move off the four accents.",
+  "variation": "One or two strokes per phrase: a cajon slap on the 'and' of 3, a shaker stroke on the last 16th, or the slap pair on beat 2 opened into 16ths.",
+  "phrase_ends": "In the last bar of an eight-bar phrase the cajon answers the last beat with a three-stroke run and the palmas drop the 'and' of 4 so the next section lands on the bass tone.",
+  "sections": {
+   "intro": "Palmas and shaker under the guitar's rasgueo, cajon entering on the second bar",
+   "verse": "Copla: cajon bass on 1 and 3, slaps on 2 and 3, palmas light, shaker at a low dynamic",
+   "pre_chorus": "The last two bars of the copla: the cajon doubles the slap on the 'and' of 3 and the palmas lift",
+   "chorus": "Estribillo: the same groove with harder palmas and a slap on every 'and', shaker forward",
+   "bridge": "Falseta or guitar solo: cajon drops to bass and slap, palmas stop, shaker keeps time",
+   "breakdown": "Palmas and one cajon stroke per beat, the shaker out, while the cante or the guitar carries the phrase",
+   "solo": "The cajon answers the guitar's falseta on the 'and' of 4 and stays out of the 16th runs",
+   "outro": "Final tonic strum with one cajon slap and a palmas accent, then silence"
+  },
+  "dynamics": "Palmas at 6 to 8 on the four accents, cajon bass at 7 to 8, slap at 5 to 6, shaker at 2 to 4; the 'and' of 2 and the 'and' of 4 are the two loudest claps after beat 1.",
+  "register": "n/a",
+  "harmony": "No fixed pitch; the cajon is tuned slightly above the bass guitar, the palmas are dry and the shaker is high and quiet.",
+  "interplay": "The cajon bass locks with the kick and the bass on 1 and 3; the palmas double the side-stick on 2 and 4; the shaker fills the 16th space; the cante sits inside the groove rather than across it.",
+  "fake_signs": [
+   "A twelve-beat bulerias compas laid over the 4/4 groove",
+   "Four-on-the-floor cajon bass, which turns the rumba into disco",
+   "Palmas on every eighth with no accent on the 'and' of 2 and the 'and' of 4",
+   "A dense shaker or tambourine that buries the cante",
+   "A cajon fill every four bars instead of at phrase ends only"
+  ],
+  "references": [
+   {"artist": "Paco de Lucia", "title": "Entre dos aguas", "why": "The rumba groove at its clearest: palmas and cajon under a guitar melody, no twelve count"},
+   {"artist": "Gipsy Kings", "title": "Bamboleo", "why": "A pop-flamenco rumba where the claps and the cajon lock with the bass"},
+   {"artist": "Camaron de la Isla", "title": "Volando voy", "why": "The rumba groove carrying a voice without crowding it"}
+  ],
+  "sources": [
+   {"source": "Gerhard Graf-Martinez, Flamenco Guitar Method, Vol. 2, 2003", "url": "", "supports": "skeleton, dynamics"},
+   {"source": "Claus Schreiner (ed.), Flamenco: Gypsy Dance and Music from Andalusia, 1990", "url": "", "supports": "sections, era_region"},
+   {"source": "No dedicated study of the rumba flamenca rhythm section found; the palmas and cajon roles are drawn from the recordings and marked low", "url": "", "supports": "interplay"}
+  ],
+  "confidence": {"skeleton": "medium", "sections": "medium", "interplay": "low"}
+ },
+ {
+  "id": "World-Europe/Percussion/musette-waltz",
+  "genre": "World-Europe",
+  "instrument": "Percussion",
+  "style": "musette-waltz",
+  "app_id": null,
+  "also_called": ["valse musette", "bal musette", "musette waltz"],
+  "era_region": "France (Paris and Auvergne), about 1900 to the present",
+  "tempo_bpm": [168, 204],
+  "meters": [{"meter": "3/4", "grouping": "4+4+4"}],
+  "feel": "straight; three equal beats with the third as strong as the second, and no backbeat",
+  "swing": "none; the lilt comes from the accordion's pompe on beats 2 and 3, not from triplet timing",
+  "setup": "A tambourine played with the fingers rather than shaken, a soft hand clap, and optionally a light shaker; no drum kit, no cajon, and nothing that would put a backbeat under the waltz",
+  "skeleton": "3/4 with the accordion's bass button already on beat 1, so the percussion starts on beat 2. The tambourine doubles the chord buttons on beats 2 and 3 (steps 5 and 9) with a light lift on the 'and' of 2 (step 7), the clap marks the same two beats, and the shaker keeps the eighths. Beat 1 stays with the accordion.",
+  "figure_length_bars": 1,
+  "repetition": "The tambourine and clap repeat the same two-beat answer for a whole strain; the shaker is the only part that keeps moving.",
+  "variation": "One or two strokes per phrase: a tambourine shake on the 'and' of 3, a shaker stroke on the last 16th, or a second clap on beat 3 at the end of a strain.",
+  "phrase_ends": "The last bar of a strain: the tambourine takes beat 3 as a four-stroke shake while the clap drops out, and the ritardando is led by the accordion, not by the percussion.",
+  "sections": {
+   "intro": "Silent, or a single tambourine lift on beat 3 under the accordion's first phrase",
+   "verse": "Couplet: tambourine on 2 and 3, clap on the same beats, shaker at a low dynamic",
+   "pre_chorus": "No pre-chorus; the last two bars of the couplet lift the tambourine by one dynamic step",
+   "chorus": "Refrain: same two beats, harder tambourine, shaker forward, clap on every beat 2 and 3",
+   "bridge": "Accordion or banjo solo: percussion drops to the tambourine alone",
+   "breakdown": "Accordion and banjo alone with no percussion at all",
+   "solo": "The tambourine answers the soloist's phrase ends only, leaving the melody bare",
+   "outro": "Ritardando: the tambourine stops on the last beat 1 and the final tonic rings without percussion"
+  },
+  "dynamics": "Tambourine at 7 to 8 on beats 2 and 3 and 5 on the lift, clap at 6, shaker at 2 to 3; beat 1 is always the quietest or empty.",
+  "register": "n/a",
+  "harmony": "No fixed pitch; the tambourine is chosen for a dry jingle, not a bright pop sound, so it sits under the accordion's musette register.",
+  "interplay": "The percussion doubles the accordion's left hand and never plays beat 1 against it; the banjo's chops fall between the tambourine strokes; the melody register above the musette tuning is left free.",
+  "fake_signs": [
+   "A 4/4 pop backbeat squeezed into three beats",
+   "A heavy kick and snare under a light accordion",
+   "Tambourine on every 16th at one velocity with no lift on the 'and' of 2",
+   "A crash or accent on every strain instead of only at the ritardando",
+   "A shaker loud enough to be heard above the accordion's right hand"
+  ],
+  "references": [
+   {"artist": "Yvette Horner", "title": "Reine de musette", "why": "The bal-musette waltz pulse with the accompaniment light on beats 2 and 3"},
+   {"artist": "Aimable", "title": "Le denicheur", "why": "A musette waltz where the percussion is barely there and the accordion carries the lilt"},
+   {"artist": "Andre Verchuren", "title": "Au vieux bal musette", "why": "Dance-hall musette; listen for how little the accompaniment needs to state the three beats"}
+  ],
+  "sources": [
+   {"source": "Andre Astier and Joss Baselli, Methode d'accordeon, Henry Lemoine", "url": "", "supports": "setup, dynamics"},
+   {"source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Vol. 8: Europe, 2000", "url": "", "supports": "sections, era_region"},
+   {"source": "No dedicated musette percussion method found; the tambourine and clap parts are an arrangement choice extrapolated from the accordion's left hand", "url": "", "supports": "skeleton, interplay"}
+  ],
+  "confidence": {"skeleton": "low", "sections": "low", "interplay": "low"}
+ },
+ {
+  "id": "World-Europe/Percussion/klezmer-freylekhs",
+  "genre": "World-Europe",
+  "instrument": "Percussion",
+  "style": "klezmer-freylekhs",
+  "app_id": null,
+  "also_called": ["freylekhs", "freilach", "klezmer dance"],
+  "era_region": "Eastern Europe (Bessarabia, Galicia, Ukraine) and the United States, about 1850 to the present",
+  "tempo_bpm": [132, 168],
+  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+  "feel": "straight; a two-feel march with a lift on the offbeat pushes",
+  "swing": "none; the spring comes from the offbeat push on the 'and' of 2 and the 'and' of 4",
+  "setup": "A frame drum held in one hand and struck with a stick and a switch, a tambourine shaken in eighths, and the dancers' claps; in a modern band the frame drum may be a small tom, but the two-feel stays",
+  "skeleton": "A 4/4 two-feel. The frame drum marks beats 1 and 3 (steps 1 and 9) and pushes the 'and' of 2 and the 'and' of 4 (steps 7 and 15). The tambourine shakes eighths, and the dancers' claps fall on beats 2 and 4 (steps 5 and 13). The drum never plays a rock backbeat and never fills across the clarinet's phrase.",
+  "figure_length_bars": 1,
+  "repetition": "The frame drum repeats the two-feel unchanged through an A or B strain; the tambourine keeps eighths and the claps stay on 2 and 4.",
+  "variation": "One or two strokes per strain: a second frame-drum push on the 'a' of 3, a doubled tambourine eighth, or a clap added on beat 4 before the strain change.",
+  "phrase_ends": "At the end of a strain the frame drum takes the last beat with a three-stroke run and the tambourine stops, so the next strain begins on the drum alone; the coda accelerates instead of filling.",
+  "sections": {
+   "intro": "Frame drum alone or a four-bar march, tambourine entering on the second bar",
+   "verse": "A strain: two-feel, tambourine eighths, claps on 2 and 4, nothing above a medium dynamic",
+   "pre_chorus": "The last two bars of the A strain: the frame drum adds the 'a' of 3 and the tambourine lifts",
+   "chorus": "B strain or the loud repeat: harder frame drum, claps on every beat 2 and 4, tambourine forward",
+   "bridge": "Clarinet solo: the two-feel continues unchanged, no fills under the soloist",
+   "breakdown": "Clarinet and accordion alone, or a two-bar drum break before the coda",
+   "solo": "The frame drum answers the clarinet's phrase ends only, staying out of the krekhts",
+   "outro": "Coda: the two-feel accelerates with the band and stops on a unison hit, no roll after it"
+  },
+  "dynamics": "Frame drum at 7 to 8 on 1 and 3, push at 5, claps at 6, tambourine at 3 to 4; the offbeat push is a lift, never an accent as loud as beat 1.",
+  "register": "n/a",
+  "harmony": "No fixed pitch; the frame drum is tuned low and dry, the tambourine bright, and neither competes with the clarinet's middle register.",
+  "interplay": "The frame drum locks with the bass or tuba on 1 and 3; the offbeat push answers the accordion's 'tsum'; the claps belong to the dancers; the clarinet's register is left empty.",
+  "fake_signs": [
+   "A straight rock backbeat with a loud 2 and 4 and no offbeat push",
+   "A busy ride-cymbal wash under the clarinet",
+   "A funk or shuffle feel where the dance wants a march",
+   "Fills every four bars instead of at strain ends",
+   "A tambourine shaking 16ths at one velocity, which flattens the two-feel"
+  ],
+  "references": [
+   {"artist": "Klezmer Conservatory Band", "title": "Tants a Freylekhs", "why": "A modern band playing the freylekhs two-feel with the dance claps audible"},
+   {"artist": "Naftule Brandwein", "title": "Der Heyser Bulgar", "why": "Clarinet-led dance music where the accompaniment stays out of the soloist's way"}
+  ],
+  "sources": [
+   {"source": "Henry Sapoznik and Pete Sokolow, The Compleat Klezmer, 1987", "url": "", "supports": "sections, era_region"},
+   {"source": "Seth Rogovoy, Klezmer! Jewish Music from Old World to Our American Century, 2000", "url": "", "supports": "sections"},
+   {"source": "No dedicated klezmer percussion method found; the frame-drum two-feel is extrapolated from the march sources and marked low", "url": "", "supports": "skeleton, interplay"}
+  ],
+  "confidence": {"skeleton": "low", "sections": "medium", "interplay": "low"}
+ },
+ {
+  "id": "World-Europe/Percussion/fado",
+  "genre": "World-Europe",
+  "instrument": "Percussion",
+  "style": "fado",
+  "app_id": null,
+  "also_called": ["fado de Lisboa", "fado castico", "fado vadio"],
+  "era_region": "Lisbon, Portugal (Alfama, Mouraria), about 1820 to the present",
+  "tempo_bpm": [58, 84],
+  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+  "feel": "straight and unhurried, following the singer's rubato rather than a fixed grid",
+  "swing": "none; if anything the part sits slightly behind the beat, and it never swings",
+  "setup": "In classic fado there is no percussion. When an arrangement adds one: a soft shaker, a low frame drum (adufe) played with the fingers, and one clap at the end of a line; nothing brighter than the guitarra portuguesa",
+  "skeleton": "There is no traditional part, so the added layer marks time and nothing else. The shaker takes each quarter (steps 1, 5, 9, 13), stronger on beats 1 and 3. The frame drum adds a low stroke on beats 1 and 3. The part stays under the voice and never fills the space between sung lines.",
+  "figure_length_bars": 1,
+  "repetition": "The shaker repeats its four quarter-note strokes without change; the frame drum repeats the same two beats and no variation is expected within a verse.",
+  "variation": "At most one or two strokes per phrase: a frame-drum answer on beat 2, a shaker stroke on the last 16th, or a single clap at the close of a line.",
+  "phrase_ends": "The end of a sung line is marked by the voice and the guitarra, not the percussion: the shaker either continues evenly or stops, and one soft clap may close the phrase before the next verse.",
+  "sections": {
+   "intro": "Silent; the guitarra portuguesa introduces the piece alone",
+   "verse": "Letra: shaker on quarters at a very low level, frame drum on 1 and 3 or silent",
+   "pre_chorus": "No pre-chorus; the guitarra's harmonic turn marks the refrain and the percussion does not change",
+   "chorus": "Refrao: the same marking with one clap added at the end of each line",
+   "bridge": "Guitarra solo: the shaker continues or drops out, the frame drum holds beats 1 and 3",
+   "breakdown": "Voice and viola only, no percussion",
+   "solo": "Guitarra and viola trade phrases with no percussion under them",
+   "outro": "Final cadence with no fill; the last chord rings and the percussion has already stopped"
+  },
+  "dynamics": "Shaker at 2 to 3, frame drum at 3 to 4, clap at 4; nothing in the part may reach the level of the voice or the guitarra.",
+  "register": "n/a",
+  "harmony": "No fixed pitch; the frame drum is low and soft, the shaker high and quiet, and both are chosen to disappear under the voice.",
+  "interplay": "The voice is the loudest thing in the arrangement; the guitarra ornaments around it; the viola holds the chords; the double bass anchors the root; the added percussion marks time and leaves every gap to the singer.",
+  "fake_signs": [
+   "A pop or rock backbeat with a loud snare on 2 and 4",
+   "Fills at the end of every verse",
+   "A crash, open hat or tambourine anywhere in the arrangement",
+   "Drums louder than the voice",
+   "A fixed groove that ignores the singer's rubato"
+  ],
+  "references": [
+   {"artist": "Amalia Rodrigues", "title": "Barco Negro", "why": "The classic trio: voice, guitarra portuguesa and viola, with no percussion at all"},
+   {"artist": "Mariza", "title": "O Gente da Minha Terra", "why": "A modern arrangement where any added pulse stays far under the voice"},
+   {"artist": "Carlos do Carmo", "title": "Lisboa Menina e Moca", "why": "Orchestrated fado; listen to how the accompaniment marks time without driving"}
+  ],
+  "sources": [
+   {"source": "Paul Vernon, A History of the Portuguese Fado, 1998", "url": "", "supports": "sections, era_region"},
+   {"source": "No dedicated fado percussion method found; classic fado has no percussion, and the added layer is an arrangement choice", "url": "", "supports": "skeleton, interplay"}
+  ],
+  "confidence": {"skeleton": "low", "sections": "low", "interplay": "low"}
+ },
+ {
+  "id": "World-Europe/Percussion/tarantella",
+  "genre": "World-Europe",
+  "instrument": "Percussion",
+  "style": "tarantella",
+  "app_id": null,
+  "also_called": ["tarantella napoletana", "tarantella pizzica", "tarantella calabrese"],
+  "era_region": "Southern Italy (Naples, Campania, Puglia, Calabria, Sicily), 17th century to the present",
+  "tempo_bpm": [152, 184],
+  "meters": [{"meter": "6/8", "grouping": "6+6"}],
+  "feel": "straight 6/8 at a driving dance tempo that rises across a performance",
+  "swing": "none; the eighths are even and the drive comes from the accent on the third eighth of each group",
+  "setup": "A tarantella calabrese (frame drum with jingles) held in one hand, a pair of castanets, and the dancers' claps; the tambourine is the lead instrument of the section and is played with the fingers and the palm, not shaken like a pop tambourine",
+  "skeleton": "6/8 with the tambourine on every eighth (steps 1, 3, 5, 7, 9 and 11), accented on the two dotted-quarter beats and on the third eighth of each group (steps 5 and 11). Castanets roll into each new group on steps 5 and 6 and 11 and 12, and the clap marks beats 1 and 2 of the bar (steps 1 and 7).",
+  "figure_length_bars": 1,
+  "repetition": "The tambourine repeats the same six strokes for the whole strain without dropping the 6/8; the castanet roll is the only moving part.",
+  "variation": "One or two strokes per strain: the castanet roll starting a 16th earlier, the fifth eighth lifted from 5 to 6, or a shake on the last two eighths before the strain change.",
+  "phrase_ends": "At the end of a strain the tambourine turns the second group into a shake and lands alone; the castanets and clap keep their places so the 6/8 never disappears, and the coda accelerates rather than fills.",
+  "sections": {
+   "intro": "Tambourine alone, setting the 6/8 for four or eight bars, castanets entering on the repeat",
+   "verse": "A strain: tambourine on every eighth, castanet rolls, clap on the two beats",
+   "pre_chorus": "The last two bars of the A strain: the tambourine lifts the fifth eighth and the clap doubles",
+   "chorus": "B strain: harder tambourine, castanets forward, clap on both beats of every bar",
+   "bridge": "Organetto or violin solo: the tambourine drops to the two beats while the soloist plays",
+   "breakdown": "Tambourine and claps alone, no castanets",
+   "solo": "The tambourine answers the dancer's steps inside the 6/8 and stays out of the melody's way",
+   "outro": "Coda: the tambourine shakes through the accelerando and stops on the unison hit"
+  },
+  "dynamics": "Tambourine at 7 to 9 on the two beats and 5 to 6 on the other eighths, castanets at 4 to 6, clap at 6; the third eighth of each group is the strongest stroke after beat 1.",
+  "register": "n/a",
+  "harmony": "No fixed pitch; the tarantella calabrese is chosen for a dry skin and a bright jingle, and the castanets sit above it without masking the organetto.",
+  "interplay": "The tambourine states the 6/8 and the dancers follow it; the castanets answer the tambourine's third eighth; the clap marks the two beats with the bass; the organetto or violin owns the melody register.",
+  "fake_signs": [
+   "Playing the tarantella in 4/4 with a rock backbeat",
+   "No tambourine, or a tambourine that only plays on 2 and 4",
+   "A fixed tempo with no accelerando in the coda",
+   "A heavy cymbal wash over the organetto",
+   "Fills that break the 6/8 instead of landing inside it"
+  ],
+  "references": [
+   {"artist": "Christina Pluhar and L'Arpeggiata", "title": "Tarantella napoletana, Tono hypodorico", "why": "The 6/8 drive with the tambourine carrying the dance"},
+   {"artist": "Gioachino Rossini", "title": "La Danza (Tarantella napoletana)", "why": "A written tarantella where the accompaniment states the two dotted-quarter beats"}
+  ],
+  "sources": [
+   {"source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Vol. 8: Europe, 2000", "url": "", "supports": "skeleton, sections, era_region"},
+   {"source": "Ernesto de Martino, The Land of Remorse: A Study of Southern Italian Tarantism, 2005 (English translation)", "url": "", "supports": "sections, interplay"}
+  ],
+  "confidence": {"skeleton": "medium", "sections": "medium", "interplay": "medium"}
+ }
+]

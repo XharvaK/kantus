@@ -1,0 +1,541 @@
+[
+  {
+    "id": "ProgRock/Keys/prog-5-4",
+    "genre": "ProgRock",
+    "instrument": "Keys",
+    "style": "prog-5-4",
+    "app_id": "rhythmicChords",
+    "also_called": [
+      "five-four-keys",
+      "3+2 comping"
+    ],
+    "era_region": "UK and US, 1969-present",
+    "tempo_bpm": [
+      96,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "5/4",
+        "grouping": "12+8"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight subdivision; the lilt comes from the unequal groups, not from swing)",
+    "setup": "Hammond B-3 through a Leslie, Mellotron M400, Minimoog Model D, Rhodes Mk I and a bright grand piano; the organ carries sustained weight, the Mellotron doubles lines, the piano and Rhodes comp",
+    "skeleton": "Left hand open fifths on beat 1, beat 3 (step 9) and the 2-group start (step 13); right hand triads on beat 1, the 2-group and the last beat. The middle of the 3-group is left open for the vocal.",
+    "figure_length_bars": 2,
+    "repetition": "Left hand repeats the 3+2 open-fifth anchor; right hand varies extensions on beat 5.",
+    "variation": "Adds an add9 inside the 3-group and lifts the last-beat voicing every second bar.",
+    "phrase_ends": "Bar 4 adds a high inversion in its last beat; bar 8 climbs through inversions across the last two beats.",
+    "sections": {
+      "intro": "Organ or Mellotron states the chord cell alone for 4 or 8 bars; no right-hand fills.",
+      "verse": "Fifths on 1, 9 and 13, right-hand triads on 1, 13 and 17; the inside of the 3-group stays empty.",
+      "pre_chorus": "Add upper octaves or a sustained pad; hold the last chord through the bar before the chorus.",
+      "chorus": "Left-hand octaves on the main beats, right-hand inversions and add9 stacks across the 2-group.",
+      "bridge": "Change texture: piano alone, or a Mellotron bed with no rhythm comping.",
+      "breakdown": "Solo organ or piano over the bass; no left-hand doubling of the riff.",
+      "solo": "Comp sparsely and stay out of the soloist's register; one chord per group is enough.",
+      "outro": "Return to the intro cell and hold the tonic chord with the Leslie open."
+    },
+    "dynamics": "Beats 1 and 4 voice at 7-8; right-hand inner stabs sit at 5-6.",
+    "register": "MIDI 36..90 (C2 to F#6; middle C = 60 = C3)",
+    "harmony": "Open fifths in the left hand; triads, first inversions and add9 stacks in the right; modal A minor colour with bVII and bVI.",
+    "interplay": "Doubles the bass and kick on the group starts; leaves the middle of each group to the vocal and guitar.",
+    "fake_signs": [
+      "Comping a 4/4 pop rhythm and stretching beat 4 across beat 5",
+      "Voicing dense mud below MIDI 48",
+      "Ignoring the beat-4 group head",
+      "No register lift between verse and chorus"
+    ],
+    "references": [
+      {
+        "artist": "Emerson, Lake and Palmer",
+        "title": "Tarkus",
+        "why": "organ and piano weight on odd-meter riffs"
+      },
+      {
+        "artist": "Yes",
+        "title": "Close to the Edge",
+        "why": "Hammond and Mellotron comping inside long forms"
+      },
+      {
+        "artist": "Genesis",
+        "title": "Firth of Fifth",
+        "why": "piano and organ sharing a 9/8 and 5/4 language"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Dan Maske, Progressive Rock Keyboard, Hal Leonard, 2007",
+        "url": "",
+        "supports": "skeleton, sections, harmony"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Jordan Rudess, Total Keyboard Wizardry, Cherry Lane, 2004",
+        "url": "",
+        "supports": "variation, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "ProgRock/Keys/prog-7-8",
+    "genre": "ProgRock",
+    "instrument": "Keys",
+    "style": "prog-7-8",
+    "app_id": null,
+    "also_called": [
+      "seven-eight-keys",
+      "2+2+3 comping"
+    ],
+    "era_region": "UK and US, 1969-present",
+    "tempo_bpm": [
+      104,
+      144
+    ],
+    "meters": [
+      {
+        "meter": "7/8",
+        "grouping": "4+4+6"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight subdivision; the lilt comes from the unequal groups, not from swing)",
+    "setup": "Hammond B-3 through a Leslie, Mellotron M400, Minimoog Model D, Rhodes Mk I and a bright grand piano; the organ carries sustained weight, the Mellotron doubles lines, the piano and Rhodes comp",
+    "skeleton": "Left-hand fifths on the first and third group starts; right-hand triads on all three group starts, with a higher inversion closing the long group. The long group is the only place the right hand changes colour.",
+    "figure_length_bars": 2,
+    "repetition": "Left hand locks the 2+2+3 group heads; right hand punctuates the 3-eighth tail.",
+    "variation": "Inserts an add9 inside the second group and turns the closing inversion into a 3+5+9 stack.",
+    "phrase_ends": "Bar 4 answers the long group with 5+8+9 and 3+5+9; bar 8 climbs through the last four steps.",
+    "sections": {
+      "intro": "Organ or Mellotron states the chord cell alone for 4 or 8 bars; no right-hand fills.",
+      "verse": "Fifths on 1 and 9, triads on 1, 5, 9 and 13; the inside of the 3-group stays open.",
+      "pre_chorus": "Add upper octaves or a sustained pad; hold the last chord through the bar before the chorus.",
+      "chorus": "Fifths on every group start, right-hand inversions and add9 stacks in the long group.",
+      "bridge": "Change texture: piano alone, or a Mellotron bed with no rhythm comping.",
+      "breakdown": "Solo organ or piano over the bass; no left-hand doubling of the riff.",
+      "solo": "Comp sparsely and stay out of the soloist's register; one chord per group is enough.",
+      "outro": "Return to the intro cell and hold the tonic chord with the Leslie open."
+    },
+    "dynamics": "Group heads strike at 7-8; closing 3-group chord pushes swell to 8 on phrase ends.",
+    "register": "MIDI 36..90 (C2 to F#6; middle C = 60 = C3)",
+    "harmony": "Open fifths and triads; add9 and 3+5+9 colour in the long group; modal minor with bVII.",
+    "interplay": "Locks the group starts with the bass; leaves the long group to the vocal and the right hand.",
+    "fake_signs": [
+      "Playing compound 6/8 swells over a 2+2+3 riff",
+      "Sustaining one pad through the bar so the grouping blurs",
+      "Clashing low triads with the bass",
+      "Missing the bar-4 right-hand turn in the 3-group"
+    ],
+    "references": [
+      {
+        "artist": "Genesis",
+        "title": "Dance on a Volcano",
+        "why": "7/8 keyboard comping with a classical touch"
+      },
+      {
+        "artist": "King Crimson",
+        "title": "Discipline",
+        "why": "interlocking 7/8 patterns"
+      },
+      {
+        "artist": "Rush",
+        "title": "Tom Sawyer",
+        "why": "7/8 keyboard and guitar answers inside a rock arrangement"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Dan Maske, Progressive Rock Keyboard, Hal Leonard, 2007",
+        "url": "",
+        "supports": "skeleton, sections, harmony"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Jordan Rudess, Total Keyboard Wizardry, Cherry Lane, 2004",
+        "url": "",
+        "supports": "variation, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "ProgRock/Keys/prog-7-4",
+    "genre": "ProgRock",
+    "instrument": "Keys",
+    "style": "prog-7-4",
+    "app_id": null,
+    "also_called": [
+      "seven-four-keys",
+      "4+3 comping"
+    ],
+    "era_region": "UK and US, 1969-present",
+    "tempo_bpm": [
+      88,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "7/4",
+        "grouping": "16+12"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight subdivision; the lilt comes from the unequal groups, not from swing)",
+    "setup": "Hammond B-3 through a Leslie, Mellotron M400, Minimoog Model D, Rhodes Mk I and a bright grand piano; the organ carries sustained weight, the Mellotron doubles lines, the piano and Rhodes comp",
+    "skeleton": "Left-hand fifths on beat 1, beat 5 and beat 7; right-hand triads mark the 4-group with a low and a high inversion, then answer the 3-group on beat 7. The 4-group is sustained, the 3-group is the answer.",
+    "figure_length_bars": 2,
+    "repetition": "Left hand holds the 4+3 pedal/fifth frame; right hand answers on beats 3 and 7.",
+    "variation": "Adds an add9 on the last beat of the 4-group and a higher inversion on beat 6.",
+    "phrase_ends": "Bar 4 turns the last beat to an add9; bar 8 walks inversions across the last two beats.",
+    "sections": {
+      "intro": "Organ or Mellotron states the chord cell alone for 4 or 8 bars; no right-hand fills.",
+      "verse": "Fifths on 1, 5 and 7, right-hand triads on 1, 3, 5 and 7; long sustains in the 4-group.",
+      "pre_chorus": "Add upper octaves or a sustained pad; hold the last chord through the bar before the chorus.",
+      "chorus": "Wider voicings on 1 and 5, add9 in the 3-group, stronger right-hand rhythm.",
+      "bridge": "Change texture: piano alone, or a Mellotron bed with no rhythm comping.",
+      "breakdown": "Solo organ or piano over the bass; no left-hand doubling of the riff.",
+      "solo": "Comp sparsely and stay out of the soloist's register; one chord per group is enough.",
+      "outro": "Return to the intro cell and hold the tonic chord with the Leslie open."
+    },
+    "dynamics": "Downbeats 1 and 5 voice at 7-8; offbeat chord stabs sit at 5-6.",
+    "register": "MIDI 36..90 (C2 to F#6; middle C = 60 = C3)",
+    "harmony": "Open fifths, triads and add9 stacks; the 4-group stays diatonic, the 3-group borrows bVII or a suspended colour.",
+    "interplay": "Locks beat 1 and beat 5 with the bass; leaves the inside of the 3-group to the drums and the right hand.",
+    "fake_signs": [
+      "Treating 7/4 as a 4/4 block-chord ballad",
+      "Crowding beats 1-4 while leaving beats 5-7 empty",
+      "Using the same voicing register in verse and chorus",
+      "No chordal pickup into bar 1"
+    ],
+    "references": [
+      {
+        "artist": "Pink Floyd",
+        "title": "Money",
+        "why": "7/4 organ and piano weight"
+      },
+      {
+        "artist": "Porcupine Tree",
+        "title": "The Sound of Muzak",
+        "why": "7/4 keyboard stabs"
+      },
+      {
+        "artist": "Mahavishnu Orchestra",
+        "title": "The Dance of Maya",
+        "why": "7/4 comping with a wide harmonic frame"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Dan Maske, Progressive Rock Keyboard, Hal Leonard, 2007",
+        "url": "",
+        "supports": "skeleton, sections, harmony"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Jordan Rudess, Total Keyboard Wizardry, Cherry Lane, 2004",
+        "url": "",
+        "supports": "variation, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "ProgRock/Keys/prog-9-8",
+    "genre": "ProgRock",
+    "instrument": "Keys",
+    "style": "prog-9-8",
+    "app_id": null,
+    "also_called": [
+      "nine-eight-keys",
+      "2+2+2+3 comping"
+    ],
+    "era_region": "UK and US, 1969-present",
+    "tempo_bpm": [
+      100,
+      138
+    ],
+    "meters": [
+      {
+        "meter": "9/8",
+        "grouping": "4+4+4+6"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight subdivision; the lilt comes from the unequal groups, not from swing)",
+    "setup": "Hammond B-3 through a Leslie, Mellotron M400, Minimoog Model D, Rhodes Mk I and a bright grand piano; the organ carries sustained weight, the Mellotron doubles lines, the piano and Rhodes comp",
+    "skeleton": "Left-hand fifths on groups 1, 3 and 4; right-hand triads alternate low and high inversions across the three short groups, then hold a low stack into the long group. The long group is the release.",
+    "figure_length_bars": 2,
+    "repetition": "Left hand marks the 2+2+2+3 heads; right hand adds add9 colour on the closing 3-group.",
+    "variation": "Adds an add9 inside the first group and a closing stack on the last eighth.",
+    "phrase_ends": "Bar 4 answers the long group with 3+5+9 and 5+8+9; bar 8 fills the long group with inversions.",
+    "sections": {
+      "intro": "Organ or Mellotron states the chord cell alone for 4 or 8 bars; no right-hand fills.",
+      "verse": "Fifths on 1, 9 and 13, triads on 1, 5, 9 and 13; the long group stays sustained.",
+      "pre_chorus": "Add upper octaves or a sustained pad; hold the last chord through the bar before the chorus.",
+      "chorus": "Fifths on all four groups, right-hand add9 in the long group, stronger attacks.",
+      "bridge": "Change texture: piano alone, or a Mellotron bed with no rhythm comping.",
+      "breakdown": "Solo organ or piano over the bass; no left-hand doubling of the riff.",
+      "solo": "Comp sparsely and stay out of the soloist's register; one chord per group is enough.",
+      "outro": "Return to the intro cell and hold the tonic chord with the Leslie open."
+    },
+    "dynamics": "Four group heads sit at 7-8; inner offbeats at 4-5.",
+    "register": "MIDI 36..90 (C2 to F#6; middle C = 60 = C3)",
+    "harmony": "Open fifths and triads; add9 and 3+5+9 colour in the long group; modal minor with bVII.",
+    "interplay": "Locks all four group starts with the bass; the long group belongs to the right hand.",
+    "fake_signs": [
+      "Playing 9/8 like a 3+3+3 waltz",
+      "Holding static whole-bar chords with no rhythmic articulation",
+      "Ignoring the fourth group head on step 13",
+      "Over-playing across the vocal or lead line"
+    ],
+    "references": [
+      {
+        "artist": "Genesis",
+        "title": "Firth of Fifth",
+        "why": "9/8 piano and organ"
+      },
+      {
+        "artist": "Dave Brubeck",
+        "title": "Blue Rondo a la Turk",
+        "why": "9/8 as 2+2+2+3 with a piano lead"
+      },
+      {
+        "artist": "Dream Theater",
+        "title": "Metropolis, Pt. 1",
+        "why": "9/8 keyboard comping in a metal frame"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Dan Maske, Progressive Rock Keyboard, Hal Leonard, 2007",
+        "url": "",
+        "supports": "skeleton, sections, harmony"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Jordan Rudess, Total Keyboard Wizardry, Cherry Lane, 2004",
+        "url": "",
+        "supports": "variation, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "ProgRock/Keys/prog-11-8",
+    "genre": "ProgRock",
+    "instrument": "Keys",
+    "style": "prog-11-8",
+    "app_id": null,
+    "also_called": [
+      "eleven-eight-keys",
+      "2+2+3+2+2 comping"
+    ],
+    "era_region": "UK and US, 1969-present",
+    "tempo_bpm": [
+      96,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "11/8",
+        "grouping": "4+4+6+4+4"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight subdivision; the lilt comes from the unequal groups, not from swing)",
+    "setup": "Hammond B-3 through a Leslie, Mellotron M400, Minimoog Model D, Rhodes Mk I and a bright grand piano; the organ carries sustained weight, the Mellotron doubles lines, the piano and Rhodes comp",
+    "skeleton": "Left-hand fifths on groups 1, 3, 4 and 5 (steps 1, 9, 15 and 19), with the right hand covering group 2; right-hand triads mark groups 1, 2, 4 and 5, leaving the long group as a held answer. The five-group shape is the hook.",
+    "figure_length_bars": 2,
+    "repetition": "Left hand anchors steps 1, 5, 9, 15 and 19; right hand echoes the central 3-group and final 2-group.",
+    "variation": "Adds an add9 inside the long group and a higher inversion in the last group.",
+    "phrase_ends": "Bar 4 answers the last pair with 3+5+9 and 5+8+9; bar 8 fills the final four steps.",
+    "sections": {
+      "intro": "Organ or Mellotron states the chord cell alone for 4 or 8 bars; no right-hand fills.",
+      "verse": "Fifths on 1, 9, 15 and 19, triads on 1, 5, 9, 15 and 19; the long group held.",
+      "pre_chorus": "Add upper octaves or a sustained pad; hold the last chord through the bar before the chorus.",
+      "chorus": "Fifths on every group start, add9 inside the long group, higher inversion in the last group.",
+      "bridge": "Change texture: piano alone, or a Mellotron bed with no rhythm comping.",
+      "breakdown": "Solo organ or piano over the bass; no left-hand doubling of the riff.",
+      "solo": "Comp sparsely and stay out of the soloist's register; one chord per group is enough.",
+      "outro": "Return to the intro cell and hold the tonic chord with the Leslie open."
+    },
+    "dynamics": "Primary heads (1, 9) at 8; secondary heads at 6-7; passing inversions at 5.",
+    "register": "MIDI 36..90 (C2 to F#6; middle C = 60 = C3)",
+    "harmony": "Open fifths and triads; add9 colour in the long group; modal minor with bVII.",
+    "interplay": "Locks all five group starts with the bass; leaves the long group to the right hand and the vocal.",
+    "fake_signs": [
+      "Flattening the 2+2+3+2+2 accent pattern into even quarters",
+      "Using thick 5-note left-hand chords in the bass register",
+      "Starting bar-4 fills before the final 2-group",
+      "Identical chord density in verse and chorus"
+    ],
+    "references": [
+      {
+        "artist": "Porcupine Tree",
+        "title": "Herd Culling",
+        "why": "11/8 keyboard and Mellotron weight"
+      },
+      {
+        "artist": "Dream Theater",
+        "title": "The Dance of Eternity",
+        "why": "a meter showcase with 11/8 keyboard parts"
+      },
+      {
+        "artist": "King Crimson",
+        "title": "Discipline",
+        "why": "interlocking odd-meter keyboard and guitar"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Dan Maske, Progressive Rock Keyboard, Hal Leonard, 2007",
+        "url": "",
+        "supports": "skeleton, sections, harmony"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Jordan Rudess, Total Keyboard Wizardry, Cherry Lane, 2004",
+        "url": "",
+        "supports": "variation, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "ProgRock/Keys/math-rock-mixed",
+    "genre": "ProgRock",
+    "instrument": "Keys",
+    "style": "math-rock-mixed",
+    "app_id": null,
+    "also_called": [
+      "math-rock-keys",
+      "mixed-meter comping"
+    ],
+    "era_region": "UK and US, 1969-present",
+    "tempo_bpm": [
+      112,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "4/4+7/8",
+        "grouping": "4+4+4+4+4+4+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight subdivision; the lilt comes from the unequal groups, not from swing)",
+    "setup": "Hammond B-3 through a Leslie, Mellotron M400, Minimoog Model D, Rhodes Mk I and a bright grand piano; the organ carries sustained weight, the Mellotron doubles lines, the piano and Rhodes comp",
+    "skeleton": "One written bar is a 4/4 bar then a 7/8 bar: fifths on the 4/4 group starts and on 17, 21 and 25; right-hand triads mark the 4/4 groups and answer inside the 7/8 long group. The keyboard states the cycle with the bass.",
+    "figure_length_bars": 2,
+    "repetition": "Interlocks staccato chord stabs across the 4/4+7/8 cycle, leaving space for angular guitar arpeggios.",
+    "variation": "Opens the second 4/4 group to an add9 and adds a stack inside the second 7/8 group.",
+    "phrase_ends": "Bar 4 walks 3+5+9 and 5+8+9 inside the last 7/8 group; bar 8 fills its last four steps.",
+    "sections": {
+      "intro": "Organ or Mellotron states the chord cell alone for 4 or 8 bars; no right-hand fills.",
+      "verse": "Fifths on 1, 9, 17, 21 and 25; triads on the 4/4 groups and on 17, 21 and 25.",
+      "pre_chorus": "Add upper octaves or a sustained pad; hold the last chord through the bar before the chorus.",
+      "chorus": "Fifths on every group start, add9 in the last 7/8 group, stronger right-hand rhythm.",
+      "bridge": "Change texture: piano alone, or a Mellotron bed with no rhythm comping.",
+      "breakdown": "Solo organ or piano over the bass; no left-hand doubling of the riff.",
+      "solo": "Comp sparsely and stay out of the soloist's register; one chord per group is enough.",
+      "outro": "Return to the intro cell and hold the tonic chord with the Leslie open."
+    },
+    "dynamics": "Crisp electric-piano or clean-organ stabs at 7-8 with quiet ghost accents at 4-5.",
+    "register": "MIDI 36..90 (C2 to F#6; middle C = 60 = C3)",
+    "harmony": "Open fifths and triads, add9 and 3+5+9 colour; the 4/4 half is diatonic, the 7/8 half can borrow bVII.",
+    "interplay": "Locks the cycle with the bass and drums; leaves the 4/4 backbeat and the 7/8 long group to the guitar and vocal.",
+    "fake_signs": [
+      "Smearing the 4/4-to-7/8 barline with heavy sustain pedal",
+      "Playing slow symphonic pads under an angular math-rock groove",
+      "Doubling every single guitar note instead of punctuating group heads",
+      "Missing the clipped 7/8 turnaround"
+    ],
+    "references": [
+      {
+        "artist": "Don Caballero",
+        "title": "Fire Back About Your New Baby's Sex",
+        "why": "keyboard and guitar sharing a mixed-meter cycle"
+      },
+      {
+        "artist": "Battles",
+        "title": "Atlas",
+        "why": "loop-like mixed meter with a tight keyboard layer"
+      },
+      {
+        "artist": "Tera Melos",
+        "title": "Frozen Zoo",
+        "why": "dry mixed-meter arrangement"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Dan Maske, Progressive Rock Keyboard, Hal Leonard, 2007",
+        "url": "",
+        "supports": "skeleton, sections, harmony"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Jordan Rudess, Total Keyboard Wizardry, Cherry Lane, 2004",
+        "url": "",
+        "supports": "variation, dynamics"
+      },
+      {
+        "source": "No dedicated math-rock keyboard comping method found; figures follow the progressive-rock method in Maske and the recorded practice of the style.",
+        "url": "",
+        "supports": "skeleton, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  }
+]

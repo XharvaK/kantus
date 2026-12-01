@@ -1,0 +1,924 @@
+[
+  {
+    "id": "Caribbean/Percussion/ska",
+    "genre": "Caribbean",
+    "instrument": "Percussion",
+    "style": "ska",
+    "app_id": null,
+    "also_called": [
+      "ska percussion",
+      "offbeat tambourine",
+      "cowbell and congas"
+    ],
+    "era_region": "Jamaica, 1962-1967; UK 2-tone revival 1979-1983",
+    "tempo_bpm": [
+      140,
+      180
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the lift comes from the placement, not a swing)",
+    "setup": "Tambourine on the offbeat 8ths, shaker in 8ths, cowbell on 1 and 3, one conga open and one slap. No timbales and no conga solo; the percussion is a light top layer over a kit that already carries the march.",
+    "skeleton": "Tambourine shakes the 'and' of every beat (steps 3, 7, 11, 15) with the guitar skank; shaker runs continuous 8ths; cowbell marks beat 1 and beat 3; conga open answers on the 'and' of 2 and 4 while the slap falls on the 'and' of 1 and 3. Beat 1 stays clean for the kick.",
+    "figure_length_bars": 1,
+    "repetition": "One bar loops for the verse; the tambourine and shaker never change, and the congas repeat the same two answers until a horn phrase.",
+    "variation": "The conga player adds one open tone on the 'a' of 4 or drops the slap on the 'and' of 3; the cowbell may double the 'and' of 2. Two steps at most.",
+    "phrase_ends": "In the last bar of an 8 the congas run four open tones across beat 4; the tambourine keeps the offbeat and the cowbell lands on beat 1 of the next section.",
+    "sections": {
+      "intro": "Tambourine and cowbell alone for four bars; congas enter on the repeat.",
+      "verse": "Tambourine on the offbeats, shaker 8ths, cowbell 1 and 3, congas sparse.",
+      "pre_chorus": "Congas move to the 'and' of every beat and the cowbell adds the 'and' of 2.",
+      "chorus": "Tambourine and shaker accent harder, congas double the offbeat answers, cowbell on 1 and 3.",
+      "bridge": "Congas take a two-bar solo over the tambourine loop; cowbell drops out.",
+      "breakdown": "Only shaker and cowbell remain for two bars.",
+      "solo": "Congas improvise around the offbeat answers while the tambourine holds the loop.",
+      "outro": "Everyone stops on the unison hit except the tambourine, which shakes the last offbeat."
+    },
+    "dynamics": "Tambourine 6 on the offbeat, shaker 3-4, cowbell 8 on 1 and 7 on 3, conga open 6-7 and slap 7. The top layer stays under the horn line.",
+    "register": "n/a",
+    "harmony": "n/a (untuned percussion; the conga open and slap use the low and mid drum, tuned by ear)",
+    "interplay": "The tambourine doubles the guitar skank exactly; the shaker fills the 8ths the kit leaves; the congas answer the bass walk and never play beat 1 with the kick.",
+    "fake_signs": [
+      "Tambourine on the downbeat instead of the offbeat.",
+      "Continuous 16th shaker, which blurs the ska 8th pulse.",
+      "Congas playing a rock fill at the end of every bar.",
+      "Cowbell on every beat, which crowds the kick and the skank.",
+      "Percussion loud enough to mask the horn answers."
+    ],
+    "references": [
+      {
+        "artist": "The Skatalites",
+        "title": "Guns of Navarone",
+        "why": "tambourine and cowbell under the horn riff"
+      },
+      {
+        "artist": "Toots and the Maytals",
+        "title": "54-46 Was My Number",
+        "why": "shaker 8ths at speed"
+      },
+      {
+        "artist": "The Specials",
+        "title": "A Message to You Rudy",
+        "why": "2-tone tambourine on the offbeat"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mick Berry and Jason Gianni, The Drummer's Bible, 2nd ed. (2012), Caribbean chapter",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Heather Augustyn, Ska: An Oral History (2010)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Peter Manuel with Michael Largey, Caribbean Currents, 3rd ed. (2016)",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Percussion/rocksteady",
+    "genre": "Caribbean",
+    "instrument": "Percussion",
+    "style": "rocksteady",
+    "app_id": null,
+    "also_called": [
+      "rock steady percussion",
+      "light tambourine",
+      "conga answer"
+    ],
+    "era_region": "Jamaica, 1966-1969",
+    "tempo_bpm": [
+      80,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the lift comes from the placement, not a swing)",
+    "setup": "Light tambourine, soft shaker, a single conga and a cowbell used only on beat 1. The percussion is felt more than heard under a soul vocal.",
+    "skeleton": "Shaker in soft 8ths, tambourine on beats 2 and 4 (steps 5 and 13), conga open on the 'and' of 2 and 4, conga mute on beat 1, cowbell once on beat 1. No 16th motion.",
+    "figure_length_bars": 1,
+    "repetition": "The same two-bar pattern for the whole verse; the tambourine and shaker are nearly mechanical.",
+    "variation": "The conga player moves the open tone to the 'a' of 2 or adds a mute on the 'and' of 4; the tambourine may add one shake on the 'and' of 3.",
+    "phrase_ends": "The last bar drops the cowbell and lets the conga open ring on beat 4; the tambourine plays one extra shake into the chorus.",
+    "sections": {
+      "intro": "Guitar skank and shaker alone for four bars; conga enters on the repeat.",
+      "verse": "Tambourine on 2 and 4, soft shaker 8ths, conga open on the offbeats, cowbell on 1.",
+      "pre_chorus": "Conga adds a mute on the 'and' of 4 and the tambourine doubles on 4.",
+      "chorus": "Tambourine and shaker lift slightly, conga plays both offbeats, cowbell returns on 1.",
+      "bridge": "Congas play a two-bar answer while the tambourine holds 2 and 4.",
+      "breakdown": "Shaker alone for two bars, then the conga mute on 1 returns.",
+      "solo": "Conga improvises soft open tones around the vocal gaps.",
+      "outro": "Percussion stops on beat 4 and lets the last vocal note ring."
+    },
+    "dynamics": "Tambourine 5, shaker 2-3, conga open 5 and mute 4, cowbell 6. The percussion sits below the vocal.",
+    "register": "n/a",
+    "harmony": "n/a (untuned percussion; the conga is tuned mid for the answer)",
+    "interplay": "Tambourine locks with the cross-stick on 2 and 4; shaker fills the 8ths; conga answers the bass reply on the 'and' of 2 and leaves beat 1 to the kick.",
+    "fake_signs": [
+      "16th shaker, which makes rocksteady sound like ska.",
+      "Tambourine on the offbeat 8ths instead of 2 and 4.",
+      "Congas playing a busy pattern under a quiet vocal.",
+      "Cowbell on every beat."
+    ],
+    "references": [
+      {
+        "artist": "Alton Ellis",
+        "title": "Rock Steady",
+        "why": "tambourine and conga under a soul vocal"
+      },
+      {
+        "artist": "The Paragons",
+        "title": "The Tide Is High",
+        "why": "light shaker and offbeat conga"
+      },
+      {
+        "artist": "Desmond Dekker",
+        "title": "007 (Shanty Town)",
+        "why": "cowbell on the one and a soft conga answer"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mick Berry and Jason Gianni, The Drummer's Bible, 2nd ed. (2012), Caribbean chapter",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae, 3rd ed. (2004)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Lloyd Bradley, Bass Culture: When Reggae Was King (2000)",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Percussion/reggae-one-drop",
+    "genre": "Caribbean",
+    "instrument": "Percussion",
+    "style": "reggae-one-drop",
+    "app_id": null,
+    "also_called": [
+      "one drop percussion",
+      "nyabinghi-style congas",
+      "beat three drop"
+    ],
+    "era_region": "Jamaica, 1968-1980",
+    "tempo_bpm": [
+      65,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the lift comes from the placement, not a swing)",
+    "setup": "One conga, a shaker, a cowbell and a mute. The percussion leaves beat 1 empty and puts a single low open tone on beat 3 with the kick and cross-stick.",
+    "skeleton": "Shaker in soft 8ths; conga mute on beat 1; conga open on beat 3; cowbell on beat 3. Nothing on 2 or 4 except the shaker. The bar has one percussion accent.",
+    "figure_length_bars": 1,
+    "repetition": "The one-bar figure repeats untouched for 8 or 16 bars; a one-drop percussionist adds almost nothing.",
+    "variation": "A ghost open on the 'and' of 2 before the beat-3 drop, or a soft cowbell tail on the 'a' of 4. One or two steps.",
+    "phrase_ends": "At the end of a 16 the conga plays two soft opens into beat 3 and the cowbell stops; no fill.",
+    "sections": {
+      "intro": "Shaker and conga mute only for four bars; the beat-3 open enters with the bass.",
+      "verse": "Shaker 8ths, conga mute on 1, conga open and cowbell on 3.",
+      "pre_chorus": "The conga adds a ghost open before 3 and the shaker accents the 'and' of 2.",
+      "chorus": "Cowbell doubles on 3, conga open is louder, tambourine is not used.",
+      "bridge": "Conga plays a two-bar call over the shaker, then returns to the drop.",
+      "breakdown": "Only shaker and conga mute remain for four bars.",
+      "solo": "Conga improvises one open tone per bar around the drop.",
+      "outro": "The last beat-3 open rings and the shaker stops."
+    },
+    "dynamics": "Shaker 2-3, conga mute 4, conga open 7, cowbell 7. The drop is the loudest percussion event.",
+    "register": "n/a",
+    "harmony": "n/a (untuned percussion; the conga is tuned low for the drop)",
+    "interplay": "The conga open and cowbell land with the kick and cross-stick on beat 3; the shaker fills the 8ths; everything leaves beat 1 to the bass.",
+    "fake_signs": [
+      "A percussion hit on beat 1.",
+      "Busy 16th shaker.",
+      "Conga fills at the end of every 4 bars.",
+      "Cowbell on every beat.",
+      "Percussion playing through the vocal instead of leaving the drop exposed."
+    ],
+    "references": [
+      {
+        "artist": "Bob Marley and the Wailers",
+        "title": "Stir It Up",
+        "why": "single beat-3 percussion accent"
+      },
+      {
+        "artist": "The Abyssinians",
+        "title": "Satta Massagana",
+        "why": "sparse conga and shaker"
+      },
+      {
+        "artist": "Burning Spear",
+        "title": "Marcus Garvey",
+        "why": "cowbell on the drop"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Global Grooves Rhythm Dataset v1.0, Zenodo record 22058189 (2026), hand-transcribed percussion patterns including one reggae pattern",
+        "url": "https://zenodo.org/records/22058189",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Mick Berry and Jason Gianni, The Drummer's Bible, 2nd ed. (2012), Caribbean chapter",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Lloyd Bradley, Bass Culture: When Reggae Was King (2000)",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae, 3rd ed. (2004)",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Percussion/rockers",
+    "genre": "Caribbean",
+    "instrument": "Percussion",
+    "style": "rockers",
+    "app_id": null,
+    "also_called": [
+      "rockers percussion",
+      "16th shaker",
+      "conga answer"
+    ],
+    "era_region": "Jamaica, 1974-1979, Channel One",
+    "tempo_bpm": [
+      72,
+      88
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the lift comes from the placement, not a swing)",
+    "setup": "Two congas, cowbell, shaker and tambourine. Denser than a one-drop: shaker in 16ths, cowbell on 1 and 3 with an extra push, congas answering the bass.",
+    "skeleton": "Shaker 16ths; cowbell on 1, 3 and the 'and' of 2 and 4; conga open on the 'and' of 2 and 4; conga slap on the 'and' of 1 and 3; tambourine on 2 and 4. The beat-3 drop stays.",
+    "figure_length_bars": 1,
+    "repetition": "A two-bar pattern; the shaker and cowbell repeat, the congas vary one answer per two bars.",
+    "variation": "The conga adds an open on the 'a' of 4 or moves a slap to the 'e' of 3; the cowbell adds the 'a' of 2. Two or three steps.",
+    "phrase_ends": "The last bar turns beat 4 into a four-note conga run and the cowbell lands on beat 1 of the next section.",
+    "sections": {
+      "intro": "Shaker and cowbell for four bars; congas enter on the second half.",
+      "verse": "16th shaker, cowbell 1 and 3, conga answers, tambourine on 2 and 4.",
+      "pre_chorus": "Congas add a slap on the 'e' of 3 and the cowbell pushes the 'a' of 2.",
+      "chorus": "Shaker and tambourine accent harder, congas double the answers, cowbell on 1 and 3.",
+      "bridge": "Congas take a four-bar solo over the shaker and cowbell.",
+      "breakdown": "Only shaker and cowbell for two bars.",
+      "solo": "Conga improvises 16th runs around the drop.",
+      "outro": "Stop on the beat-3 drop with the cowbell."
+    },
+    "dynamics": "Shaker 4, cowbell 7-8, conga open 7, slap 8, tambourine 5. The 16th shaker is felt, not loud.",
+    "register": "n/a",
+    "harmony": "n/a (untuned percussion; two congas tuned low and mid)",
+    "interplay": "Congas answer the bass 8th passes; cowbell locks with the kick on 1 and 3; tambourine doubles the cross-stick on 3; shaker fills the 16ths the hats leave.",
+    "fake_signs": [
+      "One-drop density with no 16th shaker.",
+      "Conga fills every four bars.",
+      "Cowbell with no accents.",
+      "Percussion that ignores the beat-3 drop."
+    ],
+    "references": [
+      {
+        "artist": "Johnny Clarke",
+        "title": "None Shall Escape the Judgement",
+        "why": "16th shaker under a rockers kit"
+      },
+      {
+        "artist": "Augustus Pablo",
+        "title": "King Tubby Meets Rockers Uptown",
+        "why": "conga answers and cowbell push"
+      },
+      {
+        "artist": "Jacob Miller",
+        "title": "Tenement Yard",
+        "why": "dense rockers percussion"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mick Berry and Jason Gianni, The Drummer's Bible, 2nd ed. (2012), Caribbean chapter",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Global Grooves Rhythm Dataset v1.0, Zenodo record 22058189 (2026), hand-transcribed percussion patterns including one reggae pattern",
+        "url": "https://zenodo.org/records/22058189",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae, 3rd ed. (2004)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Lloyd Bradley, Bass Culture: When Reggae Was King (2000)",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Percussion/steppers",
+    "genre": "Caribbean",
+    "instrument": "Percussion",
+    "style": "steppers",
+    "app_id": null,
+    "also_called": [
+      "steppers percussion",
+      "four on the floor cowbell",
+      "dance pulse"
+    ],
+    "era_region": "Jamaica, 1975-1985",
+    "tempo_bpm": [
+      70,
+      85
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the lift comes from the placement, not a swing)",
+    "setup": "Cowbell on all four beats, shaker in 16ths, congas on the beats, tambourine on 2 and 4. The percussion has to add a dance pulse without doubling the kick.",
+    "skeleton": "Cowbell on every beat (steps 1, 5, 9, 13); shaker 16ths; conga open on 1 and 3; conga slap on 2 and 4; tambourine on 2 and 4. The cross-stick on 3 stays clear.",
+    "figure_length_bars": 1,
+    "repetition": "One bar, strict; the four-on-the-floor cowbell is the identity and does not change.",
+    "variation": "The conga adds a ghost on the 'a' of 2 or the cowbell accents the 'and' of 4; two steps.",
+    "phrase_ends": "The last bar drops the cowbell on beat 4 and the congas play a two-note pickup into the next section.",
+    "sections": {
+      "intro": "Kick, bass and cowbell for four bars; shaker and congas enter on the repeat.",
+      "verse": "Cowbell every beat, shaker 16ths, congas on 1 and 3, tambourine on 2 and 4.",
+      "pre_chorus": "Congas add a ghost on the 'a' of 2 and the cowbell accents 4.",
+      "chorus": "Shaker and tambourine lift, cowbell on every beat, congas double the beat accents.",
+      "bridge": "Cowbell drops out for four bars and the congas carry the pulse.",
+      "breakdown": "Only shaker and cowbell remain for two bars.",
+      "solo": "Congas improvise around the four-on-the-floor cowbell.",
+      "outro": "Stop on beat 3 with the cowbell and let the delay ring."
+    },
+    "dynamics": "Cowbell 8 on 1 and 3, 6 on 2 and 4; shaker 4; conga open 7, slap 8; tambourine 5.",
+    "register": "n/a",
+    "harmony": "n/a (untuned percussion; congas tuned low and mid)",
+    "interplay": "Cowbell and kick lock on every beat; congas answer the bass octave; tambourine doubles the cross-stick on 3; shaker fills the 16ths.",
+    "fake_signs": [
+      "Cowbell only on 1 and 3.",
+      "Congas playing a one-drop pattern over a four-on-floor kick.",
+      "Tambourine on every beat.",
+      "16th shaker with no accent."
+    ],
+    "references": [
+      {
+        "artist": "Bob Marley and the Wailers",
+        "title": "Exodus",
+        "why": "cowbell over a four-on-floor kick"
+      },
+      {
+        "artist": "Burning Spear",
+        "title": "Slavery Days",
+        "why": "steppers pulse with congas"
+      },
+      {
+        "artist": "Black Uhuru",
+        "title": "Guess Who's Coming to Dinner",
+        "why": "dance-floor percussion layer"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mick Berry and Jason Gianni, The Drummer's Bible, 2nd ed. (2012), Caribbean chapter",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Global Grooves Rhythm Dataset v1.0, Zenodo record 22058189 (2026), hand-transcribed percussion patterns including one reggae pattern",
+        "url": "https://zenodo.org/records/22058189",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Ed Friedland, Reggae Bass (1998)",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae, 3rd ed. (2004)",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Percussion/dub",
+    "genre": "Caribbean",
+    "instrument": "Percussion",
+    "style": "dub",
+    "app_id": null,
+    "also_called": [
+      "dub percussion",
+      "delay trigger",
+      "mix space"
+    ],
+    "era_region": "Jamaica, 1972-1985",
+    "tempo_bpm": [
+      60,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the lift comes from the placement, not a swing)",
+    "setup": "One conga, a mute, a cowbell and a shaker used as a delay trigger. Two or three events per bar at most.",
+    "skeleton": "Conga mute on beat 1, conga open and cowbell on beat 3, two soft shaker hits. The rest is silence for the mix.",
+    "figure_length_bars": 1,
+    "repetition": "The same one-bar figure for the whole dub; the engineer removes and returns it.",
+    "variation": "One ghost open before beat 3 or a single shaker tail on the 'a' of 4; never more than two steps.",
+    "phrase_ends": "No fill; the last bar simply stops after the beat-3 open and lets the delay carry the tail.",
+    "sections": {
+      "intro": "Conga mute and shaker only; the beat-3 open enters after four bars.",
+      "verse": "Two or three percussion events, long gaps, no tambourine.",
+      "pre_chorus": "The conga adds a ghost open and the cowbell is removed.",
+      "chorus": "The beat-3 open returns with the full band for two bars, then drops out.",
+      "bridge": "Percussion is muted for four bars; the delay tail carries the pulse.",
+      "breakdown": "Only the conga mute on 1 remains.",
+      "solo": "The percussion solo is an echo, not a played fill.",
+      "outro": "One echoed conga open, then silence."
+    },
+    "dynamics": "Conga open 6, cowbell 6, shaker 2, mute 4. Nothing is accent-heavy; the mix supplies the drama.",
+    "register": "n/a",
+    "harmony": "n/a (untuned percussion; the conga open is tuned low)",
+    "interplay": "The percussion leaves beat 1 and beat 4 empty for the bass and the delay; the conga open lands with the one-drop on 3.",
+    "fake_signs": [
+      "A busy percussion arrangement with reverb added on top.",
+      "Fills at section ends.",
+      "Shaker through every bar.",
+      "Percussion hits on beat 1."
+    ],
+    "references": [
+      {
+        "artist": "Augustus Pablo",
+        "title": "King Tubby Meets Rockers Uptown",
+        "why": "one echoed percussion event per bar"
+      },
+      {
+        "artist": "The Upsetters",
+        "title": "Super Ape",
+        "why": "percussion drop-outs and delay"
+      },
+      {
+        "artist": "King Tubby",
+        "title": "Dub From the Roots",
+        "why": "space where a fill would be"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Michael E. Veal, Dub: Soundscapes and Shattered Songs in Jamaican Reggae (2007)",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Mick Berry and Jason Gianni, The Drummer's Bible, 2nd ed. (2012), Caribbean chapter",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Global Grooves Rhythm Dataset v1.0, Zenodo record 22058189 (2026), hand-transcribed percussion patterns including one reggae pattern",
+        "url": "https://zenodo.org/records/22058189",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Lloyd Bradley, Bass Culture: When Reggae Was King (2000)",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Percussion/dancehall",
+    "genre": "Caribbean",
+    "instrument": "Percussion",
+    "style": "dancehall",
+    "app_id": null,
+    "also_called": [
+      "dancehall percussion",
+      "digital riddim layer",
+      "shaker and cowbell"
+    ],
+    "era_region": "Jamaica, 1985-2005",
+    "tempo_bpm": [
+      95,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the lift comes from the placement, not a swing)",
+    "setup": "A digital riddim does not need a percussionist, so the live layer is a shaker, a tambourine, a cowbell and a conga used as a low effect. Everything is short and quantised.",
+    "skeleton": "Shaker 16ths with accents on the beats; cowbell on 1 and 3; tambourine on 3; conga open on 1 and 3 and a slap on the 'and' of 1 and 3. No rolls.",
+    "figure_length_bars": 1,
+    "repetition": "The one-bar loop is the riddim; it repeats without variation.",
+    "variation": "The conga slap moves to the 'a' of 2 or the tambourine drops out for a bar; one or two steps.",
+    "phrase_ends": "The last bar stops on beat 3 and leaves one bar of shaker before the next section.",
+    "sections": {
+      "intro": "Riddim alone; shaker and cowbell enter with the vocal tag.",
+      "verse": "Shaker 16ths, cowbell 1 and 3, conga low on 1 and 3, no fills.",
+      "pre_chorus": "Tambourine enters on 3 and the conga adds a slap on the 'and' of 1.",
+      "chorus": "Shaker and tambourine lift, cowbell on 1 and 3, conga doubles the low accents.",
+      "bridge": "Percussion drops to shaker only for four bars.",
+      "breakdown": "Cowbell and shaker only; the conga is muted.",
+      "solo": "No percussion solo; the deejay is the event.",
+      "outro": "Sudden stop after the beat-3 cowbell."
+    },
+    "dynamics": "Shaker 5, cowbell 8, conga open 8, slap 7, tambourine 6. The low end is the arrangement; percussion stays bright and short.",
+    "register": "n/a",
+    "harmony": "n/a (untuned percussion; the conga is a low effect, not a melody)",
+    "interplay": "Shaker and cowbell lock to the digital hats and kick; the conga doubles the sub on 1 and 3; nothing competes with the vocal tag.",
+    "fake_signs": [
+      "Acoustic room and human rolls over a quantised riddim.",
+      "Congas playing a one-drop pattern.",
+      "Percussion with long decays.",
+      "A live tambourine swell at section changes."
+    ],
+    "references": [
+      {
+        "artist": "Wayne Smith",
+        "title": "Under Me Sleng Teng",
+        "why": "digital riddim with a short shaker layer"
+      },
+      {
+        "artist": "Barrington Levy",
+        "title": "Here I Come",
+        "why": "cowbell and conga low accents"
+      },
+      {
+        "artist": "Chaka Demus and Pliers",
+        "title": "Murder She Wrote",
+        "why": "quantised percussion under a deejay"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Norman C. Stolzoff, Wake the Town and Tell the People (2000)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Sonjah Stanley Niaah, Dancehall: From Slave Ship to Ghetto (2010)",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated dancehall percussion method found; the live percussion layer is a session addition to a digital riddim, not a documented tradition",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Percussion/soca",
+    "genre": "Caribbean",
+    "instrument": "Percussion",
+    "style": "soca",
+    "app_id": null,
+    "also_called": [
+      "soca percussion",
+      "iron",
+      "cowbell timeline"
+    ],
+    "era_region": "Trinidad and Tobago, 1975-2005",
+    "tempo_bpm": [
+      150,
+      165
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the lift comes from the placement, not a swing)",
+    "setup": "Iron (cowbell) carries the timeline, shaker in 16ths, two congas and a tambourine. The kit is four-on-the-floor, so the percussion owns the syncopation.",
+    "skeleton": "Cowbell on 1 and 3 with pushes on the 'and' of 2 and 4; shaker 16ths; conga open on 1, 3 and the 'and' of 2 and 4; conga slap on the 'and' of 1 and 3; tambourine on the offbeats.",
+    "figure_length_bars": 1,
+    "repetition": "A two-bar iron pattern that repeats for the whole Carnival section; the shaker never stops.",
+    "variation": "The conga adds an open on the 'a' of 4 or the iron adds the 'a' of 2; two steps.",
+    "phrase_ends": "The last bar runs the congas across beat 4 and the iron lands on beat 1 of the chorus.",
+    "sections": {
+      "intro": "Iron and shaker for four bars; congas enter with the bass.",
+      "verse": "Iron 1 and 3, shaker 16ths, congas on the offbeats, tambourine on the offbeats.",
+      "pre_chorus": "Iron adds the 'and' of 2 and the congas double the offbeat answers.",
+      "chorus": "Iron and shaker accent harder, congas play all offbeats, tambourine doubles.",
+      "bridge": "Congas take a four-bar solo over iron and shaker.",
+      "breakdown": "Iron and shaker only for two bars.",
+      "solo": "Conga improvises across the iron timeline.",
+      "outro": "Hard unison stop on beat 1 with the iron."
+    },
+    "dynamics": "Iron 9 on 1 and 8 on 3, shaker 5, conga open 8, slap 8, tambourine 6. Bright and forward.",
+    "register": "n/a",
+    "harmony": "n/a (untuned percussion; congas tuned low and mid)",
+    "interplay": "Iron locks with the kick and the snare push; congas answer the bass; tambourine doubles the offbeat snare; shaker fills the 16ths.",
+    "fake_signs": [
+      "No iron, so the timeline is missing.",
+      "Cowbell on every beat with no syncopation.",
+      "Congas playing a reggae one-drop.",
+      "Shaker only on 8ths, which halves the Carnival drive."
+    ],
+    "references": [
+      {
+        "artist": "Arrow",
+        "title": "Hot Hot Hot",
+        "why": "iron timeline over a four-on-floor kick"
+      },
+      {
+        "artist": "Alison Hinds",
+        "title": "Roll It Gal",
+        "why": "conga and tambourine Carnival layer"
+      },
+      {
+        "artist": "Bunji Garlin",
+        "title": "Differentology",
+        "why": "driving shaker and iron"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mick Berry and Jason Gianni, The Drummer's Bible, 2nd ed. (2012), Caribbean chapter",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Peter Manuel with Michael Largey, Caribbean Currents, 3rd ed. (2016)",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Ed Friedland, Reggae Bass (1998)",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Percussion/calypso",
+    "genre": "Caribbean",
+    "instrument": "Percussion",
+    "style": "calypso",
+    "app_id": null,
+    "also_called": [
+      "calypso percussion",
+      "iron and shaker",
+      "tent percussion"
+    ],
+    "era_region": "Trinidad, 1930-1975",
+    "tempo_bpm": [
+      110,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the lift comes from the placement, not a swing)",
+    "setup": "Iron on 1 and 3, shaker in 8ths, one or two congas and a light tambourine. The kit plays a two-beat lilt and the percussion carries the high end.",
+    "skeleton": "Cowbell on 1 and 3; shaker 8ths; conga open on the 'and' of 2 and 4; conga slap on the 'and' of 1 and 3; tambourine on 2 and 4. Relaxed, no 16th shaker.",
+    "figure_length_bars": 1,
+    "repetition": "One bar for the verse; the iron and shaker are steady, the congas answer the vocal line.",
+    "variation": "The conga adds a soft open on the 'a' of 2 or the tambourine adds a shake on the 'and' of 3; two steps.",
+    "phrase_ends": "The last bar of the chorus adds a conga run on beat 4 and the iron plays a single pickup into the tag.",
+    "sections": {
+      "intro": "Iron and shaker for four bars, then the kit and bass.",
+      "verse": "Iron 1 and 3, shaker 8ths, congas on the offbeats, tambourine on 2 and 4.",
+      "pre_chorus": "Conga adds a soft open on the 'a' of 2 and the tambourine shakes the 'and' of 3.",
+      "chorus": "Iron and shaker lift slightly, congas double the offbeat answers.",
+      "bridge": "Congas answer the horn line for four bars.",
+      "breakdown": "Shaker and iron only for two bars.",
+      "solo": "Conga improvises around the vocal gaps.",
+      "outro": "Written tag, then a unison stop on beat 1."
+    },
+    "dynamics": "Iron 8, shaker 3-4, conga open 6, slap 6, tambourine 5. The vocal stays in front.",
+    "register": "n/a",
+    "harmony": "n/a (untuned percussion; congas tuned mid)",
+    "interplay": "Iron and shaker carry the timeline; congas answer the bass walk; tambourine doubles the rim on 2 and 4; the kit stays light.",
+    "fake_signs": [
+      "Soca four-on-the-floor percussion at calypso tempo.",
+      "16th shaker, which removes the lilt.",
+      "Congas playing a busy solo under the lyric.",
+      "No iron, so the high end is empty."
+    ],
+    "references": [
+      {
+        "artist": "Mighty Sparrow",
+        "title": "Jean and Dinah",
+        "why": "iron and shaker under a lyric"
+      },
+      {
+        "artist": "Lord Kitchener",
+        "title": "Sugar Bum Bum",
+        "why": "relaxed conga answer"
+      },
+      {
+        "artist": "Harry Belafonte",
+        "title": "Day-O (The Banana Boat Song)",
+        "why": "light tambourine and iron"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mick Berry and Jason Gianni, The Drummer's Bible, 2nd ed. (2012), Caribbean chapter",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Donald R. Hill, Calypso Calaloo (1993)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Peter Manuel with Michael Largey, Caribbean Currents, 3rd ed. (2016)",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Percussion/zouk",
+    "genre": "Caribbean",
+    "instrument": "Percussion",
+    "style": "zouk",
+    "app_id": null,
+    "also_called": [
+      "zouk percussion",
+      "ti-bwa",
+      "woodblock and congas"
+    ],
+    "era_region": "Guadeloupe and Martinique, 1980-1995",
+    "tempo_bpm": [
+      130,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the lift comes from the placement, not a swing)",
+    "setup": "Ti-bwa on a woodblock (clave lane), shaker 16ths, cowbell on 1 and 3, two congas. The percussion is the fast layer that makes zouk feel quicker than its tempo.",
+    "skeleton": "Clave plays the ti-bwa on the 'and' of each beat plus the 16th after (steps 3-4, 7-8, 11-12, 15-16); shaker 16ths; cowbell on 1 and 3; conga open on every offbeat 8th; conga slap on 2 and 4.",
+    "figure_length_bars": 1,
+    "repetition": "The ti-bwa figure is a strict loop; the congas vary one answer every two bars.",
+    "variation": "The conga open moves to the 'a' of 2 or the clave adds a ghost on the 'e' of 4; two steps.",
+    "phrase_ends": "The last bar turns beat 4 into a conga run and the ti-bwa stops on beat 1 of the next section.",
+    "sections": {
+      "intro": "Ti-bwa and shaker for four bars; congas enter with the synth pad.",
+      "verse": "Ti-bwa loop, shaker 16ths, cowbell 1 and 3, congas on the offbeats.",
+      "pre_chorus": "Congas add a slap on 4 and the ti-bwa is doubled by the cowbell.",
+      "chorus": "Full percussion, congas on every offbeat, tambourine-style shaker accents.",
+      "bridge": "Congas take a four-bar solo over the ti-bwa.",
+      "breakdown": "Ti-bwa and shaker only for two bars.",
+      "solo": "Conga improvises 16th runs around the ti-bwa.",
+      "outro": "Fade over the ti-bwa, or a stop on beat 1."
+    },
+    "dynamics": "Clave 7, shaker 5, cowbell 8, conga open 7, slap 8. The 16th layer is constant and even.",
+    "register": "n/a",
+    "harmony": "n/a (untuned percussion; the clave is a woodblock, the congas are tuned low and mid)",
+    "interplay": "Clave and shaker carry the 16th grid; congas answer the bass octave; cowbell marks 1 and 3 with the kick; the kit and synths imitate the same pattern.",
+    "fake_signs": [
+      "No ti-bwa, so the groove feels half speed.",
+      "A reggae one-drop percussion pattern.",
+      "Shaker only on 8ths.",
+      "Congas with long decays over a studio-tight arrangement."
+    ],
+    "references": [
+      {
+        "artist": "Kassav'",
+        "title": "Zouk la se sel medikaman nou ni",
+        "why": "ti-bwa and 16th shaker"
+      },
+      {
+        "artist": "Zouk Machine",
+        "title": "Maldon",
+        "why": "conga answers over a synth bass"
+      },
+      {
+        "artist": "Jocelyne Beroard",
+        "title": "Siwo",
+        "why": "fast percussion layer under a vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Jocelyne Guilbault, Zouk: World Music in the West Indies (1993)",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Mick Berry and Jason Gianni, The Drummer's Bible, 2nd ed. (2012), Caribbean chapter",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "No dedicated zouk percussion method found; the ti-bwa is documented as a studio and synth pattern, and the conga layer is not taught in a method",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  }
+]

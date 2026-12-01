@@ -1,0 +1,762 @@
+[
+  {
+    "id": "Hip-Hop/Percussion/boom-bap",
+    "genre": "Hip-Hop",
+    "instrument": "Percussion",
+    "style": "boom-bap",
+    "app_id": null,
+    "also_called": [
+      "sample-tambourine",
+      "break-shaker",
+      "sp-1200-percussion"
+    ],
+    "era_region": "US East Coast, about 1988-1998",
+    "tempo_bpm": [
+      85,
+      95
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "swung 16ths at about 55-62%, the MPC and SP-1200 push; the tambourine rides the same triplet grid as the hats",
+    "setup": "Tambourine and shaker lifted from a chopped soul or funk break, plus a cowbell or conga hit from the same sample; played or programmed short and dry, with vinyl noise left in",
+    "skeleton": "Tambourine doubles the swung 8th hats and accents beats 2 and 4; a fine shaker runs even swung 8ths underneath; a cowbell marks beat 1 and the '&' of 3. The one-bar loop repeats until a vocal tag or a drum break drops the percussion out.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar loop repeated for a whole verse; the tambourine and shaker never vary inside the loop",
+    "variation": "Every 4 bars the cowbell adds one pickup on the '&' of 1 or the last triplet of 4, and the shaker adds a single ghost; never a fill",
+    "phrase_ends": "Bars 4 and 8 end with a tambourine and cowbell pickup in the last triplet group; the join is marked by the drop, not by a roll",
+    "sections": {
+      "intro": "Tambourine and vinyl noise only, low-pass filtered",
+      "verse": "Shaker and tambourine under the sampled hats; cowbell on beat 1 and the '&' of 3",
+      "pre_chorus": "No separate pre-chorus; the shaker thins for two bars",
+      "chorus": "Tambourine doubles to swung 16ths, the cowbell adds the '&' of 3, the shaker rises",
+      "bridge": "Percussion drops to a single tambourine accent while the DJ cuts",
+      "breakdown": "One bar of naked tambourine, or no percussion at all",
+      "solo": "Tambourine and cowbell answer the DJ scratch in one-bar phrases",
+      "outro": "The loop thins to shaker and one cowbell, then cuts with the sample"
+    },
+    "dynamics": "Tambourine accents at 7 on beats 2 and 4, shaker ghosts at 3, cowbell at 7 on beat 1 and 5 on the '&' of 3; nothing above 7 except the section downbeat",
+    "register": "n/a",
+    "harmony": "No fixed pitch; the cowbell is tuned low enough to sit under the vocal and the tambourine is left bright",
+    "interplay": "Locks to the sampled kick and snare, doubles the closed hat, and leaves the 16th before beat 1 empty so the sample chop reads",
+    "fake_signs": [
+      "Tambourine playing flat 8ths with no accent on 2 and 4",
+      "Shaker running through the vocal's last word instead of dropping out",
+      "Cowbell on every beat, turning a sparse break into a Latin groove",
+      "Percussion perfectly quantised with no sample drift or vinyl noise"
+    ],
+    "references": [
+      {
+        "artist": "Nas",
+        "title": "N.Y. State of Mind",
+        "why": "Sampled tambourine and shaker under a filtered piano loop"
+      },
+      {
+        "artist": "Gang Starr",
+        "title": "Mass Appeal",
+        "why": "Dry break percussion with a hard backbeat"
+      },
+      {
+        "artist": "Mobb Deep",
+        "title": "Shook Ones, Pt. II",
+        "why": "Sparse, dusty percussion with wide space"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Joseph G. Schloss, Making Beats: The Art of Sample-Based Hip-Hop, 2004",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Mark Katz, Groove Music: The Art and Culture of the Hip-Hop DJ, 2012",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "No dedicated boom-bap percussion method or dataset found; the stroke pattern is reconstructed from sampled breaks and production practice",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Hip-Hop/Percussion/g-funk",
+    "genre": "Hip-Hop",
+    "instrument": "Percussion",
+    "style": "g-funk",
+    "app_id": null,
+    "also_called": [
+      "west-coast-shaker",
+      "lazy-tambourine",
+      "gfunk-cowbell"
+    ],
+    "era_region": "US West Coast, about 1992-1998",
+    "tempo_bpm": [
+      90,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light, long 16th about 55-60%; the cabasa and tambourine sit behind the grid",
+    "setup": "Cabasa or soft shaker, a tambourine played behind the beat, and a low cowbell; clean and wide, no sampled grit",
+    "skeleton": "Cabasa plays lazy 8ths with the second hit of each beat slightly late; tambourine marks beats 2 and 4; a low cowbell sits on beat 1 and the '&' of 3. Nothing fills the 16ths.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar bed repeated for the whole verse; the cabasa pattern is the fixed point",
+    "variation": "Every 4 bars the tambourine adds a 16th before beat 3 or the cowbell answers on the '&' of 4; the cabasa stays unchanged",
+    "phrase_ends": "The last bar of a 4-bar phrase gets a single cabasa swell into the hook; no drum-style fill",
+    "sections": {
+      "intro": "Filtered cabasa and cowbell under the lead motif",
+      "verse": "Lazy cabasa 8ths, tambourine on 2 and 4, cowbell on 1 and the '&' of 3",
+      "pre_chorus": "No separate pre-chorus; the tambourine drops for two bars",
+      "chorus": "Cabasa doubles to 16ths, tambourine accents every beat, cowbell adds the '&' of 4",
+      "bridge": "Percussion out; one cowbell hit under the 808",
+      "breakdown": "Cabasa alone, then a shaker swell back to the hook",
+      "solo": "Cowbell and tambourine trade one-bar answers under the lead",
+      "outro": "Cabasa and cowbell thin out and fade with the groove"
+    },
+    "dynamics": "Cabasa 3-4, tambourine 5 on 2 and 4, cowbell 6 on beat 1; the offbeat cowbell is softer than the downbeat",
+    "register": "n/a",
+    "harmony": "No fixed pitch; the cowbell sits below the whiny lead and above the 808",
+    "interplay": "Rides with the 808 and the dry snare; leaves the middle open for the Rhodes and the lead",
+    "fake_signs": [
+      "Busy 16th shaker fighting the lazy backbeat",
+      "Tambourine mixed loud enough to mask the snare",
+      "Cowbell on every downbeat like a house track",
+      "Percussion perfectly on the grid with no behind-the-beat drag"
+    ],
+    "references": [
+      {
+        "artist": "Dr. Dre",
+        "title": "Nuthin' but a 'G' Thang",
+        "why": "Lazy shaker and bell under a deep 808"
+      },
+      {
+        "artist": "Snoop Dogg",
+        "title": "Gin and Juice",
+        "why": "Soft tambourine behind the backbeat"
+      },
+      {
+        "artist": "Warren G",
+        "title": "Regulate",
+        "why": "Clean percussion with a behind-the-beat pocket"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Joseph G. Schloss, Making Beats: The Art of Sample-Based Hip-Hop, 2004",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Mark Katz, Groove Music: The Art and Culture of the Hip-Hop DJ, 2012",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "No dedicated g-funk percussion method or dataset found; the bed is reconstructed from West Coast recordings and general percussion practice",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Hip-Hop/Percussion/southern-bounce",
+    "genre": "Hip-Hop",
+    "instrument": "Percussion",
+    "style": "southern-bounce",
+    "app_id": null,
+    "also_called": [
+      "bounce-bell",
+      "new-orleans-cowbell",
+      "chant-tambourine"
+    ],
+    "era_region": "US New Orleans, about 1991-2005",
+    "tempo_bpm": [
+      92,
+      104
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, the bounce lives in the bell cell rather than in a swing percentage",
+    "setup": "Cowbell, tambourine and a bright shaker; the bell is the lead voice, tuned high and dry, with the tambourine close and the shaker low",
+    "skeleton": "Cowbell plays the bounce cell on 1 and the '&' of 1, then 3 and the '&' of 3, with lower answers on beats 2 and 4; tambourine doubles the 8ths; shaker runs 16ths. The clap and chant carry the backbeat, so the percussion stays on the front of the beat.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar bell cell repeated through the verse and hook; the tambourine and shaker loop with it",
+    "variation": "Every 4 bars the bell adds a pickup on the 'a' of 4 or drops the second hit of beat 3; the shaker opens into a short roll at the end of the phrase",
+    "phrase_ends": "Bar 4 ends with a bell and tambourine pickup; bar 8 rolls the shaker and bell into the chant",
+    "sections": {
+      "intro": "Cowbell and tambourine with the chant, no shaker",
+      "verse": "Bell on the bounce cell, tambourine 8ths, shaker 16ths",
+      "pre_chorus": "No separate pre-chorus; the bell doubles for two bars",
+      "chorus": "Bell and tambourine double, shaker rolls at the end of each 2-bar cell",
+      "bridge": "Bell trades with the chant; tambourine out",
+      "breakdown": "Cowbell alone on the bounce cell, then a shaker roll back in",
+      "solo": "Bell and shaker answer the chant in one-bar phrases",
+      "outro": "Bell repeats and cuts with the chant"
+    },
+    "dynamics": "Bell accent 7 on beat 1, 5-6 elsewhere; tambourine 5, shaker 3; the bell never accents the backbeat",
+    "register": "n/a",
+    "harmony": "No fixed pitch; the bell is tuned to cut above the chant without covering it",
+    "interplay": "Locks to the clap and the 808 kick, answers the chant on the offbeats, and leaves the downbeat to the kick",
+    "fake_signs": [
+      "Bell playing a straight 8th pulse with no bounce cell",
+      "Shaker with no rolls at phrase ends",
+      "Tambourine and bell both accenting beat 3",
+      "A polite, low bell that disappears under the 808"
+    ],
+    "references": [
+      {
+        "artist": "Juvenile",
+        "title": "Back That Azz Up",
+        "why": "Bell cell under a shouted chant"
+      },
+      {
+        "artist": "Master P",
+        "title": "Make 'Em Say Uhh!",
+        "why": "Cowbell and tambourine pushing the bounce"
+      },
+      {
+        "artist": "Big Tymers",
+        "title": "Still Fly",
+        "why": "Bright bell and shaker over a slow bounce"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Joseph G. Schloss, Making Beats: The Art of Sample-Based Hip-Hop, 2004",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Mark Katz, Groove Music: The Art and Culture of the Hip-Hop DJ, 2012",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "No dedicated Southern-bounce percussion method or dataset found; the bell cell is reconstructed from New Orleans recordings and general percussion practice",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Hip-Hop/Percussion/trap",
+    "genre": "Hip-Hop",
+    "instrument": "Percussion",
+    "style": "trap",
+    "app_id": null,
+    "also_called": [
+      "trap-shaker",
+      "half-time-tambourine",
+      "cabasa-rolls"
+    ],
+    "era_region": "US Atlanta, about 2003-present",
+    "tempo_bpm": [
+      130,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, with the felt backbeat on beat 3 rather than a swung grid",
+    "setup": "A tight shaker, a dry tambourine and a soft cabasa, programmed or played short; everything high-passed so the 808 owns the low end",
+    "skeleton": "Shaker plays 8ths with a 16th roll at the end of each 2-bar cell; tambourine hits beat 3 only, the felt backbeat; cabasa adds a ghost on the '&' of each beat. The rest is space.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar cell repeated; the shaker roll is the only moving part",
+    "variation": "Every 4 bars the shaker roll lengthens by one 16th or the tambourine adds a second hit on the '&' of 3",
+    "phrase_ends": "Bar 4 ends with a short shaker roll; bar 8 opens into a longer roll and a tambourine accent",
+    "sections": {
+      "intro": "Shaker and cabasa alone, filtered, under the bell loop",
+      "verse": "Shaker 8ths, tambourine on beat 3, cabasa ghosts",
+      "pre_chorus": "No separate pre-chorus; the shaker thins to quarters",
+      "chorus": "Shaker 16ths, tambourine doubles beat 3, cabasa rolls at the end of each bar",
+      "bridge": "Percussion out; one tambourine hit under the 808",
+      "breakdown": "One bar of shaker roll and a vocal tag",
+      "solo": "Shaker and tambourine answer the bell line",
+      "outro": "Shaker and cabasa mute down to one tambourine hit"
+    },
+    "dynamics": "Shaker 4-5, tambourine 7 on beat 3, cabasa 2-3; no accent on beats 1 or 2 except the shaker downbeat",
+    "register": "n/a",
+    "harmony": "No fixed pitch; all three instruments sit above the vocal and leave the sub range to the 808",
+    "interplay": "Locks to the felt half-time backbeat on beat 3, doubles the 16th hats, and leaves the kick and 808 alone",
+    "fake_signs": [
+      "Tambourine on 2 and 4 instead of the felt beat 3",
+      "Shaker straight 16ths with no rolls or gaps",
+      "Cabasa loud enough to blur the hat pattern",
+      "Percussion spread wide with reverb in a dry trap mix"
+    ],
+    "references": [
+      {
+        "artist": "T.I.",
+        "title": "24's",
+        "why": "Sparse shaker and tambourine under a half-time beat"
+      },
+      {
+        "artist": "Young Jeezy",
+        "title": "Soul Survivor",
+        "why": "Soft percussion behind a cold bell loop"
+      },
+      {
+        "artist": "Migos",
+        "title": "Versace",
+        "why": "Tight shaker rolls against rolling hats"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Joseph G. Schloss, Making Beats: The Art of Sample-Based Hip-Hop, 2004",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Mark Katz, Groove Music: The Art and Culture of the Hip-Hop DJ, 2012",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "No dedicated trap percussion method or dataset found; the sparse bed is reconstructed from Atlanta recordings and production practice",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Hip-Hop/Percussion/drill",
+    "genre": "Hip-Hop",
+    "instrument": "Percussion",
+    "style": "drill",
+    "app_id": null,
+    "also_called": [
+      "drill-shaker",
+      "cold-tambourine",
+      "gap-percussion"
+    ],
+    "era_region": "US Chicago, about 2011-2016; UK, 2016-present",
+    "tempo_bpm": [
+      135,
+      145
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, the holes are fixed and nothing is swung",
+    "setup": "A sparse shaker and a dry tambourine, both close and narrow; no cabasa, no reverb, and long gaps left open",
+    "skeleton": "Shaker plays a broken 8th figure with a gap on the 'a' of 1 and across the 'e' and '&' of 3; tambourine hits beat 3 alone. The pattern is defined by the holes.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar cell repeated almost unchanged; the gaps are fixed",
+    "variation": "Every 4 bars one shaker ghost appears on the '&' of 2 or the tambourine adds a 16th before beat 3; never both",
+    "phrase_ends": "Bar 8 adds a short shaker roll in the last beat; bars 4 and 8 otherwise end in silence",
+    "sections": {
+      "intro": "Tambourine alone under the piano cell",
+      "verse": "Broken shaker and beat-3 tambourine with wide gaps",
+      "pre_chorus": "No separate pre-chorus; the shaker drops out for a bar",
+      "chorus": "Shaker doubles its ghosts, tambourine adds the '&' of 3",
+      "bridge": "Percussion out except one tambourine hit",
+      "breakdown": "One bar of shaker and ad-lib",
+      "solo": "Shaker answers the bell line in one-bar phrases",
+      "outro": "Tambourine and shaker cut with the beat"
+    },
+    "dynamics": "Shaker 3-4, tambourine 6 on beat 3; the gaps are as important as the hits",
+    "register": "n/a",
+    "harmony": "No fixed pitch; both instruments sit high and narrow, away from the sliding 808",
+    "interplay": "Locks to the lone beat-3 snare, leaves the kick and 808 clear, and never fills the holes in the vocal",
+    "fake_signs": [
+      "Continuous shaker with no gaps",
+      "Tambourine on every beat",
+      "A percussion fill at the end of every 4 bars",
+      "Wide stereo percussion in a cold mono mix"
+    ],
+    "references": [
+      {
+        "artist": "Chief Keef",
+        "title": "I Don't Like",
+        "why": "Bare percussion behind a blunt beat"
+      },
+      {
+        "artist": "Pop Smoke",
+        "title": "Dior",
+        "why": "Sparse shaker and tambourine under a cold piano loop"
+      },
+      {
+        "artist": "Headie One",
+        "title": "Know Better",
+        "why": "Gapped percussion with a dry vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Joseph G. Schloss, Making Beats: The Art of Sample-Based Hip-Hop, 2004",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Mark Katz, Groove Music: The Art and Culture of the Hip-Hop DJ, 2012",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "No dedicated drill percussion method or dataset found; the gapped bed is reconstructed from Chicago and UK recordings",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Hip-Hop/Percussion/lo-fi",
+    "genre": "Hip-Hop",
+    "instrument": "Percussion",
+    "style": "lo-fi",
+    "app_id": null,
+    "also_called": [
+      "dusty-shaker",
+      "tape-tambourine",
+      "soft-cabasa"
+    ],
+    "era_region": "Global, about 2010-present, rooted in 1990s sample-based production",
+    "tempo_bpm": [
+      70,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light, long 16th about 55-60%; the shaker and tambourine are deliberately late and uneven",
+    "setup": "A soft shaker, a brushed tambourine and a low cabasa, recorded or sampled with tape hiss and a low-pass filter; nothing bright",
+    "skeleton": "Shaker plays lazy 8ths at 2-3, tambourine marks beats 2 and 4 softly, cabasa adds a soft shadow on each beat and its 'a'. The pattern is deliberately underplayed.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar loop repeated for the whole track; the percussion is part of the sample texture",
+    "variation": "Every 4 bars the shaker adds one soft ghost or the tambourine drops out for a bar; nothing is ever accented hard",
+    "phrase_ends": "The loop ends with a single soft shaker pair and a tape tail, not a fill",
+    "sections": {
+      "intro": "Shaker and vinyl noise alone",
+      "verse": "Soft shaker 8ths, tambourine on 2 and 4, cabasa quarter pulse",
+      "pre_chorus": "No separate pre-chorus; the tambourine drops for two bars",
+      "chorus": "Shaker and cabasa slightly louder, tambourine adds the '&' of 4",
+      "bridge": "Percussion out; the loop runs alone",
+      "breakdown": "One bar of filtered shaker",
+      "solo": "Shaker and cabasa under the melody",
+      "outro": "Percussion fades with the tape"
+    },
+    "dynamics": "Shaker 2-3, tambourine 3, cabasa 1-2; no hit above 4 outside the fill",
+    "register": "n/a",
+    "harmony": "No fixed pitch; the shaker and cabasa are filtered dark so the Rhodes stays the brightest element",
+    "interplay": "Sits under the Rhodes loop and the soft snare, leaves the vocal untouched, and never competes with the vinyl noise",
+    "fake_signs": [
+      "Bright, hard shaker with clean transients",
+      "Tambourine accented like a pop chorus",
+      "Percussion perfectly quantised with no tape wobble",
+      "A loud fill at the end of the loop"
+    ],
+    "references": [
+      {
+        "artist": "Nujabes",
+        "title": "Feather",
+        "why": "Soft shaker and tambourine under a warm loop"
+      },
+      {
+        "artist": "J Dilla",
+        "title": "Time: The Donut of the Heart",
+        "why": "Dusty percussion with a lazy tail"
+      },
+      {
+        "artist": "DJ Shadow",
+        "title": "Midnight in a Perfect World",
+        "why": "Filtered percussion under vinyl texture"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Joseph G. Schloss, Making Beats: The Art of Sample-Based Hip-Hop, 2004",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "No dedicated lo-fi percussion method or dataset found; the soft bed is reconstructed from lo-fi recordings and sample-based practice",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Hip-Hop/Percussion/jazz-rap",
+    "genre": "Hip-Hop",
+    "instrument": "Percussion",
+    "style": "jazz-rap",
+    "app_id": null,
+    "also_called": [
+      "jazz-rap-shaker",
+      "conga-comp",
+      "light-cabasa"
+    ],
+    "era_region": "US, about 1989-1998",
+    "tempo_bpm": [
+      85,
+      105
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light, long 16th about 56-62%, taken from the sampled jazz break rather than programmed",
+    "setup": "A light shaker, a soft cabasa and a single conga, played with the fingers; the conga is tuned low and dry, the shaker is fine and the cabasa is brushed",
+    "skeleton": "Shaker plays a light swung 8th pulse on the straight grid; cabasa answers on the offbeats; conga plays beat 1 and the '&' of 3 with a soft open tone. The ride carries the swing, so the percussion stays light.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar cell repeated under the break; the conga figure is fixed",
+    "variation": "Every 4 bars the conga adds a soft tone on the '&' of 2 or the cabasa doubles one offbeat; the shaker never changes",
+    "phrase_ends": "Bar 4 ends with a conga tone on the 'a' of 4; bar 8 opens into a two-note conga answer",
+    "sections": {
+      "intro": "Shaker and conga alone under the sampled break",
+      "verse": "Light shaker, offbeat cabasa, conga on 1 and the '&' of 3",
+      "pre_chorus": "No separate pre-chorus; the cabasa drops for two bars",
+      "chorus": "Shaker doubles, conga adds the '&' of 2, cabasa answers every offbeat",
+      "bridge": "Conga alone under the horn solo",
+      "breakdown": "One bar of shaker and upright bass",
+      "solo": "Conga and shaker answer the horn line",
+      "outro": "Conga and shaker thin out and fade"
+    },
+    "dynamics": "Shaker 3, cabasa 2-3, conga 5-6; the conga is the only voice allowed an accent",
+    "register": "n/a",
+    "harmony": "No fixed pitch; the conga is tuned to sit between the upright bass and the piano comp",
+    "interplay": "Locks to the ride and the walking bass, answers the horn sample, and leaves the snare ghosts alone",
+    "fake_signs": [
+      "Stiff straight shaker under a swung break",
+      "Conga playing a busy tumbao in a jazz-rap pocket",
+      "Cabasa on every 16th instead of the offbeats",
+      "Percussion loud enough to bury the ride"
+    ],
+    "references": [
+      {
+        "artist": "A Tribe Called Quest",
+        "title": "Check the Rhime",
+        "why": "Light shaker and conga under a swung break"
+      },
+      {
+        "artist": "Digable Planets",
+        "title": "Rebirth of Slick (Cool Like Dat)",
+        "why": "Brushed percussion with a cool pocket"
+      },
+      {
+        "artist": "Guru",
+        "title": "Jazzmatazz",
+        "why": "Conga and shaker under a live horn line"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Joseph G. Schloss, Making Beats: The Art of Sample-Based Hip-Hop, 2004",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Mark Katz, Groove Music: The Art and Culture of the Hip-Hop DJ, 2012",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "No dedicated jazz-rap percussion method or dataset found; the light bed is reconstructed from sampled jazz breaks and percussion practice",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Hip-Hop/Percussion/phonk",
+    "genre": "Hip-Hop",
+    "instrument": "Percussion",
+    "style": "phonk",
+    "app_id": null,
+    "also_called": [
+      "memphis-cowbell",
+      "distorted-bell",
+      "tape-shaker"
+    ],
+    "era_region": "US Memphis, about 1992-2000; global revival, 2015-present",
+    "tempo_bpm": [
+      130,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, the drag comes from tape saturation rather than a swing percentage",
+    "setup": "A distorted cowbell as the lead voice, a dusty shaker and a close tambourine; the bell is overdriven and mono, the shaker is tape-saturated",
+    "skeleton": "Cowbell plays a riff on 1 and the '&' of 1, answered on the '&' of 2, then 3 and the '&' of 3, answered on the '&' of 4, with one pitch bend in the second bar; shaker runs dirty 8ths; tambourine hits 2 and 4. The riff is the hook.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar cowbell riff repeated for the whole track, doubled by a vocal chop in the hook",
+    "variation": "Every 4 bars the bell drops one hit or adds a low answer on the 'a' of 4; the shaker stays constant",
+    "phrase_ends": "Bar 4 ends with a bell and tambourine stop; bar 8 rolls the bell and shaker into the tape stop",
+    "sections": {
+      "intro": "Cowbell riff alone with tape hiss",
+      "verse": "Cowbell riff, dirty shaker 8ths, tambourine on 2 and 4",
+      "pre_chorus": "No separate pre-chorus; the shaker drops out for a bar",
+      "chorus": "Cowbell doubles with the vocal chop, shaker distorts harder",
+      "bridge": "Cowbell and 808 alone, no shaker",
+      "breakdown": "One bar of cowbell and tape stop",
+      "solo": "Cowbell riff under the vocal chop",
+      "outro": "Cowbell and shaker slow to a stop"
+    },
+    "dynamics": "Cowbell 7-8, shaker 4-5, tambourine 6; the bell is the loudest percussion voice",
+    "register": "n/a",
+    "harmony": "No fixed pitch; the cowbell is tuned low and distorted so it reads as a melodic riff against the 808",
+    "interplay": "Locks to the distorted 808 and the vocal chop, leaves the snare and tape hiss alone",
+    "fake_signs": [
+      "Clean, undistorted cowbell",
+      "Bell riff changing every bar instead of looping",
+      "Shaker with a modern bright top end",
+      "Tambourine on every beat in a Memphis pocket"
+    ],
+    "references": [
+      {
+        "artist": "Three 6 Mafia",
+        "title": "Late Nite Tip",
+        "why": "Cowbell riff over a dirty Memphis beat"
+      },
+      {
+        "artist": "Tommy Wright III",
+        "title": "Meet Yo Maker",
+        "why": "Distorted bell and dusty shaker"
+      },
+      {
+        "artist": "Freddie Dredd",
+        "title": "GTG",
+        "why": "Overdriven cowbell hook with tape hiss"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Joseph G. Schloss, Making Beats: The Art of Sample-Based Hip-Hop, 2004",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Mark Katz, Groove Music: The Art and Culture of the Hip-Hop DJ, 2012",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "No dedicated phonk percussion method or dataset found; the cowbell practice is reconstructed from Memphis recordings and modern phonk production",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low"
+    }
+  }
+]

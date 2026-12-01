@@ -1,0 +1,782 @@
+[
+ {
+  "id": "African/Horns/afrobeat",
+  "genre": "African",
+  "instrument": "Horns",
+  "style": "afrobeat",
+  "app_id": null,
+  "also_called": [
+   "afrobeat horn section",
+   "fela horns"
+  ],
+  "era_region": "Nigeria and Ghana, late 1960s to present",
+  "tempo_bpm": [
+   100,
+   120
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight 16ths, the syncopation is written into the stabs",
+  "setup": "Trumpet, alto sax, tenor sax and baritone sax, three or four horns, close-miked with a little room; no mute in the verse, cup mute on the chorus if the arrangement asks.",
+  "skeleton": "Three short stabs: the 'a' of 1, the 'and' of 2 and the 'a' of 3, each a close triad voiced in thirds. The section leaves the rest of the bar to the vocal and answers only where the phrase opens.",
+  "figure_length_bars": 2,
+  "repetition": "The three stabs repeat as a riff for a whole verse; the section is a caller, not a pad.",
+  "variation": "One stab changes shape per eight bars, usually the first opening to a first inversion, and the third stab drops out when the vocal takes the 'a' of 3.",
+  "phrase_ends": "The last bar of a phrase answers through beats 3 and 4 with a rising figure and lands on an open fifth, then the riff restarts.",
+  "sections": {
+   "intro": "One stab, no vocal",
+   "verse": "Three stabs under the vocal",
+   "pre_chorus": "Stabs double into the pre-chorus",
+   "chorus": "Six-stab riff, higher register",
+   "bridge": "Out for the organ solo",
+   "breakdown": "One long note under the percussion break",
+   "solo": "Riff under the sax solo",
+   "outro": "Riff thins to a final hit"
+  },
+  "dynamics": "Verse stabs at 5-6, chorus at 7-8, the open fifth at 8; the section never plays under 4.",
+  "register": "MIDI 50..76",
+  "harmony": "Close triads in thirds and sixths, root position and first inversion; the third is chord-relative, and no seventh is added to a triad.",
+  "interplay": "Answers the vocal in the gaps and locks with the guitar scratch; the baritone doubles the bass root on the downbeat.",
+  "fake_signs": [
+   "Full-section chords on every beat",
+   "A horn pad instead of stabs",
+   "Stabs at one velocity",
+   "A riff that copies the vocal melody"
+  ],
+  "references": [
+   {
+    "artist": "Fela Kuti",
+    "title": "Zombie",
+    "why": "Horn riff answering the vocal"
+   },
+   {
+    "artist": "Fela Kuti",
+    "title": "Water No Get Enemy",
+    "why": "Two-note answers inside a long vamp"
+   },
+   {
+    "artist": "Tony Allen",
+    "title": "No Accommodation for Lagos",
+    "why": "Horns trading with the drums"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Michael E. Veal, Fela: The Life and Times of an African Musical Icon, 2000",
+    "url": "",
+    "supports": "skeleton, sections, harmony, interplay"
+   },
+   {
+    "source": "John Miller Chernoff, African Rhythm and African Sensibility, 1979",
+    "url": "",
+    "supports": "interplay, dynamics"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "African/Horns/afrobeats",
+  "genre": "African",
+  "instrument": "Horns",
+  "style": "afrobeats",
+  "app_id": null,
+  "also_called": [
+   "afrobeats horn stab",
+   "synth horn hook"
+  ],
+  "era_region": "Lagos and Accra, 2010s to present",
+  "tempo_bpm": [
+   95,
+   115
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight 16ths",
+  "setup": "A small horn section or a synth-horn patch, short and bright, filtered with the rest of the track; the stabs are mixed as part of the hook.",
+  "skeleton": "Two stabs, one on the 'and' of 1 and one on the 'and' of 3, both close triads and both short. The section answers the vocal and never plays a riff of its own.",
+  "figure_length_bars": 1,
+  "repetition": "The two stabs loop under the verse and are often doubled by a synth; they are a hook, not a counter-melody.",
+  "variation": "The first stab opens to a first inversion and the second becomes a sus4 every four bars, and one stab is dropped when the vocal fills the gap.",
+  "phrase_ends": "The last bar of a section adds two answers on the 'e' of 4 and the 'a' of 4.",
+  "sections": {
+   "intro": "One filtered stab",
+   "verse": "Two stabs under the vocal",
+   "pre_chorus": "Stabs double with the synth",
+   "chorus": "Brighter stabs, first inversion",
+   "bridge": "Out, or one long pad note",
+   "breakdown": "One stab per bar",
+   "solo": "Stabs under the instrumental hook",
+   "outro": "Stabs thin, stop on the One"
+  },
+  "dynamics": "Stabs at 5, the answer at 4; nothing above the vocal.",
+  "register": "MIDI 50..76",
+  "harmony": "Close triads, first inversions and sus4 shapes; no sevenths, because the harmony belongs to the keys and guitar.",
+  "interplay": "Answers the vocal in the gaps and stays out of the kick cell; the shaker owns the 16ths.",
+  "fake_signs": [
+   "A full horn riff under the verse",
+   "Long pads instead of short stabs",
+   "Every stab at the same velocity",
+   "A bright, unfiltered section in a filtered mix"
+  ],
+  "references": [
+   {
+    "artist": "Burna Boy",
+    "title": "Ye",
+    "why": "Short horn answer inside the hook"
+   },
+   {
+    "artist": "Davido",
+    "title": "Fall",
+    "why": "Synth-horn stab between phrases"
+   },
+   {
+    "artist": "Wizkid",
+    "title": "Ojuelegba",
+    "why": "Sparse horn colour in a dense mix"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+    "url": "",
+    "supports": "era_region"
+   },
+   {
+    "source": "No dedicated afrobeats horn method or transcription found; the stabs are read from released recordings and production practice",
+    "url": "",
+    "supports": "skeleton, sections, harmony, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "low",
+   "harmony": "low",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "African/Horns/highlife",
+  "genre": "African",
+  "instrument": "Horns",
+  "style": "highlife",
+  "app_id": null,
+  "also_called": [
+   "highlife horn section",
+   "dance-band horns"
+  ],
+  "era_region": "Ghana, 1920s to 1990s",
+  "tempo_bpm": [
+   104,
+   124
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none on 4/4; the older 12/8 highlife lilts in triplets",
+  "setup": "Trumpet, alto and tenor sax, sometimes a trombone; bright, clean and close, with the section arranged in thirds and sixths.",
+  "skeleton": "A short riff: a held triad on the One, a first inversion on beat 2, a root triad on the 'and' of 3 and a first inversion on the 'and' of 4. The riff is written in thirds and sixths, the highlife horn sound, and it repeats under the vocal.",
+  "figure_length_bars": 2,
+  "repetition": "The riff repeats for the verse and the chorus, and the section is judged by how cleanly it doubles the guitar mainline.",
+  "variation": "The beat-2 stab becomes a sus4 and the last stab opens to a root-fifth-octave every four bars, and the section drops out for the guitar solo.",
+  "phrase_ends": "The last two beats of an eight-bar phrase answer with a root triad, a first inversion, a root triad and an open fifth.",
+  "sections": {
+   "intro": "One held triad, no vocal",
+   "verse": "Short riff under the vocal",
+   "pre_chorus": "Riff doubles with the organ",
+   "chorus": "Riff under the chorus vocal",
+   "bridge": "Out for the guitar solo",
+   "breakdown": "One held triad and bell",
+   "solo": "Riff under the horn solo",
+   "outro": "Riff thins to a final hit"
+  },
+  "dynamics": "The riff sits at 5-6, the held One at 6, the open fifth at 7; the section never drowns the guitar.",
+  "register": "MIDI 50..76",
+  "harmony": "Triads in thirds and sixths, root position and first inversion; sus4 replaces the third, and no jazz extensions.",
+  "interplay": "Doubles the guitar mainline and answers the vocal; the bell marks the cycle above the section.",
+  "fake_signs": [
+   "Block chords on every beat",
+   "A jazz voicing in a plain highlife",
+   "The section playing over the guitar mainline instead of with it",
+   "Every phrase ending on the same triad"
+  ],
+  "references": [
+   {
+    "artist": "E.T. Mensah",
+    "title": "All for You",
+    "why": "Section riff over the mainline"
+   },
+   {
+    "artist": "Prince Nico Mbarga",
+    "title": "Sweet Mother",
+    "why": "Horns answering a long vocal"
+   },
+   {
+    "artist": "Osibisa",
+    "title": "Sunshine Day",
+    "why": "Highlife horns in a later band"
+   }
+  ],
+  "sources": [
+   {
+    "source": "John Collins, Highlife Time, 1994",
+    "url": "",
+    "supports": "skeleton, sections, harmony, interplay"
+   },
+   {
+    "source": "J.H. Kwabena Nketia, The Music of Africa, 1974",
+    "url": "",
+    "supports": "interplay"
+   },
+   {
+    "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+    "url": "",
+    "supports": "era_region"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "African/Horns/juju",
+  "genre": "African",
+  "instrument": "Horns",
+  "style": "juju",
+  "app_id": null,
+  "also_called": [
+   "juju horn answer",
+   "talking-drum answer"
+  ],
+  "era_region": "Nigeria, 1960s to 1980s",
+  "tempo_bpm": [
+   104,
+   124
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight 16ths",
+  "setup": "A small section of trumpet and tenor, or a single tenor; clean, short and mixed behind the talking drum.",
+  "skeleton": "Two quiet answers, one on beat 2 and one on beat 4, both close triads and both short. The horn section is a colour in juju, and the talking drum keeps the conversation.",
+  "figure_length_bars": 2,
+  "repetition": "The two answers repeat under the verse; the section is a responder, never the lead voice.",
+  "variation": "The first answer becomes a sus4 and the second returns to a root triad every four bars, and both drop out when the pedal steel takes a phrase.",
+  "phrase_ends": "The last bar of a phrase adds a root triad on the 'and' of 3 and answers the drum on the 'and' of 4 and the 'a' of 4.",
+  "sections": {
+   "intro": "One answer, no vocal",
+   "verse": "Two answers under the vocal",
+   "pre_chorus": "Answers double with the drum",
+   "chorus": "Full answers under the chorus",
+   "bridge": "Out for the talking-drum feature",
+   "breakdown": "One held triad and voices",
+   "solo": "Answers under the pedal-steel solo",
+   "outro": "Answers thin, final hit"
+  },
+  "dynamics": "Answers at 4-5, the last one at 6; the section stays under the talking drum.",
+  "register": "MIDI 50..76",
+  "harmony": "Close triads and sus4 shapes, root position and first inversion; no sevenths.",
+  "interplay": "Answers the talking drum and the vocal, and stays out of the guitar interlock's steps.",
+  "fake_signs": [
+   "A loud section over the talking drum",
+   "Busy horn lines in a guitar-interlock style",
+   "Every answer on the same beat",
+   "A pad instead of short answers"
+  ],
+  "references": [
+   {
+    "artist": "King Sunny Ade",
+    "title": "Synchro System",
+    "why": "Horns answering the drum"
+   },
+   {
+    "artist": "King Sunny Ade",
+    "title": "Ja Funmi",
+    "why": "Short answers inside the interlock"
+   },
+   {
+    "artist": "Ebenezer Obey",
+    "title": "Aimasiko",
+    "why": "Sparser section under a vocal group"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Christopher Alan Waterman, Juju: A Social History and Ethnography of an African Popular Music, 1990",
+    "url": "",
+    "supports": "skeleton, sections, harmony, interplay"
+   },
+   {
+    "source": "J.H. Kwabena Nketia, The Music of Africa, 1974",
+    "url": "",
+    "supports": "interplay"
+   },
+   {
+    "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+    "url": "",
+    "supports": "era_region"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "African/Horns/soukous",
+  "genre": "African",
+  "instrument": "Horns",
+  "style": "soukous",
+  "app_id": null,
+  "also_called": [
+   "sebene horns",
+   "congo horn riff"
+  ],
+  "era_region": "Congo, 1970s to 1990s",
+  "tempo_bpm": [
+   118,
+   138
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight 16ths with a hard forward drive",
+  "setup": "Trumpet and tenor, sometimes a trombone; bright, tight and short, mixed level with the sebene guitars.",
+  "skeleton": "A tight riff: root triad on the 'and' of 1, first inversion on the 'e' of 2, root triad on the 'and' of 3 and first inversion on the 'e' of 4. Short, bright and locked to the guitars.",
+  "figure_length_bars": 2,
+  "repetition": "The riff repeats through the sebene and is treated as another interlocking strand, not a melody.",
+  "variation": "The second and fourth stabs become a sus4 and a root triad every four bars, and the section drops out for the guitar solo.",
+  "phrase_ends": "The last bar of a sebene phrase answers with two rising root triads and first inversions, then lands on the One.",
+  "sections": {
+   "intro": "One stab, no vocal",
+   "verse": "Light riff under the vocal",
+   "pre_chorus": "Riff doubles into the break",
+   "chorus": "Full riff over the sebene",
+   "bridge": "Out for the guitar solo",
+   "breakdown": "One held triad and bell",
+   "solo": "Riff under the lead guitar",
+   "outro": "Riff thins, stop on the One"
+  },
+  "dynamics": "The riff sits at 6, the first inversion at 5, the last stab at 7; it never covers the guitars.",
+  "register": "MIDI 50..76",
+  "harmony": "Root triads and first inversions; sus4 replaces the third. No sevenths in the sebene riff.",
+  "interplay": "Locks to the guitar interlock and the bell, and leaves the bass cell alone.",
+  "fake_signs": [
+   "A soft pop backbeat under the riff",
+   "Long pads instead of short stabs",
+   "The section playing over the guitars instead of between them",
+   "A jazz voicing in a sebene riff"
+  ],
+  "references": [
+   {
+    "artist": "Franco and le TPOK Jazz",
+    "title": "Mario",
+    "why": "Horn riff inside the sebene"
+   },
+   {
+    "artist": "Kanda Bongo Man",
+    "title": "Kwasa Kwasa",
+    "why": "Short stabs over a fast sebene"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Gary Stewart, Rumba on the River: A History of the Popular Music of the Two Congos, 2000",
+    "url": "",
+    "supports": "skeleton, sections"
+   },
+   {
+    "source": "Bob W. White, Rumba Rules: The Politics of Dance Music in Mobutu's Zaire, 2008",
+    "url": "",
+    "supports": "interplay"
+   },
+   {
+    "source": "Graeme Ewens, Congo Colossus: The Life and Legacy of Franco and OK Jazz, 1994",
+    "url": "",
+    "supports": "era_region"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "African/Horns/mbalax",
+  "genre": "African",
+  "instrument": "Horns",
+  "style": "mbalax",
+  "app_id": null,
+  "also_called": [
+   "mbalax horn stab",
+   "dakar horns"
+  ],
+  "era_region": "Senegal, 1970s to present",
+  "tempo_bpm": [
+   112,
+   128
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight 16ths with sabar phrasing implying 12/8",
+  "setup": "Trumpet and tenor, or a single sax, clean and short; the section is mixed under the tama and the vocal.",
+  "skeleton": "Four short offbeat stabs on the 'and' of each beat, close triads, damped by the tongue. The section doubles the keys and leaves the sabar's 16ths alone.",
+  "figure_length_bars": 1,
+  "repetition": "The four stabs repeat under the verse; they are a frame for the sabar, not a riff.",
+  "variation": "The second stab opens to a first inversion and the fourth becomes a sus4 every four bars, and one stab is dropped when the tama takes a phrase.",
+  "phrase_ends": "The last bar of a chorus moves onto the beat in beats 3 and 4 with a root triad, a first inversion and a sus4.",
+  "sections": {
+   "intro": "One stab, filtered",
+   "verse": "Four offbeat stabs under the vocal",
+   "pre_chorus": "Stabs double with the keys",
+   "chorus": "Full stabs, first inversion",
+   "bridge": "Out for the tama feature",
+   "breakdown": "One stab and shaker",
+   "solo": "Stabs under the sax",
+   "outro": "Stabs thin, final hit"
+  },
+  "dynamics": "Stabs at 5-6, the sus4 at 6; the section never accents the sabar's strokes.",
+  "register": "MIDI 50..76",
+  "harmony": "Close triads, first inversions and sus4 shapes; no sevenths, because the modal harmony is carried by the keys.",
+  "interplay": "Doubles the keys' offbeats and stays off the sabar's 16ths; the tama answers the vocal above the section.",
+  "fake_signs": [
+   "The section playing the sabar part",
+   "Long pads under the vocal",
+   "Four identical stabs with no inversion",
+   "A rock backbeat under the sabar"
+  ],
+  "references": [
+   {
+    "artist": "Youssou N'Dour",
+    "title": "Immigres",
+    "why": "Offbeat stabs under the sabar"
+   },
+   {
+    "artist": "Youssou N'Dour",
+    "title": "Set",
+    "why": "Short horn answers in the chorus"
+   },
+   {
+    "artist": "Etoile de Dakar",
+    "title": "Thiely",
+    "why": "Early mbalax horn frame"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+    "url": "",
+    "supports": "sections, era_region"
+   },
+   {
+    "source": "No dedicated mbalax horn method in English; the offbeat stabs are read from recordings and from the genre literature",
+    "url": "",
+    "supports": "skeleton, harmony, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "harmony": "low",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "African/Horns/amapiano",
+  "genre": "African",
+  "instrument": "Horns",
+  "style": "amapiano",
+  "app_id": null,
+  "also_called": [
+   "amapiano sax",
+   "flugel pad"
+  ],
+  "era_region": "South Africa, 2016 to present",
+  "tempo_bpm": [
+   110,
+   115
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight 16ths, laid back",
+  "setup": "A single flugelhorn or alto sax, or a soft synth-horn patch, filtered and distant; the horn is a pad colour, not a section.",
+  "skeleton": "A single soft note on beat 2, held for three steps, and a third on the 'a' of 3, also held. The horn sits under the vocal and never plays a riff.",
+  "figure_length_bars": 1,
+  "repetition": "The two held notes loop for a whole section and are often filtered out entirely.",
+  "variation": "The first note becomes the third and the second becomes the fifth every four bars, so the two held notes cross instead of repeating.",
+  "phrase_ends": "The last bar before a drop adds a fifth on the 'e' of 4 and a root on the 'a' of 4, then the horn drops out.",
+  "sections": {
+   "intro": "One filtered note",
+   "verse": "Two held notes under the vocal",
+   "pre_chorus": "Notes filter open with the pads",
+   "chorus": "Full notes, brighter filter",
+   "bridge": "Out, pads only",
+   "breakdown": "One held note and shaker",
+   "solo": "Notes under the log-drum solo",
+   "outro": "Notes thin, stop"
+  },
+  "dynamics": "Held notes at 4, the last answer at 5; never above the pads or the vocal.",
+  "register": "MIDI 50..76",
+  "harmony": "Root, third and fifth only; the extended harmony belongs to the Rhodes and pads.",
+  "interplay": "Sits in the gaps between the log-drum cell and the vocal; the shaker is the only constant.",
+  "fake_signs": [
+   "A full horn section under a log-drum track",
+   "A busy sax solo in the verse",
+   "Every note at the same length",
+   "A bright, unfiltered horn in the intro"
+  ],
+  "references": [
+   {
+    "artist": "Kabza De Small and DJ Maphorisa",
+    "title": "eMcimbini",
+    "why": "Soft horn colour under the log drum"
+   },
+   {
+    "artist": "MFR Souls",
+    "title": "Love You Tonight",
+    "why": "Held note in the drop"
+   },
+   {
+    "artist": "Kabza De Small",
+    "title": "Sponono",
+    "why": "Filtered horn against the pads"
+   }
+  ],
+  "sources": [
+   {
+    "source": "No dedicated amapiano horn method or transcription found; the held notes are read from released recordings and South African production practice",
+    "url": "",
+    "supports": "skeleton, harmony, interplay"
+   },
+   {
+    "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+    "url": "",
+    "supports": "sections, dynamics"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "low",
+   "harmony": "low",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "African/Horns/ethio-jazz",
+  "genre": "African",
+  "instrument": "Horns",
+  "style": "ethio-jazz",
+  "app_id": null,
+  "also_called": [
+   "ethiopian jazz horns",
+   "tezeta head"
+  ],
+  "era_region": "Ethiopia, 1960s to present",
+  "tempo_bpm": [
+   84,
+   112
+  ],
+  "meters": [
+   {
+    "meter": "6/8",
+    "grouping": "6+6"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; a genuine 6/8 on a 12-step grid, not a triplet shuffle",
+  "setup": "Trumpet and tenor sax in unison, sometimes with a trombone an octave below; warm, roomy and forward, because the horns carry the head.",
+  "skeleton": "The head phrase in unison: root on beat 1, third on the 3rd 16th, fourth on the 5th, fifth on the 7th, flat seventh on the 9th and root on the 11th. The flat seventh is the tezeta colour.",
+  "figure_length_bars": 2,
+  "repetition": "The head repeats at the start and end of the form; the solos are over a static vamp, so the horns mark the mode rather than the changes.",
+  "variation": "The fourth becomes the third and the last root becomes the fifth every four bars, and the second horn drops out for the piano solo.",
+  "phrase_ends": "The last bar of the head turns inside the second group with root, flat seventh, fifth, third and root, the cadence the piano answers.",
+  "sections": {
+   "intro": "One horn states the mode",
+   "verse": "Head under the vocal",
+   "pre_chorus": "Head harmonised in fourths",
+   "chorus": "Full head, both horns",
+   "bridge": "Out for the organ solo",
+   "breakdown": "One horn and hand drums",
+   "solo": "Head under the sax solo",
+   "outro": "Head thins, stop on the tonic"
+  },
+  "dynamics": "The head sits at 5, the flat seventh at 5, the final root at 6; the section never covers the vibraphone.",
+  "register": "MIDI 50..76",
+  "harmony": "Modal minor: root, third, fourth, fifth, flat seventh. The flat seventh is the mode's own seventh, not a dominant colour, and the two horns play in unison or open fifths.",
+  "interplay": "States the head over the bass ostinato and leaves the two dotted quarters to the bass and kebero.",
+  "fake_signs": [
+   "A 4/4 head over a 6/8 vamp",
+   "A chord change every bar in a modal style",
+   "A bright, busy section over the vibraphone",
+   "A major third in a minor-mode head"
+  ],
+  "references": [
+   {
+    "artist": "Mulatu Astatke",
+    "title": "Yegelle Tezeta",
+    "why": "Unison head over the vibraphone vamp"
+   },
+   {
+    "artist": "Mulatu Astatke",
+    "title": "Yekermo Sew",
+    "why": "Horn head over a modal bass"
+   },
+   {
+    "artist": "Hailu Mergia",
+    "title": "Tche Belew",
+    "why": "Horns in a later ethio-jazz group"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Francis Falceto, Ethiopiques series liner notes, Buda Musique, 1994-2013",
+    "url": "",
+    "supports": "sections, harmony"
+   },
+   {
+    "source": "No dedicated ethio-jazz horn method found; the head is read from the recordings and the liner notes",
+    "url": "",
+    "supports": "skeleton, interplay"
+   },
+   {
+    "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+    "url": "",
+    "supports": "era_region"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "African/Horns/gnawa",
+  "genre": "African",
+  "instrument": "Horns",
+  "style": "gnawa",
+  "app_id": null,
+  "also_called": [
+   "gnawa sax",
+   "fusion gnawa horn"
+  ],
+  "era_region": "Morocco, 1960s fusion scene to present",
+  "tempo_bpm": [
+   92,
+   128
+  ],
+  "meters": [
+   {
+    "meter": "6/8",
+    "grouping": "6+6"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; a 6/8 cycle on a 12-step grid that thickens but never swings",
+  "setup": "A single tenor or soprano sax, dry and close, taking the guembri's call; no section, no mutes, no reverb.",
+  "skeleton": "The sax takes the guembri's call: root held across the first group, fourth on the 4th 16th, fifth on the 7th, flat seventh on the 9th and third on the 11th. The line is modal and never harmonised.",
+  "figure_length_bars": 2,
+  "repetition": "The call repeats for the whole cycle and is answered by the voices, not by another horn.",
+  "variation": "The first fourth becomes a fifth and the flat seventh becomes a fifth every four cycles, and the horn drops out for one cycle under the voices.",
+  "phrase_ends": "The cycle does not cadence; the last bar slows and stops on the root with the low drum.",
+  "sections": {
+   "intro": "Call alone, no iron",
+   "verse": "Call under the vocal response",
+   "pre_chorus": "Call thickens with the iron",
+   "chorus": "Full trance layer",
+   "bridge": "Call under the guembri solo",
+   "breakdown": "Out, voices and iron",
+   "solo": "Call under the sax solo",
+   "outro": "Call slows, stops on the root"
+  },
+  "dynamics": "The call sits at 4-5, the flat seventh at 5, the root at 6; it never rises above the voices.",
+  "register": "MIDI 50..76",
+  "harmony": "Minor modal: root, third, fourth, fifth, flat seventh. The flat seventh is the mode's own seventh, not a dominant colour.",
+  "interplay": "Doubles the guembri's call and leaves the iron's pattern untouched; the voices answer the horn.",
+  "fake_signs": [
+   "A 4/4 riff under the iron",
+   "A harmonised section in a one-line tradition",
+   "A bright, chorused sax in a dry gnawa mix",
+   "A solo that fills every 16th"
+  ],
+  "references": [
+   {
+    "artist": "Maleem Mahmoud Ghania with Pharoah Sanders",
+    "title": "The Trance of Seven Colors",
+    "why": "Sax over the guembri cycle"
+   },
+   {
+    "artist": "Randy Weston",
+    "title": "Blue Moses",
+    "why": "Gnawa material inside a jazz group"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Randy Weston with Willard Jenkins, African Rhythms: The Autobiography of Randy Weston, 2010",
+    "url": "",
+    "supports": "sections, interplay"
+   },
+   {
+    "source": "No dedicated gnawa horn method found; the call is a horn reading of the guembri",
+    "url": "",
+    "supports": "skeleton, harmony, interplay"
+   },
+   {
+    "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+    "url": "",
+    "supports": "era_region"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "low",
+   "harmony": "low",
+   "interplay": "low"
+  }
+ }
+]

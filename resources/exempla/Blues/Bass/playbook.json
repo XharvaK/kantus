@@ -1,0 +1,616 @@
+[
+  {
+    "id": "Blues/Bass/chicago-shuffle",
+    "genre": "Blues",
+    "instrument": "Bass",
+    "style": "chicago-shuffle",
+    "app_id": null,
+    "also_called": [
+      "chicago-blues-bass",
+      "shuffle-bass",
+      "root-fifth-shuffle"
+    ],
+    "era_region": "US (Chicago), about 1948-1965",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "shuffle",
+    "swing": "heavy triplet shuffle, long eighth about 62-66%",
+    "setup": "Fender Precision with flatwound strings, fingers, foam mute at the bridge, tone rolled off. A dark, round, short-decay note.",
+    "skeleton": "Root on every beat, fifth on each swung eighth, so the line rolls with the ride. The kick on 1 and 3 and the bass attack share the same steps; the fifth answers the kick on the swung eighth. Turnarounds walk root, fifth, flat seventh, chromatic approach.",
+    "figure_length_bars": 2,
+    "repetition": "Strict: the same cell repeats until the chord changes or the band cues a turnaround.",
+    "variation": "Moves the fifth to the flat seventh or sixth on the swung eighth, adds a dead-note ghost, or takes the octave at the top of a chorus.",
+    "phrase_ends": "Last group of bar 4: flat seventh to chromatic approach. Bar 8: a longer walk through third and sixth into the next section.",
+    "sections": {
+      "intro": "Pedal root or tacet for four bars; enter with a pickup on the and of 4.",
+      "verse": "Root-fifth shuffle locked to the kick, no fills while the voice is in.",
+      "pre_chorus": "Last two bars: walk up to the V and set up the chorus with a chromatic approach.",
+      "chorus": "Octave pops on the downbeats, higher velocity, a busier turnaround.",
+      "bridge": "Stop-time: one root on beat 1, then space.",
+      "breakdown": "Root only, or tacet under the vocal.",
+      "solo": "Root-fifth with a walk in the last two bars of every solo chorus.",
+      "outro": "Turnaround repeated, then a final I note on beat 1 with the band."
+    },
+    "dynamics": "Downbeat 8-9, swung eighths 4-6. Ghosts stay at 3-4 and are rare.",
+    "interplay": "Locks with the kick on 1 and 3 and with the ride pattern. Leaves 2 and 4 to the snare and the voice, and leaves the midrange to piano and guitar.",
+    "fake_signs": [
+      "A modern walking line with no relation to the kick.",
+      "Long sustained roots under a shuffle that needs the fifth push.",
+      "Slap or bright roundwound tone in a 1950s Chicago arrangement.",
+      "Fills every bar instead of a turnaround at the end of the form.",
+      "No chromatic approach before the IV or V."
+    ],
+    "references": [
+      {
+        "artist": "Muddy Waters",
+        "title": "Hoochie Coochie Man",
+        "why": "root-fifth shuffle with a stop-time band"
+      },
+      {
+        "artist": "Little Walter",
+        "title": "Juke",
+        "why": "bass and drums locked under the harp"
+      },
+      {
+        "artist": "Howlin' Wolf",
+        "title": "Spoonful",
+        "why": "sparse root-fifth line with space"
+      },
+      {
+        "artist": "Willie Dixon",
+        "title": "I'm Your Hoochie Coochie Man",
+        "why": "the writer and bassist behind the Chess shuffle"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Blues Bass: A Guide to the Essential Styles and Techniques (Hal Leonard), 2005",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      },
+      {
+        "source": "Ed Friedland, Building Walking Bass Lines (Hal Leonard), 1995",
+        "url": "",
+        "supports": "skeleton, harmony, approach notes"
+      },
+      {
+        "source": "IDMT-SMT-Bass-Single-Track Dataset, Jakob Abesser (Fraunhofer IDMT), 2023",
+        "url": "https://zenodo.org/records/7544099",
+        "supports": "dynamics, articulation, repetition"
+      },
+      {
+        "source": "Mike Rowe, Chicago Blues: The City and the Music, 1975",
+        "url": "",
+        "supports": "era_region, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "harmony": "high",
+      "interplay": "high"
+    },
+    "register": "MIDI 33..52 (A1 to E3; middle C = 60 = C3)",
+    "harmony": "Root, fifth, sixth and flat seventh, with chromatic approach notes into the next chord; the blues scale for fills. Dominant sevenths are implied, not played."
+  },
+  {
+    "id": "Blues/Bass/texas-shuffle",
+    "genre": "Blues",
+    "instrument": "Bass",
+    "style": "texas-shuffle",
+    "app_id": null,
+    "also_called": [
+      "texas-blues-bass",
+      "walking-blues",
+      "t-bone-bass"
+    ],
+    "era_region": "US (Texas and California), about 1945-1960",
+    "tempo_bpm": [
+      100,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "shuffle",
+    "swing": "flowing triplet shuffle, long eighth about 58-62%",
+    "setup": "Precision or Jazz Bass with flatwounds, fingers, slightly brighter than Chicago, light mute. The note is felt as a walking quarter, not a riff.",
+    "skeleton": "Walking quarter notes on root, third, fifth and sixth or flat seventh, one chord tone on each beat and a chromatic approach on the fourth beat into the next chord. The bass leads the harmony while the drums ride and the guitar plays single-string lines.",
+    "figure_length_bars": 2,
+    "repetition": "The line changes every bar with the chord, but the shape and register stay consistent across choruses.",
+    "variation": "Uses the sixth or flat seventh on beat 4, a chromatic approach, or an octave drop at the start of a chorus.",
+    "phrase_ends": "Bar 4: a walk into the IV. Bar 8: a chromatic approach to the V, then a pickup into the next chorus.",
+    "sections": {
+      "intro": "Pedal root for four bars or enter with a two-beat pickup.",
+      "verse": "Walking quarters under the voice, no fills.",
+      "pre_chorus": "Last two bars: walk up to the V with a chromatic approach.",
+      "chorus": "Higher register, stronger attack, a chromatic walk in the last two bars.",
+      "bridge": "Stop-time: root on beat 1 only.",
+      "breakdown": "Root and fifth, or tacet.",
+      "solo": "Walking line with a new approach note every bar.",
+      "outro": "Final walk into the I, then a root on beat 1."
+    },
+    "dynamics": "Even quarter-note velocity 6-8, with the approach note slightly softer.",
+    "interplay": "Leads the harmony and locks with the ride. Leaves the snare light so the guitar and voice sit above the bass.",
+    "fake_signs": [
+      "Root-fifth two-beat lines under a single-string Texas lead.",
+      "A rock pick attack with no flatwound roundness.",
+      "No chromatic approach into the IV or V.",
+      "Busy eighth-note fills that break the walk.",
+      "A line that stays in one register for a whole solo."
+    ],
+    "references": [
+      {
+        "artist": "T-Bone Walker",
+        "title": "Stormy Monday",
+        "why": "walking bass under a single-string guitar"
+      },
+      {
+        "artist": "Lowell Fulson",
+        "title": "Reconsider Baby",
+        "why": "slow Texas walk with a light kit"
+      },
+      {
+        "artist": "Freddie King",
+        "title": "Hide Away",
+        "why": "walking bass under an instrumental shuffle"
+      },
+      {
+        "artist": "Lightnin' Hopkins",
+        "title": "Shotgun Blues",
+        "why": "small-group Texas feel"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Building Walking Bass Lines (Hal Leonard), 1995",
+        "url": "",
+        "supports": "skeleton, harmony, approach notes"
+      },
+      {
+        "source": "Ed Friedland, Blues Bass: A Guide to the Essential Styles and Techniques (Hal Leonard), 2005",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      },
+      {
+        "source": "IDMT-SMT-Bass-Single-Track Dataset, Jakob Abesser (Fraunhofer IDMT), 2023",
+        "url": "https://zenodo.org/records/7544099",
+        "supports": "dynamics, articulation, repetition"
+      },
+      {
+        "source": "Robert Palmer, Deep Blues, 1981",
+        "url": "",
+        "supports": "era_region, sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "high"
+    },
+    "register": "MIDI 33..52 (A1 to E3; middle C = 60 = C3)",
+    "harmony": "Chord tones on beats 1 and 3, passing tones on 2 and 4, chromatic approach into the next root. The walk outlines the harmony without playing chords."
+  },
+  {
+    "id": "Blues/Bass/slow-blues",
+    "genre": "Blues",
+    "instrument": "Bass",
+    "style": "slow-blues",
+    "app_id": null,
+    "also_called": [
+      "slow-blues-walk",
+      "blues-ballad-bass"
+    ],
+    "era_region": "US, 1940s to present",
+    "tempo_bpm": [
+      50,
+      70
+    ],
+    "meters": [
+      {
+        "meter": "12/8",
+        "grouping": "3+3+3+3"
+      }
+    ],
+    "feel": "shuffle",
+    "swing": "12/8 triplet feel, all three eighths played",
+    "setup": "Precision Bass with flatwounds, fingers, foam mute, tone down. Long notes with a soft attack; the decay is part of the feel.",
+    "skeleton": "One sustained note per beat: root, third, fifth and flat seventh, each held for two of the three eighths. In bars 9 to 12 the line walks in quarters, with a chromatic approach into the next chorus. The bass locks with the kick on 1 and 3 and leaves the middle of the bar to the voice.",
+    "figure_length_bars": 2,
+    "repetition": "Strict in the first eight bars; the walk arrives only at the turnaround.",
+    "variation": "Adds a passing sixth on the third eighth of beat 3, a flat seventh on beat 4, or a lower octave at the start of a chorus.",
+    "phrase_ends": "Bar 4: flat seventh to chromatic approach in the last beat. Bar 8: a slow walk through sixth and flat seventh into the next section.",
+    "sections": {
+      "intro": "Pedal root or tacet; enter on beat 1 with a long note.",
+      "verse": "Root, third, fifth and flat seventh, long notes, no fills.",
+      "pre_chorus": "Last two bars: a slow walk up to the V.",
+      "chorus": "Octave on beat 3, stronger attack, a chromatic walk in the last two bars.",
+      "bridge": "Stop-time: one root, then silence.",
+      "breakdown": "Root only under the vocal.",
+      "solo": "Slow walk in the last two bars of every chorus, building across solos.",
+      "outro": "Final root on beat 1, let it ring."
+    },
+    "dynamics": "Long notes at 6-8, approach notes at 6-7. No ghost notes; the space is the point.",
+    "interplay": "Locks with the kick on 1 and 3 and with the piano or organ on 2 and 4. Leaves the vocal alone in the middle of the bar.",
+    "fake_signs": [
+      "Constant eighth notes instead of sustained roots.",
+      "A busy walking line in the first bars of a verse.",
+      "Bright roundwound tone in a 1960s ballad.",
+      "Fills every bar instead of a turnaround.",
+      "No chromatic approach at the end of the form."
+    ],
+    "references": [
+      {
+        "artist": "B.B. King",
+        "title": "Sweet Little Angel",
+        "why": "slow 12/8 with a sparse, singing bass"
+      },
+      {
+        "artist": "Etta James",
+        "title": "I'd Rather Go Blind",
+        "why": "slow blues ballad with long bass notes"
+      },
+      {
+        "artist": "Albert King",
+        "title": "As the Years Go Passing By",
+        "why": "slow triplet feel with a deep root"
+      },
+      {
+        "artist": "Ray Charles",
+        "title": "Drown in My Own Tears",
+        "why": "slow 12/8 ballad with a gospel bass pulse"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Blues Bass: A Guide to the Essential Styles and Techniques (Hal Leonard), 2005",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      },
+      {
+        "source": "Ed Friedland, Building Walking Bass Lines (Hal Leonard), 1995",
+        "url": "",
+        "supports": "skeleton, harmony, approach notes"
+      },
+      {
+        "source": "IDMT-SMT-Bass-Single-Track Dataset, Jakob Abesser (Fraunhofer IDMT), 2023",
+        "url": "https://zenodo.org/records/7544099",
+        "supports": "dynamics, articulation, repetition"
+      },
+      {
+        "source": "Ed Roscetti, Blues Drumming: The Drummer's Guide to Blues Drumming Styles and Grooves (Musicians Institute Press), 2001",
+        "url": "",
+        "supports": "skeleton, sections, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "harmony": "high",
+      "interplay": "high"
+    },
+    "register": "MIDI 33..52 (A1 to E3; middle C = 60 = C3)",
+    "harmony": "Root, third, fifth and flat seventh, with a passing sixth and a chromatic approach in the turnaround. The line outlines dominant harmony in long notes."
+  },
+  {
+    "id": "Blues/Bass/jump-blues",
+    "genre": "Blues",
+    "instrument": "Bass",
+    "style": "jump-blues",
+    "app_id": null,
+    "also_called": [
+      "jump-bass",
+      "boogie-bass",
+      "jive-bass"
+    ],
+    "era_region": "US, about 1945-1956",
+    "tempo_bpm": [
+      130,
+      180
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "shuffle",
+    "swing": "fast triplet shuffle, long eighth about 60-64%",
+    "setup": "Precision Bass with flatwounds, fingers, medium action, foam mute. A dry, percussive note that sits under the boogie piano.",
+    "skeleton": "Boogie eighths in each half bar: root, third, fifth, sixth, then the same shape on the IV and V. At fast tempos the line can drop to two beats per chord, but it keeps the eighth-note drive. The bass locks with the piano left hand and the feathered kick.",
+    "figure_length_bars": 2,
+    "repetition": "High: the boogie shape repeats with the chord changes; the shout chorus may double it.",
+    "variation": "Moves the sixth to the flat seventh, adds a chromatic approach in the last beat, or drops to a walking quarter line in the shout chorus.",
+    "phrase_ends": "Bar 4: a sixth to flat seventh push. Bar 8: a chromatic walk into the next chorus.",
+    "sections": {
+      "intro": "Two-beat root and fifth under the horn riff; enter with a pickup.",
+      "verse": "Boogie eighths locked to the piano left hand.",
+      "pre_chorus": "Last two bars: a stop-time hit, then a chromatic walk into the chorus.",
+      "chorus": "Shout chorus: walking quarters or a doubled boogie, higher register.",
+      "bridge": "Stop-time: root on beat 1 only.",
+      "breakdown": "Root only, or tacet.",
+      "solo": "Boogie eighths under the sax or guitar, a walk in the last two bars.",
+      "outro": "Riff repeated, final root on beat 1 with the band."
+    },
+    "dynamics": "Eighths at 6-8, downbeats slightly stronger. No ghost notes; the line is clean.",
+    "interplay": "Locks with the piano left hand and the feathered kick. Leaves the offbeats to the horns and the snare.",
+    "fake_signs": [
+      "A slow or medium shuffle tempo when the style needs 150 BPM or more.",
+      "Block-chord piano with no boogie left hand underneath.",
+      "A walking line that ignores the chord changes.",
+      "Slap or bright modern tone in a 1940s arrangement.",
+      "No stop-time or shout-chorus lift."
+    ],
+    "references": [
+      {
+        "artist": "Louis Jordan",
+        "title": "Choo Choo Ch'Boogie",
+        "why": "boogie bass under a horn riff"
+      },
+      {
+        "artist": "Big Joe Turner",
+        "title": "Shake, Rattle and Roll",
+        "why": "walking bass under a boogie piano"
+      },
+      {
+        "artist": "Wynonie Harris",
+        "title": "Good Rockin' Tonight",
+        "why": "jump blues shout chorus"
+      },
+      {
+        "artist": "Jimmy Witherspoon",
+        "title": "Ain't Nobody's Business",
+        "why": "small-group jump with a walking bass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Blues Bass: A Guide to the Essential Styles and Techniques (Hal Leonard), 2005",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      },
+      {
+        "source": "Ed Friedland, Building Walking Bass Lines (Hal Leonard), 1995",
+        "url": "",
+        "supports": "skeleton, harmony, approach notes"
+      },
+      {
+        "source": "IDMT-SMT-Bass-Single-Track Dataset, Jakob Abesser (Fraunhofer IDMT), 2023",
+        "url": "https://zenodo.org/records/7544099",
+        "supports": "dynamics, articulation, repetition"
+      },
+      {
+        "source": "Mark Harrison, Blues Piano (Hal Leonard Keyboard Style Series), 2003",
+        "url": "",
+        "supports": "skeleton, harmony, sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    },
+    "register": "MIDI 33..52 (A1 to E3; middle C = 60 = C3)",
+    "harmony": "Boogie figure on root, third, fifth and sixth, with the flat seventh as a variant and a chromatic approach at the turnaround. Dominant harmony throughout."
+  },
+  {
+    "id": "Blues/Bass/blues-rock",
+    "genre": "Blues",
+    "instrument": "Bass",
+    "style": "blues-rock",
+    "app_id": null,
+    "also_called": [
+      "heavy-blues-bass",
+      "british-blues-bass"
+    ],
+    "era_region": "UK and US, 1965 to present",
+    "tempo_bpm": [
+      100,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths); the shuffle version keeps the same line with a triplet feel",
+    "setup": "Precision or Jazz Bass, roundwounds or worn flatwounds, fingers or pick, mild overdrive, tone slightly brighter than Chicago.",
+    "skeleton": "Driving eighth notes on the root with a fifth at the end of each half bar, doubling the guitar riff where there is one. The bass locks with the kick on 1 and the and of 2 and leaves the snare backbeat clear. Turnarounds walk third, fifth, sixth, flat seventh, chromatic approach.",
+    "figure_length_bars": 2,
+    "repetition": "High: the riff or root figure repeats for a whole verse or chorus.",
+    "variation": "Adds a third or flat seventh on the last eighth, an octave pop at the top of the chorus, or moves to the riff root under the solo.",
+    "phrase_ends": "Bar 4: a flat seventh to chromatic approach. Bar 8: a walk through third and fifth into the next chorus.",
+    "sections": {
+      "intro": "Riff only, or root pedal while the guitar states the figure.",
+      "verse": "Root eighths locked to the kick, no fills.",
+      "pre_chorus": "Last two bars: a walk up to the V and a chromatic approach.",
+      "chorus": "Octave or higher register, stronger attack, busier turnaround.",
+      "bridge": "Stop-time: root on beat 1, then space.",
+      "breakdown": "Root only, or tacet under the vocal.",
+      "solo": "Riff doubled with the guitar, fills in the last bar of each 8.",
+      "outro": "Final root on beat 1 with the band, or hold under the fade."
+    },
+    "dynamics": "Eighths 6-8, accents on 1 and 3. The bass is part of the riff, not a solo voice.",
+    "interplay": "Locks with the kick and the guitar riff. Leaves the midrange to the organ and the voice, and keeps fills to phrase ends.",
+    "fake_signs": [
+      "A walking jazz line under a straight rock riff.",
+      "Thin, clicky tone with no low-mid weight.",
+      "Fills every four bars that step on the riff.",
+      "No chromatic approach at the turnaround.",
+      "Slap or funk-style syncopation out of idiom."
+    ],
+    "references": [
+      {
+        "artist": "Cream",
+        "title": "Crossroads",
+        "why": "driving blues-rock bass under a long solo"
+      },
+      {
+        "artist": "Stevie Ray Vaughan",
+        "title": "Pride and Joy",
+        "why": "Texas blues-rock shuffle with a walking line"
+      },
+      {
+        "artist": "Led Zeppelin",
+        "title": "Since I've Been Loving You",
+        "why": "slow blues-rock with a heavy, sparse bass"
+      },
+      {
+        "artist": "ZZ Top",
+        "title": "La Grange",
+        "why": "riff-based blues-rock with a dry bass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Blues Bass: A Guide to the Essential Styles and Techniques (Hal Leonard), 2005",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      },
+      {
+        "source": "Ed Friedland, Building Walking Bass Lines (Hal Leonard), 1995",
+        "url": "",
+        "supports": "skeleton, harmony, approach notes"
+      },
+      {
+        "source": "IDMT-SMT-Bass-Single-Track Dataset, Jakob Abesser (Fraunhofer IDMT), 2023",
+        "url": "https://zenodo.org/records/7544099",
+        "supports": "dynamics, articulation, repetition"
+      },
+      {
+        "source": "Robert Palmer, Deep Blues, 1981",
+        "url": "",
+        "supports": "era_region, sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "high"
+    },
+    "register": "MIDI 33..52 (A1 to E3; middle C = 60 = C3)",
+    "harmony": "Root, fifth, third and flat seventh, with chromatic approach notes. The line doubles the riff and outlines dominant harmony."
+  },
+  {
+    "id": "Blues/Bass/soul-blues",
+    "genre": "Blues",
+    "instrument": "Bass",
+    "style": "soul-blues",
+    "app_id": null,
+    "also_called": [
+      "soul-blues-bass",
+      "memphis-soul-bass"
+    ],
+    "era_region": "US (Memphis, Chicago), about 1965-1980",
+    "tempo_bpm": [
+      72,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths over a two-beat feel)",
+    "setup": "Precision Bass with flatwounds, fingers, foam mute or light palm mute, tone down. A deep, round note with a short slide into the root.",
+    "skeleton": "Long root and fifth notes on the two-beat pulse, with a sixth or flat seventh pickup at the end of the bar and a chromatic approach into the next chord. The line stays out of the horn register and leaves the middle of the bar to the voice and the chart.",
+    "figure_length_bars": 2,
+    "repetition": "High: the same two-beat figure repeats; the arrangement changes around it.",
+    "variation": "Adds a slide into the root, a flat seventh pickup, or a higher fill in the last two bars of a chorus.",
+    "phrase_ends": "Bar 4: a sixth or flat seventh pickup. Bar 8: a short walk into the next section under the horn cadence.",
+    "sections": {
+      "intro": "Root pedal under the horn riff; enter with a slide.",
+      "verse": "Root and fifth, long notes, no fills.",
+      "pre_chorus": "Last two bars: a walk up to the V under the snare build.",
+      "chorus": "Stronger attack, a higher pickup, a walk in the last two bars.",
+      "bridge": "Stop-time: root on beat 1 only.",
+      "breakdown": "Root only, or tacet.",
+      "solo": "Two-beat pocket with a walk in the last two bars, no busy fills.",
+      "outro": "Final root on beat 1, let the horn cadence land."
+    },
+    "dynamics": "Long notes 6-8, pickups 5-7. The bass is felt more than heard.",
+    "interplay": "Locks with the kick and the horn stabs. Leaves the midrange to the horns and the voice, and never plays a walking line under a two-beat groove.",
+    "fake_signs": [
+      "A busy walking line under a two-beat soul groove.",
+      "Bright roundwound tone with no low-mid weight.",
+      "Fills that collide with the horn chart.",
+      "No slide or chromatic approach into the root.",
+      "Slap or funk syncopation out of idiom."
+    ],
+    "references": [
+      {
+        "artist": "Bobby Bland",
+        "title": "Ain't No Love in the Heart of the City",
+        "why": "deep two-beat bass under a horn chart"
+      },
+      {
+        "artist": "Albert King",
+        "title": "Born Under a Bad Sign",
+        "why": "Stax soul-blues with a simple, heavy bass"
+      },
+      {
+        "artist": "Little Milton",
+        "title": "We're Gonna Make It",
+        "why": "Chicago soul-blues with a light two-beat"
+      },
+      {
+        "artist": "Otis Clay",
+        "title": "Trying to Live My Life Without You",
+        "why": "soul-blues with a written horn arrangement"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Blues Bass: A Guide to the Essential Styles and Techniques (Hal Leonard), 2005",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      },
+      {
+        "source": "IDMT-SMT-Bass-Single-Track Dataset, Jakob Abesser (Fraunhofer IDMT), 2023",
+        "url": "https://zenodo.org/records/7544099",
+        "supports": "dynamics, articulation, repetition"
+      },
+      {
+        "source": "Rob Bowman, Soulsville, U.S.A.: The Story of Stax Records, 1997",
+        "url": "",
+        "supports": "sections, interplay, era_region"
+      },
+      {
+        "source": "Peter Guralnick, Sweet Soul Music, 1986",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "No dedicated soul-blues bass method found; arrangement details rest on the Stax and Chicago soul-blues recordings cited",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    },
+    "register": "MIDI 33..52 (A1 to E3; middle C = 60 = C3)",
+    "harmony": "Root and fifth with a sixth or flat seventh pickup and a chromatic approach. The line stays on chord tones and avoids extensions that would crowd the horns."
+  }
+]

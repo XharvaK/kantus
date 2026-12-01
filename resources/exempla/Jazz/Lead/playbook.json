@@ -1,0 +1,1234 @@
+[
+  {
+    "id": "Jazz/Lead/swing",
+    "genre": "Jazz",
+    "instrument": "Lead",
+    "style": "swing",
+    "app_id": null,
+    "also_called": [
+      "swing lead line",
+      "guide-tone melody",
+      "horn lead"
+    ],
+    "era_region": "US, 1935 to present",
+    "tempo_bpm": [
+      120,
+      260
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60-66%; the line leans on the triplet and the rests are as long as the notes",
+    "setup": "Tenor saxophone, trumpet or the guitarist's single line; a warm sound, light vibrato only on long notes, and a legato attack that lets the swung eighths breathe",
+    "skeleton": "A four-phrase guide-tone melody in C minor: the root held for a beat, the flat third for two triplets, the fourth as a pickup, the fifth held for a beat, then the fourth and the ninth close the phrase. The rests between phrases last a beat or more, and the line never fills every eighth.",
+    "figure_length_bars": 1,
+    "repetition": "The phrase repeats with the chart and is transposed to each chord; the rhythm stays and the pitches follow the harmony",
+    "variation": "The last note of every second phrase becomes a fifth instead of a ninth, and one chorus adds a chromatic approach to the fifth before the held note",
+    "phrase_ends": "The last two beats turn down through the fifth, fourth and flat third, and the final note is held into the next section with a small fall",
+    "sections": {
+      "intro": "The line out, or a two-bar pickup over the cymbal",
+      "verse": "The guide-tone melody, root and fifth on the strong beats, a rest in every second bar",
+      "pre_chorus": "Not used; the last two bars of the bridge climb to the fifth",
+      "chorus": "Solo: the same vocabulary in longer phrases, with a chromatic approach into each new chord",
+      "bridge": "The line moves to the relative major and back",
+      "breakdown": "Two long notes and a rest",
+      "solo": "The lead player solos, then returns to the written line",
+      "outro": "The last phrase is held on the tonic with a slow vibrato"
+    },
+    "dynamics": "Phrase peaks at 6 on the held fifth, pickups at 4; the line never accents a beat the comping is already playing",
+    "register": "MIDI 45..79 (A2 to G5; middle C = 60 = C3)",
+    "harmony": "C minor with guide tones and colour: root, flat third, fourth, fifth, flat seventh and ninth, a chromatic approach into each new chord and no major third on a minor bar",
+    "interplay": "The line breathes in the gaps the piano leaves between its comp chords and answers the drummer's comp accents; it never doubles the bass's quarter notes",
+    "fake_signs": [
+      "A continuous eighth-note line with no rests",
+      "Major thirds over the minor chords",
+      "Every phrase the same length and shape",
+      "Vibrato on every note",
+      "The line ending on the same note every time"
+    ],
+    "references": [
+      {
+        "artist": "Count Basie Orchestra",
+        "title": "April in Paris",
+        "why": "a guide-tone melody with real rests"
+      },
+      {
+        "artist": "Duke Ellington",
+        "title": "Take the A Train",
+        "why": "the lead line answering the piano"
+      },
+      {
+        "artist": "Oscar Peterson Trio",
+        "title": "Night Train",
+        "why": "the melody floating over a walking bass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Weimar Jazz Database (WJazzD), Pfleiderer et al., 2017",
+        "url": "https://jazzomat.hfm-weimar.de/download/download.html",
+        "supports": "skeleton, harmony, variation"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "John Riley, The Art of Bop Drumming, 1994",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Lead/bebop",
+    "genre": "Jazz",
+    "instrument": "Lead",
+    "style": "bebop",
+    "app_id": null,
+    "also_called": [
+      "bop line",
+      "eighth-note line",
+      "horn lead"
+    ],
+    "era_region": "US, 1945 to 1960",
+    "tempo_bpm": [
+      200,
+      300
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60%, nearly even at the fastest tempos",
+    "setup": "Alto or tenor saxophone, or trumpet; a bright, hard attack and a fast vibrato reserved for the long notes, with the eighth-note line articulated close to legato",
+    "skeleton": "A continuous eighth-note line with rests at the phrase ends: root to flat third, fourth, fifth and flat seventh and back, with an enclosure around the third and a chromatic approach into the next chord. Chord tones land on the strong beats and the passing tones fill the offbeats.",
+    "figure_length_bars": 1,
+    "repetition": "The line repeats as written over the head; the shapes are transposed with the changes and the enclosures move with them",
+    "variation": "The last bar of a chorus replaces the written ending with a chromatic run down from the flat seventh through the fifth, fourth and flat third",
+    "phrase_ends": "The phrase ends on the swung 'and' of 4 with a flat third, then a full beat of rest before the next entry",
+    "sections": {
+      "intro": "A two-bar break or the last ii-V of the head",
+      "verse": "The head in unison with the front line, eighth-note line with rests",
+      "pre_chorus": "Not used; the last bar of the head sets up the first solo",
+      "chorus": "Solo: longer lines, more chromatic approaches, the same rests",
+      "bridge": "The line follows the bridge changes without a repeated shape",
+      "breakdown": "Two long notes and a rest",
+      "solo": "The lead player trades 4s and 8s with the drums",
+      "outro": "A tag on the last two bars, ending on a flat third"
+    },
+    "dynamics": "Strong beats at 6, offbeats at 4 to 5; the line is even in volume and accented only at phrase ends",
+    "register": "MIDI 48..84 (C3 to C6; middle C = 60 = C3)",
+    "harmony": "C minor bebop: chord tones on the strong beats, flat ninth and flat thirteenth on altered dominants, enclosures and chromatic approaches into every new chord",
+    "interplay": "The line answers the drummer's snare bombs and leaves the piano's offbeat comping alone; the rests at phrase ends are where the rhythm section speaks",
+    "fake_signs": [
+      "Scalar runs with no chord tones on the strong beats",
+      "No enclosures or chromatic approaches",
+      "No rests between phrases",
+      "The same line transposed mechanically to every chord",
+      "Major thirds over minor chords"
+    ],
+    "references": [
+      {
+        "artist": "Charlie Parker",
+        "title": "Confirmation",
+        "why": "an eighth-note line with real rests"
+      },
+      {
+        "artist": "Dizzy Gillespie",
+        "title": "Salt Peanuts",
+        "why": "the head at a fast tempo with enclosures"
+      },
+      {
+        "artist": "Bud Powell",
+        "title": "Tempus Fugit",
+        "why": "chromatic approaches into every chord"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Charlie Parker Aligned Digital Omnibook, Riley and Dixon, 2024",
+        "url": "https://zenodo.org/records/14628467",
+        "supports": "harmony, variation"
+      },
+      {
+        "source": "Weimar Jazz Database (WJazzD), Pfleiderer et al., 2017",
+        "url": "https://jazzomat.hfm-weimar.de/download/download.html",
+        "supports": "skeleton, harmony, variation"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Lead/two-feel",
+    "genre": "Jazz",
+    "instrument": "Lead",
+    "style": "two-feel",
+    "app_id": null,
+    "also_called": [
+      "half-note lead",
+      "long-note melody"
+    ],
+    "era_region": "US, 1935 to present",
+    "tempo_bpm": [
+      100,
+      220
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 62%; the lead plays halves, so the swing is in the rhythm section",
+    "setup": "Tenor or trumpet with a broad sound and a slow vibrato; the line is played with long bows of breath and the notes are left to ring",
+    "skeleton": "Half-note phrases: the root held for two beats, the fifth for two beats, and a flat-third pickup on the swung 'and' of 2 in the last bar of the phrase. The line moves in leaps and leaves whole beats empty.",
+    "figure_length_bars": 2,
+    "repetition": "The long-note phrase repeats through the head; the rhythm is fixed and the pitch follows the chord",
+    "variation": "The pickup becomes the fourth in every second phrase, and the last phrase holds one note for a whole bar",
+    "phrase_ends": "The last two beats move to the fifth, a fourth pickup and a held flat third that leans into the next section",
+    "sections": {
+      "intro": "Four bars of long notes over the two-feel",
+      "verse": "Half notes and pickups, whole beats empty",
+      "pre_chorus": "Not used; the last bar of the head holds one note",
+      "chorus": "Solo: longer phrases with one or two runs",
+      "bridge": "The line follows the bridge in whole notes",
+      "breakdown": "One note per bar",
+      "solo": "The lead player solos in long notes, then returns to the melody",
+      "outro": "The final tonic held with a slow vibrato"
+    },
+    "dynamics": "4 on the long notes, 5 on the pickups; the line is a cushion, not a shout",
+    "register": "MIDI 45..79 (A2 to G5; middle C = 60 = C3)",
+    "harmony": "Guide tones in half notes with a chromatic pickup into each new chord; root, third and seventh carry the harmony and the fifth is used as a landing note",
+    "interplay": "The long notes sit above the bass's halves and leave the piano's 2 and 4 chords clear; the pickup lands on the same swung 'and' as the piano's comp",
+    "fake_signs": [
+      "A busy eighth-note line over a two-beat bass",
+      "No pickups into the chord changes",
+      "Every phrase the same length",
+      "The line louder than the piano"
+    ],
+    "references": [
+      {
+        "artist": "Count Basie Orchestra",
+        "title": "Lester Leaps In",
+        "why": "long notes over a two-beat bass"
+      },
+      {
+        "artist": "Oscar Peterson Trio",
+        "title": "C Jam Blues",
+        "why": "a melody in halves and pickups"
+      },
+      {
+        "artist": "Ray Brown Trio",
+        "title": "Blue Monk",
+        "why": "the theme stated in long notes"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Weimar Jazz Database (WJazzD), Pfleiderer et al., 2017",
+        "url": "https://jazzomat.hfm-weimar.de/download/download.html",
+        "supports": "skeleton, harmony, variation"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "Jamey Aebersold, How to Play Jazz and Improvise",
+        "url": "",
+        "supports": "skeleton, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Lead/ballad-brushes",
+    "genre": "Jazz",
+    "instrument": "Lead",
+    "style": "ballad-brushes",
+    "app_id": null,
+    "also_called": [
+      "ballad lead",
+      "slow melody",
+      "torch song line"
+    ],
+    "era_region": "US, 1940 to present",
+    "tempo_bpm": [
+      50,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "slow swing, long eighth about 60-66%, with the line floating over the pulse",
+    "setup": "Tenor or flugelhorn with a dark sound and a slow, wide vibrato; the breath carries each note and the line is played behind the beat",
+    "skeleton": "Long notes: the flat third held for two beats, the fifth for two beats, and a fourth as a sigh on the swung 'and' of 4; the line floats over the slow pulse and never plays a run.",
+    "figure_length_bars": 1,
+    "repetition": "Two long notes a bar, repeated with the harmony; the rhythm stays and the line is ornamented only at the ends of phrases",
+    "variation": "The second long note becomes the fourth, and the last phrase holds the tonic for a whole bar",
+    "phrase_ends": "The last two beats sigh down through the fourth and the flat third, and the fifth is held into the final chord",
+    "sections": {
+      "intro": "The lead out; solo piano or bass",
+      "verse": "Two long notes a bar, behind the beat",
+      "pre_chorus": "Not used; the last bar of the head holds the fifth",
+      "chorus": "Solo: long phrases with a slow slide into each new note",
+      "bridge": "The line moves up a third and back",
+      "breakdown": "One held note per bar",
+      "solo": "The lead player solos, then returns to the melody",
+      "outro": "The final tonic held with a slow vibrato and a breath release"
+    },
+    "dynamics": "3 to 4 throughout, with a swell to 5 on the highest note; never above the singer",
+    "register": "MIDI 50..82 (D3 to Bb5; middle C = 60 = C3)",
+    "harmony": "C minor with a slow slide into the flat third and a breath vibrato on the fifth; the line uses root, flat third, fourth, fifth and ninth and avoids runs",
+    "interplay": "The line sits over the brush sweep and the piano's sustained voicings, and leaves the singer's phrases alone; the breath marks are the arrangement",
+    "fake_signs": [
+      "A busy line over a 60 BPM ballad",
+      "No vibrato on the long notes",
+      "The line getting louder in the last chorus",
+      "Every note the same length"
+    ],
+    "references": [
+      {
+        "artist": "Miles Davis",
+        "title": "Blue in Green",
+        "why": "a line of long notes with space"
+      },
+      {
+        "artist": "Ben Webster",
+        "title": "My Funny Valentine",
+        "why": "breath and vibrato on a ballad"
+      },
+      {
+        "artist": "Bill Evans",
+        "title": "Waltz for Debby",
+        "why": "the melody floating over brushes"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Weimar Jazz Database (WJazzD), Pfleiderer et al., 2017",
+        "url": "https://jazzomat.hfm-weimar.de/download/download.html",
+        "supports": "skeleton, harmony, variation"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Lead/jazz-waltz",
+    "genre": "Jazz",
+    "instrument": "Lead",
+    "style": "jazz-waltz",
+    "app_id": null,
+    "also_called": [
+      "3/4 lead",
+      "waltz melody"
+    ],
+    "era_region": "US, 1955 to present",
+    "tempo_bpm": [
+      120,
+      200
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60-66% on an 18-step triplet bar",
+    "setup": "Tenor, trumpet or flute with a light sound; the 3/4 line is phrased in two-bar groups and the third beat is often left to the ride",
+    "skeleton": "A 3/4 phrase: the root on beat 1, the flat third sliding in on beat 2, the fourth as a pickup and the fifth held across beat 3; the phrase repeats every two bars with the harmony.",
+    "figure_length_bars": 2,
+    "repetition": "The two-bar phrase repeats; the rhythm stays and the pitch follows the chord",
+    "variation": "The pickup becomes the ninth in every second phrase, and the last phrase holds beat 3 into the next bar",
+    "phrase_ends": "The last bar of the phrase turns with a held fifth on beat 3 and a flat seventh on the last triplet",
+    "sections": {
+      "intro": "Four bars of melody, no comping",
+      "verse": "The 3/4 phrase, root on beat 1 and fifth across beat 3",
+      "pre_chorus": "Not used; the last bar of the head adds the flat seventh",
+      "chorus": "Solo: the phrase extended to four bars",
+      "bridge": "The line moves to the relative major",
+      "breakdown": "One note per bar",
+      "solo": "The lead player solos in two-bar phrases",
+      "outro": "The final tonic on beat 1, held"
+    },
+    "dynamics": "5 on beat 1, 6 on the held beat 3; the lilt comes from the phrasing, not the volume",
+    "register": "MIDI 48..81 (C3 to A5; middle C = 60 = C3)",
+    "harmony": "C minor in 3/4: root, flat third, fourth, fifth and flat seventh, with a slide into the flat third on beat 2 and no major third",
+    "interplay": "The held beat-3 note sits over the ride's beat 3 and the bass's approach note; the line leaves beat 1's downbeat to the bass in every second bar",
+    "fake_signs": [
+      "A 4/4 line squeezed into 3/4",
+      "Every phrase starting on beat 1",
+      "No note held across beat 3",
+      "The line phrasing in 3+3 instead of the bar"
+    ],
+    "references": [
+      {
+        "artist": "Bill Evans",
+        "title": "Waltz for Debby",
+        "why": "a 3/4 melody with the fifth held on beat 3"
+      },
+      {
+        "artist": "John Coltrane",
+        "title": "Afro Blue",
+        "why": "a modal waltz line"
+      },
+      {
+        "artist": "Dave Brubeck",
+        "title": "Kathy's Waltz",
+        "why": "a written 3/4 melody"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Weimar Jazz Database (WJazzD), Pfleiderer et al., 2017",
+        "url": "https://jazzomat.hfm-weimar.de/download/download.html",
+        "supports": "skeleton, harmony, variation"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Lead/hard-bop",
+    "genre": "Jazz",
+    "instrument": "Lead",
+    "style": "hard-bop",
+    "app_id": null,
+    "also_called": [
+      "soul-jazz line",
+      "bluesy lead"
+    ],
+    "era_region": "US, 1955 to 1968",
+    "tempo_bpm": [
+      130,
+      260
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60-64% with a hard backbeat",
+    "setup": "Tenor or trumpet with a fat sound and a wide vibrato; the line bends into notes from a half step below and the flat third is the emotional centre",
+    "skeleton": "A bluesy riff: the flat third bent into the fourth, the flat third again, the root and the flat seventh, then the fifth and fourth before a fall back to the flat third. The bends are wide and the line is vocal.",
+    "figure_length_bars": 2,
+    "repetition": "The riff repeats through the head and the shout; the lead adds a bend but never changes the shape",
+    "variation": "The last note rises to the fifth in every second phrase, and the shout repeats the riff an octave up",
+    "phrase_ends": "The last bar climbs through the flat seventh, fifth and fourth before a held flat third that falls into the next section",
+    "sections": {
+      "intro": "The riff alone for four bars",
+      "verse": "The bluesy riff, flat third and flat seventh at velocity 7",
+      "pre_chorus": "Not used; the last bar of the head repeats the riff",
+      "chorus": "Shout: the riff an octave up with the section",
+      "bridge": "A long note per bar",
+      "breakdown": "Two notes and a rest",
+      "solo": "The lead player solos in blues phrases, then returns to the riff",
+      "outro": "Riff tag with a final fall on the flat third"
+    },
+    "dynamics": "Riff at 7, bends at 8, the long notes at 6; the bend is the accent",
+    "register": "MIDI 45..82 (A2 to Bb5; middle C = 60 = C3)",
+    "harmony": "C minor blues: flat third, fourth, flat fifth, fifth and flat seventh, with a wide bend into the flat third and a fall at phrase ends",
+    "interplay": "The line answers the piano's gospel clusters and leaves the backbeat to the drums; the long notes are where the horn section fills",
+    "fake_signs": [
+      "A bebop line with no blues bends",
+      "The flat third played straight with no bend",
+      "The line filling every bar",
+      "No difference between the head riff and the shout octave"
+    ],
+    "references": [
+      {
+        "artist": "Art Blakey and The Jazz Messengers",
+        "title": "Moanin'",
+        "why": "a bluesy riff with wide bends"
+      },
+      {
+        "artist": "Horace Silver",
+        "title": "Song for My Father",
+        "why": "a vocal line over a backbeat"
+      },
+      {
+        "artist": "Lee Morgan",
+        "title": "The Sidewinder",
+        "why": "the riff stated with a fat sound"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Weimar Jazz Database (WJazzD), Pfleiderer et al., 2017",
+        "url": "https://jazzomat.hfm-weimar.de/download/download.html",
+        "supports": "skeleton, harmony, variation"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "John Riley, The Art of Bop Drumming, 1994",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Lead/modal",
+    "genre": "Jazz",
+    "instrument": "Lead",
+    "style": "modal",
+    "app_id": null,
+    "also_called": [
+      "modal line",
+      "vamp solo line"
+    ],
+    "era_region": "US, 1960 to present",
+    "tempo_bpm": [
+      100,
+      200
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "light swing, long eighth about 55-58%, with a triplet ride",
+    "setup": "Tenor or soprano with a wide, even sound and little vibrato; the line circles a few notes and lets the mode do the work",
+    "skeleton": "Long modal notes: the root held for two beats, the fourth for one and the flat seventh for one; the third is left out and the line circles the fourth as its centre of gravity.",
+    "figure_length_bars": 2,
+    "repetition": "The phrase repeats for as long as the solo lasts; the rhythm stays and the top note moves with the mode",
+    "variation": "The middle note becomes the fifth, and every fourth bar the line moves up a step with the mode",
+    "phrase_ends": "No fill; the last bar holds the fifth and lets it ring into the next solo chorus",
+    "sections": {
+      "intro": "The line out, or two long notes over the vamp",
+      "verse": "Root, fourth and flat seventh in long notes",
+      "pre_chorus": "Not used; the last bar before the solo holds the fourth",
+      "chorus": "Solo: the line develops the mode with longer phrases",
+      "bridge": "The line moves up a step with the mode change",
+      "breakdown": "One note per bar",
+      "solo": "The lead player solos over the vamp, then returns to the head",
+      "outro": "The final root held under the cymbal"
+    },
+    "dynamics": "4 throughout with a swell on the held fourth; no accent on the short notes",
+    "register": "MIDI 48..84 (C3 to C6; middle C = 60 = C3)",
+    "harmony": "C minor Dorian with the fourth as the centre and the flat seventh as the colour; the major third is avoided and there is no functional cadence",
+    "interplay": "The line leaves the piano's quartal chords room and answers the ride's cross-rhythm rather than the snare; the held notes are the arrangement",
+    "fake_signs": [
+      "Functional ii-V lines over a static vamp",
+      "A major third in a minor mode",
+      "The line playing every chord tone in order",
+      "The same phrase repeated with no change of top note"
+    ],
+    "references": [
+      {
+        "artist": "Miles Davis",
+        "title": "So What",
+        "why": "long modal lines over a static form"
+      },
+      {
+        "artist": "John Coltrane",
+        "title": "Impressions",
+        "why": "the mode developed over a long solo"
+      },
+      {
+        "artist": "McCoy Tyner",
+        "title": "Passion Dance",
+        "why": "modal lines with a quartal accompaniment"
+      },
+      {
+        "artist": "Herbie Hancock",
+        "title": "Maiden Voyage",
+        "why": "a floating line with no cadence"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Weimar Jazz Database (WJazzD), Pfleiderer et al., 2017",
+        "url": "https://jazzomat.hfm-weimar.de/download/download.html",
+        "supports": "skeleton, harmony, variation"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Lead/straight-eighth",
+    "genre": "Jazz",
+    "instrument": "Lead",
+    "style": "straight-eighth",
+    "app_id": null,
+    "also_called": [
+      "even-eighth line",
+      "sus-vamp lead"
+    ],
+    "era_region": "US, 1965 to present",
+    "tempo_bpm": [
+      100,
+      220
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; even 8ths and 16ths",
+    "setup": "Tenor, trumpet or flute with a clean sound and no swing; the line is written and played evenly, with the articulation doing the work",
+    "skeleton": "Even eighth-note line through root, flat third, fourth, fifth, flat seventh and back, with no swing and no ornament; each note is held for two 16ths and the phrase ends on a held fourth.",
+    "figure_length_bars": 1,
+    "repetition": "The line repeats with the written head; the rhythm is even and the pitches follow the sus harmony",
+    "variation": "The last eighth becomes the ninth, and every second bar the line drops the seventh",
+    "phrase_ends": "The last two beats add the flat seventh and hold the fifth into the next section",
+    "sections": {
+      "intro": "The line out; a written vamp for four bars",
+      "verse": "Even eighths, root and fourth on the strong beats",
+      "pre_chorus": "Not used; the last bar of the head adds the ninth",
+      "chorus": "Solo: longer even phrases",
+      "bridge": "Stop-time, with the written hits only",
+      "breakdown": "Two long notes",
+      "solo": "The lead player solos in even eighths",
+      "outro": "The final fourth held under the vamp"
+    },
+    "dynamics": "5 on every eighth, 6 on the held fourth; the evenness is the point",
+    "register": "MIDI 50..84 (D3 to C6; middle C = 60 = C3)",
+    "harmony": "C minor sus harmony: root, fourth, fifth, flat seventh and ninth, with the third used only where the chart writes a major chord",
+    "interplay": "The line doubles the keyboard's even pulse and leaves the snare's backbeat alone; the held notes sit with the bass's quarters",
+    "fake_signs": [
+      "Swing eighths under a straight-eighth head",
+      "Ornaments on an even line",
+      "Bebop enclosures over sus harmony",
+      "The line accenting every offbeat"
+    ],
+    "references": [
+      {
+        "artist": "Herbie Hancock",
+        "title": "Maiden Voyage",
+        "why": "an even line over sus harmony"
+      },
+      {
+        "artist": "Wayne Shorter",
+        "title": "Speak No Evil",
+        "why": "a written straight-eighth melody"
+      },
+      {
+        "artist": "Joe Henderson",
+        "title": "Inner Urge",
+        "why": "an even line at a fast tempo"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Weimar Jazz Database (WJazzD), Pfleiderer et al., 2017",
+        "url": "https://jazzomat.hfm-weimar.de/download/download.html",
+        "supports": "skeleton, harmony, variation"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Lead/new-orleans-second-line",
+    "genre": "Jazz",
+    "instrument": "Lead",
+    "style": "new-orleans-second-line",
+    "app_id": null,
+    "also_called": [
+      "parade lead",
+      "second-line melody"
+    ],
+    "era_region": "New Orleans, US, 1950 to present",
+    "tempo_bpm": [
+      90,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; even 16ths with a march pulse",
+    "setup": "Trumpet or clarinet with a bright sound and a wide vibrato; the line is a riff, played with the congas and answered by the section",
+    "skeleton": "A call-and-response riff: root and flat third in the first half of the bar, fifth and flat seventh in the second, with the last note held into the next downbeat; the line answers the congas and the snare.",
+    "figure_length_bars": 2,
+    "repetition": "The riff repeats through the parade tune; the call stays and the answer changes every second bar",
+    "variation": "The pickup becomes the fourth, and the shout moves the riff up a step",
+    "phrase_ends": "The last bar repeats the call a step higher and holds the fifth into the drum roll",
+    "sections": {
+      "intro": "The riff alone, or a drum cadence",
+      "verse": "The call-and-response riff over the march",
+      "pre_chorus": "Not used; the last bar of the head repeats the call",
+      "chorus": "Collective improvisation around the riff",
+      "bridge": "A stop-time break with the written hits",
+      "breakdown": "One note per bar",
+      "solo": "The lead player solos over the riff",
+      "outro": "A final call and a tonic hit with the drum roll"
+    },
+    "dynamics": "Riff at 7, answer at 6, the held note at 8; the line is the loudest voice in the front line",
+    "register": "MIDI 48..82 (C3 to Bb5; middle C = 60 = C3)",
+    "harmony": "Blues harmony with flat thirds and flat sevenths, a major third only on the major-key parade tunes, and no jazz extensions beyond the sixth",
+    "interplay": "The riff answers the snare's rudiments and the congas' slaps and leaves the bass drum's downbeat clear",
+    "fake_signs": [
+      "Jazz bebop lines over a parade groove",
+      "No call and response with the congas",
+      "Even accents on every note",
+      "The line played with no vibrato"
+    ],
+    "references": [
+      {
+        "artist": "Rebirth Brass Band",
+        "title": "Do Whatcha Wanna",
+        "why": "a riff answered by the section"
+      },
+      {
+        "artist": "Preservation Hall Jazz Band",
+        "title": "When the Saints Go Marching In",
+        "why": "the traditional parade lead"
+      },
+      {
+        "artist": "The Meters",
+        "title": "Cissy Strut",
+        "why": "a second-line riff over a march"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Weimar Jazz Database (WJazzD), Pfleiderer et al., 2017",
+        "url": "https://jazzomat.hfm-weimar.de/download/download.html",
+        "supports": "skeleton, harmony, variation"
+      },
+      {
+        "source": "Jamey Aebersold, How to Play Jazz and Improvise",
+        "url": "",
+        "supports": "skeleton, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Lead/gypsy-jazz",
+    "genre": "Jazz",
+    "instrument": "Lead",
+    "style": "gypsy-jazz",
+    "app_id": null,
+    "also_called": [
+      "manouche lead",
+      "violin lead",
+      "Django line"
+    ],
+    "era_region": "France and Belgium, 1930 to present",
+    "tempo_bpm": [
+      140,
+      280
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60-66%; la pompe and the bass carry the pulse",
+    "setup": "Violin or Selmer-style guitar lead; a bright, narrow sound with a fast wide vibrato, and slides into the flat third that are part of the style",
+    "skeleton": "A violin-style line: the fifth and fourth in the first half of the bar, the flat third and root in the second, the flat seventh held and the line falling to the flat third at the end, with a slide into the flat third and a wide vibrato on the held fifth.",
+    "figure_length_bars": 1,
+    "repetition": "The line repeats under the head; the shape is fixed and the slides are the variation",
+    "variation": "The final note becomes the ninth, and the last chorus adds a chromatic run down from the flat seventh",
+    "phrase_ends": "The last two beats run chromatically down through the flat fifth, fourth, flat third and ninth before the new section",
+    "sections": {
+      "intro": "A guitar cadenza, the lead out",
+      "verse": "The melody with slides into the flat third",
+      "pre_chorus": "Not used; the last bar of the head runs down chromatically",
+      "chorus": "Solo: the line adds chromatic runs and wide vibrato",
+      "bridge": "The line moves to the relative major",
+      "breakdown": "Two long notes",
+      "solo": "The lead player solos over la pompe, then returns to the head",
+      "outro": "A final flourish on the tonic with a slide"
+    },
+    "dynamics": "6 on the melody, 7 on the held notes; the vibrato and the slide carry the expression",
+    "register": "MIDI 55..88 (G3 to E6; middle C = 60 = C3)",
+    "harmony": "C minor with chromatic passing notes, a flat fifth in the descending run and a major third on the dominant; the line is violinistic and uses open-string leaps",
+    "interplay": "The line sits over la pompe and leaves the guitar's 2 and 4 accents untouched; the bass's two-feel is the floor",
+    "fake_signs": [
+      "A bebop line with no slides or vibrato",
+      "Classical vibrato on every note",
+      "The line phrased in 4/4 rock accents",
+      "No chromatic passing notes"
+    ],
+    "references": [
+      {
+        "artist": "Django Reinhardt",
+        "title": "Minor Swing",
+        "why": "a chromatic line over la pompe"
+      },
+      {
+        "artist": "Django Reinhardt",
+        "title": "Nuages",
+        "why": "a slow line with wide vibrato"
+      },
+      {
+        "artist": "Stephane Grappelli",
+        "title": "Djangology",
+        "why": "violin phrasing with slides"
+      },
+      {
+        "artist": "The Rosenberg Trio",
+        "title": "Caravan",
+        "why": "the modern manouche line"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Weimar Jazz Database (WJazzD), Pfleiderer et al., 2017",
+        "url": "https://jazzomat.hfm-weimar.de/download/download.html",
+        "supports": "skeleton, harmony, variation"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Lead/big-band",
+    "genre": "Jazz",
+    "instrument": "Lead",
+    "style": "big-band",
+    "app_id": null,
+    "also_called": [
+      "lead trumpet",
+      "jazz lead",
+      "section lead"
+    ],
+    "era_region": "US, 1935 to present",
+    "tempo_bpm": [
+      100,
+      260
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60-66% at every tempo",
+    "setup": "Lead trumpet in the upper register, or alto saxophone for a sax lead; a controlled high register, a narrow fast vibrato and a shake on the last note of a shout",
+    "skeleton": "The lead line sits between the top of the staff and high C: flat third, fourth as a pickup, fifth held for a beat at velocity 8, then flat seventh and a falling close; the line is written to be heard over thirteen brass and is phrased with the section.",
+    "figure_length_bars": 2,
+    "repetition": "The written line repeats with the chart; the lead reads the dynamics and never adds ornaments beyond the written shake",
+    "variation": "The pickup becomes the ninth in the shout, and the last chorus adds a shake on the held fifth",
+    "phrase_ends": "The last two beats push the flat seventh, a held root and the flat third before the final fifth, with a fall or a shake",
+    "sections": {
+      "intro": "A written lead figure with a set-up in the last bar",
+      "verse": "The lead line at velocity 7, fifth held at 8",
+      "pre_chorus": "Not used; the last two bars of the head add the flat seventh",
+      "chorus": "Shout: the lead an octave up with a shake on the last note",
+      "bridge": "The lead moves to the sax soli",
+      "breakdown": "The lead out",
+      "solo": "The lead player solos in the middle register",
+      "outro": "A final high note with a fall, the chord held"
+    },
+    "dynamics": "7 in the head, 8 to 9 in the shout, 5 in the soli; the held fifth is the loudest note",
+    "register": "MIDI 60..88 (C4 to E6; middle C = 60 = C3)",
+    "harmony": "C minor written in close harmony with the section; the lead carries the top note of a four- or five-part voicing with the ninth and thirteenth beneath",
+    "interplay": "The lead sets the section's cut-offs and lands with the drummer's set-ups and the bass's quarters; it leaves the piano's comping register free",
+    "fake_signs": [
+      "The lead buried under the section",
+      "No difference between head and shout register",
+      "A wide slow vibrato on every note",
+      "The line phrased without the section's cut-offs"
+    ],
+    "references": [
+      {
+        "artist": "Count Basie Orchestra",
+        "title": "Corner Pocket",
+        "why": "the lead in the upper register with a set-up"
+      },
+      {
+        "artist": "Duke Ellington",
+        "title": "Cotton Tail",
+        "why": "a sax lead and a shout"
+      },
+      {
+        "artist": "Thad Jones and Mel Lewis",
+        "title": "Us",
+        "why": "modern lead playing with tight cut-offs"
+      },
+      {
+        "artist": "Buddy Rich",
+        "title": "Mercy, Mercy, Mercy",
+        "why": "a lead at full volume in a shout"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Weimar Jazz Database (WJazzD), Pfleiderer et al., 2017",
+        "url": "https://jazzomat.hfm-weimar.de/download/download.html",
+        "supports": "skeleton, harmony, variation"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "John Riley, The Art of Bop Drumming, 1994",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Lead/jazz-fusion-4-4",
+    "genre": "Jazz",
+    "instrument": "Lead",
+    "style": "jazz-fusion-4-4",
+    "app_id": null,
+    "also_called": [
+      "fusion lead",
+      "electric lead line"
+    ],
+    "era_region": "US, 1970 to present",
+    "tempo_bpm": [
+      90,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths",
+    "setup": "Tenor or soprano with a pickup, or a synth lead doubling the line; a bright sound with a short delay and a tight gate on the offbeat entries",
+    "skeleton": "A syncopated 16th line: root, flat third, fourth, fifth and flat seventh, with the offbeat entries tied across the beat and a slide into the fifth; the last note is left hanging over the vamp.",
+    "figure_length_bars": 1,
+    "repetition": "The line repeats over the vamp; the rhythm is fixed and the last note moves with the chord",
+    "variation": "The last note returns to the root, and every fourth bar the line adds an eleventh over the vamp",
+    "phrase_ends": "The last two beats move to the fifth, a fourth and a held flat seventh that points at the next section",
+    "sections": {
+      "intro": "The vamp without the lead, the line enters at bar 5",
+      "verse": "The syncopated 16th line over the vamp",
+      "pre_chorus": "Not used; the last bar of the vamp adds the eleventh",
+      "chorus": "Solo: longer phrases with the synth doubling",
+      "bridge": "Half-time, the line in long notes",
+      "breakdown": "The lead out",
+      "solo": "The lead player solos, then returns to the written line",
+      "outro": "The last note held over the vamp, or a fade"
+    },
+    "dynamics": "6 on the strong entries, 4 on the offbeats; the gate is part of the phrasing",
+    "register": "MIDI 52..86 (E3 to D6; middle C = 60 = C3)",
+    "harmony": "C minor fusion: root, flat third, fourth, fifth, flat seventh and eleventh, with a slide into the fifth and no bebop enclosures",
+    "interplay": "The line locks with the bass's syncopated 16ths and the keys' stabs, and leaves the hats and the backbeat alone",
+    "fake_signs": [
+      "A bebop line over a straight vamp",
+      "Long notes with no gate",
+      "The line doubling the bass in the same octave",
+      "No slide into the strong notes"
+    ],
+    "references": [
+      {
+        "artist": "Herbie Hancock",
+        "title": "Chameleon",
+        "why": "a syncopated line over a long vamp"
+      },
+      {
+        "artist": "The Brecker Brothers",
+        "title": "Some Skunk Funk",
+        "why": "a gated fusion lead"
+      },
+      {
+        "artist": "Weather Report",
+        "title": "Birdland",
+        "why": "a written lead over a vamp"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "Weimar Jazz Database (WJazzD), Pfleiderer et al., 2017",
+        "url": "https://jazzomat.hfm-weimar.de/download/download.html",
+        "supports": "skeleton, harmony, variation"
+      },
+      {
+        "source": "John Riley, The Art of Bop Drumming, 1994",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Lead/jazz-fusion-7-4",
+    "genre": "Jazz",
+    "instrument": "Lead",
+    "style": "jazz-fusion-7-4",
+    "app_id": null,
+    "also_called": [
+      "7/4 lead",
+      "4+3 line"
+    ],
+    "era_region": "US and UK, 1970 to present",
+    "tempo_bpm": [
+      80,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "7/4",
+        "grouping": "16+12"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths in a 4+3 bar",
+    "setup": "Tenor or a synth lead with a bright, compressed sound; the line is phrased 4+3 and the held note at the boundary is the anchor",
+    "skeleton": "A 4+3 line: the root through the first group, the flat third, fourth and fifth inside it, the flat seventh across the boundary and the root again at the top of the tag; the line counts 4+3 and never phrases 3+4.",
+    "figure_length_bars": 1,
+    "repetition": "The line repeats over the 7/4 vamp; the shape stays and the last note moves with the chord",
+    "variation": "The note inside the tag becomes the ninth, and every fourth bar the line delays the boundary note a 16th",
+    "phrase_ends": "The last three beats take the turnaround with a held root, a flat third and a fourth, then a held fifth at the group start",
+    "sections": {
+      "intro": "The riff without the lead for four bars",
+      "verse": "The 4+3 line over the riff",
+      "pre_chorus": "Not used; the last bar of the head delays the boundary note",
+      "chorus": "Solo: the line extends into two-bar phrases",
+      "bridge": "A 4/4 section with the line in long notes",
+      "breakdown": "The lead out",
+      "solo": "The lead player solos over the 7/4 vamp",
+      "outro": "A final boundary note with the band"
+    },
+    "dynamics": "6 on the group starts, 4 inside the groups; the boundary is the loudest point",
+    "register": "MIDI 50..84 (D3 to C6; middle C = 60 = C3)",
+    "harmony": "C minor with root, flat third, fourth, fifth, flat seventh and ninth; the line marks the 4+3 boundary with a chord tone and avoids a phrase that implies 3+4",
+    "interplay": "The line phrases with the kick and the bass riff at the boundary and leaves the inside of the groups to the keys",
+    "fake_signs": [
+      "The line phrasing 7 as 3+4",
+      "A 4/4 phrase with a beat dropped",
+      "The line accenting every beat",
+      "No held note at the boundary"
+    ],
+    "references": [
+      {
+        "artist": "Mahavishnu Orchestra",
+        "title": "The Dance of Maya",
+        "why": "a 7/4 lead phrased to the group boundary"
+      },
+      {
+        "artist": "Dave Brubeck Quartet",
+        "title": "Unsquare Dance",
+        "why": "7/8, the eighth-note cousin of the grouping"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Weimar Jazz Database (WJazzD), Pfleiderer et al., 2017",
+        "url": "https://jazzomat.hfm-weimar.de/download/download.html",
+        "supports": "skeleton, harmony, variation"
+      },
+      {
+        "source": "No dedicated 7/4 fusion lead method found; the grouping map and the recordings are the support",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Jazz/Lead/jazz-fusion-11-4",
+    "genre": "Jazz",
+    "instrument": "Lead",
+    "style": "jazz-fusion-11-4",
+    "app_id": null,
+    "also_called": [
+      "11/4 lead",
+      "3+3+3+2 line"
+    ],
+    "era_region": "US, 1970 to present",
+    "tempo_bpm": [
+      70,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "11/4",
+        "grouping": "12+12+12+8"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths in a 3+3+3+2 bar",
+    "setup": "Tenor or synth lead with a clean, compressed sound; the line is phrased 3+3+3+2 and the held root through the tag is the anchor",
+    "skeleton": "A 3+3+3+2 line: root, flat third and fourth through the three groups, then the fifth, flat seventh and root again, with the held root across the tag; the line counts 3+3+3+2 and never adds a fourth group start.",
+    "figure_length_bars": 1,
+    "repetition": "The line repeats over the 11/4 ostinato; the tag is the only part that varies",
+    "variation": "The third group note returns to the root, and every fourth bar the tag is held a beat longer",
+    "phrase_ends": "The final two beats hold the fifth and then the root, pointing at the next group start",
+    "sections": {
+      "intro": "The ostinato without the lead for four bars",
+      "verse": "The 3+3+3+2 line over the ostinato",
+      "pre_chorus": "Not used; the last bar of the head widens the tag",
+      "chorus": "Solo: the line extends into two-bar phrases",
+      "bridge": "A 4/4 or 7/4 section with long notes",
+      "breakdown": "The lead out",
+      "solo": "The lead player solos over the 11/4 ostinato",
+      "outro": "A final tag note with the band"
+    },
+    "dynamics": "6 on the group starts, 4 inside the groups, 7 on the tag",
+    "register": "MIDI 50..84 (D3 to C6; middle C = 60 = C3)",
+    "harmony": "C minor with root, flat third, fourth, fifth, flat seventh and ninth; the line marks 3+3+3+2 and avoids a phrase that implies 4+4+3",
+    "interplay": "The line marks the three group starts with the kick and the bass ostinato and leaves the tag to the keys",
+    "fake_signs": [
+      "The line counting 11 as 4+4+3",
+      "A 4/4 phrase with three beats appended",
+      "The tag phrased as a group start",
+      "No held note at the tag"
+    ],
+    "references": [
+      {
+        "artist": "Don Ellis Orchestra",
+        "title": "Bulgarian Bulge",
+        "why": "11/8, the eighth-note cousin of this additive meter"
+      },
+      {
+        "artist": "Mahavishnu Orchestra",
+        "title": "The Dance of Maya",
+        "why": "the odd-meter fusion language"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Weimar Jazz Database (WJazzD), Pfleiderer et al., 2017",
+        "url": "https://jazzomat.hfm-weimar.de/download/download.html",
+        "supports": "skeleton, harmony, variation"
+      },
+      {
+        "source": "No dedicated 11/4 fusion lead method found; the grouping map and the recordings are the support",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  }
+]

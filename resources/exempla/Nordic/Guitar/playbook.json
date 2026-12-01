@@ -1,0 +1,473 @@
+[
+  {
+    "id": "Nordic/Guitar/polska",
+    "genre": "Nordic",
+    "instrument": "Guitar",
+    "style": "polska",
+    "app_id": null,
+    "also_called": [
+      "polska comping",
+      "folk dance guitar"
+    ],
+    "era_region": "Sweden, Norway, Denmark, Finland and the Nordic diaspora, 1800s to present",
+    "tempo_bpm": [
+      96,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none; the three beats are unequal (long, short, short) but the grid stays straight 16ths, never triplet swing. The unevenness lives in accent and note length, not in a shuffled grid.",
+    "setup": "Steel-string acoustic, or a clean electric with the tone rolled back; flatpick for the chorus and bare thumb for the verse; capo at the second or third fret so the fifths sit under the fiddle. No reverb, no chorus: the dance hall is the effect.",
+    "skeleton": "A low fifth on the long beat 1, held through the beat; beat 2 is left silent for the fiddle's short bow; a shorter fifth or a three-note chord marks the lift at beat 3. One shape per chord held by the fretting hand, the picking hand carrying the long-short-short shape.",
+    "figure_length_bars": 2,
+    "repetition": "The same one-bar cell runs for a whole strain while the chords change under a fixed rhythm; the dancer needs the long beat in the same place every bar.",
+    "variation": "Once or twice in an eight-bar strain the pickup moves to the 'a' of 2 instead of beat 3, or the lift doubles; the long beat never moves.",
+    "phrase_ends": "The last bar of a strain drops the beat-3 chord and leaves a single low fifth ringing, so the next strain starts from silence rather than from an accent.",
+    "sections": {
+      "intro": "One low fifth a bar while the fiddle states the first phrase; the guitar enters on the second bar and stays below the fiddle's register.",
+      "verse": "A part: fifth on the long beat 1, nothing on beat 2, a clipped fifth on the lift at beat 3.",
+      "pre_chorus": "Last two bars of the A part: the lift doubles and the pickup moves to the 'a' of 2.",
+      "chorus": "B part: full three-note chords on the long beat and on the lift, a firmer pick and a slightly brighter register, still with no backbeat.",
+      "bridge": "C part or mode shift: open fifths only, palm-muted between bars, letting the low end ring.",
+      "breakdown": "Out for two to four bars, or one low fifth per bar with the fiddle alone above it.",
+      "solo": "Sparse fifths under the solo; the beat-2 gap stays open so the fiddle's ornaments are audible.",
+      "outro": "Final strain in fifths, then one long tonic fifth left to ring."
+    },
+    "dynamics": "Long beat 1 at 7, the lift at 5, the 'a' of 2 pickup at 4, and beat 2 silent. The accent is carried by length as much as by level: beat 1 rings, beat 3 is clipped.",
+    "register": "MIDI 40..64 (open fifths from E2 to E4, under the fiddle; middle C = 60 = C3)",
+    "harmony": "Open fifths with no third in the verse, so the tune's modal colour is not fixed; chorus triads take the chord's own third (3). No sevenths: a b7 on a dance tune sounds like blues or folk rock, not like a polska.",
+    "interplay": "Locks with the bass on the long beat 1 and with the harmonium's lift on beat 3; leaves beat 2 and the 'e' of 3 to the fiddle, and never fills the hole the melody needs.",
+    "fake_signs": [
+      "A strum on every beat, which turns the polska into a waltz.",
+      "A rock backbeat on beat 2 or a muted chug on every 16th.",
+      "Full six-string barre chords that swamp the fiddle's lower octave.",
+      "A chord change every bar with no modal centre.",
+      "Quantised strums at identical velocity, so the long beat and the lift weigh the same.",
+      "A long reverb tail that smears the clipped lift at beat 3."
+    ],
+    "references": [
+      {
+        "artist": "Hedningarna",
+        "title": "Kruspolska",
+        "why": "Plucked strings and a hard dance pulse; the low end drives the tune instead of decorating it."
+      },
+      {
+        "artist": "Väsen",
+        "title": "Polska efter Kalle Styfberg",
+        "why": "The tune's long-short-short shape is the model for the guitar's accent; the record itself has no guitar."
+      },
+      {
+        "artist": "Väsen",
+        "title": "Trollrikepolska",
+        "why": "Listen to the lift on beat 3 before adding any chord above it."
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Nordic folk guitar method found; the polska comping here is derived from the dance rhythm research and the folk-music textbooks cited below",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Mats Nilsson, The Swedish Polska, 2017",
+        "url": "",
+        "supports": "skeleton, feel"
+      },
+      {
+        "source": "Bjørn Aksdal et al., Trollstilt: Lærebok i tradisjonsmusikk, 1998",
+        "url": "",
+        "supports": "harmony, dynamics"
+      },
+      {
+        "source": "Ralph Denyer, The Guitar Handbook, 1982",
+        "url": "",
+        "supports": "setup, register"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Nordic/Guitar/halling",
+    "genre": "Nordic",
+    "instrument": "Guitar",
+    "style": "halling",
+    "app_id": null,
+    "also_called": [
+      "spring dance guitar",
+      "halling comping"
+    ],
+    "era_region": "Norway, especially Hallingdal, Valdres and Telemark, 1700s to present",
+    "tempo_bpm": [
+      104,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a springy even duple with the lift on the 'and' of 2. This is not a shuffle and not a polka.",
+    "setup": "Steel-string acoustic with a light pick, or a clean electric; strings a little dead so the double stops snap without ringing on. The guitar sits low, below the fiddle's first octave, with no capo.",
+    "skeleton": "Root and fifth on the strong beat 1; a lighter fifth or double stop on beat 2; a short attack on the 'and' of 2 that lifts the dancer. Beat 2 is a lift, never a backbeat, and the spring lives on the 'and' of 2.",
+    "figure_length_bars": 2,
+    "repetition": "A two-bar cell: the first bar is the plain duple, the second repeats it with the lift slightly stronger, and the pair runs for the strain.",
+    "variation": "The lift on the 'and' of 2 becomes a two-note double stop, or the beat-2 fifth is cut short to open a gap; the beat-1 attack never changes.",
+    "phrase_ends": "In the last bar of a strain the beat-2 chord is dropped and the 'and' of 2 climbs a step, handing the new strain to the fiddle.",
+    "sections": {
+      "intro": "A single low fifth on beat 1 for four bars while the fiddle states the first phrase; the 'and' of 2 stays empty until the A part.",
+      "verse": "A part: fifth on beat 1, lighter fifth on beat 2, a short lift on the 'and' of 2.",
+      "pre_chorus": "Last two bars of the A part: the lift becomes a double stop and beat 2 shortens.",
+      "chorus": "B part: double stops on both beats, a harder pick and the lift accented; the beat weights stay as they were.",
+      "bridge": "C part or a slower halling: fifths only on the lowest three strings, no double stops.",
+      "breakdown": "Two to four bars out, or a single root per bar while the frame drum carries the spring.",
+      "solo": "Root and fifth on 1 with the lift under the fiddle's ornament; no fills between the phrases.",
+      "outro": "A last beat-1 fifth and a chop on the 'and' of 2, then silence."
+    },
+    "dynamics": "Strong beat 1 at 8, beat 2 at 6, the lift at 5 to 6. Nothing softer than 4, because the dancer reads every stroke of the spring.",
+    "register": "MIDI 40..66 (fifths and double stops from E2 to F#4; middle C = 60 = C3)",
+    "harmony": "Roots and fifths in the verse; double stops add the chord's own third (3) at the phrase turn. Halling tunes are often minor or modal, so the guitar never adds a major third the tune has not stated.",
+    "interplay": "Locks with the accordion's beat-1 bass and with the kit's kick; answers the fiddle on the 'and' of 2 and stays out of the beat-2 gap the melody uses for breath.",
+    "fake_signs": [
+      "A heavy snare-like accent on beat 2, which reads as a rock backbeat.",
+      "A square bar with no lift on the 'and' of 2.",
+      "A chugging 16th pattern where the dance needs two strokes.",
+      "Thick low chords that bury the fiddle's first octave.",
+      "The same weight on every stroke, so the spring disappears."
+    ],
+    "references": [
+      {
+        "artist": "Annbjørg Lien",
+        "title": "Halling Etter Mosafinn",
+        "why": "A solo halling; the guitar copies the heavy 1 and the springy 2 from the fiddle's bowing."
+      },
+      {
+        "artist": "Annbjørg Lien",
+        "title": "Nordfjordhallingen",
+        "why": "Air around the beat; the model for leaving the 'a' of 2 open."
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Nordic folk guitar method found; the halling double stops and the placement of the spring are inferred from the dance and the fiddle practice described in the textbooks below",
+        "url": "",
+        "supports": "sections, harmony, interplay"
+      },
+      {
+        "source": "Bjørn Aksdal and Sven Nyhus (eds.), Fanitullen: Innføring i norsk og samisk folkemusikk, 1993",
+        "url": "",
+        "supports": "skeleton, feel"
+      },
+      {
+        "source": "Bjørn Aksdal et al., Trollstilt: Lærebok i tradisjonsmusikk, 1998",
+        "url": "",
+        "supports": "dynamics, era_region"
+      },
+      {
+        "source": "Ralph Denyer, The Guitar Handbook, 1982",
+        "url": "",
+        "supports": "setup, register"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Nordic/Guitar/waltz",
+    "genre": "Nordic",
+    "instrument": "Guitar",
+    "style": "waltz",
+    "app_id": null,
+    "also_called": [
+      "vals guitar",
+      "waltz comping"
+    ],
+    "era_region": "Sweden, Norway, Denmark, Finland and the Nordic diaspora, 1800s to present",
+    "tempo_bpm": [
+      84,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; three even beats with a light thumb on 1 and fingers on 2 and 3. Do not add the polska's long-short-short lilt.",
+    "setup": "Steel-string acoustic or a light electric, thumb and two fingers, no pick; the bass shape is plucked with the thumb and the chords with the fingers so beats 2 and 3 can never match the weight of beat 1.",
+    "skeleton": "A bass shape on beat 1 plucked with the thumb, then a light three-note chord on beat 2 and beat 3 with the fingers. Three even beats, one chord per bar, no lilt and no backbeat.",
+    "figure_length_bars": 2,
+    "repetition": "One bar of bass-chord-chord repeats unbroken for the strain; the waltz is the dance where the guitar is allowed to be predictable.",
+    "variation": "Every fourth bar turns the beat-2 chord over to its first inversion, or brightens beat 3 with the octave; the bass note on 1 never moves.",
+    "phrase_ends": "The last bar of the strain holds the beat-3 chord into the next downbeat instead of releasing it, so the new strain arrives under a ringing chord.",
+    "sections": {
+      "intro": "Bass shape on 1 only for four bars; the chords are held back until the fiddle has stated the tune.",
+      "verse": "A part: thumbed bass shape on 1, light chords on 2 and 3.",
+      "pre_chorus": "Last two bars of the A part: beat 2 turns to first inversion and beat 3 brightens.",
+      "chorus": "B part: full triads on all three beats, the bass doubled at the octave, a wider dynamic and a firmer attack.",
+      "bridge": "C part or minor waltz: bass plus one chord on beat 3 only, leaving beat 2 to the harmonium.",
+      "breakdown": "Two to four bars with the guitar out, then a single bass note on the returning downbeat.",
+      "solo": "Light bass-chord-chord under the solo, one dynamic level below the B part.",
+      "outro": "The final bar holds the beat-3 chord into the last downbeat and lets it ring."
+    },
+    "dynamics": "Thumb on 1 at 7, fingers on 2 and 3 at 5. The gap between thumb and fingers is what makes the comp sound played rather than typed.",
+    "register": "MIDI 40..67 (bass shape on the lower strings, chords from E3 to G4; middle C = 60 = C3)",
+    "harmony": "A fifth or root-fifth-octave shape on 1 and a full triad on 2 and 3; the triad takes the chord's own third (3), so a major waltz and a minor waltz use the same shape with a different third. No sevenths.",
+    "interplay": "Locks with the bass on beat 1 and with the harmonium on beats 2 and 3; leaves the melody's long notes uncovered and never accents beat 2 like a snare.",
+    "fake_signs": [
+      "The polska's long-short-short lilt played over a waltz.",
+      "A backbeat accent on 2 or 3.",
+      "Bass and chords at the same velocity, so the thumb stops leading.",
+      "A 16th-note strum where the dance wants three strokes.",
+      "A chord change inside every bar instead of one chord per bar."
+    ],
+    "references": [
+      {
+        "artist": "Väsen",
+        "title": "Josefins Dopvals",
+        "why": "A light, even waltz; the thumb-and-fingers balance is taken from this kind of playing."
+      },
+      {
+        "artist": "Hedningarna",
+        "title": "Ful-Valsen",
+        "why": "A dark folk waltz with a drone; the low fifth sits exactly where the guitar would."
+      },
+      {
+        "artist": "Väsen",
+        "title": "Vals efter Gustaf Strutz",
+        "why": "Traditional waltz phrasing with the three beats even and unaccented."
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Nordic folk guitar method found; the waltz comping is a general fingerstyle pattern applied to the dance, so its section behaviour is the least certain part of this card",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Bjørn Aksdal et al., Trollstilt: Lærebok i tradisjonsmusikk, 1998",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Bjørn Aksdal and Sven Nyhus (eds.), Fanitullen: Innføring i norsk og samisk folkemusikk, 1993",
+        "url": "",
+        "supports": "interplay, feel"
+      },
+      {
+        "source": "Ralph Denyer, The Guitar Handbook, 1982",
+        "url": "",
+        "supports": "setup, register"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Nordic/Guitar/schottis",
+    "genre": "Nordic",
+    "instrument": "Guitar",
+    "style": "schottis",
+    "app_id": null,
+    "also_called": [
+      "schottische guitar",
+      "skottis comping"
+    ],
+    "era_region": "Sweden, Norway, Denmark and the Nordic diaspora, 1800s to present",
+    "tempo_bpm": [
+      100,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a light hop with the offbeat chords short and detached. The second beat is a lift, not a backbeat, and the offbeats are not swung.",
+    "setup": "Steel-string acoustic with a flatpick, palm heel resting on the bridge so every boom is damped; low action and a light gauge so the offbeat chords speak instantly. A short slap-back is the folk-rock version, but the dance version is dry.",
+    "skeleton": "A low root-and-octave boom on beat 1 and beat 2, then a short offbeat chord on the 'and' of 1 and the 'and' of 2, the second one slightly stronger. The palm damps the boom so the offbeat is heard as a separate event.",
+    "figure_length_bars": 2,
+    "repetition": "Four attacks per bar, repeated for the strain; the hop only works if the two offbeats are identical every bar.",
+    "variation": "The second offbeat thickens to a three-note inversion, or the 'a' of 1 takes a soft extra chord; the two booms stay exactly as they are.",
+    "phrase_ends": "The last bar of a strain puts both chords on the second half of beat 2 and cuts them short, so the next strain begins on a clean boom.",
+    "sections": {
+      "intro": "Boom on 1 only for four bars; the offbeats enter with the accordion on the A part.",
+      "verse": "A part: boom on 1 and 2, offbeat chord on the 'and' of each beat, the second one stronger.",
+      "pre_chorus": "Last two bars of the A part: the 'a' of 1 takes an extra soft chord and the second offbeat thickens.",
+      "chorus": "B part: both offbeats as full triads, a harder pick and a shorter mute, so the hop gets sharper rather than louder.",
+      "bridge": "C part or minor schottis: booms only, with the offbeats left to the accordion.",
+      "breakdown": "Two to four bars out, or a boom on 1 with the offbeat dropped entirely.",
+      "solo": "Boom and offbeat under the solo, with the 'a' of 2 kept empty for the melody's foot.",
+      "outro": "A last boom and two clipped offbeats, then the palm damps the strings."
+    },
+    "dynamics": "Boom at 8 on beat 1 and 7 on beat 2, offbeats at 5 and 6 with the second offbeat strongest. The accent is short rather than loud, and the mute after each offbeat matters as much as the stroke.",
+    "register": "MIDI 40..67 (boom on the low strings, offbeat chords from E3 to G4; middle C = 60 = C3)",
+    "harmony": "Root and octave on the boom, a full triad on the offbeat with the chord's own third (3). No sevenths: a b7 on an offbeat turns a schottis into a shuffle.",
+    "interplay": "Locks with the bass boom on 1 and 2 and answers the accordion on the offbeats; leaves the 'and' of 1 to the accordion when both are present, and never doubles the melody.",
+    "fake_signs": [
+      "A heavy rock backbeat on 2 instead of the offbeat hop.",
+      "A driving 16th bass line, which turns the schottis into a fast polka.",
+      "Offbeats played as loud as the downbeat, so the hop flattens.",
+      "A long open chord where the style needs a damped offbeat.",
+      "A swing feel applied to the offbeats, which belongs to a shuffle, not a schottis."
+    ],
+    "references": [
+      {
+        "artist": "Väsen",
+        "title": "Skräplandschottis",
+        "why": "A light hopping schottis; the offbeat lift is the model for the muted chords."
+      },
+      {
+        "artist": "Väsen",
+        "title": "Garageschottis",
+        "why": "A loose, playful schottis with a second-beat hop that the guitar must not flatten."
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Nordic folk guitar method found; the schottis offbeat pattern is inferred from the accordion's role and the dance description in the textbooks below",
+        "url": "",
+        "supports": "sections, harmony, interplay"
+      },
+      {
+        "source": "Bjørn Aksdal et al., Trollstilt: Lærebok i tradisjonsmusikk, 1998",
+        "url": "",
+        "supports": "skeleton, feel"
+      },
+      {
+        "source": "Bjørn Aksdal and Sven Nyhus (eds.), Fanitullen: Innføring i norsk og samisk folkemusikk, 1993",
+        "url": "",
+        "supports": "dynamics, era_region"
+      },
+      {
+        "source": "Ralph Denyer, The Guitar Handbook, 1982",
+        "url": "",
+        "supports": "setup, register"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Nordic/Guitar/drone-tunes",
+    "genre": "Nordic",
+    "instrument": "Guitar",
+    "style": "drone-tunes",
+    "app_id": null,
+    "also_called": [
+      "bordun guitar",
+      "drone accompaniment"
+    ],
+    "era_region": "Sweden, Norway, Finland and the Nordic diaspora, 1700s to present",
+    "tempo_bpm": [
+      60,
+      96
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a slow steady pedal with no backbeat and no shuffle. The tune may move freely over it.",
+    "setup": "Steel-string acoustic in an open tuning, or a capo that lets the low fifth ring on open strings; thumb only, no pick, so each re-strike is a swell rather than a hit. An electric works with the tone rolled fully back and no modulation.",
+    "skeleton": "One open fifth on the tonic, re-struck on beat 1 and beat 3 and left to ring through the bar. No third and no chord change; a soft extra re-strike on the 'and' of 3 or the last 16th is the only motion.",
+    "figure_length_bars": 4,
+    "repetition": "The same fifth for a whole strain, or for the whole tune; the figure is a pedal, and any change of chord would break the modal field.",
+    "variation": "A re-strike moves from beat 3 to the 'and' of 3, or a last-16th pickup adds the fifth again; the drone pitch never changes.",
+    "phrase_ends": "At the phrase turn the fifth is re-struck twice and left ringing. The guitar never cadences, so the melody decides where the phrase ends.",
+    "sections": {
+      "intro": "The fifth alone for four to eight bars, one re-strike per half bar, until the melody enters on a pickup.",
+      "verse": "A part: fifth on beat 1 and beat 3, left ringing; nothing else added.",
+      "pre_chorus": "Last two bars before the B part: an extra re-strike on the 'and' of 3, still on the same pitch.",
+      "chorus": "B part: the same pedal with a stronger attack and the fifth doubled at the octave on beat 1; no chord change.",
+      "bridge": "C part or mode shift: keep the fifth but move the right hand to open strings, so the colour changes without a chord.",
+      "breakdown": "Four to eight bars of the fifth alone, or the guitar out entirely while the harmonium holds the drone.",
+      "solo": "Pedal re-struck on 1 and 3 under the solo; the guitar never anticipates a cadence.",
+      "outro": "The fifth rings until it fades, or one last re-strike after the melody's final tonic."
+    },
+    "dynamics": "Soft and even at 4 to 5, with the re-strike on beat 1 a shade stronger than the one on beat 3. No accents that would imply a bar of pop harmony.",
+    "register": "MIDI 40..62 (low open fifth from E2 to D4, under the melody; middle C = 60 = C3)",
+    "harmony": "A tonic fifth, sometimes doubled at the octave; no third and no seventh, so the same pedal works for Dorian, Aeolian or a major tune with a raised fourth. A b7 would make it a blues and fix a mode the tune has not chosen.",
+    "interplay": "Locks with the harmonium or second fiddle that holds the drone and with the bass on the tonic; leaves the whole register above the fifth to the melody and never implies a chord change under it.",
+    "fake_signs": [
+      "A chord change every bar under a static drone.",
+      "A V-I cadence at the end of the strain.",
+      "A pop comping rhythm with offbeat chords and a backbeat.",
+      "A bright, chorused strum that breaks the pedal.",
+      "A third added to the fifth, which fixes a mode the tune has not chosen."
+    ],
+    "references": [
+      {
+        "artist": "Annbjørg Lien",
+        "title": "Droneslaget",
+        "why": "A drone-led tune; the guitar holds the same fifth under the whole melody."
+      },
+      {
+        "artist": "Väsen",
+        "title": "Långdrösen",
+        "why": "A long, open tune in which the pedal never changes."
+      },
+      {
+        "artist": "Hedningarna",
+        "title": "Gorrlaus",
+        "why": "A dark drone tune with a processional pulse and no chord changes."
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Nordic folk guitar method found; the pedal treatment is inferred from the drone practice described in the folk-music sources, not from a guitar tutor",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Bjørn Aksdal and Sven Nyhus (eds.), Fanitullen: Innføring i norsk og samisk folkemusikk, 1993",
+        "url": "",
+        "supports": "skeleton, feel"
+      },
+      {
+        "source": "Bjørn Aksdal et al., Trollstilt: Lærebok i tradisjonsmusikk, 1998",
+        "url": "",
+        "supports": "harmony, interplay"
+      },
+      {
+        "source": "Ralph Denyer, The Guitar Handbook, 1982",
+        "url": "",
+        "supports": "setup, register"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  }
+]

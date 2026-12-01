@@ -1,0 +1,517 @@
+[
+  {
+    "id": "Germanic/Lead/waltz",
+    "genre": "Germanic",
+    "instrument": "Lead",
+    "style": "waltz",
+    "app_id": null,
+    "also_called": [
+      "Viennese-waltz",
+      "German-waltz"
+    ],
+    "era_region": "Vienna and the German-speaking Alps, about 1800 to the present",
+    "tempo_bpm": [
+      132,
+      176
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the Viennese lift is a slight early beat 2 in performance, not a triplet subdivision",
+    "setup": "Clarinet in B flat, or violin in a small band; soft reed, legato tonguing, a light portamento between the phrase notes, no vibrato on the short notes.",
+    "skeleton": "The line enters on beat 2, after the oom-pah has spoken: a third, a fifth with a passing sixth, a held fifth on beat 3. The second bar answers 3-2-root. Two-bar phrase in G major.",
+    "figure_length_bars": 2,
+    "repetition": "The two-bar phrase repeats four times per strain; the answer is always the same, only the last bar of the strain changes.",
+    "variation": "The first bar may close on the third instead of the fifth, and the last bar of a strain climbs to the octave before the final root.",
+    "phrase_ends": "The strain ends with a 3-2-root answer, or a run up to the octave and back to the root; the last note is held, never cut.",
+    "sections": {
+      "intro": "A one-bar pickup on beat 3, clarinet alone.",
+      "verse": "The two-bar phrase, soft, beat 1 left open.",
+      "pre_chorus": "Not a standard section; a rising scale over the dominant for two bars.",
+      "chorus": "Refrain: the phrase moves into the upper octave, brighter reed.",
+      "bridge": "Trio: the melody drops to the clarinet's low register, often in the new key.",
+      "breakdown": "Melody alone on the tonic for four bars.",
+      "solo": "The player extends the phrase with turns and grace notes while the rhythm section stays steady.",
+      "outro": "The final root is held with a slow portamento down."
+    },
+    "dynamics": "Beat 2 at 6, the held beat-3 note at 5, the answer at 6; the chorus at 8 and 7. The short notes are lighter than the held ones.",
+    "register": "MIDI 55..86 (clarinet in B flat or violin; middle C = 60 = C3)",
+    "harmony": "G major; the line uses the tonic triad, the sixth as a passing tone and the leading tone at cadences. No blue notes and no chromaticism except the portamento.",
+    "interplay": "Enters after the accordion's beat 1 and rides above the oom-pah; the drummer leaves the top register to the melody at phrase ends.",
+    "fake_signs": [
+      "Starting on beat 1 with the bass",
+      "A note on every beat, which buries the lift",
+      "Vibrato on the short notes",
+      "A rock-style bend",
+      "The same answer at every phrase end"
+    ],
+    "references": [
+      {
+        "artist": "Johann Strauss II",
+        "title": "An der schoenen blauen Donau",
+        "why": "The wind melody floats over the oom-pah; listen to how long it waits before entering and how the short notes stay light."
+      },
+      {
+        "artist": "Johann Strauss II",
+        "title": "Geschichten aus dem Wienerwald",
+        "why": "The slow introduction and the later waltz show the phrase lengths and the portamento into the held note."
+      },
+      {
+        "artist": "Johann Strauss II",
+        "title": "Kaiser-Walzer",
+        "why": "A large-form waltz with several strains; the melody changes register between strains but never adds a blue note."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Keith Stein, The Art of Clarinet Playing, 1958",
+        "url": "",
+        "supports": "setup, dynamics, register"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration (3rd ed.), 2002",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Don Michael Randel (ed.), The Harvard Dictionary of Music (4th ed.), 2003",
+        "url": "",
+        "supports": "era_region, meters, tempo_bpm, harmony"
+      },
+      {
+        "source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Volume 8: Europe, 2000",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Germanic waltz melody method or dataset found; the turn is reconstructed from recordings and the dance description",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Germanic/Lead/landler",
+    "genre": "Germanic",
+    "instrument": "Lead",
+    "style": "landler",
+    "app_id": null,
+    "also_called": [
+      "Laendler",
+      "Austrian-landler"
+    ],
+    "era_region": "Austria, Bavaria and Switzerland, 18th century to the present",
+    "tempo_bpm": [
+      76,
+      104
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; beat 2 is clipped short, not swung",
+    "setup": "Clarinet or violin, slow legato, the beat-2 note clipped with the tongue or a short bow; no vibrato on the clip, a little on the long beat-3 note.",
+    "skeleton": "Two-bar phrase. Bar 1 states a three-note motif and holds the beat-3 note; bar 2 answers a step lower and ends with a pickup across beat 3 into the next phrase.",
+    "figure_length_bars": 2,
+    "repetition": "The two-bar phrase repeats four times per strain; the pickup is always present, because it is the answer.",
+    "variation": "The motif may close on the third instead of the fifth; the trio moves the answer to the clarinet's low register.",
+    "phrase_ends": "The strain ends on the root after the slowing last phrase; the pickup into the repeat is played, not omitted.",
+    "sections": {
+      "intro": "A clarinet pickup on beat 3, two bars.",
+      "verse": "The two-bar phrase, soft, beat 1 left to the bass.",
+      "pre_chorus": "Not standard; a rising line over the dominant.",
+      "chorus": "Refrain: the phrase up a third, brighter reed.",
+      "bridge": "Trio: low register, often the new key.",
+      "breakdown": "Melody alone for four bars; the dancers hear the tune and the bass.",
+      "solo": "The player adds turns on the long notes and keeps the two-bar frame.",
+      "outro": "The last phrase slows and lands on the root, held."
+    },
+    "dynamics": "The motif at 6, the clipped beat-2 note at 5, the long beat-3 note at 5; the answer at 6.",
+    "register": "MIDI 55..82 (clarinet or violin; middle C = 60 = C3)",
+    "harmony": "G major, diatonic; the sixth and the second are passing tones, the leading tone only at cadences. The clip on beat 2 is articulation, not a grace note.",
+    "interplay": "Answers the side stick on beat 2 and lands with the beat-3 chord; the pickup overlaps the next bar's beat 1, which is the Landler's signature.",
+    "fake_signs": [
+      "A waltz phrasing with an even beat 2",
+      "A pickup on beat 1",
+      "A long beat-2 note",
+      "A crescendo through the two bars",
+      "A cadenza at the phrase end"
+    ],
+    "references": [
+      {
+        "artist": "Gustav Mahler",
+        "title": "Symphony No. 1, second movement",
+        "why": "A Landler in a concert work; the melody's clipped beat 2 and two-bar answer set the character."
+      },
+      {
+        "artist": "Franz Schubert",
+        "title": "Landler from 36 Originaltaenze, D. 365",
+        "why": "Short piano Landler with a clear two-bar phrase; the pickup across beat 3 is the model for the line."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Keith Stein, The Art of Clarinet Playing, 1958",
+        "url": "",
+        "supports": "setup, dynamics, register"
+      },
+      {
+        "source": "Ivan Galamian, Principles of Violin Playing and Teaching, 1962",
+        "url": "",
+        "supports": "setup, dynamics, register"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration (3rd ed.), 2002",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Don Michael Randel (ed.), The Harvard Dictionary of Music (4th ed.), 2003",
+        "url": "",
+        "supports": "era_region, meters, tempo_bpm, harmony"
+      },
+      {
+        "source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Volume 8: Europe, 2000",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Germanic landler melody method or dataset found; the two-bar answer is reconstructed from the dance description and the Schubert examples",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Germanic/Lead/polka",
+    "genre": "Germanic",
+    "instrument": "Lead",
+    "style": "polka",
+    "app_id": null,
+    "also_called": [
+      "Bohemian-polka",
+      "Bavarian-polka"
+    ],
+    "era_region": "Bohemia, Bavaria and Austria, about 1830 to the present",
+    "tempo_bpm": [
+      116,
+      152
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the bounce comes from the two beats, not from a swung subdivision",
+    "setup": "Clarinet in B flat or trumpet, bright staccato eighths, a grace note into beat 1, no vibrato; the trumpet doubles the clarinet in the refrain.",
+    "skeleton": "Two-bar phrase of eighth notes: a repeated third, a fifth, a sixth, then a cadence on the third and two 16th pickups (3-2) into the next bar. Every note is short.",
+    "figure_length_bars": 2,
+    "repetition": "The two-bar phrase repeats for the whole strain; the pickups are what make it a polka rather than a march.",
+    "variation": "The first bar may start on the fifth instead of the third; the last bar of a strain adds a turn written as two 16ths and an eighth.",
+    "phrase_ends": "The phrase ends with the 3-2 pickup; the last note is short and the next downbeat carries the root.",
+    "sections": {
+      "intro": "A four-bar clarinet fanfare over the dominant.",
+      "verse": "The two-bar phrase, light, over the two-beat.",
+      "pre_chorus": "Not standard; a two-bar run up the scale.",
+      "chorus": "Refrain: the phrase an octave higher, trumpet doubling.",
+      "bridge": "Trio: low register, often the new key.",
+      "breakdown": "Clarinet alone for two bars, then the band back in.",
+      "solo": "The player adds grace notes and a turn, and keeps the two-beat frame.",
+      "outro": "Tag: the cadence twice, final note short."
+    },
+    "dynamics": "The eighths at 6, the pickups at 5, the cadence at 7; the refrain at 8. Short notes are lighter than the cadence.",
+    "register": "MIDI 55..86 (clarinet in B flat or trumpet; middle C = 60 = C3)",
+    "harmony": "G major; the line stays on the triad and the sixth, with the leading tone only in the cadence. No chromatic passing notes except the grace note into beat 1.",
+    "interplay": "Rides above the oom-pah and answers the brass on the 'and' of 2; the drummer's fill in bar 8 is written around the melody's cadence.",
+    "fake_signs": [
+      "Long legato eighths",
+      "A swing feel",
+      "No pickups at the phrase end",
+      "A held final note",
+      "The melody doubling the bass line"
+    ],
+    "references": [
+      {
+        "artist": "Johann Strauss II",
+        "title": "Tritsch-Tratsch-Polka",
+        "why": "A fast concert polka; the clarinet or trumpet line is all short eighths and the cadence is the only long note."
+      },
+      {
+        "artist": "Jaromir Vejvoda",
+        "title": "Beer Barrel Polka",
+        "why": "The best-known polka tune; listen to the 3-2 pickup and the short final note."
+      },
+      {
+        "artist": "Bedrich Smetana",
+        "title": "Polka from The Bartered Bride",
+        "why": "A stage polka with a plain two-beat frame and a four-bar phrase; the melody's pickups drive the dance."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Keith Stein, The Art of Clarinet Playing, 1958",
+        "url": "",
+        "supports": "setup, dynamics, register"
+      },
+      {
+        "source": "Philip Farkas, The Art of Brass Playing, 1962",
+        "url": "",
+        "supports": "setup, dynamics, register"
+      },
+      {
+        "source": "Charles Keil and Angeliki V. Keil, Polka Happiness, 1992",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Don Michael Randel (ed.), The Harvard Dictionary of Music (4th ed.), 2003",
+        "url": "",
+        "supports": "era_region, meters, tempo_bpm, harmony"
+      },
+      {
+        "source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Volume 8: Europe, 2000",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Germanic polka melody method or dataset found; the pickups are reconstructed from the band description and the Keil ethnography",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Germanic/Lead/zwiefacher",
+    "genre": "Germanic",
+    "instrument": "Lead",
+    "style": "zwiefacher",
+    "app_id": null,
+    "also_called": [
+      "Zwiefach",
+      "Zwiefache"
+    ],
+    "era_region": "Bavaria, especially Lower Bavaria and the Hallertau, 18th century to the present",
+    "tempo_bpm": [
+      116,
+      144
+    ],
+    "meters": [
+      {
+        "meter": "3/4+2/4",
+        "grouping": "4+4+4+4+4"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none; the only irregularity is the 3/4 to 2/4 switch, and the quarter pulse stays constant",
+    "setup": "Clarinet or violin, straight tone, no vibrato; the phrase is written across the 20-step cycle, so the player breathes in the 2/4 bar, never at the switch.",
+    "skeleton": "One cycle. The 3/4 bar states a rising figure (3-5-6-5-3) and holds the third; the 2/4 bar answers 2-3 and cadences on the root. The switch is in the melody, not only in the accompaniment.",
+    "figure_length_bars": 1,
+    "repetition": "The cycle repeats as a pair; the 3/4 figure and the 2/4 cadence never swap.",
+    "variation": "The second cycle of a pair lifts the 3/4 figure an octave, or closes the 2/4 cadence on the third instead of the root.",
+    "phrase_ends": "Four or eight cycles end on the 2/4 root, short; the final cycle slows in the 2/4 bar and lands on the 3/4 downbeat.",
+    "sections": {
+      "intro": "One cycle on the clarinet alone.",
+      "verse": "The cycle, soft, with the switch audible in the line.",
+      "pre_chorus": "Not standard; the 3/4 bar twice, then silence.",
+      "chorus": "Refrain: the cycle an octave higher, brighter.",
+      "bridge": "Trio: the cycle in the low register, new key.",
+      "breakdown": "Melody alone for one cycle; the dancers keep the steps.",
+      "solo": "The player extends the 2/4 cadence with turns and keeps the pair.",
+      "outro": "The last cycle slows in the 2/4 bar; the final 3/4 root is held."
+    },
+    "dynamics": "The 3/4 figure at 6, the 2/4 answer at 6, the cadence at 7; the refrain at 8. The 2/4 bar is not louder than the 3/4 bar.",
+    "register": "MIDI 55..84 (clarinet or violin; middle C = 60 = C3)",
+    "harmony": "G major, diatonic; the line marks the switch by changing direction, not by changing scale. No blue notes.",
+    "interplay": "The melody's 2/4 cadence answers the accordion chord and the snare; the 3/4 bar leaves beat 1 to the bass and kick so the pair is clear.",
+    "fake_signs": [
+      "A 5/4 phrase instead of 3/4 plus 2/4",
+      "The same figure in both bars",
+      "A breath at the switch",
+      "A crescendo into the 2/4 bar",
+      "A fill at the bar line"
+    ],
+    "references": [
+      {
+        "artist": "Kapelle Hallertau",
+        "title": "Eisenkeilnest",
+        "why": "A 1953 recording of an Altbayrischer Zwiefacher; the melody turns at the switch instead of repeating the same figure."
+      },
+      {
+        "artist": "Dachauer Bauernkapelle",
+        "title": "Die neun Doerfer",
+        "why": "A 1929 recording; the pair repeats without a tempo change and the melody marks the 2/4 cadence."
+      },
+      {
+        "artist": "Dellnhauser Musikanten",
+        "title": "Suserl",
+        "why": "A sung and played zwiefacher; the line and the chord answers both mark the pair."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Keith Stein, The Art of Clarinet Playing, 1958",
+        "url": "",
+        "supports": "setup, dynamics, register"
+      },
+      {
+        "source": "Felix Hoerburger, Die Zwiefachen: Gestaltung und Umgestaltung der Tanzmelodien im noerdlichen Altbayern, 1956",
+        "url": "",
+        "supports": "meters, sections, phrase_ends, variation"
+      },
+      {
+        "source": "Don Michael Randel (ed.), The Harvard Dictionary of Music (4th ed.), 2003",
+        "url": "",
+        "supports": "era_region, meters, tempo_bpm, harmony"
+      },
+      {
+        "source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Volume 8: Europe, 2000",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Germanic zwiefacher melody method or dataset found; the marking of the switch is reconstructed from recordings and Hoerburger's study",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Germanic/Lead/marsch",
+    "genre": "Germanic",
+    "instrument": "Lead",
+    "style": "marsch",
+    "app_id": null,
+    "also_called": [
+      "German-march",
+      "parade-march"
+    ],
+    "era_region": "Germany and Austria, 18th century to the present",
+    "tempo_bpm": [
+      96,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; even two-beat, no dotted or swung subdivision in the line",
+    "setup": "Trumpet or clarinet, marcato articulation, broad tone, no vibrato; the trumpet doubles the tenor horn in the trio.",
+    "skeleton": "Two-bar fanfare. Bar 1: a staccato fifth, a held fifth, then the same pair on the third and fifth. Bar 2: a sixth down to the fifth, then a 16th on the third into a held root. Even 16ths, no swing.",
+    "figure_length_bars": 2,
+    "repetition": "The two-bar fanfare repeats for the strain; the decoration in bar 2 is the only change.",
+    "variation": "The second bar may rise to the leading tone before the cadence; at the trio the fanfare moves an octave down and the trumpet takes the top.",
+    "phrase_ends": "The strain ends on the root after a short 3-2 pickup in the turnaround; the last note rings while the bass drum marks beat 1.",
+    "sections": {
+      "intro": "A four-bar fanfare on the tonic triad.",
+      "verse": "The two-bar fanfare, even, with the repeated notes cut.",
+      "pre_chorus": "Not standard; a two-bar scale run under a snare roll.",
+      "chorus": "Second strain or trio: the fanfare an octave higher, key change.",
+      "bridge": "Break strain: soft, low register.",
+      "breakdown": "Melody out, bass drum only.",
+      "solo": "The player decorates the repeat with 16ths and keeps the two-beat.",
+      "outro": "Final strain, root on beat 1, held."
+    },
+    "dynamics": "Both bars at 7, the cadence at 8; the trio at 8. Even weight: the march's accent is the bass drum, not the melody.",
+    "register": "MIDI 55..84 (trumpet or clarinet; middle C = 60 = C3)",
+    "harmony": "G major; the fanfare uses the triad and the sixth, with the leading tone only in the cadence. No blue notes and no syncopation.",
+    "interplay": "Locks with the snare's 16ths on beat 2 and leaves the downbeats to bass drum and bass; the tenor horn doubles the fanfare in the trio.",
+    "fake_signs": [
+      "A swing or dotted feel in the 16ths",
+      "A polka-style offbeat accent",
+      "A crescendo through the strain",
+      "The fanfare starting on beat 2",
+      "A held final note without the bass drum"
+    ],
+    "references": [
+      {
+        "artist": "Johann Gottfried Piefke",
+        "title": "Preussens Gloria",
+        "why": "A parade march with even downbeats; the melody is a fanfare of 16ths and the bass drum marks every beat."
+      },
+      {
+        "artist": "Carl Teike",
+        "title": "Alte Kameraden",
+        "why": "A concert march with a clear trio; the fanfare changes register at the trio but never swings."
+      },
+      {
+        "artist": "Ludwig van Beethoven",
+        "title": "Yorckscher Marsch",
+        "why": "A short march with a strict two-beat; the line is square and the decoration is a 3-2 pickup."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Philip Farkas, The Art of Brass Playing, 1962",
+        "url": "",
+        "supports": "setup, dynamics, register"
+      },
+      {
+        "source": "Keith Stein, The Art of Clarinet Playing, 1958",
+        "url": "",
+        "supports": "setup, dynamics, register"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration (3rd ed.), 2002",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Don Michael Randel (ed.), The Harvard Dictionary of Music (4th ed.), 2003",
+        "url": "",
+        "supports": "era_region, meters, tempo_bpm, harmony"
+      },
+      {
+        "source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Volume 8: Europe, 2000",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Germanic marsch melody method or dataset found; the fanfare shape is reconstructed from general march practice",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  }
+]

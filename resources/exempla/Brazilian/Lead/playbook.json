@@ -1,0 +1,747 @@
+[
+  {
+    "id": "Brazilian/Lead/bossa-nova",
+    "genre": "Brazilian",
+    "instrument": "Lead",
+    "style": "bossa-nova",
+    "app_id": null,
+    "also_called": [
+      "bossa melody",
+      "bossa flute line"
+    ],
+    "era_region": "Brazil, Rio de Janeiro and the international bossa scene, 1958 to the present",
+    "tempo_bpm": [
+      120,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight, with a soft attack and a phrase that leans back a few milliseconds",
+    "setup": "A wooden flute or a tenor sax with a breathy, close-miked sound, no vibrato on the long notes and a soft tongue. The line is played at the level of the voice it doubles and is often the vocal melody itself.",
+    "skeleton": "A song line rather than a solo: one note on beat 1, a step down on the 'a' of 1, the tonic on the 'and' of 2, then a slow rise through the second half. Notes are held and released softly, and the middle of beats 2 and 4 stays empty so the voice has room. The contour is mostly stepwise with one leap per phrase.",
+    "figure_length_bars": 1,
+    "repetition": "The phrase is repeated with the song, not looped over it; a bossa lead that repeats a bar mechanically is an instrumental hook, not a melody.",
+    "variation": "A passing second on the 'e' of 1 and a turn up to the sixth on the 'a' of 4, once per verse.",
+    "phrase_ends": "The last bar descends through the second and third to the tonic on the last 'and', so the next section starts from rest rather than from a held note.",
+    "sections": {
+      "intro": "Silent, or a single phrase stated an octave above the guitar",
+      "verse": "The verse line, mostly stepwise, with the middle of the bar left open",
+      "pre_chorus": "No pre-chorus in the idiom",
+      "chorus": "The line moves up an octave and holds longer notes",
+      "bridge": "A new phrase over the harmonic detour, one leap per bar",
+      "breakdown": "Silent; voice and guitar",
+      "solo": "A chorus of the tune's form, no runs, one ornament per four bars",
+      "outro": "The last phrase an octave down, ending on the tonic"
+    },
+    "dynamics": "Notes at 5 to 6 and phrase ends at 5; the lead is only as loud as the voice it shadows and never accents the top of the phrase.",
+    "register": "MIDI 55..84 (flute in its middle octave, sax written an octave up; middle C = 60 = C3)",
+    "harmony": "Chord tones with the ninth and sixth as the usual colours, and the major seventh only on the tonic. Chromatic notes appear as lower neighbours on weak beats, never as the peak of a phrase.",
+    "interplay": "Doubles the vocal melody where there is one and answers the guitar in the gaps. Leaves the offbeats of the batida to the guitar and the beat 1 and 3 pulse to the bass.",
+    "fake_signs": [
+      "A solo full of sixteenth-note runs where bossa wants long notes",
+      "Vibrato and a hard attack on every note",
+      "The line playing through the vocal's phrases instead of around them",
+      "Chromatic bebop language over a bossa harmonic rhythm"
+    ],
+    "references": [
+      {
+        "artist": "Stan Getz and João Gilberto",
+        "title": "The Girl from Ipanema",
+        "why": "A sax line at the level of the voice, with long notes and no display"
+      },
+      {
+        "artist": "Antônio Carlos Jobim",
+        "title": "Wave",
+        "why": "A melody that moves by step and leaves the middle of the bar open"
+      },
+      {
+        "artist": "Elis Regina and Tom Jobim",
+        "title": "Águas de Março",
+        "why": "A two-voice tune where the phrase ends are the whole arrangement"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ruy Castro, Bossa Nova: The Story of the Brazilian Music That Seduced the World, 2000",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2009",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "No dedicated bossa melody or lead transcription study found; the interplay with the voice is inferred from recordings",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Brazilian/Lead/samba",
+    "genre": "Brazilian",
+    "instrument": "Lead",
+    "style": "samba",
+    "app_id": null,
+    "also_called": [
+      "samba call",
+      "samba flute or cavaquinho lead"
+    ],
+    "era_region": "Brazil, Rio de Janeiro, 1920s to the present",
+    "tempo_bpm": [
+      92,
+      116
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none on the grid; the line carries the long-short sixteenth lilt of the tamborim",
+    "setup": "A flute, a cavaquinho taking the lead, or a solo voice; bright, close-miked and short-phrased, with the notes clipped at the ends so the bateria's sixteenths stay audible.",
+    "skeleton": "A short high cell: three notes on the first and third sixteenths of each beat and a step down on beat 2. The call states the phrase and stops, leaving the next bar to the chorus or the response group. Samba solos are built from short calls with rests between them, never from long lines.",
+    "figure_length_bars": 1,
+    "repetition": "The call repeats for two or four bars and then the answer changes; a call that never changes stops being a call.",
+    "variation": "A passing second on the 'e' of 1 and a turn up to the sixth on the 'a' of 2, which is the answer back into the call.",
+    "phrase_ends": "The last bar lands the fifth and holds it through the bar line, so the chorus enters under a sustained note instead of a fresh attack.",
+    "sections": {
+      "intro": "The call alone for two bars, answered by the tamborim",
+      "verse": "The short call between the vocal lines",
+      "pre_chorus": "Silent through the parada",
+      "chorus": "The call rises a third and is answered by the response group",
+      "bridge": "A new call over the ponte, still short",
+      "breakdown": "Silent; the puxador sings alone",
+      "solo": "Eight bars of calls, each answered by the bateria",
+      "outro": "The last call, cut with the parada on beat 1"
+    },
+    "dynamics": "The call sits at 6 to 7 and the answers at 5; the lead stays above the cavaquinho and below the voice.",
+    "register": "MIDI 60..88 (flute and cavaquinho register, above the voice; middle C = 60 = C3)",
+    "harmony": "Chord tones on the strong sixteenths and passing tones on the weak ones; the sixth and ninth are the usual colours, and the flat seventh appears only over a dominant.",
+    "interplay": "Answers the tamborim and the response group, and leaves the surdo's beats 1 and 2 untouched. The rests between calls are the point, not an oversight.",
+    "fake_signs": [
+      "A continuous solo line with no rests between calls",
+      "Long held notes under a bateria, which disappear in the sixteenths",
+      "The lead playing the response group's line instead of answering it",
+      "Bebop runs over a samba, which erase the long-short lilt"
+    ],
+    "references": [
+      {
+        "artist": "Paulinho da Viola",
+        "title": "Argumento",
+        "why": "A cavaquinho call answered by the circle"
+      },
+      {
+        "artist": "Cartola",
+        "title": "As Rosas Não Falam",
+        "why": "Short phrases with rests under a slow samba"
+      },
+      {
+        "artist": "Clara Nunes",
+        "title": "Conto de Areia",
+        "why": "A lead call trading with a response group over a bateria"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "John P. Murphy, Music in Brazil, 2006",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Nelson Faria, The Brazilian Guitar Book, 1995",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "No dedicated samba lead or transcription study found; the call-and-response balance is inferred from recordings",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Brazilian/Lead/batucada",
+    "genre": "Brazilian",
+    "instrument": "Lead",
+    "style": "batucada",
+    "app_id": null,
+    "also_called": [
+      "apito cue",
+      "batucada whistle"
+    ],
+    "era_region": "Brazil, Rio de Janeiro and Salvador, 1930s to the present",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; short, high and cut with the ensemble",
+    "setup": "An apito (pea whistle) in the leader's mouth, or a high flute or trumpet taking the cue role in a staged version; close-miked, no reverb, and deliberately louder than the percussion.",
+    "skeleton": "One high note on beat 1 and one on the 'and' of 2, both short and piercing, with the whole middle of the bar silent. The lane is a cue, not a melody: it tells the surdos when to change block and the bateria when to land. Notes have no vibrato and no tail.",
+    "figure_length_bars": 1,
+    "repetition": "The cue repeats only at block changes, which may be every eight or sixteen bars; between them the lane is silent.",
+    "variation": "A third cue lands on the 'a' of 1, the signal for the surdos to change block, and the last bar fires two quick high notes into the parada.",
+    "phrase_ends": "The parada is the phrase end: the cue cuts with the surdo on beat 1 and does not sound again until the next block.",
+    "sections": {
+      "intro": "The first cue states the block",
+      "verse": "Silent between block changes",
+      "pre_chorus": "The cue that starts the build",
+      "chorus": "The cue on the parada, cut with the ensemble",
+      "bridge": "A new cue for the new call",
+      "breakdown": "The cue alone against one surdo",
+      "solo": "Silent; the soloist's calls are answered by the bateria",
+      "outro": "The final cue into the last parada"
+    },
+    "dynamics": "Cues at 8 to 9 and nothing below; a cue that cannot be heard over the bateria is not a cue.",
+    "register": "MIDI 67..91 (whistle and piccolo register; middle C = 60 = C3)",
+    "harmony": "No harmony and no key: a cue is a pitch signal, chosen to cut through the percussion rather than to fit the chord.",
+    "interplay": "Leads the whole ensemble by cueing the block changes, and is answered by the surdos and the repinique. The rests between cues are what make the calls audible.",
+    "fake_signs": [
+      "A melodic solo line over a batucada where the style wants cues",
+      "Cues so soft they disappear under the percussion",
+      "A cue on every bar, which erases the block structure",
+      "Pitched material played as a tune instead of as a signal"
+    ],
+    "references": [
+      {
+        "artist": "Monobloco",
+        "title": "Monobloco Ao Vivo",
+        "why": "The apito cueing block changes in a large bateria"
+      },
+      {
+        "artist": "Carlinhos Brown",
+        "title": "A Namorada",
+        "why": "Cues and shouts cutting through a big percussion ensemble"
+      },
+      {
+        "artist": "Airto Moreira",
+        "title": "Fingers",
+        "why": "How a single signal organises a percussion texture"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Uribe, The Essence of Brazilian Percussion and Drum Set, 1993",
+        "url": "",
+        "supports": ""
+      },
+      {
+        "source": "Alma Guillermoprieto, Samba, 1990",
+        "url": "",
+        "supports": ""
+      },
+      {
+        "source": "No dedicated batucada lead or cue study found; the apito role is ensemble practice and every field here is inferred",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Brazilian/Lead/partido-alto",
+    "genre": "Brazilian",
+    "instrument": "Lead",
+    "style": "partido-alto",
+    "app_id": null,
+    "also_called": [
+      "partido alto soloist",
+      "versejador line"
+    ],
+    "era_region": "Brazil, Rio de Janeiro, 1930s to the present",
+    "tempo_bpm": [
+      96,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light; the soloist's sixteenths run long-short at about 55 to 58 per cent",
+    "setup": "A solo voice, or a cavaquinho or flute taking the soloist's chair in an instrumental version; unamplified in the circle, close-miked in the studio, with the words leading the rhythm.",
+    "skeleton": "A chant rather than a melody: a descending line that lands on the tonic at the end of the bar, one note per beat rather than a run, with the syllables placed to answer the tamborim's lean on the 'and' of 2. The line stops short so the response group can come in.",
+    "figure_length_bars": 1,
+    "repetition": "Each verse is new words over the same shape; the refrain is fixed and the soloist improvises against it.",
+    "variation": "The 'a' of 1 steps down to the fifth and the last sixteenth falls to the second when the line runs long.",
+    "phrase_ends": "The last bar moves to the second and then the fifth instead of the tonic, handing the refrain back to the group.",
+    "sections": {
+      "intro": "Silent; the tamborim and pandeiro state the call",
+      "verse": "The soloist's line over the plain cell",
+      "pre_chorus": "No pre-chorus",
+      "chorus": "The soloist drops out and the circle sings the refrain",
+      "bridge": "A new call with the same harmony, the soloist still in front",
+      "breakdown": "Surdo and soloist alone for two bars",
+      "solo": "The versejador's verse, improvised over the fixed cell",
+      "outro": "The refrain repeats and the lead stops after the last line"
+    },
+    "dynamics": "The lead sits at 6 to 7, one step above the circle; the last syllable of each line is the loudest note.",
+    "register": "MIDI 55..84 (solo voice or flute in the middle register; middle C = 60 = C3)",
+    "harmony": "Chord tones with the sixth and the flat seventh on dominants, and the tonic saved for the line's end. No chromatic runs, because the words carry the rhythm.",
+    "interplay": "Answers the tamborim's lean and hands the last sixteenth to the response group. Never sings over the group's answer.",
+    "fake_signs": [
+      "A sung melody with long held notes where the style wants a chant",
+      "The soloist running through the group's answer",
+      "Words squeezed to fit a fixed rhythm instead of the rhythm following the words",
+      "A harmonised solo line, which turns the versejador into a pop singer"
+    ],
+    "references": [
+      {
+        "artist": "Martinho da Vila",
+        "title": "Casa de Bamba",
+        "why": "A versejador line answered by a fixed refrain"
+      },
+      {
+        "artist": "Candeia",
+        "title": "Dia de Graça",
+        "why": "The chant at low volume with the circle close behind"
+      },
+      {
+        "artist": "Chico Buarque",
+        "title": "Partido Alto",
+        "why": "The line and the refrain used as the hook of a produced song"
+      }
+    ],
+    "sources": [
+      {
+        "source": "John P. Murphy, Music in Brazil, 2006",
+        "url": "",
+        "supports": ""
+      },
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": ""
+      },
+      {
+        "source": "No dedicated partido-alto lead method or transcription study found; the versejador's phrasing is inferred from circle practice",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Brazilian/Lead/baiao",
+    "genre": "Brazilian",
+    "instrument": "Lead",
+    "style": "baiao",
+    "app_id": null,
+    "also_called": [
+      "baiao accordion line",
+      "baiao melody"
+    ],
+    "era_region": "Brazil, Pernambuco and the Northeast, 1940s to the present",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the triplet turn of the accordion is heard inside a straight bar",
+    "setup": "A button accordion, or a sax or flute taking the accordion's chair; reedy, close-miked and played with the bellows accent, which puts a hard attack on the first note of every turn.",
+    "skeleton": "A short turn on beat 1: three sixteenths that circle the third and land on it, then the tonic and the second on beat 2. The turn is the signature of the style and it repeats at every phrase end. Notes are short and detached, and the line never sits still on a long note except at a section change.",
+    "figure_length_bars": 1,
+    "repetition": "The turn repeats at every phrase end; the melody between the turns varies, and the turn is what identifies the style.",
+    "variation": "The 'e' of 2 repeats the second and the 'a' of 2 closes on the third, the small turn the accordion adds at the end of a phrase.",
+    "phrase_ends": "The last bar lands the tonic on beat 2 and holds it across the bar line, so the refrain begins under a sustained note.",
+    "sections": {
+      "intro": "The accordion states the melody alone, with the turn in the first bar",
+      "verse": "The melody with a turn at every phrase end",
+      "pre_chorus": "No pre-chorus; the turn is the lift",
+      "chorus": "The melody moves up a third and the turns get shorter",
+      "bridge": "A minor or subdominant detour, one long note per bar",
+      "breakdown": "Accordion and voice alone",
+      "solo": "Sixteen bars of melody over the trio, turns kept in",
+      "outro": "A final turn and a held tonic, cut with the zabumba's bom"
+    },
+    "dynamics": "The melody sits at 7 and the turns at 8; the bellows accent makes the first note of each turn the loudest in the bar.",
+    "register": "MIDI 60..84 (accordion's middle register, above the zabumba; middle C = 60 = C3)",
+    "harmony": "Chord tones with the sixth and ninth as colour, and the flat seventh on dominants. The turn ornaments the third, so the third is always in the line.",
+    "interplay": "Leads the trio and leaves the bom-ta pair to the zabumba. The turn lands between the zabumba's strokes rather than on them.",
+    "fake_signs": [
+      "A straight melody with no turn at the phrase ends",
+      "Long held notes where the accordion would ornament",
+      "A legato line, which loses the bellows accent",
+      "A lead that doubles the zabumba's rhythm instead of playing over it"
+    ],
+    "references": [
+      {
+        "artist": "Luiz Gonzaga",
+        "title": "Asa Branca",
+        "why": "The accordion turn as the signature of the style"
+      },
+      {
+        "artist": "Dominguinhos",
+        "title": "Eu Só Quero um Xodó",
+        "why": "The turn kept at speed with the trio pushing"
+      },
+      {
+        "artist": "Jackson do Pandeiro",
+        "title": "Chiclete com Banana",
+        "why": "A short melody trading with a busy percussion part"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2009",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "No dedicated baião lead or transcription study found; the turn and its placement are inferred from recordings",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Brazilian/Lead/forro",
+    "genre": "Brazilian",
+    "instrument": "Lead",
+    "style": "forro",
+    "app_id": null,
+    "also_called": [
+      "forro accordion lead",
+      "forro melody"
+    ],
+    "era_region": "Brazil, the Northeast, 1950s to the present",
+    "tempo_bpm": [
+      110,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight sixteenths played evenly at speed",
+    "setup": "Accordion or a sax taking the accordion's chair, bright and close-miked, with short even notes and no swing. The lead is loud enough to sit over a busy zabumba without being harsh.",
+    "skeleton": "A four-note descending run on beat 1, then the fifth and the third on beat 2. The notes are short and even, and the run repeats at every phrase end because the accordion's ornament is what identifies the style. At speed the run is the melody, not a decoration.",
+    "figure_length_bars": 1,
+    "repetition": "The run repeats at every phrase end and the melody between runs is short; forró is built for dancing, so the figures are fixed and recognisable.",
+    "variation": "The 'e' of 2 steps up to the sixth and the last sixteenth answers on the fifth, so the run turns instead of falling.",
+    "phrase_ends": "The last bar lands the fifth on beat 2 and holds it, the note the chorus starts from.",
+    "sections": {
+      "intro": "The run alone for two bars over the zabumba and triangle",
+      "verse": "The melody with the run at each phrase end",
+      "pre_chorus": "Silent through the stop-time bar",
+      "chorus": "The run moves up a third and the melody sits higher",
+      "bridge": "A minor or subdominant detour with the run slowed to 8ths",
+      "breakdown": "Accordion alone",
+      "solo": "Sixteen bars, the run at the start of every four",
+      "outro": "The run one last time and a held fifth with the trio's stop"
+    },
+    "dynamics": "The lead sits at 7 to 8 throughout; forró has no quiet verse, and the accordion must cut the zabumba.",
+    "register": "MIDI 62..88 (accordion's upper middle, over the trio; middle C = 60 = C3)",
+    "harmony": "Chord tones with the sixth and ninth as colour; the run outlines the chord's third and fifth so it fits any harmony under it.",
+    "interplay": "Leads the trio and leaves the bom-ta to the zabumba and the sixteenth shimmer to the triangle. The run starts on the beat, never before it.",
+    "fake_signs": [
+      "A slow lyrical accordion line where forró wants even sixteenths",
+      "Swing or shuffle applied to the run",
+      "The run replaced by a long held note",
+      "A lead that plays through the stop-time bar"
+    ],
+    "references": [
+      {
+        "artist": "Dominguinhos",
+        "title": "Eu Só Quero um Xodó",
+        "why": "The run kept even at a fast tempo"
+      },
+      {
+        "artist": "Luiz Gonzaga",
+        "title": "Asa Branca",
+        "why": "The accordion line at the trio's own tempo"
+      },
+      {
+        "artist": "Elba Ramalho",
+        "title": "De Volta pro Aconchego",
+        "why": "A produced forró where the lead still cuts the trio"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "John P. Murphy, Music in Brazil, 2006",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2009",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "No dedicated forró lead method or transcription study found; the run and its placement are inferred from recordings",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Brazilian/Lead/mpb",
+    "genre": "Brazilian",
+    "instrument": "Lead",
+    "style": "mpb",
+    "app_id": null,
+    "also_called": [
+      "mpb melody",
+      "cancao lead"
+    ],
+    "era_region": "Brazil, 1965 to the present",
+    "tempo_bpm": [
+      62,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; rubato sections are common and the line follows the words",
+    "setup": "A voice, or a flute or cello taking the vocal line in an instrumental version; close, dry and dynamic, with a wide range between a spoken phrase and a full chorus.",
+    "skeleton": "A song line rather than a solo: a long note on beat 1, a step down on the 'and' of 2, another long note on beat 3 and the second on the 'and' of 4. It breathes exactly where a singer breathes, and in a rubato section it leaves the grid entirely and follows the words.",
+    "figure_length_bars": 1,
+    "repetition": "The phrase is part of the song and repeats only when the words repeat; MPB is through-composed and a looping lead is the wrong idiom.",
+    "variation": "The first long note falls to the sixth before the bar ends and the second rises to the third, the two moves a lyric forces.",
+    "phrase_ends": "The last bar lands the tonic on beat 4 and holds it, so the bridge begins from a note rather than from a rest.",
+    "sections": {
+      "intro": "Silent, or the tune's first phrase rubato",
+      "verse": "The verse line, wide intervals, long notes",
+      "pre_chorus": "Usually absent",
+      "chorus": "The line moves up and the phrases get longer",
+      "bridge": "A chromatic or modal phrase, one per bar",
+      "breakdown": "The line alone with one instrument, no tempo",
+      "solo": "An instrumental chorus, melodic rather than virtuosic",
+      "outro": "The last phrase on the tonic, or a fade on a held note"
+    },
+    "dynamics": "Verse at 5, chorus at 7, and a spoken phrase at 2; the dynamics are the arrangement, so the lead has to be able to drop to nothing inside one line.",
+    "register": "MIDI 52..84 (voice or flute, wide; middle C = 60 = C3)",
+    "harmony": "Chord tones with ninths and elevenths as colour, and chromatic lower neighbours in the bridge. The melody is written from the harmony down, so it can sit on a ninth for a whole bar.",
+    "interplay": "Follows the guitar or piano and the words. Leaves the middle register to the arrangement and never fills a rubato bar.",
+    "fake_signs": [
+      "A looping melodic hook over a through-composed form",
+      "A line that keeps the grid through a rubato section",
+      "Virtuosic runs where the style wants a singable phrase",
+      "No dynamic difference between the verse and the bridge"
+    ],
+    "references": [
+      {
+        "artist": "Chico Buarque",
+        "title": "Construção",
+        "why": "A lead line that follows a through-composed form"
+      },
+      {
+        "artist": "Milton Nascimento",
+        "title": "Travessia",
+        "why": "Wide intervals and long notes over a shifting harmony"
+      },
+      {
+        "artist": "Djavan",
+        "title": "Flor de Lis",
+        "why": "A melody that sits on extensions rather than on roots"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "John P. Murphy, Music in Brazil, 2006",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2009",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "No dedicated MPB lead method or transcription study found; the phrasing and the dynamic scale are inferred from recordings",
+        "url": "",
+        "supports": ""
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Brazilian/Lead/samba-funk",
+    "genre": "Brazilian",
+    "instrument": "Lead",
+    "style": "samba-funk",
+    "app_id": null,
+    "also_called": [
+      "samba soul lead",
+      "samba-funk riff line"
+    ],
+    "era_region": "Brazil, Rio de Janeiro, 1970 to 1985, revived since 2000",
+    "tempo_bpm": [
+      95,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight sixteenths with a light samba lilt on the weak notes",
+    "setup": "A clavinet, Rhodes, flute or synth lead with a short percussive attack, no reverb tail, and the same accent map as the guitar riff and the horns.",
+    "skeleton": "A syncopated riff rather than a melody: root, flat seventh and fifth in sixteenths, with the root restated on the 'and' of 2 and the flat seventh as the colour note. It shares the guitar and horn accents and leaves the backbeat empty, so the line is felt as rhythm before it is heard as tune.",
+    "figure_length_bars": 1,
+    "repetition": "The riff repeats as a two-bar loop with the guitar and horns; the lead is the fourth voice on the same accent map, not a soloist.",
+    "variation": "The 'a' of 1 becomes a fifth and the 'a' of 3 returns to the root, which shortens the riff before the repeat.",
+    "phrase_ends": "The last bar lands the root on beat 4 and holds it, the note the horns enter on while the percussion stops.",
+    "sections": {
+      "intro": "The riff alone over the drum break",
+      "verse": "The riff under the vocal, sharing the guitar's accents",
+      "pre_chorus": "The riff moves up a fourth",
+      "chorus": "The riff continues with the horns, a flat seventh on the last sixteenth of every second bar",
+      "bridge": "The lead drops to single stabs on the 'and' of each beat",
+      "breakdown": "Silent; bass and drums",
+      "solo": "The riff continues under the solo, no fills",
+      "outro": "The riff stops on the unison hit with the band"
+    },
+    "dynamics": "The riff sits at 6 and the held root at 5; the lead is level with the guitar riff and under the horns' top voice.",
+    "register": "MIDI 55..84 (clavinet or flute register, above the bass riff; middle C = 60 = C3)",
+    "harmony": "Root, fifth and flat seventh, with the third left to the horns and keys. The flat seventh is the colour that makes the riff Brazilian rather than modal.",
+    "interplay": "Shares the accent map with the guitar riff, the horns and the tamborim, and leaves the backbeat to the snare. Never plays on beat 4 of a chorus bar unless the band hits together.",
+    "fake_signs": [
+      "A lyrical solo over a samba-funk groove instead of a shared riff",
+      "The lead on different accents from the guitar and horns",
+      "A long reverb tail on a part that has to be clipped",
+      "Fills at the end of every four bars"
+    ],
+    "references": [
+      {
+        "artist": "Banda Black Rio",
+        "title": "Maria Fumaça",
+        "why": "A lead line sharing the riff's accents with horns and guitar"
+      },
+      {
+        "artist": "Azymuth",
+        "title": "Jazz Carnival",
+        "why": "A keyboard lead that stays rhythmic rather than lyrical"
+      },
+      {
+        "artist": "Tim Maia",
+        "title": "Sossego",
+        "why": "A short riff under a vocal, with the accents matched across the band"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2009",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated samba-funk lead method or dataset found; the riff and its accent map are inferred from 1970s Rio records",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  }
+]

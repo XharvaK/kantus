@@ -1,0 +1,711 @@
+[
+  {
+    "id": "Disco-Dance/Guitar/disco",
+    "genre": "Disco-Dance",
+    "instrument": "Guitar",
+    "style": "disco",
+    "app_id": null,
+    "also_called": [
+      "disco-chank",
+      "nile-rodgers-style",
+      "disco-rhythm-guitar"
+    ],
+    "era_region": "US (New York, Philadelphia, Miami), 1974-1980",
+    "tempo_bpm": [
+      110,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the chank is placed between the hats, not swung)",
+    "setup": "A clean Stratocaster or a semi-hollow through a Fender Twin or a JC-120, with a compressor and an optional phase pedal; light strings, low action and the tone rolled back so the short chank sits under the vocal",
+    "skeleton": "The fretting hand holds a three-note fragment, root, third and ninth, and the picking hand plays short 16th chops on the 'and' of 1, the 'e' of 2, the 'and' of 3 and the 'e' of 4. Every chord is released immediately by the left hand, so the part is scratch rather than sustain. The downbeat is left to the bass and the kick.",
+    "figure_length_bars": 1,
+    "repetition": "A strict one-bar chank for 8 and 16 bars; the chord changes under the hand while the rhythm stays identical",
+    "variation": "Adds a muted double on the 'a' of 2, opens the last chop to a root, third and fifth fragment, or drops the 'e' of 4 for one bar at a phrase edge",
+    "phrase_ends": "A two-stroke push on the 'e' and 'and' of 4 in bar 4; a four-chop answer across beats 3 and 4 of bar 8, with the flat seventh on the dominant",
+    "sections": {
+      "intro": "Naked chank over the kick and hat, 4 to 8 bars, or a single chord left to ring with the strings",
+      "verse": "Plain chank, low in the mix, with the downbeat and the backbeat left to the bass and snare",
+      "pre_chorus": "The chank doubles to 16ths on the last two beats and the left hand opens the chord",
+      "chorus": "Denser chank with the ninth on top, two chops per beat, brighter tone",
+      "bridge": "Guitar drops out, or a single sustained chord under the strings",
+      "breakdown": "Chank and bass only, or the guitar out for the percussion break",
+      "solo": "The chank continues under a guitar or keyboard solo, with short fills at the phrase ends",
+      "outro": "The chank loops for the DJ, then a final chord on beat 1 with the strings"
+    },
+    "dynamics": "Every chop 6 to 8 with the 'and' of 1 and the 'e' of 4 the strongest; the left hand chokes each chord so no note rings past a 16th; the chorus sits one step louder",
+    "register": "MIDI 55..84 (G3 to C6; middle C = 60 = C3)",
+    "harmony": "Three-note fragments built on the root, the chord third and the ninth; the flat seventh replaces the ninth on dominant chords; no full triads and no open strings",
+    "interplay": "The chank shares the offbeats with the open hi-hat and the piano stabs, so all three hit the same steps and read as one rhythm. The guitar stays out of the bass register and below the vocal, and it leaves the downbeat to the kick and the bass root.",
+    "fake_signs": [
+      "Full six-string barre chords ringing through the bar instead of short chops",
+      "Chops on the beat, which fight the kick and bass instead of answering them",
+      "A distorted or sustained guitar tone in a clean rhythm part",
+      "No left-hand muting, so the chords blur into each other",
+      "The same chank density in the verse and the chorus"
+    ],
+    "references": [
+      {
+        "artist": "Chic",
+        "title": "Le Freak",
+        "why": "The reference chank: short offbeat chops with a muted left hand"
+      },
+      {
+        "artist": "Sister Sledge",
+        "title": "We Are Family",
+        "why": "Guitar and piano sharing the offbeat under a vocal group"
+      },
+      {
+        "artist": "The Trammps",
+        "title": "Disco Inferno",
+        "why": "A chank that stays out of the way of the kit and the horns"
+      },
+      {
+        "artist": "Donna Summer",
+        "title": "Bad Girls",
+        "why": "A rhythm guitar locked to the bass and the open hat"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Nile Rodgers, Le Freak: An Upside Down Story of Family, Disco, and Destiny, 2011",
+        "url": "",
+        "supports": "era_region, setup, skeleton"
+      },
+      {
+        "source": "Peter Shapiro, Turn the Beat Around: The Secret History of Disco, 2005",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Disco-Dance/Guitar/philly-disco",
+    "genre": "Disco-Dance",
+    "instrument": "Guitar",
+    "style": "philly-disco",
+    "app_id": null,
+    "also_called": [
+      "philly-guitar",
+      "philadelphia-disco-guitar",
+      "sweet-philly-guitar"
+    ],
+    "era_region": "Philadelphia, US, 1973-1979",
+    "tempo_bpm": [
+      108,
+      122
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths with a relaxed, behind-the-beat eighth-note feel)",
+    "setup": "A clean Stratocaster or a hollow-body through a clean Fender combo, played with the fingers or a soft pick, with chorus and a little echo; the guitar sits low in the mix behind the Rhodes and the strings",
+    "skeleton": "The guitar plays a clean eighth-note broken chord in the upper middle register: root, third, fifth and ninth, with the top note touched on the second half of each beat. There are no stabs and no muted chops; the part is legato and doubles the Rhodes line rather than marking the beat.",
+    "figure_length_bars": 1,
+    "repetition": "The broken chord repeats for 8 or 16 bars under the verse; the chord changes move the shape but not the rhythm",
+    "variation": "The last beat falls from the fifth to the third, the top note moves from the ninth to the octave, or the guitar drops out for the second half of a bar under the vocal",
+    "phrase_ends": "The broken chord climbs third, fifth, octave and a chromatic approach in the last two beats of bar 4; a two-beat climb into the chorus voicing in bar 8",
+    "sections": {
+      "intro": "A single clean arpeggio under the string statement, 8 bars, low in the mix",
+      "verse": "Eighth-note broken chords behind the Rhodes, no chops",
+      "pre_chorus": "The line climbs to the octave and the chromatic approach, then leaves the last beat to the strings",
+      "chorus": "Wider broken chords with the ninth on top, one step louder",
+      "bridge": "Guitar holds a sustained chord under the key lift, or drops out",
+      "breakdown": "Guitar out, or a single arpeggio under the Rhodes",
+      "solo": "A soft arpeggio under the solo, no fills",
+      "outro": "The broken chord thins to a single held note, then stops with the strings"
+    },
+    "dynamics": "Even and soft, 4 to 6, with no accents; the top note is the brightest at 6 and the inner notes stay at 4, so the guitar blends with the Rhodes",
+    "register": "MIDI 52..80 (E3 to G5; middle C = 60 = C3)",
+    "harmony": "Root, third, fifth, ninth and octave in broken order; major sevenths and ninths on the major chords, minor thirds on the minor chords; no bends",
+    "interplay": "The guitar doubles the Rhodes an octave above the left hand, filling the midrange the rolling bass leaves. It stays below the string line and behind the vocal, and it never marks 2 and 4 with the snare.",
+    "fake_signs": [
+      "A hard chank or muted chop in a legato Philadelphia arrangement",
+      "Broken chords in the same octave as the Rhodes, so the two parts collide",
+      "A distorted or biting guitar tone under a string section",
+      "Bends and vibrato in a part that should be plain",
+      "The guitar louder than the strings in the chorus"
+    ],
+    "references": [
+      {
+        "artist": "MFSB",
+        "title": "TSOP (The Sound of Philadelphia)",
+        "why": "Clean guitar blended under strings and Rhodes"
+      },
+      {
+        "artist": "The O'Jays",
+        "title": "I Love Music",
+        "why": "Sustained broken chords behind a vocal group"
+      },
+      {
+        "artist": "Harold Melvin and the Blue Notes",
+        "title": "Bad Luck",
+        "why": "A soft guitar line that climbs at the phrase end"
+      },
+      {
+        "artist": "Lou Rawls",
+        "title": "See You When I Git There",
+        "why": "Guitar and Rhodes sharing the midrange"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Alice Echols, Hot Stuff: Disco and the Remaking of American Culture, 2010",
+        "url": "",
+        "supports": "era_region, sections, interplay"
+      },
+      {
+        "source": "Peter Shapiro, Turn the Beat Around: The Secret History of Disco, 2005",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated Philadelphia disco guitar method found; the broken-chord part is read from the recordings listed",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Disco-Dance/Guitar/hi-nrg",
+    "genre": "Disco-Dance",
+    "instrument": "Guitar",
+    "style": "hi-nrg",
+    "app_id": null,
+    "also_called": [
+      "high-energy-guitar",
+      "hi-nrg-rhythm-guitar",
+      "machine-disco-guitar"
+    ],
+    "era_region": "US (San Francisco) and UK, 1979-1989",
+    "tempo_bpm": [
+      124,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (machine-tight straight 16ths; the guitar is played or sampled to the grid)",
+    "setup": "A Stratocaster through a bright clean amp with chorus and compression, or a sampled disco guitar lifted from a record; hard pick, light strings and a short release so the eighths cut through the synth bass",
+    "skeleton": "The guitar plays straight eighth-note downstrokes on a two-note root and fifth, on every eighth, from beat 1 to the bar line. The right hand is machine even, the left hand holds the shape, and the part doubles the synth bass pulse an octave above the bass guitar. There is no muting and no space.",
+    "figure_length_bars": 1,
+    "repetition": "The same eighth-note downstrokes for 8 and 16 bars, identical in the verse and the chorus; the arrangement changes by adding or removing the part, not by varying it",
+    "variation": "One muted eighth on the 'a' of 2 or a dead scratch on the 'a' of 4, and a three-chord push on beat 4 at a section change",
+    "phrase_ends": "A muted eighth in the last beat of bar 4; three pushed chords on beat 4 of bar 8, the last left to ring into the chorus",
+    "sections": {
+      "intro": "Guitar enters with the synth bass, hard eighths, 8 bars",
+      "verse": "Straight eighths under the piano and vocal, no fills",
+      "pre_chorus": "The eighths thin to quarter notes for two bars, then return harder",
+      "chorus": "Full eighths doubled by the synth, highest level",
+      "bridge": "Guitar out for the synth break, or a single sustained chord",
+      "breakdown": "One muted eighth per beat under the build",
+      "solo": "Eighths continue under the synth solo",
+      "outro": "The eighths stop on a cold beat-1 hit"
+    },
+    "dynamics": "Hard and even at 8, with the last eighth of a phrase at 9; no ghost notes and no drop in level between the verse and the chorus",
+    "register": "MIDI 52..84 (E3 to C6; middle C = 60 = C3)",
+    "harmony": "Two-note root and fifth shapes only, moved with the chord; no thirds, no sevenths and no extensions, because the synth and piano carry the harmony",
+    "interplay": "The guitar doubles the synth bass pulse, so it has to land with the bass and the piano on the same eighths and stay out of the low register. It leaves the offbeat stabs to the keys and the brass and never competes with the vocal.",
+    "fake_signs": [
+      "A loose, humanised eighth-note strum in a machine-tight arrangement",
+      "Full chords with thirds and sevenths where the style wants root and fifth",
+      "A distorted rock tone instead of a bright clean chorus sound",
+      "Guitar fills at the section changes instead of a simple push",
+      "The guitar dropping out of the chorus, so the pulse thins"
+    ],
+    "references": [
+      {
+        "artist": "Sylvester",
+        "title": "You Make Me Feel (Mighty Real)",
+        "why": "A bright guitar doubling the synth bass pulse"
+      },
+      {
+        "artist": "Patrick Cowley",
+        "title": "Menergy",
+        "why": "Machine eighths locked to a drum machine"
+      },
+      {
+        "artist": "Dead or Alive",
+        "title": "You Spin Me Round (Like a Record)",
+        "why": "Hard clean eighths under a synth hook"
+      },
+      {
+        "artist": "Divine",
+        "title": "Native Love (Step by Step)",
+        "why": "A sampled guitar pulse at the top of the tempo range"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture, 1998",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup, sections"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated hi-NRG guitar method found; the eighth-note pulse is described from the recordings listed",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Disco-Dance/Guitar/italo-disco",
+    "genre": "Disco-Dance",
+    "instrument": "Guitar",
+    "style": "italo-disco",
+    "app_id": null,
+    "also_called": [
+      "italo-guitar",
+      "italo-arpeggio-guitar",
+      "italo-machine-guitar"
+    ],
+    "era_region": "Italy and central Europe, 1983-1989",
+    "tempo_bpm": [
+      100,
+      128
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (drum-machine straight 16ths)",
+    "setup": "A thin single-coil guitar through a chorus and a short delay, or a synth doubling the arpeggio; the guitar sits high and bright above the piano and below the synth lead",
+    "skeleton": "The guitar plays a continuous 16th arpeggio, root, third, fifth, octave, back down and up again, one note at a time. The pattern never rests and never changes direction except at the bar turn. It doubles the synth arpeggio an octave below, so the machine line sounds like two players.",
+    "figure_length_bars": 1,
+    "repetition": "One bar of 16th arpeggio repeats for 8 and 16 bars; the chord changes move the shape and the rhythm never varies",
+    "variation": "The top note of the second group moves to the fifth, the last octave falls back to the fifth, or the arpeggio runs up the chord in 16ths at the phrase end",
+    "phrase_ends": "The pattern turns over on beat 3 and closes on the fifth in bar 4; a 16th run up the chord with a chromatic approach on the 'and' of 4 in bar 8",
+    "sections": {
+      "intro": "Arpeggio and drums alone, 8 bars, filter opening",
+      "verse": "The plain 16th arpeggio under the vocal, thin and bright",
+      "pre_chorus": "The arpeggio climbs to the octave and stays there for two bars",
+      "chorus": "The arpeggio doubles with the synth an octave up, wider chorus",
+      "bridge": "Guitar out, or the arpeggio alone with the drum machine",
+      "breakdown": "A single held chord under the filter, then the arpeggio returns",
+      "solo": "The arpeggio continues under the synth solo",
+      "outro": "The arpeggio loops while the filter closes, then a cold stop"
+    },
+    "dynamics": "Even 16ths at 5 to 6 with the octave at 7; no accents inside the bar and no ghost notes, because the machine pattern is even by design",
+    "register": "MIDI 55..86 (G3 to D6; middle C = 60 = C3)",
+    "harmony": "Root, third, fifth and octave of the chord in a fixed order; minor thirds on the minor chords, major thirds on the major chords; no sevenths and no added ninths",
+    "interplay": "The guitar doubles the synth arpeggio an octave down, so the two must run the same order of notes on the same 16ths. It stays above the piano and below the lead, and the chord stabs are left to the piano.",
+    "fake_signs": [
+      "An arpeggio that changes direction randomly instead of following the chord",
+      "Block chords or strums in a part that should be one note at a time",
+      "A guitar in the same octave as the synth arpeggio",
+      "A dry, wide plectrum tone instead of the thin chorused sound",
+      "The arpeggio stopping when the chord changes instead of running through"
+    ],
+    "references": [
+      {
+        "artist": "Baltimora",
+        "title": "Tarzan Boy",
+        "why": "A guitar arpeggio doubling the synth under a hook"
+      },
+      {
+        "artist": "Gazebo",
+        "title": "I Like Chopin",
+        "why": "A bright arpeggio over a machine four"
+      },
+      {
+        "artist": "Ryan Paris",
+        "title": "Dolce Vita",
+        "why": "A continuous 16th figure under the vocal"
+      },
+      {
+        "artist": "Sabrina",
+        "title": "Boys (Summertime Love)",
+        "why": "Guitar and synth arpeggio in parallel"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Reynolds, Rip It Up and Start Again: Postpunk 1978-1984, 2005",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup, sections"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer: A Comprehensive Guide to Understanding, Programming, Playing, and Recording the Ultimate Electronic Music Instrument, 2014",
+        "url": "",
+        "supports": "setup"
+      },
+      {
+        "source": "No dedicated Italo-disco guitar method found; the arpeggio practice is read from the recordings listed",
+        "url": "",
+        "supports": "skeleton, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Disco-Dance/Guitar/eurodance",
+    "genre": "Disco-Dance",
+    "instrument": "Guitar",
+    "style": "eurodance",
+    "app_id": null,
+    "also_called": [
+      "euro-guitar",
+      "90s-dance-guitar",
+      "offbeat-dance-guitar"
+    ],
+    "era_region": "Germany, Italy, Netherlands and Sweden, 1992-1999",
+    "tempo_bpm": [
+      126,
+      145
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (hard-quantised straight 16ths)",
+    "setup": "A sampled or replayed clean guitar through a compressor and a short plate, doubling the offbeat piano stabs; no drive and no sustain, the note stops before the next kick",
+    "skeleton": "Short root-and-fifth stabs on every offbeat 8th, one per beat, with the last offbeat of the bar accented. The guitar doubles the piano stab and the offbeat bass pump, so the three land on the same step. It plays nothing on the beats, which belong to the kick and the bass.",
+    "figure_length_bars": 1,
+    "repetition": "A strict one-bar loop for 8 and 16 bars, identical under the rap verse and the sung chorus except for level",
+    "variation": "A softer double on the 'a' of 2 and another on the 'a' of 4, or eight-note pushes instead of offbeat stabs in the last two beats before the chorus",
+    "phrase_ends": "A softer double on the 'a' of 4 in bar 4; eight-note pushes in beats 3 and 4 of bar 8, with the last offbeat accented into the chorus",
+    "sections": {
+      "intro": "Offbeat stabs with the piano hook, 8 bars",
+      "verse": "Guitar out, or a single quiet stab per bar under the rap",
+      "pre_chorus": "The stabs return on the last two beats of each bar as a build",
+      "chorus": "Full offbeat stabs with the piano, doubled and compressed",
+      "bridge": "Guitar out under the piano and voice",
+      "breakdown": "One stab per bar, filtered",
+      "solo": "Offbeat stabs under the synth lead",
+      "outro": "The offbeat loop stops on a cold beat-1 hit"
+    },
+    "dynamics": "Offbeat stabs at 8 with the 'and' of 4 at 9; the doubles sit at 7; there is no ghost note and no accent on the beats",
+    "register": "MIDI 50..82 (D3 to A#5; middle C = 60 = C3)",
+    "harmony": "Root and fifth only, with the occasional third added on the last stab; the piano and the synth carry the extensions",
+    "interplay": "The guitar, the piano and the bass all hit the offbeat together, so the guitar has to be short enough not to smear the pump. It leaves the beats to the kick and the rap vocal and stays below the synth hook.",
+    "fake_signs": [
+      "Guitar stabs on the beat instead of the offbeat, which breaks the pump",
+      "A sustained or distorted guitar under a rap verse",
+      "Full chords with sevenths in a root-and-fifth part",
+      "A live, loose guitar in a hard-quantised arrangement",
+      "Guitar fills instead of a build at the pre-chorus"
+    ],
+    "references": [
+      {
+        "artist": "Snap!",
+        "title": "Rhythm Is a Dancer",
+        "why": "Offbeat stabs behind a rap verse"
+      },
+      {
+        "artist": "Haddaway",
+        "title": "What Is Love",
+        "why": "Guitar doubling the offbeat piano pump"
+      },
+      {
+        "artist": "Corona",
+        "title": "The Rhythm of the Night",
+        "why": "Short clean stabs over a dry four"
+      },
+      {
+        "artist": "2 Unlimited",
+        "title": "No Limit",
+        "why": "Hard offbeat chords at the top of the tempo range"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture, 1998",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "John Seabrook, The Song Machine: Inside the Hit Factory, 2015",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup, sections"
+      },
+      {
+        "source": "No dedicated Eurodance guitar method found; the offbeat stab practice is described from the recordings listed",
+        "url": "",
+        "supports": "skeleton, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Disco-Dance/Guitar/nu-disco",
+    "genre": "Disco-Dance",
+    "instrument": "Guitar",
+    "style": "nu-disco",
+    "app_id": null,
+    "also_called": [
+      "neo-disco-guitar",
+      "played-disco-guitar",
+      "filter-disco-guitar"
+    ],
+    "era_region": "Europe and US, 2001-present",
+    "tempo_bpm": [
+      100,
+      124
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths with a played, slightly behind-the-beat chank)",
+    "setup": "A Stratocaster or a Telecaster through a clean amp with a wah or an envelope filter, played with the fingers and a light touch; old strings and low action for the dead notes, which are as important as the chords",
+    "skeleton": "The fretting hand holds a shell fragment, root, third and flat seventh, and the picking hand plays it on the 'e' of each beat with dead scratches between. The downbeat is left open for the bass, and the part alternates a chord, a scratch, a chord, a scratch. It is a funk chank, not a disco chank.",
+    "figure_length_bars": 1,
+    "repetition": "A one-bar chank repeats for 8 bars; the same shapes return with one ghost stroke moved, so the pattern breathes",
+    "variation": "The beat-3 and beat-4 fragments open from the flat seventh to the ninth, a chord moves from the 'e' to the 'a', or the last scratch is dropped for a bar",
+    "phrase_ends": "A chord and scratch fill in the last beat of bar 4; doubled chord hits with the ninth across beats 3 and 4 of bar 8, ending on a dead scratch",
+    "sections": {
+      "intro": "Filtered chank after the drums and bass, 8 bars",
+      "verse": "The two-bar chank with the filter narrow and the dead notes audible",
+      "pre_chorus": "The ninth replaces the flat seventh and the filter opens",
+      "chorus": "Wider chank, more chord hits, brighter filter",
+      "bridge": "Guitar out for the groove break, or a single sustained chord",
+      "breakdown": "A filtered chord swell under the vocal",
+      "solo": "The chank continues under the Rhodes or guitar solo",
+      "outro": "The chank thins to scratches and chords, then the filter closes"
+    },
+    "dynamics": "Played and uneven at 6 to 8 for the chords and 3 for the scratches; the downbeat is silent and the 'e' of each beat is the strongest point",
+    "register": "MIDI 48..82 (C3 to A#5; middle C = 60 = C3)",
+    "harmony": "Shell fragments with the flat seventh and the ninth; minor sevenths on the minor chords, dominant sevenths on the dominant chords; the ninth replaces the seventh in the chorus",
+    "interplay": "The chank leaves the downbeat to the bass and the offbeats to the clavinet, and its dead scratches sit in the gaps the conga leaves. The guitar answers the vocal rather than filling every 16th.",
+    "fake_signs": [
+      "A quantised chank with none of the dead-note scratches",
+      "Block chords on every beat with no holes for the bass",
+      "Plain triads with no seventh or ninth",
+      "A bright modern distortion instead of a clean filtered tone",
+      "The same chank in the verse and the groove break"
+    ],
+    "references": [
+      {
+        "artist": "Metro Area",
+        "title": "Miura",
+        "why": "A played chank with dead notes over a live disco groove"
+      },
+      {
+        "artist": "Hercules and Love Affair",
+        "title": "Blind",
+        "why": "Clean guitar inside a full live arrangement"
+      },
+      {
+        "artist": "Todd Terje",
+        "title": "Inspector Norse",
+        "why": "A chank with holes for the bass"
+      },
+      {
+        "artist": "Lindstrom",
+        "title": "I Feel Space",
+        "why": "Filtered guitar inside a cosmic loop"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Reynolds, Retromania: Pop Culture's Addiction to Its Own Past, 2011",
+        "url": "",
+        "supports": "era_region, sections, interplay"
+      },
+      {
+        "source": "Peter Shapiro, Turn the Beat Around: The Secret History of Disco, 2005",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated nu-disco guitar method found; the chank and dead-note placement are read from the recordings listed",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Disco-Dance/Guitar/french-touch",
+    "genre": "Disco-Dance",
+    "instrument": "Guitar",
+    "style": "french-touch",
+    "app_id": null,
+    "also_called": [
+      "french-house-guitar",
+      "filtered-guitar-loop",
+      "filtered-guitar-stab"
+    ],
+    "era_region": "France, 1995-2008",
+    "tempo_bpm": [
+      100,
+      124
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (sample-tight straight 16ths; the timing belongs to the sampled loop)",
+    "setup": "A sampled disco guitar loop, or a clean Stratocaster through a resonant low-pass filter with a long release; the amp is clean and the filter pedal is the performance",
+    "skeleton": "The guitar plays two three-note chords per bar, one on the 'and' of 1 and one on the 'and' of 3, and holds each one for the rest of its half bar. The downbeats are silent. There are no scratches and no chops; the chord tail and the filter carry the groove.",
+    "figure_length_bars": 1,
+    "repetition": "A one-bar loop repeats for 8 and 16 bars without variation; the filter and the mute are the arrangement",
+    "variation": "The second chord moves from the 'and' of 3 to the 'a' of 3, opens from the ninth to the fifth, or drops out for a bar in the filter break",
+    "phrase_ends": "The second chord moves to beat 3 in bar 4 and rings across the last beat; a held chord on beat 3 of bar 8 that rings into the filter opening",
+    "sections": {
+      "intro": "The loop with the filter half closed, 8 to 16 bars",
+      "verse": "Two chords per bar, filter half open, vocal on top",
+      "pre_chorus": "The filter sweeps open over 4 bars",
+      "chorus": "Filter fully open, chords wider and brighter",
+      "bridge": "Filter break with the guitar narrowed or out",
+      "breakdown": "A single filtered chord per bar under the vocoder",
+      "solo": "The loop continues under the lead with the filter moving",
+      "outro": "The filter closes on the loop, then a hard edit"
+    },
+    "dynamics": "Even chord attacks at 6, no accents; the apparent dynamics come from the filter, and the strokes stay identical from the intro to the outro",
+    "register": "MIDI 52..82 (E3 to A#5; middle C = 60 = C3)",
+    "harmony": "Three-note chords with the ninth or the fifth on top; major and minor sevenths on the implied harmony; no plain triads and no bass notes",
+    "interplay": "The chord tail fills the space the bass leaves while the filter is open, and the loop sits above the vocal and below the string or brass layer. The guitar and the keys share the filter, so they brighten and darken together.",
+    "fake_signs": [
+      "Short dry chops with no tail in a filtered loop",
+      "No filter movement across the section",
+      "A plain triad with no ninth on top",
+      "A chord on every beat, so the loop has no space",
+      "A live, loose guitar over a sample-tight arrangement"
+    ],
+    "references": [
+      {
+        "artist": "Daft Punk",
+        "title": "One More Time",
+        "why": "A filtered guitar and chord loop with a long tail"
+      },
+      {
+        "artist": "Stardust",
+        "title": "Music Sounds Better with You",
+        "why": "One loop carried by the filter"
+      },
+      {
+        "artist": "Modjo",
+        "title": "Lady (Hear Me Tonight)",
+        "why": "A sampled guitar under a dry kit"
+      },
+      {
+        "artist": "Cassius",
+        "title": "1999",
+        "why": "Filter-house chords with a hard attack and a soft tail"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ben Cardew, Daft Punk's Discovery: The Future Unfurled, 2021",
+        "url": "",
+        "supports": "era_region, sections, setup"
+      },
+      {
+        "source": "Simon Reynolds, Retromania: Pop Culture's Addiction to Its Own Past, 2011",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "No dedicated French touch guitar method found; the filtered loop practice is described from the recordings listed",
+        "url": "",
+        "supports": "skeleton, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  }
+]

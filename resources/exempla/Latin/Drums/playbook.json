@@ -1,0 +1,983 @@
+[
+  {
+    "id": "Latin/Drums/salsa",
+    "genre": "Latin",
+    "instrument": "Drums",
+    "style": "salsa",
+    "app_id": "latin",
+    "also_called": [
+      "salsa dura",
+      "salsa romantica",
+      "New York salsa"
+    ],
+    "era_region": "Cuba and New York, about 1955 to 1980, still current",
+    "tempo_bpm": [
+      160,
+      220
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the lilt comes from the percussion phrasing, not from a swing ratio)",
+    "setup": "Timbale-led kit: 14 and 15 inch timbales or a snare and two rack toms, 20 inch bass drum, 14 inch hi-hat, ride, mambo bell or cowbell, and cross-stick on the snare for the clave",
+    "skeleton": "Cascara on the ride or the timbale shell, two bars barred to the clave. In 2-3, bar 1 is the two-side (the 'and' of 1, beat 2, beat 3, beat 4) and bar 2 the three-side (beat 1, beat 2, the 'and' of 2, the 'and' of 3, the 'and' of 4). Bass drum on the clave's bombo (the 'and' of 2) and ponche (beat 4), hi-hat foot on 2 and 4. In the coro the ride moves to the mambo bell and runs continuous 8ths with the accent on 1 and 3. The arrangement is in 2-3 or 3-2 and stays there; in 3-2 the two bars swap, so the phrase starts on the three-side.",
+    "figure_length_bars": 2,
+    "repetition": "The two-bar cascara cycle repeats for a whole section; it is never cut to a one-bar loop, because the clave it is barred to is two bars long.",
+    "variation": "Moves one or two cascara strokes, adds a bass-drum push on beat 2 or the 'and' of 4, opens the bell for the coro and closes it for the verse.",
+    "phrase_ends": "Bar 4 gets a two-stroke pickup on its last beat, bar 8 a four-stroke tom cascade, and a written corte lands on the last side of the clave.",
+    "sections": {
+      "intro": "Cascara alone or with piano for 4 to 8 bars, no bell",
+      "verse": "Cascara on the shell, quiet, bass drum on the bombo, no bell and no toms",
+      "pre_chorus": "The puente: cascara continues, piano montuno rises, the last bar takes a fill",
+      "chorus": "Coro: mambo bell on, snare on 2 and 4, crash on bar 1, toms for the mo\u00f1as",
+      "bridge": "Mambo: bell plus written brass kicks, the kit plays the hits with the band",
+      "breakdown": "Cascara only, bass drum out, one bar of toms back in",
+      "solo": "The timbale solo happens here, the kit keeps cascara or the bell underneath",
+      "outro": "Bell to a unison corte, then a fill into the last hit"
+    },
+    "dynamics": "Cascara 3 to 6 with the accents on the strokes that agree with the clave; mambo bell 6 to 9 with a crescendo into each four-note group; bass drum 6 to 8; almost no ghost notes on the snare.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks with the bass tumbao through the bass drum, marks the clave's two-side so the band stays on the same side, and leaves the mambo bell lines to the timbalero when the band has one.",
+    "fake_signs": [
+      "A one-bar clave or cascara looped every bar, so the two bars never alternate",
+      "A rock backbeat with the kick on 1 and 3, which is a pop beat with congas on top",
+      "Cascara and mambo bell running at the same time in the same section",
+      "Bass drum on every beat, which erases the bombo and ponche placement",
+      "Toms filling on every fourth bar instead of at the written cortes"
+    ],
+    "references": [
+      {
+        "artist": "Celia Cruz with La Sonora Matancera",
+        "title": "Yerbero Moderno",
+        "why": "Cascara and bell behind a son-derived salsa vocal, with the bass drum on the bombo"
+      },
+      {
+        "artist": "Tito Puente",
+        "title": "El Cayuco",
+        "why": "Timbale-led mambo bell and cascara over a hard bass tumbao"
+      },
+      {
+        "artist": "Eddie Palmieri",
+        "title": "Vamonos Pa'l Monte",
+        "why": "Bell and cascara trading under a piano montuno, with the coro starting the montuno section"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Frank Malabe and Bob Weiner, Afro-Cuban Rhythms for Drumset, 1990",
+        "url": "",
+        "supports": "skeleton, dynamics, phrase_ends"
+      },
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "sections, variation"
+      },
+      {
+        "source": "Lincoln Goines and Robby Ameen, Funkifying the Clave: Afro-Cuban Grooves for Bass and Drums, 1996",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "MDB Drums (annotated MedleyDB subset), Southall, Wu, Lerch and Hockman, 2017",
+        "url": "https://github.com/CarlSouthall/MDBDrums",
+        "supports": "repetition, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Latin/Drums/son-montuno",
+    "genre": "Latin",
+    "instrument": "Drums",
+    "style": "son-montuno",
+    "app_id": null,
+    "also_called": [
+      "son",
+      "son montuno",
+      "son cubano"
+    ],
+    "era_region": "Cuba, about 1920 to 1960, revived from the 1990s",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, relaxed and slightly behind the beat)",
+    "setup": "Small kit or timbales plus snare: 20 inch bass drum, snare with cross-stick, bongos or a bongo substitute, 14 inch hi-hat, no bell in the verse",
+    "skeleton": "Kick on the clave's bombo (the 'and' of 2) and ponche (beat 4). Snare carries the bongo martillo as even 8ths with the accents on 1 and 3. Cross-stick plays the 2-side in bar 1 (beats 2 and 3) and the 3-side in bar 2 (beat 1, the 'and' of 2 and beat 4). The verse has no cascara and no bell; the montuno section adds the bell and the congas. Clave is the two-bar timeline, cascara the timbale shell pattern (not used here), tumbao the bass and conga anticipation, and montuno the piano's repeating figure, so the kit's job is the clave marker and the martillo.",
+    "figure_length_bars": 2,
+    "repetition": "The martillo repeats for the whole verse without ornament; the kit changes at the montuno rather than every bar.",
+    "variation": "Adds a soft ghost on the 'a' of 4 or a kick on the 'and' of 4, opens the hi-hat, and hands the timekeeping to the bell when the montuno starts.",
+    "phrase_ends": "Small two-drum fill on the last beat of bar 4, a low three-drum fill across bar 8 into the montuno, then the coro takes over.",
+    "sections": {
+      "intro": "Guajeo on guitar or tres with bongo, no kit",
+      "verse": "Voice over the martillo, kick on the bombo, no bell",
+      "pre_chorus": "The puente adds conga and a rising piano guajeo",
+      "chorus": "Montuno: bell on, congas in, piano guajeo forward, kit fuller",
+      "bridge": "Mambo: brass enters, bell and piano tighten, then back to the montuno",
+      "breakdown": "Kit out, guitar and voice only",
+      "solo": "Tres or piano solo over the martillo and bass tumbao",
+      "outro": "Coro repeats, then a corte on the last clave side"
+    },
+    "dynamics": "Martillo 3 to 5, kick 5 to 7, bell 6 to 8 in the montuno; the son is quieter than salsa at every point.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The kick doubles the bass tumbao, the martillo stays under the voice, and the piano montuno and the bass take turns on the 'and' of 2 so they never clash.",
+    "fake_signs": [
+      "Salsa density at son tempo: bell, brass and busy congas from bar 1",
+      "Piano comping block chords on the beat instead of a barred guajeo",
+      "Cross-stick on every beat, which turns the clave marker into a pulse",
+      "Bass playing the salsa figure with no space for the slower tempo"
+    ],
+    "references": [
+      {
+        "artist": "Compay Segundo",
+        "title": "Chan Chan",
+        "why": "The son guitar guajeo and the light martillo under a voice"
+      },
+      {
+        "artist": "Beny More",
+        "title": "Bonito y Sabroso",
+        "why": "Big-band son with the montuno section opening into the coro"
+      },
+      {
+        "artist": "Buena Vista Social Club",
+        "title": "El Cuarto de Tula",
+        "why": "Montuno vamp with congas and bell entering over the tumbao"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Frank Malabe and Bob Weiner, Afro-Cuban Rhythms for Drumset, 1990",
+        "url": "",
+        "supports": "skeleton, dynamics, phrase_ends"
+      },
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "sections, variation"
+      },
+      {
+        "source": "Ed Uribe, The Essence of Afro-Cuban Percussion and Drum Set, 1996",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "MDB Drums (annotated MedleyDB subset), Southall, Wu, Lerch and Hockman, 2017",
+        "url": "https://github.com/CarlSouthall/MDBDrums",
+        "supports": "repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Latin/Drums/cha-cha-cha",
+    "genre": "Latin",
+    "instrument": "Drums",
+    "style": "cha-cha-cha",
+    "app_id": null,
+    "also_called": [
+      "chachacha",
+      "chachacha cubano"
+    ],
+    "era_region": "Cuba, about 1950 to 1970, still played",
+    "tempo_bpm": [
+      110,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths with a light bounce, no swing ratio)",
+    "setup": "Light kit: 18 or 20 inch bass drum, snare or timbales, 13 or 14 inch hi-hat, ride, guiro or shaker as the timekeeper",
+    "skeleton": "Ride keeps 8ths with the downbeats heavier, kick on 1 and 3 with a pickup on the 'and' of 4, and the toms play the cha-cha-cha cell on beat 4 and the 'and' of 4 into beat 1 of the next bar. That three-note cell crosses the barline, which is what separates the style from a slow mambo. The cell is not the clave, not the cascara and not the tumbao: the clave is the two-bar timeline, the cascara belongs to the verse timbales, the tumbao to the bass, and the montuno to the piano.",
+    "figure_length_bars": 2,
+    "repetition": "The cell repeats every two bars; the ride, kick and cell lock and are not varied inside a section.",
+    "variation": "Moves the cell's first stroke, adds a soft kick on beat 2, and thickens the cell with one extra tom stroke at the puente.",
+    "phrase_ends": "Last beat of bar 4 gets a two-stroke pickup; bar 8 gets a four-stroke snare ramp into a high tom; the written ending is a short corte, not a big stop.",
+    "sections": {
+      "intro": "Guiro and piano alone, 4 bars",
+      "verse": "Voice over ride 8ths, kick on 1 and 3, cell quiet on the toms",
+      "pre_chorus": "The puente adds the cell on every bar and a light fill",
+      "chorus": "Coro: cell answers the vocal, ride forward, bass pickup on the 'and' of 4",
+      "bridge": "Mambo: brass stabs, heavier ride bell, cell doubled",
+      "breakdown": "Guiro only under the voice",
+      "solo": "Flute or violin solo over the full groove",
+      "outro": "Cell repeats, then a light corte"
+    },
+    "dynamics": "Ride 4 to 6 with the downbeat heavier, cell 5 to 7, kick 5 to 7; the style is light and the fills are short.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The cell answers the vocal, the kick marks 1 and 3 with the bass, and the kit stays out of the guiro's 16ths and the flute's line.",
+    "fake_signs": [
+      "Mambo density and tempo, which turns the style into a fast salsa",
+      "The cha-cha-cha cell played on the beat instead of across the barline",
+      "A rock backbeat under the guiro",
+      "Long tom fills that cover the flute or violin pickup"
+    ],
+    "references": [
+      {
+        "artist": "Enrique Jorrin",
+        "title": "La Enganadora",
+        "why": "The original cha-cha-cha cell in the violins over the guiro"
+      },
+      {
+        "artist": "Tito Puente",
+        "title": "Oye Como Va",
+        "why": "The cell and the piano guajira locked under the melody"
+      },
+      {
+        "artist": "Richard Egues y la Orquesta Aragon",
+        "title": "El Bodeguero",
+        "why": "Flute-led cha-cha-cha with the cell crossing the barline"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Frank Malabe and Bob Weiner, Afro-Cuban Rhythms for Drumset, 1990",
+        "url": "",
+        "supports": "skeleton, dynamics, phrase_ends"
+      },
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "sections, variation"
+      },
+      {
+        "source": "Ed Uribe, The Essence of Afro-Cuban Percussion and Drum Set, 1996",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Latin/Drums/mambo",
+    "genre": "Latin",
+    "instrument": "Drums",
+    "style": "mambo",
+    "app_id": null,
+    "also_called": [
+      "mambo cubano",
+      "mambo big band"
+    ],
+    "era_region": "Cuba and New York, about 1945 to 1965",
+    "tempo_bpm": [
+      170,
+      210
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, hard and even)",
+    "setup": "Big-band kit with timbales: 20 or 22 inch bass drum, snare, two rack toms, 14 inch hi-hat, ride, mambo bell, crash",
+    "skeleton": "Mambo bell on continuous 8ths with the accent on 1 and 3 and a crescendo into each four-note group, kick on the marcato 1 and 3, snare on 2 and 4. The bell replaces the cascara for the loud sections, and the toms and bell take the mambo breaks. Clave stays the two-bar timeline, the tumbao stays with the bass and the montuno with the piano; the bell is the kit's own mambo voice.",
+    "figure_length_bars": 1,
+    "repetition": "The bell figure repeats for a whole mambo section; the band's written kicks land on top of it and do not change it.",
+    "variation": "Adds a kick on beat 2, a ghost on the 'and' of 4, and hands the last bar to a snare and tom cascade before the next section.",
+    "phrase_ends": "Bar 4 ends with a two-stroke pickup, bar 8 with a snare-to-tom cascade; the mambo break itself ends on a written brass and drum hit.",
+    "sections": {
+      "intro": "Bell and brass riff, 4 to 8 bars",
+      "verse": "Theme: bell, kick on 1 and 3, snare on 2 and 4",
+      "pre_chorus": "Coro: voice over the vamp, brass answers in the gaps",
+      "chorus": "Mambo: full bell, kit plays the written kicks, solos open",
+      "bridge": "Return to the theme with the bell louder",
+      "breakdown": "Bell alone, then a drum break",
+      "solo": "Timbale or conga solo over the bell and tumbao",
+      "outro": "Riff, then a unison corte with a fill"
+    },
+    "dynamics": "Bell 7 to 9 with the crescendo inside each group, kick 7 to 8, snare 6 to 7; the style is loud and even, not delicate.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The bell and the bass drum accent the same two positions, the snare leaves the bell's accents alone, and the brass riffs land in the gaps rather than over the coro.",
+    "fake_signs": [
+      "Tempo under 160 with salsa density, which reads as a fast son",
+      "Bell looped as a flat one-bar figure with no crescendo",
+      "Snare filling on every fourth bar instead of at the written breaks",
+      "Kick on every beat, which flattens the marcato"
+    ],
+    "references": [
+      {
+        "artist": "Perez Prado",
+        "title": "Mambo No. 5",
+        "why": "The bell and brass riff over a hard marcato"
+      },
+      {
+        "artist": "Tito Rodriguez",
+        "title": "Mama Guela",
+        "why": "Mambo coro and brass answers over the bell"
+      },
+      {
+        "artist": "Machito and his Afro-Cubans",
+        "title": "Tanga",
+        "why": "The mambo section opening into solos over the bell and tumbao"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Tito Puente and Jim Payne, Drumming with the Mambo King, 2000",
+        "url": "",
+        "supports": "skeleton, phrase_ends, dynamics"
+      },
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "sections, variation"
+      },
+      {
+        "source": "Ed Uribe, The Essence of Afro-Cuban Percussion and Drum Set, 1996",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "MDB Drums (annotated MedleyDB subset), Southall, Wu, Lerch and Hockman, 2017",
+        "url": "https://github.com/CarlSouthall/MDBDrums",
+        "supports": "repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Latin/Drums/bolero",
+    "genre": "Latin",
+    "instrument": "Drums",
+    "style": "bolero",
+    "app_id": null,
+    "also_called": [
+      "bolero cubano",
+      "bolero son"
+    ],
+    "era_region": "Cuba, about 1930 to 1960, still played",
+    "tempo_bpm": [
+      60,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (triplet subdivision: the accompaniment arpeggiates in 8th triplets over 4/4)",
+    "setup": "Soft kit or brushes: 18 inch bass drum, snare with brushes or cross-stick, 13 inch hi-hat, a shaker or soft ride, no crash except at the very end",
+    "skeleton": "The kit keeps a triplet pulse (a shaker or brush would carry it), the bass drum follows the bolero bass on 1, the 'and' of 2, 3 and 4, and the cross-stick answers on 2 and 4. No backbeat, no build, nothing above a medium velocity.",
+    "figure_length_bars": 1,
+    "repetition": "The triplet pulse and the cross-stick answer repeat unchanged for the whole song; the variation is in the vocal and the strings.",
+    "variation": "Adds a soft kick on the last triplet of beat 4 and a cross-stick pickup into the next bar; the pulse itself does not move.",
+    "phrase_ends": "Bar 4 gets a soft triplet fill on two toms, bar 8 the same with a brush swirl; the coda slows rather than filling.",
+    "sections": {
+      "intro": "Arpeggio alone, 4 bars, often rubato",
+      "verse": "Voice over the triplet pulse and the cross-stick on 2 and 4",
+      "pre_chorus": "The bridge lifts with strings, kit unchanged",
+      "chorus": "Final verse adds a soft cymbal swell, no backbeat",
+      "bridge": "Instrumental verse with a counter-melody",
+      "breakdown": "Voice and guitar only, kit out",
+      "solo": "Guitar or piano solo over the pulse",
+      "outro": "Coda: pulse slows to a held tonic chord"
+    },
+    "dynamics": "Everything 2 to 5; the loudest stroke in a bolero is still softer than a salsa verse.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The kit follows the bass, stays under the voice, and leaves the triplet arpeggio to the guitar or piano; nothing in the kit competes with the singer.",
+    "fake_signs": [
+      "Any backbeat or drum build, which turns it into a pop ballad",
+      "Straight 16ths instead of triplets",
+      "Percussion louder than the vocal",
+      "A crash on every section change"
+    ],
+    "references": [
+      {
+        "artist": "Ibrahim Ferrer",
+        "title": "Dos Gardenias",
+        "why": "Bolero with a soft triplet arpeggio and a vocal-first balance"
+      },
+      {
+        "artist": "Omara Portuondo",
+        "title": "Veinte Anos",
+        "why": "The bolero form and the guitar arpeggio under a female voice"
+      },
+      {
+        "artist": "Trio Los Panchos",
+        "title": "Besame Mucho",
+        "why": "The classic bolero trio texture and its slow triplet accompaniment"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "form, tempo, sections"
+      },
+      {
+        "source": "iASO Records, Bachata Breakdown: Percussion, 2013",
+        "url": "https://www.iasorecords.com/release/bachata-breakdown-en-vivo",
+        "supports": "bass rhythm, tempo"
+      },
+      {
+        "source": "No dedicated bolero drumset method found; the kit translation rests on the bolero bass rhythm and on the recordings cited",
+        "url": "",
+        "supports": "skeleton, interplay, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Latin/Drums/cumbia",
+    "genre": "Latin",
+    "instrument": "Drums",
+    "style": "cumbia",
+    "app_id": null,
+    "also_called": [
+      "cumbia sonidera",
+      "cumbia villera",
+      "chicha"
+    ],
+    "era_region": "Colombia, about 1950 to the present, with Mexican and Argentine variants",
+    "tempo_bpm": [
+      85,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      },
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the bounce comes from the two-beat pulse)",
+    "setup": "Small kit: 18 or 20 inch bass drum, snare or timbales, cowbell or woodblock, guacharaca or shaker, no ride wash",
+    "skeleton": "Kick plays the 'pum-pa' on beat 1 and the 'and' of 2, cross-stick or woodblock stands in for the llamador on beat 2, and the shaker carries the guacharaca's continuous 16ths with the long scrape on each beat. There is no clave and no cascara.",
+    "figure_length_bars": 1,
+    "repetition": "The guacharaca and the pum-pa repeat for the whole section; the tambor alegre part is the improvised layer and is not written here.",
+    "variation": "Adds a light kick on the 'and' of 1, lifts the guacharaca accent on the 'and' of 2, and lets the toms answer in the last bar.",
+    "phrase_ends": "Bar 4 ends with a two-drum figure on beat 2, bar 8 with a fuller tom answer; endings are a short riff and a stop.",
+    "sections": {
+      "intro": "Guacharaca and bass riff, 4 bars",
+      "verse": "Voice over the pum-pa, llamador on beat 2, light kit",
+      "pre_chorus": "The interlude adds organ or accordion and opens the percussion",
+      "chorus": "Fuller kit, tambor alegre busier, kick firmer",
+      "bridge": "Montuno: the riff repeats, percussion opens, no vocal",
+      "breakdown": "Guacharaca and bass only",
+      "solo": "Accordion, organ or guitar over the riff",
+      "outro": "Riff repeats and stops on beat 1"
+    },
+    "dynamics": "Guacharaca 3 to 6 with the long scrape on the beats, kick 5 to 7, cross-stick 4 to 6; the style is even and light, never busy.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The bass and kick share the pum-pa, the llamador fills the offbeat, and the tambor alegre is left free to answer the vocal.",
+    "fake_signs": [
+      "Clave and cascara, which belong to the Cuban family and not to cumbia",
+      "A rock backbeat with the bass on every beat",
+      "Guacharaca played as straight 8ths without the long-short scrape",
+      "Tempo over 120, which turns it into merengue"
+    ],
+    "references": [
+      {
+        "artist": "Los Angeles Azules",
+        "title": "Como Te Voy a Olvidar",
+        "why": "The pum-pa bass and guacharaca with a sung verse over them"
+      },
+      {
+        "artist": "Celso Pina",
+        "title": "Cumbia Sobre el Rio",
+        "why": "Modern cumbia with accordion and a heavy two-beat"
+      },
+      {
+        "artist": "Los Mirlos",
+        "title": "La Danza de los Mirlos",
+        "why": "Peruvian chicha: the same skeleton with electric guitar and farfisa"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated cumbia rhythm-section method found; the kit translation rests on Colombian coastal percussion practice and on the recordings cited",
+        "url": "",
+        "supports": "skeleton, interplay, phrase_ends"
+      },
+      {
+        "source": "iASO Records, Bachata Breakdown: Percussion, 2013",
+        "url": "https://www.iasorecords.com/release/bachata-breakdown-en-vivo",
+        "supports": "tempo, section arc"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Latin/Drums/merengue",
+    "genre": "Latin",
+    "instrument": "Drums",
+    "style": "merengue",
+    "app_id": null,
+    "also_called": [
+      "merengue tipico",
+      "merengue de calle",
+      "merengue urbano"
+    ],
+    "era_region": "Dominican Republic, about 1850 to the present",
+    "tempo_bpm": [
+      130,
+      170
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, fast and even)",
+    "setup": "Small kit: 18 or 20 inch bass drum, snare or timbales, hi-hat or guira, cowbell, tambora if the band carries one",
+    "skeleton": "The kit splits the tambora: the low hand plays beat 1 and the 'a' of 2 on the kick, the stick plays the 'a' of 1, beat 2, the 'and' of 2 and the 'a' of 2 on the snare, and the hat carries the guira's long scrape on each beat with two short returns after it.",
+    "figure_length_bars": 1,
+    "repetition": "The tambora and guira figures repeat for a whole section; the jaleo is where they open up, not every bar.",
+    "variation": "Adds a light kick on the 'and' of 1, lifts the guira's beat-2 scrape, and answers with toms at the end of the jaleo.",
+    "phrase_ends": "Bar 4 ends with a two-drum figure on beat 2, bar 8 with a fuller answer; the jaleo ends on a unison stop, often after a tambora roll.",
+    "sections": {
+      "intro": "Tambora and guira with a brass riff, 4 to 8 bars",
+      "verse": "Voice over the two-feel bass and light tambora",
+      "pre_chorus": "The pre-chorus adds brass and a busier guira",
+      "chorus": "Fuller brass, tambora busier, guira forward",
+      "bridge": "Jaleo: call and response, percussion opens",
+      "breakdown": "Guira and bass only",
+      "solo": "Sax, trumpet or accordion over the jaleo vamp",
+      "outro": "Riff and a stop on beat 1"
+    },
+    "dynamics": "Guira 4 to 6, tambora stick 5 to 7, kick 6 to 8; the energy is constant and the accents are short.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The bass bounces root to fifth on the beats while the tambora's two hands split the offbeats, and the guira is never allowed to stop.",
+    "fake_signs": [
+      "A 4/4 rock or pop groove at a slow feel",
+      "Guira dropping out or resting, which removes the timekeeper",
+      "Tambora reduced to a kick and snare with no stick pattern",
+      "Tempo under 120, which reads as bachata or cumbia"
+    ],
+    "references": [
+      {
+        "artist": "Juan Luis Guerra",
+        "title": "La Bilirrubina",
+        "why": "Modern merengue with a clean tambora and guira under the brass"
+      },
+      {
+        "artist": "Wilfrido Vargas",
+        "title": "El Baile del Perrito",
+        "why": "Fast tipico-style merengue with a busy jaleo"
+      },
+      {
+        "artist": "Johnny Ventura",
+        "title": "Patacon Pisao",
+        "why": "The two-feel bass and tambora drive at dance tempo"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated merengue rhythm-section method found; the kit translation rests on Dominican tambora practice and on the recordings cited",
+        "url": "",
+        "supports": "skeleton, interplay, phrase_ends"
+      },
+      {
+        "source": "iASO Records, Bachata Breakdown: Percussion, 2013",
+        "url": "https://www.iasorecords.com/release/bachata-breakdown-en-vivo",
+        "supports": "tempo, section arc"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Latin/Drums/bachata",
+    "genre": "Latin",
+    "instrument": "Drums",
+    "style": "bachata",
+    "app_id": null,
+    "also_called": [
+      "bachata dominicana",
+      "bachata moderna",
+      "bachata urbana"
+    ],
+    "era_region": "Dominican Republic, about 1960 to the present",
+    "tempo_bpm": [
+      120,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths with a relaxed lilt, no swing ratio)",
+    "setup": "Small kit: 18 or 20 inch bass drum, snare or bongos, guira or shaker, 13 inch hi-hat, nylon-string guitar in the band",
+    "skeleton": "Derecho: kick and bongo follow the bolero-derived bass rhythm on 1, the 'and' of 2, 3 and 4, the bongo accents 1, 3 and a low 4, and the guira keeps even 8ths. Majao: the bongo moves to all four beats and the guira plays longer scrapes on the beats. Mambo: merengue figures take over.",
+    "figure_length_bars": 1,
+    "repetition": "The derecho figure repeats for the verse; the change is at the majao, where every instrument switches pattern together.",
+    "variation": "Adds a kick pickup on the 'and' of 4 or moves the bongo ghost from the 'a' of 1 to the 'e' of 1; the majao adds weight on the downbeats.",
+    "phrase_ends": "Bar 4 ends with a two-drum figure on the last beat, bar 8 with a three-drum fill into the majao.",
+    "sections": {
+      "intro": "Requinto melody over guira and bass, 4 to 8 bars",
+      "verse": "Derecho: bongo on 1, 3 and a low 4, guira 8ths, bass bolero rhythm",
+      "pre_chorus": "The pre-chorus leans on the majao with the bongo on all four beats",
+      "chorus": "Majao: fuller kit, guira longer scrapes, bass busier",
+      "bridge": "Mambo: merengue-derived figures, guira switches to the merengue pattern",
+      "breakdown": "Voice and requinto only",
+      "solo": "Requinto solo over the mambo vamp",
+      "outro": "Requinto tag and a stop"
+    },
+    "dynamics": "Guira 3 to 5, bongo 4 to 7, kick 5 to 7; the majao lifts by putting weight on the beats, not by adding notes.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The kick and bongo share the bass rhythm, the guira is the timekeeper, and the requinto is left the space between the vocal lines.",
+    "fake_signs": [
+      "A rock backbeat and straight 8th hats instead of the bongo and guira grid",
+      "Bass on every beat instead of the bolero rhythm",
+      "The same pattern in derecho and majao, so the chorus does not lift",
+      "Guira doubling the snare instead of running independently"
+    ],
+    "references": [
+      {
+        "artist": "Aventura",
+        "title": "Obsesion",
+        "why": "Modern bachata with the majao lift and a guitar-led hook"
+      },
+      {
+        "artist": "Romeo Santos",
+        "title": "Propuesta Indecente",
+        "why": "Derecho verse and majao chorus with a full kit"
+      },
+      {
+        "artist": "Juan Luis Guerra",
+        "title": "Burbujas de Amor",
+        "why": "The bongo and guira foundation under a soft vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "iASO Records, Bachata Breakdown: Percussion, 2013",
+        "url": "https://www.iasorecords.com/release/bachata-breakdown-en-vivo",
+        "supports": "skeleton, sections, dynamics"
+      },
+      {
+        "source": "No dedicated bachata drumset method found; the kit translation of the derecho and majao rests on the percussion breakdown cited and on the recordings",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Latin/Drums/reggaeton",
+    "genre": "Latin",
+    "instrument": "Drums",
+    "style": "reggaeton",
+    "app_id": null,
+    "also_called": [
+      "dembow",
+      "perreo",
+      "reggaeton romantico"
+    ],
+    "era_region": "Puerto Rico and Panama, about 1990 to the present",
+    "tempo_bpm": [
+      85,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the push comes from the written syncopation, never from timing)",
+    "setup": "Programmed or hybrid kit: short 808 kick, tight snare or rim with a clap layer, closed hats, palito or timbal samples, sub bass on the kick",
+    "skeleton": "The dembow in one bar: kick on every beat, snare on the 'a' of 1, the 'and' of 2, the 'a' of 3 and the 'and' of 4. That is a 3+3+2 tresillo played twice, and the snare never lands on 2 or 4. Hats are optional 8ths, soft on the 'and'.",
+    "figure_length_bars": 1,
+    "repetition": "The dembow repeats unchanged for a whole song; the arrangement changes around it (half-kick verse, full kick chorus) and the snare is never moved.",
+    "variation": "Drops the kicks on 2 and 4 for the verse (the half-kick), adds 16th hats in the chorus, and leaves the snare exactly where it is.",
+    "phrase_ends": "Bar 4 ends with a two-drum tom figure in the last beat, bar 8 with a fuller fill; the drop back into the chorus gets a crash on beat 1.",
+    "sections": {
+      "intro": "Dembow with a filtered hook, 4 bars",
+      "verse": "Half-kick verse: kick on 1 and 3 only, snare untouched, sub low",
+      "pre_chorus": "The pre-chorus drops the dembow or the kick for four bars",
+      "chorus": "Full dembow, 808 on every kick, 16th hats, synth stab",
+      "bridge": "Half-time or a cappella, then the drop",
+      "breakdown": "Kick out, snare and hats keep the dembow alive",
+      "solo": "A synth or vocal hook over the dembow",
+      "outro": "Dembow continues to a filter-out or a hard stop"
+    },
+    "dynamics": "Kick 8 to 9, snare 6 to 7 with the two 'and' hits louder than the two 'a' hits, hats 3 to 5; nothing is humanised off the grid.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The sub bass locks to the kick, the synth stab doubles the snare, and the palito and timbal fill the gaps without moving the four snare positions.",
+    "fake_signs": [
+      "Snare on 2 and 4, which is a pop backbeat and cancels the dembow",
+      "Dembow snare moved or humanised off the grid",
+      "No half-kick in the verse, so the chorus cannot lift",
+      "Sub bass playing melodically over the kick instead of with it"
+    ],
+    "references": [
+      {
+        "artist": "Daddy Yankee",
+        "title": "Gasolina",
+        "why": "Bare dembow with the snare exactly on 4, 7, 12 and 15"
+      },
+      {
+        "artist": "Don Omar",
+        "title": "Dale Don Dale",
+        "why": "Dembow with a sparse verse and a full chorus"
+      },
+      {
+        "artist": "Bad Bunny",
+        "title": "Titi Me Pregunto",
+        "why": "Modern dembow with a half-kick verse and a busy chorus"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Tim Cant, How to make reggaeton, Native Instruments tutorial, 2019",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "No dedicated reggaeton drumset method found; the kit translation rests on the production tutorial cited and on the recordings",
+        "url": "",
+        "supports": "interplay, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Latin/Drums/tango",
+    "genre": "Latin",
+    "instrument": "Drums",
+    "style": "tango",
+    "app_id": null,
+    "also_called": [
+      "tango argentino",
+      "tango de orquesta",
+      "electrotango"
+    ],
+    "era_region": "Argentina and Uruguay, about 1880 to the present",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      },
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, no swing)",
+    "setup": "Small kit or percussion: 18 inch bass drum, snare with cross-stick and rim, 13 inch hi-hat, woodblock for the chan-chan, bandoneon and strings in the band",
+    "skeleton": "Marcato: kick on 1 and 3, hat on 8ths with the downbeats heavier, and a soft drag (arrastre) into beat 3 and into beat 1. The phrase ends with the chan-chan on beat 4 and the 'and' of 4. No backbeat anywhere.",
+    "figure_length_bars": 1,
+    "repetition": "The marcato repeats; the chan-chan closes phrases, so it is written at the end of a section and not on every bar.",
+    "variation": "Adds the chan-chan at phrase ends, a rim pickup on beat 3, and a snare crescendo in the last bar of a section.",
+    "phrase_ends": "The chan-chan on beat 4 and the 'and' of 4; the coda repeats it and stops.",
+    "sections": {
+      "intro": "Marcato alone, 4 bars",
+      "verse": "Melody over the marcato, bass on 1 and 3, no chan-chan",
+      "pre_chorus": "The B section lifts harmonically, marcato continues",
+      "chorus": "Return to A with the bandoneon louder and the chan-chan at the end",
+      "bridge": "Instrumental B with strings and bandoneon trading",
+      "breakdown": "Bandoneon and bass only",
+      "solo": "Bandoneon or violin solo over the marcato",
+      "outro": "Coda: chan-chan, then the final chord"
+    },
+    "dynamics": "Hat 4 to 6 with the downbeat heavier, kick 7 to 8, chan-chan 6 to 7; the style is accented, not loud.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The kit marks the same 1 and 3 as the bass and the piano, and stays out of the bandoneon's melodic register and the violin counter-line.",
+    "fake_signs": [
+      "A drum backbeat on 2 and 4, which is a pop tango pastiche",
+      "Marcato played evenly with no accent on 1 and 3",
+      "No chan-chan at phrase ends",
+      "Swing or shuffle in the 16ths"
+    ],
+    "references": [
+      {
+        "artist": "Carlos Gardel",
+        "title": "Por Una Cabeza",
+        "why": "The marcato and the phrase-ending chan-chan under a sung tango"
+      },
+      {
+        "artist": "Juan D'Arienzo",
+        "title": "La Cumparsita",
+        "why": "Hard marcato accents and a dance-floor pulse"
+      },
+      {
+        "artist": "Astor Piazzolla",
+        "title": "Libertango",
+        "why": "The marcato pushed into a modern chamber texture"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Tango orchestration practice: the marcato on 1 and 3 and the chan-chan on beat 4 and the 'and' of 4, as heard in the recordings cited",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "No dedicated tango drumset method found; the kit translation rests on the marcato and chan-chan of tango orchestration practice and on the recordings cited",
+        "url": "",
+        "supports": "interplay, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Latin/Drums/latin-pop",
+    "genre": "Latin",
+    "instrument": "Drums",
+    "style": "latin-pop",
+    "app_id": null,
+    "also_called": [
+      "latin pop",
+      "pop latino",
+      "latin urban pop"
+    ],
+    "era_region": "Latin America, Spain and the US, 1995 to the present",
+    "tempo_bpm": [
+      100,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; production polish, no swing)",
+    "setup": "Hybrid kit: tight pop kick, snare or clap, closed hats, 16th shaker, timbal or dembow sample layer, nylon-string guitar and synth pad in the band",
+    "skeleton": "A pop backbeat with one Latin accent: kick on 1, the 'and' of 2 and the 'and' of 4 (a cumbia push) with the snare on 2 and 4, over a 16th shaker. The Latin element is a layer, and different songs choose dembow, cumbia or bachata for it.",
+    "figure_length_bars": 1,
+    "repetition": "The groove repeats in 8-bar blocks; the arrangement changes every 8 bars rather than the pattern.",
+    "variation": "Moves the second kick from the 'and' of 2 to the 'and' of 3, adds a snare pickup on the 'and' of 4, and doubles the shaker to 16ths in the chorus.",
+    "phrase_ends": "Bar 4 ends with a two-drum figure in the last beat, bar 8 with a three-drum fill into the chorus.",
+    "sections": {
+      "intro": "Hook over shaker, 4 bars",
+      "verse": "Pop groove, shaker 16ths, bass low, no full percussion",
+      "pre_chorus": "The pre-chorus builds the percussion and cuts on beat 4",
+      "chorus": "Full kit, 808, shaker and timbal, guitar hook doubled",
+      "bridge": "Bridge drops to voice and guitar, then a four-bar build",
+      "breakdown": "Voice and guitar only",
+      "solo": "A synth or guitar hook over the chorus groove",
+      "outro": "Hook repeats and filters out"
+    },
+    "dynamics": "Shaker 3 to 5, snare 6 to 8, kick 6 to 8; the verse is restrained and the chorus is the loudest point.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The kick and bass carry a pop pocket, the shaker carries the Latin layer, and the percussion is kept under the vocal in the verse.",
+    "fake_signs": [
+      "A generic four-on-the-floor with a shaker and no rhythmic identity",
+      "Dembow, cumbia and bachata layers stacked at once",
+      "Percussion louder than the vocal in the verse",
+      "No difference between verse and chorus percussion density"
+    ],
+    "references": [
+      {
+        "artist": "Luis Fonsi and Daddy Yankee",
+        "title": "Despacito",
+        "why": "Pop chorus over a reggaeton-derived percussion layer"
+      },
+      {
+        "artist": "Karol G",
+        "title": "Provenza",
+        "why": "Modern Latin pop with a light dembow and a pop backbeat"
+      },
+      {
+        "artist": "Ricky Martin",
+        "title": "Livin' la Vida Loca",
+        "why": "The 1999 Latin pop formula: pop kit plus a timbal and guitar hook"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Latin pop rhythm-section method found; the cards rest on general pop production references and on the recordings cited",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "iASO Records, Bachata Breakdown: Percussion, 2013",
+        "url": "https://www.iasorecords.com/release/bachata-breakdown-en-vivo",
+        "supports": "tempo, section arc"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  }
+]

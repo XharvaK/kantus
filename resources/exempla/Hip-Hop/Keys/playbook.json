@@ -1,0 +1,770 @@
+[
+  {
+    "id": "Hip-Hop/Keys/boom-bap",
+    "genre": "Hip-Hop",
+    "instrument": "Keys",
+    "style": "boom-bap",
+    "app_id": null,
+    "also_called": [
+      "sample-chop",
+      "mpc-keys",
+      "rhodes-chop"
+    ],
+    "era_region": "US East Coast, about 1988-1998",
+    "tempo_bpm": [
+      85,
+      95
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "heavy, 16ths at about 55-62%",
+    "setup": "Sampled Rhodes, piano or vibes from a soul or jazz record, chopped on an MPC or SP-1200; short fades, vinyl noise, no reverb",
+    "skeleton": "Left-hand root and fifth on beat 1, the '&' of 2, and beat 3; right-hand minor triad on the same hits; every other step is a rest so the vocal and sample carry the bar.",
+    "figure_length_bars": 2,
+    "repetition": "One- or two-bar chop repeated with the drum loop, not re-voiced each bar",
+    "variation": "Opens one right-hand chop to an add9 every 4 bars; drops the keys for a bar under a vocal tag",
+    "phrase_ends": "Add9 answer on the 'a' of 3 in bar 3; a doubled chop in the last group of bar 4; a longer chop into the hook in bar 8",
+    "sections": {
+      "intro": "Loop alone, filtered, often without keys",
+      "verse": "Sparse root-and-fifth plus triad chop on 1 and 3; wide space",
+      "pre_chorus": "No separate pre-chorus; a two-bar filter lift",
+      "chorus": "More chops, wider add9 voicings, slightly brighter filter",
+      "bridge": "Keys drop out or hold one filtered chord while the DJ cuts",
+      "breakdown": "One bar of naked sample or vocal",
+      "solo": "Root and triad chop under a DJ break",
+      "outro": "Chops thin out with the loop and fade"
+    },
+    "dynamics": "Beat-1 chord at 6, second chop at 5, add9 at 5-6; no accents on the backbeat",
+    "register": "MIDI 40..79 (E2 to G5; middle C = 60 = C3)",
+    "harmony": "Minor triads, add9 color, occasional b7; sampled soul and jazz voicings, no dense extensions",
+    "interplay": "Leaves the vocal midrange open and stays under the sample hook; locks to the kick and snare",
+    "fake_signs": [
+      "Thick block chords on every beat",
+      "Bright modern piano with reverb",
+      "Full two-hand comping under a rap verse",
+      "Every chop at the same length and velocity",
+      "No space between the chord and the vocal"
+    ],
+    "references": [
+      {
+        "artist": "Nas",
+        "title": "N.Y. State of Mind",
+        "why": "Sparse filtered piano chop under the verse"
+      },
+      {
+        "artist": "Gang Starr",
+        "title": "Mass Appeal",
+        "why": "Short Rhodes chord hits with wide space"
+      },
+      {
+        "artist": "Mobb Deep",
+        "title": "Shook Ones, Pt. II",
+        "why": "Dark, filtered sample chord and no busy comping"
+      },
+      {
+        "artist": "Black Moon",
+        "title": "Who Got da Props?",
+        "why": "Dusty chopped chord on the downbeat"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Joseph G. Schloss, Making Beats, 2004",
+        "url": "",
+        "supports": "skeleton, repetition, variation"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated boom-bap keyboard method or dataset found; the chop practice is reconstructed from sample-based recordings and general hip-hop production practice",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Hip-Hop/Keys/g-funk",
+    "genre": "Hip-Hop",
+    "instrument": "Keys",
+    "style": "g-funk",
+    "app_id": null,
+    "also_called": [
+      "west-coast-rhodes",
+      "gfunk-keys",
+      "electric-piano"
+    ],
+    "era_region": "US West Coast, about 1992-1998",
+    "tempo_bpm": [
+      90,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light, chords sit behind the grid",
+    "setup": "Rhodes Mk I or Wurlitzer through a clean amp or chorus, dark tone, long sustain; no bright acoustic piano",
+    "skeleton": "Left-hand root and fifth on beat 1 and beat 3; right-hand minor triad on 1 and a minor seventh triad on 3; long sustains with no busy comping, leaving the whiny lead its own octave.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar Rhodes cell repeated under the verse",
+    "variation": "Adds an add9 answer on the 'a' of 4 every 4 bars; opens the chord in the hook",
+    "phrase_ends": "Add9 and fifth answer in the last group of bar 4; a wider add9 chord in bar 8",
+    "sections": {
+      "intro": "Filtered Rhodes or no keys under the lead motif",
+      "verse": "Two sustained chords, dark and wide; space for the vocal",
+      "pre_chorus": "No separate pre-chorus; a two-bar filter lift",
+      "chorus": "Wider add9 voicings and a brighter chorus; one extra answer per bar",
+      "bridge": "Minor-key chord detour, sustained",
+      "breakdown": "Rhodes alone under the vocal",
+      "solo": "Sustained chords under the lead solo",
+      "outro": "One chord rings out and fades"
+    },
+    "dynamics": "Beat-1 chord at 6-7, beat-3 chord at 5, no accents on the offbeats",
+    "register": "MIDI 40..79 (E2 to G5; middle C = 60 = C3)",
+    "harmony": "Minor triads and minor seventh chords, add9 color, occasional 11; jazz-inflected but sparse",
+    "interplay": "Leaves the whiny lead in the upper octave and the 808 in the low end; fills the middle only",
+    "fake_signs": [
+      "Bright acoustic piano instead of Rhodes",
+      "Busy comping that fights the lead",
+      "Hard staccato chords with no sustain",
+      "Full four-note voicings in the low register",
+      "Reverb-heavy modern pop keys"
+    ],
+    "references": [
+      {
+        "artist": "Dr. Dre",
+        "title": "Nuthin' but a 'G' Thang",
+        "why": "Dark Rhodes chords under a lazy groove"
+      },
+      {
+        "artist": "Snoop Dogg",
+        "title": "Gin and Juice",
+        "why": "Sustained electric piano and a whiny lead"
+      },
+      {
+        "artist": "2Pac",
+        "title": "California Love",
+        "why": "Wide sustained chords under a talk-box lead"
+      },
+      {
+        "artist": "Warren G",
+        "title": "Regulate",
+        "why": "Smooth Rhodes under a deep 808"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup, sections"
+      },
+      {
+        "source": "No dedicated G-funk keyboard method or dataset found; the comping is reconstructed from West Coast recordings and general electric-piano practice",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Hip-Hop/Keys/southern-bounce",
+    "genre": "Hip-Hop",
+    "instrument": "Keys",
+    "style": "southern-bounce",
+    "app_id": null,
+    "also_called": [
+      "new-orleans-piano",
+      "bounce-keys",
+      "brass-stabs"
+    ],
+    "era_region": "US New Orleans, about 1991-2005",
+    "tempo_bpm": [
+      92,
+      104
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Bright piano or a sampled brass stab, short decay, mono or narrow stereo; no long reverb",
+    "skeleton": "Left-hand root and fifth on 1 and the '&' of 2, repeated on 3 and the '&' of 4; right-hand major triad answers on the same offbeats and leaves the downbeat to the kick and chant.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar piano or brass cell repeated under the verse and hook",
+    "variation": "Adds a triad on the 'e' of 4 or a fifth on the last 16th every 4 bars",
+    "phrase_ends": "Triad and fifth pickup in the last group of bar 4; a 3+5+8 inversion lift in bar 8",
+    "sections": {
+      "intro": "A chant or a bare piano stab under the kick and clap",
+      "verse": "Offbeat piano or brass stabs; space on the downbeat",
+      "pre_chorus": "No separate pre-chorus; a two-bar chant lift",
+      "chorus": "More stabs and a brighter inversion; the chant doubles",
+      "bridge": "Brass break or call-and-response with the piano",
+      "breakdown": "One bar of piano and chant",
+      "solo": "Piano or brass solo over the bounce cell",
+      "outro": "Stabs thin out and cut with the chant"
+    },
+    "dynamics": "Stabs at 7, offbeats at 5-6, no sustain; keep the downbeat clear",
+    "register": "MIDI 40..84 (E2 to C6; middle C = 60 = C3)",
+    "harmony": "Major triads, 3+5+8 inversions, occasional 6; simple functional harmony",
+    "interplay": "Leaves the downbeat to the kick and the top to the chant; answers the vocal on the offbeats",
+    "fake_signs": [
+      "Block chords on every downbeat",
+      "Long sustained pads instead of short stabs",
+      "Dense jazz voicings in a chant-based style",
+      "No offbeat answer to the vocal",
+      "A quiet, polite piano that disappears under the 808"
+    ],
+    "references": [
+      {
+        "artist": "Juvenile",
+        "title": "Back That Azz Up",
+        "why": "Short piano answers under a bounce chant"
+      },
+      {
+        "artist": "Master P",
+        "title": "Make 'Em Say Uhh!",
+        "why": "Brass stabs and chant call-and-response"
+      },
+      {
+        "artist": "Big Tymers",
+        "title": "Still Fly",
+        "why": "Bright bounce keys on the offbeats"
+      },
+      {
+        "artist": "Hot Boys",
+        "title": "I Need a Hot Girl",
+        "why": "Simple triad stabs under a fast bounce"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup, sections"
+      },
+      {
+        "source": "No dedicated Southern-bounce keyboard method or dataset found; the stab practice is reconstructed from New Orleans recordings and general piano/brass practice",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Hip-Hop/Keys/trap",
+    "genre": "Hip-Hop",
+    "instrument": "Keys",
+    "style": "trap",
+    "app_id": null,
+    "also_called": [
+      "dark-piano",
+      "trap-keys",
+      "bell-chords"
+    ],
+    "era_region": "US Atlanta, about 2003-present",
+    "tempo_bpm": [
+      130,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Dark upright piano, bell synth or Rhodes, narrow and dry; minor key, low-pass filtered, no bright pop piano",
+    "skeleton": "Left-hand root and fifth on beat 1 held through beat 2; right-hand minor triad on 1 and a minor seventh triad on 3; everything else is space for the vocal and 808.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar chord cell repeated under the verse; the bell or piano loop changes every 4 or 8 bars",
+    "variation": "Adds one seventh chord or a single high answer every 4 bars; drops out in the bridge",
+    "phrase_ends": "Seventh chord on the '&' of 4 in bar 4; a wider chord or a one-bar dropout in bar 8",
+    "sections": {
+      "intro": "Filtered piano or bell loop alone, no drums",
+      "verse": "Two dark chords, held; wide space",
+      "pre_chorus": "No separate pre-chorus; a two-bar filter lift",
+      "chorus": "Brighter filter, one extra chord answer, wider voicing",
+      "bridge": "Keys drop to one sustained chord or rest",
+      "breakdown": "One bar of naked piano or bell",
+      "solo": "Bell or piano line over the 808",
+      "outro": "Chord rings out and cuts"
+    },
+    "dynamics": "Beat-1 chord at 6, beat-3 chord at 5, no accents on the offbeats",
+    "register": "MIDI 40..84 (E2 to C6; middle C = 60 = C3)",
+    "harmony": "Minor triads and seventh chords, add9 color; dark, narrow voicings",
+    "interplay": "Leaves the middle for the vocal and the low end for the 808; the bell stays above the vocal",
+    "fake_signs": [
+      "Bright pop piano with reverb",
+      "Busy comping under the verse",
+      "Major-key chords in a minor trap loop",
+      "Full chords in the low register fighting the 808",
+      "Every chord at the same length and velocity"
+    ],
+    "references": [
+      {
+        "artist": "T.I.",
+        "title": "24's",
+        "why": "Sparse dark keys under an early trap beat"
+      },
+      {
+        "artist": "Young Jeezy",
+        "title": "Soul Survivor",
+        "why": "Cold bell loop over a slow 808"
+      },
+      {
+        "artist": "Migos",
+        "title": "Versace",
+        "why": "Minimal chord loop with rolling hats"
+      },
+      {
+        "artist": "Future",
+        "title": "Mask Off",
+        "why": "Flute-like lead over a dark minor loop"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup, sections"
+      },
+      {
+        "source": "No dedicated trap keyboard method or dataset found; the loop practice is reconstructed from Atlanta recordings and general hip-hop production practice",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Hip-Hop/Keys/drill",
+    "genre": "Hip-Hop",
+    "instrument": "Keys",
+    "style": "drill",
+    "app_id": null,
+    "also_called": [
+      "cold-piano",
+      "drill-keys",
+      "bell-loop"
+    ],
+    "era_region": "US Chicago, about 2011-2016; UK, 2016-present",
+    "tempo_bpm": [
+      135,
+      145
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Cold upright piano or bell synth, narrow, dry, often low-pass filtered; no warmth or reverb",
+    "skeleton": "One root-and-fifth plus minor triad on beat 1, held through the bar; no comping in the verse; the chord changes only when the loop changes.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar cold chord cell repeated almost unchanged",
+    "variation": "Adds one seventh chord on beat 3 every 4 bars; drops out in the bridge",
+    "phrase_ends": "Seventh chord on beat 3 of bar 4; a single high bell answer in bar 8",
+    "sections": {
+      "intro": "Filtered piano or bell cell alone",
+      "verse": "One chord on 1, held; no movement",
+      "pre_chorus": "No separate pre-chorus; a one-bar filter lift",
+      "chorus": "One extra chord on beat 3 and a brighter filter",
+      "bridge": "Keys rest or hold one chord",
+      "breakdown": "One bar of piano and ad-lib",
+      "solo": "Bell line over the 808",
+      "outro": "Chord cuts with the beat"
+    },
+    "dynamics": "One chord at 5, no accents; the space is the point",
+    "register": "MIDI 40..84 (E2 to C6; middle C = 60 = C3)",
+    "harmony": "Minor triads and seventh chords; cold, narrow, no extensions beyond b7",
+    "interplay": "Leaves the vocal and 808 alone; the chord is a background color, not a comp",
+    "fake_signs": [
+      "Busy comping under a sparse drill verse",
+      "Warm, wide chords with reverb",
+      "Major-key loops",
+      "A chord on every beat",
+      "Bright bell tones that mask the vocal"
+    ],
+    "references": [
+      {
+        "artist": "Chief Keef",
+        "title": "I Don't Like",
+        "why": "Cold, sparse chord under a blunt beat"
+      },
+      {
+        "artist": "Lil Durk",
+        "title": "Dis Ain't What U Want",
+        "why": "One dark loop held under the verse"
+      },
+      {
+        "artist": "Pop Smoke",
+        "title": "Dior",
+        "why": "Cold piano loop over a sparse 808"
+      },
+      {
+        "artist": "Headie One",
+        "title": "Know Better",
+        "why": "Narrow bell loop with wide space"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup, sections"
+      },
+      {
+        "source": "No dedicated drill keyboard method or dataset found; the loop practice is reconstructed from Chicago and UK recordings and general hip-hop production practice",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Hip-Hop/Keys/lo-fi",
+    "genre": "Hip-Hop",
+    "instrument": "Keys",
+    "style": "lo-fi",
+    "app_id": null,
+    "also_called": [
+      "dusty-rhodes",
+      "lofi-keys",
+      "chillhop-keys"
+    ],
+    "era_region": "Global, about 2010-present, rooted in 1990s sample-based production",
+    "tempo_bpm": [
+      70,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "loose, no fixed percentage",
+    "setup": "Dusty Rhodes, upright piano or guitar sample through a low-pass filter and tape saturation; vinyl noise, no bright top end",
+    "skeleton": "Left-hand root and b7 shell on 1 and 3; right-hand four-note minor seventh chord on the same hits, soft attack; long sustains and no busy comping.",
+    "figure_length_bars": 2,
+    "repetition": "Two- or four-bar loop repeated for the whole track",
+    "variation": "Opens the second chord to a ninth every 4 bars; adds a soft re-attack at the end of a phrase",
+    "phrase_ends": "Ninth chord and soft re-attack in the last group of bar 4; one held chord or a dropout in bar 8",
+    "sections": {
+      "intro": "Loop alone with vinyl crackle",
+      "verse": "Two soft seventh chords, wide space",
+      "pre_chorus": "No separate pre-chorus; a filter opening",
+      "chorus": "Second melodic layer joins; chords slightly brighter",
+      "bridge": "Keys hold one chord while the drums drop",
+      "breakdown": "One bar of filtered chord",
+      "solo": "Rhodes line over the loop",
+      "outro": "Chord fades with the tape"
+    },
+    "dynamics": "Beat-1 chord at 5, beat-3 chord at 4, no accents; let the tails ring",
+    "register": "MIDI 36..79 (C2 to G5; middle C = 60 = C3)",
+    "harmony": "Minor seventh and ninth chords, occasional major seventh; warm, close voicings",
+    "interplay": "Leaves the vocal on top and the bass below; the chord fills the middle softly",
+    "fake_signs": [
+      "Bright, clean piano with no dust",
+      "Busy comping under a slow loop",
+      "Hard staccato chords with no tail",
+      "Dense extensions in the low register",
+      "A full modern chorus arrangement"
+    ],
+    "references": [
+      {
+        "artist": "Nujabes",
+        "title": "Feather",
+        "why": "Warm Rhodes seventh chords under a soft loop"
+      },
+      {
+        "artist": "J Dilla",
+        "title": "Time: The Donut of the Heart",
+        "why": "Dusty filtered chord chop with a lazy tail"
+      },
+      {
+        "artist": "DJ Shadow",
+        "title": "Midnight in a Perfect World",
+        "why": "Slow, dark chord loop under vinyl texture"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "setup, dynamics, sections"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated lo-fi keyboard method or dataset found; the practice is reconstructed from lo-fi recordings and general sample-based production practice",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Hip-Hop/Keys/jazz-rap",
+    "genre": "Hip-Hop",
+    "instrument": "Keys",
+    "style": "jazz-rap",
+    "app_id": null,
+    "also_called": [
+      "jazz-hip-hop-keys",
+      "sampled-piano",
+      "rhodes-comp"
+    ],
+    "era_region": "US, about 1989-1998",
+    "tempo_bpm": [
+      85,
+      105
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "sampled jazz swing, about 56-62%",
+    "setup": "Sampled jazz piano or Rhodes, warm and slightly filtered; upright piano with a woody attack, no bright pop tone",
+    "skeleton": "Left-hand root and b7 shell on 1, the 'e' of 2 and beat 4; right-hand four-note minor seventh chord on the same hits, with the second chord on the offbeat; light comping, not block chords.",
+    "figure_length_bars": 2,
+    "repetition": "One- or two-bar comp cell repeated under the verse",
+    "variation": "Adds a ninth or a sixth every 4 bars; opens to a fuller voicing in the hook",
+    "phrase_ends": "Ninth chord and shell push in the last group of bar 4; a wider voicing or a horn-like answer in bar 8",
+    "sections": {
+      "intro": "Piano or Rhodes alone under the break",
+      "verse": "Light offbeat comping, seventh chords, space for the vocal",
+      "pre_chorus": "No separate pre-chorus; a two-bar piano or horn lift",
+      "chorus": "Fuller voicings and one more comp per bar",
+      "bridge": "Piano comps under a horn solo",
+      "breakdown": "One bar of piano and bass",
+      "solo": "Comping under the solo, chord tones on 1 and 3",
+      "outro": "One chord rings out or a sampled horn stab"
+    },
+    "dynamics": "Beat-1 chord at 6, offbeat chord at 5, no hard accents; swing comes from the sample",
+    "register": "MIDI 40..84 (E2 to C6; middle C = 60 = C3)",
+    "harmony": "Minor seventh, major seventh, ninth and sixth chords; jazz voicings, rootless where possible",
+    "interplay": "Leaves the vocal and horn samples the middle; locks to the break and the walking bass",
+    "fake_signs": [
+      "Block triads instead of seventh chords",
+      "Stiff straight comping under a swung break",
+      "Dense two-hand voicings in the low register",
+      "No offbeat comp",
+      "A bright modern piano with reverb"
+    ],
+    "references": [
+      {
+        "artist": "A Tribe Called Quest",
+        "title": "Check the Rhime",
+        "why": "Light jazz piano comping under a swung break"
+      },
+      {
+        "artist": "De La Soul",
+        "title": "Stakes Is High",
+        "why": "Sampled piano chords with space for the vocal"
+      },
+      {
+        "artist": "Digable Planets",
+        "title": "Rebirth of Slick (Cool Like Dat)",
+        "why": "Cool Rhodes comping under upright bass"
+      },
+      {
+        "artist": "Guru",
+        "title": "Jazzmatazz",
+        "why": "Live jazz keys over a sampled break"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Joseph G. Schloss, Making Beats, 2004",
+        "url": "",
+        "supports": "repetition, variation"
+      },
+      {
+        "source": "Adam Krims, Rap Music and the Poetics of Identity, 2000",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated jazz-rap keyboard method or dataset found; the comping is reconstructed from sampled jazz records and general jazz piano practice",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Hip-Hop/Keys/phonk",
+    "genre": "Hip-Hop",
+    "instrument": "Keys",
+    "style": "phonk",
+    "app_id": null,
+    "also_called": [
+      "memphis-keys",
+      "dark-rhodes",
+      "phonk-organ"
+    ],
+    "era_region": "US Memphis, about 1992-2000; global revival, 2015-present",
+    "tempo_bpm": [
+      130,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Dark Rhodes, organ or horror-film pad, distorted and low-pass filtered; mono, narrow, no bright top end",
+    "skeleton": "One root-and-fifth plus minor seventh chord on beat 1, held through the bar; the cowbell carries the hook, so the keys stay as a dark bed.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar cell repeated for the whole track",
+    "variation": "Adds a seventh triad on beat 3 every 4 bars; drops out under a tape stop",
+    "phrase_ends": "Seventh triad on beat 3 of bar 4; one held chord or a dropout in bar 8",
+    "sections": {
+      "intro": "Filtered chord alone under the cowbell",
+      "verse": "One dark chord held; no comping",
+      "pre_chorus": "No separate pre-chorus; a tape stop or filter lift",
+      "chorus": "One extra chord on beat 3 and harder saturation",
+      "bridge": "Keys rest or hold one chord",
+      "breakdown": "One bar of chord and vocal chop",
+      "solo": "Chord bed under the cowbell",
+      "outro": "Chord cuts with the tape stop"
+    },
+    "dynamics": "One chord at 5, no accents; let the distortion carry the edge",
+    "register": "MIDI 40..84 (E2 to C6; middle C = 60 = C3)",
+    "harmony": "Minor seventh chords, root and fifth; dark, narrow, no extensions beyond b7",
+    "interplay": "Leaves the cowbell and vocal chop on top and the distorted 808 below",
+    "fake_signs": [
+      "Bright clean keys",
+      "Busy comping under the cowbell",
+      "Major-key chords",
+      "Reverb-heavy wide pads",
+      "A chord on every beat"
+    ],
+    "references": [
+      {
+        "artist": "Three 6 Mafia",
+        "title": "Late Nite Tip",
+        "why": "Dark organ or Rhodes bed under a Memphis beat"
+      },
+      {
+        "artist": "Tommy Wright III",
+        "title": "Meet Yo Maker",
+        "why": "One cold chord held under a simple riff"
+      },
+      {
+        "artist": "Freddie Dredd",
+        "title": "GTG",
+        "why": "Distorted dark chord under a cowbell hook"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Jeff Chang, Can't Stop Won't Stop, 2005",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "No dedicated phonk keyboard method or dataset found; the practice is reconstructed from Memphis recordings and modern phonk production practice",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low"
+    }
+  }
+]

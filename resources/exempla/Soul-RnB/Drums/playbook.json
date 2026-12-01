@@ -1,0 +1,783 @@
+[
+  {
+    "id": "Soul-RnB/Drums/motown",
+    "genre": "Soul-RnB",
+    "instrument": "Drums",
+    "style": "motown",
+    "app_id": "motown",
+    "also_called": [
+      "detroit-soul",
+      "hitsville",
+      "motown-sound"
+    ],
+    "era_region": "Detroit, US, about 1961-1972",
+    "tempo_bpm": [
+      110,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none, with a light bounce in the 8th-note hats; the tambourine supplies the forward shimmer",
+    "setup": "Compact studio kit with a 20 inch kick, a crisp 5.5 inch wooden or metal snare, tight 13 or 14 inch hats and one crash; tambourine overdubbed by a second player, handclaps on the chorus",
+    "skeleton": "Kick on all four beats with the strongest accent on 1; snare on 2 and 4, crisp and dry; closed hats on 8ths; tambourine on the offbeat 8ths in the verse and continuous 16ths in the chorus; fills are short snare-and-tom pickups in the last beat.",
+    "figure_length_bars": 1,
+    "repetition": "The one-bar pattern repeats almost unchanged for a whole verse; the tambourine and handclaps provide the variation instead of the kit",
+    "variation": "One or two kick pushes (the 'a' of 4, the 'and' of 2) and a tambourine accent; the snare stays on 2 and 4 and never displaces the backbeat",
+    "phrase_ends": "A one-beat snare pickup or a snare-and-tom figure at the end of bar 4; a two-beat fill plus crash at the end of bar 8 into the chorus",
+    "sections": {
+      "intro": "Band hit or chorus hook with tambourine already running; four bars, no fill into the verse",
+      "verse": "Four-on-the-floor kick, dry snare on 2 and 4, offbeat tambourine, hats on 8ths, no cymbals",
+      "pre_chorus": "Often absent; when present, two bars of snare pickup and a bass climb, no drum density change",
+      "chorus": "Tambourine moves to 16ths, kick and snare accented harder, crash on bar 1, hats only on the offbeats",
+      "bridge": "Organ or strings feature; drums drop to kick, snare and tambourine for four or eight bars",
+      "breakdown": "Band stops on a hit, handclaps and voice alone, then a count-in style re-entry on beat 1",
+      "solo": "Keeps the same one-bar pattern under a sax or organ solo, adding only tambourine accents",
+      "outro": "Chorus vamp with ad-libs, then a hard beat-1 hit or a fade"
+    },
+    "dynamics": "Strong 1 and 3 kick, crisp but not heavy 2 and 4 snare, tambourine accented on the backbeat and lighter between; hats even and short, ghost notes rare",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and bass share beat 1 while the bass anticipates around it; tambourine is the 16th-note engine and must not be buried; snare leaves room for the handclap layer; piano and guitar comp in the gaps",
+    "fake_signs": [
+      "No tambourine, which removes the Motown shimmer entirely",
+      "A heavy rock backbeat with a long snare decay instead of a crisp, dry crack",
+      "Kick playing only 1 and 3, which turns the groove into a generic pop beat",
+      "Fills that run a full bar instead of a one-beat pickup",
+      "Hats and tambourine at identical velocity on every note"
+    ],
+    "references": [
+      {
+        "artist": "The Supremes",
+        "title": "You Can't Hurry Love",
+        "why": "Four-on-the-floor kick with a relentless tambourine and a hard 2 and 4"
+      },
+      {
+        "artist": "The Four Tops",
+        "title": "Reach Out I'll Be There",
+        "why": "One-bar kit pattern held under a huge vocal, with a dramatic stop"
+      },
+      {
+        "artist": "Marvin Gaye",
+        "title": "I Heard It Through the Grapevine",
+        "why": "Dry backbeat and tambourine under a minor-key groove"
+      },
+      {
+        "artist": "The Temptations",
+        "title": "Ain't Too Proud to Beg",
+        "why": "Crisp snare and busy bass conversation over a simple kick"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Zoro, The Commandments of R&B Drumming, 1998",
+        "url": "",
+        "supports": "skeleton, dynamics, sections, interplay"
+      },
+      {
+        "source": "Allan Slutsky, Standing in the Shadows of Motown, 1989",
+        "url": "",
+        "supports": "interplay, phrase_ends"
+      },
+      {
+        "source": "Bechtold, Jerjen, Hoesl, Kilchenmann and Senn, The Lucerne Groove Library, 2026",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "repetition, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high",
+      "dynamics": "high"
+    }
+  },
+  {
+    "id": "Soul-RnB/Drums/stax-southern-soul",
+    "genre": "Soul-RnB",
+    "instrument": "Drums",
+    "style": "stax-southern-soul",
+    "app_id": "soul",
+    "also_called": [
+      "memphis-soul",
+      "stax",
+      "southern-soul"
+    ],
+    "era_region": "Memphis, US, about 1961-1975",
+    "tempo_bpm": [
+      70,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the snare sits slightly behind the beat and the hats are short and dry",
+    "setup": "Small dry studio kit: 20 inch kick with a felt beater, deep 14 inch snare, 14 inch hats, one ride and one crash used sparingly; close mics, little room, no reverb",
+    "skeleton": "Kick on 1, the 'and' of 2 and 3 with an occasional pickup; snare hard on 2 and 4 with soft ghosts on the 'a' of 1 and 3; closed hats on 8ths; no tambourine in the verse; fills are short snare statements, not tom cascades.",
+    "figure_length_bars": 1,
+    "repetition": "Very strict; the same bar runs for a whole verse and the arrangement changes around it",
+    "variation": "A single kick pickup at the end of a four-bar phrase, one or two ghost notes, or a hi-hat accent; never a new groove",
+    "phrase_ends": "A one-beat snare or tom figure at bar 4; a two-beat snare-and-tom fill at bar 8, usually dry and unaccented",
+    "sections": {
+      "intro": "Horn riff or guitar figure over kick and hat; four bars, no crash",
+      "verse": "Kick, snare, 8th hats, ghosts, no cymbals, bass and organ leave the middle open",
+      "pre_chorus": "A two-bar tag with a snare roll or a full stop rather than a build",
+      "chorus": "Snare harder, tambourine may enter, horns answer the vocal, bass walks at the four-bar line",
+      "bridge": "Organ or guitar solo over the same pocket; the drummer keeps the pattern and adds no fill",
+      "breakdown": "Stop-time hits with voice and bass alone, then a dry re-entry on beat 1",
+      "solo": "Same one-bar pattern, slightly busier ghost notes under a horn or guitar solo",
+      "outro": "Repeated riff with horn punches, cold ending or fade"
+    },
+    "dynamics": "Hard, dry backbeat, firm beat-1 kick, soft ghost notes, short hats with almost no ring; crescendos are handled by the arrangement, not by the drummer",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Bass doubles the kick and leaves the backbeat alone; organ and piano answer in short jabs; horns take the countermelody; the drummer must not fill the holes the vocal needs",
+    "fake_signs": [
+      "A bright, open, modern drum sound with long cymbals where the style needs a dry room",
+      "Busy 16th-note hats or constant ghost-note chatter",
+      "Long rock tom fills at every four-bar line",
+      "Crash cymbals on every section change",
+      "A snare with heavy reverb and a long tail"
+    ],
+    "references": [
+      {
+        "artist": "Otis Redding",
+        "title": "Respect",
+        "why": "Dry backbeat and horn stabs with a bass that owns the bottom"
+      },
+      {
+        "artist": "Sam & Dave",
+        "title": "Soul Man",
+        "why": "Hard 2 and 4 with almost no cymbal wash"
+      },
+      {
+        "artist": "Booker T. & the M.G.'s",
+        "title": "Green Onions",
+        "why": "Minimal kit pattern under an organ-led instrumental"
+      },
+      {
+        "artist": "Wilson Pickett",
+        "title": "In the Midnight Hour",
+        "why": "Slow, behind-the-beat snare and a patient kick"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Zoro, The Commandments of R&B Drumming, 1998",
+        "url": "",
+        "supports": "skeleton, dynamics, sections, interplay"
+      },
+      {
+        "source": "Nick Rosaci, Soul Fingers: The Music and Life of Legendary Bassist Donald Duck Dunn, 2022",
+        "url": "",
+        "supports": "interplay, phrase_ends"
+      },
+      {
+        "source": "Hosken, Bechtold, Hoesl, Kilchenmann and Senn, Drum Groove Corpora, 2022",
+        "url": "https://osf.io/3sejt/",
+        "supports": "dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high",
+      "dynamics": "high"
+    }
+  },
+  {
+    "id": "Soul-RnB/Drums/philly-soul",
+    "genre": "Soul-RnB",
+    "instrument": "Drums",
+    "style": "philly-soul",
+    "app_id": null,
+    "also_called": [
+      "philly-soul",
+      "philadelphia-soul",
+      "tsop"
+    ],
+    "era_region": "Philadelphia, US, about 1970-1979",
+    "tempo_bpm": [
+      100,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light 16th-note shuffle, long 16th about 55-58%; written on straight 16ths and played with a rolling lift",
+    "setup": "Blended studio kit: 22 inch kick, fat 14 inch snare with a light rim, 14 inch hats, ride and crash; tambourine and shaker overdubs; warm room, smooth top end",
+    "skeleton": "Kick rolls on 1, the 'and' of 2, 3 and the 'and' of 4; snare fat on 2 and 4; continuous 16th hats with a light shuffle; tambourine on the offbeat 8ths; fills are smooth snare-and-tom rolls that stay inside the last beat.",
+    "figure_length_bars": 1,
+    "repetition": "The one-bar roll repeats through a verse, with the tambourine and strings carrying the build",
+    "variation": "Kick pickups move by a 16th, hat accents shift, tambourine doubles in the chorus; the snare backbeat never moves",
+    "phrase_ends": "A one-beat snare-and-tom roll at bar 4; a two-beat roll with a crash at bar 8; the roll is smooth, not punchy",
+    "sections": {
+      "intro": "Strings and Rhodes state the bed; drums enter after four bars with a hat pickup",
+      "verse": "16th hats with a light shuffle, rolling kick, octave bass, Rhodes comping around the vocal",
+      "pre_chorus": "Strings climb, snare adds 16th pickups, kick stays on the floor",
+      "chorus": "Four-on-the-floor kick, open hats on the offbeats, full strings, crash on bar 1",
+      "bridge": "Key change or minor detour; drums pull back to kick and hat, no fills",
+      "breakdown": "Strings and voice alone, then a snare roll and a bass run back into the chorus",
+      "solo": "Same rolling pattern under a sax or guitar solo, with extra tambourine",
+      "outro": "Chorus vamp with ad-libs, long fade or a cold string cadence"
+    },
+    "dynamics": "Fat but controlled backbeat, rolling kick with a soft attack, continuous hats at medium weight, tambourine sparkling on top; the lift comes from strings and arrangement more than from the drummer",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and bass interlock in 8th-note motion; hats and tambourine share the 16th surface; snare leaves space for the string countermelody; piano doubles the strings in the chorus",
+    "fake_signs": [
+      "A stiff, unshuffled 16th hat that turns the Philly roll into a march",
+      "A dry, close, modern kit instead of a smooth blended room",
+      "No tambourine, so the top end disappears",
+      "Punchy rock fills where the style needs a soft roll",
+      "Kick locked to only 1 and 3 instead of rolling through the bar"
+    ],
+    "references": [
+      {
+        "artist": "The O'Jays",
+        "title": "Love Train",
+        "why": "Four-on-the-floor lift with tambourine and open hats"
+      },
+      {
+        "artist": "Harold Melvin & the Blue Notes",
+        "title": "If You Don't Know Me by Now",
+        "why": "Slow ballad roll with a soft backbeat"
+      },
+      {
+        "artist": "Billy Paul",
+        "title": "Me and Mrs. Jones",
+        "why": "Smooth 16th hats and a patient kick under a jazz-inflected vocal"
+      },
+      {
+        "artist": "The Stylistics",
+        "title": "You Make Me Feel Brand New",
+        "why": "Lush string bed over a light shuffle"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Zoro, The Commandments of R&B Drumming, 1998",
+        "url": "",
+        "supports": "skeleton, dynamics, sections, interplay"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Senn, Kilchenmann, Bechtold and Hoesl, Groove in drum patterns, PLOS ONE, 2018",
+        "url": "https://www.grooveresearch.ch/",
+        "supports": "swing, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "high",
+      "dynamics": "high"
+    }
+  },
+  {
+    "id": "Soul-RnB/Drums/soul-ballad",
+    "genre": "Soul-RnB",
+    "instrument": "Drums",
+    "style": "soul-ballad",
+    "app_id": null,
+    "also_called": [
+      "slow-soul",
+      "deep-soul-ballad",
+      "quiet-storm-ballad"
+    ],
+    "era_region": "US, about 1961-present",
+    "tempo_bpm": [
+      58,
+      76
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the backbeat sits behind the beat and the space between hits is the point",
+    "setup": "Small kit with brushes or rods on the snare in the first half, soft sticks later; 20 inch kick, 14 inch snare, 18 inch ride, one crash used once; little or no room reverb",
+    "skeleton": "Kick on 1 and 3, snare on 2 and 4 with a soft ghost on the 'a' of 2; quarter-note hat or ride with a light 8th pulse; no 16th-note chatter; the fill is one slow tom-and-snare roll in the last two beats of an eight-bar phrase.",
+    "figure_length_bars": 2,
+    "repetition": "Extremely strict; the pattern barely changes from verse to verse, and the arrangement grows around it",
+    "variation": "One ghost note, one soft crash, or a switch from hat to ride; the backbeat stays fixed",
+    "phrase_ends": "A one-beat snare lift at bar 4; a two-beat tom roll at bar 8, played softly and landing on the next downbeat",
+    "sections": {
+      "intro": "Drums tacet; solo piano or guitar for four to eight bars",
+      "verse": "Verse 1 often has no drums; verse 2 adds quarter-note hat or ride and a soft kick",
+      "pre_chorus": "A two-bar lift with a slow snare roll and a bass step-up",
+      "chorus": "Soft snare backbeat, kick on 1 and 3, ride or hat quarters, strings swell",
+      "bridge": "Drums drop out for four bars, then a slow tom roll back in",
+      "breakdown": "Voice and piano alone, one bar of silence before the final chorus",
+      "solo": "Ride and brushes under a sax solo, no fills",
+      "outro": "Final chorus with ad-libs, ritardando into a held tonic chord"
+    },
+    "dynamics": "Soft to medium only; the loudest moment is the final chorus, and even there the snare stays round rather than hard; ghost notes are felt rather than heard",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Bass plays long roots and meets the kick on 1 and 3; piano and strings carry the harmony; the drummer must leave the vocal completely exposed in the verse",
+    "fake_signs": [
+      "Busy 16th hats or constant ghost notes in an exposed verse",
+      "A hard, loud backbeat in the first verse",
+      "Drum density that is identical in verse 1 and the final chorus",
+      "Fills that rush the ballad tempo",
+      "A bright, ambient kit that fills the silence the style needs"
+    ],
+    "references": [
+      {
+        "artist": "Percy Sledge",
+        "title": "When a Man Loves a Woman",
+        "why": "Barely-there kit and a huge vocal space"
+      },
+      {
+        "artist": "Etta James",
+        "title": "At Last",
+        "why": "Slow 12/8-adjacent sway with a soft backbeat"
+      },
+      {
+        "artist": "Al Green",
+        "title": "Let's Stay Together",
+        "why": "Laid-back snare and a patient kick under a smooth vocal"
+      },
+      {
+        "artist": "Whitney Houston",
+        "title": "Saving All My Love for You",
+        "why": "Ballad build from silence to a full but controlled chorus"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Zoro, The Commandments of R&B Drumming, 1998",
+        "url": "",
+        "supports": "skeleton, dynamics, sections, interplay"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Bobby Owsinski, The Mixing Engineer's Handbook, 2017",
+        "url": "",
+        "supports": "dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "high",
+      "dynamics": "high"
+    }
+  },
+  {
+    "id": "Soul-RnB/Drums/new-jack-swing",
+    "genre": "Soul-RnB",
+    "instrument": "Drums",
+    "style": "new-jack-swing",
+    "app_id": null,
+    "also_called": [
+      "njs",
+      "swingbeat",
+      "new-jack"
+    ],
+    "era_region": "New York and Minneapolis, US, about 1987-1995",
+    "tempo_bpm": [
+      95,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "hard 16th-note swing, close to 2:1; the 16th grid is written as triplets (24 steps per bar)",
+    "setup": "Hybrid kit and drum machine: an SP-1200 or MPC kick and snare layered with a live snare and clap, crisp 13 inch hats, tambourine, one crash; gated snare option for the chorus",
+    "skeleton": "Swung kick on 1, the '&' of 2, 3, the '&' of 3 and the '&' of 4; snare with a flam or clap on 2 and 4; hats on swung 8ths with tambourine on the swung 16ths; fills are short snare bursts inside the last triplet group.",
+    "figure_length_bars": 1,
+    "repetition": "The one-bar loop repeats almost mechanically; the arrangement changes through stabs, drops and vocal hooks",
+    "variation": "A kick moves one triplet step, an open hat replaces a closed one, a tambourine accent shifts; the swung feel never relaxes",
+    "phrase_ends": "A six-step snare burst in the last triplet group at bar 4; a bigger burst plus crash at bar 8",
+    "sections": {
+      "intro": "Drum loop and a vocal catchphrase, four bars, no full band",
+      "verse": "Swung kick, cracking snare, swung 8th hats, sparse synth stabs, bass low",
+      "pre_chorus": "Two-bar build with a snare roll or a filtered stop",
+      "chorus": "Full stabs, tambourine, claps doubling the snare, bass popping octaves, crash on bar 1",
+      "bridge": "Rap or breakdown; drums strip to kick, snare and one synth line",
+      "breakdown": "One-bar band stop, then the drop back into the chorus",
+      "solo": "Loop continues under a rap or talkbox solo, with extra tambourine",
+      "outro": "Chorus loop with ad-libs, cold stop or short vocal tag"
+    },
+    "dynamics": "Hard snare and clap, punchy but sparse kick, tambourine bright on the swung 16ths; the machine-like consistency is part of the style, so variation comes from drops, not from humanising",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and slap bass share the swung accents; synth stabs answer the vocal on the offbeats; clap doubles the snare; every drop must be shared by the whole band",
+    "fake_signs": [
+      "Straight 16ths instead of a hard triplet swing",
+      "A four-on-the-floor kick that erases the signature syncopated pattern",
+      "Stabs landing on the beat instead of the swung offbeat",
+      "A clean, unlayered snare with no clap or flam",
+      "Humanised, loose timing that fights the programmed loop"
+    ],
+    "references": [
+      {
+        "artist": "Bobby Brown",
+        "title": "My Prerogative",
+        "why": "Hard swung kick and a snare-and-clap backbeat"
+      },
+      {
+        "artist": "Bell Biv DeVoe",
+        "title": "Poison",
+        "why": "Loop-based NJS with stabs on the swung offbeats"
+      },
+      {
+        "artist": "Guy",
+        "title": "Groove Me",
+        "why": "Teddy Riley's swingbeat blueprint"
+      },
+      {
+        "artist": "Wreckx-N-Effect",
+        "title": "Rump Shaker",
+        "why": "Sparse swung kick with a rap over the top"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Zoro, The Commandments of R&B Drumming, 1998",
+        "url": "",
+        "supports": "skeleton, dynamics, sections, interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, fake_signs"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "high",
+      "dynamics": "high"
+    }
+  },
+  {
+    "id": "Soul-RnB/Drums/90s-rnb",
+    "genre": "Soul-RnB",
+    "instrument": "Drums",
+    "style": "90s-rnb",
+    "app_id": null,
+    "also_called": [
+      "hip-hop-soul",
+      "swing-rnb",
+      "quiet-storm"
+    ],
+    "era_region": "US, about 1991-2000",
+    "tempo_bpm": [
+      80,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light, long 16th about 52-55%; the grid stays 16th and the hats carry the looseness",
+    "setup": "Drum machine plus live layers: MPC or SP-1200 kick and snare, live snare and clap, tight 14 inch hats, finger snaps, one crash; dark, warm top end",
+    "skeleton": "Kick on 1, the 'a' of 2, 3 and the 'a' of 4; snare and clap on 2 and 4; closed hats on 8ths with 16th pickups; rim clicks on the 'a' of 2 and 4; fills are programmed 16th snare runs, not live tom fills.",
+    "figure_length_bars": 1,
+    "repetition": "Near-mechanical; the loop is the identity of the record and changes only at section boundaries",
+    "variation": "A hat pickup, a rim accent, a single kick displacement, or a clap added in the chorus",
+    "phrase_ends": "A one-beat 16th snare run at bar 4; a two-beat run with a crash at bar 8",
+    "sections": {
+      "intro": "Filtered drums or a Rhodes loop, four bars, vocal ad-lib",
+      "verse": "Thin kick, snare and hat, bass low, Rhodes sparse, no cymbals",
+      "pre_chorus": "Four-bar lift with a snare roll or a bass slide",
+      "chorus": "Layered clap and snare, fuller bass, wider Rhodes, pad or bell enters",
+      "bridge": "Rap or half-time; drums drop to kick and finger snaps",
+      "breakdown": "One or two bars of stop, then the chorus returns with a key lift",
+      "solo": "Loop continues under a vocal ad-lib section, with extra claps",
+      "outro": "Chorus loop, stacked ad-libs, fade or cold stop"
+    },
+    "dynamics": "Backbeat is medium-hard but the snare is short; hats steady at low-to-medium weight; the low end carries the energy, so the kit must not crowd the vocal",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and bass share the syncopated pushes; clap doubles the snare; Rhodes and bell leave the midrange open; the loop must sit under the vocal, never compete with it",
+    "fake_signs": [
+      "Hats with no ghost notes and no 16th pickups",
+      "Bass and kick attacking at different times",
+      "A dry, unlayered snare where the era needs a clap",
+      "Live tom fills in a programmed loop",
+      "A swing that is too heavy, turning the pocket into new jack swing"
+    ],
+    "references": [
+      {
+        "artist": "TLC",
+        "title": "Creep",
+        "why": "Programmed kick, layered snare and a smooth low bass"
+      },
+      {
+        "artist": "SWV",
+        "title": "Weak",
+        "why": "Sparse drum loop with a big vocal and Rhodes bed"
+      },
+      {
+        "artist": "Mary J. Blige",
+        "title": "Real Love",
+        "why": "Hip-hop swing over a 90s R&B pocket"
+      },
+      {
+        "artist": "Aaliyah",
+        "title": "One in a Million",
+        "why": "Late, spacious programmed drums and sub-heavy bass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Zoro, The Commandments of R&B Drumming, 1998",
+        "url": "",
+        "supports": "skeleton, dynamics, sections, interplay"
+      },
+      {
+        "source": "Mark Harrison, Modern Pop Keyboard, 2016",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Bechtold, Jerjen, Hoesl, Kilchenmann and Senn, The Lucerne Groove Library, 2026",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "high",
+      "dynamics": "high"
+    }
+  },
+  {
+    "id": "Soul-RnB/Drums/neo-soul",
+    "genre": "Soul-RnB",
+    "instrument": "Drums",
+    "style": "neo-soul",
+    "app_id": "neosoul",
+    "also_called": [
+      "neo-soul",
+      "soulquarian",
+      "organic-soul"
+    ],
+    "era_region": "US, about 1995-2010",
+    "tempo_bpm": [
+      70,
+      95
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light, long 16th about 52-56%, with a deliberate late snare and uneven hat drags",
+    "setup": "Live kit recorded warm and slightly roomy: 20 inch kick, dry 14 inch snare or rim click, 13 inch hats with a loose clutch, ride, one crash; brushes or rods for the softer verses",
+    "skeleton": "Kick on 1, the 'and' of 2 and 3 with a soft push on the 'and' of 4; snare slightly late on 2 and 4 with heavy ghosting on the 'a' of 1 and the 'e' of 3; hats on 8ths with 16th drags and skips; fills are loose snare-and-rim figures that stumble into the next bar.",
+    "figure_length_bars": 1,
+    "repetition": "The pattern repeats but never exactly; each pass gets a different ghost note or hat skip",
+    "variation": "One ghost, one hat drag, one kicked 16th moved; the snare stays late and the backbeat stays soft",
+    "phrase_ends": "A one-beat rim-and-snare stumble at bar 4; a two-beat loose roll at bar 8, landing a hair late",
+    "sections": {
+      "intro": "Rhodes or guitar loop, drums enter with a rim click after four bars",
+      "verse": "Sparse kick, late snare, ghosted hats, melodic bass behind the beat, Rhodes clusters",
+      "pre_chorus": "Often none; a two-bar chord lift and a bass slide",
+      "chorus": "Brighter Rhodes, fuller bass, ride or open hat, stacked harmonies",
+      "bridge": "Modal or relative-minor detour; drums pull back to rim and bass",
+      "breakdown": "Keys and voice alone, then a loose drum re-entry",
+      "solo": "Rhodes solo over the same pocket, with extra ghost notes",
+      "outro": "Vamp, Rhodes ad-libs, long fade or a cold stop on beat 1"
+    },
+    "dynamics": "Soft-to-medium backbeat with pronounced ghost notes; the kick is round rather than clicky; hats uneven by design; the loudest chorus is still restrained",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and bass share a broken pattern with the bass answering a 16th later; snare leaves room for the Rhodes; hi-hat drags must agree with the bass slides or the pocket falls apart",
+    "fake_signs": [
+      "A perfectly quantized, metronomic pocket",
+      "A hard, early snare that kills the laid-back feel",
+      "Hats at identical velocity on every 16th",
+      "Clean triads and no ghost notes in the kit",
+      "A busy bass that fills every hole the vocal needs"
+    ],
+    "references": [
+      {
+        "artist": "D'Angelo",
+        "title": "Brown Sugar",
+        "why": "Late snare, loose hats and a bass that sits behind the beat"
+      },
+      {
+        "artist": "Erykah Badu",
+        "title": "On & On",
+        "why": "Sparse, warm pocket with heavy ghosting"
+      },
+      {
+        "artist": "Jill Scott",
+        "title": "A Long Walk",
+        "why": "Laid-back kit under a conversational vocal"
+      },
+      {
+        "artist": "Maxwell",
+        "title": "Ascension (Don't Ever Wonder)",
+        "why": "Soft backbeat and a rolling, melodic bass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Zoro, The Commandments of R&B Drumming, 1998",
+        "url": "",
+        "supports": "skeleton, dynamics, sections, interplay"
+      },
+      {
+        "source": "Bechtold, Jerjen, Hoesl, Kilchenmann and Senn, The Lucerne Groove Library, 2026",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "skeleton, repetition, dynamics"
+      },
+      {
+        "source": "Mark Harrison, Modern Pop Keyboard, 2016",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "high",
+      "dynamics": "high"
+    }
+  },
+  {
+    "id": "Soul-RnB/Drums/contemporary-rnb",
+    "genre": "Soul-RnB",
+    "instrument": "Drums",
+    "style": "contemporary-rnb",
+    "app_id": null,
+    "also_called": [
+      "alt-rnb",
+      "modern-rnb",
+      "atmospheric-rnb"
+    ],
+    "era_region": "Global, about 2010-present",
+    "tempo_bpm": [
+      65,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none; the grid is straight and the space is deliberate",
+    "setup": "Programmed kit or a very sparse live kit: deep 808-style kick, short clap or rim on 2 and 4, tight hats with occasional triplet rolls, no crash except at the top of a section; wide, dark room",
+    "skeleton": "Kick on 1 and the 'and' of 3, often merged with the sub bass; soft snare or clap on 2 and 4, rim clicks on the 'a' of 2 and 4; closed hats on offbeat 8ths only; long rests; fills are 16th or triplet hat rolls, never tom fills.",
+    "figure_length_bars": 2,
+    "repetition": "Loop-based and very strict; the arrangement changes through texture, not through new grooves",
+    "variation": "A hat roll, a dropped clap, a filtered kick; the pocket stays half-time",
+    "phrase_ends": "A one-beat hat or snare roll at bar 4; a bigger triplet-hat roll into the next section at bar 8",
+    "sections": {
+      "intro": "Filtered pad or a single Rhodes chord with vocal texture, no drums",
+      "verse": "Sub bass and sparse kick, clap on 2 and 4, one pad, few or no hats",
+      "pre_chorus": "Often absent; a four-bar textural lift instead",
+      "chorus": "Wider pad, second vocal layer, hats open slightly, sub bass more active",
+      "bridge": "Drums drop out, pad and voice alone, then a low sub note returns",
+      "breakdown": "Near silence, one chord, one vocal line",
+      "solo": "No solo; the vocal ad-lib is the lead",
+      "outro": "Filtered loop, vocal ad-libs, fade or a single sub hit"
+    },
+    "dynamics": "Low-to-medium only; the low end carries the weight and the top end stays soft; the loudest element is usually the vocal",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and sub bass move as one voice; clap and rim mark the backbeat without filling the midrange; pads leave the centre open; every element must survive a phone speaker",
+    "fake_signs": [
+      "A busy live kit where the style needs space and a programmed sub",
+      "A loud, bright snare that dominates the vocal",
+      "Hats playing constant 16ths with no rests",
+      "A drop that is not shared by the bass and pad",
+      "Reverb used as a wash that erases the groove"
+    ],
+    "references": [
+      {
+        "artist": "Frank Ocean",
+        "title": "Thinkin Bout You",
+        "why": "Half-time space and a vocal-first arrangement"
+      },
+      {
+        "artist": "The Weeknd",
+        "title": "Earned It",
+        "why": "Sub-heavy low end with a sparse backbeat"
+      },
+      {
+        "artist": "H.E.R.",
+        "title": "Focus",
+        "why": "Soft clap, filtered pad and a lot of silence"
+      },
+      {
+        "artist": "Daniel Caesar",
+        "title": "Best Part",
+        "why": "Minimal percussion under an exposed vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated contemporary R&B drum method or dataset found; the card is built from the soul and R&B lineage plus production practice",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Mark Harrison, Modern Pop Keyboard, 2016",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "dynamics"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "interplay": "low",
+      "dynamics": "medium"
+    }
+  }
+]

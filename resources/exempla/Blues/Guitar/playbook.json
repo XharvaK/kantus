@@ -1,0 +1,589 @@
+[
+  {
+    "id": "Blues/Guitar/chicago-shuffle",
+    "genre": "Blues",
+    "instrument": "Guitar",
+    "style": "chicago-shuffle",
+    "app_id": null,
+    "also_called": [
+      "chicago-comp",
+      "west-side-rhythm",
+      "muddy-comp"
+    ],
+    "era_region": "US (Chicago), about 1948-1965",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "shuffle",
+    "swing": "heavy triplet shuffle, long eighth about 62-66%",
+    "setup": "Hollow-body or semi-hollow electric into a small tube amp, both pickups, tone rolled back; medium flatwound strings and a thick pick for a dry, chunky attack. The fretting hand damps the strings between stabs.",
+    "skeleton": "Two- and three-note shells (root and flat seventh, or root, third and flat seventh) are held for one triplet eighth on beats 1 and 3, with a single answering stab on the last third of beat 2; beat 4 stays open for the voice. The fretting hand lifts at every rest, so each chord is a stab, not a pad.",
+    "figure_length_bars": 1,
+    "repetition": "The two stabs repeat for a whole verse; the guitar is a colour behind the voice, so it develops less than the piano.",
+    "variation": "Moves the answer stab to the last third of beat 4, opens the shell to a ninth, or slides into the next chord from a half step below.",
+    "phrase_ends": "Bar 4: the answer stab lands on the last third of beat 4. Bar 8: a three-chord climb in the last two beats doubles the piano turnaround.",
+    "sections": {
+      "intro": "A single shell chord on beat 1, then silence while the harp or the voice takes the first phrase.",
+      "verse": "Two stabs per bar, beat 4 empty, the chord released as soon as it sounds.",
+      "pre_chorus": "Last two bars: one extra stab on the swung eighth of beat 4 and a slide into the IV chord.",
+      "chorus": "Fuller three-note voicings, an added stab on beat 4, and a brighter tone with the amp opened up.",
+      "bridge": "Stop-time: one chord on beat 1 only, everything else damped.",
+      "breakdown": "Tacet, or one chord per bar left to ring under the voice.",
+      "solo": "Comping drops to one stab per bar; the soloist owns the rest of the bar.",
+      "outro": "A turnaround climb over the last two beats, then a final I chord left to ring."
+    },
+    "dynamics": "Stabs 6-8, the answering stab one step softer; no sustained chording under the vocal and no ghost notes.",
+    "register": "MIDI 45..79 (A2 to G5; middle C = 60 = C3)",
+    "harmony": "Root, third and flat seventh in two- and three-note shells, with a ninth on the answer stab; no full barre chords and no thirds in the bass.",
+    "interplay": "Locks with the piano turnaround and the dry snare on 2 and 4; leaves beat 4 and the whole midrange to the voice.",
+    "fake_signs": [
+      "A full six-string barre chord held through the bar",
+      "Every beat comped, so the voice has no hole to sing in",
+      "A clean jazz tone with no amp grit",
+      "The same stab on beats 1 and 3 with no answer in between",
+      "No slide or half-step approach into the IV chord"
+    ],
+    "references": [
+      {
+        "artist": "Muddy Waters",
+        "title": "Hoochie Coochie Man",
+        "why": "Single-chord hits and stop-time comping around a spoken vocal"
+      },
+      {
+        "artist": "Little Walter",
+        "title": "Juke",
+        "why": "Sparse guitar comping that stays out of the harp's way"
+      },
+      {
+        "artist": "Otis Rush",
+        "title": "I Can't Quit You Baby",
+        "why": "Slow minor-tinged comping with long bends between stabs"
+      },
+      {
+        "artist": "Sonny Boy Williamson II",
+        "title": "Eyesight to the Blind",
+        "why": "Two-chord answers at the end of each vocal line"
+      }
+    ],
+    "sources": [
+      {
+        "source": "John Ganapes, Blues You Can Use (Hal Leonard)",
+        "url": "",
+        "supports": "skeleton, variation, dynamics"
+      },
+      {
+        "source": "Robert Palmer, Deep Blues, 1981",
+        "url": "",
+        "supports": "era_region, sections, interplay"
+      },
+      {
+        "source": "Mike Rowe, Chicago Blues: The City and the Music, 1975",
+        "url": "",
+        "supports": "era_region, sections, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Blues/Guitar/texas-shuffle",
+    "genre": "Blues",
+    "instrument": "Guitar",
+    "style": "texas-shuffle",
+    "app_id": null,
+    "also_called": [
+      "texas-comp",
+      "t-bone-comp",
+      "west-coast-blues-guitar"
+    ],
+    "era_region": "US (Texas and California), about 1945-1960",
+    "tempo_bpm": [
+      100,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "shuffle",
+    "swing": "flowing triplet shuffle, long eighth about 58-62%",
+    "setup": "Clean Stratocaster or hollow-body through a Fender-style amp, neck pickup, tone up, light strings and a touch of reverb. The right hand picks single notes; the left hand barely holds a chord.",
+    "skeleton": "A single root note on beat 1 rings into the bar, then two light shell stabs on the last third of beats 2 and 4; everything else is left to the walking bass and the voice. The stabs are clean and short, with no damping ring.",
+    "figure_length_bars": 1,
+    "repetition": "The two offbeat stabs repeat for bars while the guitar saves its single-string answers for the holes at the end of each vocal line.",
+    "variation": "Adds a fourth on the last third of beat 1, opens the beat 4 stab to a ninth, or answers with a two-note single-string phrase in the last beat.",
+    "phrase_ends": "Bar 4: a single-string answer in the last beat. Bar 8: a short chromatic run into the turnaround, usually ending on the sixth.",
+    "sections": {
+      "intro": "The guitar states a clean single-string phrase over bass and drums, with no chord until the last bar.",
+      "verse": "Root on beat 1 and two offbeat stabs, the middle of the bar left to the walking bass.",
+      "pre_chorus": "Last two bars: a sixth-based answer and a chromatic approach into the V chord.",
+      "chorus": "The same comp with a fuller answer at the end of each line and the tone opened slightly.",
+      "bridge": "A stop-time chorus or a guitar cadenza over a sustained chord.",
+      "breakdown": "Bass and drums only, or a single held chord under the voice.",
+      "solo": "The guitar takes the lead; comping stops and the walking bass carries the form.",
+      "outro": "A guitar phrase over the turnaround, then a final I chord with the band on beat 1."
+    },
+    "dynamics": "Root 6, offbeat stabs 5-6, single-string answers 7 with a light swell; the comp never rises above the voice.",
+    "register": "MIDI 47..79 (B2 to G5; middle C = 60 = C3)",
+    "harmony": "Shells of root and third with the flat seventh added at cadences; single-string lines use the major and minor pentatonic plus the sixth as a resting tone.",
+    "interplay": "Leaves the quarter-note walk audible and answers only after the vocal line ends; the drums keep the ride light so the guitar and bass can be heard apart.",
+    "fake_signs": [
+      "A heavy Chicago backbeat behind a light Texas comp",
+      "Full triads on every beat instead of offbeat stabs",
+      "A distorted tone with no clean edge",
+      "No chromatic approach into the IV or V chord",
+      "Single-string lines that stay in one pentatonic box and never touch the sixth"
+    ],
+    "references": [
+      {
+        "artist": "T-Bone Walker",
+        "title": "Stormy Monday",
+        "why": "Clean single-string phrases answered by a small horn section"
+      },
+      {
+        "artist": "Lowell Fulson",
+        "title": "Reconsider Baby",
+        "why": "Sparse offbeat comping under a slow Texas shuffle"
+      },
+      {
+        "artist": "Freddie King",
+        "title": "Hide Away",
+        "why": "Instrumental shuffle with the guitar carrying the melody and the comp"
+      },
+      {
+        "artist": "Lightnin' Hopkins",
+        "title": "Shotgun Blues",
+        "why": "Loose solo-guitar phrasing with space between the lines"
+      }
+    ],
+    "sources": [
+      {
+        "source": "John Ganapes, Blues You Can Use (Hal Leonard)",
+        "url": "",
+        "supports": "skeleton, variation, harmony"
+      },
+      {
+        "source": "Robert Palmer, Deep Blues, 1981",
+        "url": "",
+        "supports": "era_region, sections, interplay"
+      },
+      {
+        "source": "Ed Friedland, Blues Bass (Hal Leonard), 2005",
+        "url": "",
+        "supports": "interplay, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Blues/Guitar/slow-blues",
+    "genre": "Blues",
+    "instrument": "Guitar",
+    "style": "slow-blues",
+    "app_id": null,
+    "also_called": [
+      "slow-blues-comp",
+      "blues-ballad-guitar",
+      "12-8-guitar"
+    ],
+    "era_region": "US, 1940s to present",
+    "tempo_bpm": [
+      50,
+      70
+    ],
+    "meters": [
+      {
+        "meter": "12/8",
+        "grouping": "3+3+3+3"
+      }
+    ],
+    "feel": "shuffle",
+    "swing": "12/8 triplet feel, all three eighths played",
+    "setup": "Semi-hollow or Les Paul-style guitar into a warm amp, neck pickup, tone back; heavy strings and a wide, slow vibrato. The guitar is a voice here, not a rhythm part.",
+    "skeleton": "One three-note chord is held for two beats at the top of the bar, then a single bent answer lands on beat 3 and a sixth on beat 4; the chord rings through the rests instead of being damped. Most bars carry only two or three attacks.",
+    "figure_length_bars": 1,
+    "repetition": "The held chord returns every bar, but the answer note changes with the vocal; the guitar follows the line rather than repeating a fixed cell.",
+    "variation": "Moves the answer from the fifth to the sixth, bends into the flat third from a half step below, or drops out for a whole bar under the voice.",
+    "phrase_ends": "Bar 4: the answer lands on beat 3 and rings. Bar 8: a slow climb from the fifth to the octave with a wide vibrato.",
+    "sections": {
+      "intro": "Solo guitar over the I chord, rubato, with one long bend and no rhythm-section lock.",
+      "verse": "One held chord and one answer per bar, beat 4 often empty; the guitar stays under the voice.",
+      "pre_chorus": "Last two bars: a bend on the IV chord and a held V that rings into the chorus.",
+      "chorus": "Higher voicings, the answer doubled an octave up, and more vibrato on every held note.",
+      "bridge": "Stop-time: one chord on beat 1, then silence for the voice or the organ.",
+      "breakdown": "Tacet, or a single ringing chord per bar with no answer.",
+      "solo": "The guitar takes the lead; comping stops completely and the band drops to bass, drums and organ.",
+      "outro": "A slow V-IV-I cadence, then a final I chord left ringing with vibrato."
+    },
+    "dynamics": "Held chords 5-6, answer notes 7-8 with a swell; silence is written into the part and the guitar never fills every bar.",
+    "register": "MIDI 43..79 (G2 to G5; middle C = 60 = C3)",
+    "harmony": "Dominant seventh and ninth chords in close voicings; the answer line bends between the flat third and the major third, with the sixth as the resting tone.",
+    "interplay": "Leaves the middle of the bar to the voice and the organ; answers only at the end of a line and never doubles the piano pad.",
+    "fake_signs": [
+      "Straight eighth-note comping with no triplet feel",
+      "Every bar filled with chords and no silence",
+      "No bend or vibrato on the answer note",
+      "A thin, dry tone with no sustain",
+      "A major-third answer that never touches the flat third"
+    ],
+    "references": [
+      {
+        "artist": "B.B. King",
+        "title": "Sweet Little Angel",
+        "why": "Slow 12/8 with long bends and a sparse comp"
+      },
+      {
+        "artist": "Etta James",
+        "title": "I'd Rather Go Blind",
+        "why": "Ballad comping that leaves the vocal alone"
+      },
+      {
+        "artist": "Albert King",
+        "title": "As the Years Go Passing By",
+        "why": "Wide string bends over a slow triplet pulse"
+      },
+      {
+        "artist": "Ray Charles",
+        "title": "Drown in My Own Tears",
+        "why": "Gospel-tinged slow blues with held chord answers"
+      }
+    ],
+    "sources": [
+      {
+        "source": "John Ganapes, Blues You Can Use (Hal Leonard)",
+        "url": "",
+        "supports": "skeleton, harmony, variation"
+      },
+      {
+        "source": "Ed Roscetti, Blues Drumming (Musicians Institute Press), 2001",
+        "url": "",
+        "supports": "skeleton, phrase_ends, dynamics"
+      },
+      {
+        "source": "Robert Palmer, Deep Blues, 1981",
+        "url": "",
+        "supports": "era_region, sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Blues/Guitar/jump-blues",
+    "genre": "Blues",
+    "instrument": "Guitar",
+    "style": "jump-blues",
+    "app_id": null,
+    "also_called": [
+      "jump-comp",
+      "shout-blues-guitar",
+      "boogie-comp"
+    ],
+    "era_region": "US, about 1945-1956",
+    "tempo_bpm": [
+      130,
+      180
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "shuffle",
+    "swing": "fast triplet shuffle, long eighth about 60-64%",
+    "setup": "Archtop or Telecaster into a clean amp, bridge pickup, bright tone; heavy pick and a short, hard release. The guitar is part of the rhythm section, not a solo voice.",
+    "skeleton": "Four short triad stabs, one on each beat, each held for one triplet eighth and cut; the last beat opens to a ninth. The right hand keeps a fast, even wrist and the left hand releases between stabs.",
+    "figure_length_bars": 1,
+    "repetition": "The four-stab pattern is strict for a whole chorus; the guitar is the metronome under the horn riffs.",
+    "variation": "Changes the last stab to a ninth, adds a muted scratch on the last third of beat 1, or doubles the boogie line in the last two beats.",
+    "phrase_ends": "Bar 4: the fourth stab becomes a ninth. Bar 8: a four-chord climb in the last two beats into the shout chorus.",
+    "sections": {
+      "intro": "A horn riff or piano boogie with the guitar playing one stab per beat underneath.",
+      "verse": "Four short stabs per bar, the last one a ninth; no fills while the voice is in.",
+      "pre_chorus": "Last two bars: a stop-time hit and a chromatic climb into the chorus.",
+      "chorus": "Fuller triads, a brighter tone and the fourth stab pushed harder with the horns.",
+      "bridge": "Stop-time: one chord on beat 1 and a bass or drum break.",
+      "breakdown": "Tacet, or four muted scratches per bar.",
+      "solo": "Comping stays on the four stabs while the sax or piano solos.",
+      "outro": "The riff repeated, then a final I chord on beat 1 with the band."
+    },
+    "dynamics": "Even 7-8 on every stab, the offbeat stabs one step under the downbeat; no ghost notes and no long decays.",
+    "register": "MIDI 45..81 (A2 to A5; middle C = 60 = C3)",
+    "harmony": "Triads with the flat seventh added on the last beat and a ninth on cadences; no extended jazz voicings and no thirds below the bass.",
+    "interplay": "Locks with the piano boogie and the walking bass; leaves the offbeats to the horns and the snare.",
+    "fake_signs": [
+      "A medium-tempo comp with no drive",
+      "Long sustained chords in a fast jump arrangement",
+      "Sparse two-stab comping where the chart needs four",
+      "A muddy low-register voicing",
+      "No shout-chorus lift in the last four bars"
+    ],
+    "references": [
+      {
+        "artist": "Louis Jordan",
+        "title": "Choo Choo Ch'Boogie",
+        "why": "Four-to-the-bar comping under a horn riff"
+      },
+      {
+        "artist": "Big Joe Turner",
+        "title": "Shake, Rattle and Roll",
+        "why": "Fast shuffle with a hard backbeat and short guitar stabs"
+      },
+      {
+        "artist": "Wynonie Harris",
+        "title": "Good Rockin' Tonight",
+        "why": "Shout-chorus arrangement with the guitar locked to the piano"
+      },
+      {
+        "artist": "Jimmy Witherspoon",
+        "title": "Ain't Nobody's Business",
+        "why": "Small-group jump with a clean, even comp"
+      }
+    ],
+    "sources": [
+      {
+        "source": "John Ganapes, Blues You Can Use (Hal Leonard)",
+        "url": "",
+        "supports": "skeleton, variation, dynamics"
+      },
+      {
+        "source": "Mark Harrison, Blues Piano (Hal Leonard), 2003",
+        "url": "",
+        "supports": "interplay, harmony"
+      },
+      {
+        "source": "Ed Friedland, Blues Bass (Hal Leonard), 2005",
+        "url": "",
+        "supports": "interplay, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Blues/Guitar/blues-rock",
+    "genre": "Blues",
+    "instrument": "Guitar",
+    "style": "blues-rock",
+    "app_id": null,
+    "also_called": [
+      "heavy-blues-guitar",
+      "british-blues-guitar",
+      "power-blues"
+    ],
+    "era_region": "UK and US, 1965 to present",
+    "tempo_bpm": [
+      100,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none on the straight version; the shuffle version keeps the same riff with a triplet feel",
+    "setup": "Les Paul or Stratocaster into a cranked British-style amp, bridge pickup, humbucker or single coil, with a fuzz or overdrive pedal for the riff. Power chords and open fifths, heavy strings.",
+    "skeleton": "A root-fifth power chord on beat 1 held for a full beat, beat 2 empty, the same chord on beat 3, then a flat seventh and an octave push in the last beat. The left hand mutes the strings between chords so the rests are silent.",
+    "figure_length_bars": 1,
+    "repetition": "The riff is the hook and repeats for the whole verse; any change waits for the chorus or the solo.",
+    "variation": "Adds the flat seventh on the last eighth, doubles the riff with the bass, or opens the chord to a full triad in the chorus.",
+    "phrase_ends": "Bar 4: a single muted chug on the last eighth. Bar 8: a three-chord power-chord climb into the chorus.",
+    "sections": {
+      "intro": "The riff alone for two or four bars, drums entering on the repeat.",
+      "verse": "The riff repeated under the voice, with beat 2 left open.",
+      "pre_chorus": "Last two bars: the riff stops and a held power chord rings into the chorus.",
+      "chorus": "Fuller chords, a second guitar doubling the riff, and a crash with the drums.",
+      "bridge": "Half-time power chords or a stop-time break; the organ takes the midrange.",
+      "breakdown": "One muted chug per bar, or tacet under the organ.",
+      "solo": "The guitar takes 12 or 24 bars; comping stops and the band vamps on the riff.",
+      "outro": "The riff repeated, a final unison hit, or a live-style crash ending."
+    },
+    "dynamics": "Downstrokes 8-9, the muted chug 4-5; the riff sits above the vocal comp and the rests are dead silent.",
+    "register": "MIDI 40..84 (E2 to C6; middle C = 60 = C3)",
+    "harmony": "Root and fifth power chords, with the flat seventh and octave added in the riff; no thirds, so the chord quality is left to the voice and the organ.",
+    "interplay": "Locks with the kick on the riff and with the bass doubling it; leaves the midrange to the organ and the voice.",
+    "fake_signs": [
+      "A clean tone with no power-chord edge",
+      "Full triads instead of open fifths",
+      "A different fill every four bars, stomping on the riff",
+      "No low-end lock with the bass",
+      "A solo that starts at full intensity and never builds"
+    ],
+    "references": [
+      {
+        "artist": "Cream",
+        "title": "Crossroads",
+        "why": "Fast shuffle riffing with a live band and an extended solo"
+      },
+      {
+        "artist": "Stevie Ray Vaughan",
+        "title": "Pride and Joy",
+        "why": "Texas shuffle riff with a heavy backbeat and a clean lead tone"
+      },
+      {
+        "artist": "Led Zeppelin",
+        "title": "Since I've Been Loving You",
+        "why": "Slow blues-rock with sustained organ and a crying lead"
+      },
+      {
+        "artist": "ZZ Top",
+        "title": "La Grange",
+        "why": "One repeating riff, a dry groove and no chord changes until the solo"
+      }
+    ],
+    "sources": [
+      {
+        "source": "John Ganapes, Blues You Can Use (Hal Leonard)",
+        "url": "",
+        "supports": "skeleton, variation, harmony"
+      },
+      {
+        "source": "Robert Palmer, Deep Blues, 1981",
+        "url": "",
+        "supports": "era_region, sections, interplay"
+      },
+      {
+        "source": "Ed Roscetti, Blues Drumming (Musicians Institute Press), 2001",
+        "url": "",
+        "supports": "dynamics, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Blues/Guitar/soul-blues",
+    "genre": "Blues",
+    "instrument": "Guitar",
+    "style": "soul-blues",
+    "app_id": null,
+    "also_called": [
+      "memphis-guitar",
+      "soul-comp",
+      "chitlin-circuit-guitar"
+    ],
+    "era_region": "US (Memphis, Chicago), about 1965-1980",
+    "tempo_bpm": [
+      72,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths over a two-beat feel",
+    "setup": "Clean semi-hollow or Stratocaster into a warm amp with a little reverb, both pickups, light strings and a soft attack. The guitar is a colour under the horn chart.",
+    "skeleton": "Two soft shell stabs on the 'and' of 2 and the 'and' of 4, each held for a sixteenth and left to ring; the rest of the bar is empty so the horns and the voice can be heard. The right hand stays relaxed and the stabs are short.",
+    "figure_length_bars": 1,
+    "repetition": "The two stabs repeat under the verse and stay out of the way of the written horn chart.",
+    "variation": "Opens the second stab to a ninth, answers the horn cadence with a two-note slide, or drops out for a whole section.",
+    "phrase_ends": "Bar 4: the second stab rises to the ninth. Bar 8: a short slide into the tonic under the horn cadence.",
+    "sections": {
+      "intro": "The horn riff carries the intro; the guitar adds one chord on the last beat.",
+      "verse": "Two stabs per bar on the and of 2 and 4, with the middle of the bar empty.",
+      "pre_chorus": "Last two bars: a rising slide and a stop before the chorus.",
+      "chorus": "A fuller chord under the horn stabs and one answer at the end of each line.",
+      "bridge": "A gospel-tinged chord move with the guitar holding one voicing and the organ swelling.",
+      "breakdown": "Tacet, or one soft chord per bar under the voice.",
+      "solo": "The guitar or horn takes the solo; comping becomes one stab per bar.",
+      "outro": "A short slide under the horn cadence, then a final chord with the band."
+    },
+    "dynamics": "Stabs 4-6, softer than the horns; the guitar never accents above the vocal and leaves the downbeat to the bass.",
+    "register": "MIDI 45..79 (A2 to G5; middle C = 60 = C3)",
+    "harmony": "Root, third and flat seventh shells with a ninth on the answer; no dense voicings in the horn register and no low triads under the bass.",
+    "interplay": "Leaves the midrange to the horns and the voice, locks with the bass on the and of 2 and 4, and never doubles the horn line.",
+    "fake_signs": [
+      "A loud blues-rock tone under a soul vocal",
+      "Comping in the same register as the horns",
+      "A busy turnaround under the horn cadence",
+      "No space between the stabs",
+      "A dry, thin tone with no reverb"
+    ],
+    "references": [
+      {
+        "artist": "Bobby Bland",
+        "title": "Ain't No Love in the Heart of the City",
+        "why": "Guitar answering a written horn chart without crowding it"
+      },
+      {
+        "artist": "Albert King",
+        "title": "Born Under a Bad Sign",
+        "why": "Sparse, clean comping under a deep backbeat"
+      },
+      {
+        "artist": "Little Milton",
+        "title": "We're Gonna Make It",
+        "why": "Chicago soul-blues with a light guitar colour"
+      },
+      {
+        "artist": "Otis Clay",
+        "title": "Trying to Live My Life Without You",
+        "why": "Guitar and horns sharing the arrangement"
+      }
+    ],
+    "sources": [
+      {
+        "source": "John Ganapes, Blues You Can Use (Hal Leonard)",
+        "url": "",
+        "supports": "skeleton, variation, harmony"
+      },
+      {
+        "source": "Rob Bowman, Soulsville, U.S.A.: The Story of Stax Records, 1997",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "Peter Guralnick, Sweet Soul Music, 1986",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "No dedicated soul-blues guitar method found; the comping role rests on the Stax and Chicago recordings cited",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  }
+]

@@ -1,0 +1,912 @@
+[
+  {
+    "id": "Caribbean/Synth/ska",
+    "genre": "Caribbean",
+    "instrument": "Synth",
+    "style": "ska",
+    "app_id": null,
+    "also_called": [
+      "ska brass synth",
+      "2-tone synth",
+      "horn double"
+    ],
+    "era_region": "Jamaica, 1962-1967; UK 2-tone revival 1979-1983",
+    "tempo_bpm": [
+      140,
+      180
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "Bright synth brass or a saw lead, short attack and release, no chorus. It doubles the horn section, so the patch has to cut without covering the real horns.",
+    "skeleton": "Three-note brass stabs on the offbeat 8ths (steps 3, 7, 11 and 15), an octave above the keys skank, with nothing on the beat. The synth is a doubling of the horn line, not a lead.",
+    "figure_length_bars": 1,
+    "repetition": "Strict: the same offbeat stab for a whole verse, doubling the horns.",
+    "variation": "Adds a 9 or a 6 on one stab, turns a stab over, or drops one for a breath; one to three steps.",
+    "phrase_ends": "Four stabs on the beats in bars 3 and 4 and a b7 stab on the last offbeat of bar 8.",
+    "sections": {
+      "intro": "Horn riff only, synth silent.",
+      "verse": "Offbeat brass stabs doubling the horns.",
+      "pre_chorus": "The stabs climb and the last one gains a 9.",
+      "chorus": "8th-note horn punches on the beat and offbeat, synth up an octave.",
+      "bridge": "Organ or guitar solo; the synth drops out.",
+      "breakdown": "Synth out for two bars.",
+      "solo": "The synth doubles the horn solo at phrase ends.",
+      "outro": "Riff repeated, then a unison stop on beat 1."
+    },
+    "dynamics": "Stab 8, inner notes 7. Even and short; the chorus adds the beat punches rather than more velocity.",
+    "register": "MIDI 60..84 (leads 64..86, pads 52..76, sub 40..52)",
+    "harmony": "Root, fifth and octave in each stab, with 9 and 6 as colour. No thirds in the fixed figure.",
+    "interplay": "Doubles the real horns and the keys skank on the same offbeat, an octave above the skank. It leaves the beat to the kick and bass and the midrange to the vocal.",
+    "fake_signs": [
+      "A sustained pad under a ska verse.",
+      "A lead line playing through the vocal.",
+      "Stabs on the downbeat.",
+      "A wide chorused patch that smears the offbeat.",
+      "A different voicing every bar."
+    ],
+    "references": [
+      {
+        "artist": "The Skatalites",
+        "title": "Guns of Navarone",
+        "why": "a horn riff that a synth brass patch can double"
+      },
+      {
+        "artist": "Toots and the Maytals",
+        "title": "54-46 Was My Number",
+        "why": "short horn punches on the offbeat"
+      },
+      {
+        "artist": "The Specials",
+        "title": "A Message to You Rudy",
+        "why": "2-tone horn and organ doubling"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Caribbean synthesizer method found; the synth role rests on the production histories and on the recordings cited",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Jimmy Peart, How to Play Reggae Keyboard (Hal Leonard), 1999",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Heather Augustyn, Ska: An Oral History, 2010",
+        "url": "",
+        "supports": "era_region, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Synth/rocksteady",
+    "genre": "Caribbean",
+    "instrument": "Synth",
+    "style": "rocksteady",
+    "app_id": null,
+    "also_called": [
+      "rock steady pad",
+      "string machine",
+      "slow ska synth"
+    ],
+    "era_region": "Jamaica, 1966-1969",
+    "tempo_bpm": [
+      80,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, slightly behind the beat)",
+    "setup": "Warm string machine or a soft poly pad, slow attack, no bright filter movement. It replaces the string section the budget did not have.",
+    "skeleton": "One pad chord per bar, attacked on beat 1 and held for the bar, three notes with a 9 on top. The pad sits under the skank and does not rhythmically double it.",
+    "figure_length_bars": 1,
+    "repetition": "Strict over 2 or 4 bars; the pad re-attacks only at phrase ends.",
+    "variation": "Re-attacks on beat 3 with a 6, or lands a b7 pad in the last beat; one to three steps.",
+    "phrase_ends": "A b7 pad in the last beat of bar 4 and a 9-8-5 re-attack in bar 8.",
+    "sections": {
+      "intro": "Pad alone for four bars.",
+      "verse": "One held chord per bar, no rhythm.",
+      "pre_chorus": "The pad re-attacks on beat 3 and opens.",
+      "chorus": "The pad moves up and the horns enter.",
+      "bridge": "Organ solo; the pad holds.",
+      "breakdown": "Pad out for two bars.",
+      "solo": "The pad holds under the solo.",
+      "outro": "Fade on the chorus, or a stop on beat 1."
+    },
+    "dynamics": "Soft and even: 6 on the attack, 5 on the re-attacks. No swell inside the bar.",
+    "register": "MIDI 60..84 (leads 64..86, pads 52..76, sub 40..52)",
+    "harmony": "Root, fifth and 9, with 6 and b7 as colour. No thirds in the fixed voicing.",
+    "interplay": "Sits under the skank on 2 and 4 and above the bass; it leaves the beat-1 attack to the kick and the vocal.",
+    "fake_signs": [
+      "A rhythmic pad on every 8th, which fights the skank.",
+      "A bright saw lead in the verse.",
+      "A different chord every bar.",
+      "A slow attack that arrives after the beat.",
+      "A pad in the same register as the vocal."
+    ],
+    "references": [
+      {
+        "artist": "Alton Ellis",
+        "title": "Rock Steady",
+        "why": "a warm bed under a soul vocal"
+      },
+      {
+        "artist": "The Paragons",
+        "title": "The Tide Is High",
+        "why": "strings and organ behind the skank"
+      },
+      {
+        "artist": "Desmond Dekker",
+        "title": "007 (Shanty Town)",
+        "why": "a horn and organ bed"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Caribbean synthesizer method found; the synth role rests on the production histories and on the recordings cited",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Lloyd Bradley, Bass Culture: When Reggae Was King, 2000",
+        "url": "",
+        "supports": "interplay, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Synth/reggae-one-drop",
+    "genre": "Caribbean",
+    "instrument": "Synth",
+    "style": "reggae-one-drop",
+    "app_id": null,
+    "also_called": [
+      "one drop melodica",
+      "roots lead",
+      "melodica synth"
+    ],
+    "era_region": "Jamaica, 1968-1985",
+    "tempo_bpm": [
+      65,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, laid back)",
+    "setup": "A melodica patch or a soft square lead with a breathy attack and a short delay. The melodica is a real reggae instrument, and the synth version sits in the same register.",
+    "skeleton": "A single line that enters on the 'and' of 2, holds a 6 through beat 3, rises to the octave and falls back to the fifth. It answers the vocal and stays out of beat 1, where the bass hook lives.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar phrase repeated under the verse, with one turn at the end of each 4 bars.",
+    "variation": "Raises the pickup to 6, ends on a 6 instead of a held fifth, or turns the phrase down 6-5-4-A; one to three steps.",
+    "phrase_ends": "A 5-6 answer in the last beat of bar 4 and a 6-8-5-4-5-A climb in bar 8.",
+    "sections": {
+      "intro": "The line alone with delay.",
+      "verse": "Melodica phrase answering the vocal, beat 1 empty.",
+      "pre_chorus": "The phrase climbs to the octave and holds.",
+      "chorus": "Up an octave, longer notes, more delay.",
+      "bridge": "Dub section: fragments only, heavily echoed.",
+      "breakdown": "Synth out for two bars.",
+      "solo": "The synth takes the solo over the one-drop.",
+      "outro": "Stop on beat 3, or a fade with the delay tail."
+    },
+    "dynamics": "Line 6-8, inner notes 7. The first note of a phrase is softer than the top note.",
+    "register": "MIDI 60..84 (leads 64..86, pads 52..76, sub 40..52)",
+    "harmony": "A single note at a time: R, 5, 6, 8, 9. No chords, no thirds. The line is a counter-melody, not a harmony part.",
+    "interplay": "Answers the vocal in the gaps and leaves beat 1 to the bass hook. It sits above the skank and below the lead vocal, and it never doubles the horn line.",
+    "fake_signs": [
+      "A chord pad playing through the verse.",
+      "A line on beat 1 that collides with the bass hook.",
+      "A bright saw lead with no delay.",
+      "A different phrase every bar.",
+      "A synth bass doubling the bass part."
+    ],
+    "references": [
+      {
+        "artist": "Augustus Pablo",
+        "title": "King Tubby Meets Rockers Uptown",
+        "why": "melodica over a one-drop"
+      },
+      {
+        "artist": "Bob Marley and the Wailers",
+        "title": "Stir It Up",
+        "why": "a counter-line answering the vocal"
+      },
+      {
+        "artist": "The Abyssinians",
+        "title": "Satta Massagana",
+        "why": "a sparse line over vocal harmony"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Caribbean synthesizer method found; the synth role rests on the production histories and on the recordings cited",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Jimmy Peart, How to Play Reggae Keyboard (Hal Leonard), 1999",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Lloyd Bradley, Bass Culture: When Reggae Was King, 2000",
+        "url": "",
+        "supports": "interplay, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Synth/rockers",
+    "genre": "Caribbean",
+    "instrument": "Synth",
+    "style": "rockers",
+    "app_id": null,
+    "also_called": [
+      "rockers brass",
+      "Channel One synth",
+      "dense stab"
+    ],
+    "era_region": "Jamaica, 1975-1982",
+    "tempo_bpm": [
+      72,
+      88
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, forward)",
+    "setup": "Synth brass with a hard attack and a short decay, brighter than the ska patch. It answers the horns and the guitar rather than doubling them.",
+    "skeleton": "Three-note stabs on beats 2 and 4, held for two steps, with an octave on the first and a 9 on the second. The stabs answer the skank from above.",
+    "figure_length_bars": 1,
+    "repetition": "Strict over 4 bars; the last bar changes one stab.",
+    "variation": "Adds a 9 to the beat-2 stab, moves the beat-4 stab to a 5-8-9 top, or adds two stabs in beat 3; one to three steps.",
+    "phrase_ends": "A b7 stab in the last beat of bar 4 and a 9-8-5 run in bar 8.",
+    "sections": {
+      "intro": "Horns and synth stabs trade for four bars.",
+      "verse": "Stabs on 2 and 4, no pad.",
+      "pre_chorus": "The stabs climb and double.",
+      "chorus": "Up an octave, wider voicing, crash on bar 1.",
+      "bridge": "Horn solo; the synth answers at phrase ends.",
+      "breakdown": "Synth out for two bars.",
+      "solo": "The synth doubles the horn line.",
+      "outro": "Stop on the beat-3 drop, or a long fade."
+    },
+    "dynamics": "Stab 8, inner notes 7. The beat-4 stab is louder than the beat-2 stab.",
+    "register": "MIDI 60..84 (leads 64..86, pads 52..76, sub 40..52)",
+    "harmony": "Root, fifth and octave, with 9 and b7 as colour. No thirds in the fixed figure.",
+    "interplay": "Answers the skank on 2 and 4 and leaves 1 and 3 to the bass and kick. It stays above the bubble and below the horn top note.",
+    "fake_signs": [
+      "A pad instead of stabs.",
+      "Doubling the skank exactly, so there is no counter-line.",
+      "Stabs on the beat instead of 2 and 4.",
+      "A different chord every bar.",
+      "A slow attack that arrives late."
+    ],
+    "references": [
+      {
+        "artist": "Johnny Clarke",
+        "title": "None Shall Escape the Judgement",
+        "why": "brass stabs over a rockers kit"
+      },
+      {
+        "artist": "Augustus Pablo",
+        "title": "King Tubby Meets Rockers Uptown",
+        "why": "a counter-line over a dense rhythm"
+      },
+      {
+        "artist": "Jacob Miller",
+        "title": "Tenement Yard",
+        "why": "horn and synth answers"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Caribbean synthesizer method found; the synth role rests on the production histories and on the recordings cited",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae (3rd ed.), 2004",
+        "url": "",
+        "supports": "era_region, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Synth/steppers",
+    "genre": "Caribbean",
+    "instrument": "Synth",
+    "style": "steppers",
+    "app_id": null,
+    "also_called": [
+      "steppers arp",
+      "synth arpeggio",
+      "four-on-the-floor synth"
+    ],
+    "era_region": "Jamaica, 1976-1985",
+    "tempo_bpm": [
+      70,
+      85
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths over a four-on-the-floor kick)",
+    "setup": "A single-line synth arpeggio or a plucked patch with a short decay, compressed and even. It doubles the bass pulse rather than the skank.",
+    "skeleton": "A single-line arpeggio on the 8ths, root to fifth to octave, running through the whole bar. It marks the same four beats as the kick and never stops.",
+    "figure_length_bars": 1,
+    "repetition": "Very strict: the arpeggio loops for a whole section.",
+    "variation": "Swaps the order of the last two pairs, changes the octave to a b7, or adds a 6 on the 'a' of 3; one to three steps.",
+    "phrase_ends": "An 8-b7-6-A turnaround in the last two beats of bar 8.",
+    "sections": {
+      "intro": "Arpeggio alone with the kick.",
+      "verse": "Root-fifth-octave 8ths through the bar.",
+      "pre_chorus": "The arpeggio climbs and the filter opens.",
+      "chorus": "Up an octave, wider, crash on bar 1.",
+      "bridge": "Dub section: the arpeggio drops out for four bars.",
+      "breakdown": "Arpeggio out for two bars.",
+      "solo": "The arpeggio continues under the solo.",
+      "outro": "Fade over the four-on-the-floor, or a stop on beat 3."
+    },
+    "dynamics": "Even: 7 on the roots, 5 on the inner notes. No accent on any one beat.",
+    "register": "MIDI 60..84 (leads 64..86, pads 52..76, sub 40..52)",
+    "harmony": "Root, fifth and octave only, with b7 and 6 as passing notes. No chords, no thirds.",
+    "interplay": "Doubles the bass pulse and leaves the skank on 2 and 4 to the keys and guitar. It sits above the bass and below the vocal.",
+    "fake_signs": [
+      "A pad with no rhythm.",
+      "An arpeggio that stops at beat 3.",
+      "A different pattern every bar.",
+      "A bright lead line that fights the vocal.",
+      "A slow attack and long release, which blurs the 8ths."
+    ],
+    "references": [
+      {
+        "artist": "Bob Marley and the Wailers",
+        "title": "Exodus",
+        "why": "a synth layer over a four-on-the-floor"
+      },
+      {
+        "artist": "Burning Spear",
+        "title": "Slavery Days",
+        "why": "a repeated figure above the pulse"
+      },
+      {
+        "artist": "Black Uhuru",
+        "title": "Guess Who's Coming to Dinner",
+        "why": "a steppers synth layer"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Caribbean synthesizer method found; the synth role rests on the production histories and on the recordings cited",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae (3rd ed.), 2004",
+        "url": "",
+        "supports": "era_region, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Synth/dub",
+    "genre": "Caribbean",
+    "instrument": "Synth",
+    "style": "dub",
+    "app_id": null,
+    "also_called": [
+      "dub synth",
+      "sub drone",
+      "melodica dub"
+    ],
+    "era_region": "Jamaica, 1972-1985",
+    "tempo_bpm": [
+      60,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, extremely sparse)",
+    "setup": "A sine sub or a low square drone with a long release, plus a melodica patch for fragments. The synth is part of the mix; the delay is part of the part.",
+    "skeleton": "A root held for four steps and a fifth held for four, with the rest of the bar empty. Every note is long enough that the delay repeats it after it has stopped.",
+    "figure_length_bars": 2,
+    "repetition": "Extremely strict: two events per bar for a whole section.",
+    "variation": "Falls to b7, adds a short 4 on the 'a' of 4, or moves the fifth to an inversion; one to three steps.",
+    "phrase_ends": "A b7 to A in the last two beats of bar 8.",
+    "sections": {
+      "intro": "Sub drone and rim, delay on everything.",
+      "verse": "Two long notes, no chords.",
+      "pre_chorus": "The synth drops out and the delay continues.",
+      "chorus": "One chord or one note returns with a horn fragment.",
+      "bridge": "Dub section: fragments and echoes only.",
+      "breakdown": "Synth out, delay tail.",
+      "solo": "Melodica fragment over the sub.",
+      "outro": "Delay tail, no final note."
+    },
+    "dynamics": "Soft: 8 on the root, 6 on the fifth. The tail is louder than the attack in the mix.",
+    "register": "MIDI 60..84 (leads 64..86, pads 52..76, sub 40..52)",
+    "harmony": "Root and fifth, with b7 and 4 as colour. No chords and no thirds.",
+    "interplay": "Locks with the bass as one voice and leaves the rest to the mix. The synth must not fill the holes the engineer needs.",
+    "fake_signs": [
+      "A pad chord through the dub.",
+      "Short stabs with no tail.",
+      "A different note every bar.",
+      "A bright lead with no delay.",
+      "A sub that fights the bass instead of doubling it."
+    ],
+    "references": [
+      {
+        "artist": "Augustus Pablo",
+        "title": "King Tubby Meets Rockers Uptown",
+        "why": "melodica fragments in a dub mix"
+      },
+      {
+        "artist": "The Upsetters",
+        "title": "Super Ape",
+        "why": "a sub and a delay working as one part"
+      },
+      {
+        "artist": "King Tubby",
+        "title": "Dub From the Roots",
+        "why": "long synth tails"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Caribbean synthesizer method found; the synth role rests on the production histories and on the recordings cited",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Michael E. Veal, Dub: Soundscapes and Shattered Songs in Jamaican Reggae, 2007",
+        "url": "",
+        "supports": "sections, interplay, era_region"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Synth/dancehall",
+    "genre": "Caribbean",
+    "instrument": "Synth",
+    "style": "dancehall",
+    "app_id": null,
+    "also_called": [
+      "ragga synth",
+      "digital lead",
+      "riddim hook"
+    ],
+    "era_region": "Jamaica, 1985-present",
+    "tempo_bpm": [
+      95,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (quantised 16ths)",
+    "setup": "A digital lead or plucked synth, short decay, no room, quantised. The patch is the hook and it is identical on every repeat.",
+    "skeleton": "A short lead figure on the offbeat 8ths, root and octave, with a fifth at the end of the bar. Quantised and dry; the line is a riddim hook, not a melody.",
+    "figure_length_bars": 1,
+    "repetition": "Loop-based: one bar for a whole section.",
+    "variation": "Pops the first note to the octave, takes a 6 on the last, or moves the fifth to a b7; one to three steps.",
+    "phrase_ends": "A b7 lead on the last offbeat of bar 8, or a mute instead of a fill.",
+    "sections": {
+      "intro": "Riddim alone for 4 to 8 bars.",
+      "verse": "Offbeat lead figure, no pad.",
+      "pre_chorus": "The lead drops out for two bars.",
+      "chorus": "A second layer an octave up, crash on bar 1.",
+      "bridge": "A different riddim or a half-time version.",
+      "breakdown": "One note per bar.",
+      "solo": "DJ section over the loop.",
+      "outro": "Sudden stop or a one-bar delay tail."
+    },
+    "dynamics": "Lead 8, inner notes 7. Even and identical on every repeat.",
+    "register": "MIDI 60..84 (leads 64..86, pads 52..76, sub 40..52)",
+    "harmony": "Root, fifth and octave, with 6 and b7 as colour. No chords.",
+    "interplay": "Locks with the bass loop on the same 16th grid and leaves the sub to the bass and the offbeat stabs to the keys.",
+    "fake_signs": [
+      "A live lead with room and human timing.",
+      "A pad chord under a riddim.",
+      "A roots reggae line with long notes.",
+      "A different phrase every bar.",
+      "A slow attack that lands after the grid."
+    ],
+    "references": [
+      {
+        "artist": "Wayne Smith",
+        "title": "Under Me Sleng Teng",
+        "why": "a digital lead hook over a machine riddim"
+      },
+      {
+        "artist": "Barrington Levy",
+        "title": "Here I Come",
+        "why": "early dancehall synth answers"
+      },
+      {
+        "artist": "Sean Paul",
+        "title": "Get Busy",
+        "why": "2000s dancehall with a bright lead"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Caribbean synthesizer method found; the synth role rests on the production histories and on the recordings cited",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Norman C. Stolzoff, Wake the Town and Tell the People: Dancehall Culture in Jamaica, 2000",
+        "url": "",
+        "supports": "era_region, interplay"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Synth/soca",
+    "genre": "Caribbean",
+    "instrument": "Synth",
+    "style": "soca",
+    "app_id": null,
+    "also_called": [
+      "soca brass synth",
+      "Carnival synth",
+      "power soca stabs"
+    ],
+    "era_region": "Trinidad and Tobago, 1970s-present",
+    "tempo_bpm": [
+      150,
+      165
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths over a four-on-the-floor)",
+    "setup": "Bright synth brass, short attack and decay, compressed. It doubles the horn section and the keys stabs an octave up.",
+    "skeleton": "Three-note brass stabs on every offbeat 8th, an octave above the keys, short enough to leave the horns and the iron clear. Nothing on the beat.",
+    "figure_length_bars": 1,
+    "repetition": "Strict over 2 or 4 bars; the chorus adds an octave.",
+    "variation": "Adds a 9 to one stab, moves the last to a 5-8-9 top, or turns a stab over; one to three steps.",
+    "phrase_ends": "A b7 stab on the last offbeat of bar 8.",
+    "sections": {
+      "intro": "Riddim and iron, synth silent.",
+      "verse": "Offbeat stabs doubling the horns.",
+      "pre_chorus": "The stabs climb and double.",
+      "chorus": "Up an octave, wider, crash on bar 1.",
+      "bridge": "A one-bar tag or a call-and-response break.",
+      "breakdown": "Synth out for two bars.",
+      "solo": "The synth doubles the horn solo.",
+      "outro": "Hard unison stop on beat 1."
+    },
+    "dynamics": "Stab 8, inner notes 8. Even and bright; the chorus lifts by register.",
+    "register": "MIDI 60..84 (leads 64..86, pads 52..76, sub 40..52)",
+    "harmony": "Root, fifth and octave, with 9 and b7 as colour. No thirds in the fixed figure.",
+    "interplay": "Doubles the horns on the offbeat and leaves the beat to the kick, the sub to the bass and the high end to the iron.",
+    "fake_signs": [
+      "Stabs on the downbeat.",
+      "A pad under a Carnival chorus.",
+      "A slow tempo under a soca arrangement.",
+      "A different voicing every bar.",
+      "A lead line through the vocal."
+    ],
+    "references": [
+      {
+        "artist": "Arrow",
+        "title": "Hot Hot Hot",
+        "why": "a horn riff a synth brass patch doubles"
+      },
+      {
+        "artist": "Alison Hinds",
+        "title": "Roll It Gal",
+        "why": "power soca stabs"
+      },
+      {
+        "artist": "Bunji Garlin",
+        "title": "Differentology",
+        "why": "a modern soca synth layer"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Caribbean synthesizer method found; the synth role rests on the production histories and on the recordings cited",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Peter Manuel with Michael Largey, Caribbean Currents: Caribbean Music from Rumba to Reggae (3rd ed.), 2016",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Synth/calypso",
+    "genre": "Caribbean",
+    "instrument": "Synth",
+    "style": "calypso",
+    "app_id": null,
+    "also_called": [
+      "kaiso synth",
+      "steel pan synth",
+      "calypso lead"
+    ],
+    "era_region": "Trinidad and Tobago, 1930s-present",
+    "tempo_bpm": [
+      110,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths with a relaxed two-beat lilt)",
+    "setup": "A steel-pan patch or a soft square lead with a short decay. It substitutes for the pan or the clarinet that carries the melody in the older sides.",
+    "skeleton": "A single line that walks root, fifth, root, octave and a chromatic approach, answering the vocal. It leaves the comp to the piano and guitar.",
+    "figure_length_bars": 1,
+    "repetition": "Strict over 2 or 4 bars with one answer per bar.",
+    "variation": "Turns the pickup to the third, takes a 6 on the last approach, or holds the octave longer; one to three steps.",
+    "phrase_ends": "A 5-8-b7-A climb in the last two beats of bar 8.",
+    "sections": {
+      "intro": "The lead alone with iron.",
+      "verse": "The lead answers the vocal, relaxed.",
+      "pre_chorus": "The line climbs and holds.",
+      "chorus": "The lead doubles the vocal an octave up.",
+      "bridge": "Pan or horn solo; the synth drops out.",
+      "breakdown": "Synth out for two bars.",
+      "solo": "The synth takes the pan solo.",
+      "outro": "Tag on the last line, then a stop on beat 1."
+    },
+    "dynamics": "Line 7, inner notes 6. Relaxed, no hard accents.",
+    "register": "MIDI 60..84 (leads 64..86, pads 52..76, sub 40..52)",
+    "harmony": "A single note at a time: R, 3, 5, 8, 6, A. No chords.",
+    "interplay": "Answers the vocal and leaves the comp on 2 and 4 to the piano and guitar. It sits above the comp and below the vocal.",
+    "fake_signs": [
+      "A chord pad through the verse.",
+      "A 16th-note lead that fights the lyric.",
+      "A bright digital patch over an acoustic arrangement.",
+      "A different phrase every bar.",
+      "A line on beat 1 that collides with the vocal."
+    ],
+    "references": [
+      {
+        "artist": "Mighty Sparrow",
+        "title": "Jean and Dinah",
+        "why": "a melodic line answering the lyric"
+      },
+      {
+        "artist": "Lord Kitchener",
+        "title": "Sugar Bum Bum",
+        "why": "a road-march melody over a two-beat feel"
+      },
+      {
+        "artist": "Harry Belafonte",
+        "title": "Day-O (The Banana Boat Song)",
+        "why": "a calypso lead over a light band"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Caribbean synthesizer method found; the synth role rests on the production histories and on the recordings cited",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Donald R. Hill, Calypso Calaloo: Early Carnival Music in Trinidad, 1993",
+        "url": "",
+        "supports": "era_region"
+      },
+      {
+        "source": "Peter Manuel with Michael Largey, Caribbean Currents: Caribbean Music from Rumba to Reggae (3rd ed.), 2016",
+        "url": "",
+        "supports": "sections, era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Synth/zouk",
+    "genre": "Caribbean",
+    "instrument": "Synth",
+    "style": "zouk",
+    "app_id": null,
+    "also_called": [
+      "zouk pad",
+      "Antillean synth",
+      "Carnival pad"
+    ],
+    "era_region": "Guadeloupe and Martinique, 1980s-present",
+    "tempo_bpm": [
+      130,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the ti-bwa grid supplies the lift)",
+    "setup": "A wide poly pad with a slow attack plus a bright pluck for the pushes. Zouk was built in the studio on synths, so the pad is part of the arrangement, not a substitute.",
+    "skeleton": "A pad held across the bar with two 16th pushes on the 'a' of 3 and the 'a' of 4, so the synth breathes with the ti-bwa instead of sitting still.",
+    "figure_length_bars": 1,
+    "repetition": "Strict over 2 or 4 bars; the chorus doubles the pushes.",
+    "variation": "Moves the first push to a 5-8-9 top, takes a 6 on the last, or adds a push on the 'a' of 2; one to three steps.",
+    "phrase_ends": "A b7 push on the last beat of bar 8.",
+    "sections": {
+      "intro": "Pad and ti-bwa alone.",
+      "verse": "Pad held with two pushes.",
+      "pre_chorus": "The pad opens and the pushes double.",
+      "chorus": "Up an octave, wider, crash on bar 1.",
+      "bridge": "Synth or guitar solo over the pad.",
+      "breakdown": "Pad and ti-bwa only for two bars.",
+      "solo": "The pad holds under the solo.",
+      "outro": "Fade over the chorus, or a unison stop on beat 1."
+    },
+    "dynamics": "Pad 7, pushes 8. The pad is even; the pushes are the only accents.",
+    "register": "MIDI 60..84 (leads 64..86, pads 52..76, sub 40..52)",
+    "harmony": "Root, fifth and octave, with 9 and 6 as colour. No thirds in the fixed voicing.",
+    "interplay": "Locks with the ti-bwa on the 16th grid and with the bass on 1 and 3. The pad owns the midrange; the pushes stay short and the vocal stays above them.",
+    "fake_signs": [
+      "A reggae skank on 2 and 4 under zouk harmony.",
+      "A pad with no pushes, so the groove loses its lift.",
+      "A slow attack that arrives after the beat.",
+      "A different chord every bar.",
+      "An acoustic piano with room sound over a synth-built arrangement."
+    ],
+    "references": [
+      {
+        "artist": "Kassav'",
+        "title": "Zouk la se sel medikaman nou ni",
+        "why": "a synth pad and pushes over a fast bass"
+      },
+      {
+        "artist": "Zouk Machine",
+        "title": "Maldon",
+        "why": "Carnival zouk with a wide pad"
+      },
+      {
+        "artist": "Jocelyne Beroard",
+        "title": "Siwo",
+        "why": "a dense synth midrange"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Caribbean synthesizer method found; the synth role rests on the production histories and on the recordings cited",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Jocelyne Guilbault, Zouk: World Music in the West Indies, 1993",
+        "url": "",
+        "supports": "sections, interplay, era_region"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  }
+]

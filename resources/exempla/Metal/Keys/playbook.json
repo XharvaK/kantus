@@ -1,0 +1,1065 @@
+[
+  {
+    "id": "Metal/Keys/doom-metal",
+    "genre": "Metal",
+    "instrument": "Keys",
+    "style": "doom-metal",
+    "app_id": null,
+    "also_called": [
+      "doom-keys",
+      "doom-organ"
+    ],
+    "era_region": "UK and US, 1970 to present",
+    "tempo_bpm": [
+      50,
+      75
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none",
+    "setup": "Hammond organ through a Leslie, Mellotron strings or a warm analog pad; no bright piano; the sound is thick and sustained.",
+    "skeleton": "The keys cover the guitar riff by holding it: the left hand sustains root octaves (R+8) on the chord root for half a bar at a time, the right hand holds a power chord (R+5) from beat 3, and both stay through the guitar's chord changes. There is no 16th movement; the organ is a second, slower layer of the riff.",
+    "figure_length_bars": 2,
+    "repetition": "Very high: one sustained voicing per bar for 8 or 16 bars.",
+    "variation": "An extra right-hand power chord on the 'and' of 4, or a left-hand octave on the last 16th, every fourth bar.",
+    "phrase_ends": "Four quarter-note power chords in the last two beats of bar 8, then a held tonic.",
+    "sections": {
+      "intro": "Organ alone for 4 to 8 bars, or a single sustained chord under feedback.",
+      "verse": "Root octaves and one beat-3 power chord, held.",
+      "pre_chorus": "Usually absent; a wider voicing and a slow swell at most.",
+      "chorus": "Quarter-note octaves in the left hand and offbeat power chords in the right.",
+      "bridge": "A single sustained chord or a Mellotron string pad.",
+      "breakdown": "Held chord with the Leslie stopped, then a swell back in.",
+      "solo": "Sustained root and fifth under the solo.",
+      "outro": "A final held chord with a long release."
+    },
+    "dynamics": "Soft attack, long sustain; the organ never accents the riff, it swells under it.",
+    "register": "MIDI 36..67 (C2 to G4; middle C = 60 = C3)",
+    "harmony": "Root, fifth and octave only; no thirds, no extensions; the chord stays open so the guitar keeps the dissonance.",
+    "interplay": "Doubles the bass root and the guitar power chord without competing; leaves the midrange to the vocal; the Leslie adds movement the guitar cannot.",
+    "fake_signs": [
+      "Bright piano chords over a doom riff",
+      "Moving 16th comping where the riff is whole notes",
+      "Major or minor thirds filling the power chord",
+      "A different chord on every beat instead of holding through the changes"
+    ],
+    "references": [
+      {
+        "artist": "Black Sabbath",
+        "title": "Black Sabbath",
+        "why": "Organ holding under a slow riff"
+      },
+      {
+        "artist": "Candlemass",
+        "title": "Solitude",
+        "why": "Mellotron and organ pads over doom"
+      },
+      {
+        "artist": "Electric Wizard",
+        "title": "Funeralopolis",
+        "why": "Sustained keyboard drone under fuzz"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Robert Walser, Running with the Devil: Power, Gender, and Madness in Heavy Metal Music, 1993",
+        "url": "",
+        "supports": "harmony, skeleton"
+      },
+      {
+        "source": "No dedicated doom-metal keyboard method found; the sustained organ doubling is documented in recordings",
+        "url": "",
+        "supports": "skeleton, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Metal/Keys/sludge",
+    "genre": "Metal",
+    "instrument": "Keys",
+    "style": "sludge",
+    "app_id": null,
+    "also_called": [
+      "sludge-keys",
+      "sludge-organ"
+    ],
+    "era_region": "US South and Midwest, late 1980s to present",
+    "tempo_bpm": [
+      60,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none, loose",
+    "setup": "Dirty organ or a fuzzed electric piano through a guitar amp; the sound should distort when the band is loud.",
+    "skeleton": "The keys cover the guitar riff by chugging with it: the left hand plays a power chord on every 8th, the right hand plays the same single-note roots on the same 8ths, both distorted enough to blur with the bass. The keyboard is a second rhythm guitar.",
+    "figure_length_bars": 2,
+    "repetition": "High: a 1-bar 8th-note chug repeats for 8 bars.",
+    "variation": "The right hand moves the flat seventh to a sixth and the closing fifth to the octave.",
+    "phrase_ends": "8th power chords for two beats, then fifth, flat seventh, sixth and approach in the last two beats of bar 8.",
+    "sections": {
+      "intro": "A single distorted chord or feedback; keys may enter first.",
+      "verse": "8th-note power chords and single-note roots, unison with the riff.",
+      "pre_chorus": "A 2-bar tag, louder rather than different.",
+      "chorus": "Same chug with the organ drawbars open.",
+      "bridge": "A held chord with the Leslie stopped or a noise swell.",
+      "breakdown": "One chord per bar with distortion.",
+      "solo": "Power-chord chug under the noise solo.",
+      "outro": "A final distorted chord with feedback."
+    },
+    "dynamics": "Hard, even 8ths; the organ distorts on the loud sections; no soft comping.",
+    "register": "MIDI 36..67",
+    "harmony": "Root and fifth only, with a flat seventh in the riff; no thirds.",
+    "interplay": "Blends with the distorted bass and guitar; leaves the vocal to fight through the same midrange.",
+    "fake_signs": [
+      "Clean jazz-organ comping in a sludge riff",
+      "Triads and extensions where power chords belong",
+      "No distortion or amp breakup",
+      "Busy right-hand fills between chugs"
+    ],
+    "references": [
+      {
+        "artist": "Melvins",
+        "title": "Night Goat",
+        "why": "Distorted keyboard layer under a slow riff"
+      },
+      {
+        "artist": "Eyehategod",
+        "title": "Take as Needed for Pain",
+        "why": "Organ and feedback in the same space"
+      },
+      {
+        "artist": "Crowbar",
+        "title": "Planets Collide",
+        "why": "Heavy sustained chords under a chug"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated sludge keyboard method found; the distorted doubling is documented in recordings",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Robert Walser, Running with the Devil: Power, Gender, and Madness in Heavy Metal Music, 1993",
+        "url": "",
+        "supports": "harmony, skeleton"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "dynamics, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Metal/Keys/thrash",
+    "genre": "Metal",
+    "instrument": "Keys",
+    "style": "thrash",
+    "app_id": null,
+    "also_called": [
+      "thrash-keys",
+      "thrash-piano"
+    ],
+    "era_region": "US and Germany, 1981 to present",
+    "tempo_bpm": [
+      160,
+      220
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Bright piano or a hard organ, no reverb; the keys are an optional doubling layer in a style that usually has none.",
+    "skeleton": "The keys cover the guitar riff by pounding it with the guitar: left-hand power chords on the same gallop (three 16ths, rest, three 16ths), right-hand single-note fifths on the phrase points. It is a rhythm layer, not a solo voice.",
+    "figure_length_bars": 2,
+    "repetition": "High within a verse; the figure changes when the riff changes.",
+    "variation": "The right hand takes the beat-3 fifth up an octave and the flat seventh down to a sixth.",
+    "phrase_ends": "Gallop power chords for two beats, then fifth, flat seventh, sixth and approach in the last two beats of bar 8.",
+    "sections": {
+      "intro": "Tacet, or a single chord under the riff.",
+      "verse": "Power-chord gallop and a sparse right-hand fifth line.",
+      "pre_chorus": "A stepwise climb with the guitar.",
+      "chorus": "Fuller power chords and octave doublings.",
+      "bridge": "Tacet or a sustained chord in the half-time breakdown.",
+      "breakdown": "One chord per bar.",
+      "solo": "Power chords under the lead.",
+      "outro": "A final unison chord and a hard stop."
+    },
+    "dynamics": "Hard, even attack; the piano is percussive; no sustain pedal in the gallop.",
+    "register": "MIDI 40..79",
+    "harmony": "Roots and fifths, with a flat seventh and a chromatic approach; no thirds.",
+    "interplay": "Doubles the guitar and bass riff; leaves the high midrange to the vocal; adds attack the guitar already has, which is why thrash bands rarely use it.",
+    "fake_signs": [
+      "A piano ballad figure in a thrash verse",
+      "Sustained chords under palm-muted 16ths",
+      "A right-hand solo where the riff should be doubled",
+      "Triads with major thirds in a power-chord riff"
+    ],
+    "references": [
+      {
+        "artist": "Metallica",
+        "title": "Battery",
+        "why": "Riff doubled by a rhythm layer"
+      },
+      {
+        "artist": "Slayer",
+        "title": "Raining Blood",
+        "why": "Fast unison riffing"
+      },
+      {
+        "artist": "Megadeth",
+        "title": "Holy Wars... The Punishment Due",
+        "why": "Riff changes tracked by the band"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated thrash keyboard method found; the doubling role is drawn from recordings and arrangement practice",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Robert Walser, Running with the Devil: Power, Gender, and Madness in Heavy Metal Music, 1993",
+        "url": "",
+        "supports": "harmony, skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Metal/Keys/death-metal",
+    "genre": "Metal",
+    "instrument": "Keys",
+    "style": "death-metal",
+    "app_id": null,
+    "also_called": [
+      "death-keys",
+      "death-organ"
+    ],
+    "era_region": "US, Sweden and the UK, 1984 to present",
+    "tempo_bpm": [
+      180,
+      260
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "double-time",
+    "swing": "none",
+    "setup": "Distorted organ or a low synth choir; the keys are an intro/outro texture, not a rhythm instrument.",
+    "skeleton": "When the keys cover the guitar riff they do it as a distorted organ: left-hand power-chord stabs on every 8th, right-hand tremolo 16ths doubling the guitar an octave up. In most death metal the layer is absent, so the figure is a colour option for the intro and the chorus.",
+    "figure_length_bars": 2,
+    "repetition": "High while the layer is active; it usually drops out after 8 bars.",
+    "variation": "The right-hand tremolo shifts to the tritone one 16th early and ends on the tritone.",
+    "phrase_ends": "8th power chords and tremolo for two beats, then tritone, fifth, flat seventh and approach in the last two beats of bar 8.",
+    "sections": {
+      "intro": "A low choir or organ chord under the slow intro riff.",
+      "verse": "Usually tacet.",
+      "pre_chorus": "Tacet, or a single sustained tritone.",
+      "chorus": "Distorted organ doubling the slower chorus riff.",
+      "bridge": "A held chord under the groove section.",
+      "breakdown": "Tacet or a low drone.",
+      "solo": "A sustained chord under the lead, if used at all.",
+      "outro": "A final low chord with a long decay."
+    },
+    "dynamics": "Loud and even when present; the layer is either in or out, with no subtle comping.",
+    "register": "MIDI 36..72",
+    "harmony": "Roots, fifths, tritones and flat sevenths; the right hand doubles the guitar's dissonant intervals.",
+    "interplay": "Doubles the guitar's tremolo when present; otherwise stays out; the bass and kick keep the low end.",
+    "fake_signs": [
+      "A clean piano playing chords under a blast",
+      "The keys audible in every section",
+      "Triads with major thirds in a tritone riff",
+      "A keyboard solo in a death metal verse"
+    ],
+    "references": [
+      {
+        "artist": "Death",
+        "title": "Pull the Plug",
+        "why": "Organ-like colour under a slow riff"
+      },
+      {
+        "artist": "Morbid Angel",
+        "title": "Immortal Rites",
+        "why": "Dissonant riffing with keyboard texture"
+      },
+      {
+        "artist": "Cannibal Corpse",
+        "title": "Hammer Smashed Face",
+        "why": "Guitar-only weight the keys must not blur"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated death-metal keyboard method found; the layer is documented in recordings, not in a method",
+        "url": "",
+        "supports": "skeleton, sections, harmony"
+      },
+      {
+        "source": "Bobby Owsinski, The Mixing Engineer's Handbook, 2017",
+        "url": "",
+        "supports": "dynamics, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "Metal/Keys/black-metal",
+    "genre": "Metal",
+    "instrument": "Keys",
+    "style": "black-metal",
+    "app_id": null,
+    "also_called": [
+      "black-keys",
+      "black-metal-synth"
+    ],
+    "era_region": "Norway, Sweden and the global underground, 1984 to present",
+    "tempo_bpm": [
+      160,
+      220
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "double-time",
+    "swing": "none",
+    "setup": "Cold digital choir, strings or a thin analog pad; no warmth, no reverb tail longer than the bar.",
+    "skeleton": "The keys cover the guitar riff by holding open fifths on each quarter while the guitar tremolos underneath; the left hand plays the fifth, the right hand tremolos the tonic and tritone in 16ths. The top line is thin and distant, mixed under the guitars.",
+    "figure_length_bars": 2,
+    "repetition": "Very high: one held fifth per beat for 8 or 16 bars.",
+    "variation": "A short fifth on the last 16th of the bar, or the tremolo dropping to the tonic.",
+    "phrase_ends": "Held fifths for two beats, then fifth, flat seventh and approach in the last two beats of bar 8.",
+    "sections": {
+      "intro": "A solo choir or string pad for 8 bars before the blast.",
+      "verse": "Cold pad under the tremolo, fifths on each quarter.",
+      "pre_chorus": "Usually absent.",
+      "chorus": "A wider pad with the tremolo line doubled.",
+      "bridge": "A solo keyboard or string line with no drums.",
+      "breakdown": "A held chord while the blast stops.",
+      "solo": "A sustained pad under the tremolo lead.",
+      "outro": "A long cold fade."
+    },
+    "dynamics": "Even and distant; the pad is mixed low and never accents the riff.",
+    "register": "MIDI 43..79",
+    "harmony": "Root, fifth and octave, plus the tritone in the tremolo line; key-relative rather than chord-relative.",
+    "interplay": "Sits above the guitars without doubling their articulation; leaves the low midrange to the bass; the vocal is the only human element.",
+    "fake_signs": [
+      "A warm, wide pad in a thin, cold mix",
+      "The keys doubling the guitar's tremolo articulation",
+      "Major-key choir chords under a minor riff",
+      "A keyboard solo in the middle of a blast"
+    ],
+    "references": [
+      {
+        "artist": "Emperor",
+        "title": "I Am the Black Wizards",
+        "why": "Keyboard ambience inside black metal"
+      },
+      {
+        "artist": "Mayhem",
+        "title": "Freezing Moon",
+        "why": "Cold, thin production with a pad underneath"
+      },
+      {
+        "artist": "Burzum",
+        "title": "Dunkelheit",
+        "why": "Simple minor-key synth lines over tremolo"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated black-metal keyboard method found; the cold pad role is documented in recordings",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Robert Walser, Running with the Devil: Power, Gender, and Madness in Heavy Metal Music, 1993",
+        "url": "",
+        "supports": "harmony, skeleton"
+      },
+      {
+        "source": "Ian Christe, Sound of the Beast: The Complete Headbanging History of Heavy Metal, 2003",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Metal/Keys/power-metal",
+    "genre": "Metal",
+    "instrument": "Keys",
+    "style": "power-metal",
+    "app_id": null,
+    "also_called": [
+      "power-keys",
+      "power-metal-synth"
+    ],
+    "era_region": "Germany, Scandinavia and Japan, 1983 to present",
+    "tempo_bpm": [
+      140,
+      200
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Piano, synth brass or a bright organ; the keys are a lead and harmony voice, not a pad.",
+    "skeleton": "The keys cover the guitar riff with a gallop: left-hand power chords on the same three-16th gallop as the guitar, right-hand block triads on each beat, and the top voice opening on the last beat. In the chorus the right hand doubles the vocal melody.",
+    "figure_length_bars": 2,
+    "repetition": "High in the verse; the chorus adds a counter-melody.",
+    "variation": "The beat-4 triad opens to a brighter first inversion.",
+    "phrase_ends": "A shorter gallop and a bright inversion in the last two beats of bar 8.",
+    "sections": {
+      "intro": "A solo synth fanfare or a classical quote; keys lead.",
+      "verse": "Gallop power chords and block triads, under the vocal.",
+      "pre_chorus": "A rising triad sequence with the guitar.",
+      "chorus": "Block triads plus a counter-melody doubling the vocal.",
+      "bridge": "A half-time chordal section or a key change.",
+      "breakdown": "A fanfare or a sustained chord before the final chorus.",
+      "solo": "A keyboard or trade-off solo over the riff.",
+      "outro": "A fast scalar run to a final major chord."
+    },
+    "dynamics": "Bright and even; the piano or brass cuts through the double kick; the chorus is louder and higher than the verse.",
+    "register": "MIDI 40..84",
+    "harmony": "Power chords in the left hand, major and minor triads in the right, with a raised fourth or harmonic-minor colour in the leads.",
+    "interplay": "Doubles the guitar gallop and answers the vocal; leaves the low end to the bass; the one metal style where the keys are a featured voice.",
+    "fake_signs": [
+      "A pad holding whole notes through a gallop riff",
+      "No counter-melody in the chorus",
+      "Block chords in the same octave as the vocal",
+      "A classical quote played without the guitar doubling it"
+    ],
+    "references": [
+      {
+        "artist": "Helloween",
+        "title": "Eagle Fly Free",
+        "why": "Gallop riff with a keyboard counter-line"
+      },
+      {
+        "artist": "Stratovarius",
+        "title": "Black Diamond",
+        "why": "Synth brass and neoclassical lead"
+      },
+      {
+        "artist": "Blind Guardian",
+        "title": "Mirror Mirror",
+        "why": "Choral keyboards over a fast riff"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Jordan Rudess, Total Keyboard Wizardry, 2003",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "No dedicated power-metal keyboard method found; the doubling and counter-melody practice is documented in recordings",
+        "url": "",
+        "supports": "skeleton, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Metal/Keys/metalcore",
+    "genre": "Metal",
+    "instrument": "Keys",
+    "style": "metalcore",
+    "app_id": null,
+    "also_called": [
+      "metalcore-keys",
+      "metalcore-piano"
+    ],
+    "era_region": "US and UK, 1990s to present",
+    "tempo_bpm": [
+      140,
+      200
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (half-time breakdowns)",
+    "setup": "Low organ or a soft synth pad; a clean piano or Rhodes for the chorus and bridge, heavily compressed.",
+    "skeleton": "The keys cover the guitar riff by chugging with it: left-hand power chords on every 16th of the figure, right hand a sparse single-note answer in the gaps; in the breakdown the keys hold one low root and let the gap do the work. In the chorus they switch to a pad under the sung melody.",
+    "figure_length_bars": 2,
+    "repetition": "High in the verse; the breakdown repeats a 1-bar figure for 4 to 8 bars.",
+    "variation": "The right hand takes the beat-3 answer up an octave and the approach note down to the flat seventh.",
+    "phrase_ends": "Chugging power chords for two beats, then fifth, flat seventh, sixth and approach in the last two beats of bar 8.",
+    "sections": {
+      "intro": "A clean piano or pad line; no chugging.",
+      "verse": "Low power-chord chugs and a sparse right-hand answer.",
+      "pre_chorus": "A clean pad and a sustained root under the build.",
+      "chorus": "A pad or block chords under the sung melody.",
+      "bridge": "Solo piano or a synth pad with no drums.",
+      "breakdown": "One low root, held, with long gaps.",
+      "solo": "A pad under a melodic lead.",
+      "outro": "A final clean chord or a low root with a fade."
+    },
+    "dynamics": "The verse layer is tight and quiet under the guitars; the chorus pad is wide; the breakdown is one loud note and silence.",
+    "register": "MIDI 36..72",
+    "harmony": "Power chords and single roots in the verse, triads and add9 colours in the clean chorus; no jazz extensions in the heavy sections.",
+    "interplay": "Doubles the guitar chug; leaves the midrange to the vocal; the clean chorus is the only place the keys lead.",
+    "fake_signs": [
+      "A piano ballad figure over a chugging verse",
+      "A busy right hand filling the breakdown gaps",
+      "No clean contrast in the chorus",
+      "Triads with major thirds in the heavy riff"
+    ],
+    "references": [
+      {
+        "artist": "Killswitch Engage",
+        "title": "My Last Serenade",
+        "why": "Clean keys under a sung chorus"
+      },
+      {
+        "artist": "As I Lay Dying",
+        "title": "94 Hours",
+        "why": "Low doubling under a chugging verse"
+      },
+      {
+        "artist": "August Burns Red",
+        "title": "White Washed",
+        "why": "Sparse piano under a breakdown"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated metalcore keyboard method found; the clean-versus-heavy role is documented in recordings",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "dynamics, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Metal/Keys/djent",
+    "genre": "Metal",
+    "instrument": "Keys",
+    "style": "djent",
+    "app_id": null,
+    "also_called": [
+      "djent-keys",
+      "djent-pad"
+    ],
+    "era_region": "Sweden, US and UK, mid 2000s to present",
+    "tempo_bpm": [
+      100,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (machine-tight)",
+    "setup": "Gated pad, ambient synth or a clean electric piano; long reverb, but the attacks stay short.",
+    "skeleton": "The keys cover the guitar riff by marking the displaced group starts with power chords and leaving the gaps empty; the right hand answers with a single high note inside a group. The keyboard is a colour layer, never a second chug.",
+    "figure_length_bars": 2,
+    "repetition": "A 1- or 2-bar figure repeats for 4 bars, then displaces with the riff.",
+    "variation": "The right-hand answer moves to the flat seventh, or the fifth becomes an octave.",
+    "phrase_ends": "Group-start power chords for two beats, then fifth, flat seventh, sixth and approach in the last two beats of bar 8.",
+    "sections": {
+      "intro": "A pad alone, or the riff with no keys.",
+      "verse": "Power chords on the group starts, a high answer in the gaps.",
+      "pre_chorus": "A pad swell with the riff dropping out.",
+      "chorus": "A wider pad under a simpler riff.",
+      "bridge": "A solo pad or ambient texture with no drums.",
+      "breakdown": "A low drone under the low chugs.",
+      "solo": "A clean or synth lead over the pad.",
+      "outro": "A final pad chord and a hard cut."
+    },
+    "dynamics": "Sparse and even; the keys are quiet in the verse and wide in the chorus; silence is part of the part.",
+    "register": "MIDI 45..88",
+    "harmony": "Power chords, fifths and octaves, with a flat seventh or add9 colour in the pad; no dense voicings.",
+    "interplay": "Locks to the displaced group starts; leaves the 16th gaps to the guitar and bass; the pad fills the space between hits.",
+    "fake_signs": [
+      "Chord beds filling every 16th",
+      "A pad that changes on the barline instead of the group",
+      "A busy right hand doubling the chugs",
+      "Big reverb with no gap between hits"
+    ],
+    "references": [
+      {
+        "artist": "Periphery",
+        "title": "Icarus Lives!",
+        "why": "Ambient keys around a displaced riff"
+      },
+      {
+        "artist": "TesseracT",
+        "title": "Concealing Fate, Part 1",
+        "why": "Wide pad under a syncopated groove"
+      },
+      {
+        "artist": "Animals as Leaders",
+        "title": "CAFO",
+        "why": "Clean keyboard texture over odd groupings"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated djent keyboard method found; the ambient doubling is documented in recordings",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Jeff Wagner, Mean Deviation: Four Decades of Progressive Heavy Metal, 2010",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Metal/Keys/nu-metal",
+    "genre": "Metal",
+    "instrument": "Keys",
+    "style": "nu-metal",
+    "app_id": null,
+    "also_called": [
+      "nu-metal-keys",
+      "nu-metal-samples"
+    ],
+    "era_region": "US, mid 1990s to mid 2000s",
+    "tempo_bpm": [
+      85,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none",
+    "setup": "Lo-fi electric piano, a cheap keyboard or a sampler; the sound is deliberately small and dry against the drop-tuned guitars.",
+    "skeleton": "The keys cover the guitar riff with syncopated power chords on the same steps as the guitar, and a sparse right-hand minor-key answer in the gaps; the left hand follows the drop-tuned riff, the right hand plays the flat seventh and octave. Samples and scratches are outside this lane.",
+    "figure_length_bars": 2,
+    "repetition": "High: a 1-bar figure repeats for 8 bars.",
+    "variation": "The right-hand flat seventh becomes the root, or the octave answer drops to the fifth.",
+    "phrase_ends": "Syncopated power chords for two beats, then fifth, flat seventh, sixth and approach in the last two beats of bar 8.",
+    "sections": {
+      "intro": "A lo-fi keyboard loop or a sample, no chugging.",
+      "verse": "Sparse power chords on the riff steps, a high answer in the gaps.",
+      "pre_chorus": "A sustained minor chord under the build.",
+      "chorus": "A wider chord layer and a higher answer.",
+      "bridge": "A sampler or keyboard break with no drums.",
+      "breakdown": "One low chord with a long gap.",
+      "solo": "A short keyboard or sample lead.",
+      "outro": "A final chord or a sample tag."
+    },
+    "dynamics": "Small and dry in the verse, wider in the chorus; the keyboard never matches the guitar's distortion.",
+    "register": "MIDI 36..72",
+    "harmony": "Power chords, minor triads, flat sevenths and octaves; modal minor, no extensions.",
+    "interplay": "Doubles the riff's syncopation; leaves the gaps for the vocal and the DJ; contrasts with the distorted guitars by staying small.",
+    "fake_signs": [
+      "A big arena piano in a lo-fi nu-metal mix",
+      "The keys doubling every 16th chug",
+      "Major-key chords under a minor riff",
+      "No sample or scratch texture anywhere"
+    ],
+    "references": [
+      {
+        "artist": "Korn",
+        "title": "Blind",
+        "why": "Small keyboard layer against drop-tuned guitars"
+      },
+      {
+        "artist": "Deftones",
+        "title": "My Own Summer (Shove It)",
+        "why": "Sparse verse with a wide chorus"
+      },
+      {
+        "artist": "Slipknot",
+        "title": "Wait and Bleed",
+        "why": "Sample and keyboard texture in the mix"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated nu-metal keyboard method found; the small-layer role is documented in recordings",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "dynamics, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Metal/Keys/prog-metal-7-8",
+    "genre": "Metal",
+    "instrument": "Keys",
+    "style": "prog-metal-7-8",
+    "app_id": null,
+    "also_called": [
+      "progressive-metal-7/8-keys",
+      "odd-meter-keys"
+    ],
+    "era_region": "US and Europe, 1985 to present",
+    "tempo_bpm": [
+      100,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "7/8",
+        "grouping": "4+4+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Rhodes, piano or a lead synth, clean and compressed; the keys share the lead with the guitar.",
+    "skeleton": "7/8 in 4+4+6: the left hand plays root octaves on the group starts and on the turn inside the 6-group, the right hand a single-note counter-line through the groups. The keys cover the guitar riff by marking the 2+2+3 with the bass and answering it in the spaces.",
+    "figure_length_bars": 2,
+    "repetition": "The 7/8 cycle repeats for 4 or 8 bars; the chorus may move to 4/4.",
+    "variation": "The right hand flattens the second answer to a sixth and lifts the last run a whole step.",
+    "phrase_ends": "Octaves and counter-line for the 4+4 opening, then fifth, flat seventh, sixth and approach in the 6-group.",
+    "sections": {
+      "intro": "A solo 7/8 piano or Rhodes figure.",
+      "verse": "Left-hand octaves on the groups, right-hand counter-line.",
+      "pre_chorus": "A rising line or a metric modulation with the guitar.",
+      "chorus": "4/4 block chords or a wider pad.",
+      "bridge": "A solo keyboard 7/8 arpeggio.",
+      "breakdown": "A single 7/8 chord repeated.",
+      "solo": "A trade-off with the guitar over the riff.",
+      "outro": "A final 7/8 chord and a unison stop."
+    },
+    "dynamics": "Group accents in the left hand, a singing right hand; the keys are as loud as the guitar in the lead sections.",
+    "register": "MIDI 36..84",
+    "harmony": "Root octaves, fifths, sixths and flat sevenths; modal minor with a chromatic approach.",
+    "interplay": "Locks to the bass's 4+4+6 and answers the guitar; the right hand takes the lead when the guitar rests.",
+    "fake_signs": [
+      "A 7/8 riff with 4/4 keyboard comping",
+      "Block chords on every beat with no counter-line",
+      "A solo that ignores the 6-group",
+      "The keys doubling the guitar note for note in the same octave"
+    ],
+    "references": [
+      {
+        "artist": "Dream Theater",
+        "title": "The Dance of Eternity",
+        "why": "Keyboard and guitar trading odd-meter lines"
+      },
+      {
+        "artist": "Tool",
+        "title": "Schism",
+        "why": "Odd-meter riff with a melodic keyboard layer"
+      },
+      {
+        "artist": "Opeth",
+        "title": "Bleak",
+        "why": "Keys under odd-meter riffing"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Jordan Rudess, Total Keyboard Wizardry, 2003",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Jeff Wagner, Mean Deviation: Four Decades of Progressive Heavy Metal, 2010",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony, register"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Metal/Keys/prog-metal-11-8",
+    "genre": "Metal",
+    "instrument": "Keys",
+    "style": "prog-metal-11-8",
+    "app_id": null,
+    "also_called": [
+      "progressive-metal-11/8-keys",
+      "odd-meter-keys"
+    ],
+    "era_region": "US and Europe, 1990 to present",
+    "tempo_bpm": [
+      90,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "11/8",
+        "grouping": "4+4+6+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Piano, Rhodes or a lead synth, clean; the keys and guitar trade the lead.",
+    "skeleton": "11/8 in 4+4+6+4+4: the left hand plays root octaves on each group start, the right hand runs a single-note line that turns inside the 6-group. The keys cover the guitar riff by making the five groups audible when the guitar drops out.",
+    "figure_length_bars": 2,
+    "repetition": "The 11/8 cycle repeats for 4 or 8 bars; the chorus usually resolves to 4/4.",
+    "variation": "The right hand turns the 6-group answer to a sixth and opens the last fifth to the octave.",
+    "phrase_ends": "Octaves and counter-line for the first three groups, then fifth, flat seventh, sixth and approach in the last two 4-groups.",
+    "sections": {
+      "intro": "A solo 11/8 keyboard figure.",
+      "verse": "Left-hand octaves and a right-hand counter-line.",
+      "pre_chorus": "A 4/4 build or a 3+3+3+2 grouping.",
+      "chorus": "4/4 block chords or a wide pad.",
+      "bridge": "A solo 11/8 arpeggio.",
+      "breakdown": "Stops on the group downbeats.",
+      "solo": "A trade-off with the guitar.",
+      "outro": "A final 11/8 chord and a unison stop."
+    },
+    "dynamics": "Group accents in the left hand; the 6-group is the loudest turn.",
+    "register": "MIDI 36..84",
+    "harmony": "Root octaves, fifths, sixths and flat sevenths; modal minor with chromatic approaches.",
+    "interplay": "Locks to the bass's five groups and answers the guitar; the keys carry the lead in the instrumental.",
+    "fake_signs": [
+      "The 11/8 bar comped as 4/4",
+      "A pad with no group accents",
+      "A solo that ignores the 6-group",
+      "Every group voiced identically"
+    ],
+    "references": [
+      {
+        "artist": "Dream Theater",
+        "title": "The Mirror",
+        "why": "Odd-meter keyboard and guitar trade-offs"
+      },
+      {
+        "artist": "Tool",
+        "title": "The Grudge",
+        "why": "Long odd cycles with a melodic keyboard"
+      },
+      {
+        "artist": "Opeth",
+        "title": "The Drapery Falls",
+        "why": "Keys under mixed-meter riffing"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Jordan Rudess, Total Keyboard Wizardry, 2003",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Jeff Wagner, Mean Deviation: Four Decades of Progressive Heavy Metal, 2010",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony, register"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Metal/Keys/prog-metal-13-8",
+    "genre": "Metal",
+    "instrument": "Keys",
+    "style": "prog-metal-13-8",
+    "app_id": null,
+    "also_called": [
+      "progressive-metal-13/8-keys",
+      "odd-meter-keys"
+    ],
+    "era_region": "US and Europe, 1990 to present",
+    "tempo_bpm": [
+      90,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "13/8",
+        "grouping": "6+6+6+8"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Piano, Rhodes or lead synth, clean and wide; the keys carry the long last group.",
+    "skeleton": "13/8 in 6+6+6+8: the left hand holds root octaves on the four group starts, the right hand plays a single-note line that turns on the second 6-group and lands on the long last group. The keys cover the guitar riff by outlining 3+3+3+4 with the bass.",
+    "figure_length_bars": 2,
+    "repetition": "The 13/8 cycle repeats for 4 or 8 bars; the chorus usually moves to 4/4.",
+    "variation": "The right hand turns the second group to a sixth and opens the fifth before the close to an octave.",
+    "phrase_ends": "Octaves and counter-line for the first 6-groups, then fifth, flat seventh, sixth and approach in the last 8-group.",
+    "sections": {
+      "intro": "A solo 13/8 keyboard figure.",
+      "verse": "Left-hand octaves and a right-hand counter-line.",
+      "pre_chorus": "A 4/4 lift or a 3+3+3+4 acceleration.",
+      "chorus": "4/4 block chords or a wide pad.",
+      "bridge": "A solo 13/8 arpeggio.",
+      "breakdown": "A repeated last group with stops.",
+      "solo": "A trade-off with the guitar.",
+      "outro": "A final 13/8 chord and a unison hit."
+    },
+    "dynamics": "The three 3s even, the last 8 open and loud; the keys lead in the last group.",
+    "register": "MIDI 36..84",
+    "harmony": "Root octaves, fifths, sixths and flat sevenths; the long last group carries the harmonic release.",
+    "interplay": "Locks to the bass's 3+3+3+4 and answers the guitar; the keys and guitar trade the lead.",
+    "fake_signs": [
+      "The 13/8 comped as 12/8 plus a stray eighth",
+      "A pad with no group movement",
+      "A solo that ignores the last group",
+      "Every group voiced the same"
+    ],
+    "references": [
+      {
+        "artist": "Dream Theater",
+        "title": "The Dance of Eternity",
+        "why": "13/8 keyboard lines inside a long odd-meter piece"
+      },
+      {
+        "artist": "Opeth",
+        "title": "The Grand Conjuration",
+        "why": "Long odd cycles with a melodic keyboard"
+      },
+      {
+        "artist": "Between the Buried and Me",
+        "title": "Ants of the Sky",
+        "why": "Meter changes tracked by the keys"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Jordan Rudess, Total Keyboard Wizardry, 2003",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Jeff Wagner, Mean Deviation: Four Decades of Progressive Heavy Metal, 2010",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony, register"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "high"
+    }
+  }
+]

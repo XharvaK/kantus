@@ -1,0 +1,442 @@
+[
+  {
+    "id": "Nordic/Drums/polska",
+    "genre": "Nordic",
+    "instrument": "Drums",
+    "style": "polska",
+    "app_id": null,
+    "also_called": [
+      "polsk",
+      "polska dance"
+    ],
+    "era_region": "Sweden, Norway, Denmark, Finland and the Nordic diaspora, 1700s to present",
+    "tempo_bpm": [
+      96,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "akssak",
+    "swing": "none; the three beats are unequal (long-short-short), not triplet swing. Beat 1 is the long landing beat, beats 2 and 3 are shorter and lighter, and beat 3 lifts into the next bar. Many local styles use a short-long-medium shape instead, so follow the tune.",
+    "setup": "Low, dry folk kit: 20 inch kick with a soft beater, shallow snare or sideStick, crisp 13 or 14 inch hats, one small tom, thin crash. Brushes or rods are optional for the softest dance settings. The kit is a modern adaptation; the traditional pulse is carried by the fiddle and the dancers' feet.",
+    "skeleton": "Beat 1: kick on the downbeat, held as the long landing beat, with a soft closed hat on the 'and' of 1. Beat 2: sideStick or light snare on the beat, short and unaccented. Beat 3: soft kick on the beat and a light hat on the 'and', the short lift into the next bar. No heavy backbeat on 2 or 3; no crash except at a section start.",
+    "figure_length_bars": 2,
+    "repetition": "One-bar cell repeated with tiny variations across an 8-bar strain; the dance needs a stable pulse more than a busy kit.",
+    "variation": "Adds a light kick pickup at the end of bar 3 or bar 7, or opens the hat on the 'and' of 3; never fills every bar.",
+    "phrase_ends": "A one-beat snare or tom lift in the last beat of bar 4; a longer lift in bar 8 into the next strain, landing on kick and crash.",
+    "sections": {
+      "intro": "Fiddle or harmonium alone for 4 bars; the kit enters with a single kick and sideStick in the last bar, or stays out.",
+      "verse": "A part at low volume: kick and sideStick only, hats soft, leaving the ornamented fiddle line clear.",
+      "pre_chorus": "The last 2 bars before the B part: add a light kick pickup on the 'a' of 3 and a single tom grace note; no big build.",
+      "chorus": "B part at a fuller dynamic: a crash on bar 1, a slightly stronger sideStick, and a one-beat lift at bar 4; the pulse stays long-short-short.",
+      "bridge": "A C part or mode shift: drop the hats and play kick and sideStick only, or move to a frame drum or brushes.",
+      "breakdown": "Fiddle or drone alone; the kit rests completely for 2 to 4 bars.",
+      "solo": "Spelmans solo over the same cell, with light cymbal color and no rock fills.",
+      "outro": "Final strain: reduce to kick and sideStick, then a last kick and crash on the tonic, or let the fiddle ring over the drone."
+    },
+    "dynamics": "Beat 1 is the strongest (8-9), sideStick on 2 is medium (5-6), beat 3 is light (4-5); hats stay soft (3-5). The long-short shape comes from placement and sustain, not from a triplet grid.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks to the bass on the long beat 1 and the lift on beat 3; leaves beat 2 to the fiddle's short bow and the accordion's light chord; never masks the melody's ornamentation.",
+    "fake_signs": [
+      "Playing an even waltz boom-chick-chick with a heavy 2 and 3.",
+      "Putting a rock backbeat on 2 and 4, or a pop snare on every beat.",
+      "Pumping the bass drum on all three beats instead of the long beat 1 and the lift on 3.",
+      "Adding a crash or a fill every 4 bars; the dance needs a stable pulse.",
+      "Quantizing the tune to a triplet grid and calling it swing."
+    ],
+    "references": [
+      {
+        "artist": "Väsen",
+        "title": "Polska efter Kalle Styfberg",
+        "why": "Long beat 1, light beat 2, and a third-beat lift with no backbeat."
+      },
+      {
+        "artist": "Hedningarna",
+        "title": "Kruspolska",
+        "why": "Modern folk-rock polska with a heavy drone and a dance pulse that still leans on beat 1."
+      },
+      {
+        "artist": "Väsen",
+        "title": "Trollrikepolska",
+        "why": "Ornamented fiddle over a light, propulsive polska pulse."
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Nordic folk drum-kit method found; the kit adaptation is described from the dance rhythm research and the folk-music textbooks cited here",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Mats Nilsson, The Swedish Polska, 2017",
+        "url": "",
+        "supports": "skeleton, feel"
+      },
+      {
+        "source": "Bjørn Aksdal and Sven Nyhus (eds.), Fanitullen: Innføring i norsk og samisk folkemusikk, 1993",
+        "url": "",
+        "supports": "era_region, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Nordic/Drums/halling",
+    "genre": "Nordic",
+    "instrument": "Drums",
+    "style": "halling",
+    "app_id": null,
+    "also_called": [
+      "hallingdans",
+      "halling dance"
+    ],
+    "era_region": "Norway, especially Hallingdal, Valdres and Telemark, 1700s to present",
+    "tempo_bpm": [
+      104,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the duple pulse is springy but even, with a lift on the 'and' of 2, not a shuffle.",
+    "setup": "Light folk kit or a frame drum on a kit: soft kick, sideStick or light snare, crisp hats, one tom; brushes optional. The halling is a solo dance, so the kit must sound athletic but never rock-heavy.",
+    "skeleton": "Beat 1: kick on the downbeat, strong but not rock-heavy, with a soft closed hat on the 'and' of 1. Beat 2: sideStick or light snare on the beat, answered by a soft kick on the 'and' of 2. The lift is in the second half of the bar; there is no backbeat on 2.",
+    "figure_length_bars": 2,
+    "repetition": "A two-bar cell with a stable first beat and a small lift in bar 2; the dancer needs a clear, repeatable spring.",
+    "variation": "Adds a ghost sideStick on the 'a' of 1 or a soft kick pickup on the 'a' of 2; keeps the second beat light.",
+    "phrase_ends": "A one-beat snare and tom lift at bar 4; a bigger lift at bar 8 with a kick and crash landing.",
+    "sections": {
+      "intro": "Fiddle alone for 4 bars; the kit enters with a single kick and sideStick, or stays out until the first strain.",
+      "verse": "A part: kick on 1, sideStick on 2, soft hats; leave the fiddle's trills and double stops clear.",
+      "pre_chorus": "Last 2 bars before the B part: add a light tom pickup and a stronger kick on the 'and' of 2.",
+      "chorus": "B part: fuller sideStick, a crash on bar 1, and a one-beat lift at bar 4; the pulse stays duple and springy.",
+      "bridge": "A C part or a slower halling variant: drop the hats and play kick and sideStick only, or switch to brushes.",
+      "breakdown": "Fiddle or frame drum alone; the kit rests for 2 to 4 bars.",
+      "solo": "Solo dance section: keep the same cell with light cymbal color and no busy fills.",
+      "outro": "Final strain: reduce to kick and sideStick, then a last kick and crash on the tonic."
+    },
+    "dynamics": "Beat 1 is strong (8-9), sideStick on 2 is medium (5-6), the pickup on the 'and' of 2 is light (4-5); hats stay soft (3-5). The spring comes from the second half of the bar, not from a loud backbeat.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks to the bass root on beat 1 and the fifth on beat 2; leaves the 'and' of 2 for the fiddle's lift and the dancer's step; never turns the second beat into a rock snare.",
+    "fake_signs": [
+      "Playing a rock backbeat with a heavy snare on 2.",
+      "Making the bar even and square, with no lift on the 'and' of 2.",
+      "Adding a crash or a fill every 4 bars.",
+      "Using a deep, muffled kick and a fat snare that bury the fiddle.",
+      "Quantizing the fiddle's spring to a straight pop grid."
+    ],
+    "references": [
+      {
+        "artist": "Annbjørg Lien",
+        "title": "Halling Etter Mosafinn",
+        "why": "Solo halling with a clear heavy 1 and a light, springy 2."
+      },
+      {
+        "artist": "Annbjørg Lien",
+        "title": "Nordfjordhallingen",
+        "why": "Dance pulse and ornamented fiddle with plenty of air around the beat."
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Nordic folk drum-kit method found; the kit adaptation is described from the dance rhythm research and the folk-music textbooks cited here",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Bjørn Aksdal and Sven Nyhus (eds.), Fanitullen: Innføring i norsk og samisk folkemusikk, 1993",
+        "url": "",
+        "supports": "era_region, feel"
+      },
+      {
+        "source": "Bjørn Aksdal et al., Trollstilt: Lærebok i tradisjonsmusikk, 1998",
+        "url": "",
+        "supports": "dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Nordic/Drums/waltz",
+    "genre": "Nordic",
+    "instrument": "Drums",
+    "style": "waltz",
+    "app_id": null,
+    "also_called": [
+      "vals",
+      "valse"
+    ],
+    "era_region": "Sweden, Norway, Denmark, Finland and the Nordic diaspora, 1800s to present",
+    "tempo_bpm": [
+      84,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; three even beats. This is the waltz, not the polska: do not add the long-short-short lilt.",
+    "setup": "Light acoustic or folk kit: soft kick, sideStick or light snare, crisp hats, one tom, thin crash; brushes optional. The waltz is the modern, even-triple counterpart to the polska and should sound lighter than a pop waltz.",
+    "skeleton": "Beat 1: kick on the downbeat, strong but round. Beat 2: sideStick or light snare, light. Beat 3: sideStick, light, or a closed hat if the sideStick is too busy. Closed hats on the offbeats of all three beats. The bar is three even beats; there is no backbeat on 2 and 4.",
+    "figure_length_bars": 2,
+    "repetition": "A steady one-bar cell across 8-bar strains; the waltz needs a clear turning pulse, not a busy kit.",
+    "variation": "Adds a soft kick on the 'and' of 2 or a light hat accent on the 'and' of 3; keeps the three beats even.",
+    "phrase_ends": "A one-beat sideStick and tom lift at bar 4; a fuller lift at bar 8 into the next strain, with a crash on bar 1.",
+    "sections": {
+      "intro": "Fiddle or harmonium alone for 4 bars; the kit enters with a single kick and sideStick, or stays out.",
+      "verse": "A part: kick on 1, sideStick on 2 and 3, soft hats; leave the melody clear.",
+      "pre_chorus": "Last 2 bars before the B part: add a light tom pickup and a stronger kick on 1.",
+      "chorus": "B part: fuller sideStick, a crash on bar 1, and a one-beat lift at bar 4; the beats stay even.",
+      "bridge": "A C part or a minor-key waltz: drop the hats, use brushes or a frame drum, and keep the same three-beat pulse.",
+      "breakdown": "Fiddle or harmonium alone; the kit rests for 2 to 4 bars.",
+      "solo": "Spelmans solo over the same cell, with light cymbal color and no rock fills.",
+      "outro": "Final strain: reduce to kick and sideStick, then a last kick and crash on the tonic, or a soft ring-out."
+    },
+    "dynamics": "Beat 1 is strong (7-8), sideSticks on 2 and 3 are medium-light (4-6), hats stay soft (3-4). The lift is in the phrase, not in a loud backbeat.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks to the bass root on 1 and the fifth on 2 and 3; leaves the offbeats for the accordion or piano chord; never masks the melody's turn.",
+    "fake_signs": [
+      "Playing the polska's long-short-short lilt over a waltz.",
+      "Putting a rock backbeat on 2 and 4.",
+      "Pumping all three beats with the same loud kick.",
+      "Adding a crash or a fill every 4 bars.",
+      "Making the waltz too fast and square, with no phrase lift."
+    ],
+    "references": [
+      {
+        "artist": "Väsen",
+        "title": "Josefins Dopvals",
+        "why": "Light, even triple meter with a clear 1 and soft 2 and 3."
+      },
+      {
+        "artist": "Hedningarna",
+        "title": "Ful-Valsen",
+        "why": "A dark folk waltz with a drone and a steady turning pulse."
+      },
+      {
+        "artist": "Väsen",
+        "title": "Vals efter Gustaf Strutz",
+        "why": "Traditional waltz phrasing with air around the beat."
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Nordic folk drum-kit method found; the kit adaptation is described from the dance rhythm research and the folk-music textbooks cited here",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Bjørn Aksdal et al., Trollstilt: Lærebok i tradisjonsmusikk, 1998",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Bjørn Aksdal and Sven Nyhus (eds.), Fanitullen: Innføring i norsk og samisk folkemusikk, 1993",
+        "url": "",
+        "supports": "era_region, feel"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Nordic/Drums/schottis",
+    "genre": "Nordic",
+    "instrument": "Drums",
+    "style": "schottis",
+    "app_id": null,
+    "also_called": [
+      "schottische",
+      "skottis"
+    ],
+    "era_region": "Sweden, Norway, Denmark and the Nordic diaspora, 1800s to present",
+    "tempo_bpm": [
+      100,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a light hop, not a shuffle. The second beat is a lift, not a backbeat.",
+    "setup": "Light folk kit: soft kick, sideStick or light snare, crisp hats, one tom; brushes optional. The schottis is a hopping couple dance, so the kit should feel airborne, not heavy.",
+    "skeleton": "Beat 1: kick on the downbeat, strong but light. Beat 2: sideStick or light snare, light. Closed hats on the 'and' of 1 and the 'and' of 2, with a soft kick pickup on the 'and' of 2. The second beat is a lift; there is no rock backbeat.",
+    "figure_length_bars": 2,
+    "repetition": "A two-bar cell with a stable first beat and a small hop in bar 2; the dance needs a clear, repeatable spring.",
+    "variation": "Adds a ghost sideStick on the 'a' of 1 or a light hat accent on the 'and' of 2; keeps the second beat light.",
+    "phrase_ends": "A one-beat sideStick and tom lift at bar 4; a bigger lift at bar 8 with a kick and crash landing.",
+    "sections": {
+      "intro": "Fiddle or accordion alone for 4 bars; the kit enters with a single kick and sideStick, or stays out.",
+      "verse": "A part: kick on 1, sideStick on 2, offbeat hats; leave the melody's hop clear.",
+      "pre_chorus": "Last 2 bars before the B part: add a light tom pickup and a stronger kick on the 'and' of 2.",
+      "chorus": "B part: fuller sideStick, a crash on bar 1, and a one-beat lift at bar 4; the pulse stays light and duple.",
+      "bridge": "A C part or a minor-key schottis: drop the hats, use brushes or a frame drum, and keep the hop.",
+      "breakdown": "Fiddle or accordion alone; the kit rests for 2 to 4 bars.",
+      "solo": "Spelmans solo over the same cell, with light cymbal color and no rock fills.",
+      "outro": "Final strain: reduce to kick and sideStick, then a last kick and crash on the tonic."
+    },
+    "dynamics": "Beat 1 is strong (7-8), sideStick on 2 is medium (5-6), offbeat hats are light (3-4); the pickup on the 'and' of 2 is soft (4). The hop comes from the offbeat, not from a loud snare.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks to the bass root on 1 and the fifth on 2; leaves the offbeats for the accordion or piano chord; never masks the melody's hop.",
+    "fake_signs": [
+      "Playing a heavy rock backbeat on 2.",
+      "Making the schottis a fast polka with a driving 16th bass.",
+      "Adding a crash or a fill every 4 bars.",
+      "Playing the offbeats with the same weight as the downbeat.",
+      "Quantizing the hop to a square pop grid."
+    ],
+    "references": [
+      {
+        "artist": "Väsen",
+        "title": "Skräplandschottis",
+        "why": "Light, hopping schottis with a clear offbeat lift."
+      },
+      {
+        "artist": "Väsen",
+        "title": "Garageschottis",
+        "why": "A modern, loose schottis with a playful second-beat lift."
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Nordic folk drum-kit method found; the kit adaptation is described from the dance rhythm research and the folk-music textbooks cited here",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Bjørn Aksdal et al., Trollstilt: Lærebok i tradisjonsmusikk, 1998",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Bjørn Aksdal and Sven Nyhus (eds.), Fanitullen: Innføring i norsk og samisk folkemusikk, 1993",
+        "url": "",
+        "supports": "era_region, feel"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Nordic/Drums/drone-tunes",
+    "genre": "Nordic",
+    "instrument": "Drums",
+    "style": "drone-tunes",
+    "app_id": null,
+    "also_called": [
+      "drone tunes",
+      "modal drone tunes"
+    ],
+    "era_region": "Sweden, Norway, Finland and the Nordic diaspora, 1700s to present",
+    "tempo_bpm": [
+      60,
+      96
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the pulse is steady and open, with no backbeat. The tunes are modal drones, not chord progressions, so the kit must not imply a pop song.",
+    "setup": "Sparse folk kit or frame drum on a kit: soft kick, sideStick or frame drum, soft hats or shaker, one low tom. The kit is optional; a drone tune can be fiddle and harmonium alone.",
+    "skeleton": "A sparse processional pulse: kick on beats 1 and 3, a soft sideStick on 2 and 4 or no sideStick at all, and a continuous soft hat or shaker on the 8ths. The drone is the harmony; the kit marks time without turning the tune into a pop groove.",
+    "figure_length_bars": 4,
+    "repetition": "A four-bar cell repeated for long stretches; the drone and the melody carry the variation, not the kit.",
+    "variation": "Adds a low tom at a phrase turn or a soft kick on the 'a' of 3; never adds a backbeat or a chord-changing fill.",
+    "phrase_ends": "A low tom or soft snare lift in the last beat of bar 4; a longer lift in bar 8, often just a single low tom and a crash.",
+    "sections": {
+      "intro": "Harmonium or fiddle drone alone for 4 to 8 bars; the kit enters with a single soft kick, or stays out.",
+      "verse": "A part: kick on 1 and 3, soft hat or shaker, no backbeat; leave the modal melody clear.",
+      "pre_chorus": "Last 2 bars before the B part: add a low tom and a soft cymbal swell; no big build.",
+      "chorus": "B part: the same pulse with a slightly stronger kick and a low tom at the phrase turn; no backbeat.",
+      "bridge": "A C part or a mode shift: drop the kit entirely, or use only a frame drum.",
+      "breakdown": "Harmonium drone and melody alone; the kit rests for 4 to 8 bars.",
+      "solo": "Melodic solo over the drone; the kit stays sparse and avoids fills.",
+      "outro": "Fade to drone and melody, or end on a single low kick and crash over the tonic."
+    },
+    "dynamics": "Soft to medium (3-6); the kick on 1 and 3 is the strongest, the sideStick and shaker stay under it. No accent on 2 and 4 that would sound like a pop backbeat.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks to the drone's tonic and fifth, not to a chord progression; leaves the melody free to use modal color; never implies a V-I cadence.",
+    "fake_signs": [
+      "Playing a pop backbeat on 2 and 4 over a static drone.",
+      "Adding chord changes or a V-I cadence under the tune.",
+      "Filling every 4 bars as if the tune were a pop chorus.",
+      "Making the kit loud and busy; the drone tune needs space.",
+      "Quantizing the melody to a straight pop grid with no rubato."
+    ],
+    "references": [
+      {
+        "artist": "Annbjørg Lien",
+        "title": "Droneslaget",
+        "why": "A drone-led tune with a static harmonic field and a free melody."
+      },
+      {
+        "artist": "Väsen",
+        "title": "Långdrösen",
+        "why": "A long, drone-like tune with a steady, open pulse."
+      },
+      {
+        "artist": "Hedningarna",
+        "title": "Gorrlaus",
+        "why": "A dark, drone-heavy folk tune with a processional feel."
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Nordic folk drum-kit method found; the kit adaptation is described from the dance rhythm research and the folk-music textbooks cited here",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Bjørn Aksdal and Sven Nyhus (eds.), Fanitullen: Innføring i norsk og samisk folkemusikk, 1993",
+        "url": "",
+        "supports": "era_region, feel"
+      },
+      {
+        "source": "Bjørn Aksdal et al., Trollstilt: Lærebok i tradisjonsmusikk, 1998",
+        "url": "",
+        "supports": "dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low"
+    }
+  }
+]

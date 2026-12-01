@@ -1,0 +1,473 @@
+[
+  {
+    "id": "Nordic/Strings/polska",
+    "genre": "Nordic",
+    "instrument": "Strings",
+    "style": "polska",
+    "app_id": null,
+    "also_called": [
+      "spelmanslag strings",
+      "fiddle section"
+    ],
+    "era_region": "Sweden, Norway, Denmark, Finland and the Nordic diaspora, 1700s to present",
+    "tempo_bpm": [
+      96,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none; the bow follows the tune's unequal long-short-short beats on a straight 16th grid. The unevenness is in bow length and accent, not in a shuffled grid.",
+    "setup": "Two to four fiddles with viola and cello. The first fiddle doubles the tune, the second fiddle and viola hold fifth and octave, the cello takes the low fifth. Bows light and close to the string, no vibrato on the drone notes.",
+    "skeleton": "A bowed three-note chord (root, fifth, octave) on the long beat 1, released for the short beat 2, and a shorter chord re-bowed on the lift at beat 3. The section breathes with the fiddle instead of holding a pad.",
+    "figure_length_bars": 2,
+    "repetition": "The same bow stroke for the whole strain; the section is a colour under the solo fiddle, not a counter-line.",
+    "variation": "The top octave drops out of the long chord, or a three-note answer enters on the 'and' of 2; the bow length changes more than the notes do.",
+    "phrase_ends": "The last bar of a strain bows a first-inversion answer on beat 3 and returns to the home shape, so the next strain re-enters on the low fifth.",
+    "sections": {
+      "intro": "Cello and viola bow the tonic fifth alone for four bars while the lead fiddle states the first phrase; the upper fiddles enter on the second bar.",
+      "verse": "A part: root-fifth-octave on the long beat 1, released before beat 2, a clipped re-bow on the lift at beat 3.",
+      "pre_chorus": "Last two bars of the A part: the long chord turns to first inversion and a short answer enters on the 'and' of 2.",
+      "chorus": "B part: a chord on every beat, first inversion on beat 2, a broader bow and one more fiddle doubling the top octave.",
+      "bridge": "C part or mode shift: drop the third, keep tonic and fifth only, and let the cello's open string ring through the bar.",
+      "breakdown": "Two to four bars of cello and viola fifth alone, or the whole section out with the fiddle solo.",
+      "solo": "The section drops to one chord per bar under the solo; no counter-line, and the beat-2 gap stays open.",
+      "outro": "Final strain in fifths, then a last root-fifth-octave on the tonic left to ring."
+    },
+    "dynamics": "Long beat 1 at 7, the lift at 5, beat 2 silent. The section swells into beat 1 with the bow and releases early, so the fiddle's short bow is never masked.",
+    "register": "MIDI 36..79 (cello low fifth to first-violin G5; middle C = 60 = C3)",
+    "harmony": "Root, fifth and octave, with the chord's own third (3) only in the chorus. No sevenths, so the modal tune keeps its colour and the section never implies a functional cadence.",
+    "interplay": "Locks with the bass on the long beat 1 and with the harmonium's lift on beat 3; leaves beat 2 to the lead fiddle and never doubles the melody above the second octave.",
+    "fake_signs": [
+      "A sustained pad that never releases on beat 2, which erases the long-short-short shape.",
+      "Constant vibrato on the drone notes, which belongs to a film score, not a dance.",
+      "Every bar bowed with the same weight, so the lift at beat 3 disappears.",
+      "The section playing the melody instead of the frame, doubling the lead fiddle note for note.",
+      "A cello line that follows the bass exactly, thickening the low end into mud.",
+      "A chord change every bar under a modal tune."
+    ],
+    "references": [
+      {
+        "artist": "Väsen",
+        "title": "Polska efter Kalle Styfberg",
+        "why": "Fiddle, viola and nyckelharpa framing a polska without taking it from the lead; the model for the section's role."
+      },
+      {
+        "artist": "Väsen",
+        "title": "Trollrikepolska",
+        "why": "The long beat and the short bow, played by a small string group rather than a pad."
+      },
+      {
+        "artist": "Hedningarna",
+        "title": "Kruspolska",
+        "why": "A harder band-driven version of the same frame, where the low strings drive the dance."
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Nordic string-section or spelmanslag method found; the bowing and section layout here are inferred from the fiddle practice and the dance research cited below",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Mats Nilsson, The Swedish Polska, 2017",
+        "url": "",
+        "supports": "skeleton, feel"
+      },
+      {
+        "source": "Bjørn Aksdal et al., Trollstilt: Lærebok i tradisjonsmusikk, 1998",
+        "url": "",
+        "supports": "harmony, dynamics"
+      },
+      {
+        "source": "Norman Del Mar, Anatomy of the Orchestra, 1981",
+        "url": "",
+        "supports": "setup, register"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Nordic/Strings/halling",
+    "genre": "Nordic",
+    "instrument": "Strings",
+    "style": "halling",
+    "app_id": null,
+    "also_called": [
+      "halling fiddle section",
+      "spring dance strings"
+    ],
+    "era_region": "Norway, especially Hallingdal, Valdres and Telemark, 1700s to present",
+    "tempo_bpm": [
+      104,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a springy duple with the lift on the 'and' of 2. The bow leaves the string between strokes, but the grid is straight 16ths.",
+    "setup": "Two fiddles and a viola, no cello. Both fiddles on the beat-1 double stop, the viola on the beat-2 octave. Short bows with the hair lifted between strokes.",
+    "skeleton": "A root-fifth double stop on the strong beat 1, a lighter octave double stop on beat 2, and a short re-bow on the 'and' of 2 that lands the spring. The bow leaves the string between every stroke.",
+    "figure_length_bars": 2,
+    "repetition": "The two-bar cell repeats with the second bar's lift slightly stronger; nothing else changes for the strain.",
+    "variation": "A fifth-octave double stop fills the 'a' of 1, or the beat-2 bow is cut to a 16th so the lift has air; the beat-1 double stop is fixed.",
+    "phrase_ends": "The last bar of the strain replaces the beat-2 octave with a third-octave double stop and climbs on the 'and' of 2 into the next strain.",
+    "sections": {
+      "intro": "A root-fifth double stop on beat 1 only for four bars, entering with the fiddle; the 'and' of 2 stays empty until the A part.",
+      "verse": "A part: double stop on beat 1, octave double stop on beat 2, short re-bow on the 'and' of 2.",
+      "pre_chorus": "Last two bars of the A part: a fifth-octave fills the 'a' of 1 and the beat-2 bow shortens.",
+      "chorus": "B part: both beats as double stops, a harder attack and the lift accented, with the viola doubling the lower note.",
+      "bridge": "C part or slower halling: single stops only, first fiddles dropping an octave, with the viola resting.",
+      "breakdown": "Two to four bars out, or the viola alone on the beat-1 fifth while the frame drum keeps the spring.",
+      "solo": "Double stops on 1 and the lift under the fiddle's ornament; the section rests between phrases.",
+      "outro": "A last beat-1 double stop and a chop on the 'and' of 2, then the bows come off the string."
+    },
+    "dynamics": "Beat 1 at 7, beat 2 at 5, the lift at 5 to 6. The bow is short on every stroke, and the silence between strokes carries as much of the spring as the notes do.",
+    "register": "MIDI 43..81 (viola G3 up to fiddle A5; middle C = 60 = C3)",
+    "harmony": "Double stops on root and fifth, root and octave, and third and octave at the turn; the third is the chord's own (3). No full triads, because halling writing is two voices per fiddle.",
+    "interplay": "Locks with the kit's kick on beat 1 and the accordion's chord on beat 2; answers the fiddle on the 'and' of 2 and stays out of the beat-2 gap the melody uses for breath.",
+    "fake_signs": [
+      "A heavy, even bow with no lift on the 'and' of 2.",
+      "Full triads where halling writing uses two-voice double stops.",
+      "A backbeat accent on beat 2 from the viola.",
+      "Long legato bows that smooth the spring out of the dance.",
+      "Vibrato on both notes of every double stop."
+    ],
+    "references": [
+      {
+        "artist": "Annbjørg Lien",
+        "title": "Halling Etter Mosafinn",
+        "why": "The solo line a section must not cover; listen to where the bow leaves the string."
+      },
+      {
+        "artist": "Annbjørg Lien",
+        "title": "Nordfjordhallingen",
+        "why": "The spring lives in the second half of the bar, which is where the section's answer goes."
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Nordic string-section method found; these double stops are an adaptation of hardingfele and fiddle practice, and the section layout is inferred rather than transcribed",
+        "url": "",
+        "supports": "sections, harmony, interplay"
+      },
+      {
+        "source": "Bjørn Aksdal and Sven Nyhus (eds.), Fanitullen: Innføring i norsk og samisk folkemusikk, 1993",
+        "url": "",
+        "supports": "skeleton, feel"
+      },
+      {
+        "source": "Bjørn Aksdal et al., Trollstilt: Lærebok i tradisjonsmusikk, 1998",
+        "url": "",
+        "supports": "dynamics, era_region"
+      },
+      {
+        "source": "Norman Del Mar, Anatomy of the Orchestra, 1981",
+        "url": "",
+        "supports": "setup, register"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Nordic/Strings/waltz",
+    "genre": "Nordic",
+    "instrument": "Strings",
+    "style": "waltz",
+    "app_id": null,
+    "also_called": [
+      "vals strings",
+      "waltz string pad"
+    ],
+    "era_region": "Sweden, Norway, Denmark, Finland and the Nordic diaspora, 1800s to present",
+    "tempo_bpm": [
+      84,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; one long legato bow with three even beats. No polska lilt and no re-bow on every beat.",
+    "setup": "Two violins, viola and cello. The cello doubles the bass root on beat 1, the upper strings hold one chord across beats 1 and 2 and re-bow on beat 3. Long slow bows, light vibrato allowed.",
+    "skeleton": "One bowed chord held through beats 1 and 2 and re-bowed on beat 3, so the pad breathes once a bar and the three beats stay even.",
+    "figure_length_bars": 2,
+    "repetition": "The pad repeats for the whole strain; the waltz strings are a bed, and any rhythm inside the bar would fight the melody.",
+    "variation": "The violas take the chord's third on beats 2 and 3 in some bars, opening the pad into first inversion; the cello's beat-1 root stays.",
+    "phrase_ends": "The last bar of the strain bows a first-inversion chord on beat 3 and back to the home shape on the 'and' of 3, so the next strain starts in root position.",
+    "sections": {
+      "intro": "Cello root on 1 with the violins entering on beat 2 for four bars; the full chord arrives with the tune's first cadence.",
+      "verse": "A part: one chord held across beats 1 and 2, re-bowed on beat 3, even weight on all three beats.",
+      "pre_chorus": "Last two bars of the A part: violas take the third on beats 2 and 3, opening the pad to first inversion.",
+      "chorus": "B part: a chord on every beat with the cello doubling the root an octave down, a longer bow and a wider dynamic.",
+      "bridge": "C part or minor waltz: strings drop to cello and viola, one chord per bar, leaving the upper register to the melody.",
+      "breakdown": "Two to four bars out, then a single sustained chord on the returning downbeat.",
+      "solo": "A quiet pad under the solo, one dynamic level below the B part, with no inner-voice movement.",
+      "outro": "The final bar holds the chord through beat 3 and lets the cello's root ring."
+    },
+    "dynamics": "Beat 1 at 6, the re-bow at 5; the phrase swells over four bars rather than bar by bar, and the pad never accents beat 2.",
+    "register": "MIDI 36..79 (cello C2 to first-violin G5; middle C = 60 = C3)",
+    "harmony": "Root, third and octave, with the third as the chord's own (3). Voicings change slowly across the bar instead of chords changing inside it, and no sevenths are added.",
+    "interplay": "Locks with the bass on beat 1 and with the harmonium on beats 2 and 3; leaves the melody's long notes uncovered and never doubles the bass at the same octave.",
+    "fake_signs": [
+      "The polska's long-short-short lilt bowed over a waltz.",
+      "A re-bow on every beat, which chops the pad into three separate chords.",
+      "A third added where the tune is modal, fixing the mode too early.",
+      "A backbeat accent on beat 2 from the lower strings.",
+      "The section playing the melody an octave above the lead fiddle."
+    ],
+    "references": [
+      {
+        "artist": "Väsen",
+        "title": "Josefins Dopvals",
+        "why": "A light string pad with three even beats and a single breath per bar."
+      },
+      {
+        "artist": "Väsen",
+        "title": "Vals efter Gustaf Strutz",
+        "why": "Traditional waltz phrasing with the section sitting under the melody."
+      },
+      {
+        "artist": "Hedningarna",
+        "title": "Ful-Valsen",
+        "why": "A dark drone waltz where the pad sits low and never accents beat 2."
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Nordic string-section method found; the waltz pad is a general legato section pattern applied to the dance, so its section behaviour is the least certain part of this card",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Bjørn Aksdal et al., Trollstilt: Lærebok i tradisjonsmusikk, 1998",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Bjørn Aksdal and Sven Nyhus (eds.), Fanitullen: Innføring i norsk og samisk folkemusikk, 1993",
+        "url": "",
+        "supports": "interplay, feel"
+      },
+      {
+        "source": "Norman Del Mar, Anatomy of the Orchestra, 1981",
+        "url": "",
+        "supports": "setup, register"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Nordic/Strings/schottis",
+    "genre": "Nordic",
+    "instrument": "Strings",
+    "style": "schottis",
+    "app_id": null,
+    "also_called": [
+      "schottische strings",
+      "skottis fiddle section"
+    ],
+    "era_region": "Sweden, Norway, Denmark and the Nordic diaspora, 1800s to present",
+    "tempo_bpm": [
+      100,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; spiccato strokes with the hop in the offbeat. The offbeat answers are not swung.",
+    "setup": "Two fiddles and a viola, spiccato bows, no cello. The section marks the downbeats and answers on the second offbeat while the accordion owns the first.",
+    "skeleton": "A short bowed fifth on each downbeat and a detached third-fifth answer on the 'and' of 2; the first offbeat is left to the accordion. The bow stops between strokes.",
+    "figure_length_bars": 2,
+    "repetition": "The two-stroke bar repeats for the strain; the section's job is to make the hop audible without doubling the accordion.",
+    "variation": "The first fiddles add a fifth-octave on the 'a' of 1, or a fifth on the 'e' of 2; the downbeats never change.",
+    "phrase_ends": "The last bar of the strain climbs through the third and the fifth on beat 2 and holds the top note over the bar line.",
+    "sections": {
+      "intro": "Downbeat fifths only for four bars; the second-offbeat answer enters with the accordion on the A part.",
+      "verse": "A part: short fifth on each downbeat and a detached third-fifth answer on the 'and' of 2.",
+      "pre_chorus": "Last two bars of the A part: a fifth-octave on the 'a' of 1 and a fifth on the 'e' of 2 fill the hop.",
+      "chorus": "B part: both offbeats answered, a harder spiccato and the viola added on the lower note.",
+      "bridge": "C part or minor schottis: downbeats only, with the offbeats handed entirely to the accordion.",
+      "breakdown": "Two to four bars out, or the viola alone on the downbeats.",
+      "solo": "Downbeat fifth and second-offbeat answer under the solo, with the first offbeat kept empty.",
+      "outro": "A last downbeat fifth and a short answer on the 'and' of 2, both cut with the bow."
+    },
+    "dynamics": "Downbeats at 7, the second-offbeat answer at 5 to 6, the extra notes at 4. The accent is short rather than loud, and the gap after each stroke is part of the hop.",
+    "register": "MIDI 43..84 (viola G3 to fiddle C6; middle C = 60 = C3)",
+    "harmony": "Fifths and a third-fifth answer; the third is the chord's own (3). No sevenths on the offbeat, which would make the section sound like a swing band.",
+    "interplay": "Locks with the accordion's first offbeat and the bass boom on 1 and 2; answers on the second offbeat only, so the two sections alternate rather than clash.",
+    "fake_signs": [
+      "Long legato bows where the offbeat needs a spiccato stroke.",
+      "The first offbeat answered as well, so the accordion and the strings collide.",
+      "Downbeats played as loud as the offbeats, flattening the hop.",
+      "A cello added to a section that should stay light.",
+      "A swing feel on the offbeat answers."
+    ],
+    "references": [
+      {
+        "artist": "Väsen",
+        "title": "Skräplandschottis",
+        "why": "The offbeat lift a string section answers, with the downbeat kept short."
+      },
+      {
+        "artist": "Väsen",
+        "title": "Garageschottis",
+        "why": "A loose second-beat hop that the section must not smooth out."
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Nordic string-section method found; the schottis answers are inferred from the accordion's offbeat role and the dance description in the textbooks below",
+        "url": "",
+        "supports": "sections, harmony, interplay"
+      },
+      {
+        "source": "Bjørn Aksdal et al., Trollstilt: Lærebok i tradisjonsmusikk, 1998",
+        "url": "",
+        "supports": "skeleton, feel"
+      },
+      {
+        "source": "Bjørn Aksdal and Sven Nyhus (eds.), Fanitullen: Innføring i norsk og samisk folkemusikk, 1993",
+        "url": "",
+        "supports": "dynamics, era_region"
+      },
+      {
+        "source": "Norman Del Mar, Anatomy of the Orchestra, 1981",
+        "url": "",
+        "supports": "setup, register"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Nordic/Strings/drone-tunes",
+    "genre": "Nordic",
+    "instrument": "Strings",
+    "style": "drone-tunes",
+    "app_id": null,
+    "also_called": [
+      "bordun strings",
+      "drone fiddle section"
+    ],
+    "era_region": "Sweden, Norway, Finland and the Nordic diaspora, 1700s to present",
+    "tempo_bpm": [
+      60,
+      96
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a slow even bow with no backbeat, no tremolo and no swing. The melody may move freely over the pedal.",
+    "setup": "Viola and cello on the drone, one or two fiddles above. Open strings where possible, no vibrato, bow speed even across the bar so the pedal does not pulse.",
+    "skeleton": "A tonic and fifth pedal bowed for the whole bar with one bow change on beat 3; in the B part the octave is added to the same pedal. Nothing else moves, and no third is sounded, so nothing implies a chord change.",
+    "figure_length_bars": 4,
+    "repetition": "The same bar for a whole strain or a whole tune; the drone is the point, and the section must resist adding rhythm.",
+    "variation": "The colour note changes from the ninth to the fourth, or the octave drops out for a bar; the tonic and fifth never move.",
+    "phrase_ends": "At the phrase turn the section re-bows and adds a chromatic approach chord on the last two 16ths, then settles back on the tonic fifth; there is no cadence.",
+    "sections": {
+      "intro": "The tonic fifth bowed alone for four to eight bars, no third, until the melody enters on a pickup.",
+      "verse": "A part: tonic-fifth-octave held for the bar with one re-bow on beat 3; no inner motion.",
+      "pre_chorus": "Last two bars before the B part: the re-bow takes the ninth as colour, then returns to the plain fifth.",
+      "chorus": "B part: the same pedal with a broader bow and the cello doubling the tonic an octave down; no chord change.",
+      "bridge": "C part or mode shift: drop the octave and keep tonic and fifth, so the colour changes only through the melody.",
+      "breakdown": "Four to eight bars of pedal alone, or the section out with the harmonium holding the drone.",
+      "solo": "Pedal under the solo with one bow change per half bar; the section never anticipates a cadence.",
+      "outro": "The chord rings until the bow runs out, or a last tonic-fifth-octave after the melody's final note."
+    },
+    "dynamics": "Soft and even at 4 to 5. The re-bow on beat 3 is a shade stronger than the one on beat 1, and no bar carries a crescendo that would imply a chord change.",
+    "register": "MIDI 36..72 (cello C2 to viola C5, all under the melody; middle C = 60 = C3)",
+    "harmony": "Tonic and fifth, with the octave added in the B part and no third anywhere in the pedal, so the melody can choose Dorian, Aeolian or a major tune with a raised fourth. A b7 or a major third in the pedal would fix a mode the tune has not chosen.",
+    "interplay": "Locks with the harmonium or second fiddle on the same pedal and with the bass on the tonic; leaves the whole register above the octave to the melody and never implies a cadence under it.",
+    "fake_signs": [
+      "A chord change every bar under the pedal.",
+      "A V-I cadence bowed at the end of the strain.",
+      "A third in the pedal, which fixes a mode the tune has not chosen.",
+      "A tremolo or a pulsing bow that turns the drone into a pop pad.",
+      "A crescendo on every bar, so the pedal breathes like a chord progression."
+    ],
+    "references": [
+      {
+        "artist": "Väsen",
+        "title": "Långdrösen",
+        "why": "A long pedal under an open tune, played by a small string group rather than a pad."
+      },
+      {
+        "artist": "Annbjørg Lien",
+        "title": "Droneslaget",
+        "why": "Drone and melody with no chord change; the model for holding one chord for a whole strain."
+      },
+      {
+        "artist": "Hedningarna",
+        "title": "Gorrlaus",
+        "why": "A dark processional pedal that never resolves."
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Nordic string-section method found; the pedal treatment is inferred from the drone practice described in the folk-music sources, not from a section tutor",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Bjørn Aksdal and Sven Nyhus (eds.), Fanitullen: Innføring i norsk og samisk folkemusikk, 1993",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Bjørn Aksdal et al., Trollstilt: Lærebok i tradisjonsmusikk, 1998",
+        "url": "",
+        "supports": "interplay, feel"
+      },
+      {
+        "source": "Norman Del Mar, Anatomy of the Orchestra, 1981",
+        "url": "",
+        "supports": "setup, register"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  }
+]

@@ -1,0 +1,502 @@
+[
+  {
+    "id": "Germanic/Horns/waltz",
+    "genre": "Germanic",
+    "instrument": "Horns",
+    "style": "waltz",
+    "app_id": null,
+    "also_called": [
+      "Viennese-waltz",
+      "German-waltz"
+    ],
+    "era_region": "Vienna and the German-speaking Alps, about 1800 to the present",
+    "tempo_bpm": [
+      132,
+      176
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the Viennese lift is a slight early beat 2 in performance, not a triplet subdivision",
+    "setup": "Three-part brass: trumpet or flugelhorn on top, tenor horn in the middle, trombone on the root, straight mutes out and no vibrato; in a small band two tenor horns and a trombone.",
+    "skeleton": "The section enters together on beat 1 with a three-note chord and holds through beat 2; it re-articulates the same chord on beat 3 at a softer level. The trumpet holds the top voice of the pad while the clarinet or violin carries the tune.",
+    "figure_length_bars": 1,
+    "repetition": "The one-bar pad repeats for four or eight bars; the chord changes with the harmony, the rhythm does not.",
+    "variation": "The beat-3 re-articulation may turn to the first inversion in bars 3 and 7, and the last bar of a strain may add an attack on the 'and' of 3.",
+    "phrase_ends": "At a strain end the pad stops on beat 1 and lets the accordion and drums make the cadence; the horns re-enter on the next downbeat, never with a fill of their own.",
+    "sections": {
+      "intro": "Two bars of the tonic chord on beat 1 only, soft, under a hat count or an accordion pickup.",
+      "verse": "One chord per bar, attack on 1 and 3, medium soft, trombone root under the melody.",
+      "pre_chorus": "Not a standard section; the section holds the dominant chord for two bars while the drums thin out.",
+      "chorus": "Refrain: the same rhythm with a four-note voicing, harder attack, trumpet on top.",
+      "bridge": "Trio: horns drop to tenor horn and trombone only, a two-note shell, often in the new key.",
+      "breakdown": "Horns out; the accordion and bass carry four bars alone.",
+      "solo": "Hold the pad under the clarinet or violin solo and answer only at the end of the strain.",
+      "outro": "Final tonic chord on beat 1, held, with a short re-attack on beat 3 and no crescendo."
+    },
+    "dynamics": "Beat 1 at 6, beat 3 at 5; the chorus at 8 and 7. The trombone sits one level under the tenor horn so the root never covers the melody.",
+    "register": "MIDI 46..81 (trumpet or flugelhorn, tenor horn and trombone; middle C = 60 = C3)",
+    "harmony": "Root-position triads, root doubled by the trombone; first inversion at the beat-3 turn. No sevenths: the waltz pad stays with the plain triad.",
+    "interplay": "Locks with the accordion's beats 2 and 3 by playing the same chord under it, and leaves beat 1 to bass and kick. The pad sits below the clarinet's melody register so the tune is never covered.",
+    "fake_signs": [
+      "Horns playing the melody instead of the pad",
+      "A chord on every beat, which makes the waltz a hymn",
+      "Sevenths or ninths in the verse",
+      "The same voicing in verse and refrain",
+      "A crescendo across the bar instead of a clean beat-3 re-attack"
+    ],
+    "references": [
+      {
+        "artist": "Johann Strauss II",
+        "title": "An der schoenen blauen Donau",
+        "why": "The brass and winds hold the chord under the tune while the bass marks the oom-pah; listen for the beat-3 re-attack, not a chord on every beat."
+      },
+      {
+        "artist": "Johann Strauss II",
+        "title": "Geschichten aus dem Wienerwald",
+        "why": "The slow introduction and the later waltz show how little the brass has to play to keep the lift."
+      },
+      {
+        "artist": "Johann Strauss II",
+        "title": "Kaiser-Walzer",
+        "why": "A large-form waltz with a march-like introduction; the section sustains under the tune and never doubles the melody."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Philip Farkas, The Art of Brass Playing, 1962",
+        "url": "",
+        "supports": "setup, dynamics, register"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration (3rd ed.), 2002",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Don Michael Randel (ed.), The Harvard Dictionary of Music (4th ed.), 2003",
+        "url": "",
+        "supports": "era_region, meters, tempo_bpm"
+      },
+      {
+        "source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Volume 8: Europe, 2000",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Germanic waltz brass-section method or dataset found; the pad is reconstructed from the dance description and the Strauss scoring",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Germanic/Horns/landler",
+    "genre": "Germanic",
+    "instrument": "Horns",
+    "style": "landler",
+    "app_id": null,
+    "also_called": [
+      "Laendler",
+      "Austrian-landler"
+    ],
+    "era_region": "Austria, Bavaria and Switzerland, 18th century to the present",
+    "tempo_bpm": [
+      76,
+      104
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; beat 2 is clipped short, not swung",
+    "setup": "Two tenor horns and a trombone at chamber volume; the second tenor horn takes the answer and the trombone holds the root. No mutes, almost no vibrato.",
+    "skeleton": "Two-bar phrase. Bar 1: the chord on beat 1, held; the same chord clipped to one 16th on beat 2; the chord again on beat 3, held. Bar 2 repeats the frame and turns the beat-3 chord to the first inversion as the answer.",
+    "figure_length_bars": 2,
+    "repetition": "The two-bar phrase repeats four times per strain; the clipped beat 2 is the identifier and is never smoothed.",
+    "variation": "The answer in the second bar may take the inversion in both bars, and in the trio the trombone drops out so the two tenor horns play in thirds.",
+    "phrase_ends": "Every second bar carries the answer; at the end of the strain the beat-3 chord is left to ring and the section stops before the drums' beat-1 landing.",
+    "sections": {
+      "intro": "Two bars of the tonic chord, tenor horn alone on beat 3 as a pickup.",
+      "verse": "The two-bar cell, light; beat 2 clipped, beat 3 ringing.",
+      "pre_chorus": "Not standard; a four-bar dominant pedal with no rhythm under a clarinet lead-in.",
+      "chorus": "Refrain: fuller snare on beat 3 is matched by the chord an octave higher; the clipped beat 2 stays.",
+      "bridge": "Trio: two tenor horns in thirds, trombone out, often a key change.",
+      "breakdown": "Horns out; the bass and the melody carry four bars.",
+      "solo": "Soft pad under the clarinet or accordion solo, with an answer only at the phrase ends.",
+      "outro": "The last phrase slows; the final beat-1 chord is held and not re-attacked."
+    },
+    "dynamics": "Beat 1 at 6, the clipped beat 2 at 4, beat 3 at 5; the answer bar rises to 6. The clip is a tongue stop, not a quieter note.",
+    "register": "MIDI 46..77 (two tenor horns and trombone; middle C = 60 = C3)",
+    "harmony": "Triads and first inversions; the tenor horns may move in thirds in the trio. The clipped beat-2 chord keeps the third in the middle so the top voice does not jump.",
+    "interplay": "The clipped beat 2 answers the side stick; the beat-3 chord rings with the melody's landing. Beat 1 is left to bass and kick, and the section never fills at the two-bar join.",
+    "fake_signs": [
+      "An even beat 2, which turns the Landler into a waltz",
+      "A beat-1 chord that doubles the bass",
+      "A re-attack on every beat",
+      "A brass crescendo through the two-bar phrase",
+      "A fill at the phrase join"
+    ],
+    "references": [
+      {
+        "artist": "Gustav Mahler",
+        "title": "Symphony No. 1, second movement",
+        "why": "A Landler in a concert work; the heavy beat 1, the clipped beat 2 and the two-bar answer are all audible in the brass."
+      },
+      {
+        "artist": "Franz Schubert",
+        "title": "Landler from 36 Originaltaenze, D. 365",
+        "why": "Short piano Landler with a clear two-bar phrase; the brass answer can be heard as the second bar's beat-3 chord."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Philip Farkas, The Art of Brass Playing, 1962",
+        "url": "",
+        "supports": "setup, dynamics, register"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration (3rd ed.), 2002",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Don Michael Randel (ed.), The Harvard Dictionary of Music (4th ed.), 2003",
+        "url": "",
+        "supports": "era_region, meters, tempo_bpm"
+      },
+      {
+        "source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Volume 8: Europe, 2000",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Germanic landler brass-section method or dataset found; the clipped two-bar answer is reconstructed from the dance description",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Germanic/Horns/polka",
+    "genre": "Germanic",
+    "instrument": "Horns",
+    "style": "polka",
+    "app_id": null,
+    "also_called": [
+      "Bohemian-polka",
+      "Bavarian-polka"
+    ],
+    "era_region": "Bohemia, Bavaria and Austria, about 1830 to the present",
+    "tempo_bpm": [
+      116,
+      152
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the bounce comes from the two beats, not from a swung subdivision",
+    "setup": "Trumpet, tenor horn and trombone, tight staccato, straight mutes optional; the trombone locks with the tuba on beat 1 and the section answers on beat 2.",
+    "skeleton": "The section leaves beat 1 to bass and tuba, then plays a short three-note chord on beat 2 and a second, lighter one on the 'and' of 2. Every chord is cut after one 16th.",
+    "figure_length_bars": 1,
+    "repetition": "The two answers repeat every bar for a whole strain; the melody and the clarinet carry the change.",
+    "variation": "In bars 3 and 7 the second answer moves to the first inversion; at the end of a strain the section adds a third answer on the 'and' of 1.",
+    "phrase_ends": "The phrase ends with the 'and' of 2 pushed into the next bar; the last bar of a strain drops the second answer so the drums' fill is heard.",
+    "sections": {
+      "intro": "Four bars of beat-2 answers under a drum roll.",
+      "verse": "The two answers, soft, with the first answer under the melody.",
+      "pre_chorus": "Not standard; a two-bar stop with one chord held on beat 2.",
+      "chorus": "Refrain: the answers an octave higher, trumpet on top, harder and shorter.",
+      "bridge": "Trio: tenor horn and trombone only, side stick, often a key change.",
+      "breakdown": "Horns out for two bars, then a four-bar build back in.",
+      "solo": "Short answers under the clarinet or trumpet solo, never under the melody in the verse.",
+      "outro": "Tag: chord on beat 1, then the final beat-2 answer, cut short."
+    },
+    "dynamics": "Beat 2 at 6 and the 'and' of 2 at 5 in the verse; 8 and 6 in the refrain. The cut-off is the accent: a long chord smears the two-beat.",
+    "register": "MIDI 46..79 (trumpet, tenor horn and trombone; middle C = 60 = C3)",
+    "harmony": "Root, third and fifth, with the third kept out of the top voice; first inversion on the push. No sevenths: the polka answer is a plain triad.",
+    "interplay": "Answers the snare and accordion on beat 2, and leaves beat 1 to kick, bass and tuba. The second answer fills the gap before the next downbeat without covering the melody's pickup.",
+    "fake_signs": [
+      "A chord on beat 1 with the bass",
+      "Long sustained chords that smear the two-beat",
+      "A rock backbeat with the snare on 1 and 3",
+      "Every answer with the same voicing",
+      "No cut-off, so the chord rings into beat 1"
+    ],
+    "references": [
+      {
+        "artist": "Johann Strauss II",
+        "title": "Tritsch-Tratsch-Polka",
+        "why": "A fast concert polka; the brass answers on beat 2 and the downbeat stays with the bass."
+      },
+      {
+        "artist": "Jaromir Vejvoda",
+        "title": "Beer Barrel Polka",
+        "why": "The best-known polka tune; listen to the short chord on beat 2 and the push on the 'and' of 2."
+      },
+      {
+        "artist": "Bedrich Smetana",
+        "title": "Polka from The Bartered Bride",
+        "why": "A stage polka with a plain two-beat frame and a four-bar phrase; the brass answers are short and unvaried."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Charles Keil and Angeliki V. Keil, Polka Happiness, 1992",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Philip Farkas, The Art of Brass Playing, 1962",
+        "url": "",
+        "supports": "setup, dynamics, register"
+      },
+      {
+        "source": "Don Michael Randel (ed.), The Harvard Dictionary of Music (4th ed.), 2003",
+        "url": "",
+        "supports": "era_region, meters, tempo_bpm"
+      },
+      {
+        "source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Volume 8: Europe, 2000",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Germanic polka brass-section method or dataset found; the offbeat answers are reconstructed from the band description and the Keil ethnography",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Germanic/Horns/zwiefacher",
+    "genre": "Germanic",
+    "instrument": "Horns",
+    "style": "zwiefacher",
+    "app_id": null,
+    "also_called": [
+      "Zwiefach",
+      "Zwiefache"
+    ],
+    "era_region": "Bavaria, especially Lower Bavaria and the Hallertau, 18th century to the present",
+    "tempo_bpm": [
+      116,
+      144
+    ],
+    "meters": [
+      {
+        "meter": "3/4+2/4",
+        "grouping": "4+4+4+4+4"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none; the only irregularity is the 3/4 to 2/4 switch, and the quarter pulse stays constant",
+    "setup": "Tenor horn and trombone, with the trumpet joining only in the refrain; short chords, no mutes, the trombone on the root.",
+    "skeleton": "One 20-step cycle. The 3/4 bar: rest on beat 1, short chord on beat 2 and on beat 3. The 2/4 bar: rest on beat 1, short chord on beat 2. The section never plays on a downbeat, so bass and kick own both switches.",
+    "figure_length_bars": 1,
+    "repetition": "The 3/4+2/4 pair repeats as one cycle for four or eight cycles; the rhythm of the pair is fixed.",
+    "variation": "The 3/4 beat-3 chord turns to the first inversion in the second cycle of a pair; in the refrain the 2/4 beat-2 chord is voiced a third higher.",
+    "phrase_ends": "Four or eight cycles end with the 2/4 beat-2 chord left short; the final cycle stops on the 3/4 downbeat and lets the chord ring.",
+    "sections": {
+      "intro": "One cycle with the chord on the 3/4 beat 2 only, so the dancers find the pair.",
+      "verse": "The full cycle, soft, with the switch audible in the chord.",
+      "pre_chorus": "Not standard; one cycle with the 3/4 bar only, then silence.",
+      "chorus": "Refrain: fuller, trumpet on top, both bar types answered.",
+      "bridge": "Trio: tenor horn alone, one chord per bar, often a key change.",
+      "breakdown": "Horns out for one cycle; the bass and accordion mark the downbeats.",
+      "solo": "Short answers in the 2/4 bar only, under the clarinet or violin solo.",
+      "outro": "The last cycle slows in the 2/4 bar; the final 3/4 downbeat chord is held."
+    },
+    "dynamics": "3/4 beat 2 at 5, 3/4 beat 3 at 6, 2/4 beat 2 at 6; refrain 7. The 2/4 bar is not louder than the 3/4 bar: the pair must stay even.",
+    "register": "MIDI 46..79 (tenor horn, trombone and trumpet; middle C = 60 = C3)",
+    "harmony": "Plain triads in root position, first inversion on the 3/4 beat 3. The 2/4 chord keeps the same voicing as the 3/4 chord so the switch is heard as meter, not as harmony.",
+    "interplay": "Locks with the accordion's chord answers and stays off both downbeats, so the bass and kick mark the 3/4 and 2/4 bars. No fill across the bar line: the dancers need the pair.",
+    "fake_signs": [
+      "A chord on the 3/4 downbeat, which blurs the switch",
+      "The same rhythm in both bars of the pair",
+      "A fill at the bar line",
+      "A louder 2/4 bar",
+      "Horns sustaining through the switch"
+    ],
+    "references": [
+      {
+        "artist": "Kapelle Hallertau",
+        "title": "Eisenkeilnest",
+        "why": "A 1953 recording of an Altbayrischer Zwiefacher; the brass marks the 3/4 and 2/4 bars without filling at the switch."
+      },
+      {
+        "artist": "Dachauer Bauernkapelle",
+        "title": "Die neun Doerfer",
+        "why": "A 1929 recording; the pair repeats without a tempo change and the chords stay off the downbeats."
+      },
+      {
+        "artist": "Dellnhauser Musikanten",
+        "title": "Suserl",
+        "why": "A sung and played zwiefacher; the melody and the chord answers both mark the pair."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Felix Hoerburger, Die Zwiefachen: Gestaltung und Umgestaltung der Tanzmelodien im noerdlichen Altbayern, 1956",
+        "url": "",
+        "supports": "meters, sections, phrase_ends, variation"
+      },
+      {
+        "source": "Philip Farkas, The Art of Brass Playing, 1962",
+        "url": "",
+        "supports": "setup, dynamics, register"
+      },
+      {
+        "source": "Don Michael Randel (ed.), The Harvard Dictionary of Music (4th ed.), 2003",
+        "url": "",
+        "supports": "era_region, meters, tempo_bpm"
+      },
+      {
+        "source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Volume 8: Europe, 2000",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Germanic zwiefacher brass-section method or dataset found; the offbeat cycle is reconstructed from Hoerburger's dance study",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Germanic/Horns/marsch",
+    "genre": "Germanic",
+    "instrument": "Horns",
+    "style": "marsch",
+    "app_id": null,
+    "also_called": [
+      "German-march",
+      "parade-march"
+    ],
+    "era_region": "Germany and Austria, 18th century to the present",
+    "tempo_bpm": [
+      96,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; even two-beat, no dotted or swung subdivision in the section",
+    "setup": "Trumpet, tenor horn and trombone in rhythmic unison, broad tone, no vibrato, no mutes; the trombone doubles the tuba on both downbeats.",
+    "skeleton": "Both beats get a full three-note chord, even weight, no offbeat. The trumpet holds the top voice, the tenor horn the middle, the trombone the root; the only decoration is a re-attack on the 'and' of 1 in the second bar of a phrase.",
+    "figure_length_bars": 1,
+    "repetition": "The two block chords repeat bar after bar for the whole strain; the melody and the snare carry the detail.",
+    "variation": "The second bar of a phrase re-articulates the 'and' of 1; at a break strain the section drops to tenor horn and trombone and plays an octave lower.",
+    "phrase_ends": "The last bar of a strain adds a chord on the 'and' of 2 and lands on beat 1 with the bass drum; the final chord is held, but the bass drum still marks the beat.",
+    "sections": {
+      "intro": "A four-bar fanfare on the tonic triad, both beats.",
+      "verse": "The block chords, even, under the melody.",
+      "pre_chorus": "Not standard; a two-bar dominant chord under a snare roll.",
+      "chorus": "Second strain or trio: fuller voicing, trumpet up an octave, key change.",
+      "bridge": "Break strain: tenor horn and trombone only, softer, then a build back.",
+      "breakdown": "Horns out, bass drum only, or the section holds one chord per bar.",
+      "solo": "Block chords under the clarinet or trumpet solo, both downbeats kept.",
+      "outro": "Final strain, chord on beat 1 with the bass drum, held."
+    },
+    "dynamics": "Beat 1 at 7, beat 2 at 6 in the verse; the trio at 8 and 7. Even weight is the point: a polka bounce is wrong.",
+    "register": "MIDI 46..79 (trumpet, tenor horn and trombone; middle C = 60 = C3)",
+    "harmony": "Root-position triads only, the root doubled by the trombone and tuba. No syncopated voicings and no sevenths; the harmony is as square as the rhythm.",
+    "interplay": "Locks with the bass drum and bass on both downbeats, and leaves the 16th-note decoration to the snare and the melody. The section is the floor of the band, not a solo voice.",
+    "fake_signs": [
+      "A polka-style offbeat answer",
+      "A chord on beat 2 only",
+      "A swing or dotted feel in the block chords",
+      "The same dynamic on every bar of the strain",
+      "A fanfare in the verse"
+    ],
+    "references": [
+      {
+        "artist": "Johann Gottfried Piefke",
+        "title": "Preussens Gloria",
+        "why": "A parade march with even downbeats; the brass block chords sit on both beats and the snare carries the detail."
+      },
+      {
+        "artist": "Carl Teike",
+        "title": "Alte Kameraden",
+        "why": "A concert march with a clear trio; the brass thickens at the trio without syncopating."
+      },
+      {
+        "artist": "Ludwig van Beethoven",
+        "title": "Yorckscher Marsch",
+        "why": "A short march with a strict two-beat; the chords are square and the bass drum is the floor."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Philip Farkas, The Art of Brass Playing, 1962",
+        "url": "",
+        "supports": "setup, dynamics, register"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration (3rd ed.), 2002",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Don Michael Randel (ed.), The Harvard Dictionary of Music (4th ed.), 2003",
+        "url": "",
+        "supports": "era_region, meters, tempo_bpm"
+      },
+      {
+        "source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Volume 8: Europe, 2000",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Germanic marsch brass-section method or dataset found; the block chords are reconstructed from general brass-band practice",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  }
+]

@@ -1,0 +1,1193 @@
+[
+  {
+    "id": "Jazz/Percussion/swing",
+    "genre": "Jazz",
+    "instrument": "Percussion",
+    "style": "swing",
+    "app_id": null,
+    "also_called": [
+      "small percussion chair",
+      "shaker and conga pad",
+      "band percussion"
+    ],
+    "era_region": "US, 1935 to present",
+    "tempo_bpm": [
+      120,
+      260
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60-66% on the sixteenth-triplet grid",
+    "setup": "Shaker in the right hand, cabasa in the left, one low conga and one higher conga on a stand, cowbell on the conga post; the shaker is the time and the congas are tuned high enough to stay above the bass",
+    "skeleton": "The shaker strokes the swung offbeat of every beat, one stroke at the 'and' and nothing on the beat. The cabasa marks the quarters. The cowbell strikes 2 and 4. The low conga opens on 1 and 3 and the higher conga slaps the swung 'and' of 2 and the swung 'and' of 4.",
+    "figure_length_bars": 1,
+    "repetition": "The shaker and cabasa repeat unchanged for a whole head; the conga pattern is the only part that moves at all",
+    "variation": "Every second 8-bar phrase the cabasa opens the swung 'and' of 1 at a normal stroke and a second conga slap lands on the last triplet of beat 4",
+    "phrase_ends": "The last bar of a phrase drops the cowbell and lets the congas fill the final beat; the fill lands on the low conga on the downbeat of the next section",
+    "sections": {
+      "intro": "Shaker alone for two bars, then the congas enter on the first downbeat",
+      "verse": "Offbeat shaker, quarter cabasa, cowbell on 2 and 4, one conga open on 1 and 3",
+      "pre_chorus": "Not used; the last two bars of the head thin to shaker and cowbell",
+      "chorus": "Solo chorus: the congas add a slap on the swung 'and' of 3 and the shaker lifts one dynamic step",
+      "bridge": "The chair drops out for four bars, then returns with shaker only",
+      "breakdown": "Congas alone, open tones on 1 and 3 with no shaker and no cowbell",
+      "solo": "Sparse: shaker and cabasa only while the horn solos, congas lay out",
+      "outro": "Final downbeat on the low conga with the cowbell, then silence"
+    },
+    "dynamics": "Shaker 3 to 4 with the accent on the swung 'and' of 2, cabasa 3 to 4, cowbell 5 to 6 on 2 and 4, conga opens 5 and slaps 5 to 6",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The shaker sits exactly where the ride cymbal plays its swung eighth, so it must not double the ride accent; the congas answer the piano's offbeat comping and leave beat 1 of each bar to the bass",
+    "fake_signs": [
+      "Shaker playing straight 16ths on the triplet grid, so the swing flattens",
+      "Congas playing a Latin tumbao under a swing chart",
+      "Cowbell on every beat instead of 2 and 4",
+      "Percussion as loud as the ride, masking the time"
+    ],
+    "references": [
+      {
+        "artist": "Count Basie Orchestra",
+        "title": "April in Paris",
+        "why": "the shaker and cowbell sit under the brass without crowding the ride"
+      },
+      {
+        "artist": "Duke Ellington",
+        "title": "Take the A Train",
+        "why": "small percussion colours the riffs and drops out for solos"
+      },
+      {
+        "artist": "Oscar Peterson Trio",
+        "title": "Night Train",
+        "why": "the conga and shaker lock to the walking bass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Stanton Moore, Groove Alchemy, 2010",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "John Riley, The Art of Bop Drumming, 1994",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Percussion/bebop",
+    "genre": "Jazz",
+    "instrument": "Percussion",
+    "style": "bebop",
+    "app_id": null,
+    "also_called": [
+      "bop percussion colour",
+      "fast shaker chair"
+    ],
+    "era_region": "US, 1945 to 1960",
+    "tempo_bpm": [
+      200,
+      300
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60% and nearly even at the fastest tempos",
+    "setup": "Shaker and cabasa only, congas tuned high and played with the fingertips, cowbell mounted low and struck with a stick; the whole chair stays under the horn line",
+    "skeleton": "Shaker on the swung offbeat of every beat at a light 4, cabasa on the quarters, cowbell on 2 and 4, one low conga open on beat 1, high conga slaps on the swung 'and' of 2 and the swung 'and' of 4.",
+    "figure_length_bars": 1,
+    "repetition": "The shaker and cabasa run unbroken through a chorus; the conga part is cut to two slaps so the eighth-note line stays clear",
+    "variation": "The cabasa drops to a ghost on beat 4 and the last conga slap lands one triplet later and harder, into the next bar",
+    "phrase_ends": "In 4- and 8-bar trades the chair stops on the last beat of the drummer's 4 and re-enters on the downbeat of the horn's 4",
+    "sections": {
+      "intro": "Eight bars of shaker and cabasa under a drum set-up, no congas",
+      "verse": "Head: offbeat shaker, quarter cabasa, cowbell on 2 and 4",
+      "pre_chorus": "Not used; the last bar of the head adds one conga open",
+      "chorus": "Solo: congas lay out for the first 16 bars, shaker and cowbell only",
+      "bridge": "Cowbell switches to the bar's second half to mark the bridge",
+      "breakdown": "Cabasa alone, one stroke per beat",
+      "solo": "The chair trades 4s with the drums, answering with conga slaps only",
+      "outro": "Tag: the last two bars are shaker and conga slap, then a single cowbell on beat 1"
+    },
+    "dynamics": "Shaker 3 to 4, cabasa 3 to 4, cowbell 5, conga open 5 and slap 5 to 6; nothing above 6 while a horn solos",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The conga slap answers the drummer's snare bomb on the swung 'and' of 2; the shaker stays out of the ride cymbal's frequency range so both can be heard",
+    "fake_signs": [
+      "Congas playing a full son pattern under a bebop head",
+      "Percussion louder than the ride cymbal",
+      "Cowbell doubling every snare comp",
+      "Shaker accenting the beat instead of the offbeat"
+    ],
+    "references": [
+      {
+        "artist": "Charlie Parker",
+        "title": "Confirmation",
+        "why": "the shaker stays light under a fast eighth-note head"
+      },
+      {
+        "artist": "Dizzy Gillespie",
+        "title": "Salt Peanuts",
+        "why": "cowbell and conga accents under a shouting head"
+      },
+      {
+        "artist": "Bud Powell",
+        "title": "Tempus Fugit",
+        "why": "percussion colour that never crowds the piano"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Stanton Moore, Groove Alchemy, 2010",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "John Riley, The Art of Bop Drumming, 1994",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Percussion/two-feel",
+    "genre": "Jazz",
+    "instrument": "Percussion",
+    "style": "two-feel",
+    "app_id": null,
+    "also_called": [
+      "two-beat percussion",
+      "half-note shaker"
+    ],
+    "era_region": "US, 1935 to present",
+    "tempo_bpm": [
+      100,
+      220
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 62%, but the chair plays halves and quarters",
+    "setup": "Shaker in the left hand and cabasa in the right, a single low conga, and a dry cowbell struck with a brush for a click instead of a ring",
+    "skeleton": "The shaker marks 2 and 4 only, the cabasa plays quarters, the cowbell clicks on 1 and 3, the low conga opens on 1 and 3 and a single slap answers on the swung 'and' of 2.",
+    "figure_length_bars": 2,
+    "repetition": "The half-note feel repeats exactly; nothing in the chair plays an eighth-note figure except the cabasa's quarters",
+    "variation": "The cabasa adds the swung 'and' of 4 and the conga slap grows from a ghost to a normal stroke",
+    "phrase_ends": "The last two bars of the head drop the cowbell; the conga opens on beat 1 of the next section and the shaker resumes on 2",
+    "sections": {
+      "intro": "Four bars of shaker on 2 and 4 with the cabasa, no conga",
+      "verse": "Two-feel bed: shaker 2 and 4, cabasa quarters, cowbell click on 1 and 3",
+      "pre_chorus": "Not used; the last bar of the head lets the cowbell ring once",
+      "chorus": "If the bass switches to walking, the shaker moves to the swung offbeats",
+      "bridge": "The conga takes the melody rhythm with open tones on 1 and the 'and' of 2",
+      "breakdown": "Cowbell alone on 1 and 3 for four bars",
+      "solo": "Shaker and cabasa only; the congas lay out for the soloist",
+      "outro": "Final two-beat hit on the low conga and a single shaker stroke"
+    },
+    "dynamics": "Shaker 3, cabasa 3 to 4, cowbell 3 to 4, conga open 4 and slap 4; the chair stays under the piano's 2 and 4 chords",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The percussion fills the space a walking bass would occupy; the cowbell clicks on 1 and 3 exactly where the bass's half notes land",
+    "fake_signs": [
+      "Shaker playing the full swing offbeat pattern under a two-beat feel",
+      "Congas adding a tumbao to a two-feel",
+      "Cabasa playing 16ths and crowding the half notes",
+      "Cowbell ringing instead of clicking"
+    ],
+    "references": [
+      {
+        "artist": "Count Basie Orchestra",
+        "title": "Lester Leaps In",
+        "why": "the two-beat pulse with the light shaker on 2 and 4"
+      },
+      {
+        "artist": "Oscar Peterson Trio",
+        "title": "C Jam Blues",
+        "why": "the chair marks 1 and 3 with the bass halves"
+      },
+      {
+        "artist": "Ray Brown Trio",
+        "title": "Blue Monk",
+        "why": "sparse percussion that leaves the walking line clear"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Stanton Moore, Groove Alchemy, 2010",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "John Riley, The Art of Bop Drumming, 1994",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Percussion/ballad-brushes",
+    "genre": "Jazz",
+    "instrument": "Percussion",
+    "style": "ballad-brushes",
+    "app_id": null,
+    "also_called": [
+      "ballad colour",
+      "brush ballad percussion"
+    ],
+    "era_region": "US, 1940 to present",
+    "tempo_bpm": [
+      50,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "slow swing, long eighth about 60-66%, played as a whisper",
+    "setup": "Cabasa and shaker only, plus one conga played with mallets or the flat of the hand; no cowbell and no sticks",
+    "skeleton": "The cabasa sweeps continuous eighths at a whisper, the shaker marks beats 3 and 4 with two soft strokes, and the conga opens once on 1 and once on 3 with the mallet.",
+    "figure_length_bars": 1,
+    "repetition": "The sweep is continuous and unvaried for the whole ballad; the only movement is the swell into the bridge",
+    "variation": "The cabasa opens the swung 'and' of 1 and the conga's second stroke grows from a ghost to a normal tone",
+    "phrase_ends": "The last bar of the ballad thins to cabasa alone, and the final chord is left to ring with one soft conga stroke",
+    "sections": {
+      "intro": "Solo piano or bass; the chair enters on the first bar of the head",
+      "verse": "Cabasa sweep at a whisper, two shaker strokes, conga mallet on 1 and 3",
+      "pre_chorus": "Not used; the last bar of the head swells the sweep slightly",
+      "chorus": "Solo: the chair stays at the same low dynamic and adds nothing",
+      "bridge": "Conga drops out, cabasa alone under the piano's register change",
+      "breakdown": "One cabasa stroke per beat",
+      "solo": "Cabasa and shaker only; no accent above 3",
+      "outro": "The sweep continues under the last chord and stops with it"
+    },
+    "dynamics": "Cabasa 2 to 3, shaker 2, conga 3 to 4; the peak of the ballad is a 4, never a 6",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The sweep replaces the ride, so the drummer's brush circle and the cabasa must not fight for the same beat; the conga marks the bass's whole notes",
+    "fake_signs": [
+      "Cabasa played as separate 16ths instead of a continuous sweep",
+      "Percussion getting louder in the solo",
+      "Cowbell or claves entering a ballad",
+      "Conga strokes on every beat"
+    ],
+    "references": [
+      {
+        "artist": "Miles Davis",
+        "title": "Blue in Green",
+        "why": "colour that stays below the brushes"
+      },
+      {
+        "artist": "Ben Webster",
+        "title": "My Funny Valentine",
+        "why": "a whisper dynamic that never rises"
+      },
+      {
+        "artist": "Bill Evans",
+        "title": "Waltz for Debby",
+        "why": "the sweep and the piano sharing the same soft space"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Stanton Moore, Groove Alchemy, 2010",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "John Riley, The Art of Bop Drumming, 1994",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Percussion/jazz-waltz",
+    "genre": "Jazz",
+    "instrument": "Percussion",
+    "style": "jazz-waltz",
+    "app_id": null,
+    "also_called": [
+      "3/4 jazz percussion",
+      "waltz shaker"
+    ],
+    "era_region": "US, 1955 to present",
+    "tempo_bpm": [
+      120,
+      200
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60-66% on an 18-step triplet bar",
+    "setup": "Shaker, cabasa, one high conga and a small cowbell; the shaker carries the three-beat lilt and the conga is tuned for a dry open tone",
+    "skeleton": "Shaker on all three beats, cabasa on 2, the swung 'and' of 2 and 3, cowbell on 2 and 3, conga open on 1 and 2 with a slap on the swung 'and' of 2.",
+    "figure_length_bars": 1,
+    "repetition": "The three-beat cycle repeats bar after bar; the cowbell is the only voice that changes between phrases",
+    "variation": "The cowbell lifts on beat 3 and the conga adds a slap on the last triplet of the bar",
+    "phrase_ends": "The last bar of the waltz phrase rolls the congas through beat 3 and lands on the low conga on the next downbeat",
+    "sections": {
+      "intro": "Four bars of shaker alone in 3",
+      "verse": "Shaker on 1, 2 and 3, cabasa on 2 and 3, cowbell on 2",
+      "pre_chorus": "Not used; the last bar of the head adds the conga slap",
+      "chorus": "Solo: the congas lay out, shaker and cabasa keep the lilt",
+      "bridge": "Cowbell moves to beat 1 to mark the harmonic lift",
+      "breakdown": "Cabasa alone, one stroke per beat",
+      "solo": "Shaker and cabasa only, the conga returns for the last 8 bars",
+      "outro": "A single low conga and cowbell on beat 1, then silence"
+    },
+    "dynamics": "Shaker 4, cabasa 3 to 4, cowbell 4 to 5, congas 5; the lilt comes from the 2 and 3 accents, not from volume",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The shaker marks the same three beats as the ride's 3/4 pattern; the conga slap falls with the piano's swung 'and' of 2",
+    "fake_signs": [
+      "Shaker accenting only beat 1, so the waltz loses its lilt",
+      "Congas playing a 4/4 figure over the 3/4 bar",
+      "Cowbell marking all three beats so the lilt flattens",
+      "Cabasa playing straight 16ths and blurring the triplet"
+    ],
+    "references": [
+      {
+        "artist": "Bill Evans",
+        "title": "Waltz for Debby",
+        "why": "three-beat lilt with light percussion"
+      },
+      {
+        "artist": "John Coltrane",
+        "title": "Afro Blue",
+        "why": "the 3/4 pulse carried by hand percussion"
+      },
+      {
+        "artist": "Dave Brubeck",
+        "title": "Kathy's Waltz",
+        "why": "a waltz with the shaker on all three beats"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Stanton Moore, Groove Alchemy, 2010",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "John Riley, The Art of Bop Drumming, 1994",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Percussion/hard-bop",
+    "genre": "Jazz",
+    "instrument": "Percussion",
+    "style": "hard-bop",
+    "app_id": null,
+    "also_called": [
+      "soul-jazz percussion",
+      "backbeat congas"
+    ],
+    "era_region": "US, 1955 to 1968",
+    "tempo_bpm": [
+      130,
+      260
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60-64% with a hard backbeat",
+    "setup": "Two congas tuned low and played with the palms, a cowbell on a stand and a shaker; the chair is the backbeat, not a colour",
+    "skeleton": "The low conga opens on 1, 2 and 3, the high conga slaps on the backbeat of 2 and 4 and late in 4, the cowbell accents 2 and 4, and the shaker plays the swung offbeats.",
+    "figure_length_bars": 2,
+    "repetition": "The conga pattern is a two-bar call that repeats through the head; the cowbell stays on 2 and 4 and never moves",
+    "variation": "The low conga opens harder on beat 3 and the shaker adds a ghost late in beat 3",
+    "phrase_ends": "The last bar of the 12-bar blues turns beat 4 into a conga roll that lands on the shout's first downbeat",
+    "sections": {
+      "intro": "A conga and cowbell riff for four bars, shaker enters on the repeat",
+      "verse": "Head: conga opens on 1, 2 and 3, slaps on the backbeat, cowbell on 2 and 4",
+      "pre_chorus": "Not used; the last bar of the head doubles the conga slap",
+      "chorus": "Shout: tambourine joins on the 8ths and the cowbell goes to 7",
+      "bridge": "Congas drop to one open per bar, shaker takes over",
+      "breakdown": "Congas alone, no cowbell",
+      "solo": "The chair keeps the backbeat but drops the shaker under the organ solo",
+      "outro": "Riff tag: the last four bars repeat the conga call twice and end on a beat-1 slap"
+    },
+    "dynamics": "Congas 5 to 7, cowbell 6 to 7, shaker 4; the backbeat is the loudest stroke in the chair",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The cowbell doubles the snare backbeat and the conga slap fills the gap just before it; the shaker leaves the ride alone",
+    "fake_signs": [
+      "Congas without a backbeat, so hard bop sounds like bebop",
+      "Cowbell playing a straight 8th pattern",
+      "Shaker louder than the congas",
+      "No difference between head and shout density"
+    ],
+    "references": [
+      {
+        "artist": "Art Blakey and The Jazz Messengers",
+        "title": "Moanin'",
+        "why": "the backbeat conga and cowbell in a bluesy head"
+      },
+      {
+        "artist": "Horace Silver",
+        "title": "Song for My Father",
+        "why": "the Latin-tinged conga line under a soul-jazz head"
+      },
+      {
+        "artist": "Lee Morgan",
+        "title": "The Sidewinder",
+        "why": "percussion locking with the backbeat"
+      },
+      {
+        "artist": "Cannonball Adderley",
+        "title": "Mercy, Mercy, Mercy",
+        "why": "a light chair that keeps the backbeat"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Stanton Moore, Groove Alchemy, 2010",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "John Riley, The Art of Bop Drumming, 1994",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Percussion/modal",
+    "genre": "Jazz",
+    "instrument": "Percussion",
+    "style": "modal",
+    "app_id": null,
+    "also_called": [
+      "modal vamp percussion",
+      "cross-rhythm congas"
+    ],
+    "era_region": "US, 1960 to present",
+    "tempo_bpm": [
+      100,
+      200
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "light swing, long eighth about 55-58%, with a triplet ride",
+    "setup": "Two congas, shaker and a cowbell; the cowbell is used for a three-against-four cross rhythm rather than a backbeat",
+    "skeleton": "The shaker plays continuous swung eighths, the low conga opens on 1 and 3, the high conga slaps 2 and 4, and the cowbell marks a three-beat cycle that crosses the four-beat bar.",
+    "figure_length_bars": 2,
+    "repetition": "The vamp repeats for as long as the solo lasts; the shaker is the anchor and never stops",
+    "variation": "The cowbell's middle stroke grows and the high conga's second slap moves a triplet later, so the cross rhythm turns",
+    "phrase_ends": "No fill: the vamp thins to shaker and cowbell for the last two bars and the congas re-enter on the downbeat",
+    "sections": {
+      "intro": "Bass pedal or piano vamp for four bars; the shaker enters second",
+      "verse": "The vamp: shaker eighths, conga opens on 1 and 3, cowbell three-beat cycle",
+      "pre_chorus": "Not used; the last bar before the solo adds one cowbell accent",
+      "chorus": "Solo: the chair repeats and varies the vamp, the congas move their slaps",
+      "bridge": "The cowbell cycle moves up a step with the mode",
+      "breakdown": "Shaker alone for four bars",
+      "solo": "The drummer and chair trade two-bar cross-rhythms",
+      "outro": "The vamp stops on a single low conga and the cymbal ring-out"
+    },
+    "dynamics": "Shaker 3, congas 5, cowbell 4 to 5; the cross rhythm is marked by placement, not by accent",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The cowbell's three strokes cut across the bass pedal and the ride; the congas answer the piano's quartal chords, not the soloist",
+    "fake_signs": [
+      "Congas playing functional ii-V fills over a static vamp",
+      "Cowbell on every beat instead of the cross rhythm",
+      "The chair getting busier while the solo builds",
+      "Shaker dropping out in the middle of a solo"
+    ],
+    "references": [
+      {
+        "artist": "Miles Davis",
+        "title": "So What",
+        "why": "a static vamp carried by the rhythm section"
+      },
+      {
+        "artist": "John Coltrane",
+        "title": "Impressions",
+        "why": "the same vamp at a faster tempo"
+      },
+      {
+        "artist": "McCoy Tyner",
+        "title": "Passion Dance",
+        "why": "cross-rhythms between piano and percussion"
+      },
+      {
+        "artist": "Herbie Hancock",
+        "title": "Maiden Voyage",
+        "why": "a floating vamp with no backbeat"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Stanton Moore, Groove Alchemy, 2010",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "John Riley, The Art of Bop Drumming, 1994",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Percussion/straight-eighth",
+    "genre": "Jazz",
+    "instrument": "Percussion",
+    "style": "straight-eighth",
+    "app_id": null,
+    "also_called": [
+      "even-eighth percussion",
+      "sus-vamp chair"
+    ],
+    "era_region": "US, 1965 to present",
+    "tempo_bpm": [
+      100,
+      220
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; even 8ths and 16ths",
+    "setup": "Shaker, cabasa, two congas and a cowbell, everything played straight with no swing and no triplet feel",
+    "skeleton": "Shaker on the 8ths, cabasa on the offbeat 16ths, low conga open on 1 and 3, high conga slap on 2 and 4, cowbell on 1 and 3.",
+    "figure_length_bars": 1,
+    "repetition": "The 8th-note bed is even and unbroken; the congas repeat a one-bar figure under the written head",
+    "variation": "The cabasa lifts its offbeat 16th on the 'e' of 3 and the second conga slap is accented",
+    "phrase_ends": "The last bar of the section fills beat 4 with congas and lands on the low conga; the shaker never stops",
+    "sections": {
+      "intro": "A written vamp: shaker 8ths and conga opens for four bars",
+      "verse": "Even 8ths, cabasa on the offbeat 16ths, congas on 1 and 3 / 2 and 4",
+      "pre_chorus": "Not used; the last bar of the head adds a cowbell on beat 4",
+      "chorus": "Solo: the chair holds the same density, the drummer may move to a rock backbeat",
+      "bridge": "Stop-time: the chair plays only the written hits",
+      "breakdown": "Shaker alone, no congas",
+      "solo": "Congas return for the last 8 bars of the solo",
+      "outro": "A final hit on the low conga and cowbell, or a vamp fade"
+    },
+    "dynamics": "Shaker 3, cabasa 3 to 4, congas 5 to 6, cowbell 4 to 5; even 8ths mean even accents",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The shaker's 8ths line up with the ride's straight 8ths and the bass's quarters; the congas mark the backbeat with the snare",
+    "fake_signs": [
+      "Shaker swinging the 8ths under a straight-eighth head",
+      "Congas playing a triplet figure",
+      "Cowbell accenting 2 and 4 like a backbeat",
+      "The chair changing density at the solo"
+    ],
+    "references": [
+      {
+        "artist": "Herbie Hancock",
+        "title": "Maiden Voyage",
+        "why": "even 8ths under a floating harmony"
+      },
+      {
+        "artist": "Wayne Shorter",
+        "title": "Speak No Evil",
+        "why": "a straight-eighth vamp with light congas"
+      },
+      {
+        "artist": "Joe Henderson",
+        "title": "Inner Urge",
+        "why": "even percussion under a fast straight line"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Stanton Moore, Groove Alchemy, 2010",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "John Riley, The Art of Bop Drumming, 1994",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Percussion/new-orleans-second-line",
+    "genre": "Jazz",
+    "instrument": "Percussion",
+    "style": "new-orleans-second-line",
+    "app_id": null,
+    "also_called": [
+      "parade percussion",
+      "second-line cowbell"
+    ],
+    "era_region": "New Orleans, US, 1950 to present",
+    "tempo_bpm": [
+      90,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the 16ths are even and the pulse is a march",
+    "setup": "Cowbell, tambourine, two congas and a shaker; the cowbell is the parade bell and the congas take the snare and bass-drum roles",
+    "skeleton": "Cowbell on 2 and 4 with pushes on the 'and' of 2 and the 'and' of 4, tambourine on the 8ths, low conga on beat 1, the 'and' of 2 and beat 3, high conga slaps on the 'and' of 1 and the 'and' of 3.",
+    "figure_length_bars": 2,
+    "repetition": "The march figure repeats for the whole tune; the tambourine is the steady layer and the congas answer the snare",
+    "variation": "The high conga slap moves to the 'and' of 3 and the tambourine accents the last 8th of the bar",
+    "phrase_ends": "The last bar of the parade phrase is a conga and tambourine roll into the next downbeat, with the cowbell silent",
+    "sections": {
+      "intro": "A cowbell and conga cadence for four bars",
+      "verse": "Full chair: cowbell 2 and 4, tambourine 8ths, conga march figure",
+      "pre_chorus": "Not used; the last bar of the head rolls the congas",
+      "chorus": "Collective solo: the chair keeps the march and the tambourine lifts",
+      "bridge": "Stop-time or a drum break; the chair plays only the hits",
+      "breakdown": "Cowbell alone, the parade bell",
+      "solo": "The chair trades with the snare, congas answering",
+      "outro": "A roll into a final tonic hit with the cowbell"
+    },
+    "dynamics": "Cowbell 5 to 6, tambourine 4 to 5, congas 5 to 6, shaker 3; the forward push comes from the 16th placements",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The congas take the snare's rudimental role so the drummer can play the bass drum; the cowbell marks the march's 2 and 4",
+    "fake_signs": [
+      "A plain rock backbeat with no 16th pushes",
+      "Congas playing a funk pattern instead of a march",
+      "Cowbell on every beat",
+      "Tambourine playing quarters instead of 8ths"
+    ],
+    "references": [
+      {
+        "artist": "The Meters",
+        "title": "Cissy Strut",
+        "why": "a second-line pulse in a small group"
+      },
+      {
+        "artist": "Rebirth Brass Band",
+        "title": "Do Whatcha Wanna",
+        "why": "the cowbell and conga march at full volume"
+      },
+      {
+        "artist": "Dr. John",
+        "title": "Right Place Wrong Time",
+        "why": "a parade groove with the snare displaced"
+      },
+      {
+        "artist": "Preservation Hall Jazz Band",
+        "title": "When the Saints Go Marching In",
+        "why": "the traditional march feel"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Stanton Moore, Groove Alchemy, 2010",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "John Riley, The Art of Bop Drumming, 1994",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Percussion/gypsy-jazz",
+    "genre": "Jazz",
+    "instrument": "Percussion",
+    "style": "gypsy-jazz",
+    "app_id": null,
+    "also_called": [
+      "manouche percussion",
+      "la pompe shaker"
+    ],
+    "era_region": "France and Belgium, 1930 to present",
+    "tempo_bpm": [
+      140,
+      280
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60-66%; the guitar's la pompe is the time",
+    "setup": "A shaker and a cabasa at most; most groups carry no percussion, and this chair exists only when a guest joins",
+    "skeleton": "The shaker marks 2 and 4 with a light stroke and the cabasa marks the four beats; there is no conga and no cowbell.",
+    "figure_length_bars": 1,
+    "repetition": "Two strokes per bar, repeated without change for the whole tune",
+    "variation": "The cabasa accents 2 and 4 and the shaker answers with a softer stroke on the same beats",
+    "phrase_ends": "No fill; the percussion stops on the last beat of the head and re-enters with la pompe on the next downbeat",
+    "sections": {
+      "intro": "Silent; the guitar's la pompe starts alone",
+      "verse": "Shaker on 2 and 4, cabasa on the four beats",
+      "pre_chorus": "Not used",
+      "chorus": "Solo: the shaker holds 2 and 4 and adds nothing else",
+      "bridge": "The chair drops out for the key change",
+      "breakdown": "Silent",
+      "solo": "Shaker only, no cabasa",
+      "outro": "The last chord is left to the guitar, with no percussion"
+    },
+    "dynamics": "Shaker 3 to 4, cabasa 3; never above la pompe",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The shaker doubles the guitar's 2 and 4 accent and must not add an eighth-note figure that would fight la pompe",
+    "fake_signs": [
+      "A full conga tumbao under la pompe",
+      "Shaker playing 16ths at 240 BPM",
+      "Percussion filling the gaps between the guitar's beats"
+    ],
+    "references": [
+      {
+        "artist": "Django Reinhardt",
+        "title": "Minor Swing",
+        "why": "la pompe alone carries the time"
+      },
+      {
+        "artist": "Django Reinhardt",
+        "title": "Nuages",
+        "why": "a slow piece where percussion would intrude"
+      },
+      {
+        "artist": "Stephane Grappelli",
+        "title": "Djangology",
+        "why": "violin and guitar with no kit"
+      },
+      {
+        "artist": "The Rosenberg Trio",
+        "title": "Caravan",
+        "why": "the modern trio's la pompe pulse"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated jazz small-percussion method or measured percussion dataset found; the strokes are derived from the listed recordings",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Jazz/Percussion/big-band",
+    "genre": "Jazz",
+    "instrument": "Percussion",
+    "style": "big-band",
+    "app_id": null,
+    "also_called": [
+      "band percussion chair",
+      "chart percussion"
+    ],
+    "era_region": "US, 1935 to present",
+    "tempo_bpm": [
+      100,
+      260
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60-66% at every tempo",
+    "setup": "Tambourine, cowbell, shaker, one timbale and one conga; the chair reads the chart and marks the written figures",
+    "skeleton": "Tambourine on 2 and 4, cowbell on the first beat of each written figure, shaker on the swung offbeats, timbale doubling the brass stabs, conga on 1 and 3.",
+    "figure_length_bars": 2,
+    "repetition": "The tambourine and shaker are unbroken; the cowbell and timbale follow the written figures and change every 8 bars",
+    "variation": "The timbale adds the swung 'and' of 4 and the cowbell drops to a ghost on the second bar of the figure",
+    "phrase_ends": "The last bar of each shout is a timbale and conga fill under a tambourine roll, and the chair lands with the brass on beat 1",
+    "sections": {
+      "intro": "A written ensemble figure with a set-up in the last bar",
+      "verse": "Head: tambourine 2 and 4, shaker offbeats, cowbell on the figure's first beat",
+      "pre_chorus": "Not used; the last two bars of the head add the timbale",
+      "chorus": "Shout: timbale doubles every brass stab and the tambourine goes to 6",
+      "bridge": "The chair drops to tambourine and shaker only",
+      "breakdown": "Cowbell alone on the written hits",
+      "solo": "Solo chorus: the chair lays out for the first 16 bars",
+      "outro": "Final hit with timbale and conga, then a ring-out"
+    },
+    "dynamics": "Tambourine 5 to 6, cowbell 5 to 7, timbale 6, shaker 4; the chair must cut through thirteen brass without masking the ride",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The timbale doubles the brass stabs an octave up, the conga marks the bass's quarters, and the tambourine stays with the hi-hat's 2 and 4",
+    "fake_signs": [
+      "Percussion playing through written figures with no set-up",
+      "Timbale doubling the melody instead of the stabs",
+      "Tambourine on every beat so 2 and 4 disappear",
+      "No dynamic difference between a solo chorus and a shout"
+    ],
+    "references": [
+      {
+        "artist": "Count Basie Orchestra",
+        "title": "Corner Pocket",
+        "why": "the chair marks the written figures"
+      },
+      {
+        "artist": "Thad Jones and Mel Lewis",
+        "title": "Us",
+        "why": "percussion colour inside a modern book"
+      },
+      {
+        "artist": "Duke Ellington",
+        "title": "Cotton Tail",
+        "why": "timbale and cowbell under a shout"
+      },
+      {
+        "artist": "Buddy Rich",
+        "title": "Mercy, Mercy, Mercy",
+        "why": "a loud chair that still marks the chart"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Stanton Moore, Groove Alchemy, 2010",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "John Riley, The Art of Bop Drumming, 1994",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Percussion/jazz-fusion-4-4",
+    "genre": "Jazz",
+    "instrument": "Percussion",
+    "style": "jazz-fusion-4-4",
+    "app_id": null,
+    "also_called": [
+      "fusion percussion",
+      "vamp congas"
+    ],
+    "era_region": "US, 1970 to present",
+    "tempo_bpm": [
+      90,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths",
+    "setup": "Two congas, shaker, cabasa and cowbell, all close-miked with a dry gate; the chair is part of the groove, not a colour",
+    "skeleton": "Low conga on 1, the 'a' of 1, 3 and the 'a' of 3, high conga slaps on 2, the 'and' of 2, 4 and the 'and' of 4, shaker on 16ths, cabasa on the offbeat 16ths, cowbell on the 'and' of 1 and the 'and' of 3.",
+    "figure_length_bars": 1,
+    "repetition": "One bar repeats for the whole vamp; the shaker is continuous and the congas hold the same accents",
+    "variation": "The cabasa lifts its 'e' of 3 and the last conga slap is accented into the next bar",
+    "phrase_ends": "The last bar of the 4- or 8-bar vamp fills beat 4 with congas and lands on the low conga with the kick",
+    "sections": {
+      "intro": "A drum and conga vamp for four bars, shaker from bar 3",
+      "verse": "The vamp: conga opens on 1 and the 'e' of 2, slaps on 2 and 4, 16th shaker",
+      "pre_chorus": "Not used; the last bar of the vamp adds the cowbell",
+      "chorus": "Solo: the chair stays on the vamp while the drummer opens the hats",
+      "bridge": "Half-time: congas drop to one stroke per bar",
+      "breakdown": "Shaker and cabasa only",
+      "solo": "The chair varies the slap placement every four bars",
+      "outro": "A final hit on the low conga with the kick, or a fade over the vamp"
+    },
+    "dynamics": "Congas 5 to 7, shaker 3, cabasa 4, cowbell 5; the slap is the loudest stroke and lands with the snare",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The congas lock with the kick and the snare backbeat; the shaker doubles the 16th hats and must not thicken the mid range",
+    "fake_signs": [
+      "Congas playing a swing pattern over a straight vamp",
+      "Shaker on 8ths when the hats play 16ths",
+      "Cowbell accenting 2 and 4 with the backbeat",
+      "The chair keeping one loop for the whole solo with no variation"
+    ],
+    "references": [
+      {
+        "artist": "Herbie Hancock",
+        "title": "Chameleon",
+        "why": "a long vamp with congas and 16th shaker"
+      },
+      {
+        "artist": "Weather Report",
+        "title": "Birdland",
+        "why": "percussion doubling a written bass riff"
+      },
+      {
+        "artist": "Miles Davis",
+        "title": "Bitches Brew",
+        "why": "hand percussion inside an electric groove"
+      },
+      {
+        "artist": "The Brecker Brothers",
+        "title": "Some Skunk Funk",
+        "why": "a tight fusion chair with stabs"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Stanton Moore, Groove Alchemy, 2010",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "John Riley, The Art of Bop Drumming, 1994",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Percussion/jazz-fusion-7-4",
+    "genre": "Jazz",
+    "instrument": "Percussion",
+    "style": "jazz-fusion-7-4",
+    "app_id": null,
+    "also_called": [
+      "7/4 fusion percussion",
+      "4+3 conga groove"
+    ],
+    "era_region": "US and UK, 1970 to present",
+    "tempo_bpm": [
+      80,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "7/4",
+        "grouping": "16+12"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths in a 4+3 bar",
+    "setup": "Two congas, cowbell and shaker; everything is played to the 4+3 grouping, with the last three beats kept for fills",
+    "skeleton": "Low conga on beat 1 and beat 5, cowbell on the same two group starts, shaker on the 8ths across all seven beats, high conga slaps on beats 3 and 4 and in the tag.",
+    "figure_length_bars": 1,
+    "repetition": "The seven-beat figure repeats without change for the solo; only the last three beats vary",
+    "variation": "The shaker accents the last 8th of the tag and the high conga adds a slap at the top of the tag",
+    "phrase_ends": "The fill lives in the last three beats: the congas roll from beat 5 and land on beat 1 of the next bar with the bass riff",
+    "sections": {
+      "intro": "Drums and congas state the 7/4 riff for four bars",
+      "verse": "The melody over the riff, the chair marks the two group starts",
+      "pre_chorus": "Not used; the last bar of the head fills the tag",
+      "chorus": "Solo: the chair varies the tag while the hats change",
+      "bridge": "The chart moves to 4/4 and the chair drops to cowbell only",
+      "breakdown": "Shaker alone across the seven beats",
+      "solo": "The chair trades the tag with the drums",
+      "outro": "A final group-boundary hit on beat 1"
+    },
+    "dynamics": "Conga 6, cowbell 7 on the group starts, shaker 3, slap 5 to 6; the group boundary is the strongest accent",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Every lane must state 4+3; the cowbell and low conga mark the boundary with the bass and kick, and nothing accents a phantom eighth beat",
+    "fake_signs": [
+      "The chair phrasing 7 as 3+4",
+      "Congas keeping a 4/4 pattern and dropping a beat",
+      "Cowbell on every beat so the boundary disappears",
+      "Fills spread across the whole bar instead of the last three beats"
+    ],
+    "references": [
+      {
+        "artist": "Mahavishnu Orchestra",
+        "title": "The Dance of Maya",
+        "why": "a 7/4 riff with the group boundary marked"
+      },
+      {
+        "artist": "Dave Brubeck Quartet",
+        "title": "Unsquare Dance",
+        "why": "7/8, the eighth-note cousin of the grouping"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rick Latham, Advanced Funk Studies, 1980",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "No dedicated 7/4 fusion percussion method found; the grouping map and the recordings are the support",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Jazz/Percussion/jazz-fusion-11-4",
+    "genre": "Jazz",
+    "instrument": "Percussion",
+    "style": "jazz-fusion-11-4",
+    "app_id": null,
+    "also_called": [
+      "11/4 fusion percussion",
+      "3+3+3+2 chair"
+    ],
+    "era_region": "US, 1970 to present",
+    "tempo_bpm": [
+      70,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "11/4",
+        "grouping": "12+12+12+8"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths in a 3+3+3+2 bar",
+    "setup": "Two congas, cowbell, shaker and a guiro; the chair marks 3+3+3+2 and treats the last two beats as the tag",
+    "skeleton": "Low conga and cowbell on the start of each three-beat group, high conga slaps inside the groups and on the tag, shaker on the 8ths across the bar, guiro scraped through the tag.",
+    "figure_length_bars": 1,
+    "repetition": "The eleven-beat cycle repeats; the tag is the only part that changes between passes",
+    "variation": "The cowbell accents the third group, the high conga slap inside it grows and the guiro answers with a louder scrape at the top of the tag",
+    "phrase_ends": "The last two beats are the fill: congas and guiro roll and land on the group start of the next bar",
+    "sections": {
+      "intro": "Bass ostinato and congas for four bars",
+      "verse": "The melody states 3+3+3+2 and the chair marks the three group starts",
+      "pre_chorus": "Not used; the last bar of the head fills the tag",
+      "chorus": "Solo: the ostinato continues and the chair varies the tag",
+      "bridge": "A 4/4 or 7/4 section with cowbell only",
+      "breakdown": "Guiro and shaker alone",
+      "solo": "The chair trades the tag with the drums",
+      "outro": "A final tag hit"
+    },
+    "dynamics": "Conga 6 to 7, cowbell 7, shaker 3, guiro 4; the three group starts are the loudest points",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The cowbell and low conga state 3+3+3+2 with the kick and bass; the high conga fills inside the groups without adding a fourth group start",
+    "fake_signs": [
+      "Counting 11 as 4+4+3",
+      "A 4/4 conga pattern with three beats appended",
+      "Cowbell marking every beat",
+      "Guiro playing through the tag instead of marking it"
+    ],
+    "references": [
+      {
+        "artist": "Don Ellis Orchestra",
+        "title": "Bulgarian Bulge",
+        "why": "11/8, the eighth-note cousin of this additive meter"
+      },
+      {
+        "artist": "Mahavishnu Orchestra",
+        "title": "The Dance of Maya",
+        "why": "the odd-meter fusion language"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rick Latham, Advanced Funk Studies, 1980",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "No dedicated 11/4 fusion percussion method found; the grouping map and the recordings are the support",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "interplay": "low"
+    }
+  }
+]

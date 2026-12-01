@@ -1,0 +1,528 @@
+[
+  {
+    "id": "World-Europe/Bass/flamenco-buleria",
+    "genre": "World-Europe",
+    "instrument": "Bass",
+    "style": "flamenco-buleria",
+    "app_id": null,
+    "also_called": [
+      "bulerias",
+      "buleria",
+      "bajo por bulerias"
+    ],
+    "era_region": "Andalusia, Spain (Jerez, Seville, Cadiz), 19th century to present",
+    "tempo_bpm": [
+      96,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "12/8",
+        "grouping": "3+3+3+3"
+      }
+    ],
+    "feel": "aksak: 12-beat compas written as 12/8, accents on the sung counts 12, 3, 6, 8 and 10 (steps 1, 4, 7, 9 and 11), 3+3+2+2+2 eighths apart against the 3+3+3+3 notation",
+    "swing": "none (even eighths; the lift comes from the displaced compas accents)",
+    "setup": "Fretless or upright-style electric bass, flatwounds, fingers, soft attack; the line doubles the guitar's thumb, so notes are long and the transient is round",
+    "skeleton": "Twelve-beat compas in 12/8, 12 eighths. Root on counts 12 and 3 (steps 1 and 4), fifth on count 6 (step 7), b7 on count 10 and a chromatic approach on count 11 (steps 11 and 12). The bass states the chord on the compas accents and leaves counts 1, 2, 4, 5, 7 and 9 to the guitar and the palmas.",
+    "figure_length_bars": 1,
+    "repetition": "The same one-bar line repeats under the whole letra; only the chord changes",
+    "variation": "1 to 3 steps: a fourth passing on count 8, a sixth pickup in the last count, an octave lift on count 6",
+    "phrase_ends": "The last count turns: b7 and a chromatic approach into the next chord, or a short llmada run in steps 10 to 12",
+    "sections": {
+      "intro": "Rests, or holds the root under the guitar falseta without marking the compas",
+      "verse": "Root, fifth, root under the cante; nothing on the offbeats",
+      "pre_chorus": "No pre-chorus; a subida on the last two counts lifts into the estribillo",
+      "chorus": "Estribillo: octave on count 6, fifth on count 10, louder root, same accent map",
+      "bridge": "Holds the root through the falseta, or rests completely",
+      "breakdown": "Rests; palmas and cajon carry the compas",
+      "solo": "Root and fifth under the baile or guitar solo, no fills",
+      "outro": "Cierre: the last two cycles end on b7 and the approach, then the tonic"
+    },
+    "dynamics": "Root 8, fifth 7, passing notes 5 to 6; the accents follow the compas, so the loud notes are counts 12, 3 and 6, not the bar line",
+    "register": "MIDI 28..48",
+    "harmony": "Chord roots on the compas accents, fifth as the only chord tone above the root, b7 and a chromatic approach in the last count; the mode is the Andalusian cadence (i, VII, VI, V) in the flamenco keys",
+    "interplay": "Doubles the guitar's thumb, which is the real bass line of bulerias; leaves the palmas accents and the cante free; the kick and the bass hit the same counts",
+    "fake_signs": [
+      "A walking jazz line under a 12-beat compas",
+      "A note on every eighth, which fills the space the palmas need",
+      "A backbeat-style accent on counts 1 and 2 instead of the compas accents",
+      "Slap or pop attacks in a style played with the flesh of the thumb",
+      "Ending the cycle on the root instead of on b7 and the approach"
+    ],
+    "references": [
+      {
+        "artist": "Camarón de la Isla",
+        "title": "Homenaje a Federico",
+        "why": "Listen to how little the low end plays; the compas is carried by palmas and guitar while the bass marks only the chord changes"
+      },
+      {
+        "artist": "Paco de Lucía",
+        "title": "El Chorruelo",
+        "why": "The guitar's thumb is the model for this line; the bass doubles it rather than inventing a part"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Gerhard Graf-Martinez, Flamenco Guitar Method, Vol. 1, 2002",
+        "url": "",
+        "supports": "skeleton, phrase_ends, harmony, dynamics"
+      },
+      {
+        "source": "Claus Schreiner (ed.), Flamenco: Gypsy Dance and Music from Andalusia, 1990",
+        "url": "",
+        "supports": "sections, era_region, interplay"
+      },
+      {
+        "source": "No dedicated flamenco bass method found; the line is adapted from the guitar's thumb technique",
+        "url": "",
+        "supports": "setup, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "World-Europe/Bass/flamenco-rumba",
+    "genre": "World-Europe",
+    "instrument": "Bass",
+    "style": "flamenco-rumba",
+    "app_id": null,
+    "also_called": [
+      "rumba flamenca",
+      "rumba gitana",
+      "bajo por rumba"
+    ],
+    "era_region": "Andalusia and Catalonia, Spain, 20th century to present",
+    "tempo_bpm": [
+      90,
+      118
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; a light push on the upstrokes is optional and is not swing)",
+    "setup": "Electric bass, roundwounds or flatwounds, fingers; a dry, short note that sits under the guitar's strum",
+    "skeleton": "4/4, 16 steps. Root on 1, fifth on the 'and' of 2 (step 7), root on 3 (step 9) and fifth on the 'and' of 4 (step 15). The line locks to the kick and leaves beats 2 and 4 to the side-stick. No 12-count: this is a straight rumba groove.",
+    "figure_length_bars": 1,
+    "repetition": "One bar repeated for the whole copla, with the chord changing under it",
+    "variation": "1 to 3 steps: a dead-note ghost on the 'e' of 1, an octave pop on the 'and' of 4, a sixth in the last beat",
+    "phrase_ends": "The last beat walks down b7, 6 and a chromatic approach into the next chord",
+    "sections": {
+      "intro": "Rests or holds long roots under the guitar intro",
+      "verse": "Root and fifth only, short notes, beats 2 and 4 left clear for the side-stick",
+      "pre_chorus": "No separate pre-chorus; the guitar's subida is mirrored by a step up on the last beat",
+      "chorus": "Estribillo: octave on the 'and' of 4, louder root, the same four accents",
+      "bridge": "Holds the root through the falseta or rests",
+      "breakdown": "Rests; palmas and cajon only",
+      "solo": "Root and fifth under the guitar solo",
+      "outro": "Final cadence on the tonic, one long root"
+    },
+    "dynamics": "Root 8, fifth 6, ghost 4; the 'and' of 4 is the loudest offbeat because it sets up the next bar",
+    "register": "MIDI 28..48",
+    "harmony": "Root and fifth on the main accents, b7 and 6 as the descending turnaround, chromatic approach into the next root",
+    "interplay": "Locks to the kick's 1, 'and' of 2, 3, 'and' of 4; leaves beats 2 and 4 for the side-stick and the guitar's upstroke",
+    "fake_signs": [
+      "A 12-beat bulerias line over a 4/4 rumba",
+      "A walking line with a new note on every beat",
+      "Slap bass, which belongs to funk, not rumba",
+      "Long sustained notes that blur the kick's offbeat accents",
+      "No descent at the end of the phrase"
+    ],
+    "references": [
+      {
+        "artist": "Paco de Lucía",
+        "title": "Entre dos aguas",
+        "why": "The bass (and the guitar's thumb) mark 1 and 3 while the strum carries the offbeats"
+      },
+      {
+        "artist": "Gipsy Kings",
+        "title": "Bamboléo",
+        "why": "Large-stage rumba: simple root-fifth bass under claps on 2 and 4"
+      },
+      {
+        "artist": "Camarón de la Isla",
+        "title": "Volando voy",
+        "why": "A relaxed rumba where the bass leaves the voice and the guitar plenty of room"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Gerhard Graf-Martinez, Flamenco Guitar Method, Vol. 2, 2003",
+        "url": "",
+        "supports": "skeleton, harmony, phrase_ends"
+      },
+      {
+        "source": "Claus Schreiner (ed.), Flamenco: Gypsy Dance and Music from Andalusia, 1990",
+        "url": "",
+        "supports": "sections, era_region, interplay"
+      },
+      {
+        "source": "No dedicated rumba flamenca bass method found; the line is adapted from the guitar's thumb and the cajon's accents",
+        "url": "",
+        "supports": "setup, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "World-Europe/Bass/musette-waltz",
+    "genre": "World-Europe",
+    "instrument": "Bass",
+    "style": "musette-waltz",
+    "app_id": null,
+    "also_called": [
+      "valse musette",
+      "bal musette",
+      "basse de musette"
+    ],
+    "era_region": "France (Paris and Auvergne), about 1900 to present",
+    "tempo_bpm": [
+      168,
+      204
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (even eighths; the lilt is in the accordion's pompe, not in triplet swing)",
+    "setup": "Double bass or upright-style electric bass, fingers; short, dry notes that leave the accordion's left hand in charge of the low end when both play",
+    "skeleton": "3/4, 12 steps. Root on beat 1 (the 'oom'), fifth on beats 2 and 3 (the 'pah-pah'). Three equal beats, no backbeat, no accent on beat 3 that is weaker than beat 2.",
+    "figure_length_bars": 1,
+    "repetition": "The oom-pah-pah repeats for the whole 8 or 16 bar strain",
+    "variation": "1 to 3 steps: an octave lift on the 'and' of 3, a chromatic approach in the last beat, a passing tone before beat 3",
+    "phrase_ends": "The last bar of a strain adds b7 and a chromatic approach across beats 2 and 3, then the root on the next downbeat",
+    "sections": {
+      "intro": "Rests while the accordion states the strain, or plays beats 1 and 2 only",
+      "verse": "Root, fifth, fifth, short and even",
+      "pre_chorus": "No pre-chorus; a register change in the accordion marks the lift",
+      "chorus": "Refrain: same figure with a louder beat 1 and a light approach in the last beat",
+      "bridge": "Holds the root under the accordion or banjo solo",
+      "breakdown": "Rests, or plays beats 1 and 3 only",
+      "solo": "Root and fifth under the accordion solo, nothing else",
+      "outro": "Ritardando over the last two bars, final root on beat 1"
+    },
+    "dynamics": "Beat 1 at 8, beats 2 and 3 at 6; the three beats stay even, and the bass never swells into the accordion's midrange",
+    "register": "MIDI 28..48",
+    "harmony": "Root and fifth only; b7 and a chromatic approach at phrase ends; the harmonic language is major and minor waltz tunes with the accordion supplying the thirds",
+    "interplay": "Doubles the accordion's left-hand bass button on beat 1 and the left-hand chord root on 2 and 3; leaves the melody and the banjo's offbeats alone",
+    "fake_signs": [
+      "A 4/4 pop feel squeezed into three beats",
+      "A heavy backbeat on beats 2 and 3",
+      "Long legato notes that smear the oom-pah-pah",
+      "A bass fill at the end of every strain",
+      "No ritardando on the last bar"
+    ],
+    "references": [
+      {
+        "artist": "Yvette Horner",
+        "title": "Reine de musette",
+        "why": "The waltz accompaniment at dance tempo: one strong beat, two light ones"
+      },
+      {
+        "artist": "Aimable",
+        "title": "Le dénicheur",
+        "why": "Dry, even bal musette bass under the accordion"
+      },
+      {
+        "artist": "André Verchuren",
+        "title": "Au vieux bal musette",
+        "why": "Listen to how the low end marks beat 1 and stays out of the melody"
+      }
+    ],
+    "sources": [
+      {
+        "source": "André Astier and Joss Baselli, Méthode d'accordéon, Henry Lemoine",
+        "url": "",
+        "supports": "skeleton, setup, dynamics"
+      },
+      {
+        "source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Vol. 8: Europe, 2000",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "No dedicated musette bass method found; the line is adapted from the accordion's left-hand bass buttons",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "World-Europe/Bass/klezmer-freylekhs",
+    "genre": "World-Europe",
+    "instrument": "Bass",
+    "style": "klezmer-freylekhs",
+    "app_id": null,
+    "also_called": [
+      "freylekhs",
+      "freilach",
+      "klezmer bass"
+    ],
+    "era_region": "Eastern Europe (Bessarabia, Galicia, Ukraine) and North America, 19th century to present",
+    "tempo_bpm": [
+      132,
+      168
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (even 8ths; the lift is on the offbeat pushes, not in a triplet shuffle)",
+    "setup": "Double bass or electric bass with a dry, woody tone; in the old kapelye the double bass or tuba played this two-feel",
+    "skeleton": "4/4, 16 steps, two-feel. Root on 1 and 3, fifth on 2 and 4, both halves of each pair equal. The bass and the kick share beats 1 and 3; the offbeat 'tsum' chords sit above.",
+    "figure_length_bars": 1,
+    "repetition": "The two-feel repeats under the A and B strains; it is a dance engine, not a composed line",
+    "variation": "1 to 3 steps: a dead-note ghost on the 'a' of 1, an octave lift on the 'and' of 4, a passing tone into beat 3",
+    "phrase_ends": "The last bar of a strain walks b7, 6 and a chromatic approach across beats 3 and 4",
+    "sections": {
+      "intro": "Rests under the clarinet doina, or holds a drone root",
+      "verse": "Root, fifth, root, fifth at dance tempo",
+      "pre_chorus": "No pre-chorus; the last two bars of the A strain push the offbeat",
+      "chorus": "B strain: same two-feel, louder, with an octave lift at the end of each four-bar phrase",
+      "bridge": "Holds the root under the clarinet or accordion solo",
+      "breakdown": "Rests, or plays beats 1 and 3 only",
+      "solo": "Root and fifth under the clarinet solo",
+      "outro": "Coda: the tempo accelerates, the bass stays on root and fifth until the final unison hit"
+    },
+    "dynamics": "Beats 1 and 3 at 8, beats 2 and 4 at 6; ghosts at 4; the bass never plays louder than the clarinet",
+    "register": "MIDI 28..48",
+    "harmony": "Root and fifth, with b7 and 6 as the descending turnaround; the tunes use the klezmer modes (freygish, misheberakh) but the bass stays on chord roots",
+    "interplay": "Locks with the kick on 1 and 3; the offbeat chords and the clarinet's ornaments sit above it; leaves the tsimbl's counterline clear",
+    "fake_signs": [
+      "A rock or funk bass line with a busy syncopation",
+      "A walking jazz line under a dance tune",
+      "A triplet shuffle, which the freylekhs does not use",
+      "Long sustained notes that blur the two-feel",
+      "No descent at the strain end"
+    ],
+    "references": [
+      {
+        "artist": "Klezmer Conservatory Band",
+        "title": "Tants a Freylekhs",
+        "why": "Two-feel bass and offbeat chords under a clarinet lead"
+      },
+      {
+        "artist": "Naftule Brandwein",
+        "title": "Der Heyser Bulgar",
+        "why": "The same rhythm section language one dance type over: bass on 1 and 3, offbeat chords, clarinet ornaments"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Henry Sapoznik and Pete Sokolow, The Compleat Klezmer, 1987",
+        "url": "",
+        "supports": "sections, phrase_ends, era_region"
+      },
+      {
+        "source": "Seth Rogovoy, Klezmer! Jewish Music from Old World to Our American Century, 2000",
+        "url": "",
+        "supports": "interplay, era_region"
+      },
+      {
+        "source": "No dedicated klezmer bass method found; the two-feel is adapted from the repertoire's march accompaniment",
+        "url": "",
+        "supports": "skeleton, setup, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "World-Europe/Bass/fado",
+    "genre": "World-Europe",
+    "instrument": "Bass",
+    "style": "fado",
+    "app_id": null,
+    "also_called": [
+      "fado de Lisboa",
+      "fado corrido",
+      "contrabaixo no fado"
+    ],
+    "era_region": "Portugal (Lisbon, Coimbra), about 1820 to present",
+    "tempo_bpm": [
+      58,
+      84
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight and unhurried; rubato belongs to the singer)",
+    "setup": "Double bass, fingers, long notes; the bass is the only low voice under the guitarra portuguesa and the viola",
+    "skeleton": "4/4, 16 steps, two notes. Root on 1 and root on 3, both long. In the second half of the phrase the second root drops to b7 and then 6, the descending line that gives fado its sigh. Nothing on the offbeats.",
+    "figure_length_bars": 2,
+    "repetition": "The same marking repeats under the whole strophe, following the guitar's chord changes",
+    "variation": "1 to 3 steps: b7 on beat 3, 6 on beat 4, a chromatic approach at the end of a strophe",
+    "phrase_ends": "The last bar descends b7, 6 and the chromatic approach under the singer's last line",
+    "sections": {
+      "intro": "Rests; the guitarra portuguesa introduces the piece alone",
+      "verse": "Root on 1 and 3, long, under the letra",
+      "pre_chorus": "No pre-chorus; the guitar's harmonic turn marks the refrain",
+      "chorus": "Refrão: the same roots with the descending b7 and 6 line",
+      "bridge": "Rests or holds a pedal under the guitarra solo",
+      "breakdown": "Rests; voice and viola only",
+      "solo": "Holds the roots under the guitarra solo",
+      "outro": "Final cadence on the tonic, one long note, no fill"
+    },
+    "dynamics": "All notes 4 to 6; the bass is felt more than heard and never covers the voice",
+    "register": "MIDI 28..48",
+    "harmony": "Roots with a descending b7 and 6 line; fado leans on minor keys and the harmonic minor's raised seventh in cadences, but the bass states roots, not colour tones",
+    "interplay": "Follows the guitar's chord changes and the singer's breath; leaves the guitarra's treble strings and the voice completely free",
+    "fake_signs": [
+      "A pop or jazz bass line with notes on every beat",
+      "A backbeat accent on 2 and 4",
+      "Slap or pop attacks",
+      "Fills at the end of every verse",
+      "Playing louder than the voice"
+    ],
+    "references": [
+      {
+        "artist": "Amália Rodrigues",
+        "title": "Barco Negro",
+        "why": "The low end marks the chord and nothing else; the phrasing belongs to the voice"
+      },
+      {
+        "artist": "Mariza",
+        "title": "Ó Gente da Minha Terra",
+        "why": "Modern fado with a double bass that anchors and stays out of the way"
+      },
+      {
+        "artist": "Carlos do Carmo",
+        "title": "Lisboa Menina e Moça",
+        "why": "Orchestral fado where the bass supports rather than drives"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Paul Vernon, A History of the Portuguese Fado, 1998",
+        "url": "",
+        "supports": "sections, era_region, interplay"
+      },
+      {
+        "source": "No dedicated fado bass method found; the part is a session adaptation of the double bass role in fado recordings",
+        "url": "",
+        "supports": "skeleton, setup, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "World-Europe/Bass/tarantella",
+    "genre": "World-Europe",
+    "instrument": "Bass",
+    "style": "tarantella",
+    "app_id": null,
+    "also_called": [
+      "tarantella napoletana",
+      "pizzica",
+      "taranta"
+    ],
+    "era_region": "Southern Italy (Naples, Puglia, Sicily), 17th century to present",
+    "tempo_bpm": [
+      152,
+      184
+    ],
+    "meters": [
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (even eighths in 6/8)",
+    "setup": "Double bass or electric bass, fingers, short dry notes; in the folk bands the bass is optional and the organetto's left hand covers the low end",
+    "skeleton": "6/8, 12 steps in two groups of six. Root on the first dotted-quarter (step 1) and fifth on the second (step 7); a root on step 5 and a chromatic approach on step 11 push into the next bar. The tambourine states the eighth pulse, so the bass can stay on two notes.",
+    "figure_length_bars": 1,
+    "repetition": "One bar repeated for the whole dance, with the tempo rising across the performance",
+    "variation": "1 to 3 steps: a root on the fifth eighth, an octave on the second dotted quarter, a chromatic approach at the bar end",
+    "phrase_ends": "The last bar of a strain adds an octave lift and a chromatic approach in the last three eighths",
+    "sections": {
+      "intro": "Rests while the tambourine sets the 6/8",
+      "verse": "Root and fifth on the two dotted-quarter beats",
+      "pre_chorus": "No pre-chorus; the B strain arrives with a louder tambourine",
+      "chorus": "B strain: octave lift on the second beat, same two accents",
+      "bridge": "Holds the root under the organetto or mandolin solo",
+      "breakdown": "Rests; tambourine and claps only",
+      "solo": "Root and fifth under the solo, no fills",
+      "outro": "Coda: the tempo accelerates and the bass stays on root and fifth to the final hit"
+    },
+    "dynamics": "Root 8, fifth 6, approach 5; the two dotted-quarter beats are the only strong notes",
+    "register": "MIDI 28..48",
+    "harmony": "Root and fifth, octave for lift, chromatic approach into the next bar; the tunes are in minor keys with a raised seventh in the cadence",
+    "interplay": "Locks with the kick on the two dotted-quarter beats; leaves the tambourine's eighths and the organetto's melody free",
+    "fake_signs": [
+      "A 4/4 rock bass line",
+      "A busy eighth-note line that fights the tambourine",
+      "Long legato notes with no attack",
+      "No acceleration in the coda",
+      "A fill at the end of every eight bars"
+    ],
+    "references": [
+      {
+        "artist": "Christina Pluhar and L'Arpeggiata",
+        "title": "Tarantella napoletana, Tono hypodorico",
+        "why": "The 6/8 drive and the tambourine pulse with a simple bass underneath"
+      },
+      {
+        "artist": "Gioachino Rossini",
+        "title": "La Danza (Tarantella napoletana)",
+        "why": "Concert tarantella: listen to the two-beat bass under the accelerating 6/8"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Vol. 8: Europe, 2000",
+        "url": "",
+        "supports": "sections, era_region, setup"
+      },
+      {
+        "source": "Ernesto de Martino, The Land of Remorse: A Study of Southern Italian Tarantism, 2005 (English translation)",
+        "url": "",
+        "supports": "era_region"
+      },
+      {
+        "source": "No dedicated tarantella bass method found; the part is a session adaptation of the organetto's left hand",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  }
+]

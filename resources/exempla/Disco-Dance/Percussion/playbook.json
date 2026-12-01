@@ -1,0 +1,704 @@
+[
+  {
+    "id": "Disco-Dance/Percussion/disco",
+    "genre": "Disco-Dance",
+    "instrument": "Percussion",
+    "style": "disco",
+    "app_id": null,
+    "also_called": [
+      "disco-percussion",
+      "disco-congas",
+      "disco-tambourine"
+    ],
+    "era_region": "US (New York, Philadelphia, Miami), 1974-1980",
+    "tempo_bpm": [
+      110,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the lift comes from the offbeat open hat and the band, not from a written swing)",
+    "setup": "Tambourine with a dry jingle, a pair of congas tuned high and close-miked, a cowbell and a shaker, played by one to three percussionists next to the kit; no reverb and no gated processing",
+    "skeleton": "The tambourine plays continuous 16ths with the accent on 2 and 4. The low conga opens on every offbeat 8th and the slap answers on 2 and 4. The cowbell doubles the open hi-hat on the offbeats, so the top of the groove reads as one line with the kit, and the shaker fills the 16th space when the arrangement is dense.",
+    "figure_length_bars": 1,
+    "repetition": "The tambourine and cowbell loop without change for 8 and 16 bars; the congas repeat a one-bar tumbao adaptation that only moves when the bass figure moves",
+    "variation": "The tambourine thins to 8ths in the verse and opens to full 16ths in the chorus; the conga adds a stroke on the 'a' of 4 or shifts the open tone from the 'and' of 2 to the 'and' of 4 at a phrase edge",
+    "phrase_ends": "A four-stroke tambourine push with a conga open and slap in the last beat of bar 4; a two-beat conga and cowbell fill into bar 8, landing on the low conga on the downbeat",
+    "sections": {
+      "intro": "Tambourine alone, or conga and cowbell over the hi-hat, for 4 to 8 bars before the full groove",
+      "verse": "Continuous 16th tambourine held back, plain conga offbeats, cowbell on the offbeat, shaker out",
+      "pre_chorus": "The conga doubles its open tone and the tambourine lifts to an accent on every beat, then the last beat is left open",
+      "chorus": "Full 16th tambourine, slap on the backbeat, wider cowbell, shaker added if the mix needs density",
+      "bridge": "Congas and cowbell only, or tambourine and handclap, for 8 bars while the kit drops out",
+      "breakdown": "A conga feature of open tones and slaps, then a one-bar tambourine roll back into the groove",
+      "solo": "Full percussion layer under the instrumental, with conga answers to the lead line",
+      "outro": "The tambourine and cowbell loop continues for the DJ, the congas fall to open tones, then a fade or a downbeat hit"
+    },
+    "dynamics": "Tambourine accents 7 to 8 on 2 and 4 with 3 to 4 ghosts between; conga opens 5 to 6 and slaps 7 to 8; cowbell 6 on the offbeat; the chorus sits one step louder across the whole layer",
+    "register": "n/a",
+    "harmony": "n/a (the congas are tuned to pitches but play no chord tones)",
+    "interplay": "The tambourine fills the 16th space above the hi-hat, the cowbell doubles the open hat, and the congas answer the bass octaves between kicks. The only stroke that shares a step with the snare accent is the conga slap on 2 and 4, and that doubling is deliberate.",
+    "fake_signs": [
+      "Tambourine playing only on 2 and 4, which turns the layer into a second backbeat",
+      "Congas playing a straight rock beat instead of open tones between the kicks",
+      "Cowbell on every 16th, so it competes with the hi-hat instead of doubling it",
+      "The same tambourine weight in the verse and the chorus",
+      "A dry conga with no open tone, so the part reads as another snare"
+    ],
+    "references": [
+      {
+        "artist": "Chic",
+        "title": "Le Freak",
+        "why": "Tambourine and congas riding the four without crowding the vocal"
+      },
+      {
+        "artist": "Sister Sledge",
+        "title": "We Are Family",
+        "why": "Tambourine lift in the chorus over the same plain groove"
+      },
+      {
+        "artist": "The Trammps",
+        "title": "Disco Inferno",
+        "why": "Cowbell and conga feature in the break"
+      },
+      {
+        "artist": "Donna Summer",
+        "title": "Bad Girls",
+        "why": "Percussion locked under the guitar and kit"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Peter Shapiro, Turn the Beat Around: The Secret History of Disco, 2005",
+        "url": "",
+        "supports": "era_region, sections, skeleton, interplay"
+      },
+      {
+        "source": "Alice Echols, Hot Stuff: Disco and the Remaking of American Culture, 2010",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Disco-Dance/Percussion/philly-disco",
+    "genre": "Disco-Dance",
+    "instrument": "Percussion",
+    "style": "philly-disco",
+    "app_id": null,
+    "also_called": [
+      "philly-percussion",
+      "philadelphia-tambourine",
+      "sweet-philly-percussion"
+    ],
+    "era_region": "Philadelphia, US, 1973-1979",
+    "tempo_bpm": [
+      108,
+      122
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths with a relaxed, behind-the-beat tambourine wash)",
+    "setup": "A wide tambourine with a loose jingle, a soft shaker, and one or two congas played with the fingers; the room is live and the parts are recorded far from the close mics so they blur into the string sound",
+    "skeleton": "The tambourine plays a soft 16th wash with the weight on 2 and 4, never a hard accent. The shaker keeps even 8ths underneath. The conga plays a quiet open tone on the 'and' of 1 and the 'and' of 3, leaving the backbeat to the snare and the space above it to the strings.",
+    "figure_length_bars": 1,
+    "repetition": "The tambourine wash and shaker repeat for 8 and 16 bars with almost no change; the conga is the only stroke that moves, and it moves by one step",
+    "variation": "The tambourine softens the 'e' of 2 and the 'e' of 4 at the end of a phrase, or the conga adds an open tone on the 'and' of 4 under a bass fill",
+    "phrase_ends": "A soft tambourine and shaker roll in the last beat of bar 4; a conga open and a wider tambourine roll in the last two beats of bar 8, leading back to the string hook",
+    "sections": {
+      "intro": "Tambourine and shaker alone under a string statement, 8 bars, with the conga entering on the last bar",
+      "verse": "Soft 16th tambourine, even shaker, two conga opens per bar, all below the vocal",
+      "pre_chorus": "The tambourine widens and the shaker thins, then the last beat leaves a gap for the string climb",
+      "chorus": "Tambourine at its widest with a lift on 4, conga opens doubled, shaker kept soft",
+      "bridge": "Tambourine and conga only, or a shaker roll under the key lift",
+      "breakdown": "A soft conga pattern with the tambourine out, then a shaker roll back in",
+      "solo": "Tambourine wash under the Rhodes or string solo, no conga unless the bass drops",
+      "outro": "The wash continues and thins to shaker, then stops with the final chord"
+    },
+    "dynamics": "Tambourine 3 to 5 with 6 on 2 and 4, shaker 2 to 3, conga 3 to 4; the style has no hard percussion accent, and the chorus lift is one step, not two",
+    "register": "n/a",
+    "harmony": "n/a (no pitched percussion in this layer)",
+    "interplay": "The tambourine blurs with the hi-hat wash so the two read as one surface, and the conga stays out of the bass and string registers. The percussion never marks the backbeat on its own; the snare and the handclap do that.",
+    "fake_signs": [
+      "A hard, dry tambourine accent on 2 and 4 in a style built on wash",
+      "Congas playing a busy tumbao under the strings",
+      "A shaker loud enough to cover the string line",
+      "The same percussion weight in the verse and the chorus",
+      "No tambourine at all, so the arrangement loses its top shimmer"
+    ],
+    "references": [
+      {
+        "artist": "MFSB",
+        "title": "TSOP (The Sound of Philadelphia)",
+        "why": "Tambourine and shaker under a string hook"
+      },
+      {
+        "artist": "The O'Jays",
+        "title": "I Love Music",
+        "why": "Soft percussion wash over a rolling bass"
+      },
+      {
+        "artist": "Harold Melvin and the Blue Notes",
+        "title": "Bad Luck",
+        "why": "Conga opens kept behind the vocal"
+      },
+      {
+        "artist": "Lou Rawls",
+        "title": "See You When I Git There",
+        "why": "Percussion blurred into the string sound"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Alice Echols, Hot Stuff: Disco and the Remaking of American Culture, 2010",
+        "url": "",
+        "supports": "era_region, sections, interplay"
+      },
+      {
+        "source": "Peter Shapiro, Turn the Beat Around: The Secret History of Disco, 2005",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup"
+      },
+      {
+        "source": "No dedicated Philadelphia disco percussion method found; the wash and conga placement are read from the recordings listed",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Disco-Dance/Percussion/hi-nrg",
+    "genre": "Disco-Dance",
+    "instrument": "Percussion",
+    "style": "hi-nrg",
+    "app_id": null,
+    "also_called": [
+      "high-energy-percussion",
+      "hi-nrg-tambourine",
+      "machine-disco-percussion"
+    ],
+    "era_region": "US (San Francisco) and UK, 1979-1989",
+    "tempo_bpm": [
+      124,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (machine-tight straight 16ths; the percussion is quantised to the drum machine)",
+    "setup": "A bright tambourine, a cabasa, a cowbell and a low conga, recorded tight and compressed next to a drum machine and a synth bass; the tambourine is often a sampled hit and the cabasa is the only continuous live layer",
+    "skeleton": "The tambourine marks the 8ths with hard accents on 2 and 4. The cabasa runs straight 16ths. The cowbell hits all four beats, doubling the kick, and the low conga doubles the kick on 1 and 3. Every stroke is on the grid, and the only variation is an accent, never a displaced stroke.",
+    "figure_length_bars": 1,
+    "repetition": "A strict one-bar loop for 8 and 16 bars; the percussion is part of the machine and does not breathe",
+    "variation": "One accent moves: the tambourine 'a' of 4 lifts into the chorus, the cabasa adds a stroke on the 'e' of 2, or the cowbell accents beat 3 before a break",
+    "phrase_ends": "A hard tambourine roll and a cabasa run in the last beat of bar 4; a two-beat tambourine, cabasa and conga fill in bar 8 into the chorus or the break",
+    "sections": {
+      "intro": "Tambourine and cowbell with the drum machine, 8 bars, cabasa entering on the second half",
+      "verse": "Tambourine 8ths, cabasa 16ths, cowbell on the four, conga on 1 and 3, all held back",
+      "pre_chorus": "The cabasa doubles and the tambourine moves to 16ths, then the last beat drops to the conga alone",
+      "chorus": "Full layer with harder accents, cowbell on the four and cabasa at full weight",
+      "bridge": "Percussion drops to tambourine and cowbell, or out entirely for the synth break",
+      "breakdown": "Cabasa and conga only, then a one-bar tambourine roll rebuilds the layer",
+      "solo": "Tambourine and cabasa under the synth solo, cowbell out to leave the lead room",
+      "outro": "The loop continues, the cabasa drops, then a cold stop on beat 1"
+    },
+    "dynamics": "Tambourine 6 to 8, cabasa 4 to 6, cowbell 7 to 8, conga 6 to 7; the chorus raises every accent by one step and the verse keeps the cabasa under 5",
+    "register": "n/a",
+    "harmony": "n/a (no pitched percussion)",
+    "interplay": "The cowbell and conga double the kick, so the low end of the percussion is really a second kick layer. The tambourine shares the 8ths with the clap and the open hat, and the cabasa fills the 16ths that the sequencer leaves open.",
+    "fake_signs": [
+      "A loose, unquantised tambourine in a machine-tight arrangement",
+      "Cowbell displaced off the four, which breaks the lock with the kick",
+      "No cabasa, so the 16th top layer disappears",
+      "A conga pattern with syncopation instead of the plain 1 and 3",
+      "Humanising the accents so the percussion drifts against the drum machine"
+    ],
+    "references": [
+      {
+        "artist": "Sylvester",
+        "title": "You Make Me Feel (Mighty Real)",
+        "why": "Tambourine and cowbell over a machine four"
+      },
+      {
+        "artist": "Patrick Cowley",
+        "title": "Menergy",
+        "why": "Percussion locked to a synth bass and drum machine"
+      },
+      {
+        "artist": "Dead or Alive",
+        "title": "You Spin Me Round (Like a Record)",
+        "why": "Hard tambourine and cowbell accents at the top of the tempo range"
+      },
+      {
+        "artist": "Divine",
+        "title": "Native Love (Step by Step)",
+        "why": "A cabasa and conga layer under a hard backbeat"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture, 1998",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup, sections"
+      },
+      {
+        "source": "Mark Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated hi-NRG percussion method found; the quantised stroke placement is described from the recordings listed",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Disco-Dance/Percussion/italo-disco",
+    "genre": "Disco-Dance",
+    "instrument": "Percussion",
+    "style": "italo-disco",
+    "app_id": null,
+    "also_called": [
+      "italo-percussion",
+      "italo-cowbell",
+      "italo-machine-percussion"
+    ],
+    "era_region": "Italy and central Europe, 1983-1989",
+    "tempo_bpm": [
+      100,
+      128
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (drum-machine straight 16ths)",
+    "setup": "A cabasa, a cowbell and a low conga next to a drum machine with gated snare and electronic toms; the percussion is thin, bright and heavily quantised, and the cowbell is often the only midrange hand instrument",
+    "skeleton": "The cabasa runs light 16ths with a soft accent on 2 and 4. The cowbell marks every offbeat 8th and lifts on the 'and' of 4. The conga plays a plain stroke on 2 and 4, under the gated snare. There is no tambourine in the verse and no syncopation beyond the offbeat cowbell.",
+    "figure_length_bars": 1,
+    "repetition": "One bar repeats for 8 and 16 bars; the arpeggio and the drum machine carry the movement, not the percussion",
+    "variation": "The cabasa softens one 16th, the cowbell accent moves from the 'and' of 4 to beat 4, or the conga doubles on the 'and' of 2 in the last bar of a section",
+    "phrase_ends": "A cabasa and cowbell roll in the last beat of bar 4; a conga and cowbell run in the last two beats of bar 8, ending on the low conga as the arpeggio restarts",
+    "sections": {
+      "intro": "Cabasa and cowbell with the drum machine and arpeggio, 8 bars, conga entering late",
+      "verse": "Cabasa 16ths, offbeat cowbell, conga on 2 and 4, no tambourine",
+      "pre_chorus": "The cabasa thins and the cowbell moves to beat 4, then the last beat is left to the snare",
+      "chorus": "Cabasa and cowbell at full weight, conga doubled, tambourine added on the 8ths",
+      "bridge": "Percussion out, or cowbell alone over the arpeggio",
+      "breakdown": "Cabasa and cowbell under a filter sweep, then a conga fill back in",
+      "solo": "Cabasa and cowbell under the synth solo, conga out",
+      "outro": "The loop continues while the filter closes, then a cold stop"
+    },
+    "dynamics": "Cabasa 3 to 5, cowbell 6 to 7 with 8 on the 'and' of 4, conga 5 to 6; the chorus adds one step and the tambourine, and the verse never rises above 6",
+    "register": "n/a",
+    "harmony": "n/a (no pitched percussion)",
+    "interplay": "The cowbell doubles the offbeat open hat and the cabasa shares the 16ths with the hi-hat, so the percussion is a brightening of the machine pattern rather than a separate part. The conga is there to give the gated snare a body on 2 and 4.",
+    "fake_signs": [
+      "A live tambourine with a loose jingle in a drum-machine arrangement",
+      "Congas playing a Latin tumbao instead of the plain 2 and 4",
+      "Cowbell on the downbeat instead of the offbeat",
+      "No cabasa, so the 16th layer is missing above the hi-hat",
+      "Percussion that drifts against the arpeggio instead of locking to it"
+    ],
+    "references": [
+      {
+        "artist": "Baltimora",
+        "title": "Tarzan Boy",
+        "why": "Cowbell and cabasa over a machine four"
+      },
+      {
+        "artist": "Gazebo",
+        "title": "I Like Chopin",
+        "why": "Sparse offbeat percussion under a piano arpeggio"
+      },
+      {
+        "artist": "Ryan Paris",
+        "title": "Dolce Vita",
+        "why": "Bright cowbell and conga with a gated snare"
+      },
+      {
+        "artist": "Sabrina",
+        "title": "Boys (Summertime Love)",
+        "why": "Percussion locked to a synth arpeggio"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Reynolds, Rip It Up and Start Again: Postpunk 1978-1984, 2005",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup, sections"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer: A Comprehensive Guide to Understanding, Programming, Playing, and Recording the Ultimate Electronic Music Instrument, 2014",
+        "url": "",
+        "supports": "setup"
+      },
+      {
+        "source": "No dedicated Italo-disco percussion method found; the offbeat cowbell and cabasa placement are read from the recordings listed",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Disco-Dance/Percussion/eurodance",
+    "genre": "Disco-Dance",
+    "instrument": "Percussion",
+    "style": "eurodance",
+    "app_id": null,
+    "also_called": [
+      "euro-percussion",
+      "90s-dance-tambourine",
+      "eurodance-shaker"
+    ],
+    "era_region": "Germany, Italy, Netherlands and Sweden, 1992-1999",
+    "tempo_bpm": [
+      126,
+      145
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (hard-quantised straight 16ths)",
+    "setup": "A sampled tambourine, a shaker and a low conga, all programmed or played to a click and compressed with the kit; the tambourine is usually a single sampled hit on the offbeats and the shaker is a loop",
+    "skeleton": "The tambourine hits every offbeat 8th and accents the 'and' of 4. The shaker runs straight 16ths with a crescendo into the chorus. The low conga doubles the kick on the downbeats and answers on the offbeat. Kick and bass own the beats; the percussion owns the offbeats above them.",
+    "figure_length_bars": 1,
+    "repetition": "A strict one-bar loop for 8 and 16 bars, identical in the rap verse and the sung chorus except for level",
+    "variation": "The tambourine 'and' of 1 lifts before the chorus, the shaker 'e' of 2 softens in the rap verse, or the conga drops out for the last beat of a build",
+    "phrase_ends": "An offbeat tambourine roll and a shaker crescendo in the last beat of bar 4; a conga and tambourine run in the last two beats of bar 8 into the piano chorus",
+    "sections": {
+      "intro": "Tambourine and shaker with the drum and bass pump, 8 bars, conga entering on the hook",
+      "verse": "Offbeat tambourine and a soft shaker under the rap, conga only on the downbeats",
+      "pre_chorus": "The shaker crescendos, the tambourine moves to 16ths, and the last beat drops the conga",
+      "chorus": "Full offbeat tambourine, shaker at weight, conga answering the piano stabs",
+      "bridge": "Percussion out, or tambourine alone under the piano and voice",
+      "breakdown": "Shaker and conga only, then a four-bar tambourine build",
+      "solo": "Tambourine and shaker under the synth lead, conga out",
+      "outro": "The offbeat loop continues, then a cold stop on beat 1"
+    },
+    "dynamics": "Tambourine 6 to 8 with 9 on the 'and' of 4, shaker 3 to 5 rising to 7 at the build, conga 6 to 7; the chorus is one step louder and the rap verse keeps the shaker below 4",
+    "register": "n/a",
+    "harmony": "n/a (no pitched percussion)",
+    "interplay": "The tambourine doubles the offbeat bass pump and the piano stabs, so the three land together on every 'and'. The shaker fills the 16ths and the conga doubles the kick, which keeps the beat solid while the offbeat stays busy.",
+    "fake_signs": [
+      "Tambourine on the beats instead of the offbeats, which kills the pump",
+      "A live, loose shaker in a hard-quantised arrangement",
+      "Congas playing through the rap verse at chorus level",
+      "No offbeat tambourine, so the chorus loses its top",
+      "A percussion fill instead of a build at the pre-chorus"
+    ],
+    "references": [
+      {
+        "artist": "Snap!",
+        "title": "Rhythm Is a Dancer",
+        "why": "Offbeat tambourine and shaker under a rap verse"
+      },
+      {
+        "artist": "Haddaway",
+        "title": "What Is Love",
+        "why": "Tambourine doubling the offbeat bass pump"
+      },
+      {
+        "artist": "Corona",
+        "title": "The Rhythm of the Night",
+        "why": "Bright percussion over a dry four"
+      },
+      {
+        "artist": "2 Unlimited",
+        "title": "No Limit",
+        "why": "Hard offbeat tambourine at the top of the tempo range"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture, 1998",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "John Seabrook, The Song Machine: Inside the Hit Factory, 2015",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup, sections"
+      },
+      {
+        "source": "No dedicated Eurodance percussion method found; the offbeat tambourine and shaker practice is described from the recordings listed",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Disco-Dance/Percussion/nu-disco",
+    "genre": "Disco-Dance",
+    "instrument": "Percussion",
+    "style": "nu-disco",
+    "app_id": null,
+    "also_called": [
+      "neo-disco-percussion",
+      "nu-disco-congas",
+      "played-disco-percussion"
+    ],
+    "era_region": "Europe and US, 2001-present",
+    "tempo_bpm": [
+      100,
+      124
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths with a played, slightly behind-the-beat feel)",
+    "setup": "A live percussion rig of congas, tambourine and shaker, played by hand and recorded with room; some parts are sampled from old disco records and replayed, so the strokes have weight and a little noise",
+    "skeleton": "The tambourine sits behind the beat on the 8ths. The shaker runs 16ths with ghost strokes and a light hand. The conga plays open tones on the 'and' of 1 and 3 with a pickup on the 'a' of 4, and the slap answers on beat 2. The pattern leaves holes where the bass and clavinet sit.",
+    "figure_length_bars": 1,
+    "repetition": "A one-bar pattern repeats for 8 bars; the ghost strokes move by one 16th from bar to bar, so the loop never sounds programmed",
+    "variation": "The tambourine drops an offbeat, the shaker softens the 'e' of 2, or the conga moves its pickup from the 'a' of 4 to the 'e' of 4 across the phrase",
+    "phrase_ends": "A tambourine, shaker and conga fill in the last beat of bar 4; a slap and open-tone run across the last two beats of bar 8, landing on the low conga under the filter opening",
+    "sections": {
+      "intro": "Shaker and conga first, then tambourine, 8 bars, under a closing filter",
+      "verse": "Played 16th shaker, tambourine behind the beat, conga opens and one slap, filter narrow",
+      "pre_chorus": "The conga adds the 'a' of 4 pickup and the tambourine lifts, then the last beat opens",
+      "chorus": "Full layer with slap on 2, tambourine on 8ths and shaker at weight",
+      "bridge": "Congas and shaker only for the groove break, 8 to 16 bars",
+      "breakdown": "A conga feature, then the tambourine returns with the filter",
+      "solo": "Full layer under the Rhodes or guitar solo, with conga answers",
+      "outro": "The two-bar pattern thins to shaker and conga, then a fade or a clean stop"
+    },
+    "dynamics": "Tambourine 4 to 6, shaker 3 to 4 with 5 on the accents, conga 5 to 7, slap 7; the chorus is one step louder and the verse keeps the shaker below 4",
+    "register": "n/a",
+    "harmony": "n/a (no pitched percussion)",
+    "interplay": "The conga answers the bass dead notes and the tambourine shares the offbeats with the clavinet. The holes in the shaker line are where the vocal and the guitar sit, so the percussion is a conversation with the rhythm section, not a wash over it.",
+    "fake_signs": [
+      "A machine-straight tambourine with no behind-the-beat placement",
+      "Congas playing the same pattern in the verse and the groove break",
+      "No slap, so the conga reads as a second shaker",
+      "A shaker with no ghost strokes, so the 16ths sound stepped",
+      "Percussion that fills every 16th and leaves no room for the bass"
+    ],
+    "references": [
+      {
+        "artist": "Metro Area",
+        "title": "Miura",
+        "why": "Played congas and tambourine over a live disco groove"
+      },
+      {
+        "artist": "Hercules and Love Affair",
+        "title": "Blind",
+        "why": "Live percussion under a string and vocal arrangement"
+      },
+      {
+        "artist": "Todd Terje",
+        "title": "Inspector Norse",
+        "why": "A percussion layer with holes for the bass"
+      },
+      {
+        "artist": "Lindstrom",
+        "title": "I Feel Space",
+        "why": "Shaker and conga under a filtered loop"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Reynolds, Retromania: Pop Culture's Addiction to Its Own Past, 2011",
+        "url": "",
+        "supports": "era_region, sections, interplay"
+      },
+      {
+        "source": "Peter Shapiro, Turn the Beat Around: The Secret History of Disco, 2005",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup"
+      },
+      {
+        "source": "No dedicated nu-disco percussion method found; the played pattern and its ghost strokes are read from the recordings listed",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Disco-Dance/Percussion/french-touch",
+    "genre": "Disco-Dance",
+    "instrument": "Percussion",
+    "style": "french-touch",
+    "app_id": null,
+    "also_called": [
+      "french-house-percussion",
+      "filtered-percussion",
+      "filter-disco-percussion"
+    ],
+    "era_region": "France, 1995-2008",
+    "tempo_bpm": [
+      100,
+      124
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (sample-tight straight 16ths; the timing belongs to the sampled loop)",
+    "setup": "A tambourine, shaker and conga sampled from a disco record or replayed and filtered; the percussion is short, dry and often sits behind a low-pass filter with the rest of the loop, so the top end opens only when the filter does",
+    "skeleton": "The tambourine plays the 8ths with an accent on the 'and' of 4. The shaker runs even 16ths with no accent. The conga plays a soft open on the 'and' of 1 and 3. The whole layer is one bar long and repeats without fills; the filter, not the player, makes the changes.",
+    "figure_length_bars": 1,
+    "repetition": "A one-bar sampled loop repeats for 8 and 16 bars without variation; the arrangement changes by muting a lane or moving the filter",
+    "variation": "The tambourine loses its 'and' of 4 accent under a closed filter, the shaker moves one ghost stroke, or the conga drops out for the filter break",
+    "phrase_ends": "A short tambourine and shaker roll in the last beat of bar 4; a conga open and tambourine roll in bar 8, cut by the filter rather than played as a fill",
+    "sections": {
+      "intro": "Tambourine and shaker behind a half-closed filter, 8 to 16 bars",
+      "verse": "The full loop with the filter slightly open, conga soft, tambourine dry",
+      "pre_chorus": "The filter sweeps open, the shaker and tambourine brighten, and the conga drops on the last beat",
+      "chorus": "Filter fully open, tambourine and shaker at full top, conga present",
+      "bridge": "Filter break with the shaker out and the tambourine narrowed",
+      "breakdown": "A single filtered conga and tambourine loop under the vocoder",
+      "solo": "The loop continues under the lead, with the filter moving",
+      "outro": "The filter closes on the loop, then a hard edit"
+    },
+    "dynamics": "Tambourine 4 to 6, shaker 3 to 4 with no accent, conga 4 to 5; the apparent dynamic changes come from the filter, so the strokes stay even",
+    "register": "n/a",
+    "harmony": "n/a (no pitched percussion)",
+    "interplay": "The percussion is inside the same filter as the chord loop, so it brightens and darkens with the keys. The tambourine doubles the sampled hi-hat and the conga adds weight to the sampled kick without changing the loop.",
+    "fake_signs": [
+      "A live tambourine with a long jingle tail over a dry sampled loop",
+      "Percussion fills at section changes where the style needs a filter move",
+      "The shaker accented like a disco shaker instead of an even sampled layer",
+      "Percussion that stays bright while the chord loop is filtered down",
+      "A conga pattern that changes every bar, so the loop stops sounding sampled"
+    ],
+    "references": [
+      {
+        "artist": "Daft Punk",
+        "title": "One More Time",
+        "why": "A filtered percussion and chord loop with no fills"
+      },
+      {
+        "artist": "Stardust",
+        "title": "Music Sounds Better with You",
+        "why": "One loop carried by the filter, percussion included"
+      },
+      {
+        "artist": "Modjo",
+        "title": "Lady (Hear Me Tonight)",
+        "why": "Dry sampled percussion under a filtered guitar"
+      },
+      {
+        "artist": "Cassius",
+        "title": "1999",
+        "why": "Short tambourine and conga hits inside a filter-house loop"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ben Cardew, Daft Punk's Discovery: The Future Unfurled, 2021",
+        "url": "",
+        "supports": "era_region, sections, setup"
+      },
+      {
+        "source": "Simon Reynolds, Retromania: Pop Culture's Addiction to Its Own Past, 2011",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Bill Brewster and Frank Broughton, Last Night a DJ Saved My Life: The History of the Disc Jockey, 1999",
+        "url": "",
+        "supports": "era_region"
+      },
+      {
+        "source": "No dedicated French touch percussion method found; the loop and filter practice is described from the recordings listed",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  }
+]

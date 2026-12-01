@@ -1,0 +1,782 @@
+[
+ {
+  "id": "African/Voices/afrobeat",
+  "genre": "African",
+  "instrument": "Voices",
+  "style": "afrobeat",
+  "app_id": null,
+  "also_called": [
+   "afrobeat chorus",
+   "fela backing vocals"
+  ],
+  "era_region": "Nigeria and Ghana, late 1960s to present",
+  "tempo_bpm": [
+   100,
+   120
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight 16ths, the phrasing follows the vocal line",
+  "setup": "A mixed group of four to eight singers, close-miked and dry; the answers are sung with a hard attack and a short cut-off, not a choral blend.",
+  "skeleton": "The group answers the lead with two short triads, one on the 'a' of 1 and one on the 'a' of 3, each held for three steps. The top voice doubles the lead's last note and the bottom voice holds the root.",
+  "figure_length_bars": 2,
+  "repetition": "The two answers repeat for a whole verse; the group is a responder and never sings through the lead's phrase.",
+  "variation": "One answer changes shape per eight bars, usually the first opening to a first inversion, and the second answer drops out when the lead takes the 'a' of 3.",
+  "phrase_ends": "The last bar of a phrase adds a first inversion on the 'and' of 4, a short rising answer that hands the phrase back to the lead.",
+  "sections": {
+   "intro": "Group hum, no words",
+   "verse": "Two answers under the lead",
+   "pre_chorus": "Answers double into the pre-chorus",
+   "chorus": "Four held triads, higher register",
+   "bridge": "Out for the organ solo",
+   "breakdown": "Unison chant under the percussion break",
+   "solo": "Answers under the sax solo",
+   "outro": "Answers thin to a final shout"
+  },
+  "dynamics": "Answers at 5, the chorus at 6-7, the unison chant at 8; the group never sings under 4.",
+  "register": "MIDI 50..76",
+  "harmony": "Close triads in thirds and sixths, root position and first inversion; the third is chord-relative and the answers avoid sevenths.",
+  "interplay": "Answers the lead in the gaps and locks with the horn stabs; the group leaves the middle of the bar to the vocal.",
+  "fake_signs": [
+   "The group singing through the lead's phrase",
+   "A smooth choral blend on a hard, short answer",
+   "Every answer on the same beat",
+   "Full chords where the record has three voices"
+  ],
+  "references": [
+   {
+    "artist": "Fela Kuti",
+    "title": "Zombie",
+    "why": "Group answers behind the lead"
+   },
+   {
+    "artist": "Fela Kuti",
+    "title": "Water No Get Enemy",
+    "why": "Unison chant inside the vamp"
+   },
+   {
+    "artist": "Tony Allen",
+    "title": "No Accommodation for Lagos",
+    "why": "Voices trading with the horns"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Michael E. Veal, Fela: The Life and Times of an African Musical Icon, 2000",
+    "url": "",
+    "supports": "skeleton, sections, harmony, interplay"
+   },
+   {
+    "source": "John Miller Chernoff, African Rhythm and African Sensibility, 1979",
+    "url": "",
+    "supports": "interplay, dynamics"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "African/Voices/afrobeats",
+  "genre": "African",
+  "instrument": "Voices",
+  "style": "afrobeats",
+  "app_id": null,
+  "also_called": [
+   "afrobeats backing hook",
+   "lagos vocal stack"
+  ],
+  "era_region": "Lagos and Accra, 2010s to present",
+  "tempo_bpm": [
+   95,
+   115
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight 16ths",
+  "setup": "A small stack of two or three backing voices, tuned and doubled, filtered with the track; the hook is mixed under the lead and opened up in the chorus.",
+  "skeleton": "Two stacked triads, one on the 'and' of 1 and one on the 'and' of 3, each held for three steps. The group sings in close harmony and leaves the middle of the bar to the lead.",
+  "figure_length_bars": 1,
+  "repetition": "The two stacks loop as the hook; the group is part of the arrangement, not a counter-melody.",
+  "variation": "The first stack opens to a first inversion and the second returns to a root triad every four bars, and one stack is dropped when the lead fills the gap.",
+  "phrase_ends": "The last bar of a section adds a root triad on the 'a' of 4, a short pickup into the chorus.",
+  "sections": {
+   "intro": "Filtered stack, no words",
+   "verse": "Two stacks under the lead",
+   "pre_chorus": "Stacks double with the synth",
+   "chorus": "Full stack, brighter filter",
+   "bridge": "Out, lead alone",
+   "breakdown": "One stack and shaker",
+   "solo": "Stacks under the instrumental hook",
+   "outro": "Stacks thin, stop on the One"
+  },
+  "dynamics": "Stacks at 4-5, the chorus at 6; nothing above the lead.",
+  "register": "MIDI 50..76",
+  "harmony": "Close triads and first inversions; the sus4 replaces the third, and no sevenths are added.",
+  "interplay": "Answers the lead in the gaps and stays out of the kick cell; the shaker owns the 16ths.",
+  "fake_signs": [
+   "A full choir under a two-voice hook",
+   "The group doubling the lead note for note",
+   "Every stack at the same level",
+   "A dry stack in a filtered mix"
+  ],
+  "references": [
+   {
+    "artist": "Burna Boy",
+    "title": "Ye",
+    "why": "Backing stack inside the hook"
+   },
+   {
+    "artist": "Davido",
+    "title": "Fall",
+    "why": "Short harmony answer"
+   },
+   {
+    "artist": "Wizkid",
+    "title": "Ojuelegba",
+    "why": "Sparse backing under a lead"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+    "url": "",
+    "supports": "era_region"
+   },
+   {
+    "source": "No dedicated afrobeats vocal method or transcription found; the stacks are read from released recordings and production practice",
+    "url": "",
+    "supports": "skeleton, sections, harmony, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "low",
+   "harmony": "low",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "African/Voices/highlife",
+  "genre": "African",
+  "instrument": "Voices",
+  "style": "highlife",
+  "app_id": null,
+  "also_called": [
+   "highlife chorus",
+   "dance-band vocal group"
+  ],
+  "era_region": "Ghana, 1920s to 1990s",
+  "tempo_bpm": [
+   104,
+   124
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none on 4/4; the older 12/8 highlife lilts in triplets",
+  "setup": "A mixed chorus of four to six voices, close and warm, with the lead in front; the group sings in thirds and sixths and holds its notes longer than the horns.",
+  "skeleton": "Two long triads, one on the One and one on beat 3, each held for four steps, in thirds and sixths. The group is a pad behind the lead, not a rhythm part.",
+  "figure_length_bars": 2,
+  "repetition": "The two triads repeat under the verse and the chorus; the group is the harmony bed for the lead.",
+  "variation": "The first triad opens to a first inversion and the second to a root-fifth-octave every four bars, and the group drops out for the guitar solo.",
+  "phrase_ends": "The last bar shortens the second triad to two steps and answers on beat 4 and the 'and' of 4.",
+  "sections": {
+   "intro": "One held triad, no lead",
+   "verse": "Two triads under the lead",
+   "pre_chorus": "Triads double with the horns",
+   "chorus": "Full chorus, higher register",
+   "bridge": "Out for the guitar solo",
+   "breakdown": "One triad and bell",
+   "solo": "Chorus under the horn solo",
+   "outro": "Chorus thins to a final chord"
+  },
+  "dynamics": "Triads at 5, the chorus at 6, the final chord at 6; the group never covers the lead.",
+  "register": "MIDI 50..76",
+  "harmony": "Triads in thirds and sixths, root position and first inversion; sus4 replaces the third, and no jazz extensions.",
+  "interplay": "Supports the lead and doubles the horn voicings; the bell marks the cycle above the group.",
+  "fake_signs": [
+   "A pop choir singing short stabs",
+   "The group in unison where the record has thirds",
+   "Every phrase on the same triad",
+   "A wide vibrato on a plain highlife line"
+  ],
+  "references": [
+   {
+    "artist": "E.T. Mensah",
+    "title": "All for You",
+    "why": "Vocal group over the mainline"
+   },
+   {
+    "artist": "Prince Nico Mbarga",
+    "title": "Sweet Mother",
+    "why": "Long chorus under a lead"
+   },
+   {
+    "artist": "Osibisa",
+    "title": "Sunshine Day",
+    "why": "Highlife chorus in a later band"
+   }
+  ],
+  "sources": [
+   {
+    "source": "John Collins, Highlife Time, 1994",
+    "url": "",
+    "supports": "skeleton, sections, harmony, interplay"
+   },
+   {
+    "source": "J.H. Kwabena Nketia, The Music of Africa, 1974",
+    "url": "",
+    "supports": "interplay"
+   },
+   {
+    "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+    "url": "",
+    "supports": "era_region"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "African/Voices/juju",
+  "genre": "African",
+  "instrument": "Voices",
+  "style": "juju",
+  "app_id": null,
+  "also_called": [
+   "juju chorus",
+   "yoruba vocal answer"
+  ],
+  "era_region": "Nigeria, 1960s to 1980s",
+  "tempo_bpm": [
+   104,
+   124
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight 16ths",
+  "setup": "A small group of four voices, close and dry, answering the lead in Yoruba; the group is mixed behind the talking drum.",
+  "skeleton": "Two quiet answers in close harmony, one on beat 2 and one on beat 4, each held for two steps. The group answers the lead and the talking drum, and never takes the lead itself.",
+  "figure_length_bars": 2,
+  "repetition": "The two answers repeat under the verse; the group is a responder in the interlock.",
+  "variation": "The first answer becomes a sus4 and the second returns to a root triad every four bars, and both drop out when the pedal steel takes a phrase.",
+  "phrase_ends": "The last bar adds a root triad on the 'and' of 3 and answers the drum on the 'and' of 4.",
+  "sections": {
+   "intro": "One answer, no lead",
+   "verse": "Two answers under the lead",
+   "pre_chorus": "Answers double with the drum",
+   "chorus": "Full answers under the chorus",
+   "bridge": "Out for the talking-drum feature",
+   "breakdown": "Unison answer and shekere",
+   "solo": "Answers under the pedal-steel solo",
+   "outro": "Answers thin, final hit"
+  },
+  "dynamics": "Answers at 4-5, the last at 6; the group stays under the talking drum and the lead.",
+  "register": "MIDI 50..76",
+  "harmony": "Close triads and sus4 shapes, root position and first inversion; no sevenths.",
+  "interplay": "Answers the lead and the talking drum and stays out of the guitar interlock's steps.",
+  "fake_signs": [
+   "A loud group over the talking drum",
+   "The group singing through the lead's phrase",
+   "Every answer on the same beat",
+   "A smooth choir in a dry, close mix"
+  ],
+  "references": [
+   {
+    "artist": "King Sunny Ade",
+    "title": "Synchro System",
+    "why": "Group answers behind the lead"
+   },
+   {
+    "artist": "King Sunny Ade",
+    "title": "Ja Funmi",
+    "why": "Short answers inside the interlock"
+   },
+   {
+    "artist": "Ebenezer Obey",
+    "title": "Aimasiko",
+    "why": "Vocal group answering a lead"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Christopher Alan Waterman, Juju: A Social History and Ethnography of an African Popular Music, 1990",
+    "url": "",
+    "supports": "skeleton, sections, harmony, interplay"
+   },
+   {
+    "source": "J.H. Kwabena Nketia, The Music of Africa, 1974",
+    "url": "",
+    "supports": "interplay"
+   },
+   {
+    "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+    "url": "",
+    "supports": "era_region"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "African/Voices/soukous",
+  "genre": "African",
+  "instrument": "Voices",
+  "style": "soukous",
+  "app_id": null,
+  "also_called": [
+   "soukous chorus",
+   "congo vocal answer"
+  ],
+  "era_region": "Congo, 1970s to 1990s",
+  "tempo_bpm": [
+   118,
+   138
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight 16ths with a hard forward drive",
+  "setup": "A mixed chorus of four to six voices, bright and close, in thirds and sixths; the group answers the lead and doubles the guitar line at the top.",
+  "skeleton": "Four short chorus answers on the 'and' of each beat, in thirds and sixths. The group answers the lead in the gaps the sebene leaves, and the top voice doubles the guitar line.",
+  "figure_length_bars": 2,
+  "repetition": "The four answers repeat through the sebene; the group is another interlocking strand.",
+  "variation": "The second answer becomes a sus4 and the fourth returns to a root triad every four bars, and the group drops out for the guitar solo.",
+  "phrase_ends": "The last bar answers through beats 3 and 4 with two rising root triads and first inversions.",
+  "sections": {
+   "intro": "One answer, no lead",
+   "verse": "Light answers under the lead",
+   "pre_chorus": "Answers double into the break",
+   "chorus": "Full chorus over the sebene",
+   "bridge": "Out for the guitar solo",
+   "breakdown": "One held triad and bell",
+   "solo": "Chorus under the lead guitar",
+   "outro": "Chorus thins, stop on the One"
+  },
+  "dynamics": "Answers at 5, the chorus at 6-7; the group never covers the guitars.",
+  "register": "MIDI 50..76",
+  "harmony": "Root triads, first inversions and sus4 shapes; no sevenths in the sebene answers.",
+  "interplay": "Locks to the guitar interlock and the bell, and leaves the bass cell alone.",
+  "fake_signs": [
+   "A soft pop chorus under the sebene",
+   "Long pads instead of short answers",
+   "The group singing over the guitars instead of between them",
+   "Every answer on the same beat"
+  ],
+  "references": [
+   {
+    "artist": "Franco and le TPOK Jazz",
+    "title": "Mario",
+    "why": "Chorus answers inside the sebene"
+   },
+   {
+    "artist": "Kanda Bongo Man",
+    "title": "Kwasa Kwasa",
+    "why": "Short answers over a fast sebene"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Gary Stewart, Rumba on the River: A History of the Popular Music of the Two Congos, 2000",
+    "url": "",
+    "supports": "skeleton, sections"
+   },
+   {
+    "source": "Bob W. White, Rumba Rules: The Politics of Dance Music in Mobutu's Zaire, 2008",
+    "url": "",
+    "supports": "interplay"
+   },
+   {
+    "source": "Graeme Ewens, Congo Colossus: The Life and Legacy of Franco and OK Jazz, 1994",
+    "url": "",
+    "supports": "era_region"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "African/Voices/mbalax",
+  "genre": "African",
+  "instrument": "Voices",
+  "style": "mbalax",
+  "app_id": null,
+  "also_called": [
+   "mbalax response",
+   "griot answer"
+  ],
+  "era_region": "Senegal, 1970s to present",
+  "tempo_bpm": [
+   112,
+   128
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight 16ths with sabar phrasing implying 12/8",
+  "setup": "A group of four to eight voices in unison, close and dry, answering the griot; no harmony stack, the power is in the unison.",
+  "skeleton": "The group answers the griot in unison: a held root on the One, a third on the 'and' of 2 and a fifth on beat 3. One line, no harmony, the whole group on the same note.",
+  "figure_length_bars": 1,
+  "repetition": "The answer repeats after every griot phrase; the group is a single voice with many throats.",
+  "variation": "The third becomes a fourth and the fifth becomes a third every four bars, and the group drops out when the tama takes a phrase.",
+  "phrase_ends": "The last bar answers on the 'and' of 3, the 'and' of 4 and the 'a' of 4 with a fourth, fifth and root.",
+  "sections": {
+   "intro": "One held root, no lead",
+   "verse": "Unison answers under the griot",
+   "pre_chorus": "Answers double with the sabar",
+   "chorus": "Full unison response",
+   "bridge": "Out for the tama feature",
+   "breakdown": "Unison and shaker",
+   "solo": "Answers under the sax",
+   "outro": "Answers thin, final shout"
+  },
+  "dynamics": "Answers at 5, the chorus at 7, the final shout at 8; the unison is the loudest thing in the arrangement.",
+  "register": "MIDI 50..76",
+  "harmony": "Unison only, in the mode of the song; no triads and no sevenths, because the harmony is carried by the instruments.",
+  "interplay": "Answers the griot after his phrase and leaves the sabar's 16ths alone; the tama answers the group in turn.",
+  "fake_signs": [
+   "A harmonised choir in a unison tradition",
+   "The group singing through the griot's phrase",
+   "A soft, breathy answer where the record shouts",
+   "Every answer on the same beat"
+  ],
+  "references": [
+   {
+    "artist": "Youssou N'Dour",
+    "title": "Immigres",
+    "why": "Unison response behind the griot"
+   },
+   {
+    "artist": "Youssou N'Dour",
+    "title": "Set",
+    "why": "Group shout in the chorus"
+   },
+   {
+    "artist": "Etoile de Dakar",
+    "title": "Thiely",
+    "why": "Early mbalax vocal response"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+    "url": "",
+    "supports": "sections, era_region"
+   },
+   {
+    "source": "No dedicated mbalax vocal method in English; the unison response is read from recordings and from the genre literature",
+    "url": "",
+    "supports": "skeleton, harmony, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "harmony": "low",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "African/Voices/amapiano",
+  "genre": "African",
+  "instrument": "Voices",
+  "style": "amapiano",
+  "app_id": null,
+  "also_called": [
+   "amapiano hook",
+   "log-drum vocal"
+  ],
+  "era_region": "South Africa, 2016 to present",
+  "tempo_bpm": [
+   110,
+   115
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight 16ths, laid back",
+  "setup": "A soft, filtered lead doubled at the octave, or a small group in unison; the hook is mixed low and treated as another texture.",
+  "skeleton": "A soft hook doubled at the octave: the root on the 'a' of 1 and the root on the 'a' of 3, each held for three steps. The group is a texture rather than a lead.",
+  "figure_length_bars": 1,
+  "repetition": "The two-note hook loops for a whole section and is often filtered out entirely.",
+  "variation": "The first note becomes a single octave and the second drops an octave every four bars, so the two halves answer each other.",
+  "phrase_ends": "The last bar before a drop turns the second note into a single octave and adds a doubled root on the 'a' of 4.",
+  "sections": {
+   "intro": "Filtered hook, no words",
+   "verse": "Hook under the lead",
+   "pre_chorus": "Hook filters open with the pads",
+   "chorus": "Full hook, brighter filter",
+   "bridge": "Out, pads only",
+   "breakdown": "One note and shaker",
+   "solo": "Hook under the log-drum solo",
+   "outro": "Hook thins, stop"
+  },
+  "dynamics": "The hook sits at 4, the chorus at 5; never above the pads or the lead.",
+  "register": "MIDI 50..76",
+  "harmony": "Root and octave only; the extended harmony belongs to the Rhodes and the pads.",
+  "interplay": "Sits in the gaps between the log-drum cell and the lead; the shaker is the only constant.",
+  "fake_signs": [
+   "A full choir under a log-drum track",
+   "A busy vocal counter-melody against the lead",
+   "A dry, unprocessed hook in a filtered mix",
+   "Every note at the same length"
+  ],
+  "references": [
+   {
+    "artist": "Kabza De Small and DJ Maphorisa",
+    "title": "eMcimbini",
+    "why": "Filtered hook under the log drum"
+   },
+   {
+    "artist": "MFR Souls",
+    "title": "Love You Tonight",
+    "why": "Soft vocal texture in the drop"
+   },
+   {
+    "artist": "Kabza De Small",
+    "title": "Sponono",
+    "why": "Octave-doubled hook against the pads"
+   }
+  ],
+  "sources": [
+   {
+    "source": "No dedicated amapiano vocal method or transcription found; the hook is read from released recordings and South African production practice",
+    "url": "",
+    "supports": "skeleton, harmony, interplay"
+   },
+   {
+    "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+    "url": "",
+    "supports": "sections, dynamics"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "low",
+   "harmony": "low",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "African/Voices/ethio-jazz",
+  "genre": "African",
+  "instrument": "Voices",
+  "style": "ethio-jazz",
+  "app_id": null,
+  "also_called": [
+   "ethiopian jazz vocal",
+   "tezeta vocal"
+  ],
+  "era_region": "Ethiopia, 1960s to present",
+  "tempo_bpm": [
+   84,
+   112
+  ],
+  "meters": [
+   {
+    "meter": "6/8",
+    "grouping": "6+6"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; a genuine 6/8 on a 12-step grid, not a triplet shuffle",
+  "setup": "A solo voice or a small unison group, close and warm, with the vibrato held back; the vocal carries the head with the horns, not against them.",
+  "skeleton": "The group sings the head in unison: root held from beat 1 through the 3rd 16th, third on the 5th 16th, fourth on the 7th, fifth on the 9th and flat seventh on the 11th. One line, the tezeta colour in the flat seventh.",
+  "figure_length_bars": 2,
+  "repetition": "The head repeats at the start and end of the form; the vocal sings the mode rather than the changes.",
+  "variation": "The fourth becomes the third and the flat seventh becomes the fifth every four bars, and the group drops out for the organ solo.",
+  "phrase_ends": "The last bar turns inside the second group with a fifth, third and root, the cadence the horns answer.",
+  "sections": {
+   "intro": "One voice states the mode",
+   "verse": "Head under the lead",
+   "pre_chorus": "Head doubled by the horns",
+   "chorus": "Full unison head",
+   "bridge": "Out for the organ solo",
+   "breakdown": "One voice and hand drums",
+   "solo": "Head under the sax solo",
+   "outro": "Head thins, stop on the tonic"
+  },
+  "dynamics": "The head sits at 5, the flat seventh at 5, the final root at 6; the voice never covers the vibraphone.",
+  "register": "MIDI 50..76",
+  "harmony": "Modal minor: root, third, fourth, fifth, flat seventh. The flat seventh is the mode's own seventh, not a dominant colour, and the group sings in unison.",
+  "interplay": "Sings the head with the horns and leaves the two dotted quarters to the bass and kebero.",
+  "fake_signs": [
+   "A 4/4 vocal over a 6/8 head",
+   "A harmonised choir in a unison tradition",
+   "A big pop vibrato on a plain tezeta line",
+   "A major third in a minor-mode head"
+  ],
+  "references": [
+   {
+    "artist": "Mulatu Astatke",
+    "title": "Yegelle Tezeta",
+    "why": "Vocal head over the vibraphone vamp"
+   },
+   {
+    "artist": "Mulatu Astatke",
+    "title": "Yekermo Sew",
+    "why": "Unison head with the horns"
+   },
+   {
+    "artist": "Hailu Mergia",
+    "title": "Tche Belew",
+    "why": "Vocal in a later ethio-jazz group"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Francis Falceto, Ethiopiques series liner notes, Buda Musique, 1994-2013",
+    "url": "",
+    "supports": "sections, harmony"
+   },
+   {
+    "source": "No dedicated ethio-jazz vocal method found; the head is read from the recordings and the liner notes",
+    "url": "",
+    "supports": "skeleton, interplay"
+   },
+   {
+    "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+    "url": "",
+    "supports": "era_region"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "African/Voices/gnawa",
+  "genre": "African",
+  "instrument": "Voices",
+  "style": "gnawa",
+  "app_id": null,
+  "also_called": [
+   "gnawa response",
+   "qraqeb chorus"
+  ],
+  "era_region": "Morocco, rural gnawa and the 1960s fusion scene",
+  "tempo_bpm": [
+   92,
+   128
+  ],
+  "meters": [
+   {
+    "meter": "6/8",
+    "grouping": "6+6"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; a 6/8 cycle on a 12-step grid that thickens but never swings",
+  "setup": "A group of men in unison, close and dry, answering the guembri; no harmony, no reverb, the sound of a room full of voices.",
+  "skeleton": "The group response in unison: root held across the first group, fifth on the 4th 16th, root on the second group, flat seventh on the 9th and fourth on the 11th. One line, answered by the guembri's call.",
+  "figure_length_bars": 2,
+  "repetition": "The response repeats for the whole cycle and can go on for twenty minutes; density rises by adding voices, not by changing the line.",
+  "variation": "The first fifth becomes a fourth and the flat seventh becomes a fifth every four cycles, and the group drops out for one cycle under the guembri.",
+  "phrase_ends": "The cycle does not cadence; the last bar slows and stops on the root with the low drum.",
+  "sections": {
+   "intro": "One voice, no iron",
+   "verse": "Response under the guembri",
+   "pre_chorus": "Response thickens with the iron",
+   "chorus": "Full trance chorus",
+   "bridge": "Response under the guembri solo",
+   "breakdown": "Voices and iron only",
+   "solo": "Response under the sax",
+   "outro": "Response slows, stops on the root"
+  },
+  "dynamics": "The response sits at 5, the trance chorus at 7, the final root at 7; the group is the loudest layer after the iron.",
+  "register": "MIDI 50..76",
+  "harmony": "Unison only, in the mode of the cycle; no triads and no sevenths, because the guembri carries the harmony.",
+  "interplay": "Answers the guembri's call and leaves the iron's pattern untouched; the two alternate, never overlap.",
+  "fake_signs": [
+   "A harmonised choir in a unison tradition",
+   "A 4/4 response under the iron",
+   "A tempo rise instead of a density rise",
+   "A big reverb on a dry room sound"
+  ],
+  "references": [
+   {
+    "artist": "Maleem Mahmoud Ghania with Pharoah Sanders",
+    "title": "The Trance of Seven Colors",
+    "why": "Unison response under the guembri"
+   },
+   {
+    "artist": "Randy Weston",
+    "title": "Blue Moses",
+    "why": "Gnawa chant inside a jazz group"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Randy Weston with Willard Jenkins, African Rhythms: The Autobiography of Randy Weston, 2010",
+    "url": "",
+    "supports": "sections, interplay"
+   },
+   {
+    "source": "No dedicated gnawa vocal method found; the response is read from recordings and from Weston's account",
+    "url": "",
+    "supports": "skeleton, harmony, interplay"
+   },
+   {
+    "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+    "url": "",
+    "supports": "era_region"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "low",
+   "harmony": "low",
+   "interplay": "low"
+  }
+ }
+]

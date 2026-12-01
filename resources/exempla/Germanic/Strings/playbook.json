@@ -1,0 +1,502 @@
+[
+  {
+    "id": "Germanic/Strings/waltz",
+    "genre": "Germanic",
+    "instrument": "Strings",
+    "style": "waltz",
+    "app_id": null,
+    "also_called": [
+      "Viennese-waltz",
+      "German-waltz"
+    ],
+    "era_region": "Vienna and the German-speaking Alps, about 1800 to the present",
+    "tempo_bpm": [
+      132,
+      176
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the Viennese lift is a slight early beat 2 in performance, not a triplet subdivision",
+    "setup": "Two violins, viola and cello, arco, light bow near the fingerboard, no vibrato on the afterbeats; the cello takes the root and the first violin the top voice.",
+    "skeleton": "One bowed chord per bar. The section attacks on beat 1 and holds through the bar, with the cello on the root and the first violin on the top voice; there is no afterbeat chop, because the accordion owns beats 2 and 3.",
+    "figure_length_bars": 1,
+    "repetition": "One bow per bar for four or eight bars; the chord changes, the bowing does not.",
+    "variation": "A re-bow on beat 3 in bars 3 and 7, and an inner voice that steps to the first inversion in the last bar of a phrase.",
+    "phrase_ends": "At a strain end the section re-bows on beat 3 and lets the chord ring into the next downbeat; no crescendo and no fill.",
+    "sections": {
+      "intro": "Cello and viola only, one long tonic across two bars.",
+      "verse": "One bow per bar, soft, under the accordion's afterbeats.",
+      "pre_chorus": "Not a standard section; a dominant pedal held for two bars while the melody climbs.",
+      "chorus": "Refrain: a re-bow on every beat, first violins up an octave, harder attack.",
+      "bridge": "Trio: two violins in thirds, no cello, often in the new key.",
+      "breakdown": "Strings out, or the cello alone on the root for four bars.",
+      "solo": "Hold the pad under the violin or clarinet solo and re-bow only at phrase ends.",
+      "outro": "Final tonic, one bow, held until the drums stop."
+    },
+    "dynamics": "Beat 1 at 6, no accent inside the bar; the chorus re-bows at 7, 6 and 6. The bow speed is even, so the chord blooms rather than pulses.",
+    "register": "MIDI 48..86 (two violins, viola and cello; middle C = 60 = C3)",
+    "harmony": "Triads with the third in the middle; the cello doubles the root. First inversion at phrase ends, the octave added in the refrain, no sevenths, no divisi in the verse.",
+    "interplay": "The pad sits under the accordion's afterbeats and the clarinet's melody, and leaves beat 1's attack to bass and kick. The strings sustain what the accordion cannot hold.",
+    "fake_signs": [
+      "A chop on every beat",
+      "Vibrato on every note",
+      "The melody doubled by the first violins",
+      "A crescendo across the bar",
+      "A cello line that walks instead of holding the root"
+    ],
+    "references": [
+      {
+        "artist": "Johann Strauss II",
+        "title": "An der schoenen blauen Donau",
+        "why": "The string body sustains under the wind melody; listen to the long bow and the clean re-bow, not a chop on every beat."
+      },
+      {
+        "artist": "Johann Strauss II",
+        "title": "Geschichten aus dem Wienerwald",
+        "why": "The slow introduction shows the strings as a cushion before the waltz proper; the bowing stays light even when the tune arrives."
+      },
+      {
+        "artist": "Johann Strauss II",
+        "title": "Kaiser-Walzer",
+        "why": "A large-form waltz with a march-like introduction; the string pad never doubles the melody."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ivan Galamian, Principles of Violin Playing and Teaching, 1962",
+        "url": "",
+        "supports": "setup, dynamics, register"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration (3rd ed.), 2002",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Don Michael Randel (ed.), The Harvard Dictionary of Music (4th ed.), 2003",
+        "url": "",
+        "supports": "era_region, meters, tempo_bpm"
+      },
+      {
+        "source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Volume 8: Europe, 2000",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Germanic waltz string method or dataset found; the bowed pad is reconstructed from the dance description and general string practice",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Germanic/Strings/landler",
+    "genre": "Germanic",
+    "instrument": "Strings",
+    "style": "landler",
+    "app_id": null,
+    "also_called": [
+      "Laendler",
+      "Austrian-landler"
+    ],
+    "era_region": "Austria, Bavaria and Switzerland, 18th century to the present",
+    "tempo_bpm": [
+      76,
+      104
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; beat 2 is clipped short, not swung",
+    "setup": "Two violins and cello, arco; the second violin takes the clipped beat-2 chord and the cello anchors the root-position chords.",
+    "skeleton": "Two-bar phrase. The chord is clipped to one 16th on beat 2 and bowed long on beat 3; beat 1 is left to the bass. Bar 2 turns the beat-3 chord to the first inversion as the answer.",
+    "figure_length_bars": 2,
+    "repetition": "The two-bar phrase repeats; the clipped beat 2 is the identifier and stays short even in the refrain.",
+    "variation": "The first bar may take the inversion on beat 3, so the answer is stated twice; in the trio the two violins play in thirds with no cello.",
+    "phrase_ends": "Every second bar answers; at the strain end the beat-3 chord is held and the section stops before the drums land on beat 1.",
+    "sections": {
+      "intro": "Cello alone, two bars of the root, no rhythm.",
+      "verse": "The two-bar cell, light; beat 2 clipped, beat 3 ringing.",
+      "pre_chorus": "Not standard; a dominant pedal with no rhythm under a clarinet lead-in.",
+      "chorus": "Refrain: the beat-3 chord an octave higher, fuller snare above it, the clip unchanged.",
+      "bridge": "Trio: two violins in thirds, cello out, often a key change.",
+      "breakdown": "Strings out; the bass and melody carry four bars.",
+      "solo": "Soft pad under the clarinet or accordion solo, answering only at phrase ends.",
+      "outro": "The last phrase slows; the final beat-1 chord is held, not re-attacked."
+    },
+    "dynamics": "Beat 2 at 4 (a short, light stroke), beat 3 at 5; the answer at 6. The clip comes from the bow, not from a lower dynamic.",
+    "register": "MIDI 48..82 (two violins and cello; middle C = 60 = C3)",
+    "harmony": "Triads, first inversion on the answer; the cello root is never doubled by the viola, so the middle stays clear for the melody.",
+    "interplay": "The clipped beat-2 chord answers the side stick; the long beat-3 chord rings with the melody's landing. Beat 1 belongs to bass and kick, and the section does not fill at the two-bar join.",
+    "fake_signs": [
+      "An even beat 2",
+      "A chord on beat 1",
+      "A long beat-2 chord, which turns the Landler into a waltz",
+      "A crescendo through the two bars",
+      "A fill at the phrase join"
+    ],
+    "references": [
+      {
+        "artist": "Gustav Mahler",
+        "title": "Symphony No. 1, second movement",
+        "why": "A Landler in a concert work; the string answer is short on beat 2, long on beat 3, and the two-bar phrase is easy to follow."
+      },
+      {
+        "artist": "Franz Schubert",
+        "title": "Landler from 36 Originaltaenze, D. 365",
+        "why": "Short piano Landler with a clear two-bar phrase; the string answer can be heard as the second bar's beat-3 chord."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ivan Galamian, Principles of Violin Playing and Teaching, 1962",
+        "url": "",
+        "supports": "setup, dynamics, register"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration (3rd ed.), 2002",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Don Michael Randel (ed.), The Harvard Dictionary of Music (4th ed.), 2003",
+        "url": "",
+        "supports": "era_region, meters, tempo_bpm"
+      },
+      {
+        "source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Volume 8: Europe, 2000",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Germanic landler string method or dataset found; the clipped two-bar answer is reconstructed from the dance description",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Germanic/Strings/polka",
+    "genre": "Germanic",
+    "instrument": "Strings",
+    "style": "polka",
+    "app_id": null,
+    "also_called": [
+      "Bohemian-polka",
+      "Bavarian-polka"
+    ],
+    "era_region": "Bohemia, Bavaria and Austria, about 1830 to the present",
+    "tempo_bpm": [
+      116,
+      152
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the bounce comes from the two beats, not from a swung subdivision",
+    "setup": "Two violins, viola and cello; the cello bows the root and fifth on beat 1, the upper strings pluck a short chord on the 'and' of 1 and on beat 2, close to the bridge for a dry sound.",
+    "skeleton": "The cello marks beat 1 with the root and fifth; the violins and viola pluck a three-note chord on the 'and' of 1 and again on beat 2, both short. The second pluck is the push into the next bar.",
+    "figure_length_bars": 1,
+    "repetition": "The cello note and the two plucks repeat every bar for a strain; a string section in a polka band is a rhythm part, not a melody part.",
+    "variation": "The 'and' of 1 pluck moves to the first inversion in bars 3 and 7; the last bar of a strain drops that pluck and leaves the drums' fill alone.",
+    "phrase_ends": "The phrase ends with the beat-2 pluck cut short; the last bar of a strain leaves a rest on beat 2 so the brass answer is heard.",
+    "sections": {
+      "intro": "Four bars of the 'and' of 1 pluck under a drum roll, cello on the beat.",
+      "verse": "The cello on beat 1 and both plucks, soft.",
+      "pre_chorus": "Not standard; a two-bar stop with one pluck held on beat 2.",
+      "chorus": "Refrain: the plucks an octave higher, first violins on top, harder.",
+      "bridge": "Trio: viola and cello only, side stick, often a key change.",
+      "breakdown": "Strings out for two bars, then a four-bar build back in.",
+      "solo": "Plucks under the clarinet or trumpet solo, never under the verse melody.",
+      "outro": "Tag: cello on beat 1, then the final beat-2 pluck, cut short."
+    },
+    "dynamics": "The cello on beat 1 at 6, the 'and' of 1 at 5 and beat 2 at 6; refrain 7 and 6. The pluck is short: a ringing pizzicato turns the two-beat into a smear.",
+    "register": "MIDI 48..84 (two violins, viola and cello; middle C = 60 = C3)",
+    "harmony": "Root and fifth on beat 1, plain triads in the first two inversions on the afterbeats; the cello is the only low voice. No sevenths, no open strings ringing through the next chord.",
+    "interplay": "Locks with the bass and tuba on beat 1 and with the accordion's afterbeats and the snare on beat 2; the upper strings answer, not a counter-melody.",
+    "fake_signs": [
+      "Arco chords on every beat",
+      "A long ringing pizzicato",
+      "A pluck on beat 1 with the bass",
+      "The melody doubled by the first violins",
+      "Every pluck with the same voicing"
+    ],
+    "references": [
+      {
+        "artist": "Johann Strauss II",
+        "title": "Tritsch-Tratsch-Polka",
+        "why": "A fast concert polka; the string afterbeats are short and the downbeat stays with the bass."
+      },
+      {
+        "artist": "Jaromir Vejvoda",
+        "title": "Beer Barrel Polka",
+        "why": "The best-known polka tune; listen to the pluck on beat 2 and the push on the 'and' of 2."
+      },
+      {
+        "artist": "Bedrich Smetana",
+        "title": "Polka from The Bartered Bride",
+        "why": "A stage polka with a plain two-beat frame and a four-bar phrase; the afterbeats never ring into beat 1."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Charles Keil and Angeliki V. Keil, Polka Happiness, 1992",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Ivan Galamian, Principles of Violin Playing and Teaching, 1962",
+        "url": "",
+        "supports": "setup, dynamics, register"
+      },
+      {
+        "source": "Don Michael Randel (ed.), The Harvard Dictionary of Music (4th ed.), 2003",
+        "url": "",
+        "supports": "era_region, meters, tempo_bpm"
+      },
+      {
+        "source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Volume 8: Europe, 2000",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Germanic polka string method or dataset found; the pizzicato afterbeats are reconstructed from the band description and the Keil ethnography",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Germanic/Strings/zwiefacher",
+    "genre": "Germanic",
+    "instrument": "Strings",
+    "style": "zwiefacher",
+    "app_id": null,
+    "also_called": [
+      "Zwiefach",
+      "Zwiefache"
+    ],
+    "era_region": "Bavaria, especially Lower Bavaria and the Hallertau, 18th century to the present",
+    "tempo_bpm": [
+      116,
+      144
+    ],
+    "meters": [
+      {
+        "meter": "3/4+2/4",
+        "grouping": "4+4+4+4+4"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none; the only irregularity is the 3/4 to 2/4 switch, and the quarter pulse stays constant",
+    "setup": "Two violins and cello, arco; the chord is held across the 3/4 bar and re-bowed on the 2/4 downbeat, with a short answer on the 2/4 beat 2.",
+    "skeleton": "One 20-step cycle. The 3/4 bar is one long chord from beat 1; the 2/4 bar re-bows the chord on its downbeat and clips it on beat 2. The switch is heard as a new bow, not as a new rhythm.",
+    "figure_length_bars": 1,
+    "repetition": "The pair repeats as one cycle; the long 3/4 chord and the short 2/4 answer never swap places in this folder.",
+    "variation": "The 2/4 beat-2 chord turns to the first inversion in the second cycle; in the refrain the 2/4 downbeat is bowed with a harder attack.",
+    "phrase_ends": "Four or eight cycles end with the short 2/4 chord; the last cycle holds the 3/4 downbeat chord and stops before the final crash.",
+    "sections": {
+      "intro": "One cycle, cello only on the two downbeats.",
+      "verse": "The long and short pair, soft, with the switch audible in the bow.",
+      "pre_chorus": "Not standard; one cycle with the 3/4 chord only, then silence.",
+      "chorus": "Refrain: fuller, both downbeats re-bowed harder, first violins on top.",
+      "bridge": "Trio: two violins in thirds, no cello, often a key change.",
+      "breakdown": "Strings out for one cycle; the dancers keep the steps.",
+      "solo": "Long chords under the clarinet or violin solo, following the pair.",
+      "outro": "The last cycle slows in the 2/4 bar; the final 3/4 chord is held."
+    },
+    "dynamics": "3/4 downbeat at 6, 2/4 downbeat at 6, 2/4 beat 2 at 5; refrain 7 and 6. The two downbeats must match, or the pair sounds like a limping waltz.",
+    "register": "MIDI 48..82 (two violins and cello; middle C = 60 = C3)",
+    "harmony": "Triads, root position on both downbeats, first inversion on the 2/4 beat-2 answer. The same voicing on both downbeats makes the meter, not the harmony, the event.",
+    "interplay": "Locks with the bass and kick on both downbeats and with the accordion's 2/4 answer. No fill across the bar line; the dancers need the pair.",
+    "fake_signs": [
+      "A chord on every beat, which hides the switch",
+      "A short 3/4 chord and a long 2/4 chord",
+      "A crescendo into the 2/4 bar",
+      "A fill at the bar line",
+      "The same bowing in both bars"
+    ],
+    "references": [
+      {
+        "artist": "Kapelle Hallertau",
+        "title": "Eisenkeilnest",
+        "why": "A 1953 recording of an Altbayrischer Zwiefacher; the string or wind pad re-bows at the switch instead of filling across it."
+      },
+      {
+        "artist": "Dachauer Bauernkapelle",
+        "title": "Die neun Doerfer",
+        "why": "A 1929 recording; the pair repeats without a tempo change and the long chord stays on the 3/4 downbeat."
+      },
+      {
+        "artist": "Dellnhauser Musikanten",
+        "title": "Suserl",
+        "why": "A sung and played zwiefacher; the melody and the chord answers both mark the pair."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Felix Hoerburger, Die Zwiefachen: Gestaltung und Umgestaltung der Tanzmelodien im noerdlichen Altbayern, 1956",
+        "url": "",
+        "supports": "meters, sections, phrase_ends, variation"
+      },
+      {
+        "source": "Ivan Galamian, Principles of Violin Playing and Teaching, 1962",
+        "url": "",
+        "supports": "setup, dynamics, register"
+      },
+      {
+        "source": "Don Michael Randel (ed.), The Harvard Dictionary of Music (4th ed.), 2003",
+        "url": "",
+        "supports": "era_region, meters, tempo_bpm"
+      },
+      {
+        "source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Volume 8: Europe, 2000",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Germanic zwiefacher string method or dataset found; the long and short bowing is reconstructed from Hoerburger's dance study",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Germanic/Strings/marsch",
+    "genre": "Germanic",
+    "instrument": "Strings",
+    "style": "marsch",
+    "app_id": null,
+    "also_called": [
+      "German-march",
+      "parade-march"
+    ],
+    "era_region": "Germany and Austria, 18th century to the present",
+    "tempo_bpm": [
+      96,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; even two-beat, no dotted or swung subdivision in the section",
+    "setup": "Violins, viola and cello, arco, broad bow, no vibrato; the cello doubles the tenor horn on the root.",
+    "skeleton": "A full three-note chord on each of the two beats, even weight, no offbeat. The chord is held for the whole beat so the snare's 16ths are heard above it.",
+    "figure_length_bars": 1,
+    "repetition": "The two chords repeat for the whole strain; the only change is the re-attack on the 'and' of 1 in the second bar of a phrase.",
+    "variation": "The second bar re-articulates the 'and' of 1; at the break strain the section drops to viola and cello and plays an octave lower.",
+    "phrase_ends": "The last bar of a strain adds a chord on the 'and' of 2 and lands on beat 1 with the bass drum; the final chord rings but the bass drum still marks the beat.",
+    "sections": {
+      "intro": "Four bars of the tonic chord on both beats.",
+      "verse": "Block chords, even, under the melody.",
+      "pre_chorus": "Not standard; a dominant chord held under a snare roll.",
+      "chorus": "Second strain or trio: fuller, first violins up an octave, key change.",
+      "bridge": "Break strain: viola and cello only, softer, then a build back.",
+      "breakdown": "Strings out, or one chord per bar while the bass drum marks the beat.",
+      "solo": "Block chords under the clarinet or trumpet solo, both downbeats kept.",
+      "outro": "Final strain, beat-1 chord held while the bass drum lands."
+    },
+    "dynamics": "Both beats at 6; the trio at 7 and 6. Even weight, no swell: the bass drum and snare carry the accent.",
+    "register": "MIDI 48..84 (violins, viola and cello; middle C = 60 = C3)",
+    "harmony": "Root-position triads, no inversions, no sevenths; the chord is a block that supports the brass, not a voice-leading exercise.",
+    "interplay": "Locks with the bass drum and the brass on both downbeats and leaves the 16th-note detail to the snare and melody.",
+    "fake_signs": [
+      "A chord on beat 2 only",
+      "A dotted or swung bowing",
+      "A crescendo in every bar",
+      "An offbeat answer borrowed from the polka",
+      "The first violins playing the melody"
+    ],
+    "references": [
+      {
+        "artist": "Johann Gottfried Piefke",
+        "title": "Preussens Gloria",
+        "why": "A parade march with even downbeats; the string or wind body holds both beats and the snare carries the detail."
+      },
+      {
+        "artist": "Carl Teike",
+        "title": "Alte Kameraden",
+        "why": "A concert march with a clear trio; the string body thickens at the trio without syncopating."
+      },
+      {
+        "artist": "Ludwig van Beethoven",
+        "title": "Yorckscher Marsch",
+        "why": "A short march with a strict two-beat; the chords are square and the bass drum is the floor."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Samuel Adler, The Study of Orchestration (3rd ed.), 2002",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Ivan Galamian, Principles of Violin Playing and Teaching, 1962",
+        "url": "",
+        "supports": "setup, dynamics, register"
+      },
+      {
+        "source": "Don Michael Randel (ed.), The Harvard Dictionary of Music (4th ed.), 2003",
+        "url": "",
+        "supports": "era_region, meters, tempo_bpm"
+      },
+      {
+        "source": "Timothy Rice, James Porter and Chris Goertzen (eds.), The Garland Encyclopedia of World Music, Volume 8: Europe, 2000",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Germanic marsch string method or dataset found; the block chords are reconstructed from general string practice",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  }
+]

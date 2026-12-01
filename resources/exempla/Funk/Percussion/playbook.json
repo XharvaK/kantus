@@ -1,0 +1,637 @@
+[
+  {
+    "id": "Funk/Percussion/70s-funk",
+    "genre": "Funk",
+    "instrument": "Percussion",
+    "style": "70s-funk",
+    "app_id": null,
+    "also_called": [
+      "James Brown hand percussion",
+      "conga and cowbell funk"
+    ],
+    "era_region": "US, about 1968-1979",
+    "tempo_bpm": [
+      95,
+      115
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; congas sit on the straight 16th grid, with a light long-short lift in the shaker on some recordings",
+    "setup": "One or two congas (open, slap and muted tones), a metal cowbell, a tambourine and a shaker, played by one or two percussionists and close-miked dry",
+    "skeleton": "Cowbell marks the One and beat 3; congas answer with an open tone on the 'and' of 2 and the 'and' of 4, a slap on the 'and' of 1 and the 'and' of 3, and muted strokes on 2 and 4; tambourine doubles the backbeat and the shaker runs 8ths.",
+    "figure_length_bars": 1,
+    "repetition": "One bar held for 8 or 16 bars; the percussion states the pocket and never narrates the arrangement",
+    "variation": "Adds one low open tone on the 'a' of 4 or moves a slap from the 'and' of 1 to the 'a' of 1, no more than once every four bars",
+    "phrase_ends": "At bar 4 a single open tone replaces the last slap; at bar 8 a two-beat conga run and a cowbell accent land the band on the One",
+    "sections": {
+      "intro": "Cowbell alone on the One for 2 bars, then shaker and congas enter",
+      "verse": "Cowbell on the One and 3, conga answers on the offbeats, tambourine on 2 and 4",
+      "pre_chorus": "Congas double the snare pickup in the last bar and the cowbell drops out",
+      "chorus": "Shaker moves to 16ths, cowbell adds the 'and' of 2, congas open on every offbeat",
+      "bridge": "Cowbell and muted congas only under the horn break",
+      "breakdown": "One cowbell hit per bar, or congas alone under the vocal call",
+      "solo": "Same cell with one extra open tone per bar behind the soloist",
+      "outro": "Vamp and fade, or a final cowbell and conga hit on the One"
+    },
+    "dynamics": "Cowbell 9 on the One and 7 on beat 3; conga opens 7-8, slaps 8, mutes 4-5; tambourine 6 on the backbeat; shaker 3-4 so it never covers the vocal",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks with the kick on the One and the snare backbeat; leaves the vocal midrange and the guitar scratch clear, and answers the horn stabs only at phrase ends",
+    "fake_signs": [
+      "Congas play a continuous Latin tumbao that fights the straight funk 16ths",
+      "Cowbell on every beat instead of the One and beat 3",
+      "Open and slap tones struck at the same velocity",
+      "Shaker programmed as stiff 16ths with no downbeat accent",
+      "Tambourine doubled on both the backbeat and the offbeats at once"
+    ],
+    "references": [
+      {
+        "artist": "James Brown",
+        "title": "Give It Up or Turnit a Loose",
+        "why": "Conga and cowbell drive over a one-chord vamp while the vocal keeps the centre"
+      },
+      {
+        "artist": "Kool & the Gang",
+        "title": "Jungle Boogie",
+        "why": "Cowbell and tambourine lock to the backbeat without crowding the chant"
+      },
+      {
+        "artist": "The Meters",
+        "title": "Look-Ka Py Py",
+        "why": "Sparse second-line percussion under a New Orleans funk groove"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Allan Slutsky and Chuck Silverman, The Funkmasters: The Great James Brown Rhythm Sections 1960-1973, 1997",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Jim Payne, Funk Drumming, 1982",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Rickey Vincent, Funk: The Music, the People, and the Rhythm of the One, 1996",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Funk/Percussion/p-funk",
+    "genre": "Funk",
+    "instrument": "Percussion",
+    "style": "p-funk",
+    "app_id": null,
+    "also_called": [
+      "Parliament hand percussion",
+      "mothership percussion"
+    ],
+    "era_region": "US, about 1975-1983",
+    "tempo_bpm": [
+      92,
+      112
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the backbeat sits slightly behind the grid and the congas answer late",
+    "setup": "Congas tuned low, cowbell, shaker and tambourine, often with a second percussionist; room mics are left open so the tails blur into the chant",
+    "skeleton": "Cowbell marks the One and the 'and' of 2; congas play a lazy open tone on beat 2 and the 'and' of 3, a slap on the 'and' of 4 and mutes between; shaker and tambourine fill the long gaps rather than the bar.",
+    "figure_length_bars": 2,
+    "repetition": "A two-bar cell held for 8 to 16 bars, with the second bar deliberately open for a tom or guitar answer",
+    "variation": "The second bar drops the 'and' of 2 cowbell and adds a low open tone on the 'a' of 4; the change comes every 4 bars, not every bar",
+    "phrase_ends": "At bar 4 the congas leave the last beat silent; at bar 8 a low open tone and a tambourine shake answer the guitar or synth line",
+    "sections": {
+      "intro": "Cowbell and shaker under the synth sweep; congas enter with a low open tone",
+      "verse": "Sparse cowbell and conga answers, tambourine on 2 and 4 only",
+      "pre_chorus": "Congas double the stop on beat 4, then drop out",
+      "chorus": "Group chant over fuller congas and shaker, cowbell on the One",
+      "bridge": "Hand percussion and chants only, kit out",
+      "breakdown": "One cowbell hit per bar with room for the vocal call",
+      "solo": "Two-bar cell continues with one extra open tone at the 8-bar line",
+      "outro": "Chant and fade over the same cell"
+    },
+    "dynamics": "Cowbell 8 on the One and 6 elsewhere; conga opens 7, slaps 8, mutes 4; shaker 3-4 so it stays under the chant",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Leaves the middle of the bar to the bass and chant; answers the guitar with one low tone at phrase ends and never doubles the kit fill",
+    "fake_signs": [
+      "Busy 16th shaker that fills the space the style needs",
+      "Congas quantised to the same length as the kit hits",
+      "Cowbell on every beat instead of the One",
+      "Percussion mixed dry with no tail",
+      "Tambourine on every 8th through the chant"
+    ],
+    "references": [
+      {
+        "artist": "Parliament",
+        "title": "Give Up the Funk (Tear the Roof off the Sucker)",
+        "why": "Cowbell and hand percussion under a group chant with wide space between hits"
+      },
+      {
+        "artist": "Funkadelic",
+        "title": "One Nation Under a Groove",
+        "why": "Laid-back percussion with long gaps and a heavy backbeat"
+      },
+      {
+        "artist": "Bootsy Collins",
+        "title": "I'd Rather Be with You",
+        "why": "Sparse percussion around a slow, round bass riff"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rickey Vincent, Funk: The Music, the People, and the Rhythm of the One, 1996",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Jim Payne, Funk Drumming, 1982",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "No dedicated P-Funk hand-percussion method found; idiom details synthesized from general funk percussion practice",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Funk/Percussion/minneapolis-funk",
+    "genre": "Funk",
+    "instrument": "Percussion",
+    "style": "minneapolis-funk",
+    "app_id": null,
+    "also_called": [
+      "Minneapolis sound percussion",
+      "LinnDrum hand percussion"
+    ],
+    "era_region": "US (Minneapolis), about 1982-1989",
+    "tempo_bpm": [
+      100,
+      118
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the machine grid is rigid and the live percussion is clipped against it",
+    "setup": "Congas, cowbell, tambourine and shaker over a LinnDrum or DMX pattern, close-miked and gated so no tail survives",
+    "skeleton": "Cowbell marks the One and the 'and' of 2; muted congas play every 8th with one open tone on the 'and' of 3 and a slap on the 'and' of 4; tambourine doubles the machine clap on 2 and 4 and the shaker stays on 16ths.",
+    "figure_length_bars": 1,
+    "repetition": "One bar repeated without change for 8 bars; the machine grid is the point and the percussion must not humanise it",
+    "variation": "A single open tone on the 'a' of 4 replaces the last mute every fourth bar, or the tambourine drops for one bar before the chorus",
+    "phrase_ends": "Bar 4 ends with a tambourine shake; bar 8 adds a conga slap on the 'a' of 4 and a cowbell accent on the One",
+    "sections": {
+      "intro": "Machine clap and cowbell only",
+      "verse": "Muted congas and shaker under the clipped vocal",
+      "pre_chorus": "Tambourine roll and conga pickup in the last 2 beats",
+      "chorus": "Open conga tones on the offbeats, cowbell on the One, tambourine louder",
+      "bridge": "Congas and cowbell only, machine out",
+      "breakdown": "Cowbell and handclaps, congas drop",
+      "solo": "Same cell with fills only at 8-bar lines",
+      "outro": "Cell continues under the edit and stops hard on the One"
+    },
+    "dynamics": "Cowbell 8 on the One; conga slaps 7, mutes 4; tambourine 6 on 2 and 4; shaker 3 with no accent so it reads as part of the machine",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks to the machine clap and kick; leaves the synth stabs and the vocal clear and never fills the machine's gaps",
+    "fake_signs": [
+      "Hand percussion with long room tails over a dry machine groove",
+      "Congas playing a live Latin pattern instead of clipped offbeats",
+      "Tambourine out of time with the machine clap",
+      "Cowbell doubling the machine clap on every beat",
+      "Shaker so loud it masks the vocal"
+    ],
+    "references": [
+      {
+        "artist": "Prince",
+        "title": "1999",
+        "why": "Machine clap and cowbell with clipped hand percussion around the vocal"
+      },
+      {
+        "artist": "The Time",
+        "title": "Jungle Love",
+        "why": "Dry congas and tambourine under a live band with a machine-tight pulse"
+      },
+      {
+        "artist": "Sheila E.",
+        "title": "The Glamorous Life",
+        "why": "Percussion-led Minneapolis groove with congas mixed forward"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rickey Vincent, Funk: The Music, the People, and the Rhythm of the One, 1996",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Minneapolis hand-percussion method found; idiom details synthesized from Minneapolis-sound production practice",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Funk/Percussion/funk-rock",
+    "genre": "Funk",
+    "instrument": "Percussion",
+    "style": "funk-rock",
+    "app_id": null,
+    "also_called": [
+      "rock-funk percussion",
+      "heavy funk hand percussion"
+    ],
+    "era_region": "US, about 1983-1995",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the percussion sits on the straight 16ths with the rock backbeat",
+    "setup": "Congas and cowbell over a loud rock kit, tambourine on the backbeat and shaker under the riff, close-miked and compressed",
+    "skeleton": "Cowbell marks the One and beat 3; congas play open tones on the 'and' of 2 and 4 with slaps on the 'and' of 1 and 3; tambourine doubles the snare and the shaker pushes 16ths.",
+    "figure_length_bars": 1,
+    "repetition": "One bar for 8 bars; the percussion is a layer on the riff, not a solo voice",
+    "variation": "Adds a slap on the 'a' of 3 and drops the shaker for one bar before the chorus",
+    "phrase_ends": "Bar 4 ends with a tambourine shake; bar 8 has a conga and cowbell hit on the 'a' of 4 and the One",
+    "sections": {
+      "intro": "Cowbell alone with the guitar riff",
+      "verse": "Congas on the offbeats, tambourine on 2 and 4",
+      "pre_chorus": "Shaker drops, tambourine roll and conga pickup",
+      "chorus": "Cowbell and congas hit every offbeat, tambourine louder",
+      "bridge": "Cowbell and muted congas under the half-time riff",
+      "breakdown": "Congas alone over the bass riff",
+      "solo": "Same cell with a slap on the 'a' of 4 each bar",
+      "outro": "Final cowbell and conga hit on the One"
+    },
+    "dynamics": "Cowbell 9 on the One; slaps 8-9; opens 7; tambourine 7 on 2 and 4; shaker 3-4 under the guitars",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks to the kick and snare, never to the guitar riff; leaves the riff's low mids clear and answers the crash only at section changes",
+    "fake_signs": [
+      "Latin tumbao congas over a straight rock backbeat",
+      "Percussion mixed soft under a loud kit",
+      "Cowbell on every beat in a style built on the One and beat 3",
+      "Congas and tambourine playing the same accents",
+      "Long room tails on a dry riff"
+    ],
+    "references": [
+      {
+        "artist": "Red Hot Chili Peppers",
+        "title": "Give It Away",
+        "why": "Percussion layer over a hard funk-rock riff without crowding it"
+      },
+      {
+        "artist": "Living Colour",
+        "title": "Cult of Personality",
+        "why": "Cowbell and tambourine against a heavy backbeat"
+      },
+      {
+        "artist": "Extreme",
+        "title": "Get the Funk Out",
+        "why": "Hand percussion under a fast funk-rock groove"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Allan Slutsky and Chuck Silverman, The Funkmasters: The Great James Brown Rhythm Sections 1960-1973, 1997",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Jim Payne, Funk Drumming, 1982",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Rickey Vincent, Funk: The Music, the People, and the Rhythm of the One, 1996",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Funk/Percussion/go-go",
+    "genre": "Funk",
+    "instrument": "Percussion",
+    "style": "go-go",
+    "app_id": null,
+    "also_called": [
+      "Washington go-go percussion",
+      "cowbell go-go"
+    ],
+    "era_region": "US (Washington, D.C.), about 1976-1995",
+    "tempo_bpm": [
+      90,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "swung 16ths, long-short about 60-66% on each beat",
+    "setup": "Congas, cowbell, shaker and tambourine played live with the kit; the cowbell is the lead voice and the congas carry the swing, all mixed forward",
+    "skeleton": "Cowbell plays a long-short pair inside every beat; congas answer with open tones on the third triplet of beats 1 and 3 and the fifth triplet of beats 2 and 4, slaps on the One and beat 3 and the third triplet of beats 2 and 4, and mutes on 2 and 4; shaker and tambourine run the triplet grid.",
+    "figure_length_bars": 1,
+    "repetition": "The cell runs continuously for the whole set, with no hard stops and no bar-long silences",
+    "variation": "One extra open tone on the last triplet of beat 4 every second bar, or the tambourine drops for a bar under a chant",
+    "phrase_ends": "At 8-bar lines the congas play a two-beat open-and-slap run and the cowbell accents the One; the groove never actually stops",
+    "sections": {
+      "intro": "Cowbell and congas alone, chant over the top",
+      "verse": "Full cell, shaker and tambourine under the call-and-response",
+      "pre_chorus": "Congas double the chant rhythm, cowbell stays",
+      "chorus": "Cowbell louder, tambourine on every swung 8th, congas open on the offbeats",
+      "bridge": "Percussion break, kit out, congas and cowbell only",
+      "breakdown": "Cowbell and chant, then a conga roll back in",
+      "solo": "Same cell under the horn or guitar solo",
+      "outro": "Cell fades or segues into the next song"
+    },
+    "dynamics": "Cowbell 8 on every beat with 9 on the One; slaps 7-8; opens 6-7; shaker 3-4; tambourine 5-6",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks with the kick on every beat and with the chant; the congas answer the snare ghosts and the tambourine stays out of the lead vocal",
+    "fake_signs": [
+      "Straight 16ths instead of the go-go long-short swing",
+      "Cowbell only on the One and 3",
+      "Congas playing a fixed Latin pattern",
+      "Tambourine on the straight grid",
+      "Percussion stopping between sections"
+    ],
+    "references": [
+      {
+        "artist": "Trouble Funk",
+        "title": "Pump Me Up",
+        "why": "Cowbell and congas carry a continuous go-go groove under the chant"
+      },
+      {
+        "artist": "E.U.",
+        "title": "Da Butt",
+        "why": "Swung percussion under a call-and-response chant"
+      },
+      {
+        "artist": "Chuck Brown & the Soul Searchers",
+        "title": "Bustin' Loose",
+        "why": "Congas and cowbell over a long vamp with no hard section stops"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Kip Lornell and Charles C. Stephenson Jr., The Beat: Go-Go Music from Washington, D.C., 2009",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Jim Payne, Funk Drumming, 1982",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "No dedicated go-go percussion method found; idiom details synthesized from the go-go band tradition",
+        "url": "",
+        "supports": ""
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Funk/Percussion/jazz-funk",
+    "genre": "Funk",
+    "instrument": "Percussion",
+    "style": "jazz-funk",
+    "app_id": null,
+    "also_called": [
+      "fusion hand percussion",
+      "Rhodes-funk percussion"
+    ],
+    "era_region": "US, about 1971-1982",
+    "tempo_bpm": [
+      95,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; light 16ths with a softer attack than 70s funk",
+    "setup": "Congas, shaker, cowbell and clave played lightly; the percussion colours the vamp and stays under the Rhodes and the soloist",
+    "skeleton": "Cowbell marks the One; congas play open tones on the 'and' of 2 and 4 with soft slaps on the 'and' of 3 and mutes under the opens; the shaker runs 16ths and the clave marks a 3-2 pattern across two bars.",
+    "figure_length_bars": 2,
+    "repetition": "A two-bar cell repeated over the vamp, with the clave pattern cycling every two bars",
+    "variation": "The second bar adds a low open tone on the 'a' of 3 and drops the cowbell on beat 3",
+    "phrase_ends": "At bar 4 the congas leave beat 4 open; at bar 8 a soft clave and conga answer lead into the solo",
+    "sections": {
+      "intro": "Shaker and clave under the Rhodes vamp",
+      "verse": "Light congas and cowbell, shaker on 16ths",
+      "pre_chorus": "Congas double the harmonic stop, then leave space",
+      "chorus": "Fuller congas and cowbell, shaker up",
+      "bridge": "Clave and congas only under the new key",
+      "breakdown": "Shaker and clave alone",
+      "solo": "Two-bar cell with one extra open tone at the 8-bar line",
+      "outro": "Vamp and fade, percussion last to drop"
+    },
+    "dynamics": "Cowbell 6 on the One; conga opens 5-6, slaps 6, mutes 3-4; shaker 2-3; clave 5",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks with the ride and the bass, leaves the Rhodes comping and the soloist clear and never doubles the bass line",
+    "fake_signs": [
+      "Loud 70s funk congas over a light jazz-funk vamp",
+      "Clave pattern that does not cycle every two bars",
+      "Shaker accenting every 16th equally",
+      "Cowbell louder than the ride and the comping",
+      "Percussion with no dynamic drop under the solo"
+    ],
+    "references": [
+      {
+        "artist": "Herbie Hancock",
+        "title": "Chameleon",
+        "why": "Sparse percussion colours under a long synth vamp"
+      },
+      {
+        "artist": "The Crusaders",
+        "title": "Put It Where You Want It",
+        "why": "Light congas and shaker under a jazz-funk groove"
+      },
+      {
+        "artist": "Weather Report",
+        "title": "Birdland",
+        "why": "Percussion colours the arrangement rather than driving it"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Jim Payne, Funk Drumming, 1982",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Rickey Vincent, Funk: The Music, the People, and the Rhythm of the One, 1996",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated jazz-funk percussion method found; idiom details synthesized from fusion percussion practice",
+        "url": "",
+        "supports": ""
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Funk/Percussion/boogie",
+    "genre": "Funk",
+    "instrument": "Percussion",
+    "style": "boogie",
+    "app_id": null,
+    "also_called": [
+      "electro-funk percussion",
+      "boogie hand percussion"
+    ],
+    "era_region": "US, about 1980-1985",
+    "tempo_bpm": [
+      108,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the pulse is machine-tight and the percussion is clipped to it",
+    "setup": "Congas, cowbell, shaker and tambourine over a drum machine; short, dry and clipped, with the cowbell mixed forward",
+    "skeleton": "Cowbell marks every beat; congas play muted 8ths with opens on the 'and' of 1 and 3 and slaps on the 'and' of 2 and 4; tambourine doubles the clap on 2 and 4 and the shaker runs 16ths.",
+    "figure_length_bars": 1,
+    "repetition": "One bar locked to the machine for 8 or 16 bars",
+    "variation": "A single open tone on the 'a' of 4 every fourth bar, or the tambourine drops for the pre-chorus",
+    "phrase_ends": "Bar 4 ends with a shaker pickup; bar 8 adds a cowbell accent and a conga slap on the 'a' of 4",
+    "sections": {
+      "intro": "Cowbell and shaker with the machine",
+      "verse": "Muted congas, tambourine on 2 and 4",
+      "pre_chorus": "Tambourine roll, congas drop out",
+      "chorus": "Open congas on the offbeats, cowbell louder",
+      "bridge": "Cowbell and congas only",
+      "breakdown": "Shaker and handclaps, congas out",
+      "solo": "Same cell under the synth solo",
+      "outro": "Cell continues into the edit and stops on the One"
+    },
+    "dynamics": "Cowbell 8 on every beat; conga slaps 7, mutes 4; tambourine 6; shaker 3",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks to the machine kick and clap; leaves the synth stabs and the vocal clear and never plays a fill that the machine would not",
+    "fake_signs": [
+      "Live congas with long tails over a dry machine groove",
+      "Cowbell only on the One",
+      "Shaker on 8ths instead of 16ths",
+      "Tambourine out of phase with the clap",
+      "Congas soloing through the verse"
+    ],
+    "references": [
+      {
+        "artist": "D-Train",
+        "title": "You're the One for Me",
+        "why": "Cowbell and hand percussion over a machine groove built for the floor"
+      },
+      {
+        "artist": "The Gap Band",
+        "title": "Outstanding",
+        "why": "Clipped percussion under a boogie bass and synth hook"
+      },
+      {
+        "artist": "Evelyn \"Champagne\" King",
+        "title": "I'm in Love",
+        "why": "Dry tambourine and congas against a dancefloor pulse"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rickey Vincent, Funk: The Music, the People, and the Rhythm of the One, 1996",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "sections, setup"
+      },
+      {
+        "source": "No dedicated boogie hand-percussion method found; idiom details synthesized from boogie production practice",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  }
+]

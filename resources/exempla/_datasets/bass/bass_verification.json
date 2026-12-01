@@ -1,0 +1,554 @@
+[
+ {
+  "name": "The Lucerne Groove Library",
+  "official": 200,
+  "licence": "no url",
+  "quote_found": "not stated",
+  "quote": "not stated",
+  "genres": [
+   "Pop",
+   "Rock",
+   "Funk",
+   "Jazz",
+   "Blues",
+   "Disco-Dance",
+   "Soul-RnB",
+   "Country",
+   "Electronic",
+   "Metal",
+   "Caribbean",
+   "Hip-Hop"
+  ]
+ },
+ {
+  "name": "FiloBass",
+  "official": 200,
+  "licence": 200,
+  "quote_found": "yes",
+  "quote": "FiloBass may be used only for non-commercial research purposes.",
+  "genres": [
+   "Jazz"
+  ]
+ },
+ {
+  "name": "IDMT-SMT-Bass-Single-Track",
+  "official": 200,
+  "licence": 200,
+  "quote_found": "yes",
+  "quote": "The dataset is provided for evaluation purpose under the Creative Commons licence CC BY-NC-ND 4.0",
+  "genres": [
+   "Blues",
+   "Rock",
+   "Funk",
+   "Brazilian"
+  ]
+ },
+ {
+  "name": "MDB-bass-synth",
+  "official": 200,
+  "licence": 200,
+  "quote_found": "yes",
+  "quote": "MDB-bass-synth is licensed under the Creative Commons Attribution-NonCommercial 4.0 International License (CC BY-NC 4.0).",
+  "genres": []
+ },
+ {
+  "name": "GigaMIDI (extended v2.0.0)",
+  "official": 200,
+  "licence": 200,
+  "quote_found": "yes",
+  "quote": "The dataset is distributed under the Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0) license.",
+  "genres": [
+   "Pop",
+   "Rock",
+   "Metal",
+   "Jazz",
+   "Funk",
+   "Soul-RnB",
+   "Blues",
+   "Electronic",
+   "Hip-Hop",
+   "Latin",
+   "Country",
+   "Gospel"
+  ]
+ },
+ {
+  "name": "Cambridge-MT Mixing Secrets Free Multitrack Download Library",
+  "official": 200,
+  "licence": 200,
+  "quote_found": "yes",
+  "quote": "While I’m inclined to feel that this does fall within the general spirit of ’educational use’, it hasn’t been specifically agreed with contr",
+  "genres": [
+   "Pop",
+   "Rock",
+   "ProgRock",
+   "Metal",
+   "Funk",
+   "Soul-RnB",
+   "Blues",
+   "Jazz",
+   "Latin",
+   "Caribbean",
+   "Country",
+   "Hip-Hop",
+   "Electronic",
+   "Disco-Dance",
+   "Ballad-Songwriter",
+   "Cinematic"
+  ]
+ },
+ {
+  "name": "wikiloops public jam tracks with bass",
+  "official": 200,
+  "licence": 200,
+  "quote_found": "yes",
+  "quote": "the track may not be sold or made available in any way that aims at generating revenue",
+  "genres": [
+   "Jazz",
+   "Funk",
+   "Blues",
+   "Rock",
+   "Pop",
+   "Metal",
+   "Caribbean",
+   "Hip-Hop",
+   "Electronic",
+   "Country",
+   "Latin",
+   "Brazilian",
+   "World-Europe"
+  ]
+ },
+ {
+  "name": "MUSDB18",
+  "official": 200,
+  "licence": 200,
+  "quote_found": "yes",
+  "quote": "MUSDB18 is provided for educational purposes only and the material contained in them should not be used for any commercial purpose without t",
+  "genres": [
+   "Pop",
+   "Rock",
+   "Metal",
+   "Electronic",
+   "Hip-Hop",
+   "Country",
+   "Jazz",
+   "Caribbean",
+   "Ballad-Songwriter"
+  ]
+ },
+ {
+  "name": "MUSDB18-HQ",
+  "official": 200,
+  "licence": 200,
+  "quote_found": "yes",
+  "quote": "MUSDBHQ: is provided for educational purposes only and the material contained in them should not be used for any commercial purpose without ",
+  "genres": [
+   "Pop",
+   "Rock",
+   "Metal",
+   "Electronic",
+   "Hip-Hop",
+   "Country",
+   "Jazz",
+   "Caribbean",
+   "Ballad-Songwriter"
+  ]
+ },
+ {
+  "name": "The 'Recording Secrets' Free Backing Stems Download Library (Cambridge-MT)",
+  "official": 200,
+  "licence": 200,
+  "quote_found": "yes",
+  "quote": "All downloads from this site are provided free of charge for educational purposes only, and the material contained in them should not be use",
+  "genres": [
+   "Pop",
+   "Rock",
+   "Metal",
+   "Hip-Hop",
+   "Soul-RnB",
+   "Blues",
+   "Ballad-Songwriter",
+   "Caribbean",
+   "Disco-Dance"
+  ]
+ },
+ {
+  "name": "DSD100",
+  "official": 200,
+  "licence": "no url",
+  "quote_found": "not stated",
+  "quote": "not stated",
+  "genres": [
+   "Pop",
+   "Rock",
+   "Metal",
+   "Electronic",
+   "Hip-Hop",
+   "Jazz",
+   "Caribbean",
+   "Country"
+  ]
+ },
+ {
+  "name": "The Easton Ellises c't remix stems",
+  "official": 200,
+  "licence": 200,
+  "quote_found": "yes",
+  "quote": "The band released them under Creative Commons license CC BY-NC-SA 3.0. You are allowed to share the songs and your remix on the internet for",
+  "genres": [
+   "Rock",
+   "Pop"
+  ]
+ },
+ {
+  "name": "MoisesDB",
+  "official": 200,
+  "licence": 200,
+  "quote_found": "yes",
+  "quote": "MoisesDB is distributed under the Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License (CC BY-NC-SA 4.0).",
+  "genres": []
+ },
+ {
+  "name": "RWC Music Database (RWC 2.0 re-release, with archived SMF)",
+  "official": 200,
+  "licence": 200,
+  "quote_found": "yes",
+  "quote": "Creative Commons Attribution Non Commercial Share Alike 4.0 International",
+  "genres": [
+   "Pop",
+   "Jazz",
+   "Rock",
+   "Funk",
+   "Soul-RnB",
+   "Blues",
+   "Latin",
+   "Caribbean",
+   "African",
+   "World-Europe"
+  ]
+ },
+ {
+  "name": "DadaGP (GuitarPro tablature corpus)",
+  "official": 200,
+  "licence": "no url",
+  "quote_found": "not stated",
+  "quote": "not stated",
+  "genres": [
+   "Pop",
+   "Rock",
+   "ProgRock",
+   "Metal",
+   "Jazz",
+   "Blues",
+   "Electronic"
+  ]
+ },
+ {
+  "name": "PDMX (Public Domain MusicXML)",
+  "official": 200,
+  "licence": 200,
+  "quote_found": "yes",
+  "quote": "Creative Commons Attribution 4.0 International",
+  "genres": [
+   "Pop",
+   "Rock",
+   "Jazz",
+   "Blues",
+   "Country",
+   "Latin"
+  ]
+ },
+ {
+  "name": "RWC Music Database: Jazz Music (RWC-MDB-J-2001), RWC 2.0 re-release",
+  "official": 200,
+  "licence": 200,
+  "quote_found": "yes",
+  "quote": "In 2026, the dataset was released under the Creative Commons Attribution-NonCommercial 4.0 International license",
+  "genres": [
+   "Jazz",
+   "Latin"
+  ]
+ },
+ {
+  "name": "Weimar Jazz Database: beat-wise bass pitch (WJD v2.2 and v2.3)",
+  "official": 200,
+  "licence": 200,
+  "quote_found": "yes",
+  "quote": "The Weimar Jazz Database is released under the Open Data Commons Open DataBase License (ODbL)",
+  "genres": [
+   "Jazz"
+  ]
+ },
+ {
+  "name": "WJD bass note transcriptions (Jazztube CSV export)",
+  "official": 200,
+  "licence": 200,
+  "quote_found": "yes",
+  "quote": "The Weimar Jazz Database is released under the Open Data Commons Open DataBase License (ODbL)",
+  "genres": [
+   "Jazz"
+  ]
+ },
+ {
+  "name": "MASD (MSD AllMusic Style Dataset)",
+  "official": 200,
+  "licence": "no url",
+  "quote_found": "not stated",
+  "quote": "not stated",
+  "genres": [
+   "Pop",
+   "Rock",
+   "Metal",
+   "Jazz",
+   "Funk",
+   "Soul-RnB",
+   "Gospel",
+   "Blues",
+   "Hip-Hop",
+   "Latin",
+   "Country",
+   "Caribbean",
+   "Electronic"
+  ]
+ },
+ {
+  "name": "Lakh MIDI Dataset v0.1 (LMD)",
+  "official": 200,
+  "licence": 200,
+  "quote_found": "yes",
+  "quote": "The Lakh MIDI Dataset is distributed with a CC-BY 4.0 license",
+  "genres": [
+   "Pop",
+   "Rock",
+   "Metal",
+   "Jazz",
+   "Funk",
+   "Soul-RnB",
+   "Blues",
+   "Electronic",
+   "Hip-Hop",
+   "Latin",
+   "Country"
+  ]
+ },
+ {
+  "name": "Los Angeles MIDI Dataset (LAMD)",
+  "official": 200,
+  "licence": 200,
+  "quote_found": "yes",
+  "quote": "cc-by-nc-sa-4.0",
+  "genres": [
+   "Pop",
+   "Rock",
+   "Metal",
+   "Jazz",
+   "Funk",
+   "Soul-RnB",
+   "Blues",
+   "Electronic",
+   "Hip-Hop",
+   "Latin",
+   "Country"
+  ]
+ },
+ {
+  "name": "MetaMIDI Dataset (MMD)",
+  "official": 200,
+  "licence": "no url",
+  "quote_found": "not stated",
+  "quote": "not stated",
+  "genres": [
+   "Pop",
+   "Rock",
+   "Metal",
+   "Jazz",
+   "Funk",
+   "Soul-RnB",
+   "Blues",
+   "Electronic",
+   "Hip-Hop",
+   "Latin",
+   "Country"
+  ]
+ },
+ {
+  "name": "Slakh2100 (Synthesized Lakh)",
+  "official": 200,
+  "licence": 200,
+  "quote_found": "yes",
+  "quote": "Slakh2100 and Flakh2100 are licensed under a Creative Commons Attribution 4.0 International License.",
+  "genres": [
+   "Pop",
+   "Rock",
+   "Metal",
+   "Jazz",
+   "Funk",
+   "Soul-RnB",
+   "Blues",
+   "Electronic",
+   "Hip-Hop",
+   "Latin",
+   "Country"
+  ]
+ },
+ {
+  "name": "top-MAGD (MSD AllMusic Top Genre Dataset)",
+  "official": 200,
+  "licence": "no url",
+  "quote_found": "not stated",
+  "quote": "not stated",
+  "genres": [
+   "Pop",
+   "Rock",
+   "Electronic",
+   "Hip-Hop",
+   "Jazz",
+   "Latin",
+   "Soul-RnB",
+   "Country",
+   "Caribbean",
+   "Blues"
+  ]
+ },
+ {
+  "name": "MedleyDB 1.0",
+  "official": 200,
+  "licence": 200,
+  "quote_found": "yes",
+  "quote": "MedleyDB is offered free of charge for non-commercial research use only under the terms of the Creative Commons Attribution Noncommercial Li",
+  "genres": [
+   "Rock",
+   "Jazz",
+   "Pop",
+   "Cinematic",
+   "Ballad-Songwriter",
+   "World-Europe",
+   "Electronic",
+   "Hip-Hop"
+  ]
+ },
+ {
+  "name": "MedleyDB 2.0",
+  "official": 200,
+  "licence": 200,
+  "quote_found": "yes",
+  "quote": "MedleyDB is offered free of charge for non-commercial research use only under the terms of the Creative Commons Attribution Noncommercial Li",
+  "genres": [
+   "Rock",
+   "Jazz",
+   "Pop",
+   "Cinematic",
+   "Ballad-Songwriter",
+   "World-Europe",
+   "Electronic"
+  ]
+ },
+ {
+  "name": "Native Instruments Free Stems Tracks",
+  "official": 200,
+  "licence": 200,
+  "quote_found": "yes",
+  "quote": "Licensee shall not have the right to reproduce and/or otherwise use the Product and all related websites, user interfaces, software componen",
+  "genres": [
+   "Hip-Hop",
+   "Electronic",
+   "Disco-Dance",
+   "Caribbean"
+  ]
+ },
+ {
+  "name": "XMIDI",
+  "official": 200,
+  "licence": "no url",
+  "quote_found": "not stated",
+  "quote": "not stated",
+  "genres": [
+   "Rock",
+   "Pop",
+   "Country",
+   "Jazz"
+  ]
+ },
+ {
+  "name": "Ray Brown Aligned Basslines",
+  "official": 200,
+  "licence": 200,
+  "quote_found": "yes",
+  "quote": "license: mit",
+  "genres": [
+   "Jazz",
+   "Latin"
+  ]
+ },
+ {
+  "name": "Steve Gilmore Aligned Basslines",
+  "official": 200,
+  "licence": 200,
+  "quote_found": "yes",
+  "quote": "license: mit",
+  "genres": [
+   "Jazz"
+  ]
+ },
+ {
+  "name": "Jazz Trio Database (JTD)",
+  "official": 200,
+  "licence": 200,
+  "quote_found": "yes",
+  "quote": "The MIT License (MIT)",
+  "genres": [
+   "Jazz"
+  ]
+ },
+ {
+  "name": "IDMT-SMT-Bass",
+  "official": 200,
+  "licence": 200,
+  "quote_found": "yes",
+  "quote": "The dataset is provided for evaluation purpose under the Creative Commons licence CC BY-NC-ND 4.0",
+  "genres": []
+ },
+ {
+  "name": "BASS-dB Multitrack recordings",
+  "official": 200,
+  "licence": 200,
+  "quote_found": "yes",
+  "quote": "Attribution-NonCommercial-ShareAlike 2.0",
+  "genres": [
+   "Metal",
+   "Pop",
+   "Rock",
+   "Hip-Hop",
+   "Electronic",
+   "Ballad-Songwriter"
+  ]
+ },
+ {
+  "name": "The Open Multitrack Testbed",
+  "official": 200,
+  "licence": 200,
+  "quote_found": "yes",
+  "quote": "especially those we can make available under Creative Commons licenses",
+  "genres": [
+   "Pop",
+   "Rock",
+   "Metal",
+   "Jazz",
+   "Electronic"
+  ]
+ },
+ {
+  "name": "QUASI Database (QUaero Audio SIgnals)",
+  "official": 200,
+  "licence": 200,
+  "quote_found": "yes",
+  "quote": "Both the mixes and the original sources are provided under Creative Commons licences.",
+  "genres": [
+   "Rock",
+   "Pop",
+   "Metal",
+   "Hip-Hop"
+  ]
+ }
+]

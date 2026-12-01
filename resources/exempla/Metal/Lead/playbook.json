@@ -1,0 +1,1094 @@
+[
+  {
+    "id": "Metal/Lead/doom-metal",
+    "genre": "Metal",
+    "instrument": "Lead",
+    "style": "doom-metal",
+    "app_id": null,
+    "also_called": [
+      "doom-lead",
+      "slow-modal-lead"
+    ],
+    "era_region": "UK and US, 1970 to present",
+    "tempo_bpm": [
+      50,
+      75
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none; behind the beat",
+    "setup": "A Les Paul or SG with humbuckers through a loud valve amp and a wah, with a delay for the long notes; the neck pickup is rolled back for the slow lines.",
+    "skeleton": "A slow modal line on the tonic: the root held for six 16ths with wide vibrato, then the flat third answering on beat 3 and bent up a whole step. The rests are as long as the notes and the line moves in whole and half notes rather than 16ths.",
+    "figure_length_bars": 2,
+    "repetition": "One phrase per bar, repeated with small changes for 8 or 16 bars.",
+    "variation": "A bend is held longer, the flat third drops to the second, or the last note is left to feedback.",
+    "phrase_ends": "The phrase ends on a long bent root that decays with the rhythm section; there is no fast run.",
+    "sections": {
+      "intro": "Feedback and one long note, or silence until the verse.",
+      "verse": "Short modal answers in the gaps between vocal lines; the riff stays with the rhythm guitar.",
+      "pre_chorus": "Usually absent; a slow bend up to the fifth.",
+      "chorus": "A wider, higher line with the wah open, doubled by the organ.",
+      "bridge": "A clean modal line over the organ, or a feedback drone.",
+      "breakdown": "One held bend with the full-band stop.",
+      "solo": "The main solo: slow bends, long notes, and a return to the riff at the end.",
+      "outro": "A final bent root left to feedback."
+    },
+    "dynamics": "Soft attack, long sustain, a wide vibrato on every held note; the line never competes with the vocal.",
+    "register": "MIDI 52..79 (E3 to G5)",
+    "harmony": "E Aeolian with b5 as a passing tone; the flat third is bent to the fourth and the sixth is used only at the top of a phrase.",
+    "interplay": "Leaves the riff to the rhythm guitar and the midrange to the vocal; the lead answers the vocal line, not the riff.",
+    "fake_signs": [
+      "A fast pentatonic run over a whole-note riff",
+      "A bright, bridge-pickup tone with no neck warmth",
+      "Every phrase ending on the same bend",
+      "A wide reverb that hides the articulation",
+      "A lead that doubles the riff instead of answering it"
+    ],
+    "references": [
+      {
+        "artist": "Black Sabbath",
+        "title": "Black Sabbath",
+        "why": "Iommi's slow modal fills and wide vibrato"
+      },
+      {
+        "artist": "Candlemass",
+        "title": "Solitude",
+        "why": "The flat-third bends at the top of each phrase"
+      },
+      {
+        "artist": "Electric Wizard",
+        "title": "Funeralopolis",
+        "why": "A fuzz lead that dissolves into noise"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Robert Walser, Running with the Devil: Power, Gender, and Madness in Heavy Metal Music, 1993",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "Ian Christe, Sound of the Beast: The Complete Headbanging History of Heavy Metal, 2003",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated metal lead transcription dataset found; the phrasing and target notes are drawn from the recordings named above",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Metal/Lead/sludge",
+    "genre": "Metal",
+    "instrument": "Lead",
+    "style": "sludge",
+    "app_id": null,
+    "also_called": [
+      "sludge-lead",
+      "noise-lead"
+    ],
+    "era_region": "US South and Midwest, late 1980s to present",
+    "tempo_bpm": [
+      60,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none; loose and dragging",
+    "setup": "A down-tuned guitar through a fuzz and a wah, with a long delay; the lead is often a noise solo rather than a melody.",
+    "skeleton": "A blues-scale noise line: a bent root, a dead-note scrape, the flat third, then the fourth sliding into a long fifth. The phrasing is behind the beat and the scrapes are as loud as the pitches.",
+    "figure_length_bars": 2,
+    "repetition": "A short phrase repeats over the one-chord vamp, with the scrapes and harmonics changing.",
+    "variation": "A scrape becomes a harmonic, the fifth is held to feedback, or the phrase is played an octave down.",
+    "phrase_ends": "The phrase ends on a held bend that turns into feedback, or on a dead note.",
+    "sections": {
+      "intro": "Feedback and a single bent note, or silence until the verse.",
+      "verse": "Short noise answers between vocal lines, with the wah half-cocked.",
+      "pre_chorus": "A repeated tag with the bend rising.",
+      "chorus": "A wider, dirtier line with the delay long and the wah open.",
+      "bridge": "A noise break with the guitar feeding back.",
+      "breakdown": "A held bend that breaks into feedback with the full-band stop.",
+      "solo": "A noise solo over the vamp: scrapes, harmonics, feedback, no steady pitch.",
+      "outro": "A final bend left to feedback."
+    },
+    "dynamics": "Everything is loud; the only dynamic is the amount of wah and the length of the feedback.",
+    "register": "MIDI 52..84 (E3 to C6)",
+    "harmony": "E minor pentatonic with b5 as a passing tone; the flat third is bent, not stated; no major third.",
+    "interplay": "The lead fights the rhythm guitar for the same midrange; the bass holds the root so the lead can wander.",
+    "fake_signs": [
+      "A clean, tapped lead over a sludge riff",
+      "A fast run with no scrapes or feedback",
+      "A polite vibrato on every note",
+      "A short delay that keeps the line dry",
+      "A lead that stays in one position"
+    ],
+    "references": [
+      {
+        "artist": "Melvins",
+        "title": "Night Goat",
+        "why": "Buzz's noise lead and scrapes"
+      },
+      {
+        "artist": "Eyehategod",
+        "title": "Take as Needed for Pain",
+        "why": "The feedback melody between vocal lines"
+      },
+      {
+        "artist": "Crowbar",
+        "title": "Planets Collide",
+        "why": "The slow, vocal-like bend"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Albert Mudrian, Choosing Death: The Improbable History of Death Metal and Grindcore, 2004",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "dynamics"
+      },
+      {
+        "source": "No dedicated metal lead transcription dataset found; the phrasing and target notes are drawn from the recordings named above",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Metal/Lead/thrash",
+    "genre": "Metal",
+    "instrument": "Lead",
+    "style": "thrash",
+    "app_id": null,
+    "also_called": [
+      "thrash-lead",
+      "shred"
+    ],
+    "era_region": "US, Germany and Brazil, 1981 to present",
+    "tempo_bpm": [
+      160,
+      220
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; click-tight",
+    "setup": "A superstrat with a humbucker through a high-gain amp and a boost, with a delay for the solos; the bridge pickup is bright and the action low.",
+    "skeleton": "A continuous alternate-picked 16th line: root, flat third, fourth, fifth, flat seventh, back down through the fourth to the flat third. The picking is even and the accents fall on the first and fifth 16th.",
+    "figure_length_bars": 2,
+    "repetition": "The run repeats for 4 or 8 bars and moves with the chord of the bar.",
+    "variation": "A chromatic passing tone is added, the run starts on the fifth, or the last bar is a whammy dive.",
+    "phrase_ends": "The phrase ends on a high root with a wide vibrato, or a fast descending run into the next riff.",
+    "sections": {
+      "intro": "A riff statement with the lead entering on the second pass.",
+      "verse": "Short pentatonic answers between vocal lines, the rhythm guitar carrying the gallop.",
+      "pre_chorus": "A climb with the lead doubling the bass walk.",
+      "chorus": "A higher, wider line with the wah and a harmonised third.",
+      "bridge": "A half-time breakdown with a slow bend, then a tom fill back.",
+      "breakdown": "A full stop and a single dive.",
+      "solo": "The main solo: alternate-picked runs, whammy dives, a return to the riff.",
+      "outro": "A fast unison run into the final stop."
+    },
+    "dynamics": "Even picking with strong accents on the first and fifth 16th; the high notes are the loudest.",
+    "register": "MIDI 55..88 (G3 to E6)",
+    "harmony": "E minor with b5 and b7; the line follows the chord roots at the bar line and uses chromatic approach notes.",
+    "interplay": "The rhythm guitar keeps the gallop; the bass pedals; the lead sits above the vocal.",
+    "fake_signs": [
+      "A legato run where the style wants alternate picking",
+      "Every phrase starting on the root",
+      "A clean tone with no boost",
+      "A slow bend in a fast solo",
+      "No whammy or dive at the phrase end"
+    ],
+    "references": [
+      {
+        "artist": "Metallica",
+        "title": "Battery",
+        "why": "Hammett's pentatonic run and tight picking"
+      },
+      {
+        "artist": "Slayer",
+        "title": "Raining Blood",
+        "why": "King and Hanneman's atonal dive"
+      },
+      {
+        "artist": "Megadeth",
+        "title": "Holy Wars... The Punishment Due",
+        "why": "Mustaine's chromatic run"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Troy Stetina, Speed Mechanics for Lead Guitar, 1992",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Robert Walser, Running with the Devil: Power, Gender, and Madness in Heavy Metal Music, 1993",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "No dedicated metal lead transcription dataset found; the phrasing and target notes are drawn from the recordings named above",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Metal/Lead/death-metal",
+    "genre": "Metal",
+    "instrument": "Lead",
+    "style": "death-metal",
+    "app_id": null,
+    "also_called": [
+      "death-lead",
+      "chromatic-lead"
+    ],
+    "era_region": "US, Sweden and the UK, late 1980s to present",
+    "tempo_bpm": [
+      180,
+      260
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "A down-tuned guitar with active pickups through a high-gain amp and a noise gate; the lead is often legato and chromatic.",
+    "skeleton": "A chromatic 16th line: root, flat second, flat third, fourth, tritone, fifth, back through the tritone. The line is played with alternate picking and a wide vibrato on the tritone.",
+    "figure_length_bars": 2,
+    "repetition": "The line repeats for 4 or 8 bars and moves with the chord root.",
+    "variation": "The tritone is held, the line drops an octave, or the last group is a whammy dive.",
+    "phrase_ends": "The phrase ends on a low chromatic crawl or a held tritone that stops with the band.",
+    "sections": {
+      "intro": "A slow doom-ish riff, with the lead entering on the verse.",
+      "verse": "Short chromatic answers between the growls, the rhythm guitar carrying the tremolo.",
+      "pre_chorus": "A chromatic climb with the snare build.",
+      "chorus": "A wider, slower line at half-time, with a harmonised third.",
+      "bridge": "A groove section with a bluesy bend, or a bass-only break.",
+      "breakdown": "A half-time line with a held tritone.",
+      "solo": "The main solo: chromatic runs, legato, a dive at the end.",
+      "outro": "A final chromatic crawl into the stop."
+    },
+    "dynamics": "Even, aggressive picking with a wide vibrato on the held notes; the low register is the loudest.",
+    "register": "MIDI 52..88 (E3 to E6)",
+    "harmony": "E chromatic with b2, b5 and b7; the tritone is the colour tone; no major third.",
+    "interplay": "The rhythm guitar keeps the tremolo; the lead sits in the same register and fights it; the bass holds the root.",
+    "fake_signs": [
+      "A clean, melodic lead over a blast",
+      "A pentatonic run with no chromatic passing tones",
+      "A narrow vibrato on every note",
+      "A lead that doubles the vocal",
+      "A long reverb that blurs the attack"
+    ],
+    "references": [
+      {
+        "artist": "Death",
+        "title": "Pull the Plug",
+        "why": "Schuldiner's chromatic lead"
+      },
+      {
+        "artist": "Morbid Angel",
+        "title": "Immortal Rites",
+        "why": "Trey's atonal lead over the blast"
+      },
+      {
+        "artist": "Obituary",
+        "title": "Slowly We Rot",
+        "why": "The slow, bent lead"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Daniel Ekeroth, Swedish Death Metal, 2008",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "Albert Mudrian, Choosing Death: The Improbable History of Death Metal and Grindcore, 2004",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated metal lead transcription dataset found; the phrasing and target notes are drawn from the recordings named above",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Metal/Lead/black-metal",
+    "genre": "Metal",
+    "instrument": "Lead",
+    "style": "black-metal",
+    "app_id": null,
+    "also_called": [
+      "black-lead",
+      "cold-tremolo-lead"
+    ],
+    "era_region": "Norway, Sweden and France, early 1990s to present",
+    "tempo_bpm": [
+      160,
+      220
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; relentless",
+    "setup": "A thin, trebly guitar through a raw distortion with a delay; the lead is high, cold and often tremolo-picked.",
+    "skeleton": "A high tremolo melody on the fifth: fifth, flat seventh, octave, flat seventh, fifth, fourth, second, fourth. The line is picked continuously and left to wash.",
+    "figure_length_bars": 2,
+    "repetition": "The melody repeats for 8 bars; the wash matters more than the notes.",
+    "variation": "The octave is held, the line drops to the root, or the tremolo stops and a clean arpeggio takes over.",
+    "phrase_ends": "The phrase ends on a high fifth that fades with the tremolo.",
+    "sections": {
+      "intro": "Ambient keyboard or a clean arpeggio, with the lead entering on the verse.",
+      "verse": "A high tremolo answer between the shrieks, thin and distant.",
+      "pre_chorus": "Usually absent; a 4-bar ride change at most.",
+      "chorus": "A slower, anthemic melody with a wider delay.",
+      "bridge": "A clean arpeggio or a hummed line with no tremolo.",
+      "breakdown": "A single held high note while the drums stop.",
+      "solo": "A tremolo lead over the same riff, high and cold.",
+      "outro": "A fade on a high fifth."
+    },
+    "dynamics": "Even, cold tremolo with no strong accents; the delay and the room carry the dynamic.",
+    "register": "MIDI 60..88 (C4 to E6)",
+    "harmony": "E minor with b7 and 9; the octave is the high point; no major third.",
+    "interplay": "The lead floats above the tremolo riff; the bass stays low; the vocal is the only other high voice.",
+    "fake_signs": [
+      "A warm, wide lead with a long reverb",
+      "A pentatonic run with no tremolo",
+      "A slow bend in a black-metal solo",
+      "A lead that doubles the shriek",
+      "A clean, mid-heavy tone"
+    ],
+    "references": [
+      {
+        "artist": "Mayhem",
+        "title": "Freezing Moon",
+        "why": "The cold tremolo lead"
+      },
+      {
+        "artist": "Emperor",
+        "title": "I Am the Black Wizards",
+        "why": "The layered high melody"
+      },
+      {
+        "artist": "Darkthrone",
+        "title": "Transilvanian Hunger",
+        "why": "The thin, repetitive lead"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Daniel Ekeroth, Swedish Death Metal, 2008",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "Keith Kahn-Harris, Extreme Metal: Music and Culture on the Edge, 2007",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated metal lead transcription dataset found; the phrasing and target notes are drawn from the recordings named above",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Metal/Lead/power-metal",
+    "genre": "Metal",
+    "instrument": "Lead",
+    "style": "power-metal",
+    "app_id": null,
+    "also_called": [
+      "power-lead",
+      "neoclassical-lead"
+    ],
+    "era_region": "Germany, Finland and Japan, mid 1980s to present",
+    "tempo_bpm": [
+      140,
+      200
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "A bright superstrat through a mid-forward high-gain amp with a delay and a chorus; the lead is neoclassical and wide.",
+    "skeleton": "A harmonic-minor run: root, second, flat third, fourth, fifth, major seventh, octave, major seventh. The major seventh is the leading tone and the picking is alternate and even.",
+    "figure_length_bars": 2,
+    "repetition": "The run repeats for 4 or 8 bars and moves with the chord; the chorus doubles it a third above.",
+    "variation": "The run starts on the third, the octave is held, or the last bar is a harmonised scale run.",
+    "phrase_ends": "The phrase ends on a high octave with a wide vibrato, or a fast run into the final chord.",
+    "sections": {
+      "intro": "A synth fanfare or a classical quote, with the lead entering on the verse.",
+      "verse": "Short harmonic-minor answers between the vocal lines.",
+      "pre_chorus": "A climb with the lead harmonising the bass walk a third above.",
+      "chorus": "A harmonised line a third above, with a wide delay.",
+      "bridge": "A key change or a half-time epic section with a slow, wide lead.",
+      "breakdown": "A stop and a drum fill, then the final chorus.",
+      "solo": "The main solo: harmonic-minor runs, string skips, a dive at the end.",
+      "outro": "A fast unison run into the held major chord."
+    },
+    "dynamics": "Even, bright picking; the high octave is the loudest note and the final run is the peak.",
+    "register": "MIDI 59..88 (B3 to E6)",
+    "harmony": "E harmonic minor; the major seventh is the leading tone; the third is major at the cadence and minor in the verse.",
+    "interplay": "The rhythm guitar gallops; the keys double the line an octave up; the lead shares the high register with the vocal.",
+    "fake_signs": [
+      "A blues-scale run in a neoclassical solo",
+      "A slow bend where the style wants a scale run",
+      "No harmonised third in the chorus",
+      "A dark, mid-scooped tone",
+      "A lead that never goes above the vocal"
+    ],
+    "references": [
+      {
+        "artist": "Helloween",
+        "title": "Eagle Fly Free",
+        "why": "The harmonised neoclassical lead"
+      },
+      {
+        "artist": "Stratovarius",
+        "title": "Black Diamond",
+        "why": "The fast harmonic-minor run"
+      },
+      {
+        "artist": "Blind Guardian",
+        "title": "Mirror Mirror",
+        "why": "The layered lead over the choir"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Troy Stetina, Speed Mechanics for Lead Guitar, 1992",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Jeff Wagner, Mean Deviation: Four Decades of Progressive Heavy Metal, 2010",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "No dedicated metal lead transcription dataset found; the phrasing and target notes are drawn from the recordings named above",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Metal/Lead/metalcore",
+    "genre": "Metal",
+    "instrument": "Lead",
+    "style": "metalcore",
+    "app_id": null,
+    "also_called": [
+      "metalcore-lead",
+      "melodic-chorus-lead"
+    ],
+    "era_region": "US and Australia, 1990s to present",
+    "tempo_bpm": [
+      140,
+      200
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "A drop-tuned guitar through a tight high-gain amp with a delay; the lead is melodic and simple, often doubled by a clean guitar.",
+    "skeleton": "A melodic phrase in the chorus mould: the root held for four 16ths, then the fifth, the flat third and the root in two-16th notes with breath between them. The line is vocal and leaves space for the singer.",
+    "figure_length_bars": 2,
+    "repetition": "The phrase repeats for 4 or 8 bars; the chorus is the same shape an octave up.",
+    "variation": "The flat third becomes the fourth, the last note is held, or the line is harmonised a third above.",
+    "phrase_ends": "The phrase ends on a held root that rings into the breakdown.",
+    "sections": {
+      "intro": "A clean line or a chug, with the lead entering on the verse.",
+      "verse": "Short answers between the shouts, often a clean guitar doubling the line.",
+      "pre_chorus": "A clean 4-bar lift with a pad and the lead holding a note.",
+      "chorus": "A wider, higher line, harmonised a third above.",
+      "bridge": "A clean arpeggio or a synth pad with a spoken part.",
+      "breakdown": "A low, slow lead over the half-time riff.",
+      "solo": "A short melodic solo over the chorus riff.",
+      "outro": "A final held root that rings into the stop."
+    },
+    "dynamics": "The verse answers are soft and clean; the chorus lead is doubled and louder; the breakdown is low and wide.",
+    "register": "MIDI 55..86 (G3 to D6)",
+    "harmony": "E minor pentatonic with the fourth and ninth; the flat third is the colour; no major third.",
+    "interplay": "The rhythm guitar chugs; the lead sits in the vocal's gaps; the bass holds the root.",
+    "fake_signs": [
+      "A shred run over a simple chorus",
+      "A clean lead with no delay",
+      "A lead that doubles the vocal melody exactly",
+      "A high, thin tone in the breakdown",
+      "No space between phrases"
+    ],
+    "references": [
+      {
+        "artist": "Killswitch Engage",
+        "title": "My Last Serenade",
+        "why": "The melodic chorus lead"
+      },
+      {
+        "artist": "As I Lay Dying",
+        "title": "94 Hours",
+        "why": "The harmonised lead over the chug"
+      },
+      {
+        "artist": "Parkway Drive",
+        "title": "Carrion",
+        "why": "The simple, wide lead in the breakdown"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Troy Stetina, Speed Mechanics for Lead Guitar, 1992",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Keith Kahn-Harris, Extreme Metal: Music and Culture on the Edge, 2007",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated metal lead transcription dataset found; the phrasing and target notes are drawn from the recordings named above",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Metal/Lead/djent",
+    "genre": "Metal",
+    "instrument": "Lead",
+    "style": "djent",
+    "app_id": null,
+    "also_called": [
+      "djent-lead",
+      "ambient-lead"
+    ],
+    "era_region": "Sweden, the UK and the US, mid 2000s to present",
+    "tempo_bpm": [
+      100,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; machine-tight",
+    "setup": "A clean or lightly overdriven extended-range guitar through a delay and a reverb; the lead is sparse and ambient.",
+    "skeleton": "A sparse clean lead: the root held for six 16ths with a slow vibrato, then the fifth for four 16ths. The gaps are long and deliberate, so the line floats over the displaced riff.",
+    "figure_length_bars": 2,
+    "repetition": "The phrase repeats for 4 or 8 bars; the gaps are kept.",
+    "variation": "The fifth drops to the fourth, the root is held for the whole bar, or the line is doubled by a synth.",
+    "phrase_ends": "The phrase ends on a single note that rings into the ambient break.",
+    "sections": {
+      "intro": "A single displaced riff, with the lead entering after 4 bars.",
+      "verse": "A sparse clean answer over the displaced riff, with the gaps left open.",
+      "pre_chorus": "A 4-bar pad lift with the lead holding one note.",
+      "chorus": "A wider line with a longer delay and a synth doubling.",
+      "bridge": "An ambient break with clean guitar, pads and no drums.",
+      "breakdown": "The lead drops out; the low chug carries the section.",
+      "solo": "A clean or synth lead over the ambient break.",
+      "outro": "The intro riff with a hard stop."
+    },
+    "dynamics": "Soft attack, long delay, and silence between phrases; the lead is mixed under the riff, not above it.",
+    "register": "MIDI 55..84 (G3 to C6)",
+    "harmony": "E minor with 9 and 11; the third is left to the pad; no major third.",
+    "interplay": "Floats above the displaced riff; the bass and kick carry the rhythm; the vocal and lead share the gaps.",
+    "fake_signs": [
+      "A busy shred lead over a displaced riff",
+      "A dry, close lead with no delay",
+      "Every clean phrase starting on the downbeat",
+      "A lead that fills the gaps",
+      "A high-gain tone in the ambient break"
+    ],
+    "references": [
+      {
+        "artist": "Periphery",
+        "title": "Icarus Lives!",
+        "why": "The clean lead in the break"
+      },
+      {
+        "artist": "TesseracT",
+        "title": "Concealing Fate, Part 1",
+        "why": "The ambient lead over the pad"
+      },
+      {
+        "artist": "Animals as Leaders",
+        "title": "CAFO",
+        "why": "The clean, tapped line"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Jeff Wagner, Mean Deviation: Four Decades of Progressive Heavy Metal, 2010",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "dynamics"
+      },
+      {
+        "source": "No dedicated metal lead transcription dataset found; the phrasing and target notes are drawn from the recordings named above",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Metal/Lead/nu-metal",
+    "genre": "Metal",
+    "instrument": "Lead",
+    "style": "nu-metal",
+    "app_id": null,
+    "also_called": [
+      "nu-lead",
+      "short-pentatonic-lead"
+    ],
+    "era_region": "US, mid 1990s to present",
+    "tempo_bpm": [
+      85,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none; heavy half-time",
+    "setup": "A drop-tuned guitar through a scooped high-gain amp with a wah; the lead is short and pentatonic.",
+    "skeleton": "A short repeated motif on the root and fifth, with the flat seventh as the answer; every note is two 16ths and the phrase loops without a breath.",
+    "figure_length_bars": 2,
+    "repetition": "The motif repeats for 4 or 8 bars under the vocal.",
+    "variation": "The flat seventh is bent, the last note is held, or the motif moves up a fourth.",
+    "phrase_ends": "The phrase ends on a single low root that stops with the riff.",
+    "sections": {
+      "intro": "A scratch or a drum loop, with the lead entering on the verse.",
+      "verse": "Short answers between the vocal lines, often a wah on the low root.",
+      "pre_chorus": "A 4-bar build with the lead holding a note.",
+      "chorus": "A wider line with a harmonised third and a longer delay.",
+      "bridge": "A DJ break or a bass-only bar with the lead off.",
+      "breakdown": "A low, slow motif over the half-time riff.",
+      "solo": "A short solo over the chorus riff.",
+      "outro": "A single low root that stops with the riff."
+    },
+    "dynamics": "Hard accents on the low root, soft answers on the fifth, and a bigger chorus with the wah open.",
+    "register": "MIDI 52..79 (E3 to G5)",
+    "harmony": "E minor pentatonic with b7; the rhythm has no third and the lead states the minor third.",
+    "interplay": "The lead answers the vocal and the scratch; the rhythm guitar holds the riff; the bass doubles the root.",
+    "fake_signs": [
+      "A long, lyrical lead over a short riff",
+      "A clean tone with no wah",
+      "A lead that ignores the vocal gaps",
+      "A fast run over a half-time groove",
+      "No low-string weight"
+    ],
+    "references": [
+      {
+        "artist": "Korn",
+        "title": "Blind",
+        "why": "Head's short lead and wah"
+      },
+      {
+        "artist": "Deftones",
+        "title": "My Own Summer (Shove It)",
+        "why": "Carpenter's sparse line"
+      },
+      {
+        "artist": "Slipknot",
+        "title": "Wait and Bleed",
+        "why": "The short pentatonic lead"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ian Christe, Sound of the Beast: The Complete Headbanging History of Heavy Metal, 2003",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Robert Walser, Running with the Devil: Power, Gender, and Madness in Heavy Metal Music, 1993",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "No dedicated metal lead transcription dataset found; the phrasing and target notes are drawn from the recordings named above",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Metal/Lead/prog-metal-7-8",
+    "genre": "Metal",
+    "instrument": "Lead",
+    "style": "prog-metal-7-8",
+    "app_id": null,
+    "also_called": [
+      "prog-lead-7-8",
+      "septuple-lead"
+    ],
+    "era_region": "US and Europe, 1990s to present",
+    "tempo_bpm": [
+      100,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "7/8",
+        "grouping": "4+4+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "A 7-string or baritone through a tight high-gain amp and a clean channel, with a delay; the lead has to follow the 2+2+3.",
+    "skeleton": "A modal line that follows the 4+4+6 grouping: root for three 16ths, fourth for three, then the fifth late in the second 4-group and the flat seventh, octave and root in two-16th notes inside the 6-group. The rests between the long notes make the grouping audible.",
+    "figure_length_bars": 2,
+    "repetition": "The line repeats for 4 or 8 bars; the 6-group is the only place it moves fast.",
+    "variation": "The 6-group turn moves to the bVII, or the line starts on the fourth.",
+    "phrase_ends": "The phrase ends on the last group with a unison hit.",
+    "sections": {
+      "intro": "The 7/8 riff alone, with the lead entering on the second pass.",
+      "verse": "Long notes in the 4-groups and a short turn in the 6-group.",
+      "pre_chorus": "A 4-bar 4/4 lift or a metric modulation to a faster pulse.",
+      "chorus": "A wider line in 4/4 or a half-time 7/8, with a crash on bar 1.",
+      "bridge": "A clean 7/8 arpeggio with keys and no drums.",
+      "breakdown": "A single 7/8 bar repeated with stops.",
+      "solo": "A modal solo over the 7/8 riff, with the 6-group as the turn.",
+      "outro": "A final 7/8 bar with a unison stop."
+    },
+    "dynamics": "The long notes in the 4-groups are soft; the 6-group turn is the loudest and fastest part.",
+    "register": "MIDI 55..88 (G3 to E6)",
+    "harmony": "E minor with b7 and 9; the 6-group is where the line turns; the third is left to the keys.",
+    "interplay": "The rhythm guitar marks the groups; the lead sings over them; the bass pedals.",
+    "fake_signs": [
+      "A 4/4 lead phrase over a 7/8 riff",
+      "A shred run that ignores the 6-group",
+      "Every phrase starting on the downbeat",
+      "A lead that doubles the riff",
+      "No rest between the long notes"
+    ],
+    "references": [
+      {
+        "artist": "Dream Theater",
+        "title": "The Dance of Eternity",
+        "why": "Petrucci's odd-meter lead"
+      },
+      {
+        "artist": "Tool",
+        "title": "Schism",
+        "why": "The melodic line over the shifting riff"
+      },
+      {
+        "artist": "Opeth",
+        "title": "Bleak",
+        "why": "The clean lead in 7/8"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Troy Stetina, Speed Mechanics for Lead Guitar, 1992",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Jeff Wagner, Mean Deviation: Four Decades of Progressive Heavy Metal, 2010",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "No dedicated metal lead transcription dataset found; the phrasing and target notes are drawn from the recordings named above",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Metal/Lead/prog-metal-11-8",
+    "genre": "Metal",
+    "instrument": "Lead",
+    "style": "prog-metal-11-8",
+    "app_id": null,
+    "also_called": [
+      "prog-lead-11-8",
+      "hendecuple-lead"
+    ],
+    "era_region": "US and Europe, 1990s to present",
+    "tempo_bpm": [
+      90,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "11/8",
+        "grouping": "4+4+6+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "A 7-string or baritone through a tight high-gain amp with a clean channel and a delay; the lead has to make the five groups audible.",
+    "skeleton": "An 11/8 line that breathes with 4+4+6+4+4: root and fourth in the first two 4-groups, a long fifth that begins late in the second 4-group and runs through the 6-group, then the flat seventh and octave through the closing 4-groups.",
+    "figure_length_bars": 2,
+    "repetition": "The line repeats for 4 or 8 bars; the middle 6-group is the only place it moves fast.",
+    "variation": "The 6-group turn moves to the bVII, or the last group starts a 16th late.",
+    "phrase_ends": "The phrase ends on the last group's downbeat with a crash.",
+    "sections": {
+      "intro": "The 11/8 riff with the lead entering on the second cycle.",
+      "verse": "Long notes over the two 4-pairs and a short turn in the 6-group.",
+      "pre_chorus": "A 4-bar 4/4 build or a 3+3+3+2 grouping over 11/8.",
+      "chorus": "A 4/4 open feel with a wide lead and a crash on bar 1.",
+      "bridge": "A clean 11/8 arpeggio or a free-time pad.",
+      "breakdown": "Stops on the group downbeats.",
+      "solo": "A modal solo over the 11/8 riff, with the 6-group as the turn.",
+      "outro": "A final 11/8 cycle and a unison stop."
+    },
+    "dynamics": "The long pairs are soft, the 6-group is the turn, and the closing groups land with the band.",
+    "register": "MIDI 55..88 (G3 to E6)",
+    "harmony": "E minor with b7, 9 and 11; the 6-group is where the harmony moves; the third is left to the keys.",
+    "interplay": "The rhythm guitar marks the five groups; the lead sings over them; the bass pedals.",
+    "fake_signs": [
+      "An 8+3 lead phrase over an 11/8 riff",
+      "A shred run that ignores the middle 6-group",
+      "Every phrase starting in the first 4-group",
+      "A lead that doubles the five-group riff",
+      "No rest between the long pairs"
+    ],
+    "references": [
+      {
+        "artist": "Dream Theater",
+        "title": "The Mirror",
+        "why": "Petrucci's 11/8 lead"
+      },
+      {
+        "artist": "Tool",
+        "title": "The Grudge",
+        "why": "The melodic line over the odd-meter build"
+      },
+      {
+        "artist": "Opeth",
+        "title": "The Drapery Falls",
+        "why": "The clean lead over the 11/8 passage"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Troy Stetina, Speed Mechanics for Lead Guitar, 1992",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Jeff Wagner, Mean Deviation: Four Decades of Progressive Heavy Metal, 2010",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "No dedicated metal lead transcription dataset found; the phrasing and target notes are drawn from the recordings named above",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Metal/Lead/prog-metal-13-8",
+    "genre": "Metal",
+    "instrument": "Lead",
+    "style": "prog-metal-13-8",
+    "app_id": null,
+    "also_called": [
+      "prog-lead-13-8",
+      "tridecaple-lead"
+    ],
+    "era_region": "US and Europe, 1990s to present",
+    "tempo_bpm": [
+      90,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "13/8",
+        "grouping": "6+6+6+8"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "A 7-string or baritone through a tight high-gain amp with a clean channel and a delay; the lead has to carry the three 3s and the closing 4.",
+    "skeleton": "A 13/8 line that follows the three 3s and the final 4: root and fourth through the first 6-group, a long fifth in the second and third 6-groups, then the flat seventh inside the third group and the octave and root inside the closing 8-group.",
+    "figure_length_bars": 2,
+    "repetition": "The line repeats for 4 or 8 bars; the closing 8-group is the release and is not rushed.",
+    "variation": "The second group moves to the bVII, or the closing group is repeated.",
+    "phrase_ends": "The phrase ends on the last group's downbeat with a unison hit.",
+    "sections": {
+      "intro": "The 13/8 riff alone or with a ride pattern, the lead entering on the second pass.",
+      "verse": "Long notes in the 6-groups and a short turn in the closing 8-group.",
+      "pre_chorus": "A 4-bar 4/4 lift or a 3+3+3+4 acceleration.",
+      "chorus": "A 4/4 open feel with a high, wide lead and a crash on bar 1.",
+      "bridge": "A clean 13/8 arpeggio with keys and no drums.",
+      "breakdown": "A repeated last group of four eighths with stops.",
+      "solo": "A modal solo over the 13/8 riff, with the closing group as the release.",
+      "outro": "A final 13/8 cycle and a unison hit."
+    },
+    "dynamics": "The three 6-groups are even, the closing 8-group is the release, and the last note is the loudest.",
+    "register": "MIDI 55..88 (G3 to E6)",
+    "harmony": "E minor with b7 and 9; the last group carries the harmonic turn; the third is left to the keys.",
+    "interplay": "The rhythm guitar marks the three 3s and the final 4; the lead sings over them; the bass pedals.",
+    "fake_signs": [
+      "A 12/8 lead phrase with a stray eighth",
+      "A shred run that ignores the closing group",
+      "Every phrase starting on the first 6-group",
+      "A lead that doubles the closing-group riff",
+      "No weight on the closing 8-group"
+    ],
+    "references": [
+      {
+        "artist": "Dream Theater",
+        "title": "The Dance of Eternity",
+        "why": "Petrucci's 13/8 lead"
+      },
+      {
+        "artist": "Opeth",
+        "title": "The Grand Conjuration",
+        "why": "The long lead over the closing group"
+      },
+      {
+        "artist": "Between the Buried and Me",
+        "title": "Ants of the Sky",
+        "why": "The clean lead over the odd meter"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Troy Stetina, Speed Mechanics for Lead Guitar, 1992",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Jeff Wagner, Mean Deviation: Four Decades of Progressive Heavy Metal, 2010",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "No dedicated metal lead transcription dataset found; the phrasing and target notes are drawn from the recordings named above",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  }
+]

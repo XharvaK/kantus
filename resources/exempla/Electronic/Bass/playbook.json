@@ -1,0 +1,1697 @@
+[
+  {
+    "id": "Electronic/Bass/classic-house",
+    "genre": "Electronic",
+    "instrument": "Bass",
+    "style": "classic-house",
+    "app_id": "pump",
+    "also_called": [
+      "offbeat-bass",
+      "pumping-house-bass"
+    ],
+    "era_region": "Chicago and New York, 1985-1995",
+    "tempo_bpm": [
+      120,
+      128
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "Monosynth or sampled sub: sine or triangle with a short decay, low-passed, played short so it never masks the kick",
+    "skeleton": "Root on the offbeat eighth after each kick, with an octave lift on the and of 3. The bass rests on every kick and answers it in the gap, so the low end alternates kick and bass.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar offbeat cell for 16 or 32 bars; the octave and fifth swap every 4 or 8 bars",
+    "variation": "Pops to the octave on the and of 2 or drops to the fifth on the last offbeat",
+    "phrase_ends": "b7 and a chromatic approach in the last beat of bar 4; 5, b7, 8 and A into the drop",
+    "sections": {
+      "intro": "Offbeat root with the filter low",
+      "verse": "Offbeat root and octave with the filter open",
+      "pre_chorus": "Filter opens, octave appears",
+      "chorus": "Octave on the and of 3 and a chromatic approach at the end",
+      "bridge": "Bass out with the kick, pad alone",
+      "breakdown": "Kick and bass out, one sub note at the drop",
+      "solo": "Offbeat cell with a fifth answer",
+      "outro": "Filter closes, then the bass drops out"
+    },
+    "dynamics": "Each note is short and even; the accent is on the first offbeat of the bar, the last is softer",
+    "register": "MIDI 28..50",
+    "harmony": "Offbeat root with an octave on the and of 3; chord tones are root and octave, with 5 and b7 as pickups; no scale runs",
+    "interplay": "The bass answers the kick in every gap, leaves the downbeat empty for it, and sits under the piano or organ stabs without touching them",
+    "fake_signs": [
+      "Bass on the downbeat with the kick",
+      "A sustained note that rings through the next kick",
+      "A walking line with passing tones",
+      "A bass that doubles the chord stab rhythm"
+    ],
+    "references": [
+      {
+        "artist": "Frankie Knuckles",
+        "title": "Your Love",
+        "why": "Offbeat bass answering a dry kick"
+      },
+      {
+        "artist": "Inner City",
+        "title": "Good Life",
+        "why": "Octave pops in the gaps between kicks"
+      },
+      {
+        "artist": "Robin S",
+        "title": "Show Me Love",
+        "why": "Pumping offbeat bass under a big vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup, fake_signs"
+      },
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+        "url": "",
+        "supports": "era_region, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Electronic/Bass/deep-house",
+    "genre": "Electronic",
+    "instrument": "Bass",
+    "style": "deep-house",
+    "app_id": null,
+    "also_called": [
+      "deep sub",
+      "garage bass"
+    ],
+    "era_region": "New York, New Jersey and Chicago, 1988-2005",
+    "tempo_bpm": [
+      118,
+      125
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "Warm analog sub or sampled upright: round sine with a slow attack, low-passed, long release",
+    "skeleton": "Root held from beat 1 with a short fifth on the a of 1, root again on the and of 2, an octave on the and of 3 and a fifth on the and of 4. Notes are longer than in classic house and slide into each other.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar phrase with small pitch changes; the rhythm stays for 32 bars",
+    "variation": "Turns the late octave into a b7 or returns to the root on the last beat",
+    "phrase_ends": "b7, 5 and a chromatic approach in the last two beats of bar 4; the same into the breakdown",
+    "sections": {
+      "intro": "Filtered root, no movement",
+      "verse": "Root, fifth and octave with a warm filter",
+      "pre_chorus": "Filter opens, the fifth appears earlier",
+      "chorus": "Full warm sub with the octave and a late b7",
+      "bridge": "Bass out, pad and vocal",
+      "breakdown": "One long root under the pad",
+      "solo": "Groove with a b7 answer",
+      "outro": "Filter closes to a root"
+    },
+    "dynamics": "Soft attack, even sustain; the accent is on beat 1 and the last beat is the quietest",
+    "register": "MIDI 28..50",
+    "harmony": "Root, fifth and octave with b7 as colour; 7th and 9th chord tones belong to the keys, the bass stays on root and fifth",
+    "interplay": "The sub locks with the soft kick on 1 and 3 and leaves the midrange to the Rhodes and vocal; it slides rather than attacks",
+    "fake_signs": [
+      "A hard 909 bass with a click",
+      "Every 16th filled",
+      "A bass that plays the chord root on every beat",
+      "No glide between notes"
+    ],
+    "references": [
+      {
+        "artist": "Larry Heard",
+        "title": "Can You Feel It",
+        "why": "Round sub with a slow glide"
+      },
+      {
+        "artist": "Kerri Chandler",
+        "title": "Rain",
+        "why": "Warm root-fifth under a rim groove"
+      },
+      {
+        "artist": "Kings of Tomorrow",
+        "title": "Finally",
+        "why": "Deep sub holding under a vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup, fake_signs"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "setup, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Electronic/Bass/tech-house",
+    "genre": "Electronic",
+    "instrument": "Bass",
+    "style": "tech-house",
+    "app_id": null,
+    "also_called": [
+      "rolling bass",
+      "tech-house sub"
+    ],
+    "era_region": "UK, Ibiza and Berlin, 1997-present",
+    "tempo_bpm": [
+      122,
+      128
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "Short, dry sub or saw through a low-pass: fast attack, no reverb, sidechained to the kick",
+    "skeleton": "Rolling 16ths on the root with an accent on every eighth. The line never rests, so it fills the gaps between kicks and creates the rolling feel; a fifth or octave replaces a root every bar or two.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar roll for 16 or 32 bars; the pitch changes on the a of 2 and 3",
+    "variation": "A fifth on the a of 2 or an octave on the a of 3",
+    "phrase_ends": "5, b7, 8 and a chromatic approach in the last two beats of bar 4",
+    "sections": {
+      "intro": "Filtered roll, root only",
+      "verse": "Full roll with the filter open",
+      "pre_chorus": "Roll with a fifth",
+      "chorus": "Roll with a fifth and an octave and a chromatic pickup",
+      "bridge": "Roll out, one long note",
+      "breakdown": "Roll filtered down",
+      "solo": "Roll with more pitch movement",
+      "outro": "Filter closes to the root"
+    },
+    "dynamics": "Even 16ths with accents on the eighths; no ghost notes and no swing",
+    "register": "MIDI 28..50",
+    "harmony": "Root with 5, b7 and 8 as colour; the line is a rhythm first and a melody second",
+    "interplay": "The roll fills every gap the kick leaves and ducks on each kick; it locks with the closed hats and leaves the clap alone",
+    "fake_signs": [
+      "A roll that stops on the kick",
+      "Long sustained notes",
+      "A melodic bass line with scale runs",
+      "Reverb on the sub"
+    ],
+    "references": [
+      {
+        "artist": "Green Velvet",
+        "title": "Flash",
+        "why": "Dry rolling bass under a vocal stab"
+      },
+      {
+        "artist": "Dennis Ferrer",
+        "title": "Hey Hey",
+        "why": "Filter arc over a constant roll"
+      },
+      {
+        "artist": "Claude VonStroke",
+        "title": "The Whistler",
+        "why": "Short odd-step pitch changes"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup, fake_signs"
+      },
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+        "url": "",
+        "supports": "era_region, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Electronic/Bass/techno",
+    "genre": "Electronic",
+    "instrument": "Bass",
+    "style": "techno",
+    "app_id": null,
+    "also_called": [
+      "drone-bass",
+      "detroit-sub"
+    ],
+    "era_region": "Detroit, Berlin and Birmingham, 1988-present",
+    "tempo_bpm": [
+      125,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "Sine sub or filtered saw, long release, no reverb; often one note for the whole track",
+    "skeleton": "Long root from beat 1, a short re-attack on the and of 3 and a b7 on the last beat. The bass is a drone with one move per bar, not a riff.",
+    "figure_length_bars": 1,
+    "repetition": "One note held for 16 or 32 bars; the b7 appears once every 4 or 8 bars",
+    "variation": "The re-attack jumps to the octave or the b7 moves to the fifth",
+    "phrase_ends": "5, b7 and a chromatic approach in the last two beats before a change",
+    "sections": {
+      "intro": "Root drone with the filter low",
+      "verse": "Root drone with one re-attack",
+      "pre_chorus": "Filter opens, the b7 appears",
+      "chorus": "Drone with the octave re-attack and a b7",
+      "bridge": "Bass out, metallic loop alone",
+      "breakdown": "Drone returns under the kick",
+      "solo": "Drone with a slow filter sweep",
+      "outro": "Filter closes to a root"
+    },
+    "dynamics": "Flat and even; the re-attack is slightly stronger, the b7 is the quietest move",
+    "register": "MIDI 28..50",
+    "harmony": "Root and b7, with 5 as a rare approach; no chord-scale runs and no thirds",
+    "interplay": "The sub holds under the kick and fills the bottom octave; it leaves the midrange to hats, loop and reverb and never doubles the clap",
+    "fake_signs": [
+      "A funk or acid line",
+      "A new note every beat",
+      "A bass with a chord progression",
+      "Reverb or delay on the sub"
+    ],
+    "references": [
+      {
+        "artist": "Jeff Mills",
+        "title": "The Bells",
+        "why": "One-note sub pressure under a loop"
+      },
+      {
+        "artist": "Robert Hood",
+        "title": "Minus",
+        "why": "Drone bass with a single b7 move"
+      },
+      {
+        "artist": "Derrick May",
+        "title": "Strings of Life",
+        "why": "Sub holding under a melodic top"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Dan Sicko, Techno Rebels: The Renegades of Electronic Funk (2nd ed.), 2010",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Electronic/Bass/minimal",
+    "genre": "Electronic",
+    "instrument": "Bass",
+    "style": "minimal",
+    "app_id": null,
+    "also_called": [
+      "click-bass",
+      "minimal sub"
+    ],
+    "era_region": "Berlin and Cologne, 1993-present",
+    "tempo_bpm": [
+      120,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "Sine sub with a very short envelope, or a filtered click layered with a sub",
+    "skeleton": "One root held for six steps, one fifth on the and of 3, then four steps of silence. The bass is an event, not a pulse.",
+    "figure_length_bars": 2,
+    "repetition": "A two-bar cell with one pitch move; held for 32 bars",
+    "variation": "The fifth holds two steps longer into beat 4",
+    "phrase_ends": "5, b7 and a chromatic approach in the last two beats of a phrase",
+    "sections": {
+      "intro": "One root, filtered",
+      "verse": "Root and fifth with a long gap",
+      "pre_chorus": "One filtered chord and the root",
+      "chorus": "Root, fifth and a short b7",
+      "bridge": "Bass out, one click",
+      "breakdown": "Root returns alone",
+      "solo": "Root and fifth with a delay tail",
+      "outro": "Root fades"
+    },
+    "dynamics": "Soft, short attacks; the space between notes is as important as the notes",
+    "register": "MIDI 28..50",
+    "harmony": "Root and fifth only; a b7 appears once per phrase as colour",
+    "interplay": "The sub sits under the kick and leaves long gaps; it never competes with the rim or the filtered chord",
+    "fake_signs": [
+      "A busy bass line",
+      "Every beat filled",
+      "A melodic contour",
+      "A bass with reverb"
+    ],
+    "references": [
+      {
+        "artist": "Robert Hood",
+        "title": "Minimal Nation",
+        "why": "One-note sub with long gaps"
+      },
+      {
+        "artist": "Plastikman",
+        "title": "Spastik",
+        "why": "A single low event under a metallic loop"
+      },
+      {
+        "artist": "Ricardo Villalobos",
+        "title": "Easy Lee",
+        "why": "Sparse sub and long silence"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Dan Sicko, Techno Rebels: The Renegades of Electronic Funk (2nd ed.), 2010",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Electronic/Bass/acid",
+    "genre": "Electronic",
+    "instrument": "Bass",
+    "style": "acid",
+    "app_id": null,
+    "also_called": [
+      "303-bass",
+      "acid line"
+    ],
+    "era_region": "Chicago, London and Berlin, 1986-present",
+    "tempo_bpm": [
+      120,
+      135
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "Roland TB-303 or a clone: saw or square, high resonance, accent and slide, short decay",
+    "skeleton": "303 line in 16ths: root, root, flat third, fifth on beat 1; octave and b7 on beat 2; the same shape up an octave in the second half, with slides between notes.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar 303 phrase repeated with filter and accent changes; the notes stay",
+    "variation": "A flat third on the e of 3 or a fifth on the a of 3",
+    "phrase_ends": "5, b7, root, b3, 5 and a chromatic approach in the last two beats",
+    "sections": {
+      "intro": "303 filtered down, root only",
+      "verse": "303 open with the full phrase",
+      "pre_chorus": "Resonance rises, accents appear",
+      "chorus": "303 at full resonance with slides",
+      "bridge": "303 filtered to a scream",
+      "breakdown": "303 out, kick alone",
+      "solo": "303 with a new accent pattern",
+      "outro": "Filter closes"
+    },
+    "dynamics": "Accents on the first and third 16ths of each beat; slides on the offbeats; the line is deliberately uneven",
+    "register": "MIDI 28..50",
+    "harmony": "Root, b3, 5, b7 and 8 in a minor pentatonic shape; no chord-scale runs",
+    "interplay": "The 303 is lead and bass at once; it slides across the kick and leaves room for nothing else in the low midrange",
+    "fake_signs": [
+      "A quantised 303 with no slides",
+      "A clean sine sub under the 303",
+      "A bass that doubles the 303 exactly",
+      "Reverb on the 303"
+    ],
+    "references": [
+      {
+        "artist": "Phuture",
+        "title": "Acid Tracks",
+        "why": "The 303 as the whole low end"
+      },
+      {
+        "artist": "Josh Wink",
+        "title": "Higher State of Consciousness",
+        "why": "Resonance and accent over a fixed kick"
+      },
+      {
+        "artist": "Hardfloor",
+        "title": "Acperience",
+        "why": "Two 303 lines trading"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Electronic/Bass/electro",
+    "genre": "Electronic",
+    "instrument": "Bass",
+    "style": "electro",
+    "app_id": "sequenced",
+    "also_called": [
+      "808-bass",
+      "electro-bass"
+    ],
+    "era_region": "New York and Detroit, 1982-1995",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "808 sub or a sequenced monosynth: sine with a long decay, or a saw with a short envelope and no filter movement",
+    "skeleton": "Sequenced 16ths alternating root and octave, with a fifth on the and of 2, a b7 on the a of 3 and an octave pickup at the end. The line is a riff, not a pulse.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar sequence repeated for the whole track; the pitch changes every 2 or 4 bars",
+    "variation": "The a of 3 drops to the fifth or the last octave becomes a fifth",
+    "phrase_ends": "b7, 5, 8 and a chromatic approach in the last two beats of bar 4",
+    "sections": {
+      "intro": "Sequence filtered, root and octave",
+      "verse": "Full sequence with the fifth",
+      "pre_chorus": "Sequence with b7 on the a of 3",
+      "chorus": "Sequence with a chromatic pickup",
+      "bridge": "Sequence out, 808 note alone",
+      "breakdown": "Sequence returns under the beat",
+      "solo": "Sequence with a new pitch",
+      "outro": "Filter closes"
+    },
+    "dynamics": "Even 16ths with accents on beats 1 and 3; the octave notes are slightly lighter than the roots",
+    "register": "MIDI 28..50",
+    "harmony": "Root, octave, 5 and b7; the sequence outlines a minor chord without playing the third",
+    "interplay": "The sequence answers the syncopated kick and fills the gaps the snare leaves; it is the low-end hook of the track",
+    "fake_signs": [
+      "A four-on-the-floor bass",
+      "A funk line with ghost notes",
+      "A bass that plays only roots",
+      "A sub with no octave movement"
+    ],
+    "references": [
+      {
+        "artist": "Afrika Bambaataa",
+        "title": "Planet Rock",
+        "why": "Octave sequence under a syncopated 808"
+      },
+      {
+        "artist": "Cybotron",
+        "title": "Clear",
+        "why": "Dry sequenced bass with a machine groove"
+      },
+      {
+        "artist": "Model 500",
+        "title": "No UFO's",
+        "why": "Sub and octave movement under a sparse kit"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Dan Sicko, Techno Rebels: The Renegades of Electronic Funk (2nd ed.), 2010",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+        "url": "",
+        "supports": "era_region, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Electronic/Bass/breakbeat",
+    "genre": "Electronic",
+    "instrument": "Bass",
+    "style": "breakbeat",
+    "app_id": null,
+    "also_called": [
+      "big-beat-bass",
+      "breakbeat-sub"
+    ],
+    "era_region": "UK and US, 1990-present",
+    "tempo_bpm": [
+      125,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "Sampled sub or a saw through a low-pass: short attack, some grit, sidechained to the kick",
+    "skeleton": "Root held on beat 1 with a dead-note ghost on the e, root on the and of 2, b7 and 5 across beat 3, root on beat 4 and a chromatic pickup on the a of 4.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar funk cell with small ghost changes; the break stays the same",
+    "variation": "The beat-3 fifth becomes an octave or the last pickup drops to the fifth",
+    "phrase_ends": "b7, 5, 8 and a chromatic approach in the last two beats",
+    "sections": {
+      "intro": "Filtered root, no ghosts",
+      "verse": "Root and fifth with a dead note",
+      "pre_chorus": "Filter opens, b7 appears",
+      "chorus": "Root, b7, 5 and an octave pickup",
+      "bridge": "Bass out, break alone",
+      "breakdown": "Root returns under the sample",
+      "solo": "Groove with a doubled ghost",
+      "outro": "Filter closes"
+    },
+    "dynamics": "Accents on beat 1 and the and of 2; dead notes are quiet and short; the last pickup is the loudest note",
+    "register": "MIDI 28..50",
+    "harmony": "Root, 5, b7 and 8; a dead note replaces a pitch on the e of 1",
+    "interplay": "The bass locks to the kick and leaves the snare alone; it answers the sample in the gaps and never plays over the backbeat",
+    "fake_signs": [
+      "A four-on-the-floor bass",
+      "A bass on every 16th",
+      "No dead notes",
+      "A sub that rings through the snare"
+    ],
+    "references": [
+      {
+        "artist": "The Prodigy",
+        "title": "Firestarter",
+        "why": "Gritty sub under a hard break"
+      },
+      {
+        "artist": "Fatboy Slim",
+        "title": "Right Here, Right Now",
+        "why": "Filtered bass under a big beat"
+      },
+      {
+        "artist": "The Chemical Brothers",
+        "title": "Block Rockin' Beats",
+        "why": "Dead-note funk bass under a sample"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Electronic/Bass/drum-and-bass",
+    "genre": "Electronic",
+    "instrument": "Bass",
+    "style": "drum-and-bass",
+    "app_id": null,
+    "also_called": [
+      "dnb-sub",
+      "reece"
+    ],
+    "era_region": "UK, 1994-present",
+    "tempo_bpm": [
+      165,
+      178
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "Sine sub or a detuned saw pair (reece) through a low-pass, long release, no reverb",
+    "skeleton": "Long root across beat 1 and into beat 2, a fifth pickup, root on beat 3, then b7 and 5 in the last beat. Notes last beats, not 16ths.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar phrase with one pitch move; held for 16 or 32 bars",
+    "variation": "The beat-3 root jumps to the octave or the b7 drops to the fifth",
+    "phrase_ends": "5, b7, 8 and a chromatic approach in the last two beats before the drop",
+    "sections": {
+      "intro": "Filtered sub, root only",
+      "verse": "Root and fifth with the sub open",
+      "pre_chorus": "Filter opens, octave appears",
+      "chorus": "Sub with b7 and an octave",
+      "bridge": "Bass out, pad alone",
+      "breakdown": "Sub returns under the break",
+      "solo": "Reece with movement",
+      "outro": "Filter closes to a root"
+    },
+    "dynamics": "Long, even notes; the pickup is softer, the downbeat is the anchor",
+    "register": "MIDI 28..50",
+    "harmony": "Root, 5, b7 and 8; the reece detune supplies the movement instead of extra notes",
+    "interplay": "The sub holds under the two-step kick and leaves the snare transients clear; it moves only between phrases",
+    "fake_signs": [
+      "A four-on-the-floor bass",
+      "A bass on every 16th",
+      "A sub with reverb",
+      "A melodic line that fights the vocal"
+    ],
+    "references": [
+      {
+        "artist": "Goldie",
+        "title": "Inner City Life",
+        "why": "Long sub under a two-step and strings"
+      },
+      {
+        "artist": "Photek",
+        "title": "Ni Ten Ichi Ryu",
+        "why": "Sparse sub with huge gaps"
+      },
+      {
+        "artist": "LTJ Bukem",
+        "title": "Demon's Theme",
+        "why": "Deep sub under rolling hats"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Electronic/Bass/jungle",
+    "genre": "Electronic",
+    "instrument": "Bass",
+    "style": "jungle",
+    "app_id": null,
+    "also_called": [
+      "ragga-bass",
+      "dub-sub"
+    ],
+    "era_region": "UK, 1992-1997",
+    "tempo_bpm": [
+      160,
+      175
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "Sine sub or a filtered saw with a dub delay on the send, long release",
+    "skeleton": "Root held over beat 1, a dead note on beat 2, fifth on the and of 2, root on beat 3, b7 through the and of 3 and root on the last beat. The line is dubby and leaves holes.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar dub phrase with a delay tail; the break changes around it",
+    "variation": "The beat-3 root becomes an octave or the last root drops to the fifth",
+    "phrase_ends": "b7, 5, 8 and a chromatic approach in the last two beats",
+    "sections": {
+      "intro": "Root with a dub delay",
+      "verse": "Root, fifth and a dead note",
+      "pre_chorus": "Delay opens, b7 appears",
+      "chorus": "Root, b7, 5 and an octave",
+      "bridge": "Bass out, siren alone",
+      "breakdown": "Root returns under the break",
+      "solo": "Dub phrase with a new delay",
+      "outro": "Delay tail"
+    },
+    "dynamics": "Soft attack, long decay; the dead note is a percussive click, the last root is quiet",
+    "register": "MIDI 28..50",
+    "harmony": "Root, 5, b7 and 8; the line is minor and avoids the third",
+    "interplay": "The sub locks with the chopped kick and leaves the snares and the ragga vocal clear; the delay is part of the part",
+    "fake_signs": [
+      "A busy funk bass",
+      "A bass on every 16th",
+      "No dead notes",
+      "A dry sub with no tail"
+    ],
+    "references": [
+      {
+        "artist": "Shy FX",
+        "title": "Original Nuttah",
+        "why": "Dub sub under a ragga chant"
+      },
+      {
+        "artist": "M-Beat",
+        "title": "Incredible",
+        "why": "Smooth sub under a jungle break"
+      },
+      {
+        "artist": "Congo Natty",
+        "title": "Junglist",
+        "why": "Delay-heavy sub and a chopped break"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Michael Veal, Dub: Soundscapes and Shattered Songs in Jamaican Reggae, 2007",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Electronic/Bass/uk-garage",
+    "genre": "Electronic",
+    "instrument": "Bass",
+    "style": "uk-garage",
+    "app_id": null,
+    "also_called": [
+      "2-step-bass",
+      "garage-sub"
+    ],
+    "era_region": "London, 1994-2002",
+    "tempo_bpm": [
+      130,
+      136
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "shuffle",
+    "swing": "shuffled 16ths, 60-66%",
+    "setup": "Sine sub with a fast glide between notes, short envelope, sometimes doubled by a filtered saw",
+    "skeleton": "Root held through beat 1, fifth on beat 2, root through beat 3, b7 and fifth across beat 4. Notes slide into each other and land off the beat.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar swung sub with a slide at every change; held for 8 or 16 bars",
+    "variation": "The beat-2 fifth jumps to the octave or the beat-4 b7 drops to the fifth",
+    "phrase_ends": "b7, 5 and a chromatic approach in the last two beats",
+    "sections": {
+      "intro": "Filtered root, no slide",
+      "verse": "Root and fifth with a slide",
+      "pre_chorus": "Filter opens, the octave appears",
+      "chorus": "Root, b7, 5 and a slide",
+      "bridge": "Bass out, vocal and chords",
+      "breakdown": "Root returns under the 2-step",
+      "solo": "Sub with a new slide",
+      "outro": "Filter closes"
+    },
+    "dynamics": "Soft attack; the slide is the accent, and the last note of the bar is the quietest",
+    "register": "MIDI 28..50",
+    "harmony": "Root, 5, b7 and 8; the sub outlines a minor 7 without the third",
+    "interplay": "The sub slides between the kick and snare holes and leaves the vocal clear; it lands on the skip, not on the beat",
+    "fake_signs": [
+      "A straight four-on-the-floor bass",
+      "A bass on every 16th",
+      "No glide",
+      "A bass that doubles the organ stab"
+    ],
+    "references": [
+      {
+        "artist": "Artful Dodger",
+        "title": "Movin' Too Fast",
+        "why": "Sliding sub under a 2-step"
+      },
+      {
+        "artist": "MJ Cole",
+        "title": "Sincere",
+        "why": "Warm sub with a glide at every change"
+      },
+      {
+        "artist": "So Solid Crew",
+        "title": "21 Seconds",
+        "why": "Hard sub under a crew vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Electronic/Bass/dubstep",
+    "genre": "Electronic",
+    "instrument": "Bass",
+    "style": "dubstep",
+    "app_id": "synth808",
+    "also_called": [
+      "wobble-bass",
+      "808-sub"
+    ],
+    "era_region": "London and Bristol, 2003-2010",
+    "tempo_bpm": [
+      138,
+      142
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none (straight 16ths, half-time)",
+    "setup": "Sine sub plus a detuned saw or square with an LFO on the filter; long envelope, mono, no reverb",
+    "skeleton": "Root held for half the bar, a short re-attack on beat 3 and a long b7 across the last beat and a half. The sub owns the bar; the wobble is in the filter, not in extra notes.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar sub phrase with one pitch move; held for 16 or 32 bars",
+    "variation": "The beat-3 re-attack jumps to the octave or the long b7 drops to the fifth",
+    "phrase_ends": "8, b7, 5 and a chromatic approach in the last two beats before the drop",
+    "sections": {
+      "intro": "Filtered root, no movement",
+      "verse": "Root and a long b7",
+      "pre_chorus": "LFO opens, the re-attack appears",
+      "chorus": "Root, b7 and a sub drop",
+      "bridge": "Sub out, pad alone",
+      "breakdown": "Sub returns on the drop",
+      "solo": "Wobble with a new rate",
+      "outro": "Filter closes to a root"
+    },
+    "dynamics": "Long notes with a slow filter movement; the re-attack is the only accent, the b7 is a long fall",
+    "register": "MIDI 28..50",
+    "harmony": "Root, b7, 5 and 8; the movement is filter and pitch bend, not scale",
+    "interplay": "The sub fills the middle that the sparse kick and snare leave; it ducks on the kick and owns the space between the backbeats",
+    "fake_signs": [
+      "A busy funk bass",
+      "A bass on every 16th",
+      "A reece with no sub",
+      "Reverb on the sub"
+    ],
+    "references": [
+      {
+        "artist": "Skream",
+        "title": "Midnight Request Line",
+        "why": "Long sub under a half-time spine"
+      },
+      {
+        "artist": "Benga and Coki",
+        "title": "Night",
+        "why": "Wobble under a sparse backbeat"
+      },
+      {
+        "artist": "Digital Mystikz",
+        "title": "Anti War Dub",
+        "why": "Dub sub with huge space"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Michael Veal, Dub: Soundscapes and Shattered Songs in Jamaican Reggae, 2007",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Electronic/Bass/trance",
+    "genre": "Electronic",
+    "instrument": "Bass",
+    "style": "trance",
+    "app_id": null,
+    "also_called": [
+      "rolling-bass",
+      "offbeat-bass"
+    ],
+    "era_region": "Germany, UK and Netherlands, 1993-present",
+    "tempo_bpm": [
+      130,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "Saw or square through a low-pass, short envelope, mono, sidechained; often layered with a sine sub",
+    "skeleton": "Rolling 16ths on the root in the three steps after every kick, with an accent on the offbeat and silence on the kick itself. The line is a pulse, not a melody, until the last two beats.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar roll for 16 or 32 bars; a fifth replaces a root every 4 or 8 bars",
+    "variation": "Fifths on the and of 2 and the and of 4",
+    "phrase_ends": "5, b7, 8 and a chromatic approach in the last two beats before the drop",
+    "sections": {
+      "intro": "Root roll with the filter low",
+      "verse": "Root roll with the filter open",
+      "pre_chorus": "Filter opens, the fifth appears",
+      "chorus": "Roll with 5, b7, 8 and a chromatic pickup",
+      "bridge": "Bass out, pad and vocal alone",
+      "breakdown": "Roll returns under the build",
+      "solo": "Roll with a new accent",
+      "outro": "Filter closes to a root"
+    },
+    "dynamics": "Even 16ths, accent on the offbeat, silence on the kick; no ghost notes",
+    "register": "MIDI 28..50",
+    "harmony": "Root with 5, b7 and 8 as colour; the harmony is in the pad, not the bass",
+    "interplay": "The roll fills every gap the kick leaves and locks with the open hat; it leaves the midrange to the pad and lead",
+    "fake_signs": [
+      "A bass that plays only on the beat",
+      "Long sustained notes",
+      "A melodic bass that fights the lead",
+      "A sub with reverb"
+    ],
+    "references": [
+      {
+        "artist": "Paul van Dyk",
+        "title": "For an Angel",
+        "why": "Rolling 16th bass under open hats"
+      },
+      {
+        "artist": "Gouryella",
+        "title": "Gouryella",
+        "why": "Offbeat bass and a supersaw pad"
+      },
+      {
+        "artist": "Robert Miles",
+        "title": "Children",
+        "why": "Soft roll under a piano hook"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup, fake_signs"
+      },
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+        "url": "",
+        "supports": "era_region, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Electronic/Bass/synthwave",
+    "genre": "Electronic",
+    "instrument": "Bass",
+    "style": "synthwave",
+    "app_id": null,
+    "also_called": [
+      "octave-bass",
+      "80s-bass"
+    ],
+    "era_region": "US, Europe and online, 2005-present",
+    "tempo_bpm": [
+      80,
+      118
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "Analog monosynth or sampled bass: saw through a low-pass with a short decay, often doubled an octave down",
+    "skeleton": "Root and octave alternating on eighth notes, with the octave slightly lighter. The pulse is the engine; a fifth or b7 replaces the last octave at a phrase end.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar octave pulse for 8 or 16 bars; the last eighth changes at phrase ends",
+    "variation": "The second half drops the octave on beat 3 and ends on the fifth",
+    "phrase_ends": "5, b7, 8 and a chromatic approach in the last two beats",
+    "sections": {
+      "intro": "Filtered octave pulse",
+      "verse": "Full octave pulse with the lead",
+      "pre_chorus": "Filter opens, the pulse brightens",
+      "chorus": "Pulse with 5, b7 and a chromatic pickup",
+      "bridge": "Bass out, arp alone",
+      "breakdown": "Pulse returns under the chorus",
+      "solo": "Pulse with a new last note",
+      "outro": "Filter closes"
+    },
+    "dynamics": "Even 8ths; the root is stronger than the octave, the last note of the bar is soft",
+    "register": "MIDI 28..50",
+    "harmony": "Root and octave, with 5 and b7 as phrase-end colour; the chord is in the pad and arp",
+    "interplay": "The pulse locks with the kick and gated snare and leaves the midrange to the arp and lead; it is the metronome of the track",
+    "fake_signs": [
+      "A four-on-the-floor bass with no octaves",
+      "A bass on every 16th",
+      "A sub with no attack",
+      "A bass that plays chords"
+    ],
+    "references": [
+      {
+        "artist": "Kavinsky",
+        "title": "Nightcall",
+        "why": "Slow octave pulse under a gated snare"
+      },
+      {
+        "artist": "Miami Nights 1984",
+        "title": "Ocean Drive",
+        "why": "Driving octave bass under an arp"
+      },
+      {
+        "artist": "The Midnight",
+        "title": "Sunset",
+        "why": "Octave pulse under a vocal hook"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, harmony"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup, fake_signs"
+      },
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+        "url": "",
+        "supports": "era_region, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Electronic/Bass/idm",
+    "genre": "Electronic",
+    "instrument": "Bass",
+    "style": "idm",
+    "app_id": null,
+    "also_called": [
+      "broken-bass",
+      "glitch-bass"
+    ],
+    "era_region": "UK and Europe, 1992-present",
+    "tempo_bpm": [
+      90,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      },
+      {
+        "meter": "7/8",
+        "grouping": "4+4+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "Sampled or synthesized sub with a short envelope, sometimes bit-crushed or pitched by hand",
+    "skeleton": "Root held then a dead note on the a of 1, octave on the e of 2, flat third on the and of 2, root on the and of 3, fifth and a chromatic pickup. The motif is short and does not repeat cleanly. Odd meters such as 7/8 and 5/4 appear in the style; the figures in this folder stay in 4/4.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar motif that mutates every 4 or 8 bars; silence is part of the line",
+    "variation": "The and of 2 drops to the fifth or the late pickup becomes a b7",
+    "phrase_ends": "b3, 5, root and a chromatic approach in the last two beats",
+    "sections": {
+      "intro": "A single root with a click",
+      "verse": "Broken motif with a dead note",
+      "pre_chorus": "Motif shifted by an octave",
+      "chorus": "Motif with a new pitch",
+      "bridge": "Bass out, texture alone",
+      "breakdown": "A single sub event",
+      "solo": "Motif reversed or pitched",
+      "outro": "Cut to silence"
+    },
+    "dynamics": "Uneven by design; attacks vary from soft to hard and the dead note is a click",
+    "register": "MIDI 28..50",
+    "harmony": "Root, b3, 5 and b7 with octave jumps; the line is not tied to the chord",
+    "interplay": "The bass is a motif that answers the drums rather than a groove; it leaves long gaps for edits and textures",
+    "fake_signs": [
+      "A steady club bass",
+      "A four-bar loop with no change",
+      "A bass that follows the chord roots",
+      "A clean sine with no edge"
+    ],
+    "references": [
+      {
+        "artist": "Aphex Twin",
+        "title": "Windowlicker",
+        "why": "Short bass motif under edited drums"
+      },
+      {
+        "artist": "Boards of Canada",
+        "title": "Roygbiv",
+        "why": "Warm sub under a broken beat"
+      },
+      {
+        "artist": "Squarepusher",
+        "title": "Come On My Selector",
+        "why": "Fast edited bass with octave jumps"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated bass method for this style found; the line is built from genre production practice and listening",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Curtis Roads, Microsound, 2001",
+        "url": "",
+        "supports": "sections, dynamics"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Electronic/Bass/trip-hop",
+    "genre": "Electronic",
+    "instrument": "Bass",
+    "style": "trip-hop",
+    "app_id": null,
+    "also_called": [
+      "dub-sub",
+      "bristol-bass"
+    ],
+    "era_region": "Bristol and London, 1991-2003",
+    "tempo_bpm": [
+      70,
+      95
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "Warm sub or sampled upright: round, dark, with a long release and some vinyl noise",
+    "skeleton": "Root held for half the bar, a long b7 on beat 3 and root on beat 4, each left to ring. The line is slow and heavy, with a tail into the next bar.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar phrase with a b7 and a root; held for 8 or 16 bars",
+    "variation": "The beat-3 b7 becomes a fifth or the last root jumps to the octave",
+    "phrase_ends": "b7, 5, 8 and a chromatic approach in the last two beats",
+    "sections": {
+      "intro": "Root with a long tail",
+      "verse": "Root and b7 under the sample",
+      "pre_chorus": "Filter opens, the sub moves",
+      "chorus": "Root, b7, 5 and an octave",
+      "bridge": "Bass out, sample and vocal",
+      "breakdown": "Root returns alone",
+      "solo": "Sub with a new b7",
+      "outro": "Fade on the root"
+    },
+    "dynamics": "Soft attack, long decay; the last note is the quietest and rings into the next bar",
+    "register": "MIDI 28..50",
+    "harmony": "Root, b7, 5 and 8; the line is minor and leaves the 9th to the Rhodes",
+    "interplay": "The sub holds under the dusty kick and leaves the snare and vocal clear; it is slow enough to sit behind the sample",
+    "fake_signs": [
+      "A busy 16th bass",
+      "A hard club sub",
+      "A bass with reverb",
+      "A line that follows every chord"
+    ],
+    "references": [
+      {
+        "artist": "Portishead",
+        "title": "Glory Box",
+        "why": "Slow sub under a dusty break"
+      },
+      {
+        "artist": "Massive Attack",
+        "title": "Teardrop",
+        "why": "Long sub with a b7 fall"
+      },
+      {
+        "artist": "Tricky",
+        "title": "Hell Is Round the Corner",
+        "why": "Heavy sub under a dark sample"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Michael Veal, Dub: Soundscapes and Shattered Songs in Jamaican Reggae, 2007",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "setup, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Electronic/Bass/downtempo",
+    "genre": "Electronic",
+    "instrument": "Bass",
+    "style": "downtempo",
+    "app_id": null,
+    "also_called": [
+      "warm-sub",
+      "chillout-bass"
+    ],
+    "era_region": "Global, 1994-present",
+    "tempo_bpm": [
+      80,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "Round sine or finger-style sampled bass: soft attack, medium decay, little or no filter movement",
+    "skeleton": "Root on beat 1, fifth on the and of 2, root on beat 3 and a soft b7 on the last beat. The line is warm and uncluttered, with space between notes.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar root-fifth cell for 8 or 16 bars",
+    "variation": "The fifth on the and of 2 jumps to the octave or the last b7 drops to the fifth",
+    "phrase_ends": "5, b7, 8 and a chromatic approach in the last two beats",
+    "sections": {
+      "intro": "Filtered root",
+      "verse": "Root and fifth",
+      "pre_chorus": "Filter opens, the octave appears",
+      "chorus": "Root, b7, 8 and a chromatic pickup",
+      "bridge": "Bass out, keys alone",
+      "breakdown": "Root returns under the groove",
+      "solo": "Sub with a new fifth",
+      "outro": "Filter closes"
+    },
+    "dynamics": "Soft attack, even decay; the root is stronger than the fifth, the last note is quiet",
+    "register": "MIDI 28..50",
+    "harmony": "Root, 5, b7 and 8; the harmony is in the keys, the bass outlines the root and fifth",
+    "interplay": "The sub sits under the soft kick and leaves the shaker and keys clear; it is a warm floor, not a lead",
+    "fake_signs": [
+      "A hard club sub",
+      "A bass on every 16th",
+      "A line with a busy contour",
+      "Reverb on the sub"
+    ],
+    "references": [
+      {
+        "artist": "Bonobo",
+        "title": "Kong",
+        "why": "Warm sub under a soft kit"
+      },
+      {
+        "artist": "Nightmares on Wax",
+        "title": "You Wish",
+        "why": "Root-fifth under a lazy backbeat"
+      },
+      {
+        "artist": "Zero 7",
+        "title": "In the Waiting Line",
+        "why": "Soft sub under warm keys"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Electronic/Bass/psychill",
+    "genre": "Electronic",
+    "instrument": "Bass",
+    "style": "psychill",
+    "app_id": null,
+    "also_called": [
+      "dub-sub",
+      "psybient-bass"
+    ],
+    "era_region": "Global, 1996-present",
+    "tempo_bpm": [
+      90,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths)",
+    "setup": "Sine sub with a long release and a dub delay on the send, often doubled by a low pad",
+    "skeleton": "Root held across half the bar, a fifth on beat 3 and a b7 on beat 4, each left to ring. The line is a slow dub phrase with a long tail.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar dub phrase with a delay tail; held for 16 or 32 bars",
+    "variation": "The beat-3 fifth becomes an octave or the last b7 drops to the fifth",
+    "phrase_ends": "5, b7 and a chromatic approach in the last two beats",
+    "sections": {
+      "intro": "Root with a dub delay",
+      "verse": "Root and fifth with a tail",
+      "pre_chorus": "Delay opens, b7 appears",
+      "chorus": "Root, b7 and a long tail",
+      "bridge": "Bass out, pad and texture",
+      "breakdown": "Root returns under the pulse",
+      "solo": "Dub phrase with a new delay",
+      "outro": "Delay tail"
+    },
+    "dynamics": "Soft attack, long decay; the delay is part of the part and the last note is the quietest",
+    "register": "MIDI 28..50",
+    "harmony": "Root, 5, b7 and 8; the line stays minor and leaves the 9th to the pad",
+    "interplay": "The sub holds under the soft kick and leaves the shaker, pad and textures clear; it is slow enough to blur with the delay",
+    "fake_signs": [
+      "A busy 16th bass",
+      "A hard club sub",
+      "A dry sub with no tail",
+      "A bass that fights the pad"
+    ],
+    "references": [
+      {
+        "artist": "Shpongle",
+        "title": "Divine Moments of Truth",
+        "why": "Dub sub with a long delay"
+      },
+      {
+        "artist": "Bluetech",
+        "title": "Prayers for Rain",
+        "why": "Slow sub under evolving pads"
+      },
+      {
+        "artist": "Carbon Based Lifeforms",
+        "title": "Arecibo",
+        "why": "Long sub under a wide pad"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated bass method for this style found; the line is built from genre production practice and listening",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "David Toop, Ocean of Sound, 1995",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "Michael Veal, Dub: Soundscapes and Shattered Songs in Jamaican Reggae, 2007",
+        "url": "",
+        "supports": "skeleton, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Electronic/Bass/ambient",
+    "genre": "Electronic",
+    "instrument": "Bass",
+    "style": "ambient",
+    "app_id": null,
+    "also_called": [
+      "drone",
+      "soundscape"
+    ],
+    "era_region": "Global, 1975-present",
+    "tempo_bpm": [
+      60,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "free",
+    "swing": "none",
+    "setup": "Sine or filtered triangle drone, no attack transient, long release, often no sub at all",
+    "skeleton": "One root held for the whole bar with no re-attack, or a move to the fifth at the midpoint. The bass is a drone under the pad, not a line.",
+    "figure_length_bars": 1,
+    "repetition": "No loop; a drone may hold for 16 or 32 bars",
+    "variation": "The drone moves to the fifth at the midpoint",
+    "phrase_ends": "A move to the fifth in the last beat",
+    "sections": {
+      "intro": "Silence or a low drone",
+      "verse": "A root drone",
+      "pre_chorus": "A new drone a fifth away",
+      "chorus": "A root and fifth together",
+      "bridge": "One drone removed",
+      "breakdown": "Silence",
+      "solo": "A single low event",
+      "outro": "Long decay"
+    },
+    "dynamics": "No accent; the note fades in and out rather than attacking",
+    "register": "MIDI 28..50",
+    "harmony": "Root and fifth only; the harmony is in the pad",
+    "interplay": "There is no rhythm section; the drone supports the pad and leaves all the space to the texture",
+    "fake_signs": [
+      "A bass line with rhythm",
+      "A four-on-the-floor sub",
+      "A bass that follows a chord progression",
+      "A sub with a click"
+    ],
+    "references": [
+      {
+        "artist": "Brian Eno",
+        "title": "1/1",
+        "why": "A drone under a slow pad"
+      },
+      {
+        "artist": "Aphex Twin",
+        "title": "Blue Calx",
+        "why": "A low drone with no attack"
+      },
+      {
+        "artist": "Biosphere",
+        "title": "Poa Alpina",
+        "why": "A distant low tone under field texture"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated bass method for this style found; the line is built from genre production practice and listening",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "David Toop, Ocean of Sound, 1995",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "Curtis Roads, Microsound, 2001",
+        "url": "",
+        "supports": "sections, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  }
+]

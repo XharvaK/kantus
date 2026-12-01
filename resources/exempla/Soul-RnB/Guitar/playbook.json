@@ -1,0 +1,778 @@
+[
+  {
+    "id": "Soul-RnB/Guitar/motown",
+    "genre": "Soul-RnB",
+    "instrument": "Guitar",
+    "style": "motown",
+    "app_id": null,
+    "also_called": [
+      "detroit-soul",
+      "hitsville-sound",
+      "motown-sound"
+    ],
+    "era_region": "Detroit, US, about 1961-1972",
+    "tempo_bpm": [
+      110,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the 16ths are even, and the lift comes from the tambourine and the bass, not from a shuffle",
+    "setup": "Clean single-coil electric with flatwound strings, neck pickup, tone rolled to about half, through a small Fender-style combo; no pedals and no reverb beyond the room.",
+    "skeleton": "Single-note answers in the gaps with beat 1 and beat 3 left open: root on the 'and' of 1, fifth on the 'and' of 2, flat seventh on the 'and' of 3, then a fifth-to-ninth turn across beat 4. Chords appear only as short stabs at section changes.",
+    "figure_length_bars": 2,
+    "repetition": "A two-bar answer repeats under the verse with almost no change; the guitar is a colour, not a rhythm engine.",
+    "variation": "One note moves at the end of each four bars and the line rises a third in the chorus; the rhythm stays identical.",
+    "phrase_ends": "A held ninth on the last beat of bar 4; a chromatic approach into the next chord on the 'a' of 4 in bar 8.",
+    "sections": {
+      "intro": "One clean riff doubled with the bass, no chords",
+      "verse": "Offbeat single notes low in the mix, beat 1 left to the bass",
+      "pre_chorus": "A two-bar climb with the bass, ending on a held ninth",
+      "chorus": "Short three-note stabs and a higher single-note line, doubled with the piano",
+      "bridge": "Tacet, or one repeated riff under the organ",
+      "breakdown": "One held note under the vocal, nothing else",
+      "solo": "A single-note solo in the middle register, pentatonic with a flat seventh, answered by the horns",
+      "outro": "The verse riff repeated under ad-libs, fading or ending on a beat-1 hit"
+    },
+    "dynamics": "Even medium attack with accents on the offbeats; the line stays under the tambourine and never competes with the vocal.",
+    "register": "MIDI 52..76 (the written line sits between G3 and E5; the chorus moves it up a third)",
+    "harmony": "Root, fifth, flat seventh and ninth over the minor and dominant bars; major thirds only where the chord is major; no barre chords and nothing above the ninth.",
+    "interplay": "Answers the vocal and doubles the bass riff at cadences; leaves beat 1 and the backbeat to the kick, bass and tambourine.",
+    "fake_signs": [
+      "Distorted or sustained rock chords",
+      "A strummed acoustic on every beat",
+      "Every fill starting on beat 1",
+      "A wide stereo chorus and long reverb",
+      "Playing the vocal melody note for note"
+    ],
+    "references": [
+      {
+        "artist": "The Supremes",
+        "title": "You Can't Hurry Love",
+        "why": "Clean single-note fills and short chord stabs sitting under the tambourine"
+      },
+      {
+        "artist": "The Four Tops",
+        "title": "Reach Out I'll Be There",
+        "why": "A guitar line answering the vocal and doubling the band hit"
+      },
+      {
+        "artist": "Marvin Gaye",
+        "title": "I Heard It Through the Grapevine",
+        "why": "Sparse offbeat notes under a minor-key vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Allan Slutsky, Standing in the Shadows of Motown, 1989",
+        "url": "",
+        "supports": "skeleton, interplay, variation"
+      },
+      {
+        "source": "Nelson George, Where Did Our Love Go: The Rise and Fall of the Motown Sound, 1985",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "Ted Greene, Chord Chemistry, 1971",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated Motown guitar method found; the line is drawn from the era's records and the Funk Brothers interviews",
+        "url": "",
+        "supports": "repetition, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Soul-RnB/Guitar/stax-southern-soul",
+    "genre": "Soul-RnB",
+    "instrument": "Guitar",
+    "style": "stax-southern-soul",
+    "app_id": null,
+    "also_called": [
+      "memphis-soul",
+      "stax-soul",
+      "southern-soul"
+    ],
+    "era_region": "Memphis, US, about 1961-1975",
+    "tempo_bpm": [
+      70,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the backbeat sits behind the beat and the hats stay short and dry",
+    "setup": "Dry Telecaster or ES-335 through a small combo with the bridge pickup, flatwounds, and amp tremolo on the ballads; close-miked with no added reverb.",
+    "skeleton": "Short double stops of root and flat seventh on beat 1, the 'and' of 2 and beat 4, each held for an eighth and followed by silence. Single-note answers replace the chords at the end of a phrase.",
+    "figure_length_bars": 2,
+    "repetition": "The same one-bar stab repeats through the verse; the spaces are longer than the notes.",
+    "variation": "One stab drops out for a bar, or the double stop slides to the fifth; the chorus adds one hit on the 'and' of 4.",
+    "phrase_ends": "A two-note fill in the last two beats of bar 4; a flat seventh that falls to the fifth on the 'a' of 4 in bar 8.",
+    "sections": {
+      "intro": "A dry guitar lick alone or with the horn riff, no chords",
+      "verse": "Two-note stabs on the backbeat with silence in between",
+      "pre_chorus": "A held flat seventh with tremolo while the bass walks up",
+      "chorus": "More stabs, a third added on the major bars, tambourine entering",
+      "bridge": "Guitar solo over the same pocket, no fills",
+      "breakdown": "Stop-time hits with the band, one chord per hit",
+      "solo": "A middle-register solo with double stops and open strings",
+      "outro": "The riff repeats with horn punches, cold ending or fade"
+    },
+    "dynamics": "Hard attack, short decay, accents on 2 and 4; ghost notes are rare and the guitar never fills the gap after a vocal line.",
+    "register": "MIDI 48..72",
+    "harmony": "Root and flat seventh double stops, fifth and ninth added at cadences; thirds only on the major bars; no jazz extensions.",
+    "interplay": "Locks with the dry snare and the horn riff; leaves the low end to bass and organ and the front to the vocal.",
+    "fake_signs": [
+      "A bright, wide stereo guitar with long reverb",
+      "Busy 16th-note strumming",
+      "Chords on every beat",
+      "A modern high-gain tone",
+      "Fills that step on the horn line"
+    ],
+    "references": [
+      {
+        "artist": "Sam & Dave",
+        "title": "Soul Man",
+        "why": "Dry double-stop stabs locking with the horn riff"
+      },
+      {
+        "artist": "Booker T. & the M.G.'s",
+        "title": "Green Onions",
+        "why": "Clean, patient single-note lines with long rests"
+      },
+      {
+        "artist": "Wilson Pickett",
+        "title": "In the Midnight Hour",
+        "why": "Short backbeat chords with silence between them"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rob Bowman, Soulsville, U.S.A.: The Story of Stax Records, 1997",
+        "url": "",
+        "supports": "sections, interplay, era_region, skeleton"
+      },
+      {
+        "source": "Peter Guralnick, Sweet Soul Music, 1986",
+        "url": "",
+        "supports": "sections, repetition"
+      },
+      {
+        "source": "Ted Greene, Chord Chemistry, 1971",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated Stax guitar method found; the parts follow the era's records",
+        "url": "",
+        "supports": "phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Soul-RnB/Guitar/philly-soul",
+    "genre": "Soul-RnB",
+    "instrument": "Guitar",
+    "style": "philly-soul",
+    "app_id": null,
+    "also_called": [
+      "tsop",
+      "philadelphia-soul",
+      "mfsb-sound"
+    ],
+    "era_region": "Philadelphia, US, about 1969-1979",
+    "tempo_bpm": [
+      100,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light 16th-note shuffle, long 16th about 55-58%; the surface is smooth and the underneath is busy",
+    "setup": "Clean hollowbody or Les Paul on the neck pickup with flatwounds, a touch of chorus and a warm room; often doubled with a second guitar panned opposite.",
+    "skeleton": "Soft eighth-note chords in wide spacing, root and flat seventh low with the ninth and eleventh on top, each chord held for two beats and released before the next vocal line. The top voice moves by step while the lower voices stay.",
+    "figure_length_bars": 2,
+    "repetition": "A four-chord cell repeats over the verse; the top voice is the only part that moves.",
+    "variation": "The top note moves to the ninth or the eleventh, one strum is dropped in bar 3, and the chorus strums in 16ths.",
+    "phrase_ends": "A short roll up the chord on the last beat of bar 4; a held cluster with a harp-like arpeggio on the 'a' of 4 in bar 8.",
+    "sections": {
+      "intro": "A soft chord roll with the strings and Rhodes, no drums",
+      "verse": "Wide 8th-note comping around the vocal, top voice moving",
+      "pre_chorus": "The chords climb with the strings and the bass pedal",
+      "chorus": "16th-note strums, brighter voicings, doubled with piano",
+      "bridge": "Fewer attacks, long held chords under the strings",
+      "breakdown": "One strum per bar, then silence for the vocal",
+      "solo": "Comping continues under a sax or guitar solo with extra rolls",
+      "outro": "Chorus vamp with ad-libs and a long fade"
+    },
+    "dynamics": "Soft, even strums with the accent on the top note; the guitar sits under the strings and never covers the vocal.",
+    "register": "MIDI 55..79",
+    "harmony": "Seventh, ninth and eleventh chords in wide voicings, with the third often left to the strings and Rhodes; no closed barre chords.",
+    "interplay": "Shares the chord bed with the Rhodes and strings, answers the vocal on the offbeats, and leaves the low end to the bass.",
+    "fake_signs": [
+      "Thin triads with no seventh or ninth",
+      "A stiff 8th strum with no shuffle",
+      "A dry close-miked guitar where the era needs a blended room",
+      "Every chord on the downbeat",
+      "The guitar doubling the string melody"
+    ],
+    "references": [
+      {
+        "artist": "The O'Jays",
+        "title": "Love Train",
+        "why": "Wide, soft chord voicings under a disco-soul groove"
+      },
+      {
+        "artist": "The Stylistics",
+        "title": "You Make Me Feel Brand New",
+        "why": "Gentle arpeggios and lush chords behind the vocal"
+      },
+      {
+        "artist": "Billy Paul",
+        "title": "Me and Mrs. Jones",
+        "why": "Sparse, warm comping in the gaps"
+      }
+    ],
+    "sources": [
+      {
+        "source": "John A. Jackson, A House on Fire: The Rise and Fall of Philadelphia Soul, 2004",
+        "url": "",
+        "supports": "sections, era_region, interplay, skeleton"
+      },
+      {
+        "source": "Ted Greene, Chord Chemistry, 1971",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony (upper structures)"
+      },
+      {
+        "source": "No dedicated Philly guitar method found; the voicings follow the era's records",
+        "url": "",
+        "supports": "phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Soul-RnB/Guitar/soul-ballad",
+    "genre": "Soul-RnB",
+    "instrument": "Guitar",
+    "style": "soul-ballad",
+    "app_id": null,
+    "also_called": [
+      "slow-soul",
+      "deep-soul",
+      "ballad-soul"
+    ],
+    "era_region": "US, about 1961-present",
+    "tempo_bpm": [
+      58,
+      76
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; slow 8ths felt behind the beat, with rubato allowed at section ends",
+    "setup": "Fingerpicked acoustic or a clean electric with the tone rolled down, flatwounds and plate reverb; no pick attack and no compression.",
+    "skeleton": "A slow arpeggio with root on beat 1, fifth on beat 2, flat seventh on beat 3 and ninth on beat 4, each note held into the next. The thumb keeps the root while the fingers roll the chord.",
+    "figure_length_bars": 2,
+    "repetition": "The arpeggio repeats bar by bar with the same fingering; almost nothing changes rhythmically.",
+    "variation": "One note of the arpeggio moves to a sixth or a ninth, and the last bar of a phrase is left open for the vocal.",
+    "phrase_ends": "A rolled chord on the last beat of bar 4; a single held ninth left to ring in bar 8.",
+    "sections": {
+      "intro": "Solo guitar, rubato, four to eight bars",
+      "verse": "Fingerpicked arpeggio under the voice, bass enters on verse 2",
+      "pre_chorus": "A two-bar lift with a sus chord and a stepwise bass",
+      "chorus": "Wider arpeggios, strings swell, the guitar moves to block chords",
+      "bridge": "Relative minor, guitar drops out for four bars",
+      "breakdown": "Guitar and voice only, one bar of silence before the last chorus",
+      "solo": "A short melodic solo, no shredding, doubled by the strings",
+      "outro": "Final chorus with ad-libs, ritardando into a held tonic chord"
+    },
+    "dynamics": "Soft thumb and rolled fingers, with the accent only on the top note of each arpeggio; the guitar must never mask the breath.",
+    "register": "MIDI 48..72",
+    "harmony": "Add9, minor 7 and major 7 shapes spread over two octaves; suspended chords at phrase ends; no barre chords.",
+    "interplay": "Follows the vocal and the piano, waits on beat 1, and leaves the space after each sung line empty.",
+    "fake_signs": [
+      "A busy 16th strum",
+      "Quantized arpeggios with no roll",
+      "A dry DI acoustic with no room",
+      "Filling every gap after the vocal",
+      "Drums entering at full density in verse 1"
+    ],
+    "references": [
+      {
+        "artist": "Percy Sledge",
+        "title": "When a Man Loves a Woman",
+        "why": "Slow arpeggios that leave the vocal exposed"
+      },
+      {
+        "artist": "Etta James",
+        "title": "At Last",
+        "why": "Held chords and rolled arpeggios at the phrase ends"
+      },
+      {
+        "artist": "Al Green",
+        "title": "Let's Stay Together",
+        "why": "A clean, patient guitar answering the voice"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Peter Guralnick, Sweet Soul Music, 1986",
+        "url": "",
+        "supports": "sections, era_region, skeleton"
+      },
+      {
+        "source": "Ted Greene, Chord Chemistry, 1971",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "sections (ballad arc)"
+      },
+      {
+        "source": "No dedicated soul-ballad guitar method found; the figures follow the era's records",
+        "url": "",
+        "supports": "phrase_ends, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Soul-RnB/Guitar/new-jack-swing",
+    "genre": "Soul-RnB",
+    "instrument": "Guitar",
+    "style": "new-jack-swing",
+    "app_id": null,
+    "also_called": [
+      "njs",
+      "swingbeat",
+      "new-jack"
+    ],
+    "era_region": "New York and Minneapolis, US, about 1987-1995",
+    "tempo_bpm": [
+      95,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "hard 16th-note swing close to 2:1, written on a triplet grid (24 steps per bar)",
+    "setup": "Clean digital guitar or a sampled guitar stab with short decay and light chorus; in many mixes a synth-brass stab replaces the guitar entirely.",
+    "skeleton": "Short three-note stabs of root, fifth and ninth on the swung offbeat of beats 1, 2 and 4, each cut short. The guitar doubles the synth stab or answers the vocal and never strums.",
+    "figure_length_bars": 2,
+    "repetition": "The two-bar stab pattern loops with the drum machine; the loop is the point.",
+    "variation": "One stab moves a triplet later, an inversion changes, or the last triplet group is left empty for the drop.",
+    "phrase_ends": "One stab in the last triplet group of bar 4; a two-stab push in bar 8.",
+    "sections": {
+      "intro": "One stab loop under the vocal catchphrase",
+      "verse": "Sparse stabs on the swung offbeats, low in the mix",
+      "pre_chorus": "A filtered two-bar build or a stop",
+      "chorus": "Fuller stabs, higher voicings, doubled with synth brass",
+      "bridge": "Rap section with one chord per bar and no stabs",
+      "breakdown": "One-bar band stop, then the stab returns",
+      "solo": "The loop continues under a rap or talkbox",
+      "outro": "Stab loop and a cold stop"
+    },
+    "dynamics": "Hard, short attacks with bright velocity; the gaps are as important as the stabs.",
+    "register": "MIDI 52..76",
+    "harmony": "Root, fifth and ninth, or a minor seventh shell; no major thirds on the minor bars; add9 at cadences.",
+    "interplay": "Locks with the swung kick and the snare flam, answers the vocal, and leaves the low end to bass and drums.",
+    "fake_signs": [
+      "Straight 16th stabs on a swung track",
+      "Long sustained chords",
+      "Dense jazz voicings",
+      "The guitar playing the bass line",
+      "Humanised timing that fights the loop"
+    ],
+    "references": [
+      {
+        "artist": "Bobby Brown",
+        "title": "My Prerogative",
+        "why": "Short stabs on the swung offbeats"
+      },
+      {
+        "artist": "Bell Biv DeVoe",
+        "title": "Poison",
+        "why": "A guitar or synth stab answering the vocal"
+      },
+      {
+        "artist": "Guy",
+        "title": "Groove Me",
+        "why": "Layered stabs inside Teddy Riley's swingbeat"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, sections"
+      },
+      {
+        "source": "Zoro, The Commandments of R&B Drumming, 1998",
+        "url": "",
+        "supports": "interplay (swing pocket), skeleton"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "sections, fake_signs"
+      },
+      {
+        "source": "Ted Greene, Chord Chemistry, 1971",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated new-jack-swing guitar method found; the stabs follow the era's records",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Soul-RnB/Guitar/90s-rnb",
+    "genre": "Soul-RnB",
+    "instrument": "Guitar",
+    "style": "90s-rnb",
+    "app_id": null,
+    "also_called": [
+      "90s-r-and-b",
+      "hip-hop-soul",
+      "swingbeat-ballad"
+    ],
+    "era_region": "US, about 1991-2001",
+    "tempo_bpm": [
+      80,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light, long 16th about 52-55%; the programmed hats keep a small lilt while the kick stays square",
+    "setup": "Clean electric or nylon-string sample, compressed and chorused, low in the mix; often a keyboard guitar patch doubling the Rhodes.",
+    "skeleton": "Sparse ninth chords on beat 1, the 'and' of 2 and beat 4, each held for an eighth, with the top voice moving by step. Beat 3 is often left empty for the vocal.",
+    "figure_length_bars": 2,
+    "repetition": "The one-bar comp repeats through the verse, with the top voice doing the only moving.",
+    "variation": "The top voice moves from ninth to flat seventh, or one chord is dropped in bar 3; the chorus adds a 16th pickup.",
+    "phrase_ends": "A short descending fill in the last beat of bar 4; a held ninth on the 'a' of 4 in bar 8.",
+    "sections": {
+      "intro": "A filtered chord loop with a vocal ad-lib",
+      "verse": "Three soft chords per bar, beat 3 left open",
+      "pre_chorus": "A four-bar lift with a bass slide and one extra chord",
+      "chorus": "Fuller voicings, a 16th pickup, doubled with the bell or pad",
+      "bridge": "Half-time, guitar drops to one chord per bar",
+      "breakdown": "A one-bar stop, then the loop returns",
+      "solo": "The loop continues under a rap or a Rhodes solo",
+      "outro": "Chorus tag repeated, fade or cold stop"
+    },
+    "dynamics": "Soft, even attack with a slight accent on beat 1; the guitar sits behind the Rhodes and the lead.",
+    "register": "MIDI 52..76",
+    "harmony": "Minor 9, dominant 9 and major 9 shapes, often without the fifth; no triads and no distortion.",
+    "interplay": "Shares the chord bed with the Rhodes, avoids the kick pattern, and leaves beat 3 to the vocal.",
+    "fake_signs": [
+      "Triads instead of 7th and 9th voicings",
+      "A dry unlayered guitar",
+      "Strumming every 16th",
+      "A rock tone",
+      "No space on beat 3"
+    ],
+    "references": [
+      {
+        "artist": "TLC",
+        "title": "Creep",
+        "why": "Sparse ninth chords under a programmed pocket"
+      },
+      {
+        "artist": "SWV",
+        "title": "Weak",
+        "why": "Soft comping that leaves beat 3 open"
+      },
+      {
+        "artist": "Mary J. Blige",
+        "title": "Real Love",
+        "why": "A clean guitar loop under the vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Zoro, The Commandments of R&B Drumming, 1998",
+        "url": "",
+        "supports": "interplay (programmed pocket), skeleton, sections"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Ted Greene, Chord Chemistry, 1971",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "No dedicated 1990s R&B guitar method found; the comping follows the era's records",
+        "url": "",
+        "supports": "phrase_ends, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Soul-RnB/Guitar/neo-soul",
+    "genre": "Soul-RnB",
+    "instrument": "Guitar",
+    "style": "neo-soul",
+    "app_id": null,
+    "also_called": [
+      "neosoul",
+      "soulquarian-soul",
+      "underground-soul"
+    ],
+    "era_region": "US, about 1995-2010",
+    "tempo_bpm": [
+      70,
+      95
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none notated; everything lands late and loose, and the snare drags",
+    "setup": "Warm clean hollowbody or a slightly dirty amp with flatwounds, the bridge pickup rolled off, and a wah or envelope filter used sparingly.",
+    "skeleton": "Loose, late chords with the ninth and eleventh on top, struck on the second 16th, the 'and' of 2 and beat 4, then left to ring. Single-note fills slide into the next chord instead of starting on the beat.",
+    "figure_length_bars": 2,
+    "repetition": "A two-bar cell repeats, but the attacks land a 16th late and the top voice changes each pass.",
+    "variation": "The top voice moves to the thirteenth, one chord is rolled, or the second bar is left to ring.",
+    "phrase_ends": "A slide into the next chord on the 'a' of 4 in bar 4; a single dirty chord left ringing in bar 8.",
+    "sections": {
+      "intro": "A two-chord loop with the Rhodes, no drums",
+      "verse": "Late chords in the gaps, single-note slides between them",
+      "pre_chorus": "A two-bar chord lift and a bass slide, no new figure",
+      "chorus": "Brighter voicings, a wah accent, fuller comping",
+      "bridge": "Relative minor, one chord per bar, guitar sparse",
+      "breakdown": "Guitar and voice only, then a loose re-entry",
+      "solo": "A short, behind-the-beat solo with slides and double stops",
+      "outro": "Vamp with ad-libs, a long fade or a cold stop on beat 1"
+    },
+    "dynamics": "Loose attack with uneven accents and a late feel; some chords are rolled, some are hit, and the guitar never sounds quantized.",
+    "register": "MIDI 48..72",
+    "harmony": "Minor 9, minor 11 and dominant 13 shapes with the third often omitted; chromatic approach notes and no clean triads.",
+    "interplay": "Shares the broken pocket with the kick and bass, answers the voice late, and leaves the middle of the bar open.",
+    "fake_signs": [
+      "Perfectly quantized chords",
+      "Clean triads with no 9th or 13th",
+      "A bright DI tone with no dirt",
+      "Every chord landing exactly on the grid",
+      "Fills that start on beat 1"
+    ],
+    "references": [
+      {
+        "artist": "D'Angelo",
+        "title": "Brown Sugar",
+        "why": "Late, dirty chords with the ninth and eleventh on top"
+      },
+      {
+        "artist": "Erykah Badu",
+        "title": "On & On",
+        "why": "A lazy guitar cell repeating behind the voice"
+      },
+      {
+        "artist": "Jill Scott",
+        "title": "A Long Walk",
+        "why": "Warm chords that land behind the beat"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Zoro, The Commandments of R&B Drumming, 1998",
+        "url": "",
+        "supports": "interplay (late pocket), sections"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony (extended voicings)"
+      },
+      {
+        "source": "Ted Greene, Chord Chemistry, 1971",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "No dedicated neo-soul guitar method found; the part is drawn from the era's records",
+        "url": "",
+        "supports": "skeleton, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Soul-RnB/Guitar/contemporary-rnb",
+    "genre": "Soul-RnB",
+    "instrument": "Guitar",
+    "style": "contemporary-rnb",
+    "app_id": null,
+    "also_called": [
+      "alt-rnb",
+      "modern-rnb",
+      "atmospheric-rnb"
+    ],
+    "era_region": "US and Canada, about 2010-present",
+    "tempo_bpm": [
+      65,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none; the backbeat is a clap or a rim and the grid is straight",
+    "setup": "Clean DI electric or sampled acoustic with a heavy low-pass, long reverb and delay; often a single note or a harmonic rather than a chord.",
+    "skeleton": "One or two events per bar: a root on beat 1 held with ~, then a fifth or ninth on the 'e' of 3 left to ring. Most of the bar is silence.",
+    "figure_length_bars": 2,
+    "repetition": "The same two-note cell repeats for eight bars; any change is a single note.",
+    "variation": "The held note moves up a third, or the second attack is dropped for a bar.",
+    "phrase_ends": "A single harmonic or muted note at the end of bar 8; nothing at bar 4.",
+    "sections": {
+      "intro": "A filtered guitar texture with one chord and vocal air",
+      "verse": "One or two notes per bar under the sub and clap",
+      "pre_chorus": "Usually none; a single rising note into the chorus",
+      "chorus": "A second note and a wider reverb, still sparse",
+      "bridge": "The guitar drops out, then one harmonic returns",
+      "breakdown": "One muted note under the vocal",
+      "solo": "A short filtered line, mostly space",
+      "outro": "One chord left to ring, or a single sub hit"
+    },
+    "dynamics": "Almost no attack: soft fingers or a volume pedal, with the accent swallowed; the space is the dynamic.",
+    "register": "MIDI 55..79",
+    "harmony": "Open fifths, add9 and sus voicings; no thirds in the low register and no chord larger than three notes.",
+    "interplay": "Works with the sub bass and the vocal, avoids the clap, and leaves the midrange empty.",
+    "fake_signs": [
+      "A busy strummed guitar",
+      "Dry close-miked tone with no space",
+      "A full bar of strummed chords",
+      "A bright rock timbre",
+      "Fills that answer every vocal line"
+    ],
+    "references": [
+      {
+        "artist": "Frank Ocean",
+        "title": "Thinkin Bout You",
+        "why": "One or two clean notes in a wide, empty mix"
+      },
+      {
+        "artist": "The Weeknd",
+        "title": "Earned It",
+        "why": "A single sustained guitar colour under the vocal"
+      },
+      {
+        "artist": "H.E.R.",
+        "title": "Focus",
+        "why": "Sparse, filtered guitar fills between lines"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Bobby Owsinski, The Mixing Engineer's Handbook, 2017",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "setup, register"
+      },
+      {
+        "source": "No dedicated contemporary R&B guitar method found; the textures follow the era's records",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  }
+]

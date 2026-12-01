@@ -1,0 +1,1036 @@
+[
+  {
+    "id": "MENA/Synth/maqsum",
+    "genre": "MENA",
+    "instrument": "Synth",
+    "style": "maqsum",
+    "app_id": null,
+    "also_called": [
+      "maqsoum",
+      "maksum"
+    ],
+    "era_region": "Egypt and the eastern Arab world, 1900s to present",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the pad or arp sits on the grid",
+    "setup": "Polyphonic synth or soft synth; a warm pad in the verse and a plucked qanun-like arp in the chorus. There is no dedicated MENA synth method; this is a Western translation of the oud and qanun roles. No quarter tones are written; b3 and b7 approximate the lowered degrees.",
+    "skeleton": "Verse pad: a three-note stack (R+3+5) on beat 1 and beat 3, held, with a color change to R+3+9 on the last beat. Chorus arp: a 16th single line through R, 3, 5, 8 and back. The pad stays out of the vocal's middle register.",
+    "figure_length_bars": 2,
+    "repetition": "The pad repeats for a verse; the chorus arp repeats for a chorus, with one turn per phrase.",
+    "variation": "Changes the top note of the pad, moves the color stack from beat 3 to the last 16th, or adds one arp note.",
+    "phrase_ends": "A 5-6-b7-A stack run in the last two beats of bar 8, or a held tonic pad at the final cadence.",
+    "sections": {
+      "intro": "Solo pad or a filtered arp under a taqsim.",
+      "verse": "Triadic pad on the dums, sparse color change.",
+      "pre_chorus": "Pad opens, arp enters with a short turn.",
+      "chorus": "16th arp, brighter filter, higher register.",
+      "bridge": "Sustained pad under a lead line.",
+      "breakdown": "Pad only, or silence for 4 bars.",
+      "solo": "Arp or lead solo over a held pad.",
+      "outro": "Final tonic pad or arp run, then release."
+    },
+    "dynamics": "Pad 6 to 8, arp 5 to 7; the first dum is the only strong accent.",
+    "register": "MIDI 48 to 84",
+    "harmony": "Chord-relative degrees. The pad uses R+3+5 and R+3+9; the arp uses R, 3, 5, 8, 2 and b3. These are 12-tone approximations of the maqam; no microtonal claim is made.",
+    "interplay": "Locks with the bass and kick on the dums; leaves the teks to the darbuka; the pad or arp answers the vocal and does not double it.",
+    "fake_signs": [
+      "A pad on every beat with no space",
+      "An arp that doubles the vocal melody",
+      "A saw lead with no maqam color",
+      "Quarter-tone claims without a stated approximation",
+      "A four-on-the-floor sidechain under a maqsum"
+    ],
+    "references": [
+      {
+        "artist": "Umm Kulthum",
+        "title": "Darit el-Ayyam",
+        "why": "A sparse accompaniment under a long vocal"
+      },
+      {
+        "artist": "Abdel Halim Hafez",
+        "title": "Qari'at al-Fingan",
+        "why": "Short answers between vocal phrases"
+      },
+      {
+        "artist": "Fairuz",
+        "title": "Waraqu al-Asfar",
+        "why": "A light maqsum with a simple pad"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Johnny Farraj, MaqamWorld, iqa' pages, 2001-2018",
+        "url": "https://www.maqamworld.com/en/iqaa.php",
+        "supports": "harmony, phrase_ends"
+      },
+      {
+        "source": "Johnny Farraj and Sami Abu Shumays, Inside Arabic Music, 2019",
+        "url": "",
+        "supports": "harmony, interplay"
+      },
+      {
+        "source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "Scott L. Marcus, Music in Egypt: Experiencing Music, Expressing Culture, 2007",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup"
+      },
+      {
+        "source": "No dedicated MENA synth method found for maqsum; this is a Western synth translation of the pad, qanun or oud role, inferred from the recordings and the maqam theory above",
+        "url": "",
+        "supports": "skeleton, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "MENA/Synth/baladi",
+    "genre": "MENA",
+    "instrument": "Synth",
+    "style": "baladi",
+    "app_id": null,
+    "also_called": [
+      "masmoudi saghir",
+      "baladi rhythm"
+    ],
+    "era_region": "Egypt, 1900s to present",
+    "tempo_bpm": [
+      80,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; weight on the doubled dum",
+    "setup": "Warm poly pad or organ-style synth; open-fifth stacks on the doubled dum. There is no dedicated MENA synth method; this is a Western translation of the organ and oud roles. No quarter tones are written; b3 and b7 approximate the lowered degrees.",
+    "skeleton": "Open-fifth stack (R+5) on beat 1, the 'and' of 1 and beat 3, held. A second open fifth (5+8) on the last beat lifts the cadence. The pad leaves the middle register to the voice.",
+    "figure_length_bars": 2,
+    "repetition": "The pad repeats; the second open fifth changes at the cadence.",
+    "variation": "Moves the second open fifth to the last 16th, adds a b7+5 stack, or holds the third dum.",
+    "phrase_ends": "A b7+5 to A+8 cadence at bar 8, or a held tonic fifth.",
+    "sections": {
+      "intro": "Solo pad under a taqsim.",
+      "verse": "Open fifth on the doubled dum, held.",
+      "pre_chorus": "Second fifth enters before beat 3.",
+      "chorus": "Fuller stack, brighter filter.",
+      "bridge": "Sustained fifth under a lead.",
+      "breakdown": "Pad only, or silence for 4 bars.",
+      "solo": "Lead solo over the fifth.",
+      "outro": "Final fifth on the first dum, then release."
+    },
+    "dynamics": "Pad 7 to 9, second fifth 5 to 6; the first dum is the accent.",
+    "register": "MIDI 48 to 84",
+    "harmony": "Chord-relative degrees. The pad uses root and fifth plus a b7 color at the cadence; the lowered 3rd and 7th are 12-tone approximations. The 4 is left to the melody.",
+    "interplay": "Locks with the bass and kick on the doubled dum; leaves the teks to the riq; the pad supports the voice without covering it.",
+    "fake_signs": [
+      "A triad on every 8th",
+      "A pad that doubles the bass line",
+      "No weight on the doubled dum",
+      "Quarter-tone claims without a stated approximation"
+    ],
+    "references": [
+      {
+        "artist": "Muhammad Abdel Wahab",
+        "title": "'Aziza",
+        "why": "A sparse pad under a baladi instrumental"
+      },
+      {
+        "artist": "Hassan al-Haffar",
+        "title": "Talumuni Wa Lam Tarthu Li Hali",
+        "why": "Long sustained harmony under the voice"
+      },
+      {
+        "artist": "Muhammad Khayri",
+        "title": "Qadd Malik Ya Hilwa",
+        "why": "A light baladi with simple harmony"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Johnny Farraj, MaqamWorld, iqa' pages, 2001-2018",
+        "url": "https://www.maqamworld.com/en/iqaa.php",
+        "supports": "harmony, phrase_ends"
+      },
+      {
+        "source": "Johnny Farraj and Sami Abu Shumays, Inside Arabic Music, 2019",
+        "url": "",
+        "supports": "harmony, interplay"
+      },
+      {
+        "source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "Scott L. Marcus, Music in Egypt: Experiencing Music, Expressing Culture, 2007",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup"
+      },
+      {
+        "source": "No dedicated MENA synth method found for baladi; this is a Western synth translation of the pad, qanun or oud role, inferred from the recordings and the maqam theory above",
+        "url": "",
+        "supports": "skeleton, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "MENA/Synth/saidi",
+    "genre": "MENA",
+    "instrument": "Synth",
+    "style": "saidi",
+    "app_id": null,
+    "also_called": [
+      "sa'idi",
+      "saidii"
+    ],
+    "era_region": "Upper Egypt, 1900s to present",
+    "tempo_bpm": [
+      100,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the middle dum pair is the anchor",
+    "setup": "Mono lead synth with a reed or brass flavor, emulating the mizmar. There is no dedicated MENA synth method; this is a Western translation of the mizmar role. No quarter tones are written; b3 and b7 approximate the lowered degrees.",
+    "skeleton": "Single line: root on beat 1, third and fifth in the middle, 2 and b7 at the end, with A as the approach. The phrase answers the middle dum pair and leaves the first dum to the pad or the bass.",
+    "figure_length_bars": 2,
+    "repetition": "The call repeats; the line changes the turn at the end of the bar.",
+    "variation": "Adds a 4 before the middle pair, moves the b7 to the last 16th, or holds the first note.",
+    "phrase_ends": "A 5-6-b7-A turn in the last two beats of bar 8.",
+    "sections": {
+      "intro": "Solo lead over a drone.",
+      "verse": "Sparse mizmar-like call.",
+      "pre_chorus": "Lead adds a turn before the middle pair.",
+      "chorus": "Lead in a higher register, brighter filter.",
+      "bridge": "Sustained lead under the tahtib break.",
+      "breakdown": "Lead only, or silence for 4 bars.",
+      "solo": "Lead solo over a held fifth.",
+      "outro": "Final root on the middle pair, then release."
+    },
+    "dynamics": "Lead 6 to 8; the middle pair is the accent.",
+    "register": "MIDI 48 to 84",
+    "harmony": "Chord-relative degrees. The line uses R, 3, 5, 2 and b7; the b2 of a Hijaz-colored saidi is left to the acoustic melody. All degrees are 12-tone approximations.",
+    "interplay": "Locks with the bass and kick on the middle dum pair; leaves the teks to the riq; the lead answers the mizmar or the voice.",
+    "fake_signs": [
+      "A lead that doubles the vocal",
+      "A chord pad on every beat",
+      "No middle-pair accent",
+      "Quarter-tone claims without a stated approximation"
+    ],
+    "references": [
+      {
+        "artist": "Abdel Halim Hafez",
+        "title": "Sawwah",
+        "why": "A middle-pair saidi with a mizmar-like lead"
+      },
+      {
+        "artist": "Abdel Halim Hafez",
+        "title": "Zayy el-Hawa",
+        "why": "A lively saidi with a short call"
+      },
+      {
+        "artist": "Hossam Ramzy",
+        "title": "Saaidi",
+        "why": "The percussion cycle the lead locks to"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Johnny Farraj, MaqamWorld, iqa' pages, 2001-2018",
+        "url": "https://www.maqamworld.com/en/iqaa.php",
+        "supports": "harmony, phrase_ends"
+      },
+      {
+        "source": "Johnny Farraj and Sami Abu Shumays, Inside Arabic Music, 2019",
+        "url": "",
+        "supports": "harmony, interplay"
+      },
+      {
+        "source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "Scott L. Marcus, Music in Egypt: Experiencing Music, Expressing Culture, 2007",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup"
+      },
+      {
+        "source": "No dedicated MENA synth method found for saidi; this is a Western synth translation of the pad, qanun or oud role, inferred from the recordings and the maqam theory above",
+        "url": "",
+        "supports": "skeleton, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "MENA/Synth/malfuf",
+    "genre": "MENA",
+    "instrument": "Synth",
+    "style": "malfuf",
+    "app_id": null,
+    "also_called": [
+      "laff",
+      "malfouf"
+    ],
+    "era_region": "Egypt and the eastern Arab world, 1900s to present",
+    "tempo_bpm": [
+      110,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "3+3+2"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; short and light",
+    "setup": "Plucked synth or short pad; three-note stabs. There is no dedicated MENA synth method; this is a Western translation of the oud and qanun roles. No quarter tones are written; b3 and b7 approximate the lowered degrees.",
+    "skeleton": "Triad (R+3+5) on the dum, a second inversion (5+R+3) on the first tek and the plain triad on the second tek. The stabs are short and follow the 3+3+2 cycle.",
+    "figure_length_bars": 1,
+    "repetition": "The cell repeats every bar; the last stab changes at the cadence.",
+    "variation": "Moves the first answer to the 'e' of 2, changes the top note, or holds the dum triad.",
+    "phrase_ends": "A short cadence at bar 4; the cell repeated at bar 8; the final bar ends on the root triad.",
+    "sections": {
+      "intro": "Solo pluck or pad under the drum cell.",
+      "verse": "Short triads on the dum and the two teks.",
+      "pre_chorus": "A third chord enters in the gap before the second tek.",
+      "chorus": "Fuller triad, brighter filter.",
+      "bridge": "Held root under the melody.",
+      "breakdown": "Pluck only, or silence for 4 bars.",
+      "solo": "Lead solo over the root.",
+      "outro": "Final triad on beat 1, then release."
+    },
+    "dynamics": "Stabs 6 to 7; the first chord is the accent.",
+    "register": "MIDI 48 to 84",
+    "harmony": "Chord-relative degrees. The triads use root, third and fifth; the second inversion is 5+R+3, still three notes. The lowered 3rd and 7th are 12-tone approximations.",
+    "interplay": "Locks with the bass on the dum; answers the two teks; the short stabs let the melody answer the cell.",
+    "fake_signs": [
+      "A chord on every 8th",
+      "A pad that covers the whole bar",
+      "No space between the stabs",
+      "Quarter-tone claims without a stated approximation"
+    ],
+    "references": [
+      {
+        "artist": "Fairuz",
+        "title": "Ya Dara Duri Fina",
+        "why": "Short stabs under a malfuf vocal"
+      },
+      {
+        "artist": "Umm Kulthum",
+        "title": "Amal Hayati",
+        "why": "Malfuf inside a longer form"
+      },
+      {
+        "artist": "El-Funoun Ensemble",
+        "title": "Tulbah",
+        "why": "A folk ensemble treatment with a light accompaniment"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Johnny Farraj, MaqamWorld, iqa' pages, 2001-2018",
+        "url": "https://www.maqamworld.com/en/iqaa.php",
+        "supports": "harmony, phrase_ends"
+      },
+      {
+        "source": "Johnny Farraj and Sami Abu Shumays, Inside Arabic Music, 2019",
+        "url": "",
+        "supports": "harmony, interplay"
+      },
+      {
+        "source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup"
+      },
+      {
+        "source": "No dedicated MENA synth method found for malfuf; this is a Western synth translation of the pad, qanun or oud role, inferred from the recordings and the maqam theory above",
+        "url": "",
+        "supports": "skeleton, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "MENA/Synth/ayoub",
+    "genre": "MENA",
+    "instrument": "Synth",
+    "style": "ayoub",
+    "app_id": null,
+    "also_called": [
+      "ayyub",
+      "zar",
+      "zaar"
+    ],
+    "era_region": "Egypt and the eastern Arab world, 1900s to present",
+    "tempo_bpm": [
+      100,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the loop stays even",
+    "setup": "Warm drone synth or organ; open-fifth ostinato. There is no dedicated MENA synth method; this is a Western translation of the organ and frame-drum drone role. No quarter tones are written; b3 and b7 approximate the lowered degrees.",
+    "skeleton": "Open fifth (R+5) on the first dum, the second dum at the 'a' of 1 and the tek at beat 2, with no attack after the tek; the 5+8 comes in the variation and the turnaround, and the A+5 approach only in the turnaround. The loop is short and stays fixed under the chant.",
+    "figure_length_bars": 2,
+    "repetition": "The 1-bar loop repeats for many bars; the second fifth changes at the cadence.",
+    "variation": "Adds a soft 5+8 on the 'and' of 1, adds another 5+8 on the last 16th, or drops out for a bar.",
+    "phrase_ends": "The loop continues at bar 8; the final bar ends on the root fifth or fades.",
+    "sections": {
+      "intro": "Drone under a chant.",
+      "verse": "Open fifth on both dums, held.",
+      "pre_chorus": "Second fifth enters on the 'and' of 1.",
+      "chorus": "Fuller fifth, brighter filter.",
+      "bridge": "Sustained fifth under the chant.",
+      "breakdown": "Drone only, or silence for 4 bars.",
+      "solo": "Lead solo over the fifth.",
+      "outro": "Final fifth on the second dum, then release."
+    },
+    "dynamics": "Drone 7 to 8 on the dums and the tek at 6, second fifth 5; the dums carry the weight and the tek answers them.",
+    "register": "MIDI 48 to 84",
+    "harmony": "Chord-relative degrees. The loop sits on one tonal center; the fifth carries it, and the b7 is the main color. The lowered 3rd and 7th are 12-tone approximations.",
+    "interplay": "Locks with the bass and kick on both dums and with the tek at beat 2; leaves the light kas to the frame drum; the drone stays out of the chant's register.",
+    "fake_signs": [
+      "A chord progression under a one-chord loop",
+      "A lead that doubles the chant",
+      "A fill every four bars",
+      "No b7 color at the cadence"
+    ],
+    "references": [
+      {
+        "artist": "Noureddine Khourshid",
+        "title": "Atani Zamani",
+        "why": "A Sufi chant over a fixed drone"
+      },
+      {
+        "artist": "Sheikh Hamza Shakkur",
+        "title": "Tajallat Wa-njalat Laylan",
+        "why": "A zar loop with a pedal drone"
+      },
+      {
+        "artist": "Hossam Ramzy",
+        "title": "Zaar",
+        "why": "The percussion loop the synth locks to"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Johnny Farraj, MaqamWorld, iqa' pages, 2001-2018",
+        "url": "https://www.maqamworld.com/en/iqaa.php",
+        "supports": "harmony, phrase_ends"
+      },
+      {
+        "source": "Johnny Farraj and Sami Abu Shumays, Inside Arabic Music, 2019",
+        "url": "",
+        "supports": "harmony, interplay"
+      },
+      {
+        "source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup"
+      },
+      {
+        "source": "No dedicated MENA synth method found for ayoub; this is a Western synth translation of the pad, qanun or oud role, inferred from the recordings and the maqam theory above",
+        "url": "",
+        "supports": "skeleton, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "MENA/Synth/masmoudi",
+    "genre": "MENA",
+    "instrument": "Synth",
+    "style": "masmoudi",
+    "app_id": null,
+    "also_called": [
+      "masmudi",
+      "masmoudi saghir",
+      "masmudi saghir"
+    ],
+    "era_region": "Egypt and the eastern Arab world, 1900s to present",
+    "tempo_bpm": [
+      70,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; slow and weighty",
+    "setup": "Warm pad or organ; shell stacks on the three dums. There is no dedicated MENA synth method; this is a Western translation of the organ and string-pad roles. No quarter tones are written; b3 and b7 approximate the lowered degrees.",
+    "skeleton": "Masoudi saghir, the 4/4 form (baladi plus one tek); masmoudi kebir is the separate 8-beat cycle. Shell stack (R+5 or R+5+b7) on beat 1, the 'and' of 1 and beat 3, held. The third dum is essential; the pad should ring, not stab.",
+    "figure_length_bars": 2,
+    "repetition": "The pad repeats; the top note changes at the cadence.",
+    "variation": "Adds a 5+R stack on the last 16th, moves the fifth to the octave, or holds the third dum.",
+    "phrase_ends": "A three-dum cadence at bar 8 with a 5-6-b7-A stack run.",
+    "sections": {
+      "intro": "Solo pad under a taqsim.",
+      "verse": "Shell and slow stacks on the dums.",
+      "pre_chorus": "Second stack enters before the third dum.",
+      "chorus": "Fuller stack, brighter filter.",
+      "bridge": "Sustained pad under the taqsim.",
+      "breakdown": "Pad only, or silence for 4 bars.",
+      "solo": "Lead solo over the shell.",
+      "outro": "Final stack on the first dum, then release."
+    },
+    "dynamics": "Pad 7 to 8; long notes, few attacks.",
+    "register": "MIDI 48 to 84",
+    "harmony": "Chord-relative degrees. The shell is root and fifth; the b7 is added at the cadence. The lowered 3rd and 7th are 12-tone approximations. The third dum is a chord tone, not a passing note.",
+    "interplay": "Locks with the bass and kick on the three dums; leaves the teks to the riq; holds through the bar instead of playing short stabs.",
+    "fake_signs": [
+      "Short stabs on the dums",
+      "A chord on every 8th under a slow vocal",
+      "Missing the third dum",
+      "Quarter-tone claims without a stated approximation"
+    ],
+    "references": [
+      {
+        "artist": "Muhammad Abdel Wahab",
+        "title": "Bint el-Balad",
+        "why": "Slow harmony on the masmoudi dums"
+      },
+      {
+        "artist": "Muhammad Abdel Wahab",
+        "title": "Khayyi Khayyi",
+        "why": "A weighty masmoudi with sustained harmony"
+      },
+      {
+        "artist": "Umm Kulthum",
+        "title": "Ruba'iyyat al-Khayam",
+        "why": "A tarab setting with a patient pad"
+      },
+      {
+        "artist": "Sabah Fakhri",
+        "title": "Zarani al-Mahbub",
+        "why": "A muwashah with a clear masmoudi framework"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Johnny Farraj, MaqamWorld, iqa' pages, 2001-2018",
+        "url": "https://www.maqamworld.com/en/iqaa.php",
+        "supports": "harmony, phrase_ends"
+      },
+      {
+        "source": "Johnny Farraj and Sami Abu Shumays, Inside Arabic Music, 2019",
+        "url": "",
+        "supports": "harmony, interplay"
+      },
+      {
+        "source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "Ali Jihad Racy, Making Music in the Arab World: The Culture and Artistry of Tarab, 2003",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup"
+      },
+      {
+        "source": "No dedicated MENA synth method found for masmoudi; this is a Western synth translation of the pad, qanun or oud role, inferred from the recordings and the maqam theory above",
+        "url": "",
+        "supports": "skeleton, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "MENA/Synth/chaabi",
+    "genre": "MENA",
+    "instrument": "Synth",
+    "style": "chaabi",
+    "app_id": null,
+    "also_called": [
+      "chaabi marocain",
+      "moroccan chaabi"
+    ],
+    "era_region": "Morocco, Casablanca and Rabat, 1920s to present",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a springy push against the bar line",
+    "setup": "Plucked synth or qanun-like patch; single-line runs. There is no dedicated MENA synth method; this is a Western translation of the qanun role. No quarter tones are written; b3 and b7 approximate the lowered degrees.",
+    "skeleton": "Single line in 16ths: root, third, fifth, fourth, third, second, root, then a 5-6-A turn. The line shifts with the percussion accents and leaves the voice's midrange open.",
+    "figure_length_bars": 2,
+    "repetition": "The cell repeats; the run is re-ornamented every pass.",
+    "variation": "Changes one or two notes, adds a b3, or moves the approach to the last 16th.",
+    "phrase_ends": "A 5-6-b7-A run in the last two beats of bar 8.",
+    "sections": {
+      "intro": "Solo pluck under a taqsim.",
+      "verse": "Sparse qanun-like run.",
+      "pre_chorus": "Run adds passing tones.",
+      "chorus": "Brighter filter, higher register.",
+      "bridge": "Sustained root under the qanun solo.",
+      "breakdown": "Pluck only, or silence for 4 bars.",
+      "solo": "Lead solo over the root.",
+      "outro": "Final root on the last dum, then release."
+    },
+    "dynamics": "Lead 5 to 7; the run and the shifted accent are the main events.",
+    "register": "MIDI 48 to 84",
+    "harmony": "Chord-relative degrees. The run uses R, 3, 5, 4 and 2, with b3 and b7 as the lowered colors. All are 12-tone approximations; no microtonal claim is made.",
+    "interplay": "Locks with the bass on the root motion; leaves the ornaments to the oud and qanun; the synth answers the vocal rather than doubling it.",
+    "fake_signs": [
+      "Continuous runs with no space for the voice",
+      "A triad on every beat",
+      "No shifted accent",
+      "Quarter-tone claims without a stated approximation"
+    ],
+    "references": [
+      {
+        "artist": "Nass El Ghiwane",
+        "title": "Essiniya",
+        "why": "A qanun-like line that pushes against the vocal"
+      },
+      {
+        "artist": "Hajja El Hamdaouia",
+        "title": "Mahmouma",
+        "why": "A springy chaabi accompaniment"
+      },
+      {
+        "artist": "Najat Aatabou",
+        "title": "J'en ai marre",
+        "why": "A modern chaabi production with a busy line"
+      },
+      {
+        "artist": "Jil Jilala",
+        "title": "Laayoune Ainiya",
+        "why": "A group treatment of the chaabi pulse"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup"
+      },
+      {
+        "source": "No dedicated MENA synth method found for Moroccan chaabi; this is a Western synth translation of the pad, qanun or oud role, inferred from the recordings and the maqam theory above",
+        "url": "",
+        "supports": "skeleton, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "MENA/Synth/khaleeji",
+    "genre": "MENA",
+    "instrument": "Synth",
+    "style": "khaleeji",
+    "app_id": null,
+    "also_called": [
+      "khaliji",
+      "khaleegy",
+      "saudi"
+    ],
+    "era_region": "The Arabian Gulf, 1900s to present",
+    "tempo_bpm": [
+      75,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a lilting 6/8, no triplet swing",
+    "setup": "Warm pad or plucked synth; triadic pulses in the 6/8. There is no dedicated MENA synth method; this is a Western translation of the oud and string-pad roles. No quarter tones are written; b3 and b7 approximate the lowered degrees.",
+    "skeleton": "Triad (R+3+5) on the first and third 16ths of each 6/16 group, with a second inversion (5+8+R) on the fifth 16th. The two groups get the same shape, with a small change on the second.",
+    "figure_length_bars": 2,
+    "repetition": "The two-group cell repeats; the second group changes one voicing.",
+    "variation": "Moves the second inversion to the fourth 16th, changes the top note, or holds the first triad.",
+    "phrase_ends": "A two-group cadence at bar 8 with a 5-6-b7-A turn.",
+    "sections": {
+      "intro": "Solo pad under a taqsim.",
+      "verse": "Triads on the two dums.",
+      "pre_chorus": "Second inversion enters before the second group.",
+      "chorus": "Fuller triad, brighter filter.",
+      "bridge": "Sustained pad under the violin solo.",
+      "breakdown": "Pad only, or silence for 4 bars.",
+      "solo": "Lead solo over the pad.",
+      "outro": "Final triad on the first dum, then release."
+    },
+    "dynamics": "Pad 6 to 7; the first dum of each group is the accent.",
+    "register": "MIDI 48 to 84",
+    "harmony": "Chord-relative degrees. The triads use root, third and fifth; the second inversion is 5+8+R. The lowered 3rd and 7th are 12-tone approximations.",
+    "interplay": "Locks with the bass and mirwas on the two dums; leaves the teks and claps to the percussion; supports the oud and violin without covering the voice.",
+    "fake_signs": [
+      "A 4/4 chord on every beat",
+      "A pad that doubles the voice",
+      "No second-group change",
+      "Quarter-tone claims without a stated approximation"
+    ],
+    "references": [
+      {
+        "artist": "Mohammed Abdu",
+        "title": "Al Amaken",
+        "why": "A slow khaleeji pad under a long vocal"
+      },
+      {
+        "artist": "Talal Maddah",
+        "title": "Maqadir",
+        "why": "A classic Saudi song with a simple harmonic bed"
+      },
+      {
+        "artist": "Miami Band",
+        "title": "Shiloha Sheila",
+        "why": "A fast khaleeji dance track with a bright pad"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup"
+      },
+      {
+        "source": "No dedicated MENA synth method found for khaleeji; this is a Western synth translation of the pad, qanun or oud role, inferred from the recordings and the maqam theory above",
+        "url": "",
+        "supports": "skeleton, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "MENA/Synth/rai",
+    "genre": "MENA",
+    "instrument": "Synth",
+    "style": "rai",
+    "app_id": null,
+    "also_called": [
+      "raï",
+      "algerian rai"
+    ],
+    "era_region": "Algeria, Oran and the diaspora, 1920s to present",
+    "tempo_bpm": [
+      95,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a hard 2 and 4, no swing",
+    "setup": "Mono lead synth or synth brass; short repeating cell. There is no dedicated MENA synth method; this is a Western translation of the accordion and synth-brass roles. No quarter tones are written; b3 and b7 approximate the lowered degrees, and 3 is used for the major side of rai.",
+    "skeleton": "Single line: root, b3, 4, 5, root, b7, 6, A. The cell is short and repeats; it does not walk. A synth-brass stack can double the downbeats in the chorus.",
+    "figure_length_bars": 2,
+    "repetition": "The 2-bar cell repeats through verse and chorus; the turn changes at the cadence.",
+    "variation": "Moves the b3 to 3, adds a 4 before beat 3, or moves the approach to the last 16th.",
+    "phrase_ends": "A short cadence at bar 4; a two-beat turn at bar 8; the final chorus ends on the root.",
+    "sections": {
+      "intro": "Solo lead over a filtered pad.",
+      "verse": "Short cell on the 2 and 4.",
+      "pre_chorus": "Lead adds a 4 and a b7.",
+      "chorus": "Synth-brass stack doubles the downbeats.",
+      "bridge": "Sustained lead under the accordion solo.",
+      "breakdown": "Lead only, or silence for 4 bars.",
+      "solo": "Lead solo over a held root.",
+      "outro": "Final root on the last dum, then release."
+    },
+    "dynamics": "Lead 6 to 8; the 2 and 4 backbeat is the accent.",
+    "register": "MIDI 48 to 84",
+    "harmony": "Chord-relative degrees. Rai mixes major and minor color; the card uses b3 for the minor side and 3 for the major side, with b7 as the lowered seventh. All are 12-tone approximations, not microtonal claims.",
+    "interplay": "Locks with the bass and kick on the 2 and 4 backbeat; leaves the midrange to the voice and accordion; the synth plays a cell, not a melody.",
+    "fake_signs": [
+      "A chord on every beat",
+      "A lead that doubles the voice",
+      "No b3 or b7 color",
+      "A Western cadence with no rai turn"
+    ],
+    "references": [
+      {
+        "artist": "Khaled",
+        "title": "Didi",
+        "why": "A short synth hook under a hard 2 and 4"
+      },
+      {
+        "artist": "Khaled",
+        "title": "Aicha",
+        "why": "A slower rai with a simple harmonic bed"
+      },
+      {
+        "artist": "Rachid Taha",
+        "title": "Ya Rayah",
+        "why": "A rai-rock treatment with a driving lead"
+      },
+      {
+        "artist": "Cheb Mami",
+        "title": "Parisien du Nord",
+        "why": "A rai and hip-hop crossover with a repeating hook"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Marc Schade-Poulsen, Men and Popular Music in Algeria: The Social Significance of Rai, 1999",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup"
+      },
+      {
+        "source": "No dedicated MENA synth method found for rai; this is a Western synth translation of the pad, qanun or oud role, inferred from the recordings and the maqam theory above",
+        "url": "",
+        "supports": "skeleton, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "MENA/Synth/dabke",
+    "genre": "MENA",
+    "instrument": "Synth",
+    "style": "dabke",
+    "app_id": null,
+    "also_called": [
+      "debke",
+      "dabka"
+    ],
+    "era_region": "Lebanon, Syria, Jordan, Palestine, 1900s to present",
+    "tempo_bpm": [
+      110,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a heavy stomp with a light second group",
+    "setup": "Mono lead synth with a reed or brass flavor, emulating the mijwiz. There is no dedicated MENA synth method; this is a Western translation of the mijwiz role. No quarter tones are written; b3 and b7 approximate the lowered degrees, and b2 is left to the melody.",
+    "skeleton": "Single line: root, third, fifth, root, then 5-b7-A at the end. The first dum is the heaviest attack; the line answers the stomp rather than filling every 16th.",
+    "figure_length_bars": 2,
+    "repetition": "The two-group cell repeats; the line changes the second group and the cadence.",
+    "variation": "Adds a 4 before the second dum, moves the 5 to the octave, or holds the first note.",
+    "phrase_ends": "A stomp cadence at bar 8 with a 5-6-b7-A turn.",
+    "sections": {
+      "intro": "Solo lead under a drone.",
+      "verse": "Sparse mijwiz-like call.",
+      "pre_chorus": "Lead adds a turn before the second group.",
+      "chorus": "Brighter filter, higher register.",
+      "bridge": "Sustained lead under the dance break.",
+      "breakdown": "Lead only, or silence for 4 bars.",
+      "solo": "Lead solo over a held fifth.",
+      "outro": "Final root on the first dum, then release."
+    },
+    "dynamics": "Lead 6 to 8; the first dum is the accent.",
+    "register": "MIDI 48 to 84",
+    "harmony": "Chord-relative degrees. The line uses R, 3, 5 and b7. The b2 of a Hijaz-colored dabke is left to the acoustic melody. All degrees are 12-tone approximations.",
+    "interplay": "Locks with the bass and kick on the three dums; leaves the teks and claps to the percussion; the lead answers the mijwiz.",
+    "fake_signs": [
+      "A 4/4 pop chord on every beat",
+      "A lead that doubles the mijwiz",
+      "No heavy first dum",
+      "Quarter-tone claims without a stated approximation"
+    ],
+    "references": [
+      {
+        "artist": "Fairuz",
+        "title": "Dal'ouna",
+        "why": "A dabke lead that lands on the stomp"
+      },
+      {
+        "artist": "Fares Karam",
+        "title": "El Tannoura",
+        "why": "A modern Lebanese dabke with a bright lead"
+      },
+      {
+        "artist": "Najwa Karam",
+        "title": "Saharni",
+        "why": "A dance-floor dabke with a simple call"
+      },
+      {
+        "artist": "Omar Souleyman",
+        "title": "Warni Warni",
+        "why": "A fast Syrian dabke with a driving lead"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "Suhaila Salimpour, Rhythms, suhaila.com/rhythms, 2024",
+        "url": "https://suhaila.com/rhythms/",
+        "supports": "harmony, phrase_ends"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup"
+      },
+      {
+        "source": "No dedicated MENA synth method found for dabke; this is a Western synth translation of the pad, qanun or oud role, inferred from the recordings and the maqam theory above",
+        "url": "",
+        "supports": "skeleton, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  }
+]

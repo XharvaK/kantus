@@ -1,0 +1,542 @@
+[
+  {
+    "id": "Ballad-Songwriter/Voices/piano-ballad",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Voices",
+    "style": "piano-ballad",
+    "app_id": null,
+    "also_called": [
+      "ballad backing vocals",
+      "ooh pad"
+    ],
+    "era_region": "US and UK, 1970-present",
+    "tempo_bpm": [
+      60,
+      76
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the entry follows the piano's phrase",
+    "setup": "Three backing singers close on one microphone, or a doubled stack in the control room; no reverb beyond the room, the vowel held open and the consonants soft",
+    "skeleton": "A three-part ooh under the lead: the chord enters on beat 3 and holds to the bar line, with the top voice kept under the lead; the cut-off is soft and nothing attacks with the downbeat",
+    "figure_length_bars": 1,
+    "repetition": "The ooh returns at the same place in every bar of the verse; it is a colour, not a counter-melody",
+    "variation": "The beat-3 chord inverts so the top voice steps up, or a second entry lands on beat 4",
+    "phrase_ends": "Bar 4 answers with a second entry on beat 4; bar 8 lifts to the ninth on beat 4 after the inverted beat-3 chord",
+    "sections": {
+      "intro": "Out; the lead and piano are alone",
+      "verse": "A low ooh on beat 3 of each bar",
+      "pre_chorus": "The stack opens to four parts and the vowel brightens",
+      "chorus": "A full triad on beat 1 and a second entry on beat 3",
+      "bridge": "Out, or a single held note under the lead",
+      "breakdown": "Out; the lead is alone",
+      "solo": "A quiet ooh under the piano solo",
+      "outro": "A final tonic chord held and faded with the piano"
+    },
+    "dynamics": "3-5; the entry is breathy and the whole chord sits behind the lead rather than beside it",
+    "register": "MIDI 48..79 (backing below the lead; middle C = 60 = C3)",
+    "harmony": "Close three-part triads with the third doubled only at a cadence; the ninth at the phrase end; no block chords in the lead's octave",
+    "interplay": "Sits under the lead and above the piano's left hand; the entry lands after the vocal phrase, never on the same syllable",
+    "fake_signs": [
+      "A choir patch with no breath before the entry",
+      "The stack in unison with the lead",
+      "Every bar attacked on beat 1",
+      "A wide vibrato on an ooh"
+    ],
+    "references": [
+      {
+        "artist": "Adele",
+        "title": "When We Were Young",
+        "why": "A stacked harmony that widens the last chorus without covering the lead"
+      },
+      {
+        "artist": "Elton John",
+        "title": "Your Song",
+        "why": "The space a backing part must leave around a lead voice and piano"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Anne Peckham, The Contemporary Singer: Elements of Vocal Technique, 2000",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Richard Miller, The Structure of Singing, 1986",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Jimmy Kachulis, The Songwriter's Workshop: Harmony, 2004",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "No dedicated study of ballad-songwriter backing-vocal balance found; the field is inferred from the reference recordings",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Ballad-Songwriter/Voices/acoustic-ballad",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Voices",
+    "style": "acoustic-ballad",
+    "app_id": null,
+    "also_called": [
+      "close harmony ooh",
+      "unplugged backing vocals"
+    ],
+    "era_region": "US and UK, 1970-present",
+    "tempo_bpm": [
+      68,
+      84
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the stack follows the guitar's pulse",
+    "setup": "Two or three singers around one microphone, no tuning aids; the vowel is narrow and the breath is part of the sound",
+    "skeleton": "A close three-part ooh on the downbeat, held through the whole bar under the lead and above the guitar's bass strings; the attack is breathy rather than accented",
+    "figure_length_bars": 2,
+    "repetition": "The downbeat ooh holds for a whole verse; the stack changes chord with the guitar and adds nothing else",
+    "variation": "The pad re-enters on beat 3 with the octave on top, widening the chord without changing its function",
+    "phrase_ends": "Bar 4 holds into the next bar; bar 8 re-enters with the octave on beat 3 and turns to the first inversion on beat 4",
+    "sections": {
+      "intro": "Out; the guitar intro is alone",
+      "verse": "A soft downbeat ooh under the voice",
+      "pre_chorus": "The stack adds the octave and moves up a step",
+      "chorus": "Three parts on every bar line with a brighter vowel",
+      "bridge": "Out, or one held third",
+      "breakdown": "Out; the lead is alone with the guitar",
+      "solo": "A quiet hum under the solo",
+      "outro": "The last chord held and left to the room"
+    },
+    "dynamics": "4-5 with no accent inside the bar; the stack sits under the lead rather than beside it",
+    "register": "MIDI 50..79",
+    "harmony": "Close triads with the octave on the re-entry; the ninth only at a phrase end; open fifths when the third would crowd the lead",
+    "interplay": "Enters after the guitar's downbeat and leaves the lead's phrase alone; the stack sits between the guitar and the vocal in level",
+    "fake_signs": [
+      "A tuned choir stack with no breath",
+      "Voices on every beat of an intimate verse",
+      "The stack doubling the guitar's arpeggio",
+      "A wide stereo choir on a two-microphone record"
+    ],
+    "references": [
+      {
+        "artist": "Simon & Garfunkel",
+        "title": "The Sound of Silence",
+        "why": "Two-part harmony close to the lead voice"
+      },
+      {
+        "artist": "James Taylor",
+        "title": "Fire and Rain",
+        "why": "A quiet harmony that enters only on the chorus"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Anne Peckham, The Contemporary Singer: Elements of Vocal Technique, 2000",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Jimmy Kachulis, The Songwriter's Workshop: Harmony, 2004",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "Choral Singing Dataset, 2019: sung live by 16 choir singers, semi-synchronized MIDI and F0, timing unquantised, velocities not real",
+        "url": "https://zenodo.org/records/2649950",
+        "supports": "register"
+      },
+      {
+        "source": "No dedicated study of ballad-songwriter backing-vocal balance found; the field is inferred from the reference recordings",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Ballad-Songwriter/Voices/ballad-6-8",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Voices",
+    "style": "ballad-6-8",
+    "app_id": null,
+    "also_called": [
+      "six-eight backing vocals",
+      "slow-six oohs"
+    ],
+    "era_region": "US, 1960-present",
+    "tempo_bpm": [
+      60,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; two sung pulses per bar",
+    "setup": "A three-part stack with the low voice on the root; the vowels are open and the entries are placed on the two dotted-quarter pulses, not between them",
+    "skeleton": "Two three-part oohs per bar, one on each dotted-quarter pulse; the second group answers the first a little higher so the 3+3 lilt is sung rather than played",
+    "figure_length_bars": 1,
+    "repetition": "The two entries repeat for every bar of the verse; the answers are the same shape and the chord changes underneath",
+    "variation": "The second group keeps the root position but adds the ninth, so the answer arches instead of inverting",
+    "phrase_ends": "Bar 4 holds the second chord through the bar line; bar 8 moves to the ninth and then to a higher inversion on the fifth 8th",
+    "sections": {
+      "intro": "Out; the piano or guitar states the 6/8",
+      "verse": "Two low oohs per bar",
+      "pre_chorus": "The stack opens to four parts on the second pulse",
+      "chorus": "Full triads on both pulses with the top voice on the octave",
+      "bridge": "One held chord per bar",
+      "breakdown": "Out, or a single voice on the root",
+      "solo": "A quiet ooh under the solo",
+      "outro": "The final chord held and released with the last guitar note"
+    },
+    "dynamics": "4-5 with the second pulse slightly louder; both entries are sung on one breath",
+    "register": "MIDI 48..79",
+    "harmony": "Root, third and fifth, with the ninth on the second pulse; no thirds in the low voice; the stack stays under the lead's octave",
+    "interplay": "The entries land with the bass's two long notes and the guitar's two rolls; the stack leaves the fourth 8th to the lead when the line is long",
+    "fake_signs": [
+      "Six equal oohs per bar",
+      "A 4/4 stack squeezed into 6/8",
+      "The choir singing through the lead's line",
+      "No arch between the two pulses"
+    ],
+    "references": [
+      {
+        "artist": "R.E.M.",
+        "title": "Everybody Hurts",
+        "why": "Backing voices that enter on the slow 6/8 pulse"
+      },
+      {
+        "artist": "Jeff Buckley",
+        "title": "Hallelujah",
+        "why": "Layered voices that stay behind the lead"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Anne Peckham, The Contemporary Singer: Elements of Vocal Technique, 2000",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Jimmy Kachulis, The Songwriter's Workshop: Harmony, 2004",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "Dagstuhl ChoirSet, 2020: sung live a cappella by 13 singers, note alignment and F0 measured, timing unquantised, velocities not real",
+        "url": "https://www.audiolabs-erlangen.de/resources/MIR/2020-DagstuhlChoirSet",
+        "supports": "register"
+      },
+      {
+        "source": "No dedicated study of ballad-songwriter backing-vocal balance found; the field is inferred from the reference recordings",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Ballad-Songwriter/Voices/waltz-3-4",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Voices",
+    "style": "waltz-3-4",
+    "app_id": null,
+    "also_called": [
+      "waltz hum",
+      "three-four backing vocals"
+    ],
+    "era_region": "UK and US, 1965-present",
+    "tempo_bpm": [
+      72,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the hum follows the three even beats",
+    "setup": "Two or three voices with a closed hum; no vibrato, one microphone, the release timed with the piano's beat-3 chord",
+    "skeleton": "A hummed three-part chord on beat 1 held through beat 2, then a second, higher entry on beat 3; the vowel is closed, both entries are soft, and the release waits for the piano's next bar",
+    "figure_length_bars": 1,
+    "repetition": "The two entries return in every bar of the verse; the hum marks beat 1 and answers on beat 3",
+    "variation": "The beat-3 answer moves to the ninth, so the hum arches instead of repeating the same chord",
+    "phrase_ends": "Bar 4 holds the tonic into the next bar; bar 8 moves to a higher inversion with the ninth on beat 2 and settles on the first inversion on beat 3",
+    "sections": {
+      "intro": "Out; the waltz figure is alone",
+      "verse": "A closed hum on beat 1 and a second entry on beat 3 of each bar",
+      "pre_chorus": "The hum opens to an ooh and moves up a step",
+      "chorus": "Three parts on every bar with the top voice on the third",
+      "bridge": "Out, or one held note",
+      "breakdown": "Out",
+      "solo": "A quiet hum under the solo",
+      "outro": "The last chord held and released on beat 1"
+    },
+    "dynamics": "4-5 with the beat-1 chord the louder of the two; the beat-3 answer is softer and cut at the bar line",
+    "register": "MIDI 50..81",
+    "harmony": "Triads with the first inversion on the answer; the ninth only at a phrase end; no sevenths in the verse",
+    "interplay": "The hum lands with the bass oom on beat 1 and the answer lands on beat 3; it never attacks beat 2",
+    "fake_signs": [
+      "A choir on every beat of a three-four bar",
+      "The hum doubling the lead melody",
+      "A wide vibrato on a closed vowel",
+      "No release, so the chord runs into the next bar"
+    ],
+    "references": [
+      {
+        "artist": "Leonard Cohen",
+        "title": "Famous Blue Raincoat",
+        "why": "A waltz with a low harmony behind the lead"
+      },
+      {
+        "artist": "Elliott Smith",
+        "title": "Waltz #2 (XO)",
+        "why": "A close harmony that answers in the gaps"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Anne Peckham, The Contemporary Singer: Elements of Vocal Technique, 2000",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Jimmy Kachulis, The Songwriter's Workshop: Harmony, 2004",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "Choral Singing Dataset, 2019: sung live by 16 choir singers, semi-synchronized MIDI and F0, timing unquantised, velocities not real",
+        "url": "https://zenodo.org/records/2649950",
+        "supports": "register"
+      },
+      {
+        "source": "No dedicated study of ballad-songwriter backing-vocal balance found; the field is inferred from the reference recordings",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Ballad-Songwriter/Voices/folk-singer-songwriter",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Voices",
+    "style": "folk-singer-songwriter",
+    "app_id": null,
+    "also_called": [
+      "close harmony duo",
+      "folk harmony"
+    ],
+    "era_region": "US and UK, 1962-present",
+    "tempo_bpm": [
+      72,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the pair follows the lead, not a click",
+    "setup": "Two singers close on one microphone, a third only in the chorus; the vowels are matched by ear and the breath is audible",
+    "skeleton": "Two-part harmony on the chord's root and third, entering on beat 3 of each line and holding to the bar line; the voices stay out of the first two beats so the lead phrase is bare",
+    "figure_length_bars": 2,
+    "repetition": "The harmony returns at the same place in every verse; the pair sings the same two chord tones and changes only with the chord",
+    "variation": "The pair moves up from root and third to third and fifth, thickening the answer without adding a voice",
+    "phrase_ends": "Bar 4 returns to root and third; bar 8 closes with the pair on root and third and hands the line back to the lead",
+    "sections": {
+      "intro": "Out; the lead and guitar are alone",
+      "verse": "Root and third on beat 3 of each line",
+      "pre_chorus": "Usually none; the pair holds the third",
+      "chorus": "A third voice joins on the root below",
+      "bridge": "Out, or a single held note",
+      "breakdown": "Out; the lead is alone",
+      "solo": "A quiet harmony under the solo",
+      "outro": "The pair sings the last line and stops with the guitar"
+    },
+    "dynamics": "4-6; the harmony is sung just under the lead with a narrower vowel, so it blends instead of standing out",
+    "register": "MIDI 48..76",
+    "harmony": "Two-part harmony built from the chord's root, third and fifth, moving in thirds and sixths around the lead; no added-note chords; open fifths when the third would crowd",
+    "interplay": "Enters only where the lead's phrase ends and never sings on the same syllable; the pair follows the guitar's phrase shape",
+    "fake_signs": [
+      "A pitched choir stack instead of two voices",
+      "The harmony singing the lead's melody",
+      "Every line harmonised from the first beat",
+      "A wide stereo double on a one-microphone duo"
+    ],
+    "references": [
+      {
+        "artist": "Simon & Garfunkel",
+        "title": "The Boxer",
+        "why": "Two-part harmony that answers the lead line"
+      },
+      {
+        "artist": "Crosby, Stills & Nash",
+        "title": "Helplessly Hoping",
+        "why": "Three voices moving in close harmony"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Anne Peckham, The Contemporary Singer: Elements of Vocal Technique, 2000",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Richard Miller, The Structure of Singing, 1986",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Jimmy Kachulis, The Songwriter's Workshop: Harmony, 2004",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "No dedicated study of ballad-songwriter backing-vocal balance found; the field is inferred from the reference recordings",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Ballad-Songwriter/Voices/chamber-pop",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Voices",
+    "style": "chamber-pop",
+    "app_id": null,
+    "also_called": [
+      "small choir",
+      "written backing voices"
+    ],
+    "era_region": "US and UK, 1995-present",
+    "tempo_bpm": [
+      65,
+      88
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; written parts, sung straight",
+    "setup": "A small mixed choir, four to eight voices, recorded in a room with the strings; the parts are written and the inner voices move by step",
+    "skeleton": "A small choir in four parts: a root-position chord on beat 1 and a colour chord on beat 3, both on an open ah; the inner voices move by step and the top voice stays under the lead",
+    "figure_length_bars": 2,
+    "repetition": "The written chord returns exactly for each section; the choir is part of the arrangement, not an improvisation",
+    "variation": "A four-note chord with the eleventh appears on beat 4 at a written swell, and the last bar of a section resolves from the eleventh to the add9",
+    "phrase_ends": "Bar 4 adds a four-note eleventh chord on beat 4; bar 8 moves to the eleventh on beat 3 and resolves to the add9 on beat 4",
+    "sections": {
+      "intro": "The written chord under the piano, no words",
+      "verse": "Four-part ah on beats 1 and 3",
+      "pre_chorus": "The inner voices move in contrary motion and the dynamic opens",
+      "chorus": "The full choir with the counter-line doubled by the strings",
+      "bridge": "A reduced two-part writing, or out",
+      "breakdown": "A written four-bar interlude for voices alone",
+      "solo": "Written accompaniment under the solo instrument",
+      "outro": "The final chord held with a fermata"
+    },
+    "dynamics": "Controlled 4-7; the arrangement writes the swell and the choir keeps an even breath",
+    "register": "MIDI 50..84",
+    "harmony": "Root, third, fifth and ninth in written four-part voicings; the eleventh at a cadence; wide spacing with the middle open for the lead",
+    "interplay": "The beat-1 chord lands with the strings and piano; the beat-3 chord answers the lead, and the choir never sings in the lead's octave",
+    "fake_signs": [
+      "A choir patch with no written inner movement",
+      "The choir in unison with the lead",
+      "Improvised oohs where the score is fixed",
+      "A pop stack on a chamber arrangement"
+    ],
+    "references": [
+      {
+        "artist": "Sufjan Stevens",
+        "title": "Chicago",
+        "why": "A choir that lifts the last chorus of a chamber arrangement"
+      },
+      {
+        "artist": "Belle and Sebastian",
+        "title": "Get Me Away from Here, I'm Dying",
+        "why": "Group voices inside a small arranged band"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Anne Peckham, The Contemporary Singer: Elements of Vocal Technique, 2000",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Jimmy Kachulis, The Songwriter's Workshop: Harmony, 2004",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "Dagstuhl ChoirSet, 2020: sung live a cappella by 13 singers, note alignment and F0 measured, timing unquantised, velocities not real",
+        "url": "https://www.audiolabs-erlangen.de/resources/MIR/2020-DagstuhlChoirSet",
+        "supports": "register"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  }
+]

@@ -1,0 +1,942 @@
+[
+  {
+    "id": "Pop/Percussion/modern-pop",
+    "genre": "Pop",
+    "instrument": "Percussion",
+    "style": "modern-pop",
+    "app_id": null,
+    "also_called": [
+      "pop-tambourine-layer",
+      "shaker-and-clap-stack"
+    ],
+    "era_region": "Global, 2010-present",
+    "tempo_bpm": [
+      90,
+      125
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16th grid, only the shaker is allowed a few milliseconds of drift",
+    "setup": "Studio percussion table: tambourine with taped jingles for a short decay, one fine and one coarse shaker, handclaps recorded in threes, and a single slack low conga for tom-like fills",
+    "skeleton": "Tambourine plays 8th notes and accents beats 2 and 4; a fine shaker runs even 16ths underneath; claps double the snare on 2 and 4; a slack low conga marks beat 1 and the 'and' of 3. In the chorus the tambourine also accents beats 1 and 3 and the conga adds offbeat slaps.",
+    "figure_length_bars": 1,
+    "repetition": "The tambourine and shaker loop unchanged across a whole verse; only the clap and conga are allowed to move between sections",
+    "variation": "One pickup per 4 bars, either a tambourine 16th on the 'and' of 4 or a conga answer after the vocal's last syllable",
+    "phrase_ends": "Bars 4 and 8 take a conga pickup in the last beat; the tambourine never stops, so the join is felt in the congas rather than heard",
+    "sections": {
+      "intro": "Shaker alone under a filtered pad, or tambourine 8ths with the clap muted",
+      "verse": "Tambourine, shaker and clap only; conga silent for the first 4 bars",
+      "pre_chorus": "Clap drops out, shaker thins to 8ths, tambourine moves to quarter notes",
+      "chorus": "Full stack: accented tambourine on every beat, 16th shaker, claps on 2 and 4, conga offbeats",
+      "bridge": "Percussion out entirely for 2 bars, then a shaker swell back in",
+      "breakdown": "Only the shaker and one conga hit on beat 1",
+      "solo": "Tambourine and conga trade 1-bar answers under the lead line",
+      "outro": "Trims back to shaker plus one tambourine accent on beat 1 and a final conga"
+    },
+    "dynamics": "Shaker sits at 3-4, verse tambourine at 4-5, chorus tambourine at 6-7, claps at 7-8 to match the snare; verse accents land on 2 and 4, chorus accents on 1 and 3, and the verse never accents beat 1",
+    "register": "n/a",
+    "harmony": "No fixed pitch; the conga is tuned so open and slap sit below the vocal and above the bass",
+    "interplay": "Locks with the snare on 2 and 4 and with the closed hat; leaves the 16th before beat 1 empty so the kick and bass attack read",
+    "fake_signs": [
+      "Tambourine playing identical flat 8ths in verse and chorus with no accent on 2 and 4",
+      "Shaker sample flipped in reverse on every bar, so the bead noise swells backwards",
+      "Claps stacked on every beat instead of 2 and 4, blurring the backbeat",
+      "Conga fills that ignore the vocal and run through the last word of the line"
+    ],
+    "references": [
+      {
+        "artist": "Dua Lipa",
+        "title": "Don't Start Now",
+        "why": "Tambourine and clap layer that stays out of the vocal's way"
+      },
+      {
+        "artist": "The Weeknd",
+        "title": "Blinding Lights",
+        "why": "Tight tambourine 8ths against a machine kick"
+      },
+      {
+        "artist": "Harry Styles",
+        "title": "As It Was",
+        "why": "Sparse shaker and clap bed under a dry vocal"
+      },
+      {
+        "artist": "Taylor Swift",
+        "title": "Cruel Summer",
+        "why": "Stacked claps and shaker lifting the chorus"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "skeleton, dynamics, interplay"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "dynamics, sections"
+      },
+      {
+        "source": "No dedicated method for pop percussion stacking found; layer practice is drawn from production texts",
+        "url": "",
+        "supports": ""
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Pop/Percussion/80s-pop",
+    "genre": "Pop",
+    "instrument": "Percussion",
+    "style": "80s-pop",
+    "app_id": null,
+    "also_called": [
+      "eighties-tambourine",
+      "gated-pop-percussion"
+    ],
+    "era_region": "UK and US, 1982-1989",
+    "tempo_bpm": [
+      105,
+      125
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; hard grid, everything quantised to the drum machine or the Linn clock",
+    "setup": "Tambourine close-miked and gated with the snare, claps triggered from the drum machine, a low cowbell, and a shaker kept low in the mix",
+    "skeleton": "Tambourine plays continuous 8ths with hard accents on 2 and 4, the shaker fills 16ths underneath, claps double the gated snare, and a cowbell marks each quarter note as a quiet pulse. The build into the chorus doubles the tambourine to 16ths.",
+    "figure_length_bars": 1,
+    "repetition": "Rigid 1-bar loop repeated for 8 or 16 bars; the 80s sound depends on the tambourine never breathing",
+    "variation": "Every second 4-bar group gets a cowbell pickup or a tambourine accent shifted to the 'and' of 1",
+    "phrase_ends": "The last bar before a chorus adds a 2-beat tambourine roll; elsewhere phrases end with a single cowbell on beat 4",
+    "sections": {
+      "intro": "Cowbell and tambourine only, no clap, over the drum-machine pattern",
+      "verse": "Tambourine 8ths, shaker low, no clap until bar 5",
+      "pre_chorus": "Claps enter, tambourine accents move to every beat, cowbell doubles",
+      "chorus": "Tambourine 16ths, hard claps on 2 and 4, cowbell on all four quarters",
+      "bridge": "Percussion drops to cowbell alone for the tom breakdown",
+      "breakdown": "Tambourine out; claps alone with the drum machine",
+      "solo": "Cowbell and tambourine keep the loop while the solo rides over it",
+      "outro": "Tambourine and claps continue into the fade, cowbell last to go"
+    },
+    "dynamics": "Tambourine at 5-6 in the verse and 7-8 in the chorus, claps fixed at 8 to cut through gated snare, cowbell never above 5",
+    "register": "n/a",
+    "harmony": "No fixed pitch; the cowbell is tuned bright and short so it reads as rhythm, not tone",
+    "interplay": "The clap is glued to the gated snare, the tambourine to the hi-hat 8ths; the cowbell is left alone on the quarters so the bass can own the offbeats",
+    "fake_signs": [
+      "Quantised tambourine with no accent difference between 2, 4 and the other 8ths",
+      "Claps with a long reverb tail instead of the dry 80s gate",
+      "Cowbell playing 16ths rather than the four-quarter pulse",
+      "Shaker left out entirely, leaving the 16th level empty under the tambourine"
+    ],
+    "references": [
+      {
+        "artist": "Whitney Houston",
+        "title": "I Wanna Dance with Somebody",
+        "why": "Tambourine and clap drive over a programmed kit"
+      },
+      {
+        "artist": "Tears for Fears",
+        "title": "Everybody Wants to Rule the World",
+        "why": "Sparse percussion with a hard gated snare"
+      },
+      {
+        "artist": "a-ha",
+        "title": "Take On Me",
+        "why": "Bright tambourine 8ths under a synth hook"
+      },
+      {
+        "artist": "Madonna",
+        "title": "Holiday",
+        "why": "Cowbell and tambourine in a dance-pop 80s pocket"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, sections"
+      },
+      {
+        "source": "Bobby Owsinski, The Mixing Engineer's Handbook, 2017",
+        "url": "",
+        "supports": "dynamics"
+      },
+      {
+        "source": "No dedicated method for 1980s pop percussion found; practice is drawn from production histories",
+        "url": "",
+        "supports": ""
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Pop/Percussion/dance-pop",
+    "genre": "Pop",
+    "instrument": "Percussion",
+    "style": "dance-pop",
+    "app_id": null,
+    "also_called": [
+      "club-tambourine",
+      "four-on-the-floor-percussion"
+    ],
+    "era_region": "Europe and US, 1998-present",
+    "tempo_bpm": [
+      115,
+      128
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; strict 16th grid locked to the kick",
+    "setup": "Tambourine on the offbeats, one loud shaker, congas tuned high for slaps and low for open tones, claps layered with the snare",
+    "skeleton": "Tambourine hits every offbeat 8th, the shaker runs 16ths, congas play a two-note figure between the kicks with a single slap on the 'and' of 3, and claps land on 2 and 4. The chorus adds slap answers on the 'and' of 2 and 4.",
+    "figure_length_bars": 1,
+    "repetition": "The offbeat tambourine is the constant; the congas are the only voice that varies inside a 4-bar group",
+    "variation": "Conga slaps move between the 'and' of 3 and the 'a' of 4 from pass to pass; the tambourine changes only at section joins",
+    "phrase_ends": "Every 4th bar ends with a conga slap on the 'and' of 4 instead of the usual offbeat, pulling the band into the next phrase",
+    "sections": {
+      "intro": "Tambourine offbeats and shaker only, kick filtered",
+      "verse": "Offbeat tambourine, 16th shaker, congas low in the mix, claps on 2 and 4",
+      "pre_chorus": "Congas drop out, shaker doubles to 16ths, tambourine moves to every 8th",
+      "chorus": "Full layer: tambourine offbeats, shaker 16ths, congas with slap answers, hard claps",
+      "bridge": "Percussion cuts to shaker and one conga on beat 1, then rebuilds over 8 bars",
+      "breakdown": "Tambourine alone over the filtered kick, congas re-enter at bar 5",
+      "solo": "Congas take 2-bar solos while the tambourine holds the offbeat",
+      "outro": "Layers strip in 4-bar steps down to tambourine, then the final conga"
+    },
+    "dynamics": "Offbeat tambourine at 5-6 and never accented on the downbeat; congas peak at 7-8 only on slaps; shaker stays at 3-4 so the kick transient survives",
+    "register": "n/a",
+    "harmony": "No fixed pitch; congas are tuned a fourth apart so open tones read as two low notes under the kick",
+    "interplay": "Everything avoids the quarter-note downbeats where the four-on-the-floor kick lives; the tambourine answers the kick on every offbeat",
+    "fake_signs": [
+      "Tambourine hitting the downbeat with the kick instead of the offbeat",
+      "Congas playing a straight 8th pattern with no slap accents",
+      "Shaker at the same level as the tambourine so the offbeat disappears",
+      "Claps on every beat, filling the space the offbeat percussion needs"
+    ],
+    "references": [
+      {
+        "artist": "Kylie Minogue",
+        "title": "Can't Get You Out of My Head",
+        "why": "Offbeat percussion against a four-on-the-floor kick"
+      },
+      {
+        "artist": "Lady Gaga",
+        "title": "Bad Romance",
+        "why": "Hard claps and tambourine in a club build"
+      },
+      {
+        "artist": "Robyn",
+        "title": "Dancing On My Own",
+        "why": "Tambourine and shaker under a dry vocal"
+      },
+      {
+        "artist": "Katy Perry",
+        "title": "Teenage Dream",
+        "why": "Layered claps and percussion in the chorus"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "skeleton, dynamics, interplay"
+      },
+      {
+        "source": "Mark Butler, Unlocking the Groove, 2006",
+        "url": "",
+        "supports": "sections, interplay (medium only)"
+      },
+      {
+        "source": "No dedicated method for club percussion performance found; figures are idiomatic reconstructions",
+        "url": "",
+        "supports": ""
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Pop/Percussion/synth-pop",
+    "genre": "Pop",
+    "instrument": "Percussion",
+    "style": "synth-pop",
+    "app_id": null,
+    "also_called": [
+      "electronic-pop-percussion",
+      "sequenced-tambourine"
+    ],
+    "era_region": "UK and Germany, 1979-1990 and 2005-present",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the percussion is programmed or played to a click with no drift",
+    "setup": "Tambourine sampled or played through a tight gate, cabasa or shaker from a drum machine, a short cowbell sample, all narrow in stereo",
+    "skeleton": "Quarter-note tambourine, a cabasa or shaker running 16ths as texture, and a short cowbell figure on the 'and' of 2 and 4. Nothing else: the percussion is a colour layer, not a groove.",
+    "figure_length_bars": 1,
+    "repetition": "The 1-bar loop is repeated for entire sections and changes only when the drum machine pattern changes",
+    "variation": "One 16th added or removed at a section join; the cabasa may drop for 4 bars in the verse",
+    "phrase_ends": "Phrases end on the cowbell on the 'and' of 4, and the tambourine simply continues through the join",
+    "sections": {
+      "intro": "Cabasa 16ths alone under the arpeggio",
+      "verse": "Quarter tambourine, cabasa low, cowbell silent",
+      "pre_chorus": "Cabasa opens up, tambourine moves to 8ths, cowbell enters on the 'and' of 4",
+      "chorus": "Tambourine 8ths, cabasa 16ths, cowbell figure on 2 and 4",
+      "bridge": "Percussion out; only the cabasa returns on bar 7",
+      "breakdown": "No percussion at all under the isolated vocal",
+      "solo": "Tambourine and cowbell hold the loop under the lead line",
+      "outro": "Cabasa and tambourine strip out 4 bars before the final chord"
+    },
+    "dynamics": "All lanes sit between 3 and 6; accents are small and controlled, and the percussion never competes with the snare",
+    "register": "n/a",
+    "harmony": "No fixed pitch; the cowbell is tuned high and short so it reads as a click rather than a note",
+    "interplay": "The cabasa fills the 16th level that the programmed hats leave thin; the tambourine is placed between the sequenced bass and the pad",
+    "fake_signs": [
+      "Humanised tambourine with audible timing drift against a sequenced bass",
+      "Cowbell playing a full 16th pattern instead of a short 2-note figure",
+      "Percussion panned wide while everything else is narrow, breaking the machine image",
+      "A live shaker with long decay smearing the 16th grid"
+    ],
+    "references": [
+      {
+        "artist": "Depeche Mode",
+        "title": "Enjoy the Silence",
+        "why": "Percussion as texture under a sequenced groove"
+      },
+      {
+        "artist": "New Order",
+        "title": "Bizarre Love Triangle",
+        "why": "Tambourine and electronic percussion locked to a sequence"
+      },
+      {
+        "artist": "Pet Shop Boys",
+        "title": "West End Girls",
+        "why": "Sparse machine percussion with a dry cowbell"
+      },
+      {
+        "artist": "CHVRCHES",
+        "title": "The Mother We Share",
+        "why": "Modern synth-pop percussion layering"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, skeleton"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "dynamics, sections"
+      },
+      {
+        "source": "No dedicated method for synth-pop percussion found; the layer is documented only in production writing",
+        "url": "",
+        "supports": "interplay (medium only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Percussion/indie-pop",
+    "genre": "Pop",
+    "instrument": "Percussion",
+    "style": "indie-pop",
+    "app_id": null,
+    "also_called": [
+      "jangly-pop-percussion",
+      "dry-tambourine"
+    ],
+    "era_region": "US and UK, 2004-present",
+    "tempo_bpm": [
+      100,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight but played loose, the tambourine allowed to sit a hair behind",
+    "setup": "Dry tambourine with no reverb, a light shaker, and claps recorded in a room rather than sampled",
+    "skeleton": "Even 8th tambourine at a medium level, loose 16th shaker, and claps on 2 and 4 slightly under the backbeat. The tambourine carries the top end because the kit is usually dry and small.",
+    "figure_length_bars": 1,
+    "repetition": "The tambourine and shaker hold one loop through a verse; the clap is the only element that enters and leaves",
+    "variation": "The tambourine shifts its accent from 2 and 4 to 2 and the 'and' of 3 in the second half of a verse",
+    "phrase_ends": "Phrases close with a shaker lift in the last beat or a single tambourine hit on the 'and' of 4, never a roll",
+    "sections": {
+      "intro": "Tambourine alone with the guitar riff",
+      "verse": "Tambourine 8ths, shaker low, no claps",
+      "pre_chorus": "Claps enter, shaker moves to 16ths, tambourine accents every beat",
+      "chorus": "Tambourine and claps full, shaker 16ths, accents on 2 and 4",
+      "bridge": "Percussion out for 4 bars, tambourine returns with the build",
+      "breakdown": "Voice and tambourine only, claps on the last bar",
+      "solo": "Tambourine and shaker hold while the guitar takes the lead",
+      "outro": "One tambourine hit on the final downbeat, then silence"
+    },
+    "dynamics": "Everything sits at 4-6; the clap is the loudest lane at 6-7, and the tambourine is never brighter than the snare",
+    "register": "n/a",
+    "harmony": "No fixed pitch; the tambourine's jingle spread is the only 'tuning' and it is chosen to sit above the guitar",
+    "interplay": "The tambourine doubles the guitar's 8th strums rather than the drums; the clap is left to the snare alone",
+    "fake_signs": [
+      "Reverb-soaked tambourine that sounds like a stadium rather than a dry room",
+      "Shaker quantised to a hard grid while the drums are played loose",
+      "Claps doubled on every beat, killing the dry backbeat",
+      "Tambourine at chorus level through the quiet verse"
+    ],
+    "references": [
+      {
+        "artist": "Phoenix",
+        "title": "1901",
+        "why": "Dry tambourine and claps over a tight indie groove"
+      },
+      {
+        "artist": "Vampire Weekend",
+        "title": "A-Punk",
+        "why": "Light percussion under a fast guitar riff"
+      },
+      {
+        "artist": "Two Door Cinema Club",
+        "title": "What You Know",
+        "why": "Shaker and tambourine driving the chorus"
+      },
+      {
+        "artist": "Alvvays",
+        "title": "Archie, Marry Me",
+        "why": "Sparse tambourine in a lo-fi pop mix"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "dynamics, setup"
+      },
+      {
+        "source": "Tommy Igoe, Groove Essentials, 2005",
+        "url": "",
+        "supports": "skeleton (medium only, drumset-based)"
+      },
+      {
+        "source": "No dedicated method for indie pop percussion found; practice is drawn from recordings and mixing texts",
+        "url": "",
+        "supports": "sections (medium only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Pop/Percussion/acoustic-pop",
+    "genre": "Pop",
+    "instrument": "Percussion",
+    "style": "acoustic-pop",
+    "app_id": null,
+    "also_called": [
+      "singer-songwriter-percussion",
+      "shaker-and-brush"
+    ],
+    "era_region": "US and UK, 2000-present",
+    "tempo_bpm": [
+      80,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; gentle straight 8ths, shaker allowed a natural waver",
+    "setup": "One soft shaker, a tambourine played with the fingers rather than shaken hard, and a cabasa used sparingly for colour",
+    "skeleton": "8th shaker with soft accents on 1 and 3, a finger-played tambourine on 2 and 4, and a cabasa touch on the 'and' of 2 and beat 4. The whole layer stays under the acoustic guitar.",
+    "figure_length_bars": 1,
+    "repetition": "The shaker repeats without change for 8 bars; the tambourine enters only in the chorus on most arrangements",
+    "variation": "The shaker swells one 8th per 4-bar group; the cabasa adds a single 16th at the end of a phrase",
+    "phrase_ends": "Phrases end with the shaker easing off rather than a fill, so the vocal can breathe into the next line",
+    "sections": {
+      "intro": "Shaker alone or no percussion at all",
+      "verse": "Shaker 8ths, tambourine silent, cabasa on the offbeats only",
+      "pre_chorus": "Tambourine enters on 2 and 4, shaker stays even",
+      "chorus": "Shaker and tambourine together, cabasa on the 'and' of 3, still soft",
+      "bridge": "Percussion out for 4 bars, then shaker alone returns",
+      "breakdown": "No percussion under the solo piano",
+      "solo": "Shaker and tambourine hold the pulse under the guitar solo",
+      "outro": "Shaker fades with the final chord, one last tambourine on beat 1"
+    },
+    "dynamics": "Shaker at 3-4, tambourine at 4-5, cabasa at 3; nothing above 6 in any section, because the voice is the loudest thing in the arrangement",
+    "register": "n/a",
+    "harmony": "No fixed pitch; the shaker's brightness is chosen to sit above the guitar's body and below the vocal",
+    "interplay": "The shaker follows the guitar's strumming hand more than the kick; the tambourine lands with the snare only in the chorus",
+    "fake_signs": [
+      "Shaker at a fixed velocity with no swell across a 4-bar phrase",
+      "Tambourine playing through the verse at chorus level",
+      "Percussion with a long reverb tail in an intimate acoustic mix",
+      "A drum-machine clap instead of a hand-played tambourine"
+    ],
+    "references": [
+      {
+        "artist": "Ed Sheeran",
+        "title": "Thinking Out Loud",
+        "why": "Light shaker and tambourine under an intimate vocal"
+      },
+      {
+        "artist": "Jason Mraz",
+        "title": "I'm Yours",
+        "why": "Soft percussion that never covers the guitar"
+      },
+      {
+        "artist": "Vance Joy",
+        "title": "Riptide",
+        "why": "Tambourine and shaker in a small arrangement"
+      },
+      {
+        "artist": "Sara Bareilles",
+        "title": "Love Song",
+        "why": "Percussion entering only as the arrangement grows"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "dynamics, sections"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated method for acoustic pop percussion found; figures are drawn from recorded practice",
+        "url": "",
+        "supports": "skeleton (medium only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Pop/Percussion/power-ballad",
+    "genre": "Pop",
+    "instrument": "Percussion",
+    "style": "power-ballad",
+    "app_id": null,
+    "also_called": [
+      "ballad-tambourine",
+      "slow-build-percussion"
+    ],
+    "era_region": "US and UK, 1984-present",
+    "tempo_bpm": [
+      65,
+      85
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; slow straight 8ths with a wide, deliberate feel",
+    "setup": "Large tambourine played on 2 and 4, a slow shaker, and a deep conga or floor-tom substitute for the low pulse",
+    "skeleton": "At 70 BPM the tambourine hits only beats 2 and 4, the shaker runs slow 8ths, and a deep conga marks beats 1 and 3 with the piano's left hand. Density doubles only in the final chorus.",
+    "figure_length_bars": 1,
+    "repetition": "The sparse layer repeats for 8 bars at a time; nothing is added until the arrangement itself lifts",
+    "variation": "The conga adds a lift on the 'and' of 3 in the second half of each verse; the tambourine stays fixed",
+    "phrase_ends": "Phrases end with a tambourine pickup on the 'e' of 4 in the bar before a chorus, otherwise the layer simply stops",
+    "sections": {
+      "intro": "No percussion, or a single conga on beat 1",
+      "verse": "Tambourine on 2 and 4, shaker slow 8ths, conga on 1 and 3",
+      "pre_chorus": "Shaker moves to 16ths, tambourine adds the 'and' of 4, conga drops out",
+      "chorus": "Tambourine on every beat, shaker 16ths, conga on the quarters",
+      "bridge": "Percussion out entirely for 4 bars, then a conga roll back in",
+      "breakdown": "Tambourine and shaker only, at half the chorus level",
+      "solo": "Conga and tambourine hold the slow pulse under the guitar solo",
+      "outro": "Layer thins to conga on beat 1 and one tambourine hit, then silence"
+    },
+    "dynamics": "Verse tambourine at 4, chorus at 7-8; the shaker is the quietest lane at 3 and only reaches 6 in the final chorus; the conga is always deep and round",
+    "register": "n/a",
+    "harmony": "No fixed pitch; the conga is tuned low so it supports the piano's bass octaves without masking them",
+    "interplay": "The conga doubles the piano's left hand rather than the kick; the tambourine is the only lane that marks the backbeat with the snare",
+    "fake_signs": [
+      "Fast 16th tambourine at 70 BPM, which destroys the ballad's width",
+      "Full percussion density in the first verse instead of a slow build",
+      "Conga fills copied from a dance track, too busy for the tempo",
+      "Shaker at chorus level under a whispered verse"
+    ],
+    "references": [
+      {
+        "artist": "Adele",
+        "title": "Set Fire to the Rain",
+        "why": "Slow percussion build to a full chorus"
+      },
+      {
+        "artist": "Whitney Houston",
+        "title": "I Will Always Love You",
+        "why": "Percussion entering late and sparingly"
+      },
+      {
+        "artist": "Bon Jovi",
+        "title": "Always",
+        "why": "Tambourine on the backbeat in a stadium ballad"
+      },
+      {
+        "artist": "Celine Dion",
+        "title": "It's All Coming Back to Me Now",
+        "why": "Wide, slow percussion under a big vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Tommy Igoe, Groove Essentials, 2005",
+        "url": "",
+        "supports": "skeleton (medium only, drumset-based)"
+      },
+      {
+        "source": "Bobby Owsinski, The Mixing Engineer's Handbook, 2017",
+        "url": "",
+        "supports": "dynamics"
+      },
+      {
+        "source": "No dedicated method for ballad percussion found; the layer is documented only in production writing",
+        "url": "",
+        "supports": "interplay (low only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Percussion/k-pop",
+    "genre": "Pop",
+    "instrument": "Percussion",
+    "style": "k-pop",
+    "app_id": null,
+    "also_called": [
+      "idol-pop-percussion",
+      "edited-clap-stack"
+    ],
+    "era_region": "South Korea, 2010-present",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; hard quantised grid, every hit edited to the frame",
+    "setup": "Hard claps sampled and layered, a bright tambourine, a 16th shaker, and a cowbell or woodblock sample for the syncopated answer",
+    "skeleton": "Claps on 2 and 4 at full level, 8th tambourine on top, even 16th shaker, and a cowbell answering on the 'and' of 1, 2, 3 and 4. The stack is identical in verse and chorus; only the drum arrangement around it changes.",
+    "figure_length_bars": 1,
+    "repetition": "The percussion loop is copied across sections; the arrangement change comes from the drums and bass, not from the percussion",
+    "variation": "A 1-beat fill at every 8-bar boundary: clap and tambourine roll on beat 4 plus a cowbell accent",
+    "phrase_ends": "Every 8 bars ends with a clap-to-tambourine roll on beat 4, timed with the band's stop",
+    "sections": {
+      "intro": "Claps alone on the hook motif, tambourine muted",
+      "verse": "Claps on 2 and 4, tambourine 8ths, shaker low, cowbell silent",
+      "pre_chorus": "Cowbell enters, shaker doubles, tambourine accents every beat",
+      "chorus": "Full stack with cowbell syncopation and hard claps",
+      "bridge": "Percussion drops to shaker for 4 bars, then claps return on the build",
+      "breakdown": "Claps and cowbell only for 2 bars before the drop",
+      "solo": "Dance break: tambourine, shaker and cowbell in a 4-bar percussion feature",
+      "outro": "Hard stop on beat 1 after a final clap and cowbell hit"
+    },
+    "dynamics": "Claps pinned at 8-9, tambourine 6-7, shaker 3-4, cowbell 5-6; the hierarchy never changes between sections",
+    "register": "n/a",
+    "harmony": "No fixed pitch; the cowbell is tuned high and dry so the syncopation cuts without adding a note",
+    "interplay": "The clap is locked to the snare and the band's stops; the cowbell answers the vocal's rhythm one 8th later",
+    "fake_signs": [
+      "One static percussion loop through verse, pre-chorus and chorus with no beat-4 fill",
+      "Claps at half level under a loud chorus, so the backbeat disappears",
+      "Cowbell playing straight 8ths instead of the syncopated 'and' figure",
+      "Percussion that does not stop with the band on the beat-1 button"
+    ],
+    "references": [
+      {
+        "artist": "BTS",
+        "title": "Dynamite",
+        "why": "Hard claps and tambourine in an edited pop stack"
+      },
+      {
+        "artist": "NewJeans",
+        "title": "Super Shy",
+        "why": "Light percussion with a syncopated cowbell"
+      },
+      {
+        "artist": "TWICE",
+        "title": "Fancy",
+        "why": "Clap and shaker stack under a dance chorus"
+      },
+      {
+        "artist": "Red Velvet",
+        "title": "Psycho",
+        "why": "Percussion entering only where the arrangement lifts"
+      }
+    ],
+    "sources": [
+      {
+        "source": "John Seabrook, The Song Machine, 2015",
+        "url": "",
+        "supports": "sections, interplay (medium only)"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "dynamics"
+      },
+      {
+        "source": "No dedicated English-language method for K-pop percussion found",
+        "url": "",
+        "supports": "sections, interplay (low only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Percussion/j-pop",
+    "genre": "Pop",
+    "instrument": "Percussion",
+    "style": "j-pop",
+    "app_id": null,
+    "also_called": [
+      "kayokyoku-percussion",
+      "bright-pop-tambourine"
+    ],
+    "era_region": "Japan, 1995-present",
+    "tempo_bpm": [
+      120,
+      180
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight and bright, pushed slightly ahead of the beat",
+    "setup": "Bright tambourine, dense shaker, cabasa for the offbeats, and a high conga for the pickups",
+    "skeleton": "Bright 8th tambourine accented on 2 and 4, dense 16th shaker, cabasa on every offbeat 8th, and a conga on beat 1 and beat 3. At 150 BPM the layer has to stay light or it blurs.",
+    "figure_length_bars": 1,
+    "repetition": "The 1-bar loop holds for 4 bars, then the cabasa or conga changes for the next 4; the tambourine is near-constant",
+    "variation": "Conga pickups move to beat 4 in the second half of the phrase; the cabasa drops to 8ths in the verse",
+    "phrase_ends": "Every 4-bar group ends with a conga run in the last beat and a tambourine roll into the next section",
+    "sections": {
+      "intro": "Tambourine and cabasa under the piano hook",
+      "verse": "Tambourine 8ths, shaker 16ths, cabasa offbeats, conga silent",
+      "pre_chorus": "Conga enters on beat 4, tambourine accents every beat, shaker doubles",
+      "chorus": "Full bright stack with cabasa offbeats and conga pickups",
+      "bridge": "Percussion out for 4 bars, cabasa returns alone",
+      "breakdown": "Tambourine only under the piano and vocal",
+      "solo": "Conga and tambourine trade 2-bar figures under the lead",
+      "outro": "Tambourine and cabasa to the final unison hit"
+    },
+    "dynamics": "Tambourine 6-7 throughout, shaker 3-4, cabasa 4, conga 6-8 only on pickups; accents on 2 and 4 stay stronger than the downbeat",
+    "register": "n/a",
+    "harmony": "No fixed pitch; the conga is tuned high so it reads as a tom answer rather than a bass note",
+    "interplay": "The cabasa doubles the guitar's offbeat strums, the conga answers the bass fill, and the tambourine rides above the busy kit",
+    "fake_signs": [
+      "Slow sparse percussion that cannot keep up with a 150 BPM J-pop chorus",
+      "Tambourine accent on beat 1 instead of 2 and 4",
+      "Conga fills that collide with the drum fills instead of answering them",
+      "Cabasa on the downbeat, doubling the kick and thickening the low mid"
+    ],
+    "references": [
+      {
+        "artist": "YOASOBI",
+        "title": "Yoru ni Kakeru",
+        "why": "Bright, fast percussion under a dense arrangement"
+      },
+      {
+        "artist": "Official HIGE DANdism",
+        "title": "Pretender",
+        "why": "Tambourine and shaker driving a pop chorus"
+      },
+      {
+        "artist": "Kenshi Yonezu",
+        "title": "Lemon",
+        "why": "Percussion that lifts on the pre-chorus"
+      },
+      {
+        "artist": "Perfume",
+        "title": "Polyrhythm",
+        "why": "Tight electronic percussion with an offbeat answer"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "dynamics"
+      },
+      {
+        "source": "No dedicated English-language method for J-pop percussion found",
+        "url": "",
+        "supports": "sections, interplay (low only)"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "sections (medium only, arrangement context)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Percussion/city-pop",
+    "genre": "Pop",
+    "instrument": "Percussion",
+    "style": "city-pop",
+    "app_id": null,
+    "also_called": [
+      "japanese-aor-percussion",
+      "studio-cabasa"
+    ],
+    "era_region": "Japan, 1978-1990",
+    "tempo_bpm": [
+      95,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none to very light; the 16ths sit a touch behind the grid on funkier cuts",
+    "setup": "Continuous cabasa, a bright tambourine, two congas tuned a fourth apart, and a soft cowbell, all recorded dry and close",
+    "skeleton": "Continuous 16th cabasa is the bed, the tambourine plays 8ths accented on 2 and 4, congas run a syncopated two-note figure between the kick and snare, and a soft cowbell marks 2 and 4.",
+    "figure_length_bars": 1,
+    "repetition": "The cabasa loop is unbroken for 8 or 16 bars; the congas vary every 2 bars around the same figure",
+    "variation": "Conga tones move between the 'and' of 2 and the 'a' of 3; the cowbell lifts the 'and' of 4 at phrase ends",
+    "phrase_ends": "Every 4th bar ends with a conga run in the last beat, answered by the cowbell on the 'and' of 4",
+    "sections": {
+      "intro": "Cabasa and congas under the electric piano hook",
+      "verse": "Cabasa 16ths, tambourine 8ths, congas low, cowbell soft",
+      "pre_chorus": "Congas move to 16ths, tambourine accents every beat, cowbell doubles",
+      "chorus": "Full layer with conga syncopation and a brighter tambourine",
+      "bridge": "Percussion drops to cabasa and cowbell for the solo section",
+      "breakdown": "Congas alone in a 4-bar percussion break",
+      "solo": "Congas and cabasa under the synth or sax solo",
+      "outro": "Cabasa and tambourine continue into the fade, congas last to go"
+    },
+    "dynamics": "Cabasa at 3-4 and never accented, tambourine 5-6 with accents on 2 and 4, congas 6-8, cowbell 4-5; the layer is smooth rather than punchy",
+    "register": "n/a",
+    "harmony": "No fixed pitch; congas tuned a fourth apart give the two-note figure a melodic feel under the Rhodes",
+    "interplay": "The congas lock with the bass's syncopation rather than the kick; the cabasa fills the space the 16th hats leave and the tambourine sits above the Rhodes",
+    "fake_signs": [
+      "Cabasa with a hard accent on every beat instead of an even bed",
+      "Congas playing a straight 8th pattern with no syncopation",
+      "Tambourine at chorus level through the whole track",
+      "Percussion quantised dead flat while the bass and drums sit behind the beat"
+    ],
+    "references": [
+      {
+        "artist": "Tatsuro Yamashita",
+        "title": "Ride on Time",
+        "why": "Cabasa and congas in a glossy AOR pocket"
+      },
+      {
+        "artist": "Mariya Takeuchi",
+        "title": "Plastic Love",
+        "why": "Percussion locked to a syncopated bass"
+      },
+      {
+        "artist": "Anri",
+        "title": "Remember Summer Days",
+        "why": "Tambourine and cowbell in an 80s city pop mix"
+      },
+      {
+        "artist": "Toshiki Kadomatsu",
+        "title": "If You...",
+        "why": "Layered studio percussion under extended chords"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "sections (medium only, arrangement context)"
+      },
+      {
+        "source": "Bobby Owsinski, The Mixing Engineer's Handbook, 2017",
+        "url": "",
+        "supports": "dynamics"
+      },
+      {
+        "source": "No dedicated English-language method for city pop percussion found",
+        "url": "",
+        "supports": "sections, interplay (low only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "interplay": "low"
+    }
+  }
+]

@@ -1,0 +1,854 @@
+[
+ {
+  "id": "Pop/Drums/modern-pop",
+  "genre": "Pop",
+  "instrument": "Drums",
+  "style": "modern-pop",
+  "app_id": "pop",
+  "also_called": [
+   "contemporary-pop",
+   "top-40-pop",
+   "radio-pop"
+  ],
+  "era_region": "Global, 2010-present",
+  "tempo_bpm": [
+   90,
+   125
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none (straight 16ths; occasional subtle 52-54% looseness on R&B-leaning cuts)",
+  "setup": "Tight, punchy hybrid or studio-dampened acoustic kit: deep 20-22 inch kick, crisp dry snare (often layered with clap in chorus), bright tight 14 inch hi-hats, minimal toms, 18 inch crash",
+  "skeleton": "Kick anchors beat 1 and syncopates on the 'a' of 2 and beat 3 or the 'and' of 3; crisp snare anchors beats 2 and 4; closed hi-hat drives steady 8th notes (or sparse 16th skips) with a brief open-hat lift on the 'and' of 4; fills stay concise in the last 1-2 beats using snare and toms.",
+  "figure_length_bars": 2,
+  "repetition": "Very strict across 4-bar and 8-bar vocal phrases so the vocal stays center stage",
+  "variation": "Adds or moves 1-2 kick syncopations or a brief open-hat bark on bar 3 and bar 7; avoids constant snare ghost clutter",
+  "phrase_ends": "Small 1-beat snare or kick-pickup fill at the end of bar 4; bigger 2-beat tom-and-snare fill or beat-4 drop-out at bar 8 into the chorus",
+  "sections": {
+   "intro": "Often tacet for 4 bars or plays filtered kick/hat pulse only, entering with a 1-beat snare pickup",
+   "verse": "Stripped and tight: closed hi-hat 8ths or rim/sideStick on 2 and 4, clean kick pocket, low cymbal activity",
+   "pre_chorus": "Snare shifts to building 8th-note pulse or drops out for tension; beat-4 silence before chorus downbeat",
+   "chorus": "Crash on bar 1 beat 1; louder snare backbeat; denser 16th hats or open-hat accents on offbeats; punchier kick syncopation",
+   "bridge": "Half-time feel or stripped kick/tom pattern for 4 bars, building with 8th/16th snare crescendo in bars 7-8",
+   "breakdown": "Drums drop out completely for 4 bars, returning with a tight 1-bar snare/tom lift",
+   "solo": "Maintains chorus energy with tighter kick-snare lock to support vocal ad-libs or instrumental hook",
+   "outro": "Trims back to verse hat/kick pulse or lands on a crisp beat-1 kick and crash stop"
+  },
+  "dynamics": "Strong backbeat accents on beats 2 and 4; firm beat-1 kick; closed hi-hats alternate medium downbeats and softer offbeats; ghost notes stay subtle and rare",
+  "register": "n/a",
+  "harmony": "n/a",
+  "interplay": "Kick locks tightly to syncopated pop bass anticipations; hi-hat leaves vocal transient space; snare backbeat frames rhythmic keyboard stabs",
+  "fake_signs": [
+   "Identical hi-hat velocity on every 8th or 16th note with no downbeat-offbeat pulse",
+   "Busy jazz/funk snare ghost notes crowding a clean vocal pop verse",
+   "Crash cymbals struck repeatedly on bars 3, 5, and 7 instead of section downbeats",
+   "No dynamic or textural drop between chorus and verse",
+   "Overly long rock tom fills that stomp over vocal pickups"
+  ],
+  "references": [
+   {
+    "artist": "Dua Lipa",
+    "title": "Don't Start Now",
+    "why": "Tight four-on-the-floor and syncopated modern pop drum pocket"
+   },
+   {
+    "artist": "Taylor Swift",
+    "title": "Cruel Summer",
+    "why": "Dramatic verse-to-chorus drum lift and beat-4 drop-outs"
+   },
+   {
+    "artist": "Carly Rae Jepsen",
+    "title": "Run Away with Me",
+    "why": "Crisp high-energy pop backbeat with clean phrase fills"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Tommy Igoe, Groove Essentials 1.0, 2006",
+    "url": "",
+    "supports": "skeleton, dynamics, interplay"
+   },
+   {
+    "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+    "url": "",
+    "supports": "sections, fake_signs"
+   },
+   {
+    "source": "Olivier Senn et al., Lucerne Groove Research Library / PLOS ONE, 2018",
+    "url": "https://www.grooveresearch.ch/",
+    "supports": "repetition, dynamics"
+   }
+  ],
+  "confidence": {
+   "skeleton": "high",
+   "sections": "high",
+   "interplay": "high"
+  }
+ },
+ {
+  "id": "Pop/Drums/80s-pop",
+  "genre": "Pop",
+  "instrument": "Drums",
+  "style": "80s-pop",
+  "app_id": null,
+  "also_called": [
+   "eighties-pop",
+   "gated-reverb-pop"
+  ],
+  "era_region": "US and UK, 1980-1989",
+  "tempo_bpm": [
+   105,
+   125
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none (crisp grid-tight 8th and 16th feel)",
+  "setup": "Big live acoustic kit or LinnDrum/DMX hybrid: punchy kick, deep gated-reverb snare, bright 14 inch hi-hats, resonant concert/rack/floor toms, bright crash cymbals",
+  "skeleton": "Kick drives beats 1, 3, and the 'and' of 3 (or 1 and 'and' of 2); wide, loud snare hits beats 2 and 4; crisp closed hi-hat runs steady 8ths or relentless 16ths; fills feature dramatic descending rack-to-floor tom runs.",
+  "figure_length_bars": 2,
+  "repetition": "High rhythmic consistency modeled after early studio click tracks and drum machines",
+  "variation": "Adds an extra kick on the 'and' of 1 or 'a' of 3, or opens the hi-hat briefly on the 'and' of 4 every second or fourth bar",
+  "phrase_ends": "Signature 2-beat or full-bar descending tom fill (snare to high, mid, and low toms) into chorus downbeats",
+  "sections": {
+   "intro": "Often opens with a 2-beat tom pickup or exposed drum-machine-style kick/hat/snare hook",
+   "verse": "Tight closed hi-hat 8ths or 16ths, firm kick, controlled snare backbeat",
+   "pre_chorus": "Builds with 8th-note floor-tom/snare unison hits or rising tom accents over bars 7-8",
+   "chorus": "Crash on bar 1, big gated snare on 2 and 4, wider open-hat lifts or bright 16th hats, heavier kick",
+   "bridge": "Dramatic half-time snare or tom-centric groove before a classic full-bar descending tom roll",
+   "breakdown": "Strips down to kick and clap/snare with sparse hat ticks",
+   "solo": "Steady driving chorus pattern under sax or synth solo, with punchy tom fills every 4 bars",
+   "outro": "Repeating chorus groove with celebratory tom fills on bars 4 and 8 during fade-out"
+  },
+  "dynamics": "Monumental snare backbeats on 2 and 4; bold, even tom fills; crisp steady hi-hat pulses with light offbeat lifts",
+  "register": "n/a",
+  "harmony": "n/a",
+  "interplay": "Locks to driving 8th-note synth or electric bass; snare leaves room on beats 1 and 3 for synth brass chord stabs",
+  "fake_signs": [
+   "Weak, timid snare hits that lack the commanding 80s backbeat presence",
+   "Modern trap hi-hat 32nd-note rolls out of period",
+   "No descending tom fills at 8-bar transitions",
+   "Overly loose, dragging pocket instead of crisp click-track drive"
+  ],
+  "references": [
+   {
+    "artist": "Whitney Houston",
+    "title": "I Wanna Dance with Somebody",
+    "why": "Classic 80s pop drum-machine and live tom fill bounce"
+   },
+   {
+    "artist": "a-ha",
+    "title": "Take On Me",
+    "why": "Driving 80s snare/hat pulse with dramatic tom transitions"
+   },
+   {
+    "artist": "Phil Collins",
+    "title": "Sussudio",
+    "why": "Crisp hybrid 80s studio pocket and resonant tom fills"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Bobby Owsinski, The Mixing Engineer's Handbook, 2017",
+    "url": "",
+    "supports": "setup, dynamics"
+   },
+   {
+    "source": "Tommy Igoe, Groove Essentials 1.0, 2006",
+    "url": "",
+    "supports": "skeleton, phrase_ends"
+   }
+  ],
+  "confidence": {
+   "skeleton": "high",
+   "sections": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Pop/Drums/dance-pop",
+  "genre": "Pop",
+  "instrument": "Drums",
+  "style": "dance-pop",
+  "app_id": null,
+  "also_called": [
+   "club-pop",
+   "electropop-dance"
+  ],
+  "era_region": "Global, 1995-present",
+  "tempo_bpm": [
+   115,
+   128
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none (strictly straight 16th grid)",
+  "setup": "Punchy electronic/hybrid club kit: tight sub-heavy kick, crisp snare/clap stack, bright closed and open hi-hats, clean crash",
+  "skeleton": "Four-on-the-floor kick hits beats 1, 2, 3, and 4; crisp snare/clap anchors beats 2 and 4; open hi-hat strikes every offbeat ('and' of 1, 2, 3, 4) while closed hi-hat fills intermediate 16th steps; fills use escalating snare builds and beat-4 cut-offs.",
+  "figure_length_bars": 2,
+  "repetition": "Relentless four-on-the-floor lock; consistency creates dancefloor hypnosis",
+  "variation": "Adds a 16th-note kick double on the 'a' of 4, drops a single beat-4 kick before a phrase turn, or varies 16th closed-hat skips",
+  "phrase_ends": "Snare acceleration (8ths to 16ths) in bar 4 or 8, often cutting silent on the final 1-2 beats before the drop",
+  "sections": {
+   "intro": "Kick-only or filtered hat/clap pulse for 4-8 bars",
+   "verse": "Often halves kick density or closes the open hi-hats so the chorus drop hits harder",
+   "pre_chorus": "Kick drops out or accelerates with building 8th-to-16th snare roll and clean beat-4 stop",
+   "chorus": "Full four-on-the-floor kick, loud clap/snare backbeat, bright offbeat open hi-hat, crash on bar 1",
+   "bridge": "Half-time beat or drums out completely over vocal pad, then 4-bar rising snare build",
+   "breakdown": "Percussion stripped to offbeat hat or vocal only before full drop",
+   "solo": "Full four-on-the-floor energy with added 16th-note closed-hat drive",
+   "outro": "Strips layers cleanly back to kick and offbeat hat for 4-8 bars"
+  },
+  "dynamics": "Strong uniform four-on-the-floor kicks; bright accented offbeat open hi-hats; tight quiet closed-hat 16ths between beats",
+  "register": "n/a",
+  "harmony": "n/a",
+  "interplay": "Four-on-the-floor kick drives the song while bass and keys bounce on the offbeats around every quarter-note pulse",
+  "fake_signs": [
+   "Open hi-hat and closed hi-hat sounding simultaneously on the same step",
+   "Acoustic rock drum fills instead of rhythmic builds and beat-4 drop-outs",
+   "Kick disappearing on beats 2 and 4 during the main dance chorus",
+   "Heavy swing ruining the crisp 120-128 BPM four-on-the-floor bounce"
+  ],
+  "references": [
+   {
+    "artist": "Kylie Minogue",
+    "title": "Can't Get You Out of My Head",
+    "why": "Archetypal four-on-the-floor dance-pop pulse"
+   },
+   {
+    "artist": "Lady Gaga",
+    "title": "Bad Romance",
+    "why": "High-impact club-pop builds and beat-4 chorus launches"
+   },
+   {
+    "artist": "Robyn",
+    "title": "Dancing On My Own",
+    "why": "Tight four-on-the-floor kick with crisp snare backbeat and emotional build"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+    "url": "",
+    "supports": "skeleton, sections, fake_signs"
+   },
+   {
+    "source": "Mark Butler, Unlocking the Groove, 2006",
+    "url": "",
+    "supports": "repetition, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "high",
+   "sections": "high",
+   "interplay": "high"
+  }
+ },
+ {
+  "id": "Pop/Drums/synth-pop",
+  "genre": "Pop",
+  "instrument": "Drums",
+  "style": "synth-pop",
+  "app_id": null,
+  "also_called": [
+   "new-wave-synth-pop",
+   "electropop"
+  ],
+  "era_region": "UK, Europe, US, 1980-present",
+  "tempo_bpm": [
+   100,
+   130
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none (crisp electronic straight 16ths)",
+  "setup": "Classic analog/sample drum machine or tight electronic-acoustic hybrid: dry punchy kick, snappy snare/clap, sharp short closed/open hats, synth toms",
+  "skeleton": "Kick plays straight 1 and 3 (or motorik four-on-the-floor with occasional 'and' of 2); crisp snare hits 2 and 4; clean 16th-note closed hi-hats run mechanically with occasional open-hat lift on the 'and' of 4; minimal, clean electronic tom fills.",
+  "figure_length_bars": 2,
+  "repetition": "Strict machine-inspired precision; groove changes occur at section boundaries rather than every bar",
+  "variation": "Subtle 1-2 step kick syncopation or extra snare hit on the 'a' of 4 at the end of a 2-bar cell",
+  "phrase_ends": "Short crisp snare-and-tom figure on beats 3-4 of bar 4 or bar 8, or clean 1-beat silence",
+  "sections": {
+   "intro": "Often enters after 4 bars of solo synth sequence with bare kick/hat pulse",
+   "verse": "Sparse kick and tight 16th closed hi-hat with crisp snare on 2 and 4",
+   "pre_chorus": "Adds 8th-note kick drive or snare build leading into the chorus",
+   "chorus": "Crash on bar 1, fuller snare/clap layer, bright open-hat offbeats or louder 16th hats",
+   "bridge": "Half-time snare or stripped kick-only pulse under wide synth pads",
+   "breakdown": "Drums mute completely leaving exposed synth arpeggio, returning via tight tom fill",
+   "solo": "Steady sequenced-feel groove supporting lead synth hook",
+   "outro": "Drums drop out 4 bars early so synth sequence or pad resolves alone"
+  },
+  "dynamics": "Controlled, crisp dynamics; subtle 16th-note hi-hat velocity contour (stronger on 8ths, softer on 'e' and 'a'); clear backbeat accents",
+  "register": "n/a",
+  "harmony": "n/a",
+  "interplay": "Frames sequenced 16th synth bass and arpeggiators cleanly without sloppy flams or busy acoustic ghost notes",
+  "fake_signs": [
+   "Loose, sloppy acoustic timing fighting a tight sequenced synth bass",
+   "Busy blues/funk ghost-note snare patterns cluttering the minimal grid",
+   "Washy ride cymbals masking upper-register synth arpeggios",
+   "Over-long rock drum solos at phrase ends"
+  ],
+  "references": [
+   {
+    "artist": "Depeche Mode",
+    "title": "Enjoy the Silence",
+    "why": "Crisp synth-pop kick/snare/16th-hat discipline"
+   },
+   {
+    "artist": "New Order",
+    "title": "Bizarre Love Triangle",
+    "why": "Driving sequenced synth-pop drum pulse and clean fills"
+   },
+   {
+    "artist": "CHVRCHES",
+    "title": "The Mother We Share",
+    "why": "Modern synth-pop drum clarity and section lifts"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Mark Vail, The Synthesizer, 2014",
+    "url": "",
+    "supports": "setup, interplay"
+   },
+   {
+    "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+    "url": "",
+    "supports": "skeleton, sections"
+   }
+  ],
+  "confidence": {
+   "skeleton": "high",
+   "sections": "high",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Pop/Drums/indie-pop",
+  "genre": "Pop",
+  "instrument": "Drums",
+  "style": "indie-pop",
+  "app_id": null,
+  "also_called": [
+   "indie-dance-pop",
+   "jangly-pop"
+  ],
+  "era_region": "US, UK, Europe, Australia, 2005-present",
+  "tempo_bpm": [
+   100,
+   140
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none (energetic straight 8ths with organic live feel)",
+  "setup": "Dry, vintage-leaning acoustic kit: dampened snare, woody kick, crisp 14 inch hi-hats, prominent floor tom, medium wash crash",
+  "skeleton": "Energetic kick hits beat 1, the 'and' of 2, and beat 3 (or upbeat four-on-the-floor); crisp dry snare hits 2 and 4; tight 8th-note closed hi-hat or buoyant floor-tom pulse drives forward; fills are punchy and melodic on snare and toms.",
+  "figure_length_bars": 2,
+  "repetition": "Steady live-band repetition with small organic hi-hat barks and snare pickups every 2-4 bars",
+  "variation": "Opens hi-hat on the 'and' of 4, adds a quick kick anticipation on the 'and' of 3, or adds a quiet snare ghost before beat 4",
+  "phrase_ends": "Tight 2-beat snare-and-tom fill or snappy 8th-note snare pickup on beat 4",
+  "sections": {
+   "intro": "Often kicks off immediately with a 2-beat snare pickup or dry tom-driven 4-bar groove",
+   "verse": "Dry closed hi-hat 8ths or floor-tom/rim pattern leaving bright vocal space",
+   "pre_chorus": "Steady 8th-note floor tom and snare unison build or rising hi-hat wash",
+   "chorus": "Crash on bar 1, looser half-open hi-hat or bright ride, stronger backbeat, driving kick",
+   "bridge": "Drops to quarter-note kick/tom pulse or half-time feel before a crisp snare build",
+   "breakdown": "Band cuts to vocal and keys/bass for 4 bars, drums snap back on beat 4 pickup",
+   "solo": "Bouncy chorus groove with upbeat offbeat open hats",
+   "outro": "Snappy 4-bar coda ending on a unified beat-1 band hit"
+  },
+  "dynamics": "Crisp, lively live-room dynamics; accented quarter-note hats over lighter upbeats; bouncy, un-stiff snare hits",
+  "register": "n/a",
+  "harmony": "n/a",
+  "interplay": "Locks closely with picked melodic basslines and jangly keyboard/guitar offbeats",
+  "fake_signs": [
+   "Over-processed stadium metal kick click or cavernous reverb snare",
+   "Rigid identical-velocity robotic 8th-note hi-hats",
+   "Missing dry verse contrast before the splashy chorus hat lift",
+   "Clumsy double-kick fills out of idiom"
+  ],
+  "references": [
+   {
+    "artist": "Phoenix",
+    "title": "1901",
+    "why": "Driving indie-pop live kit clarity and section lift"
+   },
+   {
+    "artist": "Two Door Cinema Club",
+    "title": "What You Know",
+    "why": "Upbeat crisp indie-pop disco-inflected drum pulse"
+   },
+   {
+    "artist": "Vampire Weekend",
+    "title": "A-Punk",
+    "why": "Dry punchy indie-pop kit energy and snappy endings"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Tommy Igoe, Groove Essentials 1.0, 2006",
+    "url": "",
+    "supports": "skeleton, dynamics"
+   },
+   {
+    "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+    "url": "",
+    "supports": "setup, fake_signs"
+   }
+  ],
+  "confidence": {
+   "skeleton": "high",
+   "sections": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Pop/Drums/acoustic-pop",
+  "genre": "Pop",
+  "instrument": "Drums",
+  "style": "acoustic-pop",
+  "app_id": null,
+  "also_called": [
+   "singer-songwriter-pop",
+   "unplugged-pop"
+  ],
+  "era_region": "Global, 2000-present",
+  "tempo_bpm": [
+   80,
+   120
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none (gentle straight 8th or 16th feel)",
+  "setup": "Warm, intimate acoustic kit: soft-beater kick, snare played with sideStick in verses and light snare in choruses, warm closed hi-hat, light shaker, minimal toms, thin crash",
+  "skeleton": "Soft warm kick lands on beat 1 and the 'and' of 2 (or beat 3); sideStick (verse) or light snare (chorus) marks beats 2 and 4; light 8th-note closed hi-hat or soft shaker carries the pulse; fills are delicate 1-beat snare/tom nudges.",
+  "figure_length_bars": 2,
+  "repetition": "Gentle, steady support that stays transparent behind acoustic piano and vocal",
+  "variation": "Adds a soft kick pickup on the 'and' of 3 or gentle snare ghost on the 'a' of 3 in bar 2 or bar 3",
+  "phrase_ends": "Very light 1-beat tom or soft snare lead-in at bar 4 and bar 8; avoids loud rock fills",
+  "sections": {
+   "intro": "Tacet for 4-8 bars, or soft shaker only",
+   "verse": "SideStick on 2 and 4, soft kick, quiet 8th-note closed hi-hat; Verse 1 may remain drumless until bar 5",
+   "pre_chorus": "Switches from sideStick to gentle snare on 2 and 4 or adds warm floor-tom quarter notes",
+   "chorus": "Thin crash on bar 1, full warm snare backbeat, steady closed hi-hat, slightly firmer kick",
+   "bridge": "Moves to soft ride cymbal for tonal lift, pulling back dynamically in bar 8",
+   "breakdown": "Drums drop out entirely leaving solo piano and vocal",
+   "solo": "Maintains gentle chorus backbeat with light dynamics",
+   "outro": "Drops back to sideStick or mutes completely 2-4 bars before final piano chord"
+  },
+  "dynamics": "Soft to medium-soft overall (velocity 3-6); gentle backbeat emphasis without harsh rimshots; delicate cymbal touch",
+  "register": "n/a",
+  "harmony": "n/a",
+  "interplay": "Kick supports acoustic bass roots while sideStick/snare leaves room for broken-chord piano arpeggios",
+  "fake_signs": [
+   "Loud hard-rock snare velocity drowning an intimate acoustic arrangement",
+   "Heavy crash cymbals on every 2-bar cycle",
+   "Overly busy 16th-note kick syncopation fighting gentle acoustic strums or arpeggios",
+   "Abrupt unmusical fills instead of subtle cross-stick-to-snare transitions"
+  ],
+  "references": [
+   {
+    "artist": "Ed Sheeran",
+    "title": "Thinking Out Loud",
+    "why": "Warm restrained acoustic-pop drum groove"
+   },
+   {
+    "artist": "Jason Mraz",
+    "title": "I'm Yours",
+    "why": "Light buoyant acoustic-pop kit restraint"
+   },
+   {
+    "artist": "Sara Bareilles",
+    "title": "Love Song",
+    "why": "Dynamic piano-led acoustic-pop kit lift into chorus"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Tommy Igoe, Groove Essentials 1.0, 2006",
+    "url": "",
+    "supports": "skeleton, dynamics"
+   },
+   {
+    "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+    "url": "",
+    "supports": "sections, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "high",
+   "sections": "high",
+   "interplay": "high"
+  }
+ },
+ {
+  "id": "Pop/Drums/power-ballad",
+  "genre": "Pop",
+  "instrument": "Drums",
+  "style": "power-ballad",
+  "app_id": null,
+  "also_called": [
+   "arena-ballad",
+   "pop-rock-ballad"
+  ],
+  "era_region": "Global, 1980-present",
+  "tempo_bpm": [
+   65,
+   85
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none (broad, spacious straight 8th and 16th feel)",
+  "setup": "Big ambient studio kit: deep booming kick, huge resonant snare, 14 inch hi-hats, big low-tuned rack and floor toms, large wash crash and ride cymbals",
+  "skeleton": "Verse groove: kick on 1 and the 'and' of 3, snare on 2 and 4, steady 8th closed hats; the chorus keeps the 2-and-4 backbeat and opens to wide half-open hats or wash ride with crash accents, and slow tom fills mark 4- and 8-bar transitions.",
+  "figure_length_bars": 2,
+  "repetition": "Spacious and patient; every hit breathes at slow tempo",
+  "variation": "Adds a deliberate 16th-note kick double before beat 3 or an open-hat swell on the 'and' of 4",
+  "phrase_ends": "Slow, dramatic 2-beat or full-bar descending tom fill (8ths and 16th pairs) crashing heavily into bar 1",
+  "sections": {
+   "intro": "Tacet; piano and pad establish mood alone",
+   "verse": "Verse 1 often drumless or sparse sideStick/kick only; Verse 2 enters with the kit, soft steady 8th closed hats and a deep snare on 2 and 4",
+   "pre_chorus": "Crescendo through floor-tom/snare builds, opening into a dramatic slow 1-bar tom fill",
+   "chorus": "Big crash on bar 1, huge backbeat snare on 2 and 4, half-open hats or crash-ride wash, powerful kick",
+   "bridge": "Builds to emotional apex with riding crash/toms and dramatic beat-4 stop",
+   "breakdown": "Drops completely out for first 4 bars of final chorus, then explodes back with a huge 1-bar tom fill",
+   "solo": "Full stadium chorus groove with wide wash ride and expressive tom punctuations",
+   "outro": "Slows/thins out to big final crash-and-kick cadence or drops out for solo piano finish"
+  },
+  "dynamics": "Extreme dynamic arc from quiet verse (2-4) to huge chorus (7-9); wide space between snare backbeats",
+  "register": "n/a",
+  "harmony": "n/a",
+  "interplay": "Locks slowly with sustained bass roots and left-hand piano octaves; gives massive vocal notes uninterrupted space",
+  "fake_signs": [
+   "Fast, clipped funk fills instead of slow, wide-breathing tom runs",
+   "No dynamic difference between Verse 2 and Final Chorus",
+   "Busy hyperactive hi-hats cluttering a slow 70 BPM groove",
+   "Dry tiny snare lacking weight on the backbeats"
+  ],
+  "references": [
+   {
+    "artist": "Adele",
+    "title": "Set Fire to the Rain",
+    "why": "Modern power-ballad drum entrance and dramatic chorus weight"
+   },
+   {
+    "artist": "Celine Dion",
+    "title": "It's All Coming Back to Me Now",
+    "why": "Iconic massive slow tom fills and dynamic ballad arc"
+   },
+   {
+    "artist": "Bon Jovi",
+    "title": "Always",
+    "why": "Classic arena power-ballad snare depth and spacious kick"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Tommy Igoe, Groove Essentials 1.0, 2006",
+    "url": "",
+    "supports": "skeleton, phrase_ends"
+   },
+   {
+    "source": "Bobby Owsinski, The Mixing Engineer's Handbook, 2017",
+    "url": "",
+    "supports": "setup, dynamics"
+   }
+  ],
+  "confidence": {
+   "skeleton": "high",
+   "sections": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Pop/Drums/k-pop",
+  "genre": "Pop",
+  "instrument": "Drums",
+  "style": "k-pop",
+  "app_id": null,
+  "also_called": [
+   "korean-pop",
+   "idol-pop"
+  ],
+  "era_region": "South Korea / Global, 2012-present",
+  "tempo_bpm": [
+   90,
+   130
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none (razor-sharp straight 16th grid with section-specific feel switches)",
+  "setup": "Hyper-clean modern studio/electronic hybrid kit: tight punchy kick, snappy layered snare/clap, crisp tight hi-hats with quick open barks, punchy dry toms, tight crash",
+  "skeleton": "Punchy syncopated kick (beat 1, 'a' of 2, beat 3 or 'and' of 3, or four-on-the-floor in dance choruses); crisp backbeat snare on 2 and 4; agile 16th-note hi-hats with sharp accents and quick stops; crisp synchronized fills and beat-4 cut-offs.",
+  "figure_length_bars": 2,
+  "repetition": "Tight 2-bar grooves that shift texture every 4-8 bars to match choreography and vocal/rap handoffs",
+  "variation": "Inserts sudden 16th-note hat bursts, a 1-beat silence on beat 4, or a snappy kick double on bar 3 and bar 7",
+  "phrase_ends": "Synchronized 2-beat linear snare/kick/tom fill or abrupt full-band beat-4 stop before the chorus drop",
+  "sections": {
+   "intro": "Sharp 4-bar rhythmic hook with punchy kick/snare accents",
+   "verse": "Alternates clean sparse vocal pocket with punchier syncopated or half-time rap groove in Verse 1b",
+   "pre_chorus": "Strips to filtered pulse or builds via rising 8th/16th snare crescendo into a hard beat-4 stop",
+   "chorus": "Full high-energy groove (often four-on-the-floor or tight funk-pop syncopation), crash on bar 1, bright crisp hats",
+   "bridge": "Dramatic texture drop to half-time or sparse rim/kick before exploding into a syncopated dance break",
+   "breakdown": "Hard stop leaving isolated clap or kick hit before rapid 1-bar snare build",
+   "solo": "High-impact syncopated dance-break kit accents aligned with synth stabs",
+   "outro": "Tight choreographed unison cadence ending cleanly on beat 1"
+  },
+  "dynamics": "High contrast between tight quiet 16th hats (3-5), sharp backbeat snares (8-9), and sudden silent rests",
+  "register": "n/a",
+  "harmony": "n/a",
+  "interplay": "Locks to the millisecond with synth/slap bass and sharp keyboard/synth stabs; shares exact beat-4 stops with whole band",
+  "fake_signs": [
+   "Unchanging 16-bar loop with no section feel switches or rhythmic stops",
+   "Loose, sloppy timing that blurs choreographed ensemble hits",
+   "No pre-chorus strip-down or beat-4 silence before the chorus",
+   "Muddy cymbal wash covering crisp vocal and rap phrasing"
+  ],
+  "references": [
+   {
+    "artist": "BTS",
+    "title": "Dynamite",
+    "why": "Tight disco-pop K-pop groove with sharp stops and fills"
+   },
+   {
+    "artist": "TWICE",
+    "title": "Fancy",
+    "why": "High-contrast section switches and crisp pre-chorus builds"
+   },
+   {
+    "artist": "NewJeans",
+    "title": "Super Shy",
+    "why": "Agile modern K-pop electronic-percussive drive"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+    "url": "",
+    "supports": "sections, dynamics"
+   },
+   {
+    "source": "John Seabrook, The Song Machine, 2015",
+    "url": "",
+    "supports": "era_region, sections"
+   },
+   {
+    "source": "No dedicated English K-pop drum method book found; idiom details synthesized from modern pop/K-pop production practice",
+    "url": "",
+    "supports": "skeleton, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Pop/Drums/j-pop",
+  "genre": "Pop",
+  "instrument": "Drums",
+  "style": "j-pop",
+  "app_id": null,
+  "also_called": [
+   "japanese-pop",
+   "anime-pop-rock"
+  ],
+  "era_region": "Japan, 1990-present",
+  "tempo_bpm": [
+   120,
+   180
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none (brisk straight 8th and 16th drive)",
+  "setup": "Bright, articulate acoustic studio kit: punchy tight kick, crisp high-tuned snare, fast 14 inch hi-hats, articulate rack/floor toms, bright crash and ride",
+  "skeleton": "Brisk kick drives beat 1, 'and' of 2, beat 3, and 'and' of 3 (or upbeat four-on-the-floor at 140+ BPM); bright snappy snare anchors 2 and 4; energetic 8th-note closed hats (verse) open to driving half-open hats or ride (chorus); frequent crisp snare/tom fills punctuate 4-bar phrases.",
+  "figure_length_bars": 2,
+  "repetition": "Active and energetic; players keep the core backbeat tight while ornamenting every 4th bar with quick fills",
+  "variation": "Adds upbeat kick syncopations on the 'and' of 3 or crisp offbeat open-hat barks on beat 4",
+  "phrase_ends": "Fast, articulate 2-beat or 1-bar snare-and-tom linear fill at bars 4 and 8, often with unison ensemble hits",
+  "sections": {
+   "intro": "Often opens with a 2-beat snare pickup into a bright full-energy 8-bar instrumental hook",
+   "verse": "A-Melo tight closed hi-hat 8ths, nimble kick, crisp backbeat leaving space for fast vocal melodies",
+   "pre_chorus": "B-Melo rhythmic gear-shift: half-time snare or synchronized offbeat band hits leading into a rapid 1-bar snare build",
+   "chorus": "Sabi explodes with crash on bar 1, bright open hats or ride, driving kick/snare energy",
+   "bridge": "C-Melo pulls back to half-time or lighter tom groove before accelerating back into final Sabi",
+   "breakdown": "Brief 2- or 4-bar full stop leaving piano/vocal, then brisk 1-bar snare roll",
+   "solo": "High-energy ride/open-hat chorus drive with nimble 4-bar fills",
+   "outro": "Reprises intro hook energy and lands on a crisp unison band hit"
+  },
+  "dynamics": "Bright, forward, lively attack; crisp snare accents and agile tom fills without heavy sludge",
+  "register": "n/a",
+  "harmony": "n/a",
+  "interplay": "Locks briskly with active melodic J-pop basslines and hits B-Melo syncopated pushes together with piano and synth",
+  "fake_signs": [
+   "Sluggish low-energy drumming that drags behind 130-175 BPM vocal phrasing",
+   "Skipping the B-Melo rhythmic shift and pre-chorus unison stops",
+   "Sparse 16-bar flat loops with no 4-bar crisp snare/tom fills",
+   "Heavy sludgy rock cymbal wash masking bright piano and synth melodies"
+  ],
+  "references": [
+   {
+    "artist": "YOASOBI",
+    "title": "Yoru ni Kakeru (Into the Night)",
+    "why": "Brisk 130 BPM dance-inflected J-pop drum drive and clean stops"
+   },
+   {
+    "artist": "Official HIGE DANdism",
+    "title": "Pretender",
+    "why": "Articulate live J-pop studio kit with textbook A/B/Sabi lifts"
+   },
+   {
+    "artist": "Kenshi Yonezu",
+    "title": "Lemon",
+    "why": "Expressive dynamic shifts and crisp phrase punctuations"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Tommy Igoe, Groove Essentials 1.0, 2006",
+    "url": "",
+    "supports": "skeleton, phrase_ends"
+   },
+   {
+    "source": "No dedicated English J-pop drum method book found; idiom details synthesized from general pop/fusion drumming practice",
+    "url": "",
+    "supports": "sections, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "low",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Pop/Drums/city-pop",
+  "genre": "Pop",
+  "instrument": "Drums",
+  "style": "city-pop",
+  "app_id": null,
+  "also_called": [
+   "japanese-city-pop",
+   "tokyo-aor-boogie"
+  ],
+  "era_region": "Japan (Tokyo), 1978-1988",
+  "tempo_bpm": [
+   95,
+   120
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none to very light (straight 16ths with glossy 52-55% studio bounce on funkier cuts)",
+  "setup": "Immaculate late-70s/80s studio acoustic kit: tight muffled kick, dry crisp snare with clean snap, bright articulate 14 inch hi-hats, clean melodic toms, bright crash",
+  "skeleton": "Tight kick locks on beat 1, the 'a' of 2 (or 'and' of 2), and beat 3 (or disco-boogie four-on-the-floor); dry crisp snare anchors 2 and 4 with occasional subtle ghost notes; articulate 16th-note closed hi-hat drives the pocket with a signature crisp open-hat bark on the 'and' of 4.",
+  "figure_length_bars": 2,
+  "repetition": "Immaculate session-drummer pocket; steady 2-bar groove with tasteful subtle hi-hat and ghost-note nuance",
+  "variation": "Adds a light snare ghost on the 'a' of 1 or 'e' of 3, or shifts a kick syncopation in bar 2 or bar 3",
+  "phrase_ends": "Clean, slick 2-beat snare-and-tom studio fill (often ending with a tight beat-4 pickup) into chorus crash",
+  "sections": {
+   "intro": "Starts with a crisp 1-bar snare/tom pickup or enters directly on a slick 16th-hat groove",
+   "verse": "Controlled 16th-note closed hi-hat, restrained kick, dry snappy snare leaving polished room for vocals and Rhodes",
+   "pre_chorus": "Opens hi-hat slightly on upbeats, adds subtle tom/snare syncopations building cleanly to beat 4",
+   "chorus": "Bright crash on bar 1, lifted 16th-hat energy, driving kick-and-slap-bass lock",
+   "bridge": "Smooth fusion-tinged pocket shift (often ride cymbal) supporting synth or horn solo",
+   "breakdown": "Strips to crisp kick, snare, and 16th hi-hat pocket alongside slap bass for 4 bars",
+   "solo": "Steady glossy ride or crisp 16th-hat groove with slick 4-bar studio fills",
+   "outro": "Maintains infectious chorus groove with tasteful fills through a classic 8-16 bar fade-out"
+  },
+  "dynamics": "Polished studio control: articulate 16th-hat push-pull (6-3-5-3), dry punchy snare backbeat (7-8), delicate ghost notes (2)",
+  "register": "n/a",
+  "harmony": "n/a",
+  "interplay": "Locks tightly with slap/finger bass 16th-note syncopations and answers synth-brass punches cleanly",
+  "fake_signs": [
+   "Loose, trashy garage-rock cymbal wash instead of immaculate Tokyo studio hi-hat control",
+   "Heavy distorted rock kick/snare sound lacking crisp 16th-note funk-pop snap",
+   "Stiff 8th-note-only hats with no 16th shimmer or open-hat 'and-of-4' bark",
+   "Clumsy unpolished fills instead of slick fusion-pop studio turnarounds"
+  ],
+  "references": [
+   {
+    "artist": "Mariya Takeuchi",
+    "title": "Plastic Love",
+    "why": "Iconic glossy 16th-hat city-pop disco-boogie studio pocket"
+   },
+   {
+    "artist": "Tatsuro Yamashita",
+    "title": "Ride on Time",
+    "why": "Crisp Tokyo AOR/funk studio drumming and slick fills"
+   },
+   {
+    "artist": "Anri",
+    "title": "Remember Summer Days",
+    "why": "Polished 80s city-pop backbeat and articulate hi-hat control"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Tommy Igoe, Groove Essentials 1.0, 2006",
+    "url": "",
+    "supports": "skeleton, dynamics (studio funk/pop pocket)"
+   },
+   {
+    "source": "No dedicated English city-pop drum textbook found; idiom details synthesized from AOR/disco-funk studio drumming references",
+    "url": "",
+    "supports": "sections, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "low",
+   "interplay": "low"
+  }
+ }
+]

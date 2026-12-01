@@ -1,0 +1,847 @@
+[
+  {
+    "id": "Pop/Synth/modern-pop",
+    "genre": "Pop",
+    "instrument": "Synth",
+    "style": "modern-pop",
+    "app_id": "padPulses",
+    "also_called": [
+      "sidechained-pop-pad",
+      "modern-pop-synth"
+    ],
+    "era_region": "Global, 2010-present",
+    "tempo_bpm": [
+      90,
+      125
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (crisp straight 16th pulsing)",
+    "setup": "Wide stereo detuned supersaw or warm analog poly-pad with rhythmic quarter-note/offbeat sidechain-style envelope pumping and dynamic low-pass filter",
+    "skeleton": "Wide open chord pad (3+5+8 or R+5+9) ducks around beat-1/beat-3 kick transients and swells rhythmically on the offbeats or quarter-note pulses, keeping the center clear for lead vocals.",
+    "figure_length_bars": 2,
+    "repetition": "Smooth, hypnotic stereo pulse that glues the chorus width together without competing with vocal melodies",
+    "variation": "Opens the top voice from 8 to 9 on bar 3 or adds a crisp upbeat pulse on the 'and' of 4",
+    "phrase_ends": "Filter opens upward across beats 3-4 of bar 4 or bar 8, often muting abruptly on the final beat before the chorus drop",
+    "sections": {
+      "intro": "Dark low-pass filtered pad pulse establishing harmonic atmosphere for 4-8 bars",
+      "verse": "Tacet or heavily filtered warm low-mid pad pulsing softly on half notes",
+      "pre_chorus": "Filter cutoff sweeps upward steadily over 4-8 bars, cutting dead silent on beat 4",
+      "chorus": "Wide full-spectrum stereo pad pulses pumping cleanly against the kick and supporting vocal lift",
+      "bridge": "Switches from rhythmic pulsing to long, lush sustained chord washes",
+      "breakdown": "Warm filtered pad holds bare chords under solo vocal",
+      "solo": "Bright wide pulsing chorus pad",
+      "outro": "Filter sweeps gradually closed over 4 bars onto a soft tonic hold"
+    },
+    "dynamics": "Controlled pumping breath (5-6 in verse, 7-8 in chorus) shaped primarily by filter openness and stereo width",
+    "register": "MIDI 52..84 (E2 to C5; middle C = 60 = C3; high-passed cleanly above bass)",
+    "harmony": "Open fifths, triads, sus2, add9, and wide voice-led upper extensions with minimal low-mid clutter",
+    "interplay": "Breathes rhythmically around kick hits and stays wide on the sides so vocals and keys own the center",
+    "fake_signs": [
+      "Unfiltered raw sawtooth chords blasting full volume across the verse vocal",
+      "Heavy low notes below MIDI 48 muddying the bass and kick",
+      "Completely static flat pad with no filter movement or rhythmic pumping",
+      "Pad bleeding noisily across beat-4 pre-chorus silence"
+    ],
+    "references": [
+      {
+        "artist": "Taylor Swift",
+        "title": "Cruel Summer",
+        "why": "Wide pumping modern pop synth pads lifting the chorus"
+      },
+      {
+        "artist": "The Weeknd",
+        "title": "Blinding Lights",
+        "why": "Clean stereo synth pad and pluck layering"
+      },
+      {
+        "artist": "Carly Rae Jepsen",
+        "title": "Run Away with Me",
+        "why": "Lush bright modern pop synth-pad wall"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup, skeleton, sections"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "dynamics, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Pop/Synth/80s-pop",
+    "genre": "Pop",
+    "instrument": "Synth",
+    "style": "80s-pop",
+    "app_id": "synthPad",
+    "also_called": [
+      "analog-poly-pad",
+      "80s-synth-brass-pad"
+    ],
+    "era_region": "US and UK, 1980-1989",
+    "tempo_bpm": [
+      105,
+      125
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (steady straight 8th/16th pulse)",
+    "setup": "Classic analog poly-synthesizer (Prophet-5, Roland Juno-106, Oberheim OB-Xa) with warm built-in chorus and gentle filter envelope",
+    "skeleton": "Warm sustained full-bar or half-note analog poly-pad (R+5+8 or 3+5+9) blooming gently on beat 1, answered by occasional bright brassy poly-synth stabs on the 'and' of 2 or beat 4.",
+    "figure_length_bars": 2,
+    "repetition": "Lush, steady harmonic bed anchoring the glossy 80s stereo image",
+    "variation": "Re-triggers a warm brassy chord swell on beat 3 or shifts the top note from 3 to 4 (sus4) and back",
+    "phrase_ends": "Two-beat rising brassy poly-synth stab figure on beats 3-4 lifting cleanly into the chorus crash",
+    "sections": {
+      "intro": "Often opens the song with an iconic bright analog poly-brass riff or sweeping warm pad",
+      "verse": "Soft, dark chorus-washed analog pad sustaining unobtrusively behind the vocal",
+      "pre_chorus": "Filter opens brighter with suspended voicings building harmonic lift",
+      "chorus": "Full lush stereo analog pad plus punchy poly-brass chord accents on bar 1 and phrase ends",
+      "bridge": "Lush warm string-pad bed supporting sax/synth solo or key modulation",
+      "breakdown": "Soft held pad chords over stripped drums",
+      "solo": "Warm sustained chord bed or bright unison poly-brass lead",
+      "outro": "Shimmers on uplifting chorus pad chords through classic fade-out"
+    },
+    "dynamics": "Warm blooming medium swell (5-7) with bright brass-envelope peaks (8) on chorus accents",
+    "register": "MIDI 48..84 (C2 to C5; middle C = 60 = C3)",
+    "harmony": "Warm open triads, sus2, sus4, add9, and major 7ths with smooth legato voice leading",
+    "interplay": "Cushions the gated snare reverb and DX7 electric piano without crowding the driving 8th-note bass",
+    "fake_signs": [
+      "Harsh aggressive modern EDM sidechain pumping out of 1980s context",
+      "Thin dry sawtooth with no analog chorus warmth or gentle attack swell",
+      "Jagged root-position jumps instead of smooth voice-led pad connections",
+      "Zero contrast between quiet dark verse pad and bright chorus poly-brass"
+    ],
+    "references": [
+      {
+        "artist": "a-ha",
+        "title": "Take On Me",
+        "why": "Iconic 80s analog poly-synth pad and bright hook layering"
+      },
+      {
+        "artist": "Tears for Fears",
+        "title": "Everybody Wants to Rule the World",
+        "why": "Lush warm chorus-washed 80s analog synth pads"
+      },
+      {
+        "artist": "Van Halen",
+        "title": "Jump",
+        "why": "Archetypal bold 80s Oberheim poly-synth brass voicing"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, skeleton, harmony"
+      },
+      {
+        "source": "Bobby Owsinski, The Mixing Engineer's Handbook, 2017",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Pop/Synth/dance-pop",
+    "genre": "Pop",
+    "instrument": "Synth",
+    "style": "dance-pop",
+    "app_id": null,
+    "also_called": [
+      "club-pop-synth",
+      "supersaw-pop-synth"
+    ],
+    "era_region": "Global, 1995-present",
+    "tempo_bpm": [
+      115,
+      128
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (tight straight 16ths locked to club grid)",
+    "setup": "Bright supersaw chord stack, crisp plucky synth stabs, and pumping sidechained pad layer",
+    "skeleton": "Pumps strongly on offbeat 8ths ('and' of 1, 2, 3, 4) or syncopated 3+3+2 club-stab rhythms, ducking cleanly out of the way of the four-on-the-floor kick.",
+    "figure_length_bars": 2,
+    "repetition": "High-impact club-floor hook repetition across 8- and 16-bar choruses",
+    "variation": "Adds a snappy 16th-note pluck double on the 'a' of 3 or opens the filter brighter on bar 3",
+    "phrase_ends": "Two-beat rising chord/arp build cutting dead silent on beat 4 for maximum drop impact",
+    "sections": {
+      "intro": "Filtered synth pluck or gated chord hook building over 8 bars",
+      "verse": "Tight muted pluck accents leaving wide vocal space",
+      "pre_chorus": "Filter cutoff and pitch/intensity climb steadily, muting abruptly on beat 4",
+      "chorus": "Massive wide stereo supersaw/pluck chords pumping hard on offbeats against four-on-the-floor kick",
+      "bridge": "Lush filtered sustained pad wash under breakdown vocal",
+      "breakdown": "Bare warm pad + vocal before 8-bar filter sweep build",
+      "solo": "Bright high-energy synth lead or gated chord hook over full drop",
+      "outro": "Filter sweeps down smoothly over final 4-8 bars"
+    },
+    "dynamics": "High-contrast offbeat punch (7-8) against silent kick-ducked downbeats",
+    "register": "MIDI 55..88 (G2 to E5; middle C = 60 = C3)",
+    "harmony": "Bright upper triads, sus2, add9, and octave-doubled chord stacks",
+    "interplay": "Ducks cleanly around every quarter-note kick and complements dance-pop piano stabs and offbeat bass",
+    "fake_signs": [
+      "Full-volume static chords stepping on top of every four-on-the-floor kick",
+      "No filter opening between verse pluck and chorus supersaw drop",
+      "Cluttered low-register synth voicings below MIDI 52",
+      "Continuing through the pre-chorus beat-4 drop silence"
+    ],
+    "references": [
+      {
+        "artist": "Katy Perry",
+        "title": "Teenage Dream",
+        "why": "Glossy high-impact dance-pop synth layering"
+      },
+      {
+        "artist": "Lady Gaga",
+        "title": "Bad Romance",
+        "why": "Punchy dramatic club-pop synth stabs and builds"
+      },
+      {
+        "artist": "Robyn",
+        "title": "Dancing On My Own",
+        "why": "Driving pulsing dance-pop synth momentum"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "skeleton, sections, fake_signs"
+      },
+      {
+        "source": "Mark Butler, Unlocking the Groove, 2006",
+        "url": "",
+        "supports": "interplay, repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Pop/Synth/synth-pop",
+    "genre": "Pop",
+    "instrument": "Synth",
+    "style": "synth-pop",
+    "app_id": "arpUp",
+    "also_called": [
+      "synth-pop-arpeggio",
+      "sequenced-arp-pop"
+    ],
+    "era_region": "UK, Europe, US, 1980-present",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (clockwork straight 16th arpeggio grid)",
+    "setup": "Crisp analog/virtual-analog arpeggiator synth (Roland Juno-60, Sequential Prophet-6, Korg Polysix) with snappy short envelope decay and tempo-synced stereo delay",
+    "skeleton": "Relentless clockwork ascending 16th-note arpeggio (R-3-5-8 repeating or R-5-8-9) locking tightly to the drum machine and sequenced synth bass, cycling cleanly through each chord change.",
+    "figure_length_bars": 1,
+    "repetition": "Strictly mechanical 1-bar ascending arpeggio cell; motion comes from chord changes and filter sweeps",
+    "variation": "Peaks a single step higher (9 instead of 8) or drops one 16th step for a rhythmic hiccup on bar 3 and bar 7",
+    "phrase_ends": "Two-beat ascending octave climb (5-8-9-8) or clean beat-4 pause before the chorus re-entry",
+    "sections": {
+      "intro": "Exposes the signature 16th-note ascending arpeggio solo with filter slowly opening over 4-8 bars",
+      "verse": "Narrow low-pass filter, softer delicate 16th pulse sitting gracefully behind vocals",
+      "pre_chorus": "Filter cutoff and resonance sweep steadily brighter into the chorus",
+      "chorus": "Wide open bright arpeggio climbing into higher octave (MIDI 60-88) over lush stereo pads",
+      "bridge": "Arpeggio drops out for 4-8 bars to give the ear relief over sustained chords, then re-enters dramatically",
+      "breakdown": "Isolated naked arpeggio accompanying dry vocal",
+      "solo": "Bright driving chorus arpeggio layered beneath lead synth hook",
+      "outro": "Continues solo after drums stop, filter closing down cleanly on the final bar"
+    },
+    "dynamics": "Even sequenced velocity (5-7) with subtle metric accents on beats 1, 2, 3, and 4 (7) and gentle off-steps (5)",
+    "register": "MIDI 55..88 (G2 to E5; middle C = 60 = C3)",
+    "harmony": "Chord tones R, 3, 5, 8, and colorful 9ths/2nds cleanly arpeggiated without mud",
+    "interplay": "Interlocks precisely with sequenced synth bass and crisp 16th hi-hats; stays above the vocal fundamental or panned wide",
+    "fake_signs": [
+      "Humanized sloppy timing ruining the hypnotic clockwork synth-pop arpeggio",
+      "Long overlapping release tails smearing adjacent 16th notes into mud",
+      "Static unchanging filter brightness from bar 1 through the entire song",
+      "Arpeggiating low bass notes below MIDI 48 that clash with the bassline"
+    ],
+    "references": [
+      {
+        "artist": "Depeche Mode",
+        "title": "Just Can't Get Enough",
+        "why": "Crisp sequenced analog synth-pop hook precision"
+      },
+      {
+        "artist": "New Order",
+        "title": "Bizarre Love Triangle",
+        "why": "Iconic driving synth-pop arpeggio and pad interplay"
+      },
+      {
+        "artist": "CHVRCHES",
+        "title": "The Mother We Share",
+        "why": "Modern shimmering ascending synth-pop arpeggio architecture"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, skeleton, dynamics"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "high",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Pop/Synth/indie-pop",
+    "genre": "Pop",
+    "instrument": "Synth",
+    "style": "indie-pop",
+    "app_id": null,
+    "also_called": [
+      "vintage-indie-synth",
+      "lo-fi-analog-pop-synth"
+    ],
+    "era_region": "US, UK, Europe, Australia, 2005-present",
+    "tempo_bpm": [
+      100,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (buoyant straight 8th feel)",
+    "setup": "Warm vintage analog polysynth (Juno-60, Korg MicroKorg/MS-20, Prophet) with gentle tape wobble and playful bright pluck or lead tone",
+    "skeleton": "Short bouncy 8th-note synth chord plucks or a simple, catchy upper-register counter-motif answering vocal lines while leaving generous airy space.",
+    "figure_length_bars": 2,
+    "repetition": "Catchy, understated 2-bar indie motif rather than dense EDM walls",
+    "variation": "Adds a playful high 8th-note melodic echo or upbeat chord poke on the 'and' of 4",
+    "phrase_ends": "Short 2-beat ascending melodic chime or clean stop on beat 4",
+    "sections": {
+      "intro": "Often plays a quirky, immediately recognizable analog pluck/lead hook",
+      "verse": "Tacet or very sparse warm muted chord holds on beat 1",
+      "pre_chorus": "Enters with warm rising analog pad or buoyant 8th-note chord plucks",
+      "chorus": "Blooms into bright warm stereo analog chords plus playful high counter-hook",
+      "bridge": "Lush dreamy tape-warbled synth pad washing underneath stripped drums",
+      "breakdown": "Tacet or bare lo-fi synth chord swell",
+      "solo": "Catchy melodic analog mono-lead hook",
+      "outro": "Reprises playful intro synth hook and stops cleanly on beat 1"
+    },
+    "dynamics": "Warm, organic indie balance (5-7); never sterile or aggressively hyper-compressed",
+    "register": "MIDI 57..88 (A2 to E5; middle C = 60 = C3)",
+    "harmony": "Bright triads, add9, maj7, and simple pentatonic counter-melodies",
+    "interplay": "Answers vocals and jangly indie piano without crowding the midrange",
+    "fake_signs": [
+      "Massive glossy EDM supersaw drops out of indie-pop character",
+      "Overly dense orchestral synth pads suffocating dry indie drums",
+      "Busy shred synth leads instead of simple catchy hooks",
+      "Zero rest space between vocal phrases"
+    ],
+    "references": [
+      {
+        "artist": "MGMT",
+        "title": "Electric Feel",
+        "why": "Warm vintage analog indie-pop synth hook economy"
+      },
+      {
+        "artist": "Phoenix",
+        "title": "1901",
+        "why": "Punchy bright vintage indie-pop synth riffing"
+      },
+      {
+        "artist": "Alvvays",
+        "title": "Dreams Tonite",
+        "why": "Dreamy tape-warm indie-pop analog synth pads"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "interplay, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Pop/Synth/acoustic-pop",
+    "genre": "Pop",
+    "instrument": "Synth",
+    "style": "acoustic-pop",
+    "app_id": "simplePad",
+    "also_called": [
+      "warm-bed-pad",
+      "organic-pop-pad"
+    ],
+    "era_region": "Global, 2000-present",
+    "tempo_bpm": [
+      80,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (slow legato sustained harmonic bed)",
+    "setup": "Soft, dark warm analog/string-hybrid pad (low-passed sine/triangle/warm saw) with slow attack and long gentle release",
+    "skeleton": "Simple, unobtrusive whole-note sustained open-fifth or triad pad (R+5 or 3+5+8) changing smoothly on bar downbeats to add quiet emotional warmth behind acoustic piano and vocal.",
+    "figure_length_bars": 2,
+    "repetition": "Very calm, nearly invisible sustained glue; stays completely out of the rhythmic foreground",
+    "variation": "Gently shifts the top voice (e.g., 5 to 9 or 3 to 4) on beat 3 of bar 3 and bar 7 for subtle warmth",
+    "phrase_ends": "Soft half-note voice-led swell on beats 3-4 connecting seamlessly into the next section",
+    "sections": {
+      "intro": "Tacet or barely audible warm tonic drone entering on bar 3",
+      "verse": "Tacet in Verse 1; enters whisper-soft on whole-note open fifths in Verse 2",
+      "pre_chorus": "Gently swells upward in volume and register to bridge into the chorus",
+      "chorus": "Warm sustained full-bar triad/add9 pad lifting the chorus stereo width subtly",
+      "bridge": "Expands gracefully into slightly higher warm string-pad register for emotional lift",
+      "breakdown": "Tacet or ultra-soft filtered tonic sustain under solo vocal",
+      "solo": "Calm sustained warm harmonic cushion",
+      "outro": "Fades gently out alongside final acoustic piano chord"
+    },
+    "dynamics": "Soft and restrained throughout (3-5 in verse, 5-6 in chorus); slow gentle attack with zero percussive transient",
+    "register": "MIDI 52..79 (E2 to G4; middle C = 60 = C3)",
+    "harmony": "Clean open fifths, warm triads, sus2, and add9 voice-led with minimal movement",
+    "interplay": "Sits quietly behind broken-chord piano and warm acoustic bass, filling air without adding rhythmic transients",
+    "fake_signs": [
+      "Bright buzzy unfiltered sawtooth sound clashing with acoustic instruments",
+      "Busy 16th-note arpeggios or EDM sidechain pumping inside an acoustic song",
+      "Loud pad volume burying intimate piano and vocal nuance",
+      "Sharp percussive attack transients on every bar line"
+    ],
+    "references": [
+      {
+        "artist": "Ed Sheeran",
+        "title": "Photograph",
+        "why": "Subtle warm simple pad supporting an acoustic-pop build"
+      },
+      {
+        "artist": "Coldplay",
+        "title": "Fix You",
+        "why": "Warm sustained organ/pad foundation under intimate songwriting"
+      },
+      {
+        "artist": "Sara Bareilles",
+        "title": "Gravity",
+        "why": "Delicate unobtrusive pad warmth lifting the chorus"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Pop/Synth/power-ballad",
+    "genre": "Pop",
+    "instrument": "Synth",
+    "style": "power-ballad",
+    "app_id": null,
+    "also_called": [
+      "cinematic-ballad-pad",
+      "arena-ballad-synth"
+    ],
+    "era_region": "Global, 1980-present",
+    "tempo_bpm": [
+      65,
+      85
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (broad sweeping legato sustain)",
+    "setup": "Lush wide analog string-pad or hybrid orchestral/synth pad with warm low-pass sweep and deep hall reverb",
+    "skeleton": "Broad, sweeping whole-note and half-note lush chord pad (R+5+8 or 3+5+9) swelling smoothly beneath concert grand piano, rising an octave in big choruses.",
+    "figure_length_bars": 2,
+    "repetition": "Grand sustained legato continuity supporting soaring ballad melodies",
+    "variation": "Adds a dramatic suspended 4th-to-3rd inner motion on beat 3 or rises cleanly in the top voice",
+    "phrase_ends": "Two-beat swelling chord crescendo on beats 3-4 launching into the huge chorus crash",
+    "sections": {
+      "intro": "Whisper-soft warm dark pad cushioning solo piano arpeggios",
+      "verse": "Gentle low-mid sustained open fifths breathing quietly under intimate vocal",
+      "pre_chorus": "Slow dramatic filter and volume crescendo climbing upward into bar 4 or 8",
+      "chorus": "Massive lush wide stereo pad opening an octave higher to fill the stadium chorus",
+      "bridge": "Rich soaring sustained chords tracking borrowed modal harmony to climax",
+      "breakdown": "Strips to bare quiet pad glow under solo piano and voice",
+      "solo": "Huge sweeping chorus pad bed",
+      "outro": "Long graceful decrescendo dissolving into final piano ring-out"
+    },
+    "dynamics": "Massive gradual dynamic arc (3-4 in verse rising to 8 in final chorus)",
+    "register": "MIDI 48..86 (C2 to D5; middle C = 60 = C3)",
+    "harmony": "Wide open voicings: R+5+8, 3+5+9, sus4 resolutions, and rich lush pads avoiding low-mid mud",
+    "interplay": "Glues piano, booming drums, and soaring vocals together with seamless harmonic sustain",
+    "fake_signs": [
+      "Dry choppy staccato synth hits breaking the sweeping emotional sustain",
+      "Harsh bright buzz masking the concert grand piano",
+      "Static flat volume with no pre-chorus swell or chorus octave expansion",
+      "Fast arpeggio clutter fighting slow 70 BPM ballad phrasing"
+    ],
+    "references": [
+      {
+        "artist": "Celine Dion",
+        "title": "My Heart Will Go On",
+        "why": "Lush sweeping power-ballad synth-pad cushion"
+      },
+      {
+        "artist": "Whitney Houston",
+        "title": "I Will Always Love You",
+        "why": "Restrained verse pad blossoming into huge chorus sustain"
+      },
+      {
+        "artist": "Adele",
+        "title": "Hello",
+        "why": "Modern dark-to-wide dramatic pop-ballad pad architecture"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Bobby Owsinski, The Mixing Engineer's Handbook, 2017",
+        "url": "",
+        "supports": "dynamics, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Pop/Synth/k-pop",
+    "genre": "Pop",
+    "instrument": "Synth",
+    "style": "k-pop",
+    "app_id": null,
+    "also_called": [
+      "korean-pop-synth",
+      "idol-pop-synth-stabs"
+    ],
+    "era_region": "South Korea / Global, 2012-present",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (razor-sharp straight 16th precision)",
+    "setup": "Polished modern digital/analog hybrid synth: punchy poly-brass stabs, glossy detuned supersaw pads, sparkling upper plucks",
+    "skeleton": "Delivers razor-clean syncopated synth-brass or pluck stabs on beat 1, the 'a' of 2, and 'and' of 3, switching instantaneously into lush wide pads in pre-choruses and sharp stops on beat 4.",
+    "figure_length_bars": 2,
+    "repetition": "Tight 2-bar ear-candy synth cells that change patch and density dramatically across sections",
+    "variation": "Adds a crisp high-register 16th-note pluck flourish or sudden double-stab on beat 3",
+    "phrase_ends": "Sharp rising 2-beat synth-brass hit followed by dead-clean beat-4 silence before the chorus drop",
+    "sections": {
+      "intro": "Bold signature 4-bar synth-brass or pluck riff anchoring the song identity",
+      "verse": "Minimal percussive synth plucks answering vocal/rap lines with sharp negative space",
+      "pre_chorus": "Lush wide shimmering extended-chord pad sweeping brightly upward, stopping dead on beat 4",
+      "chorus": "Maximum glossy width: punchy stereo synth stabs layered with bright pumping pads",
+      "bridge": "Atmospheric filtered warm pad contrasting sharply with the high-energy dance break",
+      "breakdown": "Isolated glitchy synth pluck or silence before explosive build",
+      "solo": "Choreographed unison synth-brass stabs and bright lead hook during dance break",
+      "outro": "Crisp full-band synth-brass button ending on beat 1"
+    },
+    "dynamics": "High-impact sharp contrast between dry quiet verse plucks (5-6), wide swells (7), and punchy chorus stabs (8-9)",
+    "register": "MIDI 55..91 (G2 to G5; middle C = 60 = C3)",
+    "harmony": "Colorful extended pop voicings: maj7, m9, add9, 13ths, and sharp unison octave hooks",
+    "interplay": "Shares razor-exact syncopation and beat-4 cut-offs with drums, bass, and keys",
+    "fake_signs": [
+      "One unchanging pad tone running passively across verse, rap, pre-chorus, and chorus",
+      "Long reverb tails muddying choreographed beat-4 hard stops",
+      "Plain dry triads lacking glossy extended pop color",
+      "Sluggish envelope attack softening crisp synth-brass punches"
+    ],
+    "references": [
+      {
+        "artist": "TWICE",
+        "title": "Fancy",
+        "why": "Signature high-gloss K-pop synth stabs and section contrast"
+      },
+      {
+        "artist": "BLACKPINK",
+        "title": "As If It's Your Last",
+        "why": "Bright punchy K-pop synth hooks and pre-chorus builds"
+      },
+      {
+        "artist": "BTS",
+        "title": "Boy With Luv",
+        "why": "Funky clean modern K-pop synth layering"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup, sections, dynamics"
+      },
+      {
+        "source": "No dedicated English K-pop synth textbook found; idiom details synthesized from modern pop production practice",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Pop/Synth/j-pop",
+    "genre": "Pop",
+    "instrument": "Synth",
+    "style": "j-pop",
+    "app_id": null,
+    "also_called": [
+      "japanese-pop-synth",
+      "anime-pop-synth"
+    ],
+    "era_region": "Japan, 1990-present",
+    "tempo_bpm": [
+      120,
+      180
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (brisk, sparkling straight 8th and 16th drive)",
+    "setup": "Bright crystalline digital/FM bell plucks, sparkling high-register arpeggios, and punchy synth-brass accents",
+    "skeleton": "Sparkling brisk 8th- or 16th-note high-register synth arpeggio/pluck pattern (MIDI 64-91) dancing above bright J-pop piano, locking into sharp unison synth-brass punches during B-Melo pre-choruses.",
+    "figure_length_bars": 2,
+    "repetition": "Energetic, melodic 2-bar synth cells tracking fast J-pop chord progressions cleanly",
+    "variation": "Adds a sparkling 16th-note high-register cascade or sharp offbeat brass stab on the 'and' of 4",
+    "phrase_ends": "Fast ascending 2-beat synth-arp flourish or crisp B-Melo unison brass hit into beat 4 stop",
+    "sections": {
+      "intro": "Bright crystalline synth lead/arp hook driving alongside piano from bar 1",
+      "verse": "A-Melo stays light and sparkling with sparse high bell-pluck accents",
+      "pre_chorus": "B-Melo shifts to sharp syncopated synth-brass punches and rising pad sweeps into beat-4 stop",
+      "chorus": "Sabi bursts open with shimmering high 16th arpeggios, bright brass accents, and wide stereo sheen",
+      "bridge": "C-Melo pulls back to warm glassy pads before accelerating back into final Sabi",
+      "breakdown": "Tacet or delicate high bell chime over solo piano",
+      "solo": "Bright soaring square/saw synth lead counter-melody",
+      "outro": "Reprises sparkling intro synth hook and stops cleanly on beat 1"
+    },
+    "dynamics": "Bright, agile, sparkling articulation (6-8) staying cleanly above piano and bass",
+    "register": "MIDI 60..93 (C3 to A5; middle C = 60 = C3)",
+    "harmony": "Extended bright pop harmony (maj7, add9, 6/9) tracking rapid IV-V-iii-vi and secondary-dominant motion",
+    "interplay": "Ornaments high frequencies above bright J-pop piano and hits B-Melo unison rhythms tightly with drums",
+    "fake_signs": [
+      "Dark murky low-mid pads cluttering brisk 150 BPM piano and bass",
+      "Slow lethargic whole-note drones with no shimmering 8th/16th rhythmic sparkle",
+      "Missing B-Melo synchronized brass/chord accents",
+      "Heavy detuned bass-heavy EDM wobs out of J-pop idiom"
+    ],
+    "references": [
+      {
+        "artist": "Perfume",
+        "title": "Polyrhythm",
+        "why": "Crystalline high-precision Japanese electropop synth architecture"
+      },
+      {
+        "artist": "YOASOBI",
+        "title": "Idol",
+        "why": "Hyper-bright sparkling modern J-pop synth stabs and arps"
+      },
+      {
+        "artist": "Official HIGE DANdism",
+        "title": "Cry Baby",
+        "why": "Dramatic glossy J-pop synth-brass and pad integration"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "No dedicated English J-pop synth textbook found; idiom details synthesized from contemporary J-pop production practice",
+        "url": "",
+        "supports": "skeleton, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Pop/Synth/city-pop",
+    "genre": "Pop",
+    "instrument": "Synth",
+    "style": "city-pop",
+    "app_id": null,
+    "also_called": [
+      "japanese-city-pop-synth",
+      "tokyo-poly-brass-pad"
+    ],
+    "era_region": "Japan (Tokyo), 1978-1988",
+    "tempo_bpm": [
+      95,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none to very light (glossy straight 16th studio bounce)",
+    "setup": "Warm vintage Japanese/US analog poly-synth (Roland Jupiter-8, Juno-60, Yamaha CS-80/DX7 brass) for glossy poly-brass stabs and silky sunset pads",
+    "skeleton": "Alternates silky chorus-warm extended pad swells (5+9+13 or 3+7+9) with punchy, crisp analog poly-brass stabs answering vocal phrases on the 'and' of 2 and beat 4.",
+    "figure_length_bars": 2,
+    "repetition": "Refined, breezy studio punctuation that accents chord turns without crowding the Rhodes or vocals",
+    "variation": "Adds a crisp 16th-note double brass stab on the 'and-a' of 3 or swells smoothly into a 13th top voice",
+    "phrase_ends": "Slick 2-beat syncopated poly-brass fanfare (often over IVmaj7/V) kicking cleanly into the chorus",
+    "sections": {
+      "intro": "Iconic bright Jupiter-8/Prophet poly-brass fanfare over the slap-bass intro groove",
+      "verse": "Sparse, breezy background pad whisper or completely tacet until bar 5",
+      "pre_chorus": "Silky warm string-pad swells upward through jazz-pop ii-V chains",
+      "chorus": "Bright shimmering analog brass punches on phrase boundaries layered with warm stereo pad",
+      "bridge": "Warm analog pad cushion or silky portamento mono-synth lead solo",
+      "breakdown": "Tacet during bare bass-and-drum pocket solo, re-entering with a crisp brass stab",
+      "solo": "Expressive glossy analog synth lead or horn-like poly-brass hits",
+      "outro": "Punctuates the fading slap-bass vamp with joyous syncopated poly-brass stabs"
+    },
+    "dynamics": "Silky polished studio control: soft background pads (4-5) contrasted with bright brass stabs (7-8)",
+    "register": "MIDI 55..88 (G2 to E5; middle C = 60 = C3)",
+    "harmony": "Lush jazz-pop extensions: maj9, m9, 13th dominants, and IVmaj7/V sus13 chords",
+    "interplay": "Answers vocal lines and slap-bass pops cleanly while letting Rhodes/DX7 carry the core harmonic comp",
+    "fake_signs": [
+      "Aggressive modern dubstep/EDM synth patches breaking 1980s Tokyo warmth",
+      "Plain dry triads missing lush maj9 and 13th poly-brass voicings",
+      "Constant loud brass playing nonstop over every beat instead of tasteful call-and-response punches",
+      "Harsh quantized sidechain pumping instead of smooth analog envelope articulation"
+    ],
+    "references": [
+      {
+        "artist": "Tatsuro Yamashita",
+        "title": "Ride on Time",
+        "why": "Glossy warm Tokyo AOR/city-pop analog synth texture"
+      },
+      {
+        "artist": "Mariya Takeuchi",
+        "title": "Plastic Love",
+        "why": "Iconic silky city-pop synth pad and punchy brass interplay"
+      },
+      {
+        "artist": "Anri",
+        "title": "Last Summer Whisper",
+        "why": "Lush vintage analog pad warmth and extended jazz-pop voicings"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony (AOR/jazz-pop extended voicings)"
+      },
+      {
+        "source": "No dedicated English city-pop synth textbook found; idiom details synthesized from 80s AOR/city-pop production practice",
+        "url": "",
+        "supports": "skeleton, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "high"
+    }
+  }
+]

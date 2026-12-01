@@ -1,0 +1,823 @@
+[
+  {
+    "id": "African/Synth/afrobeat",
+    "genre": "African",
+    "instrument": "Synth",
+    "style": "afrobeat",
+    "app_id": null,
+    "also_called": [
+      "afro-beat synth",
+      "Fela synth lead",
+      "Afro-funk synth"
+    ],
+    "era_region": "Nigeria and Ghana, about 1968-1979; revived worldwide since the late 1990s",
+    "tempo_bpm": [
+      100,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the line is straight against a 12/8 percussion layer",
+    "setup": "A mono analog lead or a clavinet-style synth patch through a clean amp, short envelope, a little portamento; the classic afrobeat band used Rhodes, clavinet and organ, so the synth stands in for those colours rather than a pad",
+    "skeleton": "Root on the One, fifth on the 'e' of 1, octave before beat 2, root on beat 3, flat seventh on the 'e' of 4 and a chromatic approach on the 'a' of 4. Short phrases with gaps, answering the horns.",
+    "figure_length_bars": 2,
+    "repetition": "The same answer for a whole section, with the horns taking the lead",
+    "variation": "Turns the first fifth into a fourth, raises the octave to a ninth, or drops a note to leave the vocal space",
+    "phrase_ends": "A flat seventh, octave and approach in the last beat of bar 4; a longer 5-6-b7-A climb at bar 8",
+    "sections": {
+      "intro": "One held note or a short horn-like phrase on the One",
+      "verse": "Two- and three-note answers between vocal lines",
+      "pre_chorus": "Holds the last note and slides into the chorus root",
+      "chorus": "Brighter, higher lead answering the horn riff",
+      "bridge": "Sustained note or a short solo over the vamp",
+      "breakdown": "One held note or silence",
+      "solo": "Takes the solo over the vamp with short phrases and slides",
+      "outro": "Holds the final note and fades"
+    },
+    "dynamics": "Lead 7 to 8, passing notes 5 to 6; short envelope, no long sustain except at phrase ends",
+    "register": "MIDI 45..84 (A2 to C6; middle C = 60 = C3)",
+    "harmony": "Root, fifth, flat seventh, octave and ninth; minor pentatonic; the approach note is chromatic from below",
+    "interplay": "Answers the horns and the vocal, leaves the midrange to the Rhodes and clavinet, and doubles the bass only on the One",
+    "fake_signs": [
+      "A continuous pad instead of short phrases",
+      "A thin static tone with no portamento",
+      "Every note the same length",
+      "A high line that masks the vocal",
+      "No rests between phrases"
+    ],
+    "references": [
+      {
+        "artist": "Fela Kuti",
+        "title": "Water No Get Enemy",
+        "why": "A short synth or organ answer between horn riffs"
+      },
+      {
+        "artist": "Fela Kuti",
+        "title": "Zombie",
+        "why": "Clavinet-style stabs over a long vamp"
+      },
+      {
+        "artist": "Tony Allen",
+        "title": "No Accommodation for Lagos",
+        "why": "A small-group setting where the lead answers the kit"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Michael E. Veal, Fela: The Life and Times of an African Musical Icon, 2000",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "No dedicated synth method or transcription for afrobeat found; the line rests on the Rhodes and clavinet roles in the recordings above",
+        "url": "",
+        "supports": "skeleton, variation"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "African/Synth/afrobeats",
+    "genre": "African",
+    "instrument": "Synth",
+    "style": "afrobeats",
+    "app_id": null,
+    "also_called": [
+      "afrobeats synth",
+      "Afropop pluck",
+      "Nigerian pop synth"
+    ],
+    "era_region": "Nigeria, Ghana and the diaspora, 2010 to present",
+    "tempo_bpm": [
+      95,
+      115
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a laid-back attack",
+    "setup": "A plucked marimba or FM synth patch with a short decay, plus a soft pad at low level; heavy chorus and a low-pass filter",
+    "skeleton": "A six-note pluck: root, fifth on the 'a' of 1, octave before beat 2, then the same shape on beat 3 with a third or octave. Wide gaps, no chord, and the pad sits underneath at low level.",
+    "figure_length_bars": 2,
+    "repetition": "The same hook for a whole section; the vocal and the kick carry the variation",
+    "variation": "Drops the first fifth to the flat seventh, raises the second to the octave, or adds a grace note before beat 3",
+    "phrase_ends": "A fifth, sixth, flat seventh and approach in the last two beats of bar 4; a single high pluck at bar 8",
+    "sections": {
+      "intro": "The pluck alone, filtered",
+      "verse": "Pluck and pad under the vocal",
+      "pre_chorus": "Filter closes, pluck thins, one bar of silence",
+      "chorus": "Full pluck, brighter filter, pad opens",
+      "bridge": "Pad only, or synth out",
+      "breakdown": "One held pad chord",
+      "solo": "The pluck hook under the instrumental",
+      "outro": "Pluck thins to the pad, stop on the One"
+    },
+    "dynamics": "Pluck 5 to 7, pad 3; the top note of each phrase is the loudest",
+    "register": "MIDI 52..88 (E3 to E6; middle C = 60 = C3)",
+    "harmony": "Root, fifth, octave, flat seventh and third; one minor mode per section; no chord in the pluck, because the pad carries it",
+    "interplay": "Leaves the low end to the bass and log drum, the middle to the vocal, and answers the shaker rather than doubling it",
+    "fake_signs": [
+      "A pad playing the hook",
+      "A pluck with a long release that smears the 16ths",
+      "A new note on every 16th",
+      "A bright, harsh saw lead",
+      "A hook that plays the vocal melody"
+    ],
+    "references": [
+      {
+        "artist": "Burna Boy",
+        "title": "Ye",
+        "why": "A plucked hook over a soft pad and a three-note kick cell"
+      },
+      {
+        "artist": "Wizkid",
+        "title": "Ojuelegba",
+        "why": "A single, sparse pluck figure"
+      },
+      {
+        "artist": "Davido",
+        "title": "Fall",
+        "why": "A bright marimba-like layer over electric piano"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated synth method or transcription for 2010s Afrobeats found; the hook rests on released recordings and production practice",
+        "url": "",
+        "supports": "skeleton, variation"
+      },
+      {
+        "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+        "url": "",
+        "supports": "era_region"
+      },
+      {
+        "source": "John Seabrook, The Song Machine: Inside the Hit Factory, 2015",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "African/Synth/highlife",
+    "genre": "African",
+    "instrument": "Synth",
+    "style": "highlife",
+    "app_id": null,
+    "also_called": [
+      "highlife synth",
+      "highlife brass synth",
+      "dance-band highlife synth"
+    ],
+    "era_region": "Ghana, 1920s onward; Nigeria from the 1930s; synth brass from the 1980s",
+    "tempo_bpm": [
+      104,
+      124
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      },
+      {
+        "meter": "12/8",
+        "grouping": "3+3+3+3"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none on 4/4; the older palm-wine style is felt in 12/8 triplets",
+    "setup": "A bright synth-brass or bell patch with a short attack and medium decay, doubling the horn section or the guitar mainline",
+    "skeleton": "Quarter-note triads: root position on 1, 2, 3 and 4, with the short decay leaving the guitar arpeggio audible between stabs. A first inversion on beat 3 and an add9 on the 'a' of 4 mark the variation.",
+    "figure_length_bars": 2,
+    "repetition": "The same quarter stabs for a whole verse",
+    "variation": "Opens beat 3 to a first inversion, adds an add9 on the 'a' of 4, or doubles the stabs in the turnaround",
+    "phrase_ends": "A sus4 and a first inversion on beats 3 and 4 of bar 4; the same an octave higher at bar 8",
+    "sections": {
+      "intro": "Bell or brass stab on the One, then silence",
+      "verse": "Quarter stabs under the vocal, low level",
+      "pre_chorus": "Holds the last stab through the horn call",
+      "chorus": "Full brass stabs, brighter and louder",
+      "bridge": "Holds a triad under a guitar or horn solo",
+      "breakdown": "Synth out",
+      "solo": "Stabs under the solo",
+      "outro": "Final stab with the band"
+    },
+    "dynamics": "6 to 7 in the verse, 7 to 8 in the chorus; the stab is short, never sustained",
+    "register": "MIDI 48..88 (C3 to E6; middle C = 60 = C3)",
+    "harmony": "Triads, first inversions, sus4 and add9; major keys dominate, minor highlife uses the same shapes on the minor root",
+    "interplay": "Doubles the horn section or the guitar mainline, leaves the bass to the root-fifth box, and never plays between the stabs",
+    "fake_signs": [
+      "A pad instead of short brass stabs",
+      "Stabs on every offbeat, crowding the guitar",
+      "A jazz voicing in a plain highlife",
+      "A long release that smears the next chord",
+      "No first inversion or sus4"
+    ],
+    "references": [
+      {
+        "artist": "E.T. Mensah",
+        "title": "All for You",
+        "why": "A horn section stating quarter-note stabs"
+      },
+      {
+        "artist": "Osibisa",
+        "title": "Sunshine Day",
+        "why": "Synth and organ doubling highlife horns"
+      },
+      {
+        "artist": "Prince Nico Mbarga",
+        "title": "Sweet Mother",
+        "why": "A slow highlife where the stabs leave the guitar alone"
+      }
+    ],
+    "sources": [
+      {
+        "source": "John Collins, Highlife Time, 1994",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "No dedicated synth method or transcription for highlife found; the stab role rests on the horn and guitar practice described by Collins",
+        "url": "",
+        "supports": "skeleton, variation"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "African/Synth/juju",
+    "genre": "African",
+    "instrument": "Synth",
+    "style": "juju",
+    "app_id": null,
+    "also_called": [
+      "juju synth",
+      "Yoruba juju synth"
+    ],
+    "era_region": "Nigeria (Yoruba), 1930s onward; synth doubling from the 1980s",
+    "tempo_bpm": [
+      104,
+      124
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a light 16th flow",
+    "setup": "A thin mono lead or a soft electric-piano-like synth at low level, short decay; it shadows one strand of the guitar interlock",
+    "skeleton": "Root, fifth, third, fifth in 8ths, one note at a time, with a held fifth underneath on 1 and 3. It doubles one guitar strand and never adds a new line.",
+    "figure_length_bars": 2,
+    "repetition": "The same shadow line for a whole section",
+    "variation": "Lifts the second fifth to the octave, turns the last fifth into a sixth, or rests for a bar while the talking drum speaks",
+    "phrase_ends": "A fourth, fifth, flat seventh and approach in the last two beats of bar 4; a root and octave answer at bar 8",
+    "sections": {
+      "intro": "Synth out; guitars set the interlock",
+      "verse": "Shadow line under the vocal",
+      "pre_chorus": "Holds the fifth, then rests",
+      "chorus": "Shadow line louder, still one note at a time",
+      "bridge": "Holds the fifth under the talking drum feature",
+      "breakdown": "Synth out",
+      "solo": "Shadow line under the guitar solo",
+      "outro": "Line thins, final hit"
+    },
+    "dynamics": "4 to 5 throughout, 6 in the chorus; the synth sits under the talking drum",
+    "register": "MIDI 48..86 (C3 to D6; middle C = 60 = C3)",
+    "harmony": "Root, fifth, third, sixth and octave; major triads, no extensions",
+    "interplay": "Doubles one guitar strand, leaves the middle to the talking drum, and never fills the gaps the drum needs",
+    "fake_signs": [
+      "A pad or chord bed in a guitar-and-drum style",
+      "A line that plays the vocal melody",
+      "A bright lead that covers the talking drum",
+      "A new melody instead of a doubled strand",
+      "A long sustain"
+    ],
+    "references": [
+      {
+        "artist": "King Sunny Ade",
+        "title": "Synchro System",
+        "why": "A guitar interlock with a thin keyboard shadow"
+      },
+      {
+        "artist": "King Sunny Ade",
+        "title": "Ja Funmi",
+        "why": "A long vamp where the synth stays minimal"
+      },
+      {
+        "artist": "Ebenezer Obey",
+        "title": "Aimasiko",
+        "why": "A gentle juju with organ under the guitars"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Christopher Alan Waterman, Juju: A Social History and Ethnography of an African Popular Music, 1990",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "No dedicated synth method or transcription for juju found; the shadow line is a reading of the guitar interlock described by Waterman",
+        "url": "",
+        "supports": "skeleton, variation"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "African/Synth/soukous",
+    "genre": "African",
+    "instrument": "Synth",
+    "style": "soukous",
+    "app_id": null,
+    "also_called": [
+      "soukous synth",
+      "sebene synth",
+      "Congolese rumba synth"
+    ],
+    "era_region": "Congo (Kinshasa and Brazzaville), 1960s to 1990s; synth from the 1980s",
+    "tempo_bpm": [
+      118,
+      138
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a hard attack",
+    "setup": "A synth-brass or string patch with a hard, short attack, high register; it answers the sebene guitars on the offbeats",
+    "skeleton": "Offbeat triads: a stab on the 'and' of every beat, high and clipped, with a first inversion or sus4 marking the variation. The guitars own the 16ths; the synth owns the offbeat answer.",
+    "figure_length_bars": 2,
+    "repetition": "The same offbeat stabs through the whole sebene",
+    "variation": "Opens a stab to a first inversion or a sus4, or moves the last stab onto the beat for a push",
+    "phrase_ends": "A first inversion and a sus4 on the beat in the last two beats of bar 4; a four-stab climb at bar 8",
+    "sections": {
+      "intro": "Synth out, guitars state the theme",
+      "verse": "Sparse offbeat stabs under the vocal",
+      "pre_chorus": "A two-bar climb, then a rest",
+      "chorus": "Full offbeat stabs, brighter and louder",
+      "bridge": "Holds a triad under the guitar solo",
+      "breakdown": "Synth out",
+      "solo": "Offbeat stabs under the solo",
+      "outro": "Final stab with the band"
+    },
+    "dynamics": "Stabs 6 to 7, chorus 7 to 8; the attack is hard and the decay short",
+    "register": "MIDI 52..90 (E3 to F6; middle C = 60 = C3)",
+    "harmony": "Triads, first inversions and sus4; major and minor rumba; the third is in the right hand, the fifth in the left",
+    "interplay": "Answers the sebene guitars on the offbeats, leaves the 16ths to them, and locks with the snare backbeat",
+    "fake_signs": [
+      "A pad instead of clipped stabs",
+      "Stabs on the beat, colliding with the guitars",
+      "Low, muddy triads",
+      "No first inversion or sus4",
+      "A comp that plays through the guitar solo"
+    ],
+    "references": [
+      {
+        "artist": "Franco and le TPOK Jazz",
+        "title": "Mario",
+        "why": "Horn and keyboard answers through a long sebene"
+      },
+      {
+        "artist": "Kanda Bongo Man",
+        "title": "Kwasa Kwasa",
+        "why": "Bright offbeat stabs over a fast sebene"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Gary Stewart, Rumba on the River: A History of the Popular Music of the Two Congos, 2000",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "No dedicated synth method or transcription for soukous found; the stab role rests on the sebene recordings and on the histories above",
+        "url": "",
+        "supports": "skeleton, variation"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "African/Synth/mbalax",
+    "genre": "African",
+    "instrument": "Synth",
+    "style": "mbalax",
+    "app_id": null,
+    "also_called": [
+      "mbalax synth",
+      "Senegalese mbalax synth"
+    ],
+    "era_region": "Senegal, 1970s onward; synth pads from the 1980s",
+    "tempo_bpm": [
+      112,
+      128
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the lift comes from sabar phrasing, not from the pad",
+    "setup": "A soft poly pad or organ patch with a slow attack and medium release, low in the mix; short stabs only at the phrase ends",
+    "skeleton": "A pad on the half bars: root-position triad with a slow swell on 1 and 3, no rhythmic attack, and an add9 stab on the 'a' of 4 in the variation. It fills the harmony without adding rhythm.",
+    "figure_length_bars": 2,
+    "repetition": "The same two swells for a whole section",
+    "variation": "Opens beat 3 to a first inversion, adds an add9 stab on the 'a' of 4, or doubles the stabs in the turnaround",
+    "phrase_ends": "A sus4 and a first inversion on beats 3 and 4 of bar 4; the same with an add9 at bar 8",
+    "sections": {
+      "intro": "Synth out; sabar and tama set the cycle",
+      "verse": "Two soft swells under the vocal",
+      "pre_chorus": "Holds the chord through the build",
+      "chorus": "Louder swells with an add9",
+      "bridge": "Holds one chord under the tama feature",
+      "breakdown": "Synth out",
+      "solo": "Swella under the sabar solo",
+      "outro": "Final chord with the band"
+    },
+    "dynamics": "Pad 5 to 6, chorus 7; the pad is a bed, never an accent",
+    "register": "MIDI 48..86 (C3 to D6; middle C = 60 = C3)",
+    "harmony": "Triads, first inversion, sus4 and add9; minor modes with a flat seventh; no dense jazz voicings",
+    "interplay": "Leaves the 16th syncopation to the sabar and bass, holds the harmony under the vocal, and never doubles the tama",
+    "fake_signs": [
+      "A rhythmic pad that competes with the sabar",
+      "A bright lead line in a percussion-led style",
+      "Chords on every beat",
+      "A jazz voicing",
+      "A pad with no gaps"
+    ],
+    "references": [
+      {
+        "artist": "Youssou N'Dour",
+        "title": "Immigrés",
+        "why": "A synth bed behind a full sabar conversation"
+      },
+      {
+        "artist": "Youssou N'Dour",
+        "title": "Set",
+        "why": "Short keyboard and synth answers to the vocal"
+      },
+      {
+        "artist": "Étoile de Dakar",
+        "title": "Thiely",
+        "why": "A leaner mbalax with minimal synth"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "No dedicated synth method or transcription for mbalax found; the pad role rests on released recordings",
+        "url": "",
+        "supports": "skeleton, variation"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "African/Synth/amapiano",
+    "genre": "African",
+    "instrument": "Synth",
+    "style": "amapiano",
+    "app_id": null,
+    "also_called": [
+      "amapiano synth",
+      "amapiano pluck",
+      "yanos synth"
+    ],
+    "era_region": "South Africa (Gauteng), 2010s to present",
+    "tempo_bpm": [
+      110,
+      115
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a straight grid with a laid-back attack",
+    "setup": "A plucked synth or marimba patch with a short decay and a wide chorus, plus a soft pad at low level; the log drum stays with the bass",
+    "skeleton": "A six-note pluck above the log drum: root, fifth on the 'a' of 1, octave before beat 2, then the same shape on beat 3 with a fifth or flat seventh. Wide gaps, no chord.",
+    "figure_length_bars": 2,
+    "repetition": "The same hook for a whole section; the log drum and chords carry the movement",
+    "variation": "Turns the first fifth into a third, adds a grace note before beat 3, or drops the last note",
+    "phrase_ends": "A fifth, flat seventh and approach in the last two beats of bar 4; a single high pluck at bar 8",
+    "sections": {
+      "intro": "Pluck alone, filtered",
+      "verse": "Pluck under the vocal",
+      "pre_chorus": "Filter closes, pluck thins, one bar of silence",
+      "chorus": "Full pluck, brighter filter, pad opens",
+      "bridge": "Pad only, or synth out",
+      "breakdown": "One held pad chord",
+      "solo": "The pluck under a log-drum or piano solo",
+      "outro": "Pluck thins to the pad, stop on the One"
+    },
+    "dynamics": "Pluck 5 to 7, pad 3; the top note of each phrase is the loudest",
+    "register": "MIDI 43..88 (G2 to E6; middle C = 60 = C3)",
+    "harmony": "Root, fifth, octave, third and flat seventh; one minor mode per section; the pad holds the extended chord",
+    "interplay": "Leaves the low end to the log drum, the middle to the vocal, and answers the shaker rather than doubling it",
+    "fake_signs": [
+      "A pad playing the hook",
+      "A pluck with a long release that smears the 16ths",
+      "A new note on every 16th",
+      "A hook that plays the vocal melody",
+      "A pluck in the same register as the log drum"
+    ],
+    "references": [
+      {
+        "artist": "Kabza De Small and DJ Maphorisa",
+        "title": "eMcimbini",
+        "why": "A plucked hook over a three-note log drum"
+      },
+      {
+        "artist": "MFR Souls",
+        "title": "Love You Tonight",
+        "why": "A soft pad and sparse pluck under a full vocal"
+      },
+      {
+        "artist": "Kabza De Small",
+        "title": "Sponono",
+        "why": "A near-empty arrangement where the pluck is the hook"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated synth method or transcription for amapiano found; the pluck rests on released recordings and South African production practice",
+        "url": "",
+        "supports": "skeleton, variation"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, dynamics"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "African/Synth/ethio-jazz",
+    "genre": "African",
+    "instrument": "Synth",
+    "style": "ethio-jazz",
+    "app_id": null,
+    "also_called": [
+      "Ethiopian jazz synth",
+      "Ethio-groove pad",
+      "tezeta pad"
+    ],
+    "era_region": "Ethiopia (Addis Ababa), 1960s and 1970s; revival since 2005",
+    "tempo_bpm": [
+      84,
+      112
+    ],
+    "meters": [
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a 6/8 lilt on a 12-step grid, not a triplet shuffle",
+    "setup": "A warm string or organ-like poly pad with a slow attack, medium release, and a little room; it stands in for the organ or vibraphone bed under the horns",
+    "skeleton": "A sustained quartal pad: one cluster on each dotted-quarter beat, held through the group, no rhythmic attack. Root-fifth-ninth in the first group, root-fifth-octave in the second.",
+    "figure_length_bars": 2,
+    "repetition": "One vamp for a long modal section",
+    "variation": "Turns the first cluster into a sus voicing, widens the second to four notes, or breaks the pad into three short clusters at the phrase end",
+    "phrase_ends": "Three short clusters in the second group of bar 4; the same an octave higher at bar 8",
+    "sections": {
+      "intro": "Pad alone for 4 to 8 bars",
+      "verse": "Quartal pad under the vocal",
+      "pre_chorus": "Horns build, pad holds",
+      "chorus": "Pad louder, second cluster an octave higher",
+      "bridge": "Organ or vibes solo over the pad",
+      "breakdown": "Pad out, hand drums and bass",
+      "solo": "Pad under a long horn solo",
+      "outro": "Pad thins to the first cluster, stop on the tonic"
+    },
+    "dynamics": "Pad 5 to 6, chorus 7; slow attack, no accents",
+    "register": "MIDI 48..90 (C3 to F6; middle C = 60 = C3)",
+    "harmony": "Quartal stacks (root, fifth, ninth), sus voicings and shells; modal tezeta colour, no functional cadence",
+    "interplay": "States the mode under the horn head, leaves the 3rd and 5th 16ths to the melody, and never doubles the bass ostinato",
+    "fake_signs": [
+      "A 4/4 pad under a 6/8 head",
+      "A ii-V-I progression",
+      "A rhythmic pad with an attack on every beat",
+      "Dense root-position triads",
+      "A pad that covers the horns"
+    ],
+    "references": [
+      {
+        "artist": "Mulatu Astatke",
+        "title": "Yègellé Tezeta",
+        "why": "A sustained modal bed under a horn head"
+      },
+      {
+        "artist": "Hailu Mergia",
+        "title": "Tche Belew",
+        "why": "Organ-led ethio-jazz with a static harmonic bed"
+      },
+      {
+        "artist": "Mulatu Astatke",
+        "title": "Yekermo Sew",
+        "why": "A slow 6/8 where the harmony barely moves"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Francis Falceto, Éthiopiques series liner notes, Buda Musique, 1994-2013",
+        "url": "",
+        "supports": "era_region, sections, harmony"
+      },
+      {
+        "source": "No dedicated synth method or transcription for ethio-jazz found; the pad is a reading of the organ and vibraphone roles on the recordings",
+        "url": "",
+        "supports": "skeleton, variation"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "African/Synth/gnawa",
+    "genre": "African",
+    "instrument": "Synth",
+    "style": "gnawa",
+    "app_id": null,
+    "also_called": [
+      "Gnawa synth",
+      "gnaoua synth",
+      "gnawa drone"
+    ],
+    "era_region": "Morocco, with Sahelian roots; fusion settings from the 1970s",
+    "tempo_bpm": [
+      92,
+      128
+    ],
+    "meters": [
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a repeating 6/8 cycle that thickens rather than speeds up",
+    "setup": "A mono lead or organ-like synth with a dark tone and a short decay, plus a low drone; used in gnawa fusion rather than in a traditional leila",
+    "skeleton": "A drone and a modal riff: a long root on the One, a fifth at the end of the first group, then the root and flat seventh in the second. It stands in for the guembri's low ostinato at the top of the texture.",
+    "figure_length_bars": 2,
+    "repetition": "One cycle for many minutes, with density added at section changes",
+    "variation": "Turns the first fifth into a fourth, the second into a sixth, or adds one extra root in the second group",
+    "phrase_ends": "A fourth, fifth and approach in the second group of bar 4; the cycle then repeats rather than resolving",
+    "sections": {
+      "intro": "Drone alone, or synth out",
+      "verse": "Drone and riff under the vocal response",
+      "pre_chorus": "Riff thickens, one extra root",
+      "chorus": "Full riff, drone louder",
+      "bridge": "Drone under a guembri or qraqeb feature",
+      "breakdown": "Synth out",
+      "solo": "Riff under a long guembri solo",
+      "outro": "Riff thins to the drone, stop on the root"
+    },
+    "dynamics": "Drone 5, riff 5 to 6, chorus 7; the build is in repetition, not accents",
+    "register": "MIDI 45..84 (A2 to C6; middle C = 60 = C3)",
+    "harmony": "Open fifth drone plus a modal riff on root, fourth, fifth, flat seventh and octave; one chord for long stretches, no cadence",
+    "interplay": "Holds the drone under the guembri, answers the qraqeb tek strokes with the riff, and never plays between the cycle's notes",
+    "fake_signs": [
+      "A 4/4 riff under a 6/8 cycle",
+      "A chord change every bar",
+      "A busy lead that covers the vocal",
+      "A bright sustained pad",
+      "A tempo rise instead of a density rise"
+    ],
+    "references": [
+      {
+        "artist": "Maleem Mahmoud Ghania with Pharoah Sanders",
+        "title": "The Trance of Seven Colors",
+        "why": "A long gnawa cycle under a sustained harmonic bed"
+      },
+      {
+        "artist": "Hamid El Kasri",
+        "title": "Gnawa tradition (live repertoire)",
+        "why": "A modern master's call-and-response over the cycle"
+      },
+      {
+        "artist": "Randy Weston",
+        "title": "Blue Moses",
+        "why": "A jazz translation of the gnawa drone and riff"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Randy Weston with Willard Jenkins, African Rhythms: The Autobiography of Randy Weston, 2010",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "No dedicated synth method or transcription for gnawa found; the drone and riff are a reading of the guembri and qraqeb recordings above",
+        "url": "",
+        "supports": "skeleton, variation"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  }
+]

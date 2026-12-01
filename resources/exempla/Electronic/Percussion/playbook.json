@@ -1,0 +1,1613 @@
+[
+ {
+  "id": "Electronic/Percussion/classic-house",
+  "genre": "Electronic",
+  "instrument": "Percussion",
+  "style": "classic-house",
+  "app_id": null,
+  "also_called": [
+   "house shaker",
+   "Chicago house percussion"
+  ],
+  "era_region": "Chicago and New York, 1985-1995",
+  "tempo_bpm": [
+   120,
+   128
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none (straight 16ths)",
+  "setup": "Medium-fill shaker, tambourine with tight jingles and one conga tuned high, all close-mic'd and dry with no plate",
+  "skeleton": "The shaker runs straight 16ths with a lift on every offbeat eighth. The tambourine doubles those offbeats. The conga answers with one open tone on the 'a' of 2 and the 'a' of 4 and leaves the kick's quarter notes clear. Fills run the conga through beat 4.",
+  "figure_length_bars": 1,
+  "repetition": "The one-bar shaker and tambourine figure loops for 16 or 32 bars without change inside a section",
+  "variation": "Every 8 bars the conga answer moves to the 'and' of 4, or the tambourine drops for one bar before a drop",
+  "phrase_ends": "In the last bar of an 8 the conga runs four 16ths through beat 4 with a tambourine lift on the 'e' of 4; every second phrase ends with tambourine alone",
+  "sections": {
+   "intro": "Shaker 16ths alone, no tambourine",
+   "verse": "Tambourine on every offbeat eighth, conga on the 'a' of 2 and 4",
+   "pre_chorus": "Conga doubles to a run in the last bar, tambourine stays",
+   "chorus": "Tambourine accents lift, conga answers on every offbeat",
+   "bridge": "Tambourine out, shaker and conga only",
+   "breakdown": "Shaker thins to 8ths, conga out",
+   "solo": "Conga improvises two-bar answers over shaker and tambourine",
+   "outro": "Tambourine out, shaker back to 8ths"
+  },
+  "dynamics": "Shaker 5 to 6, tambourine 7, conga 6; the lift falls on the offbeat eighths and there are no ghost strokes",
+  "register": "n/a",
+  "harmony": "n/a; the conga is tuned to a high open tone, the rest is untuned percussion",
+  "interplay": "Works around the four-on-the-floor kick and the offbeat bass; the tambourine shares the offbeat with the open hat and stays under it in level",
+  "fake_signs": [
+   "Tambourine on the downbeat instead of the offbeat",
+   "Conga playing a fixed pattern with no answer to the bass",
+   "Shaker with identical velocity on every 16th",
+   "Fills that stop the shaker"
+  ],
+  "references": [
+   {
+    "artist": "Frankie Knuckles",
+    "title": "Your Love",
+    "why": "Dry shaker and tambourine under the piano stabs"
+   },
+   {
+    "artist": "Marshall Jefferson",
+    "title": "Move Your Body",
+    "why": "Conga answers between the kick and the vocal"
+   },
+   {
+    "artist": "Inner City",
+    "title": "Good Life",
+    "why": "Tambourine lift into the chorus"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+    "url": "",
+    "supports": "skeleton, interplay"
+   },
+   {
+    "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+    "url": "",
+    "supports": "sections, setup"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Electronic/Percussion/deep-house",
+  "genre": "Electronic",
+  "instrument": "Percussion",
+  "style": "deep-house",
+  "app_id": null,
+  "also_called": [
+   "New York deep house",
+   "garage-house percussion"
+  ],
+  "era_region": "New York and New Jersey, late 1980s to 1990s",
+  "tempo_bpm": [
+   118,
+   125
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; the shaker sits a hair behind the kick",
+  "setup": "Soft shaker, small cabasa and a low-tuned conga, captured with a warm room and no bright top",
+  "skeleton": "The shaker carries quiet 16ths with a small lift on the offbeat eighths. The cabasa doubles the offbeat eighths and adds a softer 'a' echo. The conga places one open tone on the 'e' of 2 and one on the 'e' of 4, late enough to sit behind the kick.",
+  "figure_length_bars": 1,
+  "repetition": "The shaker and cabasa loop for a whole 32-bar DJ section; the conga is the only part that breathes",
+  "variation": "The conga answer shifts from the 'e' of 4 to the 'and' of 4 after 8 bars, and the cabasa drops its 'a' echoes in the breakdown",
+  "phrase_ends": "The last bar of an 8 leaves the conga out and lets the cabasa run three 16ths through the end of beat 4, a soft turnaround rather than a fill",
+  "sections": {
+   "intro": "Shaker alone, 16ths at low level",
+   "verse": "Cabasa joins the offbeat eighths, conga on the 'a' of 2 and 4",
+   "pre_chorus": "Conga adds the 'and' of 4, everything stays soft",
+   "chorus": "Cabasa 'a' echoes return, shaker lifts slightly",
+   "bridge": "Conga out, shaker and cabasa only",
+   "breakdown": "Cabasa out, shaker to 8ths",
+   "solo": "Conga plays a two-bar late answer under the Rhodes",
+   "outro": "Cabasa fades first, shaker last"
+  },
+  "dynamics": "Shaker 4 to 5, cabasa 3 to 4, conga 5; accents are gentle and nothing rises above a normal stroke",
+  "register": "n/a",
+  "harmony": "n/a; the conga is tuned low for a round open tone, the shaker and cabasa are untuned",
+  "interplay": "Leaves the kick's low end and the bass's offbeat fifth alone; the cabasa fills the space between the closed hat and the rim click",
+  "fake_signs": [
+   "Bright 909-style tambourine in a warm deep-house mix",
+   "Conga playing on the downbeat with the kick",
+   "Cabasa with hard, even accents",
+   "Percussion that gets louder instead of sparser in the breakdown"
+  ],
+  "references": [
+   {
+    "artist": "Larry Heard",
+    "title": "Can You Feel It",
+    "why": "Soft shaker and conga behind the bass"
+   },
+   {
+    "artist": "Kerri Chandler",
+    "title": "Rain",
+    "why": "Late conga answers under the Rhodes"
+   },
+   {
+    "artist": "Ron Trent",
+    "title": "Altered States",
+    "why": "Long shaker loop with tiny conga changes"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+    "url": "",
+    "supports": "skeleton, interplay"
+   },
+   {
+    "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+    "url": "",
+    "supports": "sections, dynamics"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Electronic/Percussion/tech-house",
+  "genre": "Electronic",
+  "instrument": "Percussion",
+  "style": "tech-house",
+  "app_id": null,
+  "also_called": [
+   "tech house",
+   "London tech-house"
+  ],
+  "era_region": "London and Ibiza, late 1990s to 2000s",
+  "tempo_bpm": [
+   122,
+   128
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "light, long 16th about 55-60% on the shaker",
+  "setup": "Tight shaker, dry cowbell and a conga tuned mid-high, close-mic'd with a short room and a clipped top",
+  "skeleton": "The shaker runs busy 16ths and hardens on the 'a' of every beat. The cowbell plays every offbeat eighth, dry and short. The conga adds pickups on the 'e' of 1 and the 'e' of 3, so the bar rolls between the kicks.",
+  "figure_length_bars": 1,
+  "repetition": "The one-bar loop holds for 16 bars; the cowbell is the part that changes at a filter or drop",
+  "variation": "A cowbell ghost joins the 'a' of 4 and the first conga pickup accents after 8 bars; the shaker pattern never changes",
+  "phrase_ends": "The last bar of 8 runs the conga through the 'e', 'and' and 'a' of 4 with a cowbell on the last 16th, a short dry turn into the next loop",
+  "sections": {
+   "intro": "Shaker and cowbell, no conga",
+   "verse": "Conga pickups on the 'e' of 1 and 3",
+   "pre_chorus": "Cowbell ghost on the 'a' of 4, shaker hardens",
+   "chorus": "Full shaker, cowbell and conga, dry and loud",
+   "bridge": "Cowbell out, shaker and conga trade",
+   "breakdown": "Shaker to 8ths, cowbell single hits",
+   "solo": "Conga plays a one-bar pickup pattern over the loop",
+   "outro": "Cowbell out, shaker last"
+  },
+  "dynamics": "Shaker 5 on the weak 16ths and 7 on the 'a', cowbell 6, conga 5 to 6; the lift is on the last 16th of each beat",
+  "register": "n/a",
+  "harmony": "n/a; the conga is tuned mid-high for a dry slap, the cowbell and shaker are untuned",
+  "interplay": "Fills the gaps in the rolling 16th bass and stays out of the clap's 2 and 4; the cowbell answers the open hat",
+  "fake_signs": [
+   "Shaker with no accent on the 'a' of the beat",
+   "Cowbell ringing longer than a 16th",
+   "Conga locked to the kick instead of the gaps",
+   "A fill that runs longer than one beat in a DJ tool"
+  ],
+  "references": [
+   {
+    "artist": "Green Velvet",
+    "title": "Flash",
+    "why": "Dry cowbell and clipped vocal space"
+   },
+   {
+    "artist": "Dennis Ferrer",
+    "title": "Hey Hey",
+    "why": "Shaker and conga rolling under the vocal"
+   },
+   {
+    "artist": "Claude VonStroke",
+    "title": "The Whistler",
+    "why": "Short percussion turns between loop states"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+    "url": "",
+    "supports": "skeleton, interplay"
+   },
+   {
+    "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+    "url": "",
+    "supports": "sections, fake_signs"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Electronic/Percussion/techno",
+  "genre": "Electronic",
+  "instrument": "Percussion",
+  "style": "techno",
+  "app_id": null,
+  "also_called": [
+   "Detroit techno",
+   "club techno"
+  ],
+  "era_region": "Detroit and Berlin, 1985 to now",
+  "tempo_bpm": [
+   125,
+   140
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none (straight 16ths)",
+  "setup": "Mechanical shaker, small cabasa and a metallic cowbell, recorded dry with a long room tail but no plate",
+  "skeleton": "The shaker runs flat 16ths with a downbeat accent on each beat. The cabasa ticks on the 'a' of 1 and the 'a' of 3. The cowbell marks beats 1 and 3 with a hard, short stroke. Nothing swings and nothing ghosts.",
+  "figure_length_bars": 1,
+  "repetition": "The loop is deliberately static for 16 or 32 bars; only filter and level change",
+  "variation": "A cabasa tick appears on the 'a' of 2 and the beat-3 cowbell softens after 16 bars, the only visible mutation",
+  "phrase_ends": "The last bar of 16 adds a cabasa on the 'and' and 'a' of 4 and a cowbell on the last 16th, a mechanical two-hit turn",
+  "sections": {
+   "intro": "Shaker alone, dead straight",
+   "verse": "Cabasa ticks on the 'a' of 1 and 3, cowbell on 1 and 3",
+   "pre_chorus": "Cowbell drops to a ghost on beat 3, shaker stays",
+   "chorus": "All three at full level, still no swing",
+   "bridge": "Cabasa out, shaker and cowbell only",
+   "breakdown": "Shaker to 8ths, cowbell single hits",
+   "solo": "Cowbell plays a two-bar metallic figure over the shaker",
+   "outro": "Cabasa out, shaker thins to 8ths"
+  },
+  "dynamics": "Shaker 5 with 6 on the downbeats, cabasa 4, cowbell 6; accents are square and unvarying by design",
+  "register": "n/a",
+  "harmony": "n/a; the cowbell is a fixed metallic pitch and the shaker and cabasa are untuned",
+  "interplay": "The kick is the metronome and the percussion decorates its grid; the cowbell stays clear of the clap on 2 and 4",
+  "fake_signs": [
+   "Humanised, sloppy shaker in a machine style",
+   "Cowbell with a long decay",
+   "Percussion that adds a new pattern every 4 bars",
+   "Cabasa playing continuous 16ths and blurring the grid"
+  ],
+  "references": [
+   {
+    "artist": "Jeff Mills",
+    "title": "The Bells",
+    "why": "Metallic percussion riding a rigid kick"
+   },
+   {
+    "artist": "Robert Hood",
+    "title": "Minus",
+    "why": "Sparse shaker and cowbell under a minimal pulse"
+   },
+   {
+    "artist": "Derrick May",
+    "title": "Strings of Life",
+    "why": "Percussion that stays mechanical under a melodic lead"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+    "url": "",
+    "supports": "skeleton, interplay"
+   },
+   {
+    "source": "Dan Sicko, Techno Rebels: The Renegades of Electronic Funk (2nd ed.), 2010",
+    "url": "",
+    "supports": "sections, era_region"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Electronic/Percussion/minimal",
+  "genre": "Electronic",
+  "instrument": "Percussion",
+  "style": "minimal",
+  "app_id": null,
+  "also_called": [
+   "minimal techno",
+   "reduction techno"
+  ],
+  "era_region": "Berlin and Detroit, 1990s to 2000s",
+  "tempo_bpm": [
+   120,
+   130
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none (straight 16ths)",
+  "setup": "One small cabasa, a quiet shaker and a single cowbell, close and dry with almost no room",
+  "skeleton": "The shaker gives two ticks, on beat 2 and beat 4. The cabasa answers on the offbeat of 1 and 3. The cowbell blips once on the 'and' of 4. The rest of the bar is empty space.",
+  "figure_length_bars": 1,
+  "repetition": "The same two or three events repeat for 16 bars; the silence is part of the loop",
+  "variation": "After 8 bars the shaker adds the offbeat of 1 and the cowbell softens; after 16 the cabasa moves to the 'a' of 2",
+  "phrase_ends": "The last bar of 16 adds a cabasa on the 'and' and 'a' of 4, the only two-event fill in the phrase",
+  "sections": {
+   "intro": "One shaker tick per bar",
+   "verse": "Shaker on the 'e' of 2 and 4, cabasa on the offbeat of 1 and 3",
+   "pre_chorus": "Cowbell blip enters on the 'a' of 4",
+   "chorus": "All three events at low level, no added density",
+   "bridge": "Cowbell out, shaker only",
+   "breakdown": "Cabasa alone on the offbeat of 1",
+   "solo": "One extra cabasa tick answers the shaker each second bar",
+   "outro": "Shaker alone, then silence"
+  },
+  "dynamics": "Shaker 3, cabasa 4, cowbell 4 to 5; every event is a single quiet stroke and there are no accents above 5",
+  "register": "n/a",
+  "harmony": "n/a; the cowbell is a fixed high pitch, the shaker and cabasa are untuned",
+  "interplay": "Leaves the kick and sub exposed and answers the rim click rather than the kick; one event per instrument per bar at most",
+  "fake_signs": [
+   "A full percussion pattern in a style built on subtraction",
+   "Fills every 4 bars",
+   "Percussion louder than the kick",
+   "Shaker 16ths that fill the space the style needs"
+  ],
+  "references": [
+   {
+    "artist": "Robert Hood",
+    "title": "Minimal Nation",
+    "why": "A handful of percussion events under a bare pulse"
+   },
+   {
+    "artist": "Plastikman",
+    "title": "Spastik",
+    "why": "Tiny percussive mutations instead of fills"
+   },
+   {
+    "artist": "Ricardo Villalobos",
+    "title": "Easy Lee",
+    "why": "Space and one-event answers"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+    "url": "",
+    "supports": "skeleton, interplay"
+   },
+   {
+    "source": "Dan Sicko, Techno Rebels: The Renegades of Electronic Funk (2nd ed.), 2010",
+    "url": "",
+    "supports": "sections"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Electronic/Percussion/acid",
+  "genre": "Electronic",
+  "instrument": "Percussion",
+  "style": "acid",
+  "app_id": null,
+  "also_called": [
+   "acid house",
+   "acid techno"
+  ],
+  "era_region": "Chicago, 1987 to now",
+  "tempo_bpm": [
+   120,
+   135
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none (straight 16ths)",
+  "setup": "Bright tambourine, flat 16th shaker and a dry cowbell, all loud and close with a short room",
+  "skeleton": "The shaker runs flat 16ths with no accent. The tambourine plays every offbeat eighth at a hard level. The cowbell marks beats 1 and 3 and stays out of the 303's way. The bar is dense but square.",
+  "figure_length_bars": 1,
+  "repetition": "The shaker and tambourine loop untouched for 32 bars while the 303 opens and closes",
+  "variation": "The tambourine on the 'and' of 4 lifts after 8 bars and a cowbell ghost joins on beat 4; the shaker never changes",
+  "phrase_ends": "The last bar of 8 runs the tambourine through the 'e', 'and' and 'a' of 4 with a cowbell on the last 16th",
+  "sections": {
+   "intro": "Shaker and cowbell, closed filter",
+   "verse": "Tambourine joins on every offbeat",
+   "pre_chorus": "Tambourine lift on the 'and' of 4, cowbell ghost",
+   "chorus": "All three loud, 303 open above",
+   "bridge": "Cowbell out, shaker and tambourine",
+   "breakdown": "Shaker to 8ths, tambourine out",
+   "solo": "Tambourine plays a one-bar roll against the 303",
+   "outro": "Cowbell out, shaker last"
+  },
+  "dynamics": "Shaker 5 flat, tambourine 6 with 7 on the lift, cowbell 5; the tambourine is the loudest percussion event",
+  "register": "n/a",
+  "harmony": "n/a; the cowbell is a fixed pitch, the shaker and tambourine are untuned",
+  "interplay": "The 303 owns the midrange and the percussion stays dry around it; the cowbell avoids the 303's accented 16ths",
+  "fake_signs": [
+   "Reverb on the tambourine in a dry acid mix",
+   "Shaker phrased and humanised against a fixed 303",
+   "Percussion doubling the 303 accents",
+   "Cowbell playing a melody instead of a mark"
+  ],
+  "references": [
+   {
+    "artist": "Phuture",
+    "title": "Acid Tracks",
+    "why": "Dry percussion under a single squelching line"
+   },
+   {
+    "artist": "Hardfloor",
+    "title": "Acperience",
+    "why": "Tambourine and shaker driving the 303"
+   },
+   {
+    "artist": "Josh Wink",
+    "title": "Higher State of Consciousness",
+    "why": "Percussion stays fixed while the filter moves"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+    "url": "",
+    "supports": "skeleton, interplay"
+   },
+   {
+    "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+    "url": "",
+    "supports": "sections"
+   },
+   {
+    "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+    "url": "",
+    "supports": "setup"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Electronic/Percussion/electro",
+  "genre": "Electronic",
+  "instrument": "Percussion",
+  "style": "electro",
+  "app_id": null,
+  "also_called": [
+   "electro-funk",
+   "electro hip-hop"
+  ],
+  "era_region": "New York and Detroit, 1982 to 1990s",
+  "tempo_bpm": [
+   100,
+   130
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; the 8th cowbell stays square",
+  "setup": "808-style cowbell as a tuned percussion voice, a 3-2 son clave and a tight tambourine, recorded dry with a short room",
+  "skeleton": "The cowbell plays a syncopated figure on 1, the 'a' of 1, the 'and' of 2, the 'and' of 3 and the 'e' of 4. The clave holds a 3-2 son pattern on 1, the 'a' of 1, the 'and' of 2, the 'and' of 3 and beat 4. The tambourine marks the offbeat eighths.",
+  "figure_length_bars": 1,
+  "repetition": "The cowbell and clave loop as a two-bar cell for the whole track, with the tambourine constant",
+  "variation": "The cowbell's last note sharpens and the clave's last hit lifts after 8 bars; the figure otherwise stays frozen",
+  "phrase_ends": "The last bar of 8 runs the clave through the 'e', 'and' and 'a' of 4, a machine-gun turn before the next verse",
+  "sections": {
+   "intro": "Cowbell and clave only",
+   "verse": "Tambourine joins the offbeat eighths",
+   "pre_chorus": "Cowbell last note accents, tambourine stays",
+   "chorus": "All three plus the snare, cowbell loudest",
+   "bridge": "Tambourine out, cowbell and clave",
+   "breakdown": "Clave alone, cowbell out",
+   "solo": "Cowbell trades one-bar answers with the vocoder",
+   "outro": "Clave and cowbell cut together"
+  },
+  "dynamics": "Tambourine 5, cowbell 6 with 7 on the last note, clave 5 to 6; accents fall on the syncopated cowbell notes",
+  "register": "n/a",
+  "harmony": "n/a; the 808 cowbell is tuned to a fixed pitch, the clave and tambourine are untuned",
+  "interplay": "Leaves the snare's 2 and 4 clear and answers the syncopated 808 kick; the clave locks with the bass's offbeat",
+  "fake_signs": [
+   "Four-on-the-floor kick under an electro cowbell",
+   "Clave pattern that drifts off the 3-2",
+   "Cowbell with a long tail instead of a dry 808 hit",
+   "Tambourine on the backbeat instead of the offbeat"
+  ],
+  "references": [
+   {
+    "artist": "Afrika Bambaataa",
+    "title": "Planet Rock",
+    "why": "808 cowbell and clave over a syncopated kick"
+   },
+   {
+    "artist": "Cybotron",
+    "title": "Clear",
+    "why": "Machine percussion with a dry cowbell mark"
+   },
+   {
+    "artist": "Model 500",
+    "title": "No UFO's",
+    "why": "Clave and cowbell against a Detroit bass line"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+    "url": "",
+    "supports": "skeleton, interplay"
+   },
+   {
+    "source": "Dan Sicko, Techno Rebels: The Renegades of Electronic Funk (2nd ed.), 2010",
+    "url": "",
+    "supports": "sections, era_region"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Electronic/Percussion/breakbeat",
+  "genre": "Electronic",
+  "instrument": "Percussion",
+  "style": "breakbeat",
+  "app_id": null,
+  "also_called": [
+   "big beat",
+   "breaks"
+  ],
+  "era_region": "UK, late 1990s",
+  "tempo_bpm": [
+   125,
+   140
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "straight; big-beat push under 52%, no triplet swing",
+  "setup": "Backbeat tambourine, two congas tuned high and low, and a cowbell, recorded with a short room and a compressed top",
+  "skeleton": "The tambourine hits 2 and 4 with the snare. The congas answer around the kick on the 'and' of 1, the 'e' of 2, the 'and' of 3 and the 'e' of 4. The cowbell marks 1 and the 'a' of 2, leaving the snare loud and exposed.",
+  "figure_length_bars": 1,
+  "repetition": "The one-bar figure loops with the break for 16 bars; the tambourine is the constant",
+  "variation": "The conga on the 'e' of 2 pushes harder and the cowbell accents after 8 bars; fills replace the last beat only",
+  "phrase_ends": "The last bar of 8 runs congas through the 'e', 'and' and 'a' of 4 with a cowbell on the 'a', a fat turn into the chorus",
+  "sections": {
+   "intro": "Tambourine and cowbell only",
+   "verse": "Congas join around the kick",
+   "pre_chorus": "Conga accents on the 'e' of 2, cowbell rises",
+   "chorus": "All three at full level with the hook sample",
+   "bridge": "Congas out, tambourine and cowbell",
+   "breakdown": "Tambourine alone on 2 and 4",
+   "solo": "Congas play a two-bar fill against the break",
+   "outro": "Cowbell out, tambourine last"
+  },
+  "dynamics": "Tambourine 7 on the backbeat, congas 5 to 6, cowbell 6 to 7; the backbeat is the loudest percussion",
+  "register": "n/a",
+  "harmony": "n/a; the congas are tuned high and low for open tones, the cowbell fixed, the tambourine untuned",
+  "interplay": "The break is the riff, so the percussion decorates its gaps; the tambourine reinforces the snare and never covers the ghosts",
+  "fake_signs": [
+   "Tambourine on the offbeat instead of the backbeat",
+   "Congas playing a straight 16th loop over a funk break",
+   "Cowbell on every beat",
+   "A fill that erases the break's ghost snares"
+  ],
+  "references": [
+   {
+    "artist": "The Prodigy",
+    "title": "Firestarter",
+    "why": "Loud backbeat and congas under a break"
+   },
+   {
+    "artist": "Fatboy Slim",
+    "title": "Right Here, Right Now",
+    "why": "Big-beat tambourine and cowbell accents"
+   },
+   {
+    "artist": "The Chemical Brothers",
+    "title": "Block Rockin' Beats",
+    "why": "Percussion answering a sampled break"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+    "url": "",
+    "supports": "skeleton, interplay"
+   },
+   {
+    "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+    "url": "",
+    "supports": "sections"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Electronic/Percussion/drum-and-bass",
+  "genre": "Electronic",
+  "instrument": "Percussion",
+  "style": "drum-and-bass",
+  "app_id": null,
+  "also_called": [
+   "drum and bass",
+   "d'n'b"
+  ],
+  "era_region": "UK, 1994 to now",
+  "tempo_bpm": [
+   165,
+   178
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none (straight 16ths)",
+  "setup": "Fast shaker, tight tambourine and a small cowbell, recorded dry and short so the break stays clear",
+  "skeleton": "The shaker runs 16ths with accents on each beat. The tambourine hits 2 and 4 with the two-step snare. The cowbell ticks on the 'and' of 1 and the 'and' of 3. The percussion is fast but every hit is short.",
+  "figure_length_bars": 1,
+  "repetition": "The loop holds for 16 or 32 bars; the tambourine ghost is the only recurring change",
+  "variation": "A tambourine ghost fills the 'and' of 2 after 8 bars and the second cowbell tick rises; the shaker stays flat",
+  "phrase_ends": "The last bar of 16 runs the tambourine through the 'e', 'and' and 'a' of 4, a quick roll into the drop",
+  "sections": {
+   "intro": "Shaker and cowbell under a filtered break",
+   "verse": "Tambourine on 2 and 4, cowbell ticks",
+   "pre_chorus": "Tambourine ghost on the 'e' of 2",
+   "chorus": "All three at full level with the sub",
+   "bridge": "Tambourine out, shaker and cowbell",
+   "breakdown": "Shaker to 8ths, no tambourine",
+   "solo": "Tambourine plays a one-bar roll into the second drop",
+   "outro": "Cowbell out, shaker last"
+  },
+  "dynamics": "Shaker 5 with 6 on the downbeats, tambourine 7, cowbell 4 to 5; the tambourine owns the backbeat accents",
+  "register": "n/a",
+  "harmony": "n/a; the cowbell is a fixed pitch, the shaker and tambourine are untuned",
+  "interplay": "The two-step kick and snare own the bar; the percussion stays in the high register and leaves the sub and mid pads alone",
+  "fake_signs": [
+   "Half-speed percussion under a two-step break",
+   "Tambourine on every 16th",
+   "Cowbell playing the snare's backbeat",
+   "Shaker with long, washy decays"
+  ],
+  "references": [
+   {
+    "artist": "Goldie",
+    "title": "Inner City Life",
+    "why": "Shaker and tambourine under a two-step and a vocal"
+   },
+   {
+    "artist": "LTJ Bukem",
+    "title": "Demon's Theme",
+    "why": "Fast, dry percussion around a rolling sub"
+   },
+   {
+    "artist": "Photek",
+    "title": "Ni Ten Ichi Ryu",
+    "why": "Sparse percussion with sharp edits"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+    "url": "",
+    "supports": "skeleton, interplay"
+   },
+   {
+    "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+    "url": "",
+    "supports": "sections"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Electronic/Percussion/jungle",
+  "genre": "Electronic",
+  "instrument": "Percussion",
+  "style": "jungle",
+  "app_id": null,
+  "also_called": [
+   "ragga jungle",
+   "jungle techno"
+  ],
+  "era_region": "UK, 1992-1997",
+  "tempo_bpm": [
+   160,
+   175
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; the swing comes from the chopped break, not the percussion",
+  "setup": "Ragga cowbell, two congas and a quiet shaker, recorded with a short room and a dub delay on the cowbell send",
+  "skeleton": "The cowbell marks 1 and 3 with a hard stroke. The congas answer on every offbeat eighth. The shaker runs quiet 16ths with a lift on the offbeats. The cowbell is the loudest and the break stays chopped underneath.",
+  "figure_length_bars": 1,
+  "repetition": "The cowbell and conga loop for 8 or 16 bars while the break is re-chopped every phrase",
+  "variation": "The conga on the 'and' of 1 accents and the shaker's last offbeat lifts; the cowbell pattern never changes",
+  "phrase_ends": "The last bar of 8 runs the congas through four 16ths on beat 4, a ragga roll into the next break",
+  "sections": {
+   "intro": "Cowbell and shaker only, filtered",
+   "verse": "Congas on every offbeat",
+   "pre_chorus": "Conga accent on the 'e' of 1, shaker lifts",
+   "chorus": "All three plus the chopped break",
+   "bridge": "Congas out, cowbell and shaker",
+   "breakdown": "Cowbell alone with the dub delay",
+   "solo": "Congas trade two-bar rolls with the break",
+   "outro": "Shaker out, cowbell last"
+  },
+  "dynamics": "Cowbell 6, congas 5 to 6, shaker 4 to 5; the offbeats carry the lift",
+  "register": "n/a",
+  "harmony": "n/a; the congas are tuned high and low, the cowbell fixed, the shaker untuned",
+  "interplay": "The chopped break owns the syncopation, so the congas stay on the offbeats and the cowbell marks the pulse; the shaker stays under the break",
+  "fake_signs": [
+   "Clean two-step break with tidy percussion",
+   "Congas copying the break's ghost snares",
+   "Cowbell on every offbeat",
+   "No delay or space on the cowbell"
+  ],
+  "references": [
+   {
+    "artist": "Shy FX",
+    "title": "Original Nuttah",
+    "why": "Ragga cowbell and chant over a chopped break"
+   },
+   {
+    "artist": "M-Beat",
+    "title": "Incredible",
+    "why": "Congas answering a re-chopped break"
+   },
+   {
+    "artist": "Congo Natty",
+    "title": "Jungle Revolution",
+    "why": "Dub delay on the percussion marks"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Michael Veal, Dub: Soundscapes and Shattered Songs in Jamaican Reggae, 2007",
+    "url": "",
+    "supports": "skeleton, interplay"
+   },
+   {
+    "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+    "url": "",
+    "supports": "sections"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Electronic/Percussion/uk-garage",
+  "genre": "Electronic",
+  "instrument": "Percussion",
+  "style": "uk-garage",
+  "app_id": null,
+  "also_called": [
+   "UK garage",
+   "2-step"
+  ],
+  "era_region": "London, 1997-2002",
+  "tempo_bpm": [
+   130,
+   136
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "6+6+6+6"
+   }
+  ],
+  "feel": "shuffle",
+  "swing": "shuffled 2-step, long 16th about 60-66%",
+  "setup": "Shuffled shaker, tight tambourine and a small cabasa, recorded dry with a short room and a little top-end hiss",
+  "skeleton": "On the 24-step triplet grid the shaker runs every triplet with a lift on the first of each beat. The tambourine lands on the fourth triplet of each beat, the swung skip, and the cabasa plays the second triplet at a lower level. The kick on 1 and 3 and the snare on 2 and 4 leave the skips open.",
+  "figure_length_bars": 1,
+  "repetition": "The shaker and tambourine skip loop for 16 bars; the cabasa is the part that drops in the vocal sections",
+  "variation": "The first tambourine skip accents and the cabasa on the second triplet of beat 2 lifts after 8 bars",
+  "phrase_ends": "The last bar of 8 runs the shaker through the last four triplets of beat 4 with the tambourine on the last, a shuffled roll into the chorus",
+  "sections": {
+   "intro": "Shuffled shaker alone",
+   "verse": "Tambourine on the skip, cabasa on the second triplet",
+   "pre_chorus": "First tambourine skip accents, cabasa lifts",
+   "chorus": "All three at full level with the vocal",
+   "bridge": "Cabasa out, shaker and tambourine",
+   "breakdown": "Shaker alone, skip intact",
+   "solo": "Tambourine plays a two-bar skip variation",
+   "outro": "Cabasa out, shaker last"
+  },
+  "dynamics": "Shaker 4 to 5, tambourine 5 to 6, cabasa 3 to 4; the skip is the accent and the triplet grid is never straightened",
+  "register": "n/a",
+  "harmony": "n/a; the shaker, tambourine and cabasa are untuned",
+  "interplay": "The skip in the drums leaves a hole that the tambourine fills; the shaker stays under the vocal chops and the cabasa under the organ stabs",
+  "fake_signs": [
+   "Straight 16ths instead of a triplet shuffle",
+   "Tambourine on the downbeat instead of the skip",
+   "Shaker accent on every triplet",
+   "Percussion that ignores the 2-step kick and snare holes"
+  ],
+  "references": [
+   {
+    "artist": "Artful Dodger",
+    "title": "Movin' Too Fast",
+    "why": "Shuffled shaker and skip tambourine"
+   },
+   {
+    "artist": "MJ Cole",
+    "title": "Sincere",
+    "why": "Triplet percussion under a close vocal"
+   },
+   {
+    "artist": "So Solid Crew",
+    "title": "21 Seconds",
+    "why": "Sparse skip percussion behind the MCs"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+    "url": "",
+    "supports": "skeleton, interplay"
+   },
+   {
+    "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+    "url": "",
+    "supports": "sections"
+   },
+   {
+    "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+    "url": "",
+    "supports": "setup"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Electronic/Percussion/dubstep",
+  "genre": "Electronic",
+  "instrument": "Percussion",
+  "style": "dubstep",
+  "app_id": null,
+  "also_called": [
+   "half-step",
+   "South London dubstep"
+  ],
+  "era_region": "South London, 2005 to now",
+  "tempo_bpm": [
+   138,
+   142
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "half-time",
+  "swing": "none; the backbeat is on 3",
+  "setup": "Sparse shaker and a single cowbell, recorded dry with a long room send and a low-pass on the top",
+  "skeleton": "The shaker plays four quiet 8ths, on each beat. The cowbell marks 1 and the 'and' of 3. The middle of the bar is left to the sub and the snare on 3. There is no 16th motion.",
+  "figure_length_bars": 1,
+  "repetition": "The shaker and cowbell repeat for 16 bars; the drop changes the bass, not the percussion",
+  "variation": "A shaker ghost appears on the 'and' of 1 and the cowbell accents after 8 bars; the half-time space stays",
+  "phrase_ends": "The last bar of 16 adds shaker on the 'and' and 'a' of 4, a small roll into the second drop",
+  "sections": {
+   "intro": "Shaker alone, filtered",
+   "verse": "Cowbell on 1 and the 'and' of 3",
+   "pre_chorus": "Shaker ghost on the 'e' of 1",
+   "chorus": "Shaker and cowbell under the drop, still sparse",
+   "bridge": "Cowbell out, shaker only",
+   "breakdown": "Shaker out, cowbell alone",
+   "solo": "One bar of shaker roll before the drop",
+   "outro": "Cowbell out, shaker thins"
+  },
+  "dynamics": "Shaker 4, cowbell 6 to 7; nothing above 7 and the silence between hits is as important as the hits",
+  "register": "n/a",
+  "harmony": "n/a; the cowbell is a fixed pitch, the shaker untuned",
+  "interplay": "The sub owns the bar and the snare on 3 is the backbeat; the percussion stays high and sparse so the bass glide is audible",
+  "fake_signs": [
+   "Busy 16th percussion over a half-time drop",
+   "Cowbell on 2 and 4 with the snare",
+   "Shaker filling the middle of the bar",
+   "Percussion that gets denser instead of lower in the drop"
+  ],
+  "references": [
+   {
+    "artist": "Skream",
+    "title": "Midnight Request Line",
+    "why": "Sparse percussion under a wide sub"
+   },
+   {
+    "artist": "Benga and Coki",
+    "title": "Night",
+    "why": "Cowbell and shaker around a half-time snare"
+   },
+   {
+    "artist": "Digital Mystikz",
+    "title": "Anti War Dub",
+    "why": "Space and dub delay around single marks"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Michael Veal, Dub: Soundscapes and Shattered Songs in Jamaican Reggae, 2007",
+    "url": "",
+    "supports": "skeleton, interplay"
+   },
+   {
+    "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+    "url": "",
+    "supports": "sections"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Electronic/Percussion/trance",
+  "genre": "Electronic",
+  "instrument": "Percussion",
+  "style": "trance",
+  "app_id": null,
+  "also_called": [
+   "uplifting trance",
+   "progressive trance"
+  ],
+  "era_region": "Europe, 1993 to now",
+  "tempo_bpm": [
+   130,
+   140
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none (straight 16ths)",
+  "setup": "Bright tambourine, a 16th shaker and a small cowbell, wide and bright with a long hall send",
+  "skeleton": "The tambourine plays every offbeat eighth at a high level. The shaker runs 16ths under it with a lift on the offbeats. The cowbell marks 1 and 3 in the builds and drops. The percussion is even and bright, designed to sit over a rolling bass.",
+  "figure_length_bars": 1,
+  "repetition": "The tambourine and shaker loop for 16 or 32 bars; the cowbell enters only in builds and drops",
+  "variation": "The last tambourine of the bar accents and the beat-3 cowbell lifts after 8 bars; the shaker stays even",
+  "phrase_ends": "The last bar of 16 runs the tambourine through the 'e', 'and' and 'a' of 4, a bright roll into the drop",
+  "sections": {
+   "intro": "Tambourine and shaker, no cowbell",
+   "verse": "Same loop, cowbell silent",
+   "pre_chorus": "Cowbell enters on 1 and 3, tambourine accents",
+   "chorus": "All three at full level with the supersaw pads",
+   "bridge": "Cowbell out, tambourine and shaker",
+   "breakdown": "Tambourine out, shaker to 8ths",
+   "solo": "Tambourine roll over the lead",
+   "outro": "Shaker last, tambourine fades"
+  },
+  "dynamics": "Tambourine 7 with 8 on the last offbeat, shaker 5 to 6, cowbell 5 to 6; the offbeat is always the loudest",
+  "register": "n/a",
+  "harmony": "n/a; the cowbell is a fixed pitch, the shaker and tambourine untuned",
+  "interplay": "The offbeat open hat and tambourine share the same slot, so the tambourine sits slightly under it; the shaker fills between the rolling bass 16ths",
+  "fake_signs": [
+   "Tambourine on the downbeat",
+   "Shaker with a swing in a straight trance mix",
+   "Cowbell playing through the breakdown",
+   "Percussion with a dry, short tail in a big-room mix"
+  ],
+  "references": [
+   {
+    "artist": "Paul van Dyk",
+    "title": "For an Angel",
+    "why": "Bright tambourine over a rolling bass"
+   },
+   {
+    "artist": "Gouryella",
+    "title": "Gouryella",
+    "why": "Shaker and tambourine lifting into the drop"
+   },
+   {
+    "artist": "Robert Miles",
+    "title": "Children",
+    "why": "Even percussion under a piano lead"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+    "url": "",
+    "supports": "skeleton, interplay"
+   },
+   {
+    "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+    "url": "",
+    "supports": "sections, setup"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Electronic/Percussion/synthwave",
+  "genre": "Electronic",
+  "instrument": "Percussion",
+  "style": "synthwave",
+  "app_id": null,
+  "also_called": [
+   "retrowave",
+   "outrun"
+  ],
+  "era_region": "international, 2005 to now, styled on the 1980s",
+  "tempo_bpm": [
+   80,
+   118
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none (straight 16ths)",
+  "setup": "Tambourine, a cowbell and a cabasa processed like an 1980s drum machine, with a gated room and a bright top",
+  "skeleton": "The tambourine hits 2 and 4 with the gated snare. The cowbell marks 1 and 3. The cabasa plays every offbeat eighth. The pattern is square and repetitive, mixed as part of the machine kit rather than as a live player.",
+  "figure_length_bars": 1,
+  "repetition": "The loop is fixed for 16 bars and repeats identically in verse and chorus",
+  "variation": "The beat-3 cowbell accents and the last cabasa tick lifts after 8 bars; the tambourine never changes",
+  "phrase_ends": "The last bar of 8 runs the cabasa through the 'e', 'and' and 'a' of 4, a small machine fill",
+  "sections": {
+   "intro": "Cabasa and cowbell only",
+   "verse": "Tambourine joins on 2 and 4",
+   "pre_chorus": "Cowbell accent on beat 3",
+   "chorus": "All three with the gated snare",
+   "bridge": "Tambourine out, cabasa and cowbell",
+   "breakdown": "Cabasa alone",
+   "solo": "Cowbell plays a one-bar toms-style answer",
+   "outro": "Cabasa out, cowbell last"
+  },
+  "dynamics": "Tambourine 6, cowbell 6 to 7, cabasa 4 to 5; the gated snare is louder than all of them",
+  "register": "n/a",
+  "harmony": "n/a; the cowbell is a fixed pitch, the tambourine and cabasa untuned",
+  "interplay": "The gated snare owns the backbeat and the octave bass owns the 8ths; the percussion stays bright and behind both",
+  "fake_signs": [
+   "Modern EDM percussion with no gated room",
+   "Tambourine with a long natural tail",
+   "Percussion that swings under a square analog sequence",
+   "Cabasa playing 16ths instead of offbeats"
+  ],
+  "references": [
+   {
+    "artist": "Kavinsky",
+    "title": "Nightcall",
+    "why": "Machine-like percussion under a gated snare"
+   },
+   {
+    "artist": "Miami Nights 1984",
+    "title": "Ocean Drive",
+    "why": "Bright cowbell and cabasa over an octave bass"
+   },
+   {
+    "artist": "The Midnight",
+    "title": "Sunset",
+    "why": "Tambourine and gated snare in a retro mix"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Mark Vail, The Synthesizer, 2014",
+    "url": "",
+    "supports": "setup, skeleton"
+   },
+   {
+    "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+    "url": "",
+    "supports": "sections"
+   },
+   {
+    "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+    "url": "",
+    "supports": "dynamics"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Electronic/Percussion/idm",
+  "genre": "Electronic",
+  "instrument": "Percussion",
+  "style": "idm",
+  "app_id": null,
+  "also_called": [
+   "intelligent dance music",
+   "braindance"
+  ],
+  "era_region": "UK and Europe, 1992 to now",
+  "tempo_bpm": [
+   90,
+   160
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; deliberately uneven placement",
+  "setup": "Cabasa, clave and cowbell, sampled and re-triggered so each hit can be pitched and placed by hand",
+  "skeleton": "The cabasa clicks on the 'e' of 1, the 'and' of 2, the 'e' of 3 and the 'and' of 4. The clave hits the 'a' of 1, beat 3 and the 'e' of 4. One cowbell grain sits on the 'and' of 3. The placement is broken on purpose and never settles into a backbeat.",
+  "figure_length_bars": 1,
+  "repetition": "The cell repeats for 8 bars, then mutates by one hit rather than looping indefinitely",
+  "variation": "The last cabasa tick and the third clave hit change level after 8 bars, and one bar in four drops the cowbell entirely",
+  "phrase_ends": "The last bar of 8 ends with the clave on beat 4 and the 'and' and 'a' of 4 with a cabasa on the last 16th, a dry cut rather than a fill",
+  "sections": {
+   "intro": "Cabasa clicks alone, filtered",
+   "verse": "Clave and cowbell join",
+   "pre_chorus": "One hit is removed instead of added",
+   "chorus": "All three, still off the backbeat",
+   "bridge": "Cowbell out, cabasa and clave",
+   "breakdown": "Percussion drops to one clave hit",
+   "solo": "Cabasa and clave trade one-bar displaced figures",
+   "outro": "Everything cuts on the last clave"
+  },
+  "dynamics": "Cabasa 4 to 5, clave 6 to 7, cowbell 5; single hits jump in level and nothing is even",
+  "register": "n/a",
+  "harmony": "n/a; the cowbell is pitched by sample choice, the cabasa and clave are untuned",
+  "interplay": "The percussion is the melody and the drums are edited around it; there is no fixed kick or snare relationship to protect",
+  "fake_signs": [
+   "A straight club percussion loop",
+   "A four-bar pattern that never mutates",
+   "Even velocities on every hit",
+   "Percussion that resolves to a 2 and 4 backbeat"
+  ],
+  "references": [
+   {
+    "artist": "Aphex Twin",
+    "title": "Windowlicker",
+    "why": "Percussion placed off the grid as melody"
+   },
+   {
+    "artist": "Squarepusher",
+    "title": "Come On My Selector",
+    "why": "Edited percussion with abrupt cuts"
+   },
+   {
+    "artist": "Boards of Canada",
+    "title": "Roygbiv",
+    "why": "Sparse machine percussion with a dusty tone"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Curtis Roads, Microsound, 2001",
+    "url": "",
+    "supports": "sections"
+   },
+   {
+    "source": "No dedicated percussion method for IDM found",
+    "url": "",
+    "supports": "skeleton, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Electronic/Percussion/trip-hop",
+  "genre": "Electronic",
+  "instrument": "Percussion",
+  "style": "trip-hop",
+  "app_id": null,
+  "also_called": [
+   "Bristol sound",
+   "downbeat hip-hop"
+  ],
+  "era_region": "Bristol, 1991 to now",
+  "tempo_bpm": [
+   70,
+   95
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "straight, dragged behind the sampled break",
+  "setup": "Dusty shaker, soft tambourine and a small cabasa, sampled through vinyl noise and a long room",
+  "skeleton": "The shaker plays a broken 16th figure with gaps on the 'e' of 1, the 'and' of 2 and the 'a' of 3. The tambourine hits 2 and 4 with the snare. Two cabasa ticks sit on the 'a' of 1 and the 'a' of 3. Everything drags slightly behind the break.",
+  "figure_length_bars": 1,
+  "repetition": "The loop repeats for 8 or 16 bars with the sample; the gaps are as fixed as the hits",
+  "variation": "The last shaker 16th and the second cabasa tick lift after 8 bars; the tambourine stays behind the snare",
+  "phrase_ends": "The last bar of 8 runs the shaker through the 'e', 'and' and 'a' of 4 with a cabasa on the last 16th, a dusty turn",
+  "sections": {
+   "intro": "Shaker and cabasa under the sample",
+   "verse": "Tambourine joins on 2 and 4",
+   "pre_chorus": "Shaker last 16th lifts",
+   "chorus": "All three with strings or a second vocal",
+   "bridge": "Tambourine out, shaker and cabasa",
+   "breakdown": "Percussion out, sample alone",
+   "solo": "Shaker plays a two-bar displaced figure",
+   "outro": "Cabasa out, shaker fades"
+  },
+  "dynamics": "Shaker 4 to 5, tambourine 6, cabasa 3 to 4; dark, soft and slightly late",
+  "register": "n/a",
+  "harmony": "n/a; all three instruments are untuned",
+  "interplay": "The sampled break is the rhythm, so the percussion is a texture on top; the tambourine reinforces the snare without making it modern",
+  "fake_signs": [
+   "Clean, bright modern percussion",
+   "Shaker perfectly on the grid",
+   "Tambourine louder than the sampled snare",
+   "Percussion with no vinyl noise or room"
+  ],
+  "references": [
+   {
+    "artist": "Portishead",
+    "title": "Glory Box",
+    "why": "Dusty shaker and tambourine behind a slow break"
+   },
+   {
+    "artist": "Massive Attack",
+    "title": "Teardrop",
+    "why": "Sparse percussion under a close vocal"
+   },
+   {
+    "artist": "Tricky",
+    "title": "Hell Is Round the Corner",
+    "why": "Dragged percussion against a sampled loop"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Michael Veal, Dub: Soundscapes and Shattered Songs in Jamaican Reggae, 2007",
+    "url": "",
+    "supports": "skeleton, interplay"
+   },
+   {
+    "source": "Mike Senior, Mixing Secrets for the Small Studio (2nd ed.), 2018",
+    "url": "",
+    "supports": "sections, dynamics"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Electronic/Percussion/downtempo",
+  "genre": "Electronic",
+  "instrument": "Percussion",
+  "style": "downtempo",
+  "app_id": null,
+  "also_called": [
+   "chillout",
+   "downbeat"
+  ],
+  "era_region": "international, late 1990s to 2000s",
+  "tempo_bpm": [
+   80,
+   110
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none (straight 16ths)",
+  "setup": "Warm shaker, small cabasa and one conga, recorded with a soft room and a rolled-off top",
+  "skeleton": "The shaker runs 16ths with a gentle lift on the offbeat eighths. The cabasa doubles those offbeats at a lower level. The conga places one open tone on the 'e' of 2 and one on the 'e' of 4, soft enough to sit under the keys.",
+  "figure_length_bars": 1,
+  "repetition": "The shaker and cabasa repeat for 16 bars; the conga answers every second bar",
+  "variation": "The cabasa on the 'and' of 3 lifts and the first conga note accents after 8 bars",
+  "phrase_ends": "The last bar of 8 runs the conga through the 'e', 'and' and 'a' of 4, a soft turn into the chorus",
+  "sections": {
+   "intro": "Shaker and cabasa only",
+   "verse": "Conga on the 'a' of 2 and 4",
+   "pre_chorus": "Conga first note accents",
+   "chorus": "All three with the pad and second percussion layer",
+   "bridge": "Conga out, shaker and cabasa",
+   "breakdown": "Cabasa out, shaker to 8ths",
+   "solo": "Conga plays a two-bar melodic answer",
+   "outro": "Conga out, shaker fades"
+  },
+  "dynamics": "Shaker 4 to 5, cabasa 4, conga 5; the lift is gentle and never becomes a backbeat accent",
+  "register": "n/a",
+  "harmony": "n/a; the conga is tuned low for a round tone, the shaker and cabasa untuned",
+  "interplay": "Leaves the soft kick and rim alone and sits under the 7th and 9th chords; the conga answers the bass's root-fifth",
+  "fake_signs": [
+   "Hard club kick and bright percussion in a warm mix",
+   "Shaker with sharp, even accents",
+   "Conga playing a busy pattern",
+   "Percussion that gets louder instead of softer at the chorus"
+  ],
+  "references": [
+   {
+    "artist": "Bonobo",
+    "title": "Kong",
+    "why": "Soft shaker and conga under warm keys"
+   },
+   {
+    "artist": "Nightmares on Wax",
+    "title": "You Wish",
+    "why": "Laid-back percussion with a small conga answer"
+   },
+   {
+    "artist": "Zero 7",
+    "title": "In the Waiting Line",
+    "why": "Gentle shaker and cabasa behind a vocal"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+    "url": "",
+    "supports": "skeleton, interplay"
+   },
+   {
+    "source": "Mike Senior, Mixing Secrets for the Small Studio (2nd ed.), 2018",
+    "url": "",
+    "supports": "sections, dynamics"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Electronic/Percussion/psychill",
+  "genre": "Electronic",
+  "instrument": "Percussion",
+  "style": "psychill",
+  "app_id": null,
+  "also_called": [
+   "psybient",
+   "psychedelic chillout"
+  ],
+  "era_region": "international, 2000s to now",
+  "tempo_bpm": [
+   90,
+   110
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none (straight 16ths)",
+  "setup": "Soft shaker, small cabasa and one cowbell, drenched in a long dub delay and a wide room",
+  "skeleton": "The shaker runs soft 16ths with a lift on the second 16th of each beat. The cabasa ticks on the 'a' of 1 and the 'a' of 3. The cowbell marks the 'and' of 4 once per bar and its delay carries into the next bar.",
+  "figure_length_bars": 1,
+  "repetition": "The shaker and cabasa loop for 16 bars; the cowbell delay is the main source of change",
+  "variation": "The shaker on the 'e' of 4 lifts and the second cabasa tick accents after 8 bars; the pattern otherwise floats",
+  "phrase_ends": "The last bar of 16 runs the cabasa through the 'e', 'and' and 'a' of 4, a soft delayed turn",
+  "sections": {
+   "intro": "Shaker alone with delay",
+   "verse": "Cabasa joins on the 'a' of 1 and 3",
+   "pre_chorus": "Shaker lift on beat 3",
+   "chorus": "All three with the pad and sub",
+   "bridge": "Cowbell out, shaker and cabasa",
+   "breakdown": "Shaker out, cowbell delay alone",
+   "solo": "Cabasa plays a displaced two-bar figure",
+   "outro": "Percussion out, delay tail"
+  },
+  "dynamics": "Shaker 3 to 5, cabasa 3 to 4, cowbell 4; soft attacks and long delays, no hard accents",
+  "register": "n/a",
+  "harmony": "n/a; the cowbell is a fixed pitch, the shaker and cabasa untuned",
+  "interplay": "The kick is soft and often doubled by the sub, so the percussion stays high; the delay fills the space the pad leaves",
+  "fake_signs": [
+   "Dry percussion with no delay",
+   "A hard techno kick under the shaker",
+   "Busy 16th cabasa",
+   "Percussion that stops instead of decaying into the next bar"
+  ],
+  "references": [
+   {
+    "artist": "Shpongle",
+    "title": "Divine Moments of Truth",
+    "why": "Delayed percussion floating under pads"
+   },
+   {
+    "artist": "Bluetech",
+    "title": "Prayers for Rain",
+    "why": "Soft shaker and cabasa with dub tails"
+   },
+   {
+    "artist": "Carbon Based Lifeforms",
+    "title": "Arecibo",
+    "why": "Sparse percussion in a wide ambient mix"
+   }
+  ],
+  "sources": [
+   {
+    "source": "David Toop, Ocean of Sound, 1995",
+    "url": "",
+    "supports": "sections"
+   },
+   {
+    "source": "No dedicated percussion method for psychill found",
+    "url": "",
+    "supports": "skeleton, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Electronic/Percussion/ambient",
+  "genre": "Electronic",
+  "instrument": "Percussion",
+  "style": "ambient",
+  "app_id": null,
+  "also_called": [
+   "ambient music",
+   "drone"
+  ],
+  "era_region": "international, 1970s to now",
+  "tempo_bpm": [
+   60,
+   90
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "free",
+  "swing": "none; the pulse floats",
+  "setup": "A brush on a shaker, one cabasa and a single cowbell, recorded in a large room with a long reverb and no close mic",
+  "skeleton": "One brushed shaker stroke on beat 1, one cabasa stroke on beat 3 and one cowbell on beat 2. The rest of the bar is silence. There is no backbeat, no 16th motion and no fill; the strokes mark time only when a pulse is wanted.",
+  "figure_length_bars": 1,
+  "repetition": "The three strokes may repeat for 16 or 32 bars, or disappear for whole sections",
+  "variation": "The cabasa accents and the cowbell moves to the 'e' of 2; often a whole 8 bars drops one of the three",
+  "phrase_ends": "There is no fill; the last bar of a phrase simply thins to the shaker or to silence",
+  "sections": {
+   "intro": "Shaker stroke alone, long reverb",
+   "verse": "Cabasa on beat 3, cowbell on beat 2",
+   "pre_chorus": "One stroke drops out",
+   "chorus": "All three, still one stroke each",
+   "bridge": "Cowbell out, silence between strokes",
+   "breakdown": "No percussion",
+   "solo": "A single cabasa stroke every second bar",
+   "outro": "Percussion out, reverb tail"
+  },
+  "dynamics": "Shaker 4, cabasa 3 to 4, cowbell 3; all strokes are soft and the decay is longer than the gap",
+  "register": "n/a",
+  "harmony": "n/a; the cowbell is a fixed pitch, the shaker and cabasa untuned",
+  "interplay": "There is no rhythm section to lock with; the strokes sit inside the pad's decay and mark the bar only when the piece needs a pulse",
+  "fake_signs": [
+   "A steady 16th shaker",
+   "A backbeat or a fill",
+   "Percussion louder than the pad",
+   "Short, dry strokes in a long-reverb piece"
+  ],
+  "references": [
+   {
+    "artist": "Brian Eno",
+    "title": "1/1",
+    "why": "No percussion, only a slow pulse implied by the piano"
+   },
+   {
+    "artist": "Aphex Twin",
+    "title": "Blue Calx",
+    "why": "A soft pulse under a wide pad"
+   },
+   {
+    "artist": "Biosphere",
+    "title": "Poa Alpina",
+    "why": "Sparse marks inside a long decay"
+   }
+  ],
+  "sources": [
+   {
+    "source": "David Toop, Ocean of Sound, 1995",
+    "url": "",
+    "supports": "sections"
+   },
+   {
+    "source": "No dedicated percussion method for ambient found",
+    "url": "",
+    "supports": "skeleton, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "interplay": "low"
+  }
+ }
+]

@@ -1,0 +1,902 @@
+[
+  {
+    "id": "Pop/Strings/modern-pop",
+    "genre": "Pop",
+    "instrument": "Strings",
+    "style": "modern-pop",
+    "app_id": null,
+    "also_called": [
+      "pop-string-pad",
+      "synth-strings-bed"
+    ],
+    "era_region": "Global, 2012-present",
+    "tempo_bpm": [
+      90,
+      125
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; long even bows with a slow attack",
+    "setup": "A recorded quartet or a string-machine pad, close and wide, low-passed and sidechained under the vocal so the pad never masks a syllable",
+    "skeleton": "A root-fifth-octave pad held for two beats, re-voiced to R+5+9 at beat 3 and held to the bar line. The section changes chord without re-attacking, so the bow never breaks between bars.",
+    "figure_length_bars": 2,
+    "repetition": "The pad repeats bar for bar under a whole verse; the strings are a bed, not a hook",
+    "variation": "The voicing changes on beat 3 once every 4 bars, adding a ninth or dropping to a plain octave",
+    "phrase_ends": "Phrases hold through the bar line and only re-attack at the top of a new section",
+    "sections": {
+      "intro": "Pad alone under the first hook, filtered",
+      "verse": "Two-beat pad, low level, no counterline",
+      "pre_chorus": "Pad opens to R+5+9 and swells",
+      "chorus": "8th-note pulses with accents on beats 1 and 3",
+      "bridge": "Pad alone for 4 bars, no pulses",
+      "breakdown": "One held chord under the vocal",
+      "solo": "Pad continues under the lead line",
+      "outro": "Final chord held to silence"
+    },
+    "dynamics": "Verse pad at 4-5, chorus pulses at 6-7; the swell is gradual and the attack is always soft",
+    "register": "MIDI 48..79 (viola and violin mid register; middle C = 60 = C3)",
+    "harmony": "Root, fifth and octave, with the third added only where the chord quality is known; the ninth is the usual colour",
+    "interplay": "Sits under the vocal and above the bass, doubling the pad synth rather than the piano",
+    "fake_signs": [
+      "Strings with a hard, fast attack where the style wants a slow swell",
+      "Pad in the same octave as the vocal, masking the lyric",
+      "Every bar re-attacked instead of held through the chord change",
+      "Vibrato so wide the pad sounds like a solo line"
+    ],
+    "references": [
+      {
+        "artist": "Dua Lipa",
+        "title": "Love Again",
+        "why": "String pad under a vocal-led chorus"
+      },
+      {
+        "artist": "Taylor Swift",
+        "title": "Cruel Summer",
+        "why": "Strings lifting the chorus without covering the voice"
+      },
+      {
+        "artist": "Harry Styles",
+        "title": "As It Was",
+        "why": "High string colour over a sparse arrangement"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+        "url": "",
+        "supports": "register, harmony, setup"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections, dynamics"
+      },
+      {
+        "source": "No dedicated source for pop string-pad playing found; the bed role is an arranging inference, so interplay is low",
+        "url": "",
+        "supports": "interplay (low only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Strings/80s-pop",
+    "genre": "Pop",
+    "instrument": "Strings",
+    "style": "80s-pop",
+    "app_id": null,
+    "also_called": [
+      "eighties-string-pad",
+      "lush-pop-strings"
+    ],
+    "era_region": "UK and US, 1982-1989",
+    "tempo_bpm": [
+      105,
+      125
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; long bows, everything on the click",
+    "setup": "Large section or a string machine, wide stereo, long attack and release, gated with the snare on the chorus",
+    "skeleton": "A lush root-fifth-octave pad held for two beats and re-voiced at beat 3, with a slow attack that swells into the chorus. The section doubles the synth pad rather than playing a countermelody.",
+    "figure_length_bars": 2,
+    "repetition": "The pad is fixed for 8 or 16 bars; the change is in the level, not the notes",
+    "variation": "Every second 4-bar group opens the second half of the bar to a ninth, and the final chorus doubles the top octave",
+    "phrase_ends": "Phrases swell into the bar line and re-attack only when the chord changes",
+    "sections": {
+      "intro": "No strings, synth pad only",
+      "verse": "One two-beat pad per bar, low",
+      "pre_chorus": "Pad swells, ninth added",
+      "chorus": "Full pad, doubled octave up, wide",
+      "bridge": "Strings out for 4 bars",
+      "breakdown": "One held chord under the vocal",
+      "solo": "Pad under the solo",
+      "outro": "Final chord held into the fade"
+    },
+    "dynamics": "Verse 5, chorus 7-8; the swell is the event, not the attack",
+    "register": "MIDI 50..84 (violin-led section; middle C = 60 = C3)",
+    "harmony": "Root, fifth and octave, with a ninth on major chords; thirds left to the synth brass",
+    "interplay": "Doubles the synth pad and the gated snare's size, leaving the vocal's octave clear",
+    "fake_signs": [
+      "Dry strings in a gated 80s mix",
+      "Section playing rhythmic stabs instead of long bows",
+      "No level lift between verse and chorus",
+      "Too much vibrato on a pad that should be even"
+    ],
+    "references": [
+      {
+        "artist": "Whitney Houston",
+        "title": "I Wanna Dance with Somebody",
+        "why": "Strings widening a gated chorus"
+      },
+      {
+        "artist": "Madonna",
+        "title": "Like a Prayer",
+        "why": "Choir and strings lifting the final section"
+      },
+      {
+        "artist": "Tears for Fears",
+        "title": "Everybody Wants to Rule the World",
+        "why": "Long pad under a pop groove"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+        "url": "",
+        "supports": "register, harmony"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, sections"
+      },
+      {
+        "source": "No dedicated method for 1980s pop strings found; the pad role is an arranging inference, so interplay is low",
+        "url": "",
+        "supports": "interplay (low only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Strings/dance-pop",
+    "genre": "Pop",
+    "instrument": "Strings",
+    "style": "dance-pop",
+    "app_id": null,
+    "also_called": [
+      "disco-strings",
+      "club-string-stabs"
+    ],
+    "era_region": "US and Europe, 1978-present",
+    "tempo_bpm": [
+      115,
+      128
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; strict 8th grid locked to the kick",
+    "setup": "Recorded section or a sampled disco string loop, bright and short, high-passed so the low end stays with the kick and bass",
+    "skeleton": "8th-note stabs of a root-fifth-octave voicing, accented on beats 1 and 3, cut off after an 8th so the offbeat hats stay audible. The section plays in the gaps, not through them.",
+    "figure_length_bars": 2,
+    "repetition": "The 8th stab pattern repeats for the whole section; the strings are a rhythmic layer, not a pad",
+    "variation": "Every 4 bars the 'and' of 3 opens to a ninth, and the last bar of a phrase answers with a rising pair of stabs",
+    "phrase_ends": "Phrases end on a ninth stab on the 'and' of 4, cut short before the next section",
+    "sections": {
+      "intro": "Stabs alone under the filtered kick",
+      "verse": "Stabs on beats 1 and 3 only",
+      "pre_chorus": "Stabs thin to quarter notes, then stop for 2 beats",
+      "chorus": "Full 8th stabs with ninth answers",
+      "bridge": "Strings out, one held note",
+      "breakdown": "One stab per bar",
+      "solo": "Stabs continue under the vocal ad-libs",
+      "outro": "Stabs stop on the final downbeat"
+    },
+    "dynamics": "Stabs at 6-7, short and even; the ninth answer is the only accent above 7",
+    "register": "MIDI 48..79 (violin and viola stabs; middle C = 60 = C3)",
+    "harmony": "Root, fifth and octave, with the ninth on major chords; no thirds in the low register",
+    "interplay": "Fills the gaps between the offbeat open hats and the bass octaves; never plays on the four-on-the-floor downbeat",
+    "fake_signs": [
+      "Strings sustaining through a four-on-the-floor chorus",
+      "Stabs on the downbeat with the kick",
+      "Long reverb tails on a part that needs a hard cut",
+      "Full triads in a low register, muddying the bass"
+    ],
+    "references": [
+      {
+        "artist": "Dua Lipa",
+        "title": "Love Again",
+        "why": "String stabs in a dance-pop chorus"
+      },
+      {
+        "artist": "Chic",
+        "title": "Le Freak",
+        "why": "Disco strings locked to a four-on-the-floor kick"
+      },
+      {
+        "artist": "Kylie Minogue",
+        "title": "Can't Get You Out of My Head",
+        "why": "Sparse string colour in a club mix"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+        "url": "",
+        "supports": "register, harmony"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "dynamics, interplay"
+      },
+      {
+        "source": "No dedicated method for disco string sections found; the stab pattern is drawn from recorded practice and marked medium",
+        "url": "",
+        "supports": "skeleton (medium only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Strings/synth-pop",
+    "genre": "Pop",
+    "instrument": "Strings",
+    "style": "synth-pop",
+    "app_id": null,
+    "also_called": [
+      "string-machine-pad",
+      "analog-strings"
+    ],
+    "era_region": "UK and Germany, 1980-1990 and 2006-present",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; machine-even, no vibrato",
+    "setup": "String machine or a sampled ensemble patch, wide and slightly detuned, long attack, no reverb beyond the patch's own",
+    "skeleton": "A pad on root, fifth and octave held for two beats and re-voiced at beat 3, even and without vibrato. The machine supplies the sustain the synth pad cannot.",
+    "figure_length_bars": 2,
+    "repetition": "The pad is a fixed 2-bar loop; the filter and the level move, the notes do not",
+    "variation": "The second half of the bar opens to a ninth once every 4 bars, and the final chorus doubles the top octave",
+    "phrase_ends": "The pad holds through the join; the machine's release is the only articulation",
+    "sections": {
+      "intro": "Pad alone under the arpeggio",
+      "verse": "Two-beat pad, narrow",
+      "pre_chorus": "Pad opens wide",
+      "chorus": "Full pad, doubled octave up",
+      "bridge": "Pad alone, arpeggio out",
+      "breakdown": "No strings under the vocal",
+      "solo": "Pad under the lead line",
+      "outro": "Final chord left to release"
+    },
+    "dynamics": "Pad at 5-6 throughout; the level changes only at section joins",
+    "register": "MIDI 43..76 (low ensemble register; middle C = 60 = C3)",
+    "harmony": "Root, fifth and octave only; a ninth is added only where the chord is static, because the pad has to fit any quality",
+    "interplay": "Sits under the arpeggio and above the bass, doubling the synth pad rather than the vocal",
+    "fake_signs": [
+      "Human vibrato on a machine string patch",
+      "Pad in the same register as the arpeggio",
+      "Hard attacks on a patch that should swell",
+      "Pad louder than the vocal in the verse"
+    ],
+    "references": [
+      {
+        "artist": "New Order",
+        "title": "Bizarre Love Triangle",
+        "why": "String-machine pad under a sequence"
+      },
+      {
+        "artist": "Pet Shop Boys",
+        "title": "West End Girls",
+        "why": "Sparse machine strings in a pop mix"
+      },
+      {
+        "artist": "Depeche Mode",
+        "title": "Enjoy the Silence",
+        "why": "Pad supporting a synth hook"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, skeleton"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+        "url": "",
+        "supports": "register, harmony"
+      },
+      {
+        "source": "No dedicated source for string-machine writing found; the pad role is an arranging inference, so interplay is low",
+        "url": "",
+        "supports": "interplay (low only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Strings/indie-pop",
+    "genre": "Pop",
+    "instrument": "Strings",
+    "style": "indie-pop",
+    "app_id": null,
+    "also_called": [
+      "cello-counterline",
+      "indie-string-answer"
+    ],
+    "era_region": "US and UK, 2004-present",
+    "tempo_bpm": [
+      100,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; loose, played by ear against a dry kit",
+    "setup": "One or two players (cello plus violin), close-miked in a room, no reverb added, bowing with little vibrato",
+    "skeleton": "A cello line holding the root for two beats, then answering on the fifth at the 'and' of 2 and the second at the 'and' of 4. The line is a countermelody to the vocal, not a pad.",
+    "figure_length_bars": 2,
+    "repetition": "The answer repeats every bar; the player is expected to vary the bow length by ear",
+    "variation": "The last answer of a phrase moves from the second to the fifth, or drops an octave",
+    "phrase_ends": "Phrases end on a long note that fades under the guitar, never with a flourish",
+    "sections": {
+      "intro": "Cello alone under the guitar riff",
+      "verse": "Root hold and two answers",
+      "pre_chorus": "Line moves to the fifth and stays",
+      "chorus": "Line doubles the guitar riff",
+      "bridge": "Strings out, one held note",
+      "breakdown": "No strings under the vocal",
+      "solo": "Cello takes the melody for 8 bars",
+      "outro": "One last note under the final chord"
+    },
+    "dynamics": "Line at 4-5, loose attack, no compression; the room is part of the sound",
+    "register": "MIDI 40..74 (cello and low violin; middle C = 60 = C3)",
+    "harmony": "Root, fifth and second, with the third only where the guitar leaves it out",
+    "interplay": "Answers the vocal at phrase ends and stays out of the guitar's midrange",
+    "fake_signs": [
+      "Cello playing a sustained pad instead of a line",
+      "Wide vibrato on a dry indie string part",
+      "Strings mixed louder than the vocal",
+      "Section playing block chords under a guitar riff"
+    ],
+    "references": [
+      {
+        "artist": "Arcade Fire",
+        "title": "Wake Up",
+        "why": "Strings entering as the arrangement lifts"
+      },
+      {
+        "artist": "Sufjan Stevens",
+        "title": "Chicago",
+        "why": "Room-recorded strings under a vocal"
+      },
+      {
+        "artist": "Phoenix",
+        "title": "1901",
+        "why": "Arrangement space a single line can use"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+        "url": "",
+        "supports": "register, harmony"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "dynamics, setup"
+      },
+      {
+        "source": "No dedicated method for indie pop strings found; the counterline is drawn from recorded practice and marked medium",
+        "url": "",
+        "supports": "skeleton (medium only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Strings/acoustic-pop",
+    "genre": "Pop",
+    "instrument": "Strings",
+    "style": "acoustic-pop",
+    "app_id": null,
+    "also_called": [
+      "solo-cello-pop",
+      "songwriter-strings"
+    ],
+    "era_region": "US and UK, 2000-present",
+    "tempo_bpm": [
+      80,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; free phrasing around the vocal",
+    "setup": "One cello, close-miked with a room pair, soft bow, no mute, played an octave below the vocal",
+    "skeleton": "A single cello holding the root for two beats and the fifth for two, an octave below the vocal. One player, no section, and the rests carry as much weight as the notes.",
+    "figure_length_bars": 2,
+    "repetition": "The two holds repeat, but the bow length is varied by ear",
+    "variation": "One phrase in four ends on the sixth, and the last chorus holds the fifth for two bars",
+    "phrase_ends": "Phrases end on a long fifth that fades under the vocal",
+    "sections": {
+      "intro": "No strings, or one long note under the piano",
+      "verse": "One root hold per bar",
+      "pre_chorus": "Fifth added, slightly louder",
+      "chorus": "Long notes between vocal lines",
+      "bridge": "Strings out for the stripped bar",
+      "breakdown": "No strings",
+      "solo": "Cello takes the melody for 8 bars",
+      "outro": "One last fifth, left to fade"
+    },
+    "dynamics": "Holds at 4-5 with a soft attack; the cello never rises above the guitar",
+    "register": "MIDI 40..76 (cello mid register; middle C = 60 = C3)",
+    "harmony": "Root and fifth, with the sixth as the only colour tone; thirds left to the vocal",
+    "interplay": "Fills the gaps between vocal lines and doubles the piano's bass note at phrase ends",
+    "fake_signs": [
+      "Sampled strings with no bow change",
+      "Cello playing a busy line through the vocal",
+      "Section-sized voicing from a single player",
+      "Long reverb on an intimate acoustic mix"
+    ],
+    "references": [
+      {
+        "artist": "Sara Bareilles",
+        "title": "Love Song",
+        "why": "Single string colour under a piano"
+      },
+      {
+        "artist": "Ed Sheeran",
+        "title": "Thinking Out Loud",
+        "why": "The space a lone cello has to work in"
+      },
+      {
+        "artist": "Jason Mraz",
+        "title": "I'm Yours",
+        "why": "Light arrangement with room for one line"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+        "url": "",
+        "supports": "register, harmony"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "dynamics"
+      },
+      {
+        "source": "No dedicated source for solo cello in acoustic pop found; the role is an arranging inference, so interplay is low",
+        "url": "",
+        "supports": "interplay (low only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Strings/power-ballad",
+    "genre": "Pop",
+    "instrument": "Strings",
+    "style": "power-ballad",
+    "app_id": null,
+    "also_called": [
+      "ballad-string-section",
+      "stadium-strings"
+    ],
+    "era_region": "US and UK, 1984-present",
+    "tempo_bpm": [
+      65,
+      85
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; slow bows with a long swell",
+    "setup": "Large section (24 or more players on the record, divisi in the arrangement), wide and slow, long attack, big room",
+    "skeleton": "The section holds root, fifth and octave for two beats, re-voices to R+5+9 at beat 3 and swells. Divisia splits the violins above the violas, and the basses double the piano's left hand.",
+    "figure_length_bars": 2,
+    "repetition": "The pad repeats bar for bar for the whole verse; only the swell into the chorus changes its weight",
+    "variation": "The second half of the bar opens to a ninth in the pre-chorus, and the final chorus adds divisi above the staff",
+    "phrase_ends": "Phrases hold through the bar line and swell into the chorus; the section never re-attacks mid-phrase",
+    "sections": {
+      "intro": "No strings, piano and pad only",
+      "verse": "One long voicing per bar, low",
+      "pre_chorus": "Voicing opens to R+5+9 and swells",
+      "chorus": "Full section, doubled octave up",
+      "bridge": "Strings out, then a single held chord",
+      "breakdown": "Section down to one note",
+      "solo": "Long chords under the guitar solo",
+      "outro": "Final chord held to silence"
+    },
+    "dynamics": "Verse 4, chorus 7-8; the swell is driven by bow speed, not by adding players",
+    "register": "MIDI 40..84 (violins up to the top of the working range; middle C = 60 = C3)",
+    "harmony": "Root, fifth and octave, with the third on major chords and the ninth in the pre-chorus; divisi splits the violins above the violas",
+    "interplay": "Sits under the piano and vocal, doubling the horn pad rather than the melody",
+    "fake_signs": [
+      "Strings with a fast attack in a slow ballad",
+      "Section in the same octave as the vocal",
+      "No dynamic swell between verse and final chorus",
+      "Every bar re-attacked instead of held"
+    ],
+    "references": [
+      {
+        "artist": "Adele",
+        "title": "Set Fire to the Rain",
+        "why": "String swell into a final chorus"
+      },
+      {
+        "artist": "Celine Dion",
+        "title": "It's All Coming Back to Me Now",
+        "why": "Wide string pad under a large vocal"
+      },
+      {
+        "artist": "Bon Jovi",
+        "title": "Always",
+        "why": "Strings adding weight in the chorus"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+        "url": "",
+        "supports": "register, harmony, setup"
+      },
+      {
+        "source": "Bobby Owsinski, The Mixing Engineer's Handbook, 2017",
+        "url": "",
+        "supports": "dynamics"
+      },
+      {
+        "source": "No dedicated method for ballad string sections found; the pad role is an arranging inference, so interplay is low",
+        "url": "",
+        "supports": "interplay (low only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Strings/k-pop",
+    "genre": "Pop",
+    "instrument": "Strings",
+    "style": "k-pop",
+    "app_id": null,
+    "also_called": [
+      "idol-strings",
+      "kpop-orchestral-hits"
+    ],
+    "era_region": "South Korea, 2010-present",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; hard quantised stabs",
+    "setup": "Recorded section or a sampled string stack, bright and dry, compressed hard, panned wide against the synths",
+    "skeleton": "Orchestral stabs on beat 1, the 'and' of 2, beat 3 and the 'and' of 4, cut short with the band's stops. The strings are part of the percussion as much as the harmony.",
+    "figure_length_bars": 2,
+    "repetition": "The four stabs keep the same rhythm in every section; only the voicing and the level change",
+    "variation": "One bar in four opens the beat-3 stab to a ninth, and the 8-bar boundary adds a rising pair of stabs",
+    "phrase_ends": "Every 8 bars ends with a rising pair of stabs timed with the band's stop",
+    "sections": {
+      "intro": "One stab on the hook motif",
+      "verse": "Stabs on beat 1 and the 'and' of 2",
+      "pre_chorus": "All four stabs, thinner voicing",
+      "chorus": "Full four stabs, doubled octave up",
+      "bridge": "Strings out for 4 bars",
+      "breakdown": "Single stab before the drop",
+      "solo": "Dance break: stabs trade with the synth",
+      "outro": "Hard stop on beat 1 after the last stab"
+    },
+    "dynamics": "Stabs at 7-9, all short; the first stab of the bar is the loudest",
+    "register": "MIDI 48..81 (violin and viola stabs; middle C = 60 = C3)",
+    "harmony": "Root, fifth and octave, with the ninth as the only colour; thirds from the keys",
+    "interplay": "Locks with the claps and the band's stops; leaves the vocal's midrange open between stabs",
+    "fake_signs": [
+      "Section sustaining behind a dance break",
+      "One static four-stab loop with no 8-bar rise",
+      "Stabs that ignore the band's choreographed stops",
+      "Strings buried under synths in the chorus"
+    ],
+    "references": [
+      {
+        "artist": "BTS",
+        "title": "Dynamite",
+        "why": "String stabs locked to a pop arrangement"
+      },
+      {
+        "artist": "TWICE",
+        "title": "Fancy",
+        "why": "Short section hits under a dance chorus"
+      },
+      {
+        "artist": "Red Velvet",
+        "title": "Psycho",
+        "why": "Strings entering where the arrangement lifts"
+      }
+    ],
+    "sources": [
+      {
+        "source": "John Seabrook, The Song Machine, 2015",
+        "url": "",
+        "supports": "sections, interplay (medium only)"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+        "url": "",
+        "supports": "register, harmony"
+      },
+      {
+        "source": "No dedicated English-language method for K-pop string writing found",
+        "url": "",
+        "supports": "sections, interplay (low only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Strings/j-pop",
+    "genre": "Pop",
+    "instrument": "Strings",
+    "style": "j-pop",
+    "app_id": null,
+    "also_called": [
+      "kayokyoku-strings",
+      "bright-pop-string-line"
+    ],
+    "era_region": "Japan, 1995-present",
+    "tempo_bpm": [
+      120,
+      180
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; bright 8ths slightly ahead of the beat",
+    "setup": "Recorded section, bright and tight, close-miked so the bowing reads through a busy mix",
+    "skeleton": "An 8th-note line on root, fifth, octave and fifth, doubled by the piano's right hand and phrased with the drums. The strings carry motion, not just pad.",
+    "figure_length_bars": 2,
+    "repetition": "The line repeats every 2 bars; it doubles the piano hook rather than improvising",
+    "variation": "Beat 4 rises to the octave once every 4 bars, and the last bar of a section doubles in octaves",
+    "phrase_ends": "Phrases end on a rising 16th run to the octave in the last beat, cut with the band",
+    "sections": {
+      "intro": "Line alone with the piano hook",
+      "verse": "Line at low level, first two beats only",
+      "pre_chorus": "Full line, brighter",
+      "chorus": "Line doubled octave up",
+      "bridge": "Strings out, one held note",
+      "breakdown": "Single note under the piano",
+      "solo": "Line answers the lead melody",
+      "outro": "Line lands on the final unison hit"
+    },
+    "dynamics": "Line at 6-7 with an even attack; the section stays under the piano's top voice",
+    "register": "MIDI 52..86 (violin-led, bright register; middle C = 60 = C3)",
+    "harmony": "Root, fifth, octave and ninth, with the third added in the last bar of a phrase where the chord is known",
+    "interplay": "Doubles the piano's right hand and answers the vocal at phrase ends",
+    "fake_signs": [
+      "Slow sustained strings in a fast J-pop chorus",
+      "Strings playing the vocal melody instead of the piano hook",
+      "Dull, dark tone beside a bright piano",
+      "No octave doubling in the final chorus"
+    ],
+    "references": [
+      {
+        "artist": "Official HIGE DANdism",
+        "title": "Pretender",
+        "why": "Strings doubling a piano hook"
+      },
+      {
+        "artist": "Kenshi Yonezu",
+        "title": "Lemon",
+        "why": "Bright string motion in a chorus"
+      },
+      {
+        "artist": "YOASOBI",
+        "title": "Yoru ni Kakeru",
+        "why": "Dense arrangement where strings must stay tight"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+        "url": "",
+        "supports": "register, harmony"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "sections (medium only, arrangement context)"
+      },
+      {
+        "source": "No dedicated English-language method for J-pop strings found",
+        "url": "",
+        "supports": "sections, interplay (low only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Strings/city-pop",
+    "genre": "Pop",
+    "instrument": "Strings",
+    "style": "city-pop",
+    "app_id": null,
+    "also_called": [
+      "aor-strings",
+      "tokyo-studio-strings"
+    ],
+    "era_region": "Japan, 1978-1990",
+    "tempo_bpm": [
+      95,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none to very light; the section sits inside the studio pocket",
+    "setup": "Mid-sized section, close-miked and dry, panned wide against the Rhodes, with a fast bow and little vibrato",
+    "skeleton": "A pad on root, fifth and octave held for two beats, with a ninth added on the 'and' of 2 and the 'and' of 4. The section adds gloss to the chords without taking the melody.",
+    "figure_length_bars": 2,
+    "repetition": "The pad repeats for 8 bars; the section answers the Rhodes comping",
+    "variation": "A new pad attack lands on beat 4 once every 2 bars, and the last phrase doubles the top line",
+    "phrase_ends": "Phrases end with a ninth on the 'and' of 4, bowed through the join rather than re-attacked",
+    "sections": {
+      "intro": "Pad under the Rhodes hook",
+      "verse": "Two-beat pad, narrow",
+      "pre_chorus": "Pad opens to the ninth",
+      "chorus": "Full pad with 8th-note motion",
+      "bridge": "Strings out, one held chord",
+      "breakdown": "Single chord per bar",
+      "solo": "Pad under the synth or sax solo",
+      "outro": "Pad continues into the fade"
+    },
+    "dynamics": "Pad at 5-6, even and glossy; the ninth answers are the only accents",
+    "register": "MIDI 48..81 (violin and viola section; middle C = 60 = C3)",
+    "harmony": "Root, fifth, octave and ninth; the seventh comes from the Rhodes, not the strings",
+    "interplay": "Sits above the Rhodes and below the vocal, answering the keys on the offbeats",
+    "fake_signs": [
+      "Dry strings with no gloss in an 80s city-pop mix",
+      "Pad in the same register as the Rhodes",
+      "Section playing the vocal melody",
+      "Pad attacking on every 8th, so the gloss turns into a rhythm part"
+    ],
+    "references": [
+      {
+        "artist": "Tatsuro Yamashita",
+        "title": "Ride on Time",
+        "why": "String gloss over a boogie groove"
+      },
+      {
+        "artist": "Mariya Takeuchi",
+        "title": "Plastic Love",
+        "why": "Strings answering a Rhodes hook"
+      },
+      {
+        "artist": "Toshiki Kadomatsu",
+        "title": "If You...",
+        "why": "Lush pad over extended chords"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+        "url": "",
+        "supports": "register, harmony"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony (medium only, voicing context)"
+      },
+      {
+        "source": "No dedicated English-language method for city pop strings found",
+        "url": "",
+        "supports": "sections, interplay (low only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  }
+]

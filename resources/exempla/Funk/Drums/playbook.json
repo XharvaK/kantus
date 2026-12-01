@@ -1,0 +1,634 @@
+[
+  {
+    "id": "Funk/Drums/70s-funk",
+    "genre": "Funk",
+    "instrument": "Drums",
+    "style": "70s-funk",
+    "app_id": "funk",
+    "also_called": [
+      "James Brown funk",
+      "jb-funk",
+      "classic funk"
+    ],
+    "era_region": "US, about 1968-1979",
+    "tempo_bpm": [
+      95,
+      115
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light, long 16th about 55-58% on some recordings; figures stay on the straight grid",
+    "setup": "20 or 22 inch kick with an open front head, 14 inch snare tuned high with light muffling, 14 inch hi-hats, one rack and one floor tom, 18 inch crash; rimshots on the backbeat, thin sticks",
+    "skeleton": "Kick lands on the One and again on beat 3, with a pickup on the 'a' of 2; snare answers beats 2 and 4 with soft ghosts on the 'a' of 1 and the 'and' of 3; closed hats mark the 8th pulse and open on the 'and' of 4; fills are short snare-and-tom figures in the last beat.",
+    "figure_length_bars": 1,
+    "repetition": "The same 1-bar cell for 8 or 16 bars; the arrangement changes around the drummer, not the other way round",
+    "variation": "Every 4 or 8 bars it adds or moves one kick and one ghost note, or moves the open hat from the 'and' of 4 to the 'and' of 3",
+    "phrase_ends": "A 1-beat snare and tom pickup at the end of bar 4; a 2-beat descending tom fill at bar 8 into the next section",
+    "sections": {
+      "intro": "States the One with bass for 2 or 4 bars; adds the scratch or clavinet and a snare pickup, no crash yet.",
+      "verse": "Core vamp: kick on 1 and 3, snare on 2 and 4 with ghosts, 8th hats, open hat on the 'and' of 4.",
+      "pre_chorus": "Usually no separate pre-chorus; a 2-bar horn build and a beat-4 snare pickup lead in.",
+      "chorus": "Chant vocal, louder snare, 16th hats, crash on bar 1 only, bass octave pops.",
+      "bridge": "Horn break or breakdown to drums and bass; moves to toms and drops the hats.",
+      "breakdown": "Drops to the One or a bass riff, then re-enters on a crash after 4 or 8 bars.",
+      "solo": "Keeps the verse cell under the solo and lifts only the 8-bar fills.",
+      "outro": "Vamp and fade, or a final hit on the One with a long ring-out."
+    },
+    "dynamics": "Backbeat 7-9, ghost notes 1-3, hats 4-6; the One is the loudest kick and the open hat is the brightest cymbal",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and bass share the One; the kick lands on the 'a' of 2 while the bass answers on the 'and'; the snare leaves the offbeat 16ths to the guitar scratch and clavinet; hats stay below the vocal",
+    "fake_signs": [
+      "Every 16th filled by every player, so the One stops being the loudest event",
+      "Ghost notes as loud and long as the backbeat",
+      "A crash on bars 3 and 7 instead of the section line",
+      "Kick and bass playing different accents",
+      "A rock fill that runs through beat 4 and steps on the vocal pickup"
+    ],
+    "references": [
+      {
+        "artist": "James Brown",
+        "title": "Cold Sweat",
+        "why": "The One, the ghost-note snare and the horn answers in their clearest form"
+      },
+      {
+        "artist": "The Meters",
+        "title": "Cissy Strut",
+        "why": "A two-bar organ-and-drums pocket with almost nothing in it"
+      },
+      {
+        "artist": "Kool & the Gang",
+        "title": "Jungle Boogie",
+        "why": "Chant chorus over a clipped 16th bass and a tight backbeat"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Allan Slutsky and Chuck Silverman, The Funkmasters: The Great James Brown Rhythm Sections 1960-1973",
+        "url": "",
+        "supports": "skeleton, phrase_ends, interplay"
+      },
+      {
+        "source": "Jim Payne, Funk Drumming",
+        "url": "",
+        "supports": "skeleton, dynamics, phrase_ends"
+      },
+      {
+        "source": "Rick Latham, Advanced Funk Studies",
+        "url": "",
+        "supports": "skeleton, variation"
+      },
+      {
+        "source": "The Lucerne Groove Library (2026 Expansion)",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "repetition, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Funk/Drums/p-funk",
+    "genre": "Funk",
+    "instrument": "Drums",
+    "style": "p-funk",
+    "app_id": null,
+    "also_called": [
+      "Parliament-Funkadelic",
+      "P-Funk",
+      "pfunk"
+    ],
+    "era_region": "US, about 1975-1983",
+    "tempo_bpm": [
+      92,
+      112
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the backbeat sits slightly behind the grid, but the figures are written straight",
+    "setup": "22 or 24 inch kick, deep 14 inch snare with a damped ring, 15 inch hats, two toms, 20 inch crash; a drum machine or hand percussion may sit under the kit",
+    "skeleton": "Kick on the One and beat 3 with a pickup on the 'e' of 4; snare on 2 and 4 with a fat, slightly flammed attack and ghosts around it; 8th hats with an open bark on the 'and' of 2; toms answer at the end of 2-bar phrases; the middle of the bar stays open.",
+    "figure_length_bars": 1,
+    "repetition": "A 1- or 2-bar cell repeated for long stretches; the toms change every 4 bars",
+    "variation": "Adds a tom answer at the 4-bar line, opens the hat on the 'and' of 2, and drops the kick from beat 3 for one bar",
+    "phrase_ends": "A 1-bar tom and snare answer at the 8-bar line, often landing late on the 'a' of 4",
+    "sections": {
+      "intro": "A chant, synth sweep or bass riff starts; enters with a tom pickup and saves the crash.",
+      "verse": "Sparse chant or lead vocal; kick on the One, heavy snare on 2 and 4, long 8th hats.",
+      "pre_chorus": "A 2- or 4-bar horn or guitar build with a stop on beat 4.",
+      "chorus": "Group chant, bigger snare, open hats, synth lead or horn hook, crash on bar 1.",
+      "bridge": "Breakdown to drums, bass and percussion, or a synth solo over the vamp.",
+      "breakdown": "Everything but the One drops; a vocal call or synth sweep brings the band back.",
+      "solo": "Guitar or synth over the verse vamp; fills only at 8-bar lines.",
+      "outro": "Chant tag, final One, or long fade; live versions segue without a stop."
+    },
+    "dynamics": "Heavy backbeat 8-9, ghost notes 1-3, hats 5-6; the kick is round rather than clicky and the snare is the loudest voice",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and bass lock on the One; the snare leaves the middle of the bar to the chant; toms answer the horns at phrase ends",
+    "fake_signs": [
+      "A tight, fast James Brown groove instead of the heavy P-Funk walk",
+      "Every drum hit quantised to the same length, so the fat flam disappears",
+      "No tom answers at the 4- and 8-bar lines",
+      "Hats played as 16ths with no open bark",
+      "A dry, close sound with no room around the snare"
+    ],
+    "references": [
+      {
+        "artist": "Parliament",
+        "title": "Give Up the Funk (Tear the Roof off the Sucker)",
+        "why": "Group chant over a heavy, spaced-out backbeat"
+      },
+      {
+        "artist": "Funkadelic",
+        "title": "One Nation Under a Groove",
+        "why": "Long vamp, simple bass and a laid-back snare"
+      },
+      {
+        "artist": "Bootsy Collins",
+        "title": "I'd Rather Be with You",
+        "why": "Round bass, wide space and a slow, fat pocket"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rickey Vincent, Funk: The Music, the People, and the Rhythm of the One, 1996",
+        "url": "",
+        "supports": "era_region, sections, references"
+      },
+      {
+        "source": "Jim Payne, Funk Drumming",
+        "url": "",
+        "supports": "skeleton, dynamics, phrase_ends"
+      },
+      {
+        "source": "No dedicated P-Funk rhythm-section method found; the idiom is described from adjacent funk, rock and jazz methods and from the recordings listed",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Funk/Drums/minneapolis-funk",
+    "genre": "Funk",
+    "instrument": "Drums",
+    "style": "minneapolis-funk",
+    "app_id": null,
+    "also_called": [
+      "Minneapolis sound",
+      "prince-funk"
+    ],
+    "era_region": "Minneapolis, US, about 1981-1989",
+    "tempo_bpm": [
+      100,
+      118
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the machine grid is rigid and the live kit plays around it",
+    "setup": "LinnDrum or Oberheim DMX layered with a tight live kit: short deep kick, dry gated snare, narrow 14 inch hats, handclaps, two toms; the machine supplies the backbeat and the drummer plays the fills",
+    "skeleton": "Programmed kick on the One, the 'and' of 2, beat 3 and the 'and' of 4; machine snare or clap on 2 and 4; 16th closed hats; live snare fills and ghost notes fill the gaps; every sound is clipped and dry.",
+    "figure_length_bars": 1,
+    "repetition": "A 1- or 2-bar machine cell repeated for 8 or 16 bars, with live fills only at section lines",
+    "variation": "Adds a live snare fill in the last beat of bar 4, a clap pickup on the 'a' of 4, or a tom answer at bar 8",
+    "phrase_ends": "A short machine-like snare or tom burst in the last beat of bar 4; a 1-bar live fill into the chorus",
+    "sections": {
+      "intro": "Machine groove, synth hook or guitar scratch; vocals often start over drums only.",
+      "verse": "Sparse machine pulse, clipped bass, short key stabs, dry snare and clap.",
+      "pre_chorus": "2-bar snare build and synth riser, then a beat-4 stop.",
+      "chorus": "Louder clap and snare, open hats, synth-brass stabs, crash on bar 1.",
+      "bridge": "Breakdown to machine and vocal, or a guitar solo over the same grid.",
+      "breakdown": "Drums and bass only, or a capella vocal with handclaps.",
+      "solo": "Guitar or synth over the verse groove; live fills replace the machine fill.",
+      "outro": "Extended groove with ad-libs and edits, hard stop or fade."
+    },
+    "dynamics": "Clap and snare 8-9, ghost notes 2-3, hats 4-6; the machine backbeat is even and the live fills are the only loose element",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and synth bass share the machine grid; the dry snare leaves the offbeats to the clavinet and guitar scratch; the live kit fills only where the vocal rests",
+    "fake_signs": [
+      "A fully quantised live kit, so the fills lose their push and pull",
+      "A big rock snare instead of a clipped machine clap",
+      "No difference between the machine verse and the live chorus",
+      "Hats too washy and long for the dry Minneapolis sound",
+      "Bass and kick playing different grid positions"
+    ],
+    "references": [
+      {
+        "artist": "Prince",
+        "title": "1999",
+        "why": "Machine grid, clipped snare and synth stabs"
+      },
+      {
+        "artist": "The Time",
+        "title": "Jungle Love",
+        "why": "Live kit over a hard Minneapolis groove"
+      },
+      {
+        "artist": "Prince",
+        "title": "Let's Work",
+        "why": "Dry, syncopated funk with a dominant One"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rickey Vincent, Funk: The Music, the People, and the Rhythm of the One, 1996",
+        "url": "",
+        "supports": "era_region, sections, references"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "No dedicated Minneapolis-sound rhythm-section method found; the idiom is described from adjacent funk, rock and jazz methods and from the recordings listed",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Funk/Drums/funk-rock",
+    "genre": "Funk",
+    "instrument": "Drums",
+    "style": "funk-rock",
+    "app_id": null,
+    "also_called": [
+      "funk metal",
+      "funk punk"
+    ],
+    "era_region": "US and UK, about 1985-present",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a hard rock backbeat",
+    "setup": "22 inch kick, 14 inch snare tuned medium-high, 14 inch hats, two toms, 18 and 20 inch crashes, optional china; heavier sticks than 70s funk",
+    "skeleton": "Kick on the One and beat 3 with a 16th push after the One and an 'a'-of-3 pickup; snare on 2 and 4 as a rock hit with funk ghosts around it; 8th hats or ride; crash on section downbeats only; fills in the last beat.",
+    "figure_length_bars": 1,
+    "repetition": "A 1-bar cell for 8 bars, with a riff-based arrangement and fills at 4- and 8-bar lines",
+    "variation": "Adds a kick double before beat 3, a ghost note on the 'e' of 2, or moves from hats to ride in the chorus",
+    "phrase_ends": "A 1-beat snare and tom fill at bar 4; a 2-beat tom and crash fill at bar 8",
+    "sections": {
+      "intro": "Guitar and bass state the riff; drums enter with a crash and a 1-bar fill.",
+      "verse": "Riff under the vocal, tight drums, sparse keys, no crash.",
+      "pre_chorus": "4-bar snare crescendo and a stop on beat 4.",
+      "chorus": "Bigger snare, crash on bar 1, distorted bass, guitar and keys double the hook.",
+      "bridge": "Riff break or half-time groove, then a drum fill back in.",
+      "breakdown": "Drums and bass riff only, or a guitar solo with stop-time hits.",
+      "solo": "Over the verse riff with a heavier backbeat and crash accents.",
+      "outro": "Riff and fade, or a final unison hit with a ring-out."
+    },
+    "dynamics": "Snare 8-9, kick 7-9, hats 5-7, ghosts 1-3; the backbeat is heavier and the cymbals louder than in 70s funk",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and bass lock to the guitar riff; the snare leaves the 16th gaps to the riff; crash only at section changes",
+    "fake_signs": [
+      "The funk ghosts removed, leaving a plain rock beat",
+      "Crash on every bar, so the riff loses weight",
+      "A long rock tom run that steps on the vocal",
+      "Hats too washy and loud under the riff",
+      "Kick and bass not locked to the same riff accents"
+    ],
+    "references": [
+      {
+        "artist": "Red Hot Chili Peppers",
+        "title": "Give It Away",
+        "why": "Distorted bass riff locked to a hard backbeat"
+      },
+      {
+        "artist": "Living Colour",
+        "title": "Cult of Personality",
+        "why": "Funk ghosts inside a rock kit and a riff-led arrangement"
+      },
+      {
+        "artist": "Extreme",
+        "title": "Get the Funk Out",
+        "why": "Slap bass and a rock chorus built on a funk pocket"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Jim Payne, Funk Drumming",
+        "url": "",
+        "supports": "skeleton, dynamics, phrase_ends"
+      },
+      {
+        "source": "Allan Slutsky and Chuck Silverman, The Funkmasters: The Great James Brown Rhythm Sections 1960-1973",
+        "url": "",
+        "supports": "skeleton, phrase_ends, interplay"
+      },
+      {
+        "source": "Tommy Igoe, Groove Essentials 1.0, 2006",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Funk/Drums/go-go",
+    "genre": "Funk",
+    "instrument": "Drums",
+    "style": "go-go",
+    "app_id": null,
+    "also_called": [
+      "DC go-go",
+      "chuck-brown style"
+    ],
+    "era_region": "Washington, D.C., about 1976-present",
+    "tempo_bpm": [
+      92,
+      108
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "16th-note swing, long-short about 60-66%; 24 steps per bar on the triplet grid",
+    "setup": "Kit plus congas, rototoms and cowbell (kit only here): 14 inch snare with a loose, crackling backbeat, 14 inch hats, two toms, crash; the pocket is carried by the hands as much as the feet",
+    "skeleton": "Kick on every beat with a push on the 'and' of 2; snare on 2 and 4 with a stream of ghost notes; hats on the swung 8ths with shaker filling the swung 16ths; tom and snare answers at the end of each 4-bar phrase.",
+    "figure_length_bars": 1,
+    "repetition": "A 1-bar cell for long stretches, with percussion and chant carrying the changes",
+    "variation": "Adds a ghost note, a hat open on the 'and' of 3, or a tom answer in the last group of the bar",
+    "phrase_ends": "A 1-group tom and snare answer at the 4-bar line; a 2-group percussion-style fill at the 8-bar line",
+    "sections": {
+      "intro": "Percussion and chant start, then the kit enters with a tom or snare pickup.",
+      "verse": "Call-and-response vocal over the pocket; bass simple, keys sparse, ghost notes continuous.",
+      "pre_chorus": "Usually no separate pre-chorus; a 2-bar percussion build and a chant lift.",
+      "chorus": "Full chant, louder snare, congas and cowbell up, horns answer, crash only on bar 1.",
+      "bridge": "Percussion break with rototoms and congas; kit drops to rim or hat.",
+      "breakdown": "Chant and percussion only, then a snare roll back in.",
+      "solo": "Horn or guitar over the vamp; percussion continues, kit keeps the pocket.",
+      "outro": "Chant and percussion fade, or segue into the next song."
+    },
+    "dynamics": "Snare 7-9 with many 1-3 ghosts, hats 4-6, kick 7-9; the backbeat is loose and the ghost notes are continuous",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and bass lock on every beat; the snare and percussion fill the swung 16ths; the kit leaves the chant's rhythm to the voice and congas",
+    "fake_signs": [
+      "Straight 16ths, so the go-go swing disappears",
+      "A tight quantised snare with no ghost notes",
+      "No percussion layer under the kit",
+      "A busy bass that fights the kick",
+      "Hard stops between sections when go-go keeps running"
+    ],
+    "references": [
+      {
+        "artist": "Trouble Funk",
+        "title": "Pump Me Up",
+        "why": "Percussion-heavy go-go pocket with a chant hook"
+      },
+      {
+        "artist": "E.U.",
+        "title": "Da Butt",
+        "why": "Swung 16ths, congas and a loose backbeat"
+      },
+      {
+        "artist": "Chuck Brown & the Soul Searchers",
+        "title": "Bustin' Loose",
+        "why": "The original go-go groove and call-and-response"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Kip Lornell and Charles C. Stephenson Jr., The Beat: Go-Go Music from Washington, D.C., 2009",
+        "url": "",
+        "supports": "era_region, sections, references"
+      },
+      {
+        "source": "No dedicated go-go drum method found; the idiom is described from adjacent funk, rock and jazz methods and from the recordings listed",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Funk/Drums/jazz-funk",
+    "genre": "Funk",
+    "instrument": "Drums",
+    "style": "jazz-funk",
+    "app_id": null,
+    "also_called": [
+      "fusion funk",
+      "jazz-fusion groove"
+    ],
+    "era_region": "US, about 1970-1980",
+    "tempo_bpm": [
+      95,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a lighter, more dynamic touch",
+    "setup": "18 or 20 inch kick, coated 14 inch snare, 14 inch hats, ride cymbal, two toms, crash; light sticks or brushes possible",
+    "skeleton": "Kick on the One and the 'a' of 2, snare on 2 and 4 with soft ghosts, ride 8ths with a slight swing inflection, hi-hat pedal on 2 and 4; the groove is softer and more dynamic than 70s funk.",
+    "figure_length_bars": 1,
+    "repetition": "A 1- or 2-bar cell for 8 or 16 bars, with ride and comping changes at section lines",
+    "variation": "Moves from hats to ride, adds a ghost note on the 'e' of 3, or opens the hi-hat on the 'and' of 4",
+    "phrase_ends": "A 1-beat snare and tom fill at bar 4; a 2-beat ride-and-tom fill at bar 8",
+    "sections": {
+      "intro": "Rhodes or synth vamp, bass pickup, drums enter with ride.",
+      "verse": "Head or verse melody over the vamp; comping sparse, bass melodic, ride 8ths.",
+      "pre_chorus": "2- or 4-bar harmonic lift or stop before the solo.",
+      "chorus": "Head returns with fuller voicings, louder snare, synth or horn hook.",
+      "bridge": "New key or mode for 8 bars, often with a stop-time figure.",
+      "breakdown": "Bass and drums only, or Rhodes and vocal, before the solo.",
+      "solo": "Over the vamp; moves to ride, comping more syncopated.",
+      "outro": "Vamp and fade, or a final extended chord with a ring-out."
+    },
+    "dynamics": "Snare 6-8, ride 5-7, ghosts 1-2; dynamics follow the soloist rather than a fixed backbeat level",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and bass lock on the One and the 'a' of 2; ride and hats leave the comping space; the snare stays soft under the Rhodes",
+    "fake_signs": [
+      "A loud 70s funk loop with no ride or dynamic shading",
+      "Every ghost note at the same volume",
+      "No difference between the head and the solo",
+      "Crash on every section instead of the arrangement",
+      "Bass and drums both busy in the same register"
+    ],
+    "references": [
+      {
+        "artist": "Herbie Hancock",
+        "title": "Chameleon",
+        "why": "A 16th funk vamp with jazz harmony and a synth lead"
+      },
+      {
+        "artist": "Herbie Hancock",
+        "title": "Actual Proof",
+        "why": "Busy jazz-funk drums under Rhodes and synth"
+      },
+      {
+        "artist": "Weather Report",
+        "title": "Birdland",
+        "why": "A composed head over a funk-rock-jazz pulse"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Jim Payne, Funk Drumming",
+        "url": "",
+        "supports": "skeleton, dynamics, phrase_ends"
+      },
+      {
+        "source": "Tommy Igoe, Groove Essentials 1.0, 2006",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Funk/Drums/boogie",
+    "genre": "Funk",
+    "instrument": "Drums",
+    "style": "boogie",
+    "app_id": null,
+    "also_called": [
+      "electro-funk",
+      "80s boogie"
+    ],
+    "era_region": "US and UK, about 1980-1987",
+    "tempo_bpm": [
+      108,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; machine-tight 16ths",
+    "setup": "Drum machine plus live kit or a hybrid: four-on-the-floor kick, clap or dry snare on 2 and 4, open hats on the offbeats, shaker 16ths, gated snare",
+    "skeleton": "Kick on each beat, clap or snare on 2 and 4, open hat on every offbeat 8th, shaker 16ths, a ghost snare on the 'and' of 4; fills are short machine-like snare or tom bursts.",
+    "figure_length_bars": 1,
+    "repetition": "A 1-bar machine cell for 8 or 16 bars, with breaks and edits at section lines",
+    "variation": "Adds a clap pickup on the 'a' of 4, a tom answer in the last beat, or drops the kick for one beat before the chorus",
+    "phrase_ends": "A 1-beat snare or tom burst at bar 4; a 1-bar machine-style fill at bar 8",
+    "sections": {
+      "intro": "Drum machine, octave bass and a synth chord hook; a 1-bar clap count.",
+      "verse": "Machine groove, light vocal, bass octaves, sparse keys, no crash.",
+      "pre_chorus": "4-bar snare roll or synth riser and a stop on beat 4.",
+      "chorus": "Full clap and snare, open hats, synth-brass stabs, crash on bar 1.",
+      "bridge": "Breakdown to machine and vocal, or a synth solo over the groove.",
+      "breakdown": "Drums and bass only with handclaps and vocal ad-libs.",
+      "solo": "Synth or guitar over the verse groove.",
+      "outro": "Extended groove with edits, hard stop or fade."
+    },
+    "dynamics": "Kick 8-9 on every beat, clap and snare 7-9, open hats 5-6, shaker 2-3; even and dry",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and octave bass lock on every beat; open hats and shaker fill the offbeats; the clap leaves the 16ths to the synth chords",
+    "fake_signs": [
+      "No four-on-the-floor kick, so the boogie pulse disappears",
+      "Closed 16ths instead of open offbeat hats",
+      "A live room sound instead of a dry machine sound",
+      "No clap layer on 2 and 4",
+      "A rock fill that breaks the machine grid"
+    ],
+    "references": [
+      {
+        "artist": "D-Train",
+        "title": "You're the One for Me",
+        "why": "Octave bass and offbeat synth chords at a dance tempo"
+      },
+      {
+        "artist": "Kashif",
+        "title": "I Just Gotta Have You (Lover Turn Me On)",
+        "why": "Machine-tight boogie with a light vocal"
+      },
+      {
+        "artist": "The Gap Band",
+        "title": "Outstanding",
+        "why": "Four-on-the-floor kick, claps and a chant hook"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rickey Vincent, Funk: The Music, the People, and the Rhythm of the One, 1996",
+        "url": "",
+        "supports": "era_region, sections, references"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "No dedicated boogie drum method found; the idiom is described from adjacent funk, rock and jazz methods and from the recordings listed",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  }
+]

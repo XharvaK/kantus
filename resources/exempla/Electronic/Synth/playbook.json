@@ -1,0 +1,1697 @@
+[
+  {
+    "id": "Electronic/Synth/classic-house",
+    "genre": "Electronic",
+    "instrument": "Synth",
+    "style": "classic-house",
+    "app_id": "pump",
+    "also_called": [
+      "house piano synth",
+      "pump chords"
+    ],
+    "era_region": "Chicago and New York, 1985-1995",
+    "tempo_bpm": [
+      120,
+      128
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "A sampled piano or organ chord, or a poly synth through a short envelope and a low-pass; dry, bright, no long release",
+    "skeleton": "Three-note triad stabs on every offbeat, short and even, with the filter ducking under each kick. The chord rhythm is the hook; there is no arpeggio.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar stab figure for 16 or 32 bars; the inversion changes every 4 or 8 bars",
+    "variation": "The beat-3 and last stabs move to the first inversion",
+    "phrase_ends": "Four stabs through the last group of bar 4 into the drop",
+    "sections": {
+      "intro": "Filtered chord, no stabs",
+      "verse": "Offbeat triad stabs",
+      "pre_chorus": "Filter opens, inversions appear",
+      "chorus": "Full stabs with a crash and a piano layer",
+      "bridge": "Chords out, vocal or piano solo",
+      "breakdown": "One filtered chord",
+      "solo": "Stabs with a new inversion",
+      "outro": "Filter closes to one chord"
+    },
+    "dynamics": "Even stabs, stronger on the first offbeat; the last is the quietest",
+    "register": "MIDI 45..90",
+    "harmony": "Major or minor triads in root position and first inversion; no 7ths or 9ths",
+    "interplay": "The stabs fill the offbeats the kick leaves and answer the bass; they stay under the vocal",
+    "fake_signs": [
+      "Chords on the beat",
+      "A long pad",
+      "A chord on every 16th",
+      "A chord that doubles the bass"
+    ],
+    "references": [
+      {
+        "artist": "Frankie Knuckles",
+        "title": "Your Love",
+        "why": "Offbeat piano stabs over a dry kick"
+      },
+      {
+        "artist": "Marshall Jefferson",
+        "title": "Move Your Body",
+        "why": "Bright chords between the kicks"
+      },
+      {
+        "artist": "Inner City",
+        "title": "Good Life",
+        "why": "Organ stabs under a vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup, fake_signs"
+      },
+      {
+        "source": "CONLON (ASF-4 and HP-10), University of Florence, 2020",
+        "url": "https://paolo-f.github.io/CONLON/datasets.html",
+        "supports": "skeleton (programmed pattern placement), harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Electronic/Synth/deep-house",
+    "genre": "Electronic",
+    "instrument": "Synth",
+    "style": "deep-house",
+    "app_id": "padPulses",
+    "also_called": [
+      "deep house pad",
+      "pulse pad"
+    ],
+    "era_region": "New York, New Jersey and Chicago, 1988-2005",
+    "tempo_bpm": [
+      118,
+      125
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "A warm poly pad or Rhodes through a chorus, low-pass and long release; wide, soft, no attack click",
+    "skeleton": "Quarter-note pad pulses: a four-note minor 7 on beats 1 and 2, a 9 chord on beat 3 and the minor 7 again on beat 4. The pad breathes with the kick rather than stabbing.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar pulse phrase; the voicing changes every 2 or 4 bars",
+    "variation": "The beat-3 chord moves up to an inversion",
+    "phrase_ends": "An inversion and a 9 chord through the last two beats",
+    "sections": {
+      "intro": "Filtered pad, no pulses",
+      "verse": "One pulse per beat",
+      "pre_chorus": "Filter opens, the 9 appears",
+      "chorus": "Full pad with a wide 9 and a crash",
+      "bridge": "Pad out, vocal alone",
+      "breakdown": "One filtered chord",
+      "solo": "Pad with a new voicing",
+      "outro": "Filter closes"
+    },
+    "dynamics": "Soft attacks, even sustain; the first pulse is the strongest",
+    "register": "MIDI 45..90",
+    "harmony": "Minor 7, 9 and 11 voicings, rootless where possible; the bass holds the root",
+    "interplay": "The pad sits above the sub and under the vocal and leaves the offbeats to the bass; it ducks under the kick",
+    "fake_signs": [
+      "A sharp stab",
+      "A chord on every 16th",
+      "Triads only",
+      "A pad that fights the vocal"
+    ],
+    "references": [
+      {
+        "artist": "Larry Heard",
+        "title": "Can You Feel It",
+        "why": "Warm 7th pad under a soft sub"
+      },
+      {
+        "artist": "Kerri Chandler",
+        "title": "Rain",
+        "why": "Pulsing chords with a slow release"
+      },
+      {
+        "artist": "Kings of Tomorrow",
+        "title": "Finally",
+        "why": "9th pad under a vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup, fake_signs"
+      },
+      {
+        "source": "CONLON (ASF-4 and HP-10), University of Florence, 2020",
+        "url": "https://paolo-f.github.io/CONLON/datasets.html",
+        "supports": "skeleton (programmed pattern placement), harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Electronic/Synth/tech-house",
+    "genre": "Electronic",
+    "instrument": "Synth",
+    "style": "tech-house",
+    "app_id": null,
+    "also_called": [
+      "tech house stab",
+      "filtered synth"
+    ],
+    "era_region": "UK, Ibiza and Berlin, 1997-present",
+    "tempo_bpm": [
+      122,
+      128
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "A short saw or sampled chord through a low-pass with a fast decay and no release; dry",
+    "skeleton": "Three-note stabs on the last 16th of every beat, cut very short, so they work as percussion. The filter and the inversion move; the placement does not.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar stab cell for 16 or 32 bars",
+    "variation": "The beat-2 and beat-4 stabs move to the first inversion",
+    "phrase_ends": "Two extra stabs in the last group of bar 4",
+    "sections": {
+      "intro": "Filtered stab, no movement",
+      "verse": "Four stabs per bar",
+      "pre_chorus": "Filter opens, inversions appear",
+      "chorus": "Full stabs with a crash",
+      "bridge": "Stabs out, vocal or loop",
+      "breakdown": "One filtered stab",
+      "solo": "Stabs with a new filter",
+      "outro": "Filter closes to a click"
+    },
+    "dynamics": "Hard, even stabs with no release; the first and third are stronger",
+    "register": "MIDI 45..90",
+    "harmony": "Triads only; the filter supplies the colour",
+    "interplay": "The stabs answer the clap and leave the rolling bass and hats clear",
+    "fake_signs": [
+      "A long pad",
+      "Chords on the beat",
+      "Jazz voicings",
+      "A chord that masks the hats"
+    ],
+    "references": [
+      {
+        "artist": "Green Velvet",
+        "title": "Flash",
+        "why": "Short filtered stabs between the beats"
+      },
+      {
+        "artist": "Dennis Ferrer",
+        "title": "Hey Hey",
+        "why": "Filtered chord under a vocal"
+      },
+      {
+        "artist": "Claude VonStroke",
+        "title": "The Whistler",
+        "why": "Dry stabs with a fast decay"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup, fake_signs"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "setup, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Electronic/Synth/techno",
+    "genre": "Electronic",
+    "instrument": "Synth",
+    "style": "techno",
+    "app_id": null,
+    "also_called": [
+      "techno drone",
+      "open fifth"
+    ],
+    "era_region": "Detroit, Berlin and Birmingham, 1988-present",
+    "tempo_bpm": [
+      125,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "A two-oscillator drone or a filtered chord through a long reverb or delay; dark, wide, no attack",
+    "skeleton": "An open fifth held for half a bar, re-attacked on beat 3, with a long tail. The chord is a drone, not a progression; the filter does the moving.",
+    "figure_length_bars": 2,
+    "repetition": "One chord every bar or every two bars; held for 16 or 32 bars",
+    "variation": "The second attack starts a step later",
+    "phrase_ends": "A re-attack on beat 3 and again on beat 4",
+    "sections": {
+      "intro": "No chord, loop only",
+      "verse": "One open fifth",
+      "pre_chorus": "Filter opens on the fifth",
+      "chorus": "Full drone with a long delay",
+      "bridge": "Chord out, kick and hats only",
+      "breakdown": "One filtered chord",
+      "solo": "Chord with a new delay",
+      "outro": "Chord decays"
+    },
+    "dynamics": "One attack, then a long decay; no rhythm inside the chord",
+    "register": "MIDI 45..90",
+    "harmony": "Open fifth or a bare minor cluster; no functional progression",
+    "interplay": "The chord fills the midrange the hats leave and stays out of the sub",
+    "fake_signs": [
+      "A chord on every beat",
+      "A progression",
+      "A bright stab",
+      "A chord that doubles the bass"
+    ],
+    "references": [
+      {
+        "artist": "Jeff Mills",
+        "title": "The Bells",
+        "why": "A single chord event over a relentless kick"
+      },
+      {
+        "artist": "Robert Hood",
+        "title": "Minus",
+        "why": "Dark drone with a long tail"
+      },
+      {
+        "artist": "Derrick May",
+        "title": "Strings of Life",
+        "why": "Open voicings over a strict pulse"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Dan Sicko, Techno Rebels: The Renegades of Electronic Funk (2nd ed.), 2010",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Electronic/Synth/minimal",
+    "genre": "Electronic",
+    "instrument": "Synth",
+    "style": "minimal",
+    "app_id": "arpRandom",
+    "also_called": [
+      "minimal blips",
+      "random sequence"
+    ],
+    "era_region": "Berlin and Cologne, 1993-present",
+    "tempo_bpm": [
+      120,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "A short sine or filtered square blip with a fast decay, or a single sampled click with pitch",
+    "skeleton": "Four single-note blips at irregular steps (2, 5, 9, 13), each one step long, with no contour and no repeat. The sequence sounds random because the intervals are not a scale run.",
+    "figure_length_bars": 2,
+    "repetition": "A two-bar blip cell with four notes; held for 32 bars",
+    "variation": "The and of 2 and the a of 3 change pitch",
+    "phrase_ends": "A b7, a root and a chromatic approach in the last two beats of a phrase",
+    "sections": {
+      "intro": "One blip",
+      "verse": "Two blips",
+      "pre_chorus": "Three blips with a filter",
+      "chorus": "Four blips with a delay",
+      "bridge": "Blips out, click only",
+      "breakdown": "One blip",
+      "solo": "Blips with a new pitch",
+      "outro": "Blips fade"
+    },
+    "dynamics": "Soft, short blips; the space between them is the pattern",
+    "register": "MIDI 45..90",
+    "harmony": "Root, fifth, b7 and octave as isolated points; no scale run",
+    "interplay": "The blips answer the rim and leave the kick, bass and pad alone",
+    "fake_signs": [
+      "A melodic sequence",
+      "A blip on every beat",
+      "A chord",
+      "A repeated contour"
+    ],
+    "references": [
+      {
+        "artist": "Robert Hood",
+        "title": "Minimal Nation",
+        "why": "Single-note blips with long gaps"
+      },
+      {
+        "artist": "Plastikman",
+        "title": "Spastik",
+        "why": "A single blip under a metallic loop"
+      },
+      {
+        "artist": "Ricardo Villalobos",
+        "title": "Easy Lee",
+        "why": "Sparse points and silence"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Dan Sicko, Techno Rebels: The Renegades of Electronic Funk (2nd ed.), 2010",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Electronic/Synth/acid",
+    "genre": "Electronic",
+    "instrument": "Synth",
+    "style": "acid",
+    "app_id": null,
+    "also_called": [
+      "303 lead",
+      "acid answer"
+    ],
+    "era_region": "Chicago, London and Berlin, 1986-present",
+    "tempo_bpm": [
+      120,
+      135
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "A TB-303 or clone an octave above the bass: saw, high resonance, accent and slide, short decay",
+    "skeleton": "High 303 answer in single notes and 16ths: an octave, a flat third, a fifth and a flat seventh around the root, with slides between the notes and gaps on beats 2 and 4.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar high 303 phrase repeated with filter changes",
+    "variation": "The flat third and the octave on beat 2 drop to the fifth",
+    "phrase_ends": "5, b7, 8 and a chromatic approach in the last two beats",
+    "sections": {
+      "intro": "303 filtered down",
+      "verse": "High 303 with the full phrase",
+      "pre_chorus": "Resonance rises",
+      "chorus": "303 at full resonance with slides",
+      "bridge": "303 out, bass alone",
+      "breakdown": "One filtered note",
+      "solo": "303 with a new accent",
+      "outro": "Filter closes"
+    },
+    "dynamics": "Accents on the first and third 16ths; slides on the offbeats; deliberately uneven",
+    "register": "MIDI 45..90",
+    "harmony": "Root, b3, 5, b7 and 8 in a minor pentatonic shape",
+    "interplay": "The high 303 answers the bass 303 and leaves the kick and hats clear; it never plays in the bass register",
+    "fake_signs": [
+      "A quantised line with no slides",
+      "A line that doubles the bass exactly",
+      "A chord under the 303",
+      "Reverb on the 303"
+    ],
+    "references": [
+      {
+        "artist": "Phuture",
+        "title": "Acid Tracks",
+        "why": "The 303 as lead over a dry 909"
+      },
+      {
+        "artist": "Josh Wink",
+        "title": "Higher State of Consciousness",
+        "why": "Resonance and accent over a fixed kick"
+      },
+      {
+        "artist": "Hardfloor",
+        "title": "Acperience",
+        "why": "Two 303 lines trading"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Electronic/Synth/electro",
+    "genre": "Electronic",
+    "instrument": "Synth",
+    "style": "electro",
+    "app_id": null,
+    "also_called": [
+      "electro lead",
+      "octave sequence"
+    ],
+    "era_region": "New York and Detroit, 1982-1995",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "A monosynth or sampled synth with a short envelope and a little portamento; bright, dry, often doubled an octave up",
+    "skeleton": "A high octave sequence with single-note jumps: octave hits through beat 1, a fifth on beat 2, octave on beat 3 and a fifth-octave tag at the end.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar sequence for the whole track; pitch changes every 2 or 4 bars",
+    "variation": "The beat-2 fifth and the and-of-3 b7 move",
+    "phrase_ends": "5, b7, 8 and a chromatic approach in the last two beats",
+    "sections": {
+      "intro": "Filtered octave hits",
+      "verse": "Full sequence",
+      "pre_chorus": "Filter opens, the b7 appears",
+      "chorus": "Sequence with a portamento tag",
+      "bridge": "Sequence out, 808 alone",
+      "breakdown": "One octave hit",
+      "solo": "Sequence with a new pitch",
+      "outro": "Filter closes"
+    },
+    "dynamics": "Even 16ths with accents on the octaves; the fifth is softer",
+    "register": "MIDI 45..90",
+    "harmony": "Octave, fifth and b7; no chord",
+    "interplay": "The line answers the syncopated kick and sits above the 808 bass, leaving the snare clear",
+    "fake_signs": [
+      "A four-on-the-floor lead",
+      "A melodic scale run",
+      "A chord",
+      "A lead that doubles the vocal"
+    ],
+    "references": [
+      {
+        "artist": "Afrika Bambaataa",
+        "title": "Planet Rock",
+        "why": "Octave synth over a syncopated 808"
+      },
+      {
+        "artist": "Cybotron",
+        "title": "Clear",
+        "why": "High sequence over a dry machine groove"
+      },
+      {
+        "artist": "Model 500",
+        "title": "No UFO's",
+        "why": "Sparse octave hits"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Dan Sicko, Techno Rebels: The Renegades of Electronic Funk (2nd ed.), 2010",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Electronic/Synth/breakbeat",
+    "genre": "Electronic",
+    "instrument": "Synth",
+    "style": "breakbeat",
+    "app_id": null,
+    "also_called": [
+      "big-beat stab",
+      "organ synth"
+    ],
+    "era_region": "UK and US, 1990-present",
+    "tempo_bpm": [
+      125,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "A sampled organ or a short saw chord through a low-pass, with grit and no long release",
+    "skeleton": "Three-note stabs on the a of 1, the and of 3 and the and of 4, answering the break. The stabs are short and dry.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar stab figure; the break and the stabs repeat together",
+    "variation": "The first stab moves to the first inversion",
+    "phrase_ends": "Two inversions in the last two beats",
+    "sections": {
+      "intro": "No stab, break only",
+      "verse": "Three stabs",
+      "pre_chorus": "Filter opens, the stabs brighten",
+      "chorus": "Full stabs with a crash",
+      "bridge": "Stabs out, sample alone",
+      "breakdown": "One stab",
+      "solo": "Stabs with a new inversion",
+      "outro": "Cut to the break"
+    },
+    "dynamics": "Hard, short attacks; the first is the strongest",
+    "register": "MIDI 45..90",
+    "harmony": "Triads only; no 7ths or pads",
+    "interplay": "The stabs answer the kick and leave the snare and sample clear",
+    "fake_signs": [
+      "A pad under the break",
+      "Chords on the beat",
+      "A long chord",
+      "A stab that masks the sample"
+    ],
+    "references": [
+      {
+        "artist": "The Prodigy",
+        "title": "Firestarter",
+        "why": "Short organ stabs under a hard break"
+      },
+      {
+        "artist": "Fatboy Slim",
+        "title": "Right Here, Right Now",
+        "why": "Filtered chords under a big beat"
+      },
+      {
+        "artist": "The Chemical Brothers",
+        "title": "Block Rockin' Beats",
+        "why": "Dry stabs answering a sample"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Electronic/Synth/drum-and-bass",
+    "genre": "Electronic",
+    "instrument": "Synth",
+    "style": "drum-and-bass",
+    "app_id": "sequencedBass",
+    "also_called": [
+      "dnb sequence",
+      "reece lead"
+    ],
+    "era_region": "UK, 1994-present",
+    "tempo_bpm": [
+      165,
+      178
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "A detuned saw pair (reece) or a sequenced monosynth through a low-pass, mono, with a little chorus",
+    "skeleton": "A high sequenced line: an octave held across beat 1, a fifth pickup, an octave across beat 3 and a b7 in the last beat. Long notes, no 16th runs.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar sequence; one pitch move per 4 or 8 bars",
+    "variation": "The second half drops to the b7",
+    "phrase_ends": "5, b7, 8 and a chromatic approach in the last two beats",
+    "sections": {
+      "intro": "Filtered sequence, root only",
+      "verse": "Full sequence with the fifth",
+      "pre_chorus": "Filter opens, the b7 appears",
+      "chorus": "Sequence with a wider octave",
+      "bridge": "Sequence out, pad alone",
+      "breakdown": "One long note",
+      "solo": "Sequence with a new pitch",
+      "outro": "Filter closes"
+    },
+    "dynamics": "Long, even notes; the pickup is softer than the octave",
+    "register": "MIDI 45..90",
+    "harmony": "Octave, fifth and b7; the detune supplies the movement",
+    "interplay": "The sequence holds above the sub and below the vocal, leaving the break and hats clear",
+    "fake_signs": [
+      "A 16th run",
+      "A four-on-the-floor sequence",
+      "A chord stab",
+      "A sequence with reverb"
+    ],
+    "references": [
+      {
+        "artist": "Goldie",
+        "title": "Inner City Life",
+        "why": "Wide synth line over a two-step"
+      },
+      {
+        "artist": "Photek",
+        "title": "Ni Ten Ichi Ryu",
+        "why": "Sparse sequence with long notes"
+      },
+      {
+        "artist": "LTJ Bukem",
+        "title": "Demon's Theme",
+        "why": "Warm sequence under rolling hats"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Electronic/Synth/jungle",
+    "genre": "Electronic",
+    "instrument": "Synth",
+    "style": "jungle",
+    "app_id": null,
+    "also_called": [
+      "dub siren",
+      "ragga lead"
+    ],
+    "era_region": "UK, 1992-1997",
+    "tempo_bpm": [
+      160,
+      175
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "A monosynth siren or a sampled dub horn through a delay; raw, mid-range, no reverb",
+    "skeleton": "A high octave held over beat 1, a b7, an octave, a fifth on the and of 3 and an octave on the last beat. Long notes with gaps, like a dub siren.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar siren phrase, repeated or answered by a vocal",
+    "variation": "The beat-3 fifth drops to the b7",
+    "phrase_ends": "5, b7, 8 and a chromatic approach in the last two beats",
+    "sections": {
+      "intro": "Root siren with a delay",
+      "verse": "Octave and b7",
+      "pre_chorus": "Filter opens, the siren widens",
+      "chorus": "Full siren with a crash",
+      "bridge": "Siren out, break alone",
+      "breakdown": "One note",
+      "solo": "Siren with a new pitch",
+      "outro": "Delay tail"
+    },
+    "dynamics": "Long notes with a slow attack; the b7 is the loudest",
+    "register": "MIDI 45..90",
+    "harmony": "Octave, fifth and b7; no chord",
+    "interplay": "The siren answers the chopped break and leaves the sub and ragga vocal clear",
+    "fake_signs": [
+      "A 16th run",
+      "A chord",
+      "A clean sine",
+      "A siren that fights the vocal"
+    ],
+    "references": [
+      {
+        "artist": "Shy FX",
+        "title": "Original Nuttah",
+        "why": "Dub siren over a ragga chant"
+      },
+      {
+        "artist": "M-Beat",
+        "title": "Incredible",
+        "why": "Smooth synth over a jungle break"
+      },
+      {
+        "artist": "Congo Natty",
+        "title": "Junglist",
+        "why": "Raw siren and a chopped break"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Michael Veal, Dub: Soundscapes and Shattered Songs in Jamaican Reggae, 2007",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Electronic/Synth/uk-garage",
+    "genre": "Electronic",
+    "instrument": "Synth",
+    "style": "uk-garage",
+    "app_id": null,
+    "also_called": [
+      "garage chords",
+      "organ synth"
+    ],
+    "era_region": "London, 1994-2002",
+    "tempo_bpm": [
+      130,
+      136
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "shuffle",
+    "swing": "shuffled 16ths, 60-66%",
+    "setup": "A warm organ or poly synth through a short room; bright but soft, with no long release",
+    "skeleton": "Three-note chords (third, b7 and 9) on the swung skip positions, short and dry, leaving the vocal holes. The left-hand root is implied by the bass.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar swung chord cell for 8 or 16 bars",
+    "variation": "The first and third chords drop to a root-position shell",
+    "phrase_ends": "Two shells in the last two beats of bar 4",
+    "sections": {
+      "intro": "No chord, vocal and hats",
+      "verse": "Skip chords",
+      "pre_chorus": "Filter opens, the 9 appears",
+      "chorus": "Full chords with a crash",
+      "bridge": "Chords out, vocal alone",
+      "breakdown": "One chord",
+      "solo": "Chords with a new inversion",
+      "outro": "Cut to the vocal"
+    },
+    "dynamics": "Even attacks; the skip chords are light and the last is the quietest",
+    "register": "MIDI 45..90",
+    "harmony": "Minor 7 and 9 stacks; no dense voicings",
+    "interplay": "The chords sit in the holes the kick and snare leave, under the vocal and above the sliding sub",
+    "fake_signs": [
+      "Chords on every beat",
+      "A pad",
+      "A straight grid",
+      "A chord that fights the vocal"
+    ],
+    "references": [
+      {
+        "artist": "Artful Dodger",
+        "title": "Movin' Too Fast",
+        "why": "Warm chords in the 2-step holes"
+      },
+      {
+        "artist": "MJ Cole",
+        "title": "Sincere",
+        "why": "Skip chords under a vocal"
+      },
+      {
+        "artist": "So Solid Crew",
+        "title": "21 Seconds",
+        "why": "Hard chords under a crew vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Electronic/Synth/dubstep",
+    "genre": "Electronic",
+    "instrument": "Synth",
+    "style": "dubstep",
+    "app_id": null,
+    "also_called": [
+      "wobble",
+      "dubstep lead"
+    ],
+    "era_region": "London and Bristol, 2003-2010",
+    "tempo_bpm": [
+      138,
+      142
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none (half-time)",
+    "setup": "A detuned saw or square through a resonant low-pass with an LFO on the cutoff; mono, long envelope",
+    "skeleton": "A wobble line: an octave held for half a bar, a b7 answer, a long b7 across beat 3 and an octave on the last beat. The movement is in the filter, not in extra notes.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar wobble phrase; one pitch move per 4 or 8 bars",
+    "variation": "The beat-2 b7 jumps to the octave and the last octave drops to the fifth",
+    "phrase_ends": "b7, 8 and a chromatic approach in the last two beats",
+    "sections": {
+      "intro": "Filtered octave, no wobble",
+      "verse": "Octave and b7",
+      "pre_chorus": "LFO opens, the wobble appears",
+      "chorus": "Full wobble with a sub drop",
+      "bridge": "Wobble out, pad alone",
+      "breakdown": "One long note",
+      "solo": "Wobble with a new rate",
+      "outro": "Filter closes"
+    },
+    "dynamics": "Long notes with a filter LFO; the b7 is the loudest point",
+    "register": "MIDI 45..90",
+    "harmony": "Octave, fifth and b7; no chord",
+    "interplay": "The wobble owns the midrange and leaves the sub and sparse drums their space",
+    "fake_signs": [
+      "A 16th run",
+      "A chord",
+      "A clean sine",
+      "A wobble with no sub"
+    ],
+    "references": [
+      {
+        "artist": "Skream",
+        "title": "Midnight Request Line",
+        "why": "A wobble over a half-time spine"
+      },
+      {
+        "artist": "Benga and Coki",
+        "title": "Night",
+        "why": "Sparse lead over a wobble"
+      },
+      {
+        "artist": "Digital Mystikz",
+        "title": "Anti War Dub",
+        "why": "Dub lead with a long tail"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Michael Veal, Dub: Soundscapes and Shattered Songs in Jamaican Reggae, 2007",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Electronic/Synth/trance",
+    "genre": "Electronic",
+    "instrument": "Synth",
+    "style": "trance",
+    "app_id": "arpUp",
+    "also_called": [
+      "trance arp",
+      "uplifting arp"
+    ],
+    "era_region": "Germany, UK and Netherlands, 1993-present",
+    "tempo_bpm": [
+      130,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "A bright saw pluck or a supersaw arp through a short envelope, delay and reverb; wide and clean",
+    "skeleton": "Ascending 16th arpeggio: root, third, fifth, octave, repeating four times, with the accent on each root. The arp doubles the chord and carries the top line in the build.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar arp for 16 or 32 bars; the chord changes under it",
+    "variation": "The last note of the second and fourth groups drops to the third",
+    "phrase_ends": "5, b7, 8, A and root through the last two beats",
+    "sections": {
+      "intro": "Filtered arp, root only",
+      "verse": "Full arp with the fifth",
+      "pre_chorus": "Filter opens, the octave appears",
+      "chorus": "Full arp with a crash and a lead",
+      "bridge": "Arp out, pad and vocal",
+      "breakdown": "One filtered note",
+      "solo": "Arp with a new chord",
+      "outro": "Filter closes"
+    },
+    "dynamics": "Even 16ths with a hard accent on each root; the octave is the brightest",
+    "register": "MIDI 45..90",
+    "harmony": "Root, third, fifth and octave of the current chord; no added tones",
+    "interplay": "The arp doubles the pad and leaves the lead, bass and vocal clear; it locks with the 16th hats",
+    "fake_signs": [
+      "An arp that ignores the chord",
+      "A quantised arp with no accent",
+      "An arp in the bass register",
+      "An arp that fights the lead"
+    ],
+    "references": [
+      {
+        "artist": "Paul van Dyk",
+        "title": "For an Angel",
+        "why": "Bright arp over a rolling bass"
+      },
+      {
+        "artist": "Gouryella",
+        "title": "Gouryella",
+        "why": "Supersaw arp under a lead"
+      },
+      {
+        "artist": "Robert Miles",
+        "title": "Children",
+        "why": "Piano arp over a soft roll"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup, fake_signs"
+      },
+      {
+        "source": "CONLON (ASF-4 and HP-10), University of Florence, 2020",
+        "url": "https://paolo-f.github.io/CONLON/datasets.html",
+        "supports": "skeleton (programmed pattern placement), harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Electronic/Synth/synthwave",
+    "genre": "Electronic",
+    "instrument": "Synth",
+    "style": "synthwave",
+    "app_id": "arpDown",
+    "also_called": [
+      "80s arp",
+      "outrun arp"
+    ],
+    "era_region": "US, Europe and online, 2005-present",
+    "tempo_bpm": [
+      80,
+      118
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "A Juno or Prophet arp through a chorus and a short delay; warm, bright, even 16ths",
+    "skeleton": "Descending 16th arpeggio: octave, fifth, third, root, repeating four times with the accent on the octave. The arp is the hook and the pad holds the chord.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar arp for 8 or 16 bars; the chord changes under it",
+    "variation": "The last note of the first and third groups rises to the fifth",
+    "phrase_ends": "5, b7, 8 and a chromatic approach in the last two beats",
+    "sections": {
+      "intro": "Filtered arp, octave only",
+      "verse": "Full descending arp",
+      "pre_chorus": "Filter opens, the pad enters",
+      "chorus": "Full arp with a lead and a gated snare",
+      "bridge": "Arp out, pad alone",
+      "breakdown": "One octave",
+      "solo": "Arp with a new chord",
+      "outro": "Filter closes"
+    },
+    "dynamics": "Even 16ths with an accent on the octave; the root is the quietest",
+    "register": "MIDI 45..90",
+    "harmony": "Octave, fifth, third and root of the chord; no added tones",
+    "interplay": "The arp carries the top line and leaves the octave bass and pad clear; it locks with the 16th hats",
+    "fake_signs": [
+      "An arp that ignores the chord",
+      "A 16th run with no accent",
+      "An arp in the bass register",
+      "An arp that fights the lead"
+    ],
+    "references": [
+      {
+        "artist": "Kavinsky",
+        "title": "Nightcall",
+        "why": "Slow arp under a gated snare"
+      },
+      {
+        "artist": "Miami Nights 1984",
+        "title": "Ocean Drive",
+        "why": "Descending arp over an octave bass"
+      },
+      {
+        "artist": "The Midnight",
+        "title": "Sunset",
+        "why": "Warm arp under a vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, harmony"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup, fake_signs"
+      },
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture (2nd ed.), 2012",
+        "url": "",
+        "supports": "era_region, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Electronic/Synth/idm",
+    "genre": "Electronic",
+    "instrument": "Synth",
+    "style": "idm",
+    "app_id": "arpUpDown",
+    "also_called": [
+      "idm arp",
+      "broken arp"
+    ],
+    "era_region": "UK and Europe, 1992-present",
+    "tempo_bpm": [
+      90,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      },
+      {
+        "meter": "7/8",
+        "grouping": "4+4+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "A short digital or analog arp through a filter and a delay, sometimes bit-crushed or reversed",
+    "skeleton": "An up-and-down 16th arpeggio with gaps: root, third, fifth, octave, fifth, third, root, third, then a broken second half with rests. The shape mutates every few bars. Odd meters such as 7/8 and 5/4 appear in the style; the figures in this folder stay in 4/4.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar arp cell that mutates every 4 or 8 bars",
+    "variation": "The fifth on beat 1 drops to a flat third and the late third rises to the fifth",
+    "phrase_ends": "5, b7, 8, A and root in the last two beats",
+    "sections": {
+      "intro": "One note",
+      "verse": "Broken arp",
+      "pre_chorus": "Arp shifted by an octave",
+      "chorus": "Arp with a new shape",
+      "bridge": "Arp out, texture alone",
+      "breakdown": "One note",
+      "solo": "Arp reversed or detuned",
+      "outro": "Cut to silence"
+    },
+    "dynamics": "Uneven by design; the accents fall on different steps each bar",
+    "register": "MIDI 45..90",
+    "harmony": "Root, third, fifth, octave and occasional flat third and b7; not tied to a chord",
+    "interplay": "The arp answers the edited drums rather than doubling a pad; it leaves long gaps",
+    "fake_signs": [
+      "A steady 16th arp",
+      "A four-bar loop with no change",
+      "An arp that follows the chord roots",
+      "A clean arp with no edits"
+    ],
+    "references": [
+      {
+        "artist": "Aphex Twin",
+        "title": "Windowlicker",
+        "why": "A broken arp over edited drums"
+      },
+      {
+        "artist": "Boards of Canada",
+        "title": "Roygbiv",
+        "why": "A warm arp under a slow beat"
+      },
+      {
+        "artist": "Squarepusher",
+        "title": "Come On My Selector",
+        "why": "A fast edited arp"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated synth-programming method for this style found; the part is built from genre production practice and listening",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Curtis Roads, Microsound, 2001",
+        "url": "",
+        "supports": "sections, dynamics"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Electronic/Synth/trip-hop",
+    "genre": "Electronic",
+    "instrument": "Synth",
+    "style": "trip-hop",
+    "app_id": null,
+    "also_called": [
+      "trip-hop pad",
+      "dark synth"
+    ],
+    "era_region": "Bristol and London, 1991-2003",
+    "tempo_bpm": [
+      70,
+      95
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "A dark analog pad or a sampled string through a low-pass, with vinyl noise and a long release",
+    "skeleton": "A four-note minor 7 held for half a bar, then the same chord again. The pad is a drone with a slow filter, no rhythm and no arpeggio.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar pad; one voicing per bar",
+    "variation": "The first chord raises the b7 to a 9",
+    "phrase_ends": "A higher inversion in the last two beats",
+    "sections": {
+      "intro": "No chord, sample only",
+      "verse": "One minor 7",
+      "pre_chorus": "Filter opens, the 9 appears",
+      "chorus": "Full dark pad with strings",
+      "bridge": "Pad out, vocal and sample",
+      "breakdown": "One chord",
+      "solo": "Pad with a new colour",
+      "outro": "Pad decays"
+    },
+    "dynamics": "Soft attack, long release; the pad never accents the break",
+    "register": "MIDI 45..90",
+    "harmony": "Minor 7 and 9 voicings, dark and low",
+    "interplay": "The pad sits above the sub and under the vocal, leaving the dusty break clear",
+    "fake_signs": [
+      "A chord on every beat",
+      "A bright stab",
+      "A major progression",
+      "A pad that fights the sample"
+    ],
+    "references": [
+      {
+        "artist": "Portishead",
+        "title": "Glory Box",
+        "why": "Dark pad under a dusty break"
+      },
+      {
+        "artist": "Massive Attack",
+        "title": "Teardrop",
+        "why": "Slow minor 7 under a vocal"
+      },
+      {
+        "artist": "Tricky",
+        "title": "Hell Is Round the Corner",
+        "why": "Dark chord under a heavy sub"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Michael Veal, Dub: Soundscapes and Shattered Songs in Jamaican Reggae, 2007",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "setup, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Electronic/Synth/downtempo",
+    "genre": "Electronic",
+    "instrument": "Synth",
+    "style": "downtempo",
+    "app_id": null,
+    "also_called": [
+      "chillout pad",
+      "warm synth"
+    ],
+    "era_region": "Global, 1994-present",
+    "tempo_bpm": [
+      80,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "A warm analog pad or a sampled Rhodes through a chorus, low-pass and medium release",
+    "skeleton": "A four-note minor 7 held for half a bar, then a higher inversion for the other half. The pad is a warm bed with no rhythm.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar pad; one change per bar",
+    "variation": "The second chord moves to a higher inversion",
+    "phrase_ends": "An inversion in the last two beats",
+    "sections": {
+      "intro": "No chord, keys alone",
+      "verse": "One 7th",
+      "pre_chorus": "Filter opens, the pad enters",
+      "chorus": "Full 7th pad with a shaker",
+      "bridge": "Pad out, bass and shaker",
+      "breakdown": "One chord",
+      "solo": "Pad with a new colour",
+      "outro": "Pad decays"
+    },
+    "dynamics": "Soft attacks; the first chord is the strongest and the last fades",
+    "register": "MIDI 45..90",
+    "harmony": "Major 7, minor 7 and 9 voicings; warm and consonant",
+    "interplay": "The pad sits above the sub and under the vocal, leaving the shaker and rim clear",
+    "fake_signs": [
+      "A chord on every beat",
+      "A hard stab",
+      "A dark cluster",
+      "A pad that doubles the bass"
+    ],
+    "references": [
+      {
+        "artist": "Bonobo",
+        "title": "Kong",
+        "why": "Warm pad under a soft kit"
+      },
+      {
+        "artist": "Nightmares on Wax",
+        "title": "You Wish",
+        "why": "Rhodes pad under a lazy backbeat"
+      },
+      {
+        "artist": "Zero 7",
+        "title": "In the Waiting Line",
+        "why": "Soft pad under a vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark J. Butler, Unlocking the Groove: Rhythm, Meter, and Musical Design in Electronic Dance Music, 2006",
+        "url": "",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Electronic/Synth/psychill",
+    "genre": "Electronic",
+    "instrument": "Synth",
+    "style": "psychill",
+    "app_id": null,
+    "also_called": [
+      "psybient pad",
+      "modulated pad"
+    ],
+    "era_region": "Global, 1996-present",
+    "tempo_bpm": [
+      90,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "A warm poly pad through a slow filter LFO, chorus and a long delay; wide, soft, no attack",
+    "skeleton": "A four-note add9 pad held for three beats, then a b7 colour on the last beat. One chord per bar, moved by filter and delay.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar pad phrase; one voicing per bar",
+    "variation": "The last chord moves to a higher inversion",
+    "phrase_ends": "A move to a b7 colour and back in the last two beats",
+    "sections": {
+      "intro": "No chord, texture alone",
+      "verse": "One add9 pad",
+      "pre_chorus": "Filter opens, the 9 blooms",
+      "chorus": "Full pad with a delay tail",
+      "bridge": "Pad out, texture alone",
+      "breakdown": "One chord",
+      "solo": "Pad with a new colour",
+      "outro": "Pad decays"
+    },
+    "dynamics": "No attack; the pad fades in and out and the movement is in the filter",
+    "register": "MIDI 45..90",
+    "harmony": "Add9, minor 9 and 11 voicings, rootless where possible",
+    "interplay": "The pad sits above the sub and under the melodic texture, leaving the shaker and rim clear",
+    "fake_signs": [
+      "A chord on every beat",
+      "A hard stab",
+      "A functional progression",
+      "No filter movement"
+    ],
+    "references": [
+      {
+        "artist": "Shpongle",
+        "title": "Divine Moments of Truth",
+        "why": "Slow add9 pad over a dub sub"
+      },
+      {
+        "artist": "Bluetech",
+        "title": "Prayers for Rain",
+        "why": "Modulated pad with a long tail"
+      },
+      {
+        "artist": "Carbon Based Lifeforms",
+        "title": "Arecibo",
+        "why": "Wide pad under a soft pulse"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated synth-programming method for this style found; the part is built from genre production practice and listening",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "David Toop, Ocean of Sound, 1995",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Electronic/Synth/ambient",
+    "genre": "Electronic",
+    "instrument": "Synth",
+    "style": "ambient",
+    "app_id": null,
+    "also_called": [
+      "drone",
+      "soundscape"
+    ],
+    "era_region": "Global, 1975-present",
+    "tempo_bpm": [
+      60,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "free",
+    "swing": "none",
+    "setup": "A Juno or Prophet drone, a sampled choir or a prepared tape loop; long attack, long release, wide reverb",
+    "skeleton": "One open fifth held for the whole bar with no re-attack, or a re-attack at the midpoint. The drone is the harmony; there is no rhythm.",
+    "figure_length_bars": 1,
+    "repetition": "No loop; a drone may hold for 16 or 32 bars",
+    "variation": "The drone re-attacks at the midpoint",
+    "phrase_ends": "A re-attack in the last beat",
+    "sections": {
+      "intro": "Silence or a low drone",
+      "verse": "One open fifth",
+      "pre_chorus": "A second drone a fifth away",
+      "chorus": "A root and fifth drone",
+      "bridge": "One drone removed",
+      "breakdown": "Silence",
+      "solo": "A single chord event",
+      "outro": "Long decay"
+    },
+    "dynamics": "No accent; the drone fades in and out",
+    "register": "MIDI 45..90",
+    "harmony": "Open fifth and octave; the harmony is static",
+    "interplay": "There is no rhythm section; the drone supports the pad and leaves all the space to the texture",
+    "fake_signs": [
+      "A chord on every beat",
+      "A functional progression",
+      "A bright stab",
+      "A drone that fills every register"
+    ],
+    "references": [
+      {
+        "artist": "Brian Eno",
+        "title": "1/1",
+        "why": "A drone under a slow pad"
+      },
+      {
+        "artist": "Aphex Twin",
+        "title": "Blue Calx",
+        "why": "A low drone with no attack"
+      },
+      {
+        "artist": "Biosphere",
+        "title": "Poa Alpina",
+        "why": "A distant drone under field texture"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated synth-programming method for this style found; the part is built from genre production practice and listening",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "David Toop, Ocean of Sound, 1995",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "Curtis Roads, Microsound, 2001",
+        "url": "",
+        "supports": "sections, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  }
+]

@@ -1,0 +1,737 @@
+[
+  {
+    "id": "Celtic/Bass/reel",
+    "genre": "Celtic",
+    "instrument": "Bass",
+    "style": "reel",
+    "app_id": null,
+    "also_called": [
+      "reel-bass",
+      "session-bass"
+    ],
+    "era_region": "Ireland and the Irish diaspora, 18th century to present",
+    "tempo_bpm": [
+      96,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "2/2",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the lilt is in the bowing and the rolls, not in a triplet grid",
+    "setup": "Double bass or electric bass with a warm, dry tone, flatwounds or a foam mute; in a session, a root-and-fifth support voice, not a soloist",
+    "skeleton": "Root on the first strong pulse and fifth on the second (in 2/2, beats 1 and 3 in 4/4 terms), each held across the pulse; the next chord arrives on the bar line. At the 4-bar join a fifth or an octave, at the 8-bar join a short walk to the next root.",
+    "figure_length_bars": 1,
+    "repetition": "Holds the two-pulse root-fifth cell across the 8-bar A and B parts, moving only on chord changes.",
+    "variation": "Adds an octave or fifth pickup at bar 4 and a brief 3-note walk into the repeat at bar 8.",
+    "phrase_ends": "Bar 4: a single fifth or octave push. Bar 8: a short 5-4-A walk into the next part.",
+    "sections": {
+      "intro": "Tacet, or a bare root on the first pulse of each bar.",
+      "verse": "The A part: root and fifth on the two strong pulses, held, for 8 bars.",
+      "pre_chorus": "No pre-chorus; the two bars before the B part move to the new chord on the bar line.",
+      "chorus": "The B part: the same root-fifth with an octave lift on the repeat and a little more motion at the 4-bar join.",
+      "bridge": "A third part or the next reel: keep the two-pulse feel, change the chord plan.",
+      "breakdown": "A slow air or song: tacet.",
+      "solo": "Second time: add an approach note at the 4-bar join.",
+      "outro": "A final root on the tonic, held; no fill."
+    },
+    "dynamics": "Root hits at 7-8 on the two cut-time pulses; fifth sits at 5-6; light approach at 5.",
+    "register": "MIDI 28..52 (E1 to E3; middle C = 60 = C3)",
+    "harmony": "Modal: Ionian, Dorian, Mixolydian or Aeolian. Chord plans are I, IV, V, bVII and the relative minor; the bass outlines root and fifth and only approaches by step or with a chromatic A at phrase ends.",
+    "interplay": "Locks to the bodhran's dum or the kick, not to the melody; leaves the midrange to the tune and the piano.",
+    "fake_signs": [
+      "Walking jazz lines under a modal tune",
+      "A new chord every beat",
+      "Slap or fretless slides",
+      "Sub-bass only, with no fifth",
+      "Playing through the phrase-end breath"
+    ],
+    "references": [
+      {
+        "artist": "Michael Coleman",
+        "title": "The Morning Dew",
+        "why": "Sligo reel phrasing and the pulse an accompanist follows"
+      },
+      {
+        "artist": "The Bothy Band",
+        "title": "The Bucks of Oranmore",
+        "why": "Bouzouki and bass locking to the two pulses"
+      },
+      {
+        "artist": "Altan",
+        "title": "The Shaskeen Reel",
+        "why": "A modern band's chord plan and bass placement"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Breandan Breathnach, Folk Music and Dances of Ireland, 1971",
+        "url": "",
+        "supports": "harmony, phrase_ends"
+      },
+      {
+        "source": "Tomas O Canainn, Traditional Music in Ireland, 1978",
+        "url": "",
+        "supports": "variation, dynamics"
+      },
+      {
+        "source": "No dedicated Celtic session-bass method or real-player dataset found; the line is reconstructed from the accompaniment practice described in Vallely and Breathnach",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Celtic/Bass/jig",
+    "genre": "Celtic",
+    "instrument": "Bass",
+    "style": "jig",
+    "app_id": null,
+    "also_called": [
+      "jig-bass",
+      "double-jig-bass"
+    ],
+    "era_region": "Ireland and the Irish diaspora, 18th century to present",
+    "tempo_bpm": [
+      116,
+      138
+    ],
+    "meters": [
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the lift is in the 3+3 grouping",
+    "setup": "Double bass or electric bass with a warm, dry tone, flatwounds or a foam mute; in a session, a root-and-fifth support voice, not a soloist",
+    "skeleton": "Root on the first dotted-quarter pulse and fifth on the second, each held for the pulse; the phrase-end is left to the melody's ornament.",
+    "figure_length_bars": 1,
+    "repetition": "Repeats the 6/8 two-pulse anchor (beat 1 and beat 4) across the 8-bar jig part.",
+    "variation": "Occasionally adds an eighth-note pickup on step 6 of bar 4 or steps 5-6 of bar 8.",
+    "phrase_ends": "Bar 4: a dotted-quarter fifth or single eighth pickup. Bar 8: a 3-eighth walk into the next part.",
+    "sections": {
+      "intro": "Tacet, or a bare root on the first pulse.",
+      "verse": "The A part: root and fifth on the two pulses, held, for 8 bars.",
+      "pre_chorus": "No pre-chorus; the last two bars of the A part keep the roots and drop the octave.",
+      "chorus": "The B part: the same with a brighter fifth and an octave at the 4-bar join.",
+      "bridge": "A third part or the next jig.",
+      "breakdown": "A slow air: tacet.",
+      "solo": "Second time: add a fifth on the last 8th of the second pulse.",
+      "outro": "A final root on the tonic."
+    },
+    "dynamics": "First pulse (step 1) leads at 8; second pulse (step 7) answers at 6; pickups at 5.",
+    "register": "MIDI 28..52 (E1 to E3; middle C = 60 = C3)",
+    "harmony": "Modal: Ionian, Dorian, Mixolydian or Aeolian. Chord plans are I, IV, V and the relative minor; the bass outlines root and fifth and leaves the third to the piano.",
+    "interplay": "Locks to the two pulses and the bodhran's dum; leaves the phrase-end ornament to the melody.",
+    "fake_signs": [
+      "A reel line at jig tempo",
+      "A chord on every 8th",
+      "Long notes that blur the two pulses",
+      "No fifth, only roots",
+      "Filling the last 8th of the phrase"
+    ],
+    "references": [
+      {
+        "artist": "The Bothy Band",
+        "title": "The Kesh Jig",
+        "why": "The dum te tek pulse at session speed"
+      },
+      {
+        "artist": "The Chieftains",
+        "title": "The Frost Is All Over",
+        "why": "Pipes and fiddle over a light jig pulse"
+      },
+      {
+        "artist": "Traditional",
+        "title": "The Lark in the Morning",
+        "why": "A standard jig for hearing the 3+3 grouping"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Breandan Breathnach, Folk Music and Dances of Ireland, 1971",
+        "url": "",
+        "supports": "harmony, phrase_ends"
+      },
+      {
+        "source": "Tomas O Canainn, Traditional Music in Ireland, 1978",
+        "url": "",
+        "supports": "variation, dynamics"
+      },
+      {
+        "source": "No dedicated Celtic session-bass method or real-player dataset found; the line is reconstructed from the accompaniment practice described in Vallely and Breathnach",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Celtic/Bass/slip-jig",
+    "genre": "Celtic",
+    "instrument": "Bass",
+    "style": "slip-jig",
+    "app_id": null,
+    "also_called": [
+      "slip-jig-bass",
+      "nine-eight-bass"
+    ],
+    "era_region": "Ireland and the Irish diaspora, 18th century to present",
+    "tempo_bpm": [
+      108,
+      126
+    ],
+    "meters": [
+      {
+        "meter": "9/8",
+        "grouping": "6+6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the lift is in the 3+3+3 grouping",
+    "setup": "Double bass or electric bass with a warm, dry tone, flatwounds or a foam mute; in a session, a root-and-fifth support voice, not a soloist",
+    "skeleton": "Root, fifth, root across the three pulses, each held; the third pulse returns to the root to set up the repeat.",
+    "figure_length_bars": 1,
+    "repetition": "Cycles the three-pulse 9/8 anchor (3+3+3) under each 8-bar part without crowding the melody.",
+    "variation": "Shifts the third pulse from fifth to octave or passing step at the 4-bar midpoint.",
+    "phrase_ends": "Bar 4: a light step on the third dotted quarter. Bar 8: a short 2-note turn into the repeat.",
+    "sections": {
+      "intro": "Tacet, or a bare root on the first pulse.",
+      "verse": "The A part: root, fifth, root across the three pulses, held.",
+      "pre_chorus": "No pre-chorus; the last two bars keep the third pulse on the root.",
+      "chorus": "The B part: the same three pulses with an octave on the second.",
+      "bridge": "A jig or the next slip jig.",
+      "breakdown": "A slow air: tacet.",
+      "solo": "Second time: add a step at the third pulse.",
+      "outro": "A final root on the tonic."
+    },
+    "dynamics": "Beat 1 leads at 8; beats 2 and 3 lilt evenly at 6 and 5.",
+    "register": "MIDI 28..52 (E1 to E3; middle C = 60 = C3)",
+    "harmony": "Modal: Ionian, Dorian or Mixolydian. Chord plans are I, IV, V and the relative minor; the third pulse returns to the root rather than adding a new chord tone.",
+    "interplay": "Locks to the first pulse and the third-pulse root; leaves the second pulse to the melody.",
+    "fake_signs": [
+      "Three equal notes with no hold",
+      "Accenting every 3 steps",
+      "A new chord every pulse",
+      "No third-pulse root",
+      "Filling the phrase-end pulse"
+    ],
+    "references": [
+      {
+        "artist": "The Bothy Band",
+        "title": "The Butterfly",
+        "why": "The 3-pulse lilt and the long melodic line"
+      },
+      {
+        "artist": "Traditional",
+        "title": "The Drops of Brandy",
+        "why": "A slip jig with a clear three-pulse cadence"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Breandan Breathnach, Folk Music and Dances of Ireland, 1971",
+        "url": "",
+        "supports": "harmony, phrase_ends"
+      },
+      {
+        "source": "Tomas O Canainn, Traditional Music in Ireland, 1978",
+        "url": "",
+        "supports": "variation, dynamics"
+      },
+      {
+        "source": "No dedicated Celtic session-bass method or real-player dataset found; the line is reconstructed from the accompaniment practice described in Vallely and Breathnach",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Celtic/Bass/slide",
+    "genre": "Celtic",
+    "instrument": "Bass",
+    "style": "slide",
+    "app_id": null,
+    "also_called": [
+      "slide-bass",
+      "single-jig-bass"
+    ],
+    "era_region": "Ireland and the Irish diaspora, 18th century to present",
+    "tempo_bpm": [
+      128,
+      148
+    ],
+    "meters": [
+      {
+        "meter": "12/8",
+        "grouping": "3+3+3+3"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the tune leans forward by phrase, not by swing",
+    "setup": "Double bass or electric bass with a warm, dry tone, flatwounds or a foam mute; in a session, a root-and-fifth support voice, not a soloist",
+    "skeleton": "Root on beat 1, fifth on beat 2, root on beat 3, fifth on beat 4, each note lasting its beat; the last beat leans into the next bar.",
+    "figure_length_bars": 1,
+    "repetition": "Holds the four-pulse 12/8 dance anchor, leaning slightly heavier on pulses 1 and 3.",
+    "variation": "Drops in a brief pickup eighth on the final pulse of bar 4 and a short walk in bar 8.",
+    "phrase_ends": "Bar 4: a fifth lift on pulse 4. Bar 8: a stepwise walk across pulses 3-4 into the next part.",
+    "sections": {
+      "intro": "Tacet, or a bare root on beat 1.",
+      "verse": "The A part: root, fifth, root, fifth on the four beats, short.",
+      "pre_chorus": "No pre-chorus; the last two beats lean forward without adding notes.",
+      "chorus": "The B part: the same with an octave on beat 4.",
+      "bridge": "The next slide or a polka.",
+      "breakdown": "A slow air: tacet.",
+      "solo": "Second time: add a ghost on beat 3.",
+      "outro": "A final root on the tonic."
+    },
+    "dynamics": "Pulses 1 and 3 hit 7-8; pulses 2 and 4 sit lighter at 5-6.",
+    "register": "MIDI 28..52 (E1 to E3; middle C = 60 = C3)",
+    "harmony": "Modal: Ionian, Dorian or Mixolydian. Chord plans are I, IV, V and the relative minor; the bass outlines root and fifth in short notes.",
+    "interplay": "Locks to the four beats; leaves the 8th surface to the melody and the bodhran.",
+    "fake_signs": [
+      "Long notes that drag the last two beats",
+      "A jig line at slide tempo",
+      "A chord on every 8th",
+      "No fifth",
+      "Filling the phrase-end beat"
+    ],
+    "references": [
+      {
+        "artist": "Denis Murphy and Julia Clifford",
+        "title": "The Star above the Garter",
+        "why": "Sliabh Luachra slide phrasing at speed"
+      },
+      {
+        "artist": "The Chieftains",
+        "title": "The Star above the Garter",
+        "why": "A band arrangement of the same slide"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Breandan Breathnach, Folk Music and Dances of Ireland, 1971",
+        "url": "",
+        "supports": "harmony, phrase_ends"
+      },
+      {
+        "source": "Tomas O Canainn, Traditional Music in Ireland, 1978",
+        "url": "",
+        "supports": "variation, dynamics"
+      },
+      {
+        "source": "No dedicated Celtic session-bass method or real-player dataset found; the line is reconstructed from the accompaniment practice described in Vallely and Breathnach",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Celtic/Bass/hornpipe",
+    "genre": "Celtic",
+    "instrument": "Bass",
+    "style": "hornpipe",
+    "app_id": null,
+    "also_called": [
+      "hornpipe-bass",
+      "swung-reel-bass"
+    ],
+    "era_region": "Ireland and the Irish diaspora, 18th century to present",
+    "tempo_bpm": [
+      80,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "none in the bass; the hornpipe's swing is in the melody and the bodhran, while the bass holds through it",
+    "setup": "Double bass or electric bass with a warm, dry tone, flatwounds or a foam mute; in a session, a root-and-fifth support voice, not a soloist",
+    "skeleton": "Root on beat 1 and fifth on beat 3, held across the swung 8ths; a fifth or an octave pickup at the 4-bar join.",
+    "figure_length_bars": 1,
+    "repetition": "Repeats the swung 4/4 two-beat-feel bass cell, matching the dotted-eighth lilt of the fiddle.",
+    "variation": "Adds a swung pickup on the last triplet of bar 4 and a walking 4-beat cadence in bar 8.",
+    "phrase_ends": "Bar 4: a swung fifth-to-approach pickup. Bar 8: a steady quarter-note walk into the B part.",
+    "sections": {
+      "intro": "Tacet, or a bare root on beat 1.",
+      "verse": "The A part: root on 1 and fifth on 3, held across the swing.",
+      "pre_chorus": "No pre-chorus; the last two bars keep the roots and drop the octave.",
+      "chorus": "The B part: the same with a fifth pickup at the 4-bar join.",
+      "bridge": "A third part or the next hornpipe.",
+      "breakdown": "A slow air: tacet.",
+      "solo": "Second time: add an octave on the 'and' of 4.",
+      "outro": "A final root on the tonic."
+    },
+    "dynamics": "Beats 1 and 3 anchor at 8; swung pickups land gently at 5-6.",
+    "register": "MIDI 28..52 (E1 to E3; middle C = 60 = C3)",
+    "harmony": "Modal: Ionian, Dorian, Mixolydian or Aeolian. Chord plans are I, IV, V, bVII and the relative minor; the bass holds root and fifth through the swing.",
+    "interplay": "Locks to beats 1 and 3; leaves the swung offbeat to the bodhran and the melody.",
+    "fake_signs": [
+      "Straight 8th runs that ignore the swing",
+      "A reel line at hornpipe tempo",
+      "A chord on every 8th",
+      "No fifth",
+      "Filling the rolled phrase-end beat"
+    ],
+    "references": [
+      {
+        "artist": "The Chieftains",
+        "title": "The Blackbird",
+        "why": "A set dance hornpipe with a deliberate swing"
+      },
+      {
+        "artist": "Traditional",
+        "title": "The Boys of Bluehill",
+        "why": "The standard hornpipe lilt"
+      },
+      {
+        "artist": "Traditional",
+        "title": "The Harvest Home",
+        "why": "The swung 8ths and the rolled phrase end"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Breandan Breathnach, Folk Music and Dances of Ireland, 1971",
+        "url": "",
+        "supports": "harmony, phrase_ends"
+      },
+      {
+        "source": "Tomas O Canainn, Traditional Music in Ireland, 1978",
+        "url": "",
+        "supports": "variation, dynamics"
+      },
+      {
+        "source": "No dedicated Celtic session-bass method or real-player dataset found; the line is reconstructed from the accompaniment practice described in Vallely and Breathnach",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Celtic/Bass/polka",
+    "genre": "Celtic",
+    "instrument": "Bass",
+    "style": "polka",
+    "app_id": null,
+    "also_called": [
+      "polka-bass",
+      "two-four-bass"
+    ],
+    "era_region": "Ireland and the Irish diaspora, 18th century to present",
+    "tempo_bpm": [
+      118,
+      138
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the bounce is in the second beat",
+    "setup": "Double bass or electric bass with a warm, dry tone, flatwounds or a foam mute; in a session, a root-and-fifth support voice, not a soloist",
+    "skeleton": "Root on beat 1, fifth on beat 2, short; the second beat pushes into the next bar.",
+    "figure_length_bars": 1,
+    "repetition": "Pumps the crisp 2/4 oom-pah root-and-fifth pulse strictly across every 8-bar polka part.",
+    "variation": "Inserts a quick eighth-note pickup on the 'and' of 2 at bar 4 and a 2-beat walk at bar 8.",
+    "phrase_ends": "Bar 4: an upbeat fifth lift. Bar 8: a crisp 5-6-A turnaround into the next tune.",
+    "sections": {
+      "intro": "Tacet, or a bare root on beat 1.",
+      "verse": "The A part: root on 1, fifth on 2, short, for 8 bars.",
+      "pre_chorus": "No pre-chorus; the last two bars push the second beat.",
+      "chorus": "The B part: the same with an octave on the second beat.",
+      "bridge": "The next polka or a slide.",
+      "breakdown": "A slow air: tacet.",
+      "solo": "Second time: add a ghost on the 'and' of 1.",
+      "outro": "A final root on the tonic."
+    },
+    "dynamics": "Beat 1 punches at 8; beat 2 fifth bounces cleanly at 6 with short decay.",
+    "register": "MIDI 28..52 (E1 to E3; middle C = 60 = C3)",
+    "harmony": "Modal: Ionian, Dorian or Mixolydian. Chord plans are I, IV, V and the relative minor; the bass outlines root and fifth and pushes the second beat.",
+    "interplay": "Locks to the two beats; the second beat pushes with the accordion.",
+    "fake_signs": [
+      "Playing it as a march",
+      "Long notes that swallow the second beat",
+      "A chord on every 8th",
+      "No fifth",
+      "Filling the phrase-end beat"
+    ],
+    "references": [
+      {
+        "artist": "Denis Murphy and Julia Clifford",
+        "title": "The Ballydesmond Polkas",
+        "why": "Sliabh Luachra polka sets"
+      },
+      {
+        "artist": "Traditional",
+        "title": "Maggie in the Woods",
+        "why": "The two-beat bounce and the second-beat push"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Breandan Breathnach, Folk Music and Dances of Ireland, 1971",
+        "url": "",
+        "supports": "harmony, phrase_ends"
+      },
+      {
+        "source": "Tomas O Canainn, Traditional Music in Ireland, 1978",
+        "url": "",
+        "supports": "variation, dynamics"
+      },
+      {
+        "source": "No dedicated Celtic session-bass method or real-player dataset found; the line is reconstructed from the accompaniment practice described in Vallely and Breathnach",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Celtic/Bass/strathspey",
+    "genre": "Celtic",
+    "instrument": "Bass",
+    "style": "strathspey",
+    "app_id": null,
+    "also_called": [
+      "strathspey-bass",
+      "scottish-dance-bass"
+    ],
+    "era_region": "Scotland and the Scottish diaspora, 18th century to present",
+    "tempo_bpm": [
+      108,
+      128
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none in the 8ths; the Scotch snap is a short-long 16th figure on the beat",
+    "setup": "Double bass or electric bass with a warm, dry tone, flatwounds or a foam mute; in a session, a root-and-fifth support voice, not a soloist",
+    "skeleton": "Root on beat 1, fifth on beat 2, root on beat 3, fifth on beat 4, with an octave release after each fifth; the short fifth and long octave are the Scotch snap figure.",
+    "figure_length_bars": 1,
+    "repetition": "Follows the four-beat Scotch-snap pulse, anchoring beat 1 and beat 3 while leaving space for the sharp dotted rhythms.",
+    "variation": "Adds a crisp dotted pickup into bar 5 and a stately cadence walk at bar 8.",
+    "phrase_ends": "Bar 4: a held dominant fifth. Bar 8: a deliberate stepwise turnaround into the repeat.",
+    "sections": {
+      "intro": "Tacet, or a bare root on beat 1.",
+      "verse": "The A part: root, fifth, root, fifth on the four beats, with an octave release after each fifth.",
+      "pre_chorus": "No pre-chorus; the last two bars keep the snap and drop the octave.",
+      "chorus": "The B part: the same with a stronger snap on beat 4.",
+      "bridge": "A new part, or the reel that follows.",
+      "breakdown": "A slow air: tacet.",
+      "solo": "Second time: add a ghost on the 'and' of 2.",
+      "outro": "A final snapped fifth and a root on the tonic."
+    },
+    "dynamics": "Strong beats 1 and 3 sit at 8; beats 2 and 4 remain restrained at 5-6.",
+    "register": "MIDI 28..52 (E1 to E3; middle C = 60 = C3)",
+    "harmony": "Modal, with the Scotch snap. Chord plans are I, IV, V and the relative minor; the bass plays the snap as a short fifth then a longer octave.",
+    "interplay": "Locks to the snap with the bodhran and the melody; the bass is part of the ensemble snap, not a fill.",
+    "fake_signs": [
+      "Dotted 8ths in the wrong order, long-short",
+      "A reel line with no snap",
+      "A chord on every 8th",
+      "No snapped octave",
+      "Filling the snapped phrase-end beat"
+    ],
+    "references": [
+      {
+        "artist": "James Scott Skinner",
+        "title": "The Devil in the Kitchen",
+        "why": "The Scotch snap and the dance lift"
+      },
+      {
+        "artist": "James Scott Skinner",
+        "title": "The Laird of Drumblair",
+        "why": "A strathspey melody with snaps on the strong beats"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Celtic or Scottish session-bass method or real-player dataset found; the line is reconstructed from the accompaniment practice described in Vallely, Breathnach and Neil",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "J. Murray Neil, The Scots Fiddle, 1999",
+        "url": "",
+        "supports": "sections, phrase_ends"
+      },
+      {
+        "source": "Alastair J. Hardie, The Caledonian Companion, 1992",
+        "url": "",
+        "supports": "harmony, variation"
+      },
+      {
+        "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+        "url": "",
+        "supports": "interplay, era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Celtic/Bass/march",
+    "genre": "Celtic",
+    "instrument": "Bass",
+    "style": "march",
+    "app_id": null,
+    "also_called": [
+      "march-bass",
+      "two-four-march-bass"
+    ],
+    "era_region": "Ireland, Scotland and the diaspora, 18th century to present",
+    "tempo_bpm": [
+      88,
+      108
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Double bass or electric bass with a warm, dry tone, flatwounds or a foam mute; in a session, a root-and-fifth support voice, not a soloist",
+    "skeleton": "Root on beat 1, fifth on beat 2, held; a ghost or an octave pickup at the 4-bar join.",
+    "figure_length_bars": 1,
+    "repetition": "Maintains a steady two-step 2/4 march pulse under the pipe or fiddle melody.",
+    "variation": "Adds a crisp passing tone on the 'and' of 2 at bar 4 and a cadential walk in bar 8.",
+    "phrase_ends": "Bar 4: a clean dominant pickup. Bar 8: a formal V-I bass cadence into the next part.",
+    "sections": {
+      "intro": "Tacet, or a bare root on beat 1.",
+      "verse": "The A part: root on 1, fifth on 2, held, for 8 bars.",
+      "pre_chorus": "No pre-chorus; the last two bars keep the pulse and drop the octave.",
+      "chorus": "The B part: the same with an octave pickup at the 4-bar join.",
+      "bridge": "A new part or the next march.",
+      "breakdown": "A slow air: tacet.",
+      "solo": "Second time: add a ghost on the last 16th.",
+      "outro": "A final root on the tonic."
+    },
+    "dynamics": "Beat 1 commands at 8-9; beat 2 answers evenly at 6-7.",
+    "register": "MIDI 28..52 (E1 to E3; middle C = 60 = C3)",
+    "harmony": "Modal: Ionian, Dorian or Mixolydian. Chord plans are I, IV, V and the relative minor; the bass holds root and fifth and leaves the third to the piano.",
+    "interplay": "Locks to the two beats; leaves the last 16th of the phrase to the melody's pickup.",
+    "fake_signs": [
+      "Both beats equally heavy",
+      "Long notes that swallow the second beat",
+      "A chord on every 8th",
+      "No fifth",
+      "Filling the phrase-end 16th"
+    ],
+    "references": [
+      {
+        "artist": "Traditional",
+        "title": "Scotland the Brave",
+        "why": "The two-beat march pulse"
+      },
+      {
+        "artist": "The Chieftains",
+        "title": "The Minstrel Boy",
+        "why": "An Irish march with a steady first beat"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Breandan Breathnach, Folk Music and Dances of Ireland, 1971",
+        "url": "",
+        "supports": "harmony, phrase_ends"
+      },
+      {
+        "source": "Tomas O Canainn, Traditional Music in Ireland, 1978",
+        "url": "",
+        "supports": "variation, dynamics"
+      },
+      {
+        "source": "No dedicated Celtic session-bass method or real-player dataset found; the line is reconstructed from the accompaniment practice described in Vallely and Breathnach",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  }
+]

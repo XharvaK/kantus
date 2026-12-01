@@ -1,0 +1,912 @@
+[
+  {
+    "id": "Caribbean/Voices/ska",
+    "genre": "Caribbean",
+    "instrument": "Voices",
+    "style": "ska",
+    "app_id": null,
+    "also_called": [
+      "ska backing vocals",
+      "offbeat shouts",
+      "three-part group"
+    ],
+    "era_region": "Jamaica, 1962-1967; UK 2-tone revival 1979-1983",
+    "tempo_bpm": [
+      140,
+      180
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the shout sits on the offbeat)",
+    "setup": "A three-part backing group (two tenors and a baritone) singing short 'oh' and 'hey' answers on the offbeats, dry and close, no reverb.",
+    "skeleton": "A three-note triad on steps 3 and 11, one step each, with the vowel 'oh'. The group cuts off before the next beat and leaves the last beat to the lead.",
+    "figure_length_bars": 1,
+    "repetition": "A one-bar answer that repeats under the verse; the lead vocal carries the lyric.",
+    "variation": "One answer gains a 9 or the last answer drops out; two steps.",
+    "phrase_ends": "The last bar turns the last two beats into four short 'hey' stabs.",
+    "sections": {
+      "intro": "The group hums one chord under the horn riff, then drops out.",
+      "verse": "Short answers on the offbeats, long rests under the lead.",
+      "pre_chorus": "The last two bars add a third answer on the 'and' of 2.",
+      "chorus": "Four offbeat shouts per bar, brighter and louder.",
+      "bridge": "The group drops to two parts under the solo.",
+      "breakdown": "The group rests for four bars.",
+      "solo": "The group answers the solo at phrase ends.",
+      "outro": "The riff repeats, then a unison stop on beat 1."
+    },
+    "dynamics": "7 on the first answer, 6 on the second; the group is mixed under the lead.",
+    "register": "MIDI 48..79 (tenor 60-79, baritone 48-60)",
+    "harmony": "Close three-part triads on R, 5 and 8, with 9 and 6 as colour; no thirds in the fixed answer.",
+    "interplay": "Answers the lead vocal in the gaps; doubles the guitar skank rhythm; leaves the verse body to the lead.",
+    "fake_signs": [
+      "A full choir pad under the verse.",
+      "Long sustained vowels.",
+      "Backing vocals on the downbeat.",
+      "A wide stereo choir with reverb."
+    ],
+    "references": [
+      {
+        "artist": "Toots and the Maytals",
+        "title": "54-46 Was My Number",
+        "why": "short backing shouts behind the lead"
+      },
+      {
+        "artist": "The Skatalites",
+        "title": "Guns of Navarone",
+        "why": "group answer under the horn riff"
+      },
+      {
+        "artist": "The Specials",
+        "title": "A Message to You Rudy",
+        "why": "2-tone backing 'hey'"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Heather Augustyn, Ska: An Oral History (2010)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae, 3rd ed. (2004)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Caribbean backing-vocal method found; the syllable shapes, section size and entry points follow the recordings named above",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Voices/rocksteady",
+    "genre": "Caribbean",
+    "instrument": "Voices",
+    "style": "rocksteady",
+    "app_id": null,
+    "also_called": [
+      "rocksteady backing vocals",
+      "ooh pad",
+      "three-part group"
+    ],
+    "era_region": "Jamaica, 1966-1969",
+    "tempo_bpm": [
+      80,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, slightly behind the beat)",
+    "setup": "A three-part group with a soft, close tone, singing long 'ooh' vowels on beats 2 and 4, behind the lead and slightly behind the beat.",
+    "skeleton": "A three-note triad on steps 5 and 13, each held two steps, with the vowel 'ooh'. The group breathes between the two entries.",
+    "figure_length_bars": 1,
+    "repetition": "The same two-chord pad for the verse; the group is a colour, not a counter-melody.",
+    "variation": "One chord gains a 9 or the second takes a 6; two steps.",
+    "phrase_ends": "The last bar adds a third entry on beat 3 and a b7 on beat 4.",
+    "sections": {
+      "intro": "The group hums the tonic under the guitar, four bars.",
+      "verse": "Long 'ooh' pads on 2 and 4, soft and behind the lead.",
+      "pre_chorus": "The second pad gains a 9 and is held longer.",
+      "chorus": "The group sings fuller triads and a b7 at the end.",
+      "bridge": "The group drops to one sustained chord.",
+      "breakdown": "The group rests for four bars.",
+      "solo": "The group answers the trombone solo at phrase ends.",
+      "outro": "Fade on the chorus, or a stop on beat 1."
+    },
+    "dynamics": "6 on both entries, 5 on the added note; the group is softer than the lead.",
+    "register": "MIDI 48..76 (tenor 60-76, baritone 48-60)",
+    "harmony": "Close triads on R, 5 and 8 with 9 and 6; the third is left to the lead.",
+    "interplay": "Locks with the guitar skank on 2 and 4; leaves the offbeat 8ths to the organ; answers the lead at phrase ends.",
+    "fake_signs": [
+      "Ska-style offbeat shouts.",
+      "A bright, wide choir.",
+      "Long vowels on every beat.",
+      "Backing vocals louder than the lead."
+    ],
+    "references": [
+      {
+        "artist": "Alton Ellis",
+        "title": "Rock Steady",
+        "why": "soft 'ooh' pad behind the lead"
+      },
+      {
+        "artist": "The Paragons",
+        "title": "The Tide Is High",
+        "why": "close three-part harmony"
+      },
+      {
+        "artist": "Bob Andy",
+        "title": "I've Got to Go Back Home",
+        "why": "group answer on 2 and 4"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae, 3rd ed. (2004)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Lloyd Bradley, Bass Culture: When Reggae Was King (2000)",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated Caribbean backing-vocal method found; the syllable shapes, section size and entry points follow the recordings named above",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Voices/reggae-one-drop",
+    "genre": "Caribbean",
+    "instrument": "Voices",
+    "style": "reggae-one-drop",
+    "app_id": null,
+    "also_called": [
+      "one drop backing vocals",
+      "long ooh",
+      "three-part group"
+    ],
+    "era_region": "Jamaica, 1968-1980",
+    "tempo_bpm": [
+      65,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the space is the feel)",
+    "setup": "A three-part group with a dark, dry tone, singing one long 'ooh' on beat 3 and then resting for the rest of the bar.",
+    "skeleton": "A three-note triad on step 9, held four steps, with the vowel 'ooh'. Nothing on beat 1; the group enters with the drop.",
+    "figure_length_bars": 1,
+    "repetition": "The one-bar pad repeats every four bars; the silence is part of the arrangement.",
+    "variation": "The chord gains a 9 or the entry moves to the 'and' of 2; one or two steps.",
+    "phrase_ends": "The last bar holds the chord through beat 3 and stops before the next section.",
+    "sections": {
+      "intro": "The group enters after eight bars with one long chord.",
+      "verse": "One 'ooh' on beat 3, then silence.",
+      "pre_chorus": "The chord gains a 9 and is held longer.",
+      "chorus": "The group sings two chords and a b7 at the end.",
+      "bridge": "The group drops out for the dub section.",
+      "breakdown": "One held chord, then silence.",
+      "solo": "The group answers the lead once, then rests.",
+      "outro": "Stop on beat 3 or a fade over the delay tail."
+    },
+    "dynamics": "6 on the entry, 5 on the release; the group is a distant answer.",
+    "register": "MIDI 48..76",
+    "harmony": "R+5+8 with 9; no thirds.",
+    "interplay": "Enters with the beat-3 drop; leaves beat 1 to the bass; never doubles the skank.",
+    "fake_signs": [
+      "A full choir on every bar.",
+      "A bright ska shout.",
+      "Long vowels through the verse.",
+      "Backing vocals on beat 1."
+    ],
+    "references": [
+      {
+        "artist": "The Abyssinians",
+        "title": "Satta Massagana",
+        "why": "long 'ooh' on the drop"
+      },
+      {
+        "artist": "Burning Spear",
+        "title": "Marcus Garvey",
+        "why": "dark group answer"
+      },
+      {
+        "artist": "The Wailers",
+        "title": "Small Axe",
+        "why": "sparse harmony behind the lead"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae, 3rd ed. (2004)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Lloyd Bradley, Bass Culture: When Reggae Was King (2000)",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated Caribbean backing-vocal method found; the syllable shapes, section size and entry points follow the recordings named above",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Voices/rockers",
+    "genre": "Caribbean",
+    "instrument": "Voices",
+    "style": "rockers",
+    "app_id": null,
+    "also_called": [
+      "rockers backing vocals",
+      "four-part cluster",
+      "dark harmony"
+    ],
+    "era_region": "Jamaica, 1974-1979, Channel One",
+    "tempo_bpm": [
+      72,
+      88
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, heavier and fuller)",
+    "setup": "A four-part group with a fuller, darker tone, singing a four-note cluster on beat 3 and holding it.",
+    "skeleton": "A four-note cluster (R+5+8+9) on step 9, held four steps. The group is louder and fuller than a one-drop.",
+    "figure_length_bars": 1,
+    "repetition": "The same one-bar cluster for the verse; the group holds the colour under the lead.",
+    "variation": "The cluster takes a b7 or a short answer is added on the 'a' of 4; two steps.",
+    "phrase_ends": "The last bar adds a second cluster on beat 4 and holds it.",
+    "sections": {
+      "intro": "The group enters with the organ on the second half.",
+      "verse": "One four-part cluster on beat 3, held.",
+      "pre_chorus": "The cluster takes a b7 and is held longer.",
+      "chorus": "The group sings two clusters and a b7 at the end.",
+      "bridge": "The group drops to two parts under the DJ.",
+      "breakdown": "The group rests for four bars.",
+      "solo": "The group answers the horn solo at phrase ends.",
+      "outro": "Stop on the beat-3 drop with a crash."
+    },
+    "dynamics": "7 on the entry, 6 on the added cluster; the group pushes the chorus.",
+    "register": "MIDI 48..79",
+    "harmony": "Four-part clusters on R, 5, 8 and 9, with b7 as colour; no thirds.",
+    "interplay": "Locks with the organ bubble and the beat-3 drop; leaves the 16th hats to the drums.",
+    "fake_signs": [
+      "One-drop sparseness with a four-part choir.",
+      "A bright, thin group.",
+      "Long vowels on every beat.",
+      "Backing vocals that double the lead."
+    ],
+    "references": [
+      {
+        "artist": "Johnny Clarke",
+        "title": "None Shall Escape the Judgement",
+        "why": "dark cluster on the drop"
+      },
+      {
+        "artist": "The Mighty Diamonds",
+        "title": "Right Time",
+        "why": "close four-part harmony"
+      },
+      {
+        "artist": "Jacob Miller",
+        "title": "Tenement Yard",
+        "why": "group answer under a rockers kit"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae, 3rd ed. (2004)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Lloyd Bradley, Bass Culture: When Reggae Was King (2000)",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated Caribbean backing-vocal method found; the syllable shapes, section size and entry points follow the recordings named above",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Voices/steppers",
+    "genre": "Caribbean",
+    "instrument": "Voices",
+    "style": "steppers",
+    "app_id": null,
+    "also_called": [
+      "steppers backing vocals",
+      "rhythmic ah stabs",
+      "three-part group"
+    ],
+    "era_region": "Jamaica, 1975-1985",
+    "tempo_bpm": [
+      70,
+      85
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the kick supplies the drive)",
+    "setup": "A three-part group with a tight, rhythmic attack, singing short 'ah' stabs on the offbeats over the four-on-the-floor kick.",
+    "skeleton": "A three-note triad on steps 3, 7, 11 and 15, one step each, with the vowel 'ah'. The group is a rhythm instrument.",
+    "figure_length_bars": 1,
+    "repetition": "One bar, strict; the stabs repeat with the kick.",
+    "variation": "One stab gains a 9 or the last drops out; two steps.",
+    "phrase_ends": "The last bar plays four stabs in the last beat and lands on a b7.",
+    "sections": {
+      "intro": "The group enters with the hats after four bars.",
+      "verse": "Four short offbeat stabs per bar, no melody.",
+      "pre_chorus": "One stab gains a 9 and the last is held.",
+      "chorus": "The stabs are louder and the last beat fills.",
+      "bridge": "The group drops out while the organ carries the offbeats.",
+      "breakdown": "The group rests for two bars.",
+      "solo": "The group answers the solo in short phrases.",
+      "outro": "Stop on beat 3, or a fade over the stabs."
+    },
+    "dynamics": "8 on 1 and 3, 6 on 2 and 4; short and dry.",
+    "register": "MIDI 48..79",
+    "harmony": "R+5+8 with 9 and 6; no thirds.",
+    "interplay": "Locks with the open hat and the offbeat snare; leaves the kick to the drums.",
+    "fake_signs": [
+      "Long choir pads over steppers.",
+      "Shouts on the downbeat.",
+      "A melody where the style wants rhythm.",
+      "Backing vocals doubling the lead."
+    ],
+    "references": [
+      {
+        "artist": "Bob Marley and the Wailers",
+        "title": "Exodus",
+        "why": "short offbeat vocal stabs"
+      },
+      {
+        "artist": "Black Uhuru",
+        "title": "Guess Who's Coming to Dinner",
+        "why": "rhythmic group answers"
+      },
+      {
+        "artist": "Steel Pulse",
+        "title": "Handsworth Revolution",
+        "why": "bright offbeat shouts"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae, 3rd ed. (2004)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Ed Friedland, Reggae Bass (1998)",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated Caribbean backing-vocal method found; the syllable shapes, section size and entry points follow the recordings named above",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Voices/dub",
+    "genre": "Caribbean",
+    "instrument": "Voices",
+    "style": "dub",
+    "app_id": null,
+    "also_called": [
+      "dub vocals",
+      "single fragment",
+      "delay tail"
+    ],
+    "era_region": "Jamaica, 1972-1985",
+    "tempo_bpm": [
+      60,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the delay tail supplies the feel)",
+    "setup": "A single voice or a two-part group with a dark tone and a long delay; one word or one vowel per section, then silence.",
+    "skeleton": "A single note (mono) on step 9, held six steps, with the vowel 'oh'. No second phrase.",
+    "figure_length_bars": 1,
+    "repetition": "The fragment returns every eight bars; the mix decides when.",
+    "variation": "The note moves to beat 2 or drops to b3; one or two steps.",
+    "phrase_ends": "No fill; the last bar leaves the delay tail and silence.",
+    "sections": {
+      "intro": "One long vowel with a delay throw.",
+      "verse": "A single fragment after the lead, then silence.",
+      "pre_chorus": "The fragment is removed and the delay remains.",
+      "chorus": "The fragment returns with the full band for two bars.",
+      "bridge": "The voice is muted; the delay carries the last note.",
+      "breakdown": "One held note, then four bars of silence.",
+      "solo": "The solo is an echo, not a sung line.",
+      "outro": "One echoed fragment, then silence."
+    },
+    "dynamics": "5 on the note, 4 on the release; the tail is the event.",
+    "register": "MIDI 48..72",
+    "harmony": "A single note, R or b3; no chord.",
+    "interplay": "Answers the lead once, then leaves the mix to the delay; never sings through a drop-out.",
+    "fake_signs": [
+      "A full choir through the dub.",
+      "No delay on the fragment.",
+      "A bright ska shout.",
+      "Voices filling every hole."
+    ],
+    "references": [
+      {
+        "artist": "King Tubby",
+        "title": "Dub From the Roots",
+        "why": "one echoed vocal fragment"
+      },
+      {
+        "artist": "The Upsetters",
+        "title": "Super Ape",
+        "why": "voice dropped in and out"
+      },
+      {
+        "artist": "Augustus Pablo",
+        "title": "King Tubby Meets Rockers Uptown",
+        "why": "silence where a phrase would be"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Michael E. Veal, Dub: Soundscapes and Shattered Songs in Jamaican Reggae (2007)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae, 3rd ed. (2004)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Caribbean backing-vocal method found; the syllable shapes, section size and entry points follow the recordings named above",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Voices/dancehall",
+    "genre": "Caribbean",
+    "instrument": "Voices",
+    "style": "dancehall",
+    "app_id": null,
+    "also_called": [
+      "dancehall vocals",
+      "call and response shout",
+      "deejay tag"
+    ],
+    "era_region": "Jamaica, 1985-2005",
+    "tempo_bpm": [
+      95,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight, quantised 16ths)",
+    "setup": "A short, bright call-and-response group, or a single deejay-style shout, heavily compressed and dry. The part is one event per riddim.",
+    "skeleton": "A three-note triad on step 11, one step, with a short 'hey'. The rest of the bar is empty.",
+    "figure_length_bars": 1,
+    "repetition": "The shout repeats with the riddim; it is a sample, not a phrase.",
+    "variation": "The shout moves to step 3 or gains a 9; one or two steps.",
+    "phrase_ends": "The last bar drops the shout and lets the lead tag carry the turn.",
+    "sections": {
+      "intro": "The group shouts one tag over the riddim.",
+      "verse": "One short shout per bar, no harmony.",
+      "pre_chorus": "The shout moves to the 'and' of 1.",
+      "chorus": "A second shout layer, both short and bright.",
+      "bridge": "The group drops out for four bars.",
+      "breakdown": "One shout, then silence.",
+      "solo": "No vocal solo; the deejay is the event.",
+      "outro": "Sudden stop after the last shout."
+    },
+    "dynamics": "8 on the shout, short; the voice is a percussion event.",
+    "register": "MIDI 52..79",
+    "harmony": "R+5+8 with a 9; no thirds.",
+    "interplay": "Doubles the synth stab; leaves the low end and the 16th hats to the riddim; never sings a melody.",
+    "fake_signs": [
+      "A full choir on a digital riddim.",
+      "Long vowels.",
+      "A live-room reverb.",
+      "Backing vocals on the downbeat."
+    ],
+    "references": [
+      {
+        "artist": "Wayne Smith",
+        "title": "Under Me Sleng Teng",
+        "why": "short deejay tag over a digital riddim"
+      },
+      {
+        "artist": "Barrington Levy",
+        "title": "Here I Come",
+        "why": "call-and-response shout"
+      },
+      {
+        "artist": "Chaka Demus and Pliers",
+        "title": "Murder She Wrote",
+        "why": "clipped vocal answer"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Norman C. Stolzoff, Wake the Town and Tell the People (2000)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Sonjah Stanley Niaah, Dancehall: From Slave Ship to Ghetto (2010)",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated Caribbean backing-vocal method found; the syllable shapes, section size and entry points follow the recordings named above",
+        "url": "",
+        "supports": "skeleton, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Voices/soca",
+    "genre": "Caribbean",
+    "instrument": "Voices",
+    "style": "soca",
+    "app_id": null,
+    "also_called": [
+      "soca vocals",
+      "carnival chorus",
+      "call and response"
+    ],
+    "era_region": "Trinidad and Tobago, 1975-2005",
+    "tempo_bpm": [
+      150,
+      165
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths at Carnival tempo)",
+    "setup": "A three-part group with a bright, forward tone, singing short 'hey' answers on the offbeats and a call-and-response chorus.",
+    "skeleton": "R+5+8 on steps 3, 7, 11 and 15, one step each, with the vowel 'eh'. The group is bright and tight.",
+    "figure_length_bars": 1,
+    "repetition": "A two-bar answer; the offbeat shouts repeat, the response changes every four bars.",
+    "variation": "One shout gains a 9 or the last drops out; two steps.",
+    "phrase_ends": "The last bar plays four shouts in the last beat and lands on beat 1 of the power chorus.",
+    "sections": {
+      "intro": "The group shouts one tag over the riddim.",
+      "verse": "Short offbeat shouts under the lead.",
+      "pre_chorus": "The shouts gain a 9 and the last is held.",
+      "chorus": "The group answers the lead in call-and-response.",
+      "bridge": "The group drops to one part under the solo.",
+      "breakdown": "The group rests for two bars.",
+      "solo": "The group answers the solo in short phrases.",
+      "outro": "Hard unison stop on beat 1."
+    },
+    "dynamics": "8 on the shouts, 9 on the response; the group is one of the loudest things in the mix.",
+    "register": "MIDI 52..82",
+    "harmony": "R+5+8 with 9 and 6; no thirds.",
+    "interplay": "Answers the lead in the call-and-response; doubles the horn stabs; leaves the iron timeline to the percussion.",
+    "fake_signs": [
+      "A slow ballad choir.",
+      "Shouts on the downbeat.",
+      "No answer to the lead.",
+      "A two-part group where soca wants a bright three-part shout."
+    ],
+    "references": [
+      {
+        "artist": "Arrow",
+        "title": "Hot Hot Hot",
+        "why": "bright offbeat answers over a Carnival kick"
+      },
+      {
+        "artist": "Alison Hinds",
+        "title": "Roll It Gal",
+        "why": "call-and-response chorus"
+      },
+      {
+        "artist": "Kevin Lyttle",
+        "title": "Turn Me On",
+        "why": "short group answers under a lead"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Peter Manuel with Michael Largey, Caribbean Currents, 3rd ed. (2016)",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Donald R. Hill, Calypso Calaloo (1993)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Caribbean backing-vocal method found; the syllable shapes, section size and entry points follow the recordings named above",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Voices/calypso",
+    "genre": "Caribbean",
+    "instrument": "Voices",
+    "style": "calypso",
+    "app_id": null,
+    "also_called": [
+      "calypso backing vocals",
+      "day-o tag",
+      "three-part group"
+    ],
+    "era_region": "Trinidad, 1930-1975",
+    "tempo_bpm": [
+      110,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light lift on the offbeat 8ths, about 55-60%, not a triplet swing",
+    "setup": "A three-part group with a warm, vocal tone, singing a harmonized 'day-o' answer on beats 2 and 4 and a written tag.",
+    "skeleton": "R+5+8 on beat 2, held two steps, and 5+8+R on beat 4, held two. The group sings a vowel, not words, under the lead.",
+    "figure_length_bars": 1,
+    "repetition": "A two-bar phrase; the group answers each lyric line and repeats the tag.",
+    "variation": "The answer gains a 9 or the tag falls to a 6; two steps.",
+    "phrase_ends": "The last bar plays a four-note tag and stops on beat 1.",
+    "sections": {
+      "intro": "The group hums one chord under the iron, four bars.",
+      "verse": "Harmonized answers on 2 and 4, behind the lead.",
+      "pre_chorus": "The answer gains a 9 and is held longer.",
+      "chorus": "The group sings the tag and a fuller last beat.",
+      "bridge": "The group drops to one part under the steel pan.",
+      "breakdown": "The group rests for two bars.",
+      "solo": "The group answers the solo at phrase ends.",
+      "outro": "Written tag, then a stop on beat 1."
+    },
+    "dynamics": "6 on the answer, 7 on the tag; the group stays behind the lead.",
+    "register": "MIDI 48..79",
+    "harmony": "R+5+8 with 9 and 6; the third is left to the lead.",
+    "interplay": "Answers the lead between lines; locks with the guitar comp on 2 and 4; leaves the iron to the percussion.",
+    "fake_signs": [
+      "Soca shouts at calypso tempo.",
+      "A wide choir with reverb.",
+      "Voices singing through the lyric.",
+      "No written tag."
+    ],
+    "references": [
+      {
+        "artist": "Mighty Sparrow",
+        "title": "Jean and Dinah",
+        "why": "harmonized answer under a lyric"
+      },
+      {
+        "artist": "Lord Kitchener",
+        "title": "Sugar Bum Bum",
+        "why": "warm group tag"
+      },
+      {
+        "artist": "Harry Belafonte",
+        "title": "Day-O (The Banana Boat Song)",
+        "why": "call-and-response 'day-o'"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Donald R. Hill, Calypso Calaloo (1993)",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Peter Manuel with Michael Largey, Caribbean Currents, 3rd ed. (2016)",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated Caribbean backing-vocal method found; the syllable shapes, section size and entry points follow the recordings named above",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Voices/zouk",
+    "genre": "Caribbean",
+    "instrument": "Voices",
+    "style": "zouk",
+    "app_id": null,
+    "also_called": [
+      "zouk backing vocals",
+      "four-part pad",
+      "chorused group"
+    ],
+    "era_region": "Guadeloupe and Martinique, 1980-1995",
+    "tempo_bpm": [
+      130,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the pad sits on the 'and')",
+    "setup": "A four-part group with a lush, chorused tone, singing long 'ooh' pads on the 'and' of 2 and 4, behind a French-language lead.",
+    "skeleton": "A four-note cluster (R+5+8+9) on step 5, held three steps, and a second cluster on step 13, held three.",
+    "figure_length_bars": 1,
+    "repetition": "The same two clusters for the verse; the group is a pad, not a counter-melody.",
+    "variation": "One cluster takes a 6 or a b7; two steps.",
+    "phrase_ends": "The last bar adds a third cluster on beat 3 and a b7 on beat 4.",
+    "sections": {
+      "intro": "The group hums one cluster under the synth pad.",
+      "verse": "Two long clusters on the 'and' of 2 and 4.",
+      "pre_chorus": "The clusters gain a 6 and a b7.",
+      "chorus": "The group sings fuller clusters and a b7 at the end.",
+      "bridge": "The group drops to two parts under the synth solo.",
+      "breakdown": "The group rests for two bars.",
+      "solo": "The group answers the solo at phrase ends.",
+      "outro": "Fade over the chorus, or a stop on beat 1."
+    },
+    "dynamics": "6 on both clusters, 7 on the last; the group sits under the lead.",
+    "register": "MIDI 48..84",
+    "harmony": "Four-part clusters on R, 5, 8 and 9, with 6 and b7 as colour; no thirds.",
+    "interplay": "Locks with the synth pad and the ti-bwa; leaves the bass octave to the bass.",
+    "fake_signs": [
+      "A dry, close group over a chorused arrangement.",
+      "Soca shouts.",
+      "Long vowels only on the beat.",
+      "A four-part group that doubles the lead."
+    ],
+    "references": [
+      {
+        "artist": "Kassav'",
+        "title": "Zouk la se sel medikaman nou ni",
+        "why": "lush four-part pad over the ti-bwa"
+      },
+      {
+        "artist": "Zouk Machine",
+        "title": "Maldon",
+        "why": "chorused group under a lead"
+      },
+      {
+        "artist": "Jocelyne Beroard",
+        "title": "Siwo",
+        "why": "close harmony in a dense mix"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Jocelyne Guilbault, Zouk: World Music in the West Indies (1993)",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Peter Manuel with Michael Largey, Caribbean Currents, 3rd ed. (2016)",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated Caribbean backing-vocal method found; the syllable shapes, section size and entry points follow the recordings named above",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  }
+]

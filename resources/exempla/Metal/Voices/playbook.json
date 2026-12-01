@@ -1,0 +1,1154 @@
+[
+  {
+    "id": "Metal/Voices/doom-metal",
+    "genre": "Metal",
+    "instrument": "Voices",
+    "style": "doom-metal",
+    "app_id": null,
+    "also_called": [
+      "doom-vocals",
+      "clean-doom-vocal"
+    ],
+    "era_region": "UK and US, 1970 to present",
+    "tempo_bpm": [
+      50,
+      75
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none",
+    "setup": "A low male choir of six to ten voices, or a single clean baritone double, close-mic'd with a little room; no reverb wash and no doubling until the chorus.",
+    "skeleton": "A low root-fifth drone on an open 'oh': six 16ths on beat 1, a breath, six on beat 3. The entry is soft and the cut-off is left open so the chord rings under the riff, and the choir breathes together.",
+    "figure_length_bars": 2,
+    "repetition": "One vowel per bar for 8 or 16 bars; the choir does not move rhythmically.",
+    "variation": "A second voice enters a fifth above in the chorus, or the vowel opens from 'oh' to 'ah'.",
+    "phrase_ends": "The last bar of a phrase holds one vowel and lets it decay with the guitar; there is no consonant cut.",
+    "sections": {
+      "intro": "A single held 'oh' under the feedback, or silence until the verse.",
+      "verse": "A low root-fifth drone on beats 1 and 3 under the lead vocal, with a breath between.",
+      "pre_chorus": "Usually absent; a slow swell on the same vowel if the band uses one.",
+      "chorus": "A second voice a fifth above, the vowel opens to 'ah' and the choir is louder.",
+      "bridge": "A clean solo voice or a hummed fifth over the organ.",
+      "breakdown": "Silence, then one low 'oh' when the riff returns.",
+      "solo": "A wordless 'ah' pad under the lead solo.",
+      "outro": "The vowel held to a fade with the guitar."
+    },
+    "dynamics": "Soft entry, long sustain; the choir swells under the chorus and drops out under the verse vocal.",
+    "register": "MIDI 40..64 (low E to E4)",
+    "harmony": "Root and fifth, no third; the choir doubles the organ pad, not the lead vocal.",
+    "interplay": "Sits under the lead vocal and above the organ; follows the guitar's chord changes but not its rhythm.",
+    "fake_signs": [
+      "A bright, pop choir with vibrato on every voice",
+      "A closed 'ee' vowel where the style wants an open 'oh'",
+      "Choir entering on every beat instead of every bar",
+      "A hard consonant cut at the end of each note",
+      "A wide stereo choir with no room"
+    ],
+    "references": [
+      {
+        "artist": "Black Sabbath",
+        "title": "Black Sabbath",
+        "why": "Ozzy's dry, forward vocal riding the tritone riff"
+      },
+      {
+        "artist": "Candlemass",
+        "title": "Solitude",
+        "why": "The clean baritone over the funeral-march chords"
+      },
+      {
+        "artist": "Electric Wizard",
+        "title": "Funeralopolis",
+        "why": "The distant, echoed shout under the fuzz"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Keith Kahn-Harris, Extreme Metal: Music and Culture on the Edge, 2007",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Ian Christe, Sound of the Beast: The Complete Headbanging History of Heavy Metal, 2003",
+        "url": "",
+        "supports": "sections, fake_signs"
+      },
+      {
+        "source": "Melissa Cross, The Zen of Screaming, 2005 (vocal technique for extreme vocals)",
+        "url": "",
+        "supports": "skeleton, setup"
+      },
+      {
+        "source": "No dedicated metal vocal transcription dataset found; the vowel shapes, entries and cut-offs are drawn from the recordings named above",
+        "url": "",
+        "supports": "sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Metal/Voices/sludge",
+    "genre": "Metal",
+    "instrument": "Voices",
+    "style": "sludge",
+    "app_id": null,
+    "also_called": [
+      "sludge-vocals",
+      "sludge-shout"
+    ],
+    "era_region": "US South and Midwest, late 1980s to present",
+    "tempo_bpm": [
+      60,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none; loose and dragging",
+    "setup": "A shouted unison or a rough two-track, close and dry, with the amp distortion in the room; no reverb and no tuning.",
+    "skeleton": "A short shouted root-fifth on the beat, two 16ths long, with a two-16th breath after it; the vowel is wide and the cut-off hard, so the shout reads as a drum hit.",
+    "figure_length_bars": 2,
+    "repetition": "A one-bar shout repeats with the riff for 8 or 16 bars, often with the last shout left to crack.",
+    "variation": "The last shout is held longer, the vowel changes from 'ah' to 'ow', or the second voice drops out.",
+    "phrase_ends": "The phrase ends on a single shouted chord that decays with the guitar, or on a torn breath.",
+    "sections": {
+      "intro": "Feedback and a single distant shout, or silence until the verse.",
+      "verse": "Short shouts on the beat with the riff, the voice close and distorted.",
+      "pre_chorus": "A 2- or 4-bar tag with the shout repeated and the pitch rising.",
+      "chorus": "The shout doubles and opens, the second voice a fifth below.",
+      "bridge": "A noise break or a spoken passage with the guitar feeding back.",
+      "breakdown": "A single held shout with the chord, then silence.",
+      "solo": "A wordless shout under the noise solo.",
+      "outro": "The shout repeated to feedback and left to decay."
+    },
+    "dynamics": "All loud; the only dynamic is how much throat is left, with the first shout of a phrase the hardest.",
+    "register": "MIDI 36..60 (C2 to C4)",
+    "harmony": "Root and fifth, shouted in unison; no harmony and no thirds.",
+    "interplay": "Locks with the guitar chug and the snare; leaves the lead vocal's midrange alone.",
+    "fake_signs": [
+      "A clean, tuned choir",
+      "A long sustained note where the style wants a bark",
+      "A polite 'la' vowel",
+      "Reverb washing out the consonant",
+      "Every shout at the same pitch"
+    ],
+    "references": [
+      {
+        "artist": "Melvins",
+        "title": "Night Goat",
+        "why": "Buzz's dry shout against the dragging riff"
+      },
+      {
+        "artist": "Eyehategod",
+        "title": "Take as Needed for Pain",
+        "why": "Mike IX's torn repetition at the end of each line"
+      },
+      {
+        "artist": "Crowbar",
+        "title": "Planets Collide",
+        "why": "Kirk's low, ragged unison with the guitar"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Albert Mudrian, Choosing Death: The Improbable History of Death Metal and Grindcore, 2004",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Keith Kahn-Harris, Extreme Metal: Music and Culture on the Edge, 2007",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Melissa Cross, The Zen of Screaming, 2005 (vocal technique for extreme vocals)",
+        "url": "",
+        "supports": "skeleton, setup"
+      },
+      {
+        "source": "No dedicated metal vocal transcription dataset found; the vowel shapes, entries and cut-offs are drawn from the recordings named above",
+        "url": "",
+        "supports": "sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Metal/Voices/thrash",
+    "genre": "Metal",
+    "instrument": "Voices",
+    "style": "thrash",
+    "app_id": null,
+    "also_called": [
+      "thrash-vocals",
+      "gang-shout"
+    ],
+    "era_region": "US, Germany and Brazil, 1981 to present",
+    "tempo_bpm": [
+      160,
+      220
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; click-tight",
+    "setup": "A gang shout of four to eight voices, close-mic'd and dry, with no pitch correction; the shout is mixed level with the snare.",
+    "skeleton": "A one-syllable gang shout on the root at the start of every beat, with the rest of the beat silent; every voice hits the same consonant and the cut-off is hard.",
+    "figure_length_bars": 2,
+    "repetition": "The four-shout bar repeats for 8 or 16 bars; the gang is a rhythmic layer, not a melody.",
+    "variation": "The last shout of a phrase is doubled an octave down, or the gang answers the lead vocal line.",
+    "phrase_ends": "The phrase ends on a single shouted syllable with the final unison stop.",
+    "sections": {
+      "intro": "A single guitar chord or a drum roll, with the gang entering on the verse.",
+      "verse": "The gang doubles the lead on the line ends, leaving the verses to the lead singer.",
+      "pre_chorus": "A repeated tag with the gang building into the chorus.",
+      "chorus": "The full gang on every beat, the lead voice on top.",
+      "bridge": "A half-time chant or a bass-only bar with the gang off.",
+      "breakdown": "A single shouted word, then the riff returns.",
+      "solo": "The gang drops out; the lead vocal ad-libs.",
+      "outro": "A final gang shout with the unison stop."
+    },
+    "dynamics": "The first shout of each bar is the loudest; the gang is mixed with the snare, not above it.",
+    "register": "MIDI 41..69 (F2 to A4)",
+    "harmony": "Unison root, no harmony; the gang is a rhythm instrument.",
+    "interplay": "Locks with the snare and the riff's downstroke; leaves the lead vocal's verses alone.",
+    "fake_signs": [
+      "A single voice doubled instead of a real gang",
+      "A sung note where the style wants a shout",
+      "Reverb on the gang",
+      "Every shout at a different pitch",
+      "The shout buried under the guitars"
+    ],
+    "references": [
+      {
+        "artist": "Metallica",
+        "title": "Battery",
+        "why": "Hetfield's layered gang on the chorus"
+      },
+      {
+        "artist": "Slayer",
+        "title": "Raining Blood",
+        "why": "Araya's shouted title line over the tremolo"
+      },
+      {
+        "artist": "Megadeth",
+        "title": "Holy Wars... The Punishment Due",
+        "why": "Mustaine's clipped gang answers"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Keith Kahn-Harris, Extreme Metal: Music and Culture on the Edge, 2007",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Ian Christe, Sound of the Beast: The Complete Headbanging History of Heavy Metal, 2003",
+        "url": "",
+        "supports": "sections, fake_signs"
+      },
+      {
+        "source": "Melissa Cross, The Zen of Screaming, 2005 (vocal technique for extreme vocals)",
+        "url": "",
+        "supports": "skeleton, setup"
+      },
+      {
+        "source": "No dedicated metal vocal transcription dataset found; the vowel shapes, entries and cut-offs are drawn from the recordings named above",
+        "url": "",
+        "supports": "sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Metal/Voices/death-metal",
+    "genre": "Metal",
+    "instrument": "Voices",
+    "style": "death-metal",
+    "app_id": null,
+    "also_called": [
+      "death-vocals",
+      "guttural"
+    ],
+    "era_region": "US, Sweden and the UK, late 1980s to present",
+    "tempo_bpm": [
+      180,
+      260
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "A low guttural growl, close and dry, with the throat not cleaned up; no reverb and no doubling.",
+    "skeleton": "A two-16th growl on the root at the start of every beat, cut abruptly; the vowel is dark and the breath is audible, leaving the beat empty for the blast.",
+    "figure_length_bars": 2,
+    "repetition": "The growl cell repeats for 4 or 8 bars; the pitch stays on the root and the rhythm carries the variation.",
+    "variation": "The last growl is held for a beat, or the vowel drops from 'uh' to 'oh'.",
+    "phrase_ends": "The phrase ends on a single low growl that stops with the unison hit.",
+    "sections": {
+      "intro": "A slow doom-ish riff or a sample, with the growl entering on the verse.",
+      "verse": "Short growls on the beat over the blast, the voice low and dry.",
+      "pre_chorus": "A 2- or 4-bar half-time tag with the growl held longer.",
+      "chorus": "A slower, wider growl at half-time, doubled an octave down.",
+      "bridge": "A groove section with a 2 and 4 backbeat, or a bass-only break.",
+      "breakdown": "Half-time growls with a snare on 3 and a china wash.",
+      "solo": "The growl drops out; a wordless low drone under the solo.",
+      "outro": "A final growl with the unison stop."
+    },
+    "dynamics": "The growl is even and low, with the breath as loud as the syllable; the chorus is wider, not higher.",
+    "register": "MIDI 36..57 (C2 to A3)",
+    "harmony": "Unison root, no harmony; the growl is a low percussive layer.",
+    "interplay": "Locks with the kick and bass; leaves the midrange to the tremolo guitar.",
+    "fake_signs": [
+      "A clean death growl with no throat noise",
+      "A long sustained growl under a blast",
+      "A pitched shout instead of a growl",
+      "Reverb on the growl",
+      "Every growl at the same length"
+    ],
+    "references": [
+      {
+        "artist": "Death",
+        "title": "Pull the Plug",
+        "why": "Schuldiner's dry growl over the tremolo"
+      },
+      {
+        "artist": "Morbid Angel",
+        "title": "Immortal Rites",
+        "why": "Vincent's low, articulated roar"
+      },
+      {
+        "artist": "Obituary",
+        "title": "Slowly We Rot",
+        "why": "Tardy's dragged, wet growl"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Daniel Ekeroth, Swedish Death Metal, 2008",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Albert Mudrian, Choosing Death: The Improbable History of Death Metal and Grindcore, 2004",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Melissa Cross, The Zen of Screaming, 2005 (vocal technique for extreme vocals)",
+        "url": "",
+        "supports": "skeleton, setup"
+      },
+      {
+        "source": "No dedicated metal vocal transcription dataset found; the vowel shapes, entries and cut-offs are drawn from the recordings named above",
+        "url": "",
+        "supports": "sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Metal/Voices/black-metal",
+    "genre": "Metal",
+    "instrument": "Voices",
+    "style": "black-metal",
+    "app_id": null,
+    "also_called": [
+      "black-vocals",
+      "shriek"
+    ],
+    "era_region": "Norway, Sweden and France, early 1990s to present",
+    "tempo_bpm": [
+      160,
+      220
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; relentless",
+    "setup": "A high, thin shriek recorded with a little room and no de-esser; the voice is deliberately distant and unpolished.",
+    "skeleton": "A high shriek on the fifth, six 16ths on beat 1, a breath, six on beat 3; the cut-off is left to the room and the vowel is wide.",
+    "figure_length_bars": 2,
+    "repetition": "One shriek per bar for 8 or 16 bars; the wash of the room is part of the sound.",
+    "variation": "The second shriek drops to the root, or the vowel opens and the voice cracks.",
+    "phrase_ends": "The phrase ends on a held shriek that fades with the tremolo, or a final blast with a hard stop.",
+    "sections": {
+      "intro": "Ambient keyboard or a clean arpeggio, with the shriek entering on the verse.",
+      "verse": "High shrieks over the one-foot blast, distant and thin.",
+      "pre_chorus": "Usually absent; a 4-bar ride change at most.",
+      "chorus": "A slower, anthemic shriek with a wider room and a second voice.",
+      "bridge": "A half-time or ambient drop; the voice hums or disappears.",
+      "breakdown": "A single held shriek while the drums stop.",
+      "solo": "A tremolo lead over the same riff, with the shriek off.",
+      "outro": "An ambient fade or a final shriek with a hard stop."
+    },
+    "dynamics": "Even and cold, with no strong accent; the room and the tremolo carry the dynamic.",
+    "register": "MIDI 48..77 (C3 to F5)",
+    "harmony": "A single high fifth, no harmony; the shriek is a timbre, not a chord.",
+    "interplay": "Floats above the tremolo and the blast; leaves the low end to the bass.",
+    "fake_signs": [
+      "A clean, operatic high note",
+      "A growl in a black-metal section",
+      "Reverb so wide the words disappear",
+      "A close, dry vocal with no room",
+      "A choir doubling the shriek"
+    ],
+    "references": [
+      {
+        "artist": "Mayhem",
+        "title": "Freezing Moon",
+        "why": "The distant shriek over the cold tremolo"
+      },
+      {
+        "artist": "Emperor",
+        "title": "I Am the Black Wizards",
+        "why": "Ihsahn's layered high cry"
+      },
+      {
+        "artist": "Darkthrone",
+        "title": "Transilvanian Hunger",
+        "why": "Nocturno Culto's dry, relentless rasp"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Daniel Ekeroth, Swedish Death Metal, 2008",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Keith Kahn-Harris, Extreme Metal: Music and Culture on the Edge, 2007",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Melissa Cross, The Zen of Screaming, 2005 (vocal technique for extreme vocals)",
+        "url": "",
+        "supports": "skeleton, setup"
+      },
+      {
+        "source": "No dedicated metal vocal transcription dataset found; the vowel shapes, entries and cut-offs are drawn from the recordings named above",
+        "url": "",
+        "supports": "sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Metal/Voices/power-metal",
+    "genre": "Metal",
+    "instrument": "Voices",
+    "style": "power-metal",
+    "app_id": null,
+    "also_called": [
+      "power-vocals",
+      "high-tenor"
+    ],
+    "era_region": "Germany, Finland and Japan, mid 1980s to present",
+    "tempo_bpm": [
+      140,
+      200
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "A bright, classically trained tenor or a four-part choir, close and wide, with a long plate reverb; the top voice is the lead.",
+    "skeleton": "A root-third-fifth triad on an open 'ah', held for half a bar with a clean cut-off; the sopranos take the third, the tenors the root and the altos the fifth.",
+    "figure_length_bars": 2,
+    "repetition": "One triad per bar, or two chords per bar at the cadence; the choir holds rather than moves.",
+    "variation": "The third moves to the major seventh at the cadence, or the choir splits into two octaves.",
+    "phrase_ends": "The phrase ends on a held major triad with a clean cut, often after a rising run.",
+    "sections": {
+      "intro": "A synth fanfare or a classical quote, with the choir entering on the verse.",
+      "verse": "A narrow root-fifth under the lead tenor, leaving the high register to him.",
+      "pre_chorus": "A climb with a snare build and a choir swell.",
+      "chorus": "A root-third-fifth triad, the lead on top, doubled an octave below.",
+      "bridge": "A key change or a half-time epic section with a low choir pad.",
+      "breakdown": "A stop, a drum fill, then the final chorus.",
+      "solo": "A wordless 'ah' pad under the neoclassical lead.",
+      "outro": "A fast unison run into a held major chord."
+    },
+    "dynamics": "The verse is held back, the chorus is full voice, and the final chord is the loudest event.",
+    "register": "MIDI 52..79 (E3 to G5)",
+    "harmony": "Root, third and fifth; the third is major in the chorus and minor in the verse; the choir doubles the lead an octave below.",
+    "interplay": "Locks with the keys and the lead vocal; leaves the gallop to the guitar.",
+    "fake_signs": [
+      "A pop vocal with no classical placement",
+      "A choir singing the riff rhythm instead of the chord",
+      "A thin two-part harmony where the style wants a full triad",
+      "No reverb on the choir",
+      "The choir doubling the lead in the same octave"
+    ],
+    "references": [
+      {
+        "artist": "Helloween",
+        "title": "Eagle Fly Free",
+        "why": "Kiske's high tenor over the stacked choir"
+      },
+      {
+        "artist": "Stratovarius",
+        "title": "Black Diamond",
+        "why": "Kotipelto's sustained high line"
+      },
+      {
+        "artist": "Blind Guardian",
+        "title": "Mirror Mirror",
+        "why": "Kursch's layered choir and lead"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ian Christe, Sound of the Beast: The Complete Headbanging History of Heavy Metal, 2003",
+        "url": "",
+        "supports": "sections, fake_signs"
+      },
+      {
+        "source": "Keith Kahn-Harris, Extreme Metal: Music and Culture on the Edge, 2007",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Melissa Cross, The Zen of Screaming, 2005 (vocal technique for extreme vocals)",
+        "url": "",
+        "supports": "skeleton, setup"
+      },
+      {
+        "source": "No dedicated metal vocal transcription dataset found; the vowel shapes, entries and cut-offs are drawn from the recordings named above",
+        "url": "",
+        "supports": "sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Metal/Voices/metalcore",
+    "genre": "Metal",
+    "instrument": "Voices",
+    "style": "metalcore",
+    "app_id": null,
+    "also_called": [
+      "metalcore-vocals",
+      "shout-sing"
+    ],
+    "era_region": "US and Australia, 1990s to present",
+    "tempo_bpm": [
+      140,
+      200
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "A shouted verse and a sung chorus, often the same singer; the shout is close and dry, the chorus is doubled and tuned.",
+    "skeleton": "Verse: a shouted root on the beat and the 'and' of every beat, hard cut. Chorus: a sung root-fifth 'whoa' on every 8th, doubled, with a clean cut.",
+    "figure_length_bars": 2,
+    "repetition": "The shout cell repeats for 4 or 8 bars in the verse, the chorus holds one shape for 8 bars.",
+    "variation": "The shout is doubled an octave down in the breakdown, or the chorus adds a third above.",
+    "phrase_ends": "The phrase ends on a shouted word with the breakdown hit, or a sung line that rings.",
+    "sections": {
+      "intro": "A clean line or a chug, with the shout entering on the verse.",
+      "verse": "Shouted 8ths with the chug, close and dry.",
+      "pre_chorus": "A clean or half-time 4-bar lift with a pad and a snare build.",
+      "chorus": "A sung root-fifth 'whoa', doubled and tuned.",
+      "bridge": "A clean arpeggio or a synth pad with a spoken part.",
+      "breakdown": "A half-time shout with open hats and china, the voice low and wide.",
+      "solo": "A melodic lead over the chorus riff, with the voice off.",
+      "outro": "A final breakdown shout or a clean fade."
+    },
+    "dynamics": "The shout is hard and close, the chorus is open and doubled; the breakdown is the lowest and widest point.",
+    "register": "MIDI 41..72 (F2 to C5)",
+    "harmony": "Verse unison; chorus root and fifth, the third implied by the lead.",
+    "interplay": "Locks with the chug in the verse and the backbeat in the chorus; leaves the lead vocal's space.",
+    "fake_signs": [
+      "A sung verse where the style wants a shout",
+      "A shouted chorus with no melodic lift",
+      "No doubling on the chorus",
+      "A clean, pop vocal in the breakdown",
+      "The shout and the sung line at the same volume"
+    ],
+    "references": [
+      {
+        "artist": "Killswitch Engage",
+        "title": "My Last Serenade",
+        "why": "Howard Jones's sung chorus over the metalcore riff"
+      },
+      {
+        "artist": "As I Lay Dying",
+        "title": "94 Hours",
+        "why": "Tim Lambesis's shouted verse"
+      },
+      {
+        "artist": "Parkway Drive",
+        "title": "Carrion",
+        "why": "Winston McCall's gang shout in the breakdown"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Keith Kahn-Harris, Extreme Metal: Music and Culture on the Edge, 2007",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Ian Christe, Sound of the Beast: The Complete Headbanging History of Heavy Metal, 2003",
+        "url": "",
+        "supports": "sections, fake_signs"
+      },
+      {
+        "source": "Melissa Cross, The Zen of Screaming, 2005 (vocal technique for extreme vocals)",
+        "url": "",
+        "supports": "skeleton, setup"
+      },
+      {
+        "source": "No dedicated metal vocal transcription dataset found; the vowel shapes, entries and cut-offs are drawn from the recordings named above",
+        "url": "",
+        "supports": "sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Metal/Voices/djent",
+    "genre": "Metal",
+    "instrument": "Voices",
+    "style": "djent",
+    "app_id": null,
+    "also_called": [
+      "djent-vocals",
+      "dry-mid-vocal"
+    ],
+    "era_region": "Sweden, the UK and the US, mid 2000s to present",
+    "tempo_bpm": [
+      100,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; machine-tight",
+    "setup": "A mid-register dry vocal, close-mic'd with a short plate; no reverb tail and no doubling except in the chorus.",
+    "skeleton": "A root note six 16ths long, then the fifth for four 16ths, with the first 16th of each group left to the guitar; the vowel is narrow and the entry is late.",
+    "figure_length_bars": 2,
+    "repetition": "One long note and one fifth per bar, repeated for 8 bars; the gaps stay open.",
+    "variation": "The fifth drops to the fourth, or the root is held for the whole bar.",
+    "phrase_ends": "The phrase ends on a short note that stops before the next riff, leaving silence.",
+    "sections": {
+      "intro": "A single displaced riff with the vocal entering after 4 bars.",
+      "verse": "A dry mid note over the displaced riff, the first 16th left to the guitar.",
+      "pre_chorus": "A 4-bar pad lift with the riff dropping out and the voice sustained.",
+      "chorus": "A root-fifth line, doubled, with a longer reverb.",
+      "bridge": "An ambient break with clean guitar and a spoken or hummed line.",
+      "breakdown": "A low chug pattern with long gaps and a china accent; the voice off.",
+      "solo": "A clean or synth lead over the ambient break.",
+      "outro": "The intro riff with a hard stop."
+    },
+    "dynamics": "The voice is another rhythmic layer: short entries, long gaps, and no swell until the chorus.",
+    "register": "MIDI 45..72 (A2 to C5)",
+    "harmony": "Root and fifth, no third; the vocal is another rhythmic layer.",
+    "interplay": "Locks with the kick's displaced accents; leaves the top to the pad.",
+    "fake_signs": [
+      "A wide, ambient vocal over a tight riff",
+      "A pop chorus with no rhythmic displacement",
+      "Every note sung on the beat",
+      "A growl in a clean djent section",
+      "Reverb blurring the gaps"
+    ],
+    "references": [
+      {
+        "artist": "Meshuggah",
+        "title": "Bleed",
+        "why": "Jens Kidman's midrange shout against the displaced riff"
+      },
+      {
+        "artist": "Periphery",
+        "title": "Icarus Lives!",
+        "why": "Sotelo's clean and shout switch"
+      },
+      {
+        "artist": "TesseracT",
+        "title": "Concealing Fate, Part 1",
+        "why": "Tompkins's long clean notes over the ambient break"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Jeff Wagner, Mean Deviation: Four Decades of Progressive Heavy Metal, 2010",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Keith Kahn-Harris, Extreme Metal: Music and Culture on the Edge, 2007",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Melissa Cross, The Zen of Screaming, 2005 (vocal technique for extreme vocals)",
+        "url": "",
+        "supports": "skeleton, setup"
+      },
+      {
+        "source": "No dedicated metal vocal transcription dataset found; the vowel shapes, entries and cut-offs are drawn from the recordings named above",
+        "url": "",
+        "supports": "sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Metal/Voices/nu-metal",
+    "genre": "Metal",
+    "instrument": "Voices",
+    "style": "nu-metal",
+    "app_id": null,
+    "also_called": [
+      "nu-vocals",
+      "rap-shout"
+    ],
+    "era_region": "US, mid 1990s to present",
+    "tempo_bpm": [
+      85,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none; heavy half-time",
+    "setup": "A rhythmic midrange vocal, close and dry with a short delay; the verse is almost spoken and the chorus is doubled.",
+    "skeleton": "Short root phrases with the fifth as the answer, the gaps left open for the DJ and the guitar; the consonants are hard and the pitch is approximate.",
+    "figure_length_bars": 2,
+    "repetition": "The verse cell loops for 4 or 8 bars; the chorus is the only place the voice opens up.",
+    "variation": "A scratch fills the gap, or the last line drops to a whisper.",
+    "phrase_ends": "The phrase ends on a single low word, or a scratch that leads into the chorus.",
+    "sections": {
+      "intro": "A scratch, a drum loop, or a single riff, with the voice entering on the verse.",
+      "verse": "Short spoken phrases with the riff, the gaps left for the DJ.",
+      "pre_chorus": "A 4-bar build with a pad or a scratch and a snare roll.",
+      "chorus": "A doubled sung line with a wider range.",
+      "bridge": "A DJ break, a bass-only bar, or a clean section with a pad.",
+      "breakdown": "A slow half-time riff with a china and a low whisper.",
+      "solo": "A scratch or a short lead, with the voice off.",
+      "outro": "A riff with a hard stop or a fade."
+    },
+    "dynamics": "The verse is narrow and close, the chorus opens wide; the consonants are always hard.",
+    "register": "MIDI 41..69 (F2 to A4)",
+    "harmony": "Root and fifth, no third; the minor quality is in the delivery.",
+    "interplay": "Locks with the riff's gaps and the scratch; leaves the low string to the guitar.",
+    "fake_signs": [
+      "A smooth, sung verse with no rhythm",
+      "A chorus that ignores the riff's gaps",
+      "No scratch or sample space",
+      "A clean, wide vocal in the verse",
+      "Every line landing on the beat"
+    ],
+    "references": [
+      {
+        "artist": "Korn",
+        "title": "Blind",
+        "why": "Davis's rhythmic, clipped delivery"
+      },
+      {
+        "artist": "Deftones",
+        "title": "My Own Summer (Shove It)",
+        "why": "Moreno's soft verse and loud chorus"
+      },
+      {
+        "artist": "Slipknot",
+        "title": "Wait and Bleed",
+        "why": "Taylor's spoken verse and sung chorus"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ian Christe, Sound of the Beast: The Complete Headbanging History of Heavy Metal, 2003",
+        "url": "",
+        "supports": "sections, fake_signs"
+      },
+      {
+        "source": "Keith Kahn-Harris, Extreme Metal: Music and Culture on the Edge, 2007",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Melissa Cross, The Zen of Screaming, 2005 (vocal technique for extreme vocals)",
+        "url": "",
+        "supports": "skeleton, setup"
+      },
+      {
+        "source": "No dedicated metal vocal transcription dataset found; the vowel shapes, entries and cut-offs are drawn from the recordings named above",
+        "url": "",
+        "supports": "sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Metal/Voices/prog-metal-7-8",
+    "genre": "Metal",
+    "instrument": "Voices",
+    "style": "prog-metal-7-8",
+    "app_id": null,
+    "also_called": [
+      "prog-vocals-7-8",
+      "odd-meter-choir"
+    ],
+    "era_region": "US and Europe, 1990s to present",
+    "tempo_bpm": [
+      100,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "7/8",
+        "grouping": "4+4+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "A clean, mid-register voice or a small choir, close and wide, with a short room; the vocal is mixed as an instrument.",
+    "skeleton": "A long vowel from the first 16th of the first 4-group, a breath, then a second long vowel that begins on the last 16th of the second 4-group and carries into the 6-group; the grouping is sung, not counted.",
+    "figure_length_bars": 2,
+    "repetition": "The 7/8 phrase repeats for 8 bars; the breath before the 6-group is always kept.",
+    "variation": "The second vowel moves to the bVII, or the 6-group is doubled by a second voice.",
+    "phrase_ends": "The phrase ends on the last group with a clean cut, leaving the downbeat to the guitar.",
+    "sections": {
+      "intro": "The 7/8 riff alone, with the voice entering on the second pass.",
+      "verse": "A long vowel per 4-group, a shorter answer in the 6-group.",
+      "pre_chorus": "A 4-bar 4/4 lift or a metric modulation to a faster pulse.",
+      "chorus": "A wider vowel and a second voice, with a crash on bar 1.",
+      "bridge": "A clean 7/8 arpeggio with keys and no drums; the voice hums.",
+      "breakdown": "A single 7/8 bar repeated with stops.",
+      "solo": "A wordless 'ah' under the lead, with the breath kept before the 6-group.",
+      "outro": "A final 7/8 bar with a unison stop."
+    },
+    "dynamics": "The 4-group entries are soft and the 6-group turn is stronger; the last group is the release.",
+    "register": "MIDI 48..76 (C3 to E5)",
+    "harmony": "Root and fifth, with the third added in the chorus; the choir may outline a minor triad.",
+    "interplay": "Sings with the riff's grouping, not the backbeat; leaves the odd-meter accents to the guitar and kick.",
+    "fake_signs": [
+      "A 4/4 vocal phrase over a 7/8 riff",
+      "A pop chorus with no metric awareness",
+      "Every line starting on the downbeat",
+      "A choir singing the riff rhythm",
+      "No breath before the 6-group"
+    ],
+    "references": [
+      {
+        "artist": "Dream Theater",
+        "title": "The Dance of Eternity",
+        "why": "LaBrie's clean line over the meter changes"
+      },
+      {
+        "artist": "Tool",
+        "title": "Schism",
+        "why": "Maynard's long vowels over the shifting riff"
+      },
+      {
+        "artist": "Opeth",
+        "title": "Bleak",
+        "why": "Akerfeldt's clean and harsh contrast in 7/8"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Jeff Wagner, Mean Deviation: Four Decades of Progressive Heavy Metal, 2010",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Keith Kahn-Harris, Extreme Metal: Music and Culture on the Edge, 2007",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Melissa Cross, The Zen of Screaming, 2005 (vocal technique for extreme vocals)",
+        "url": "",
+        "supports": "skeleton, setup"
+      },
+      {
+        "source": "No dedicated metal vocal transcription dataset found; the vowel shapes, entries and cut-offs are drawn from the recordings named above",
+        "url": "",
+        "supports": "sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Metal/Voices/prog-metal-11-8",
+    "genre": "Metal",
+    "instrument": "Voices",
+    "style": "prog-metal-11-8",
+    "app_id": null,
+    "also_called": [
+      "prog-vocals-11-8",
+      "hendecuple-choir"
+    ],
+    "era_region": "US and Europe, 1990s to present",
+    "tempo_bpm": [
+      90,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "11/8",
+        "grouping": "4+4+6+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "A clean mid-register voice or a small choir, close and wide, with a short room and a little plate.",
+    "skeleton": "A long vowel through the first two 4-groups, a second long vowel through the 6-group and the fourth 4-group, then a short vowel at the end of the fourth group and into the closing group.",
+    "figure_length_bars": 2,
+    "repetition": "The 11/8 phrase repeats for 8 bars; the middle 6-group is always a shorter vowel.",
+    "variation": "The 6-group vowel moves to the bVII, or the second voice enters at the last 4-group.",
+    "phrase_ends": "The phrase ends on the last group with a clean cut and a crash.",
+    "sections": {
+      "intro": "The 11/8 riff with the voice entering on the second cycle.",
+      "verse": "Long vowels over the two 4-pairs, a shorter answer in the 6-group.",
+      "pre_chorus": "A 4-bar 4/4 build or a 3+3+3+2 grouping over 11/8.",
+      "chorus": "A 4/4 open feel with a wider vowel and a second voice on the fifth.",
+      "bridge": "A clean 11/8 arpeggio or a free-time pad.",
+      "breakdown": "Stops on the group downbeats; the voice off.",
+      "solo": "A wordless 'ah' that follows the five groups under the lead.",
+      "outro": "A final 11/8 cycle and a unison stop."
+    },
+    "dynamics": "The two long pairs are soft, the 6-group turn is stronger, and the last group lands with the band.",
+    "register": "MIDI 48..76 (C3 to E5)",
+    "harmony": "Root and fifth, with the third added at the cadence; the 6-group is where the harmony moves.",
+    "interplay": "Sings with the five groups, not a fixed bar; leaves the odd accents to the guitar and kick.",
+    "fake_signs": [
+      "An 8+3 vocal phrase over an 11/8 riff",
+      "A choir that ignores the 6-group",
+      "Every entry on the downbeat",
+      "A 4/4 chorus that never returns",
+      "No breath between the long pairs"
+    ],
+    "references": [
+      {
+        "artist": "Dream Theater",
+        "title": "The Mirror",
+        "why": "LaBrie's clean line over the 11/8 riff"
+      },
+      {
+        "artist": "Tool",
+        "title": "The Grudge",
+        "why": "Maynard's long vowels over the odd-meter build"
+      },
+      {
+        "artist": "Opeth",
+        "title": "The Drapery Falls",
+        "why": "Akerfeldt's clean line over the 11/8 passage"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Jeff Wagner, Mean Deviation: Four Decades of Progressive Heavy Metal, 2010",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Keith Kahn-Harris, Extreme Metal: Music and Culture on the Edge, 2007",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Melissa Cross, The Zen of Screaming, 2005 (vocal technique for extreme vocals)",
+        "url": "",
+        "supports": "skeleton, setup"
+      },
+      {
+        "source": "No dedicated metal vocal transcription dataset found; the vowel shapes, entries and cut-offs are drawn from the recordings named above",
+        "url": "",
+        "supports": "sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Metal/Voices/prog-metal-13-8",
+    "genre": "Metal",
+    "instrument": "Voices",
+    "style": "prog-metal-13-8",
+    "app_id": null,
+    "also_called": [
+      "prog-vocals-13-8",
+      "tridecaple-choir"
+    ],
+    "era_region": "US and Europe, 1990s to present",
+    "tempo_bpm": [
+      90,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "13/8",
+        "grouping": "6+6+6+8"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "A clean mid-register voice or a small choir, close and wide, with a short room and a plate.",
+    "skeleton": "A long vowel through the first two 6-groups, then a second long vowel from the third 6-group into the closing 8-group; the last group is the release.",
+    "figure_length_bars": 2,
+    "repetition": "The 13/8 phrase repeats for 8 bars; the closing 8-group is never rushed.",
+    "variation": "The second 6-group moves to the bVII, or the last group is doubled by a second voice.",
+    "phrase_ends": "The phrase ends on the last group's downbeat with a clean cut.",
+    "sections": {
+      "intro": "The 13/8 riff alone or with a ride pattern, the voice entering on the second pass.",
+      "verse": "A long vowel in each 6-group, a shorter answer in the closing 8-group.",
+      "pre_chorus": "A 4-bar 4/4 lift or a 3+3+3+4 acceleration.",
+      "chorus": "A 4/4 open feel with a high descant over the choir.",
+      "bridge": "A clean 13/8 arpeggio with keys and no drums.",
+      "breakdown": "A repeated last group of four eighths with stops; the voice off.",
+      "solo": "A wordless 'ah' that opens on the closing 8-group under the lead.",
+      "outro": "A final 13/8 cycle and a unison hit."
+    },
+    "dynamics": "The three 6-groups are even, the closing 8-group is the release, and the final chord is the loudest.",
+    "register": "MIDI 48..76 (C3 to E5)",
+    "harmony": "Root and fifth, with the third added at the cadence; the last group carries the harmonic turn.",
+    "interplay": "Sings with the three 3s and the final 4; leaves the odd accents to the guitar and kick.",
+    "fake_signs": [
+      "A 12/8 vocal phrase with a stray eighth",
+      "A choir that changes every bar",
+      "Every 6-group entry landing on the same beat",
+      "No weight on the closing 8-group",
+      "A three-3s phrase that rushes the final 4"
+    ],
+    "references": [
+      {
+        "artist": "Dream Theater",
+        "title": "The Dance of Eternity",
+        "why": "LaBrie's clean line over the 13/8 turn"
+      },
+      {
+        "artist": "Opeth",
+        "title": "The Grand Conjuration",
+        "why": "Akerfeldt's long line over the closing group"
+      },
+      {
+        "artist": "Between the Buried and Me",
+        "title": "Ants of the Sky",
+        "why": "Tommy Rogers's clean line over the odd meter"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Jeff Wagner, Mean Deviation: Four Decades of Progressive Heavy Metal, 2010",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Keith Kahn-Harris, Extreme Metal: Music and Culture on the Edge, 2007",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Melissa Cross, The Zen of Screaming, 2005 (vocal technique for extreme vocals)",
+        "url": "",
+        "supports": "skeleton, setup"
+      },
+      {
+        "source": "No dedicated metal vocal transcription dataset found; the vowel shapes, entries and cut-offs are drawn from the recordings named above",
+        "url": "",
+        "supports": "sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  }
+]

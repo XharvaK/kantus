@@ -1,0 +1,649 @@
+[
+  {
+    "id": "Funk/Synth/70s-funk",
+    "genre": "Funk",
+    "instrument": "Synth",
+    "style": "70s-funk",
+    "app_id": null,
+    "also_called": [
+      "Minimoog funk",
+      "analog funk lead"
+    ],
+    "era_region": "US, about 1968-1979",
+    "tempo_bpm": [
+      95,
+      115
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light, long 16th about 55-58% on some recordings; figures stay straight",
+    "setup": "Minimoog or ARP Odyssey mono lead through a clean amp, with a short envelope and a little portamento; ARP string ensemble for pads",
+    "skeleton": "Minimoog-style mono lead: root on the One, fifth on the 'and' of 1, flat seventh on beat 2, octave on the 'and' of 2, root on beat 3, ninth on the 'and' of 3, fifth on beat 4, flat seventh on the 'and' of 4. Short, vocal phrasing with slides.",
+    "figure_length_bars": 1,
+    "repetition": "A 1-bar phrase repeated for 8 bars, with small changes at section lines",
+    "variation": "Moves the ninth to the 'e' of 3, holds the last note longer, or drops a note to leave the vocal space",
+    "phrase_ends": "A 1-beat phrase climb at bar 4; a 2-beat slide into the next section at bar 8",
+    "sections": {
+      "intro": "A single mono lead note or a short horn-like phrase on the One.",
+      "verse": "Mono lead answers the vocal with 2- and 3-note phrases, long rests between.",
+      "pre_chorus": "Holds the last note and slides into the chorus root.",
+      "chorus": "Brighter lead, higher register, answers the horn hook.",
+      "bridge": "A sustained note or a short solo over the vamp.",
+      "breakdown": "One held note or silence.",
+      "solo": "Takes the solo over the vamp with short phrases and slides.",
+      "outro": "Holds the final note and fades."
+    },
+    "dynamics": "Lead 7-8, passing notes 5-6; short envelope, no long sustain except at phrase ends",
+    "register": "MIDI 40..96",
+    "harmony": "Root, fifth, flat seventh, octave, ninth; minor pentatonic and dorian; slides and bends",
+    "interplay": "Answers the vocal and horns; leaves the midrange to the clavinet; doubles the bass only at the One",
+    "fake_signs": [
+      "A continuous pad instead of a short lead phrase",
+      "A thin, static tone with no portamento",
+      "Every note the same length",
+      "A high-register line that masks the vocal",
+      "No rests between phrases"
+    ],
+    "references": [
+      {
+        "artist": "James Brown",
+        "title": "Cold Sweat",
+        "why": "The One, the ghost-note snare and the horn answers in their clearest form"
+      },
+      {
+        "artist": "The Meters",
+        "title": "Cissy Strut",
+        "why": "A two-bar organ-and-drums pocket with almost nothing in it"
+      },
+      {
+        "artist": "Kool & the Gang",
+        "title": "Jungle Boogie",
+        "why": "Chant chorus over a clipped 16th bass and a tight backbeat"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "skeleton, harmony, sections"
+      },
+      {
+        "source": "No dedicated funk synthesizer method found; the idiom is described from adjacent funk, rock and jazz methods and from the recordings listed",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Funk/Synth/p-funk",
+    "genre": "Funk",
+    "instrument": "Synth",
+    "style": "p-funk",
+    "app_id": null,
+    "also_called": [
+      "P-Funk synth",
+      "Moog worm"
+    ],
+    "era_region": "US, about 1975-1983",
+    "tempo_bpm": [
+      92,
+      112
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the backbeat sits slightly behind the grid",
+    "setup": "Minimoog or ARP mono synth with a slow filter and long glide; string ensemble or poly synth for pads",
+    "skeleton": "Mono synth worm: root held through beat 1 into the 'and' of 2, flat seventh held through beat 3, fifth held through beat 4, with a slide between them; the line leaves the chant exposed.",
+    "figure_length_bars": 1,
+    "repetition": "A 1- or 2-bar line repeated for long stretches",
+    "variation": "Adds a filter sweep, moves the flat seventh to the 'and' of 2, or holds the root for a full bar",
+    "phrase_ends": "A 1-bar slide at the 8-bar line; a short filter sweep at bar 4",
+    "sections": {
+      "intro": "A synth sweep or a single held worm note.",
+      "verse": "Root held through beat 1 into the 'and' of 2, flat seventh through beat 3, fifth through beat 4, one slide between.",
+      "pre_chorus": "Holds the flat seventh and slides up to the chorus.",
+      "chorus": "A higher worm line or a synth-brass answer to the chant.",
+      "bridge": "A long solo sweep over the vamp.",
+      "breakdown": "One held note or a filter sweep.",
+      "solo": "Short vocal-like phrases with long holds.",
+      "outro": "Holds the final note and fades."
+    },
+    "dynamics": "Long notes 6-8; slow filter and wide vibrato; the space between notes is part of the part",
+    "register": "MIDI 40..96",
+    "harmony": "Root, flat seventh, fifth, ninth; minor pentatonic; no fast passing tones",
+    "interplay": "Locks with the bass on the One; leaves the chant and horns their space; doubles the organ at phrase ends",
+    "fake_signs": [
+      "A busy arpeggio instead of a long worm line",
+      "No glide or filter movement",
+      "A thin digital tone",
+      "A line that fills every bar",
+      "No space for the chant"
+    ],
+    "references": [
+      {
+        "artist": "Parliament",
+        "title": "Give Up the Funk (Tear the Roof off the Sucker)",
+        "why": "Group chant over a heavy, spaced-out backbeat"
+      },
+      {
+        "artist": "Funkadelic",
+        "title": "One Nation Under a Groove",
+        "why": "Long vamp, simple bass and a laid-back snare"
+      },
+      {
+        "artist": "Bootsy Collins",
+        "title": "I'd Rather Be with You",
+        "why": "Round bass, wide space and a slow, fat pocket"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Rickey Vincent, Funk: The Music, the People, and the Rhythm of the One, 1996",
+        "url": "",
+        "supports": "era_region, sections, references"
+      },
+      {
+        "source": "No dedicated P-Funk synthesizer method found; the idiom is described from adjacent funk, rock and jazz methods and from the recordings listed",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Funk/Synth/minneapolis-funk",
+    "genre": "Funk",
+    "instrument": "Synth",
+    "style": "minneapolis-funk",
+    "app_id": null,
+    "also_called": [
+      "Prince synth",
+      "Minneapolis synth brass"
+    ],
+    "era_region": "Minneapolis, US, about 1981-1989",
+    "tempo_bpm": [
+      100,
+      118
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; clipped machine-tight stabs",
+    "setup": "Oberheim OB-X, Prophet-5 or Juno poly synth, bright and dry; short envelope, no reverb",
+    "skeleton": "Poly synth brass: three-note triads on the One, the 'and' of 1, the 'and' of 2, the 'e' of 3 and beat 4, all clipped, with a bright filter and no sustain.",
+    "figure_length_bars": 1,
+    "repetition": "A 1-bar stab pattern for 8 bars, with fills at section lines",
+    "variation": "Moves a stab to the 'a' of 3, changes the inversion, or adds a higher triad on beat 4",
+    "phrase_ends": "A 1-beat triad climb at bar 4; a 2-beat synth-brass answer at bar 8",
+    "sections": {
+      "intro": "A clipped synth-brass triad on the One.",
+      "verse": "Triads on the One, the 'and' of 1, the 'and' of 2, the 'e' of 3 and beat 4, all short.",
+      "pre_chorus": "Repeats the stab and climbs in the last 2 beats.",
+      "chorus": "Brighter triads on every offbeat, higher register, short and dry.",
+      "bridge": "A pad or a two-chord stab under the solo.",
+      "breakdown": "One stab per bar.",
+      "solo": "Sparse stabs behind the guitar.",
+      "outro": "Repeats the stab and edits out."
+    },
+    "dynamics": "Triads 8-9; every note clipped, filter bright, no sustain",
+    "register": "MIDI 40..96",
+    "harmony": "Root, third, fifth; add9 or sus4 colour; simple triads in the upper register",
+    "interplay": "Locks with the machine kick and clap; leaves the vocal range open; answers the guitar scratch",
+    "fake_signs": [
+      "A sustained pad instead of clipped stabs",
+      "A warm analog wash instead of a dry machine sound",
+      "Full chords in the low register",
+      "Every stab on the downbeat",
+      "No left-hand octave anchor"
+    ],
+    "references": [
+      {
+        "artist": "Prince",
+        "title": "1999",
+        "why": "Machine grid, clipped snare and synth stabs"
+      },
+      {
+        "artist": "The Time",
+        "title": "Jungle Love",
+        "why": "Live kit over a hard Minneapolis groove"
+      },
+      {
+        "artist": "Prince",
+        "title": "Let's Work",
+        "why": "Dry, syncopated funk with a dominant One"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Rickey Vincent, Funk: The Music, the People, and the Rhythm of the One, 1996",
+        "url": "",
+        "supports": "era_region, sections, references"
+      },
+      {
+        "source": "No dedicated Minneapolis-sound synthesizer method found; the idiom is described from adjacent funk, rock and jazz methods and from the recordings listed",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Funk/Synth/funk-rock",
+    "genre": "Funk",
+    "instrument": "Synth",
+    "style": "funk-rock",
+    "app_id": null,
+    "also_called": [
+      "rock synth funk",
+      "distorted synth lead"
+    ],
+    "era_region": "US and UK, about 1985-present",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a hard attack",
+    "setup": "Distorted mono lead or poly brass through a guitar amp; short envelope, bright filter, some noise",
+    "skeleton": "Distorted mono lead: root on the One, flat seventh on the 'and' of 1, fifth on beat 2, octave on beat 3, fourth and chromatic approach in beat 4, doubling the guitar riff.",
+    "figure_length_bars": 1,
+    "repetition": "A 1-bar riff for 8 bars, with fills at section lines",
+    "variation": "Adds a bend, doubles the guitar an octave up, or holds the last note",
+    "phrase_ends": "A 1-beat riff climb at bar 4; a 2-beat lead fill at bar 8",
+    "sections": {
+      "intro": "A distorted mono riff doubled with the guitar.",
+      "verse": "Root, flat seventh, fifth and octave in a 1-bar riff with short rests.",
+      "pre_chorus": "Climbs and holds the fourth, then stops.",
+      "chorus": "Doubles the guitar hook an octave up, brighter filter.",
+      "bridge": "A sustained lead note or a short solo.",
+      "breakdown": "One held note with the riff.",
+      "solo": "Takes the solo over the riff, short phrases.",
+      "outro": "Final note with the band and a ring-out."
+    },
+    "dynamics": "Lead 8-9, passing notes 6-7; distorted and short, with feedback or noise at phrase ends",
+    "register": "MIDI 40..96",
+    "harmony": "Root, flat seventh, fifth, fourth, octave; minor pentatonic; chromatic approach",
+    "interplay": "Locks with the guitar riff and kick; leaves the vocal midrange to the guitar; fills only at section lines",
+    "fake_signs": [
+      "A clean pad instead of a distorted lead",
+      "A busy arpeggio that fights the riff",
+      "No lock with the guitar",
+      "A thin tone with no low mids",
+      "Long sustained notes that blur the riff"
+    ],
+    "references": [
+      {
+        "artist": "Red Hot Chili Peppers",
+        "title": "Give It Away",
+        "why": "Distorted bass riff locked to a hard backbeat"
+      },
+      {
+        "artist": "Living Colour",
+        "title": "Cult of Personality",
+        "why": "Funk ghosts inside a rock kit and a riff-led arrangement"
+      },
+      {
+        "artist": "Extreme",
+        "title": "Get the Funk Out",
+        "why": "Slap bass and a rock chorus built on a funk pocket"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "skeleton, harmony, sections"
+      },
+      {
+        "source": "No dedicated funk-rock synthesizer method found; the idiom is described from adjacent funk, rock and jazz methods and from the recordings listed",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Funk/Synth/go-go",
+    "genre": "Funk",
+    "instrument": "Synth",
+    "style": "go-go",
+    "app_id": null,
+    "also_called": [
+      "go-go synth",
+      "DC synth brass"
+    ],
+    "era_region": "Washington, D.C., about 1976-present",
+    "tempo_bpm": [
+      92,
+      108
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "16th-note swing, long-short about 60-66%",
+    "setup": "Poly synth brass or a bright mono lead, short envelope, no reverb; synth bass optional",
+    "skeleton": "Synth brass: three-note triads on the swung offbeats of beats 1, 2, 3 and 4, short and bright, answering the horns.",
+    "figure_length_bars": 1,
+    "repetition": "A 1-bar stab pattern for long stretches, with horn-like answers at 4-bar lines",
+    "variation": "Adds a stab on the swung 'a' of 3, changes the inversion, or drops a stab for the chant",
+    "phrase_ends": "A 1-bar triad answer at bar 4; a 2-beat brass figure at bar 8",
+    "sections": {
+      "intro": "A short synth-brass triad with the percussion.",
+      "verse": "Triads on the swung offbeats of beats 1, 2, 3 and 4.",
+      "pre_chorus": "Repeats the stab and adds a higher triad on beat 4.",
+      "chorus": "Brighter stabs, answers the horns and chant.",
+      "bridge": "A held chord under the percussion break.",
+      "breakdown": "One stab per bar.",
+      "solo": "Sparse stabs behind the horn.",
+      "outro": "Repeats the stab and segues or fades."
+    },
+    "dynamics": "Triads 8-9; short, bright and percussive",
+    "register": "MIDI 40..96",
+    "harmony": "Root, third, fifth, flat seventh; simple triads and clusters",
+    "interplay": "Locks with the kick and percussion; leaves the chant space; answers the horns",
+    "fake_signs": [
+      "A sustained pad instead of stabs",
+      "Straight 16ths against a swung kit",
+      "Full chords in the vocal range",
+      "A busy arpeggio that fights the percussion",
+      "No lock with the kick"
+    ],
+    "references": [
+      {
+        "artist": "Trouble Funk",
+        "title": "Pump Me Up",
+        "why": "Percussion-heavy go-go pocket with a chant hook"
+      },
+      {
+        "artist": "E.U.",
+        "title": "Da Butt",
+        "why": "Swung 16ths, congas and a loose backbeat"
+      },
+      {
+        "artist": "Chuck Brown & the Soul Searchers",
+        "title": "Bustin' Loose",
+        "why": "The original go-go groove and call-and-response"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Kip Lornell and Charles C. Stephenson Jr., The Beat: Go-Go Music from Washington, D.C., 2009",
+        "url": "",
+        "supports": "era_region, sections, references"
+      },
+      {
+        "source": "No dedicated go-go synthesizer method found; the idiom is described from adjacent funk, rock and jazz methods and from the recordings listed",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Funk/Synth/jazz-funk",
+    "genre": "Funk",
+    "instrument": "Synth",
+    "style": "jazz-funk",
+    "app_id": null,
+    "also_called": [
+      "fusion synth pad",
+      "Rhodes pad"
+    ],
+    "era_region": "US, about 1970-1980",
+    "tempo_bpm": [
+      95,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a light touch",
+    "setup": "Poly synth pad or mono lead (Prophet, ARP, Oberheim), warm filter, chorus; the pad sits above the Rhodes and below the melody",
+    "skeleton": "Poly pad or lead: four-note root-flat7-ninth-third voicings held for a full bar, with a short answer on the 'and' of 3; the pad sits above the Rhodes and below the melody.",
+    "figure_length_bars": 1,
+    "repetition": "A 1- or 2-bar pad pattern that follows the chord changes",
+    "variation": "Moves the top note, adds a 13th, or plays a short lead answer at the 8-bar line",
+    "phrase_ends": "A 2-beat chord climb at bar 4; a 2-beat lead answer at bar 8",
+    "sections": {
+      "intro": "A four-note pad cluster held for the bar.",
+      "verse": "Left-hand shell and a four-note cluster on 1, with a short answer on the 'and' of 3.",
+      "pre_chorus": "Holds the cluster and adds a chromatic top note.",
+      "chorus": "Fuller voicings, higher register, more movement.",
+      "bridge": "A new key with a two-chord pad.",
+      "breakdown": "One held chord per bar.",
+      "solo": "Sparse pad behind the soloist.",
+      "outro": "Holds the final chord and fades."
+    },
+    "dynamics": "Pad 5-7, lead 6-8; warm filter, slow attack, no harsh top",
+    "register": "MIDI 40..96",
+    "harmony": "Root, flat seventh, ninth, third, fifth; maj7, m9, 11 and 13 colour; guide-tone motion",
+    "interplay": "Locks with the Rhodes and bass; leaves the soloist the middle register; the pad stays below the melody",
+    "fake_signs": [
+      "A plain triad pad instead of 7ths and 9ths",
+      "A pad in the same register as the Rhodes",
+      "A busy arpeggio that fights the soloist",
+      "Harsh digital timbres",
+      "No space between chords"
+    ],
+    "references": [
+      {
+        "artist": "Herbie Hancock",
+        "title": "Chameleon",
+        "why": "A 16th funk vamp with jazz harmony and a synth lead"
+      },
+      {
+        "artist": "Herbie Hancock",
+        "title": "Actual Proof",
+        "why": "Busy jazz-funk drums under Rhodes and synth"
+      },
+      {
+        "artist": "Weather Report",
+        "title": "Birdland",
+        "why": "A composed head over a funk-rock-jazz pulse"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "skeleton, harmony, sections"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "No dedicated jazz-funk synthesizer method found; the idiom is described from adjacent funk, rock and jazz methods and from the recordings listed",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Funk/Synth/boogie",
+    "genre": "Funk",
+    "instrument": "Synth",
+    "style": "boogie",
+    "app_id": null,
+    "also_called": [
+      "electro-funk synth",
+      "80s boogie synth"
+    ],
+    "era_region": "US and UK, about 1980-1987",
+    "tempo_bpm": [
+      108,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; machine-tight offbeat stabs",
+    "setup": "Poly synth (Juno, Prophet, DX7) with a bright, short envelope; synth bass layer optional",
+    "skeleton": "Poly synth chords: three-note triads on every 8th, clipped and bright, with a synth-bass octave underneath in the low register.",
+    "figure_length_bars": 1,
+    "repetition": "A 1-bar stab pattern for 8 or 16 bars, with fills at section lines",
+    "variation": "Changes the inversion, adds a stab on the 'a' of 4, or moves to a higher triad in the chorus",
+    "phrase_ends": "A 1-beat triad climb at bar 4; a 2-beat synth-brass answer at bar 8",
+    "sections": {
+      "intro": "A synth chord hook on the offbeats.",
+      "verse": "Triads on every 8th, clipped and bright, with an octave bass below.",
+      "pre_chorus": "Repeats the stabs and climbs in the last 2 beats.",
+      "chorus": "Fuller triads, brighter filter, synth-brass layer.",
+      "bridge": "A two-chord vamp under the solo.",
+      "breakdown": "One stab per bar with the claps.",
+      "solo": "Sparse stabs behind the guitar.",
+      "outro": "Repeats the stab and edits out."
+    },
+    "dynamics": "Triads 8-9; clipped and even, no long sustain",
+    "register": "MIDI 40..96",
+    "harmony": "Root, third, fifth; add9 colour; simple triads in the upper register",
+    "interplay": "Locks with the open hats and claps; leaves the vocal range open; answers the bass octaves",
+    "fake_signs": [
+      "A sustained pad instead of offbeat stabs",
+      "A live room sound instead of a dry machine sound",
+      "Full chords in the low register",
+      "Stabs on the downbeat instead of the offbeats",
+      "A busy arpeggio that fights the vocal"
+    ],
+    "references": [
+      {
+        "artist": "D-Train",
+        "title": "You're the One for Me",
+        "why": "Octave bass and offbeat synth chords at a dance tempo"
+      },
+      {
+        "artist": "Kashif",
+        "title": "I Just Gotta Have You (Lover Turn Me On)",
+        "why": "Machine-tight boogie with a light vocal"
+      },
+      {
+        "artist": "The Gap Band",
+        "title": "Outstanding",
+        "why": "Four-on-the-floor kick, claps and a chant hook"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "skeleton, harmony, sections"
+      },
+      {
+        "source": "Rickey Vincent, Funk: The Music, the People, and the Rhythm of the One, 1996",
+        "url": "",
+        "supports": "era_region, sections, references"
+      },
+      {
+        "source": "No dedicated boogie synthesizer method found; the idiom is described from adjacent funk, rock and jazz methods and from the recordings listed",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low",
+      "harmony": "medium"
+    }
+  }
+]

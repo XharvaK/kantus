@@ -1,0 +1,953 @@
+[
+  {
+    "id": "Latin/Voices/salsa",
+    "genre": "Latin",
+    "instrument": "Voices",
+    "style": "salsa",
+    "app_id": null,
+    "also_called": [
+      "coro",
+      "salsa backing vocals"
+    ],
+    "era_region": "Cuba and New York, about 1960 to the present",
+    "tempo_bpm": [
+      160,
+      220
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, the coro is barred to the clave",
+    "setup": "Three voices: lead plus two backing singers, recorded close and dry; the coro answers on open vowels",
+    "skeleton": "The coro answers the lead line with a three-part chord on the 'and' of 1 and another on the 'and' of 3, sung on an open 'ah' and cut off before the next line. In the montuno the answers are longer and the top voice adds the minor third.",
+    "figure_length_bars": 1,
+    "repetition": "The one-bar answers repeat under the coro; the lead changes the words and the coro keeps the same shape.",
+    "variation": "The last answer moves from the minor third to a sus4, or the coro doubles the lead in unison for one line.",
+    "phrase_ends": "The last bar of a phrase holds the beat-4 chord through the 'a' of 4 and cuts with the band on the corte; the coro never sings through the lead's last word.",
+    "sections": {
+      "intro": "The coro enters alone, a two-bar call, 4 bars",
+      "verse": "The coro rests under the verse and answers only at the end of a line",
+      "pre_chorus": "A short pickup on the 'and' of 4 into the montuno",
+      "chorus": "Montuno: the coro answers every lead line",
+      "bridge": "Mambo: the coro shouts short answers under the brass",
+      "breakdown": "The lead sings alone, the coro out",
+      "solo": "The coro trades two-bar answers with the lead",
+      "outro": "A final coro and a unison corte"
+    },
+    "dynamics": "Verse 4 to 6, coro 6 to 8; the backing voices sit under the lead and the top voice is the strongest.",
+    "register": "MIDI 48..77 (C3 to F5; middle C = 60 = C3)",
+    "harmony": "Triads and add9 shapes with the lead on top; the coro adds the minor third in the montuno and avoids the lead's exact octave except at the final hit.",
+    "interplay": "Answers the lead and leaves the last word of each line alone; locks with the piano montuno and the bell.",
+    "fake_signs": [
+      "The coro singing through the lead's last word",
+      "A one-bar loop with no answer to the lead",
+      "All three voices on the same note",
+      "A wide vibrato on every coro answer",
+      "The coro louder than the lead"
+    ],
+    "references": [
+      {
+        "artist": "Celia Cruz with La Sonora Matancera",
+        "title": "Yerbero Moderno",
+        "why": "A coro answering a son lead"
+      },
+      {
+        "artist": "Tito Puente",
+        "title": "El Cayuco",
+        "why": "Short coro answers under the bell"
+      },
+      {
+        "artist": "Eddie Palmieri",
+        "title": "Vamonos Pa'l Monte",
+        "why": "A long coro over a montuno"
+      },
+      {
+        "artist": "Ruben Blades and Willie Colon",
+        "title": "Pedro Navaja",
+        "why": "The coro waiting for the story to end"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Latin/Voices/son-montuno",
+    "genre": "Latin",
+    "instrument": "Voices",
+    "style": "son-montuno",
+    "app_id": null,
+    "also_called": [
+      "coro",
+      "son vocals"
+    ],
+    "era_region": "Cuba, about 1920 to 1960, revived from the 1990s",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a relaxed feel",
+    "setup": "Two or three voices, recorded soft and slightly distant; the coro answers in the montuno and stays out of the verse",
+    "skeleton": "The coro enters only in the montuno: two voices on a triad at the start of beat 2 and another at the start of beat 4, sung on a soft 'ay' and held to the end of each half-bar. The verse is the lead alone.",
+    "figure_length_bars": 1,
+    "repetition": "The two answers repeat every bar under the montuno; the lead changes the words and the coro keeps the shape.",
+    "variation": "The second answer opens to an add9, or the coro doubles the lead in octaves for one line.",
+    "phrase_ends": "The last bar of the montuno holds the final chord through the 'a' of 4 and the coro cuts with the band.",
+    "sections": {
+      "intro": "The lead alone, the coro out",
+      "verse": "The lead sings the verse, the coro out of the montuno",
+      "pre_chorus": "A soft pickup on the 'and' of 4",
+      "chorus": "Montuno: the coro answers the lead every two bars",
+      "bridge": "Mambo: the coro shouts short answers",
+      "breakdown": "The lead alone, the coro out",
+      "solo": "The coro trades four-bar answers with the lead",
+      "outro": "The coro repeats, then a soft final chord"
+    },
+    "dynamics": "Verse 3 to 5, montuno 5 to 6; the coro is under the lead and never covers the tres or the trumpet.",
+    "register": "MIDI 48..77 (C3 to F5; middle C = 60 = C3)",
+    "harmony": "Triads and add9 shapes with the lead on top; the coro stays in the middle register and adds the third only in the montuno.",
+    "interplay": "Answers the lead and leaves the last word of each line alone; locks with the tres guajeo and the bongo martillo.",
+    "fake_signs": [
+      "The coro singing through the verse",
+      "A salsa-density coro at son tempo",
+      "The two voices on the same note",
+      "A wide vibrato on the inner voices",
+      "The coro louder than the tres"
+    ],
+    "references": [
+      {
+        "artist": "Compay Segundo",
+        "title": "Chan Chan",
+        "why": "A soft coro entering at the montuno"
+      },
+      {
+        "artist": "Beny More",
+        "title": "Bonito y Sabroso",
+        "why": "Two-voice answers under a son lead"
+      },
+      {
+        "artist": "Buena Vista Social Club",
+        "title": "El Cuarto de Tula",
+        "why": "A long coro over a light percussion bed"
+      },
+      {
+        "artist": "Arsenio Rodriguez",
+        "title": "La Vida es un Sueno",
+        "why": "The coro trading with the tres"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Latin/Voices/cha-cha-cha",
+    "genre": "Latin",
+    "instrument": "Voices",
+    "style": "cha-cha-cha",
+    "app_id": null,
+    "also_called": [
+      "coro",
+      "cha-cha vocals"
+    ],
+    "era_region": "Cuba, about 1950 to 1970, still current",
+    "tempo_bpm": [
+      110,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a light bounce",
+    "setup": "Two or three voices, close and dry; the coro answers the three-note cell and stays out of the verse",
+    "skeleton": "The coro answers the three-note cell: a triad on beat 4 held for two steps and another on the 'and' of 4 held to the barline, both on the syllables 'cha-cha-cha'. The verse is the lead alone.",
+    "figure_length_bars": 1,
+    "repetition": "The cell answers repeat at the end of every bar; the lead changes the words and the coro keeps the shape.",
+    "variation": "The second answer opens to an add9, or the coro doubles the lead in unison at the final coro.",
+    "phrase_ends": "The last bar of the coro leaves beat 4 to the cell; the voices stop on the final 'a' of 4 and the band lands on beat 1.",
+    "sections": {
+      "intro": "Flute and piano, the coro out",
+      "verse": "The lead sings the verse, the coro out",
+      "pre_chorus": "A short pickup on the 'and' of 4 into the coro",
+      "chorus": "Coro: the three-note cell answers the lead",
+      "bridge": "Instrumental: the coro rests while the flute solos",
+      "breakdown": "The lead alone over the piano and guiro",
+      "solo": "The coro trades the cell with the flute",
+      "outro": "The cell repeats, then a short light corte"
+    },
+    "dynamics": "Verse 4 to 5, coro 6 to 7; the cell is light and the coro never covers the flute or the lead.",
+    "register": "MIDI 48..77 (C3 to F5; middle C = 60 = C3)",
+    "harmony": "Triads and add9 shapes with the lead on top; the coro stays in the middle register and avoids the flute's octave.",
+    "interplay": "Answers the lead and the flute; leaves beats 1 and 2 to the piano and the guiro.",
+    "fake_signs": [
+      "A salsa-density coro at cha-cha tempo",
+      "The cell sung on every beat",
+      "The coro holding pads under the verse",
+      "The coro in unison with the flute",
+      "The coro louder than the flute"
+    ],
+    "references": [
+      {
+        "artist": "Enrique Jorrin",
+        "title": "La Enganadora",
+        "why": "The three-note cell in the voices"
+      },
+      {
+        "artist": "Tito Puente",
+        "title": "Oye Como Va",
+        "why": "A coro around a flute line"
+      },
+      {
+        "artist": "Richard Egues y la Orquesta Aragon",
+        "title": "El Bodeguero",
+        "why": "Charanga voices and flute"
+      },
+      {
+        "artist": "Santana",
+        "title": "Oye Como Va",
+        "why": "A rock arrangement that keeps the cell"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Latin/Voices/mambo",
+    "genre": "Latin",
+    "instrument": "Voices",
+    "style": "mambo",
+    "app_id": null,
+    "also_called": [
+      "coro",
+      "jaleo"
+    ],
+    "era_region": "Cuba and New York, about 1948 to 1965",
+    "tempo_bpm": [
+      170,
+      210
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, hard-driving",
+    "setup": "Three or four voices, close and bright; the coro shouts short answers and the brass answers the shouts",
+    "skeleton": "The coro shouts: a four-part cluster on beat 1, another on beat 2, a louder one on beat 3 and the last on beat 4, each on a short 'hey' and cut off before the brass answers. The coro is a rhythm voice, not a melody.",
+    "figure_length_bars": 1,
+    "repetition": "The shout pattern repeats for the whole mambo; the lead changes the calls and the coro keeps the same shape.",
+    "variation": "The last shout moves to a sus4 cluster, or the coro holds the final chord for two bars at the coda.",
+    "phrase_ends": "The last bar of the mambo section ends with a shout on beat 3 and a held sus4 chord on beat 4, landing with the band on the corte.",
+    "sections": {
+      "intro": "Bell and brass riff, the coro out",
+      "verse": "Theme: the coro out, the brass carries the line",
+      "pre_chorus": "A short pickup on the 'and' of 4",
+      "chorus": "Coro: shouts between the brass riffs",
+      "bridge": "Mambo: the coro trades with the soloists",
+      "breakdown": "The lead alone over the bell",
+      "solo": "The coro shouts under the timbale solo",
+      "outro": "A final shout and a hard corte"
+    },
+    "dynamics": "Theme 0, coro 7 to 9; the shouts are short and the coro never covers the bell or the brass.",
+    "register": "MIDI 48..79 (C3 to G5; middle C = 60 = C3)",
+    "harmony": "Cluster voicings with the lead on top; the coro adds the third only in the coro and keeps the low voices off the bass register.",
+    "interplay": "Trades with the brass and the lead; leaves the bell and the timbales to the percussion.",
+    "fake_signs": [
+      "The coro singing a melody instead of shouting",
+      "A long pad under the brass",
+      "The whole coro on one pitch",
+      "The coro singing through the brass riff",
+      "A wide vibrato on every shout"
+    ],
+    "references": [
+      {
+        "artist": "Perez Prado",
+        "title": "Mambo No. 5",
+        "why": "Short coro shouts around a brass riff"
+      },
+      {
+        "artist": "Tito Rodriguez",
+        "title": "Mama Guela",
+        "why": "A live coro answering the band"
+      },
+      {
+        "artist": "Machito and his Afro-Cubans",
+        "title": "Tanga",
+        "why": "The coro trading with the brass"
+      },
+      {
+        "artist": "Tito Puente",
+        "title": "Ran Kan Kan",
+        "why": "Shouts under a timbale solo"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Latin/Voices/bolero",
+    "genre": "Latin",
+    "instrument": "Voices",
+    "style": "bolero",
+    "app_id": null,
+    "also_called": [
+      "trio",
+      "close harmony"
+    ],
+    "era_region": "Cuba and Mexico, about 1930 to 1960, still sung",
+    "tempo_bpm": [
+      60,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a triplet subdivision felt as 12/8 over 4/4, no swing",
+    "setup": "Three voices in close harmony, recorded close and dry; the trio is the arrangement, not a backing chorus",
+    "skeleton": "The trio sings close harmony on long vowels: a triad on beat 1 held through the first half of the bar and another on beat 3 held through the second, with no vibrato on the inner voices and the melody in the top voice.",
+    "figure_length_bars": 1,
+    "repetition": "The chords repeat with the harmony; the trio changes the voicing at the bridge and the final verse.",
+    "variation": "The second chord opens to an add9, or the middle voice takes the melody for one line while the top voice drops to harmony.",
+    "phrase_ends": "The last bar of a verse thins to one held chord; the coda holds the final tonic chord through the last bar and lets it fade.",
+    "sections": {
+      "intro": "The trio alone, 4 bars, often rubato in the first bar",
+      "verse": "The trio under the lead voice, soft",
+      "pre_chorus": "The middle voice moves to the melody",
+      "chorus": "The trio holds the harmony under the final verse",
+      "bridge": "The trio opens to an add9 at the bridge",
+      "breakdown": "The lead alone, the trio out",
+      "solo": "The trio answers the lead in close harmony",
+      "outro": "The final chord held and faded"
+    },
+    "dynamics": "2 to 4 throughout; the inner voices are quieter than the melody and nothing is louder than the lead.",
+    "register": "MIDI 48..77 (C3 to F5; middle C = 60 = C3)",
+    "harmony": "Close triads and add9 shapes with the melody on top; the trio avoids open fifths in the low register and keeps the inner voices under the melody.",
+    "interplay": "Follows the lead voice and the guitar arpeggio; leaves the melody to the lead and never fills across a sung line.",
+    "fake_signs": [
+      "A backing chorus instead of a close trio",
+      "A fast vibrato on the long vowels",
+      "The trio singing through the lead's last word",
+      "A backbeat or any drum build",
+      "Open fifths in the low register"
+    ],
+    "references": [
+      {
+        "artist": "Ibrahim Ferrer",
+        "title": "Dos Gardenias",
+        "why": "A close trio under a lead voice"
+      },
+      {
+        "artist": "Omara Portuondo",
+        "title": "Veinte Anos",
+        "why": "Long vowels and no vibrato"
+      },
+      {
+        "artist": "Trio Los Panchos",
+        "title": "Besame Mucho",
+        "why": "Three voices sharing the melody and the harmony"
+      },
+      {
+        "artist": "Trio Los Panchos",
+        "title": "Solamente Una Vez",
+        "why": "The trio thinning to one chord at the coda"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated bolero vocal method found; the trio voicing rests on the recordings listed and on close-harmony practice",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Latin/Voices/cumbia",
+    "genre": "Latin",
+    "instrument": "Voices",
+    "style": "cumbia",
+    "app_id": null,
+    "also_called": [
+      "coro",
+      "cumbia vocals"
+    ],
+    "era_region": "Colombia, about 1950 to the present",
+    "tempo_bpm": [
+      85,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a lazy two-beat bounce",
+    "setup": "Two or three voices, close and dry; the coro answers the vocal in the gaps and stays out of the verse",
+    "skeleton": "The coro answers the vocal in the gaps: a triad on the 'and' of 1 and another on the 'and' of 2, both on a short 'ay' over the two-beat bass. The verse is the lead alone.",
+    "figure_length_bars": 1,
+    "repetition": "The two answers repeat under the verse; the lead changes the words and the coro keeps the shape.",
+    "variation": "The second answer opens to an add9, or the coro doubles the lead in unison at the final chorus.",
+    "phrase_ends": "The last bar of the coro stops on beat 1 with the band; the voices hold the final chord and let it ring.",
+    "sections": {
+      "intro": "Guacharaca and bass riff, the coro out",
+      "verse": "The lead sings the verse, the coro answers at the end of each line",
+      "pre_chorus": "A short pickup on the 'and' of 2",
+      "chorus": "Chorus: the coro doubles the lead and the organ",
+      "bridge": "Interlude or montuno: the coro answers the accordion",
+      "breakdown": "The lead alone over the guacharaca",
+      "solo": "The coro trades with the accordion",
+      "outro": "The riff repeats twice and stops on beat 1"
+    },
+    "dynamics": "Verse 4 to 5, chorus 6 to 7; the coro is under the lead and never covers the accordion.",
+    "register": "MIDI 48..77 (C3 to F5; middle C = 60 = C3)",
+    "harmony": "Triads and add9 shapes with the lead on top; the coro stays in the middle register and avoids the accordion's top octave.",
+    "interplay": "Answers the lead and the accordion; leaves the two-beat bass and the guacharaca alone.",
+    "fake_signs": [
+      "Clave and cascara in a cumbia",
+      "The coro answering before the lead finishes",
+      "A salsa-density coro over the two-beat bass",
+      "The coro doubling the lead in the same octave",
+      "The coro louder than the accordion"
+    ],
+    "references": [
+      {
+        "artist": "Los Angeles Azules",
+        "title": "Como Te Voy a Olvidar",
+        "why": "A coro answering a sung lead"
+      },
+      {
+        "artist": "Celso Pina",
+        "title": "Cumbia Sobre el Rio",
+        "why": "The coro trading with the accordion"
+      },
+      {
+        "artist": "Los Mirlos",
+        "title": "La Danza de los Mirlos",
+        "why": "A guitar-led cumbia with light voices"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated cumbia vocal method found; the coro rests on the recordings listed and on Colombian band practice",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Latin/Voices/merengue",
+    "genre": "Latin",
+    "instrument": "Voices",
+    "style": "merengue",
+    "app_id": null,
+    "also_called": [
+      "jaleo",
+      "merengue coro"
+    ],
+    "era_region": "Dominican Republic, about 1960 to the present",
+    "tempo_bpm": [
+      130,
+      170
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, fast and even",
+    "setup": "Two or three voices, close and bright; the coro answers the jaleo with clipped syllables",
+    "skeleton": "The coro answers the jaleo with four short chords on the 8th grid, the voices in a tight triad and the syllables clipped so the tambora stays audible. The coro is a rhythm voice and never sings a long line.",
+    "figure_length_bars": 1,
+    "repetition": "The answers repeat through the jaleo; the lead changes the calls and the coro keeps the shape.",
+    "variation": "The second answer moves from the 'and' of 1 to the 'a' of 1, or the coro takes the lead's line an octave up.",
+    "phrase_ends": "The last bar of the jaleo stops on beat 1 after a tambora roll; the voices hold the final chord and cut with the band.",
+    "sections": {
+      "intro": "Tambora and guira with a brass riff, the coro out",
+      "verse": "The lead sings the verse, the coro answers only at the jaleo",
+      "pre_chorus": "A short pickup into the chorus",
+      "chorus": "Chorus: the coro doubles the lead and the brass",
+      "bridge": "Jaleo: the coro trades short answers with the lead",
+      "breakdown": "The lead alone over the tambora",
+      "solo": "The coro shouts under the trumpet solo",
+      "outro": "A riff and a stop on beat 1"
+    },
+    "dynamics": "Verse 5 to 6, chorus 7 to 8, jaleo 8 to 9; the answers are short and even and never cover the guira.",
+    "register": "MIDI 48..79 (C3 to G5; middle C = 60 = C3)",
+    "harmony": "Triads and add9 shapes with the lead on top; the coro stays in the middle register and avoids the brass's top octave.",
+    "interplay": "Trades with the lead and the brass; leaves beat 1 to the tambora hand and the guira.",
+    "fake_signs": [
+      "A 4/4 rock chorus at half the tempo feel",
+      "The coro singing long lines over the jaleo",
+      "The coro stacked in thirds with no top voice",
+      "A wide vibrato on every syllable",
+      "The coro louder than the guira"
+    ],
+    "references": [
+      {
+        "artist": "Juan Luis Guerra",
+        "title": "La Bilirrubina",
+        "why": "Clipped coro answers over a fast tambora"
+      },
+      {
+        "artist": "Wilfrido Vargas",
+        "title": "El Baile del Perrito",
+        "why": "The jaleo call and response"
+      },
+      {
+        "artist": "Johnny Ventura",
+        "title": "Patacon Pisao",
+        "why": "A coro under the brass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated merengue vocal method found; the jaleo rests on the recordings listed and on Dominican call-and-response practice",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Latin/Voices/bachata",
+    "genre": "Latin",
+    "instrument": "Voices",
+    "style": "bachata",
+    "app_id": null,
+    "also_called": [
+      "coro",
+      "bachata backing"
+    ],
+    "era_region": "Dominican Republic, about 1990 to the present",
+    "tempo_bpm": [
+      120,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a relaxed lilt",
+    "setup": "Two or three voices, close and dry; the backing chorus answers in the majao and stays out of the derecho",
+    "skeleton": "The backing chorus answers in the majao: a triad on beat 1 held for a beat and an add9 on beat 3 held for a beat, soft under the lead and the requinto. The derecho is the lead alone.",
+    "figure_length_bars": 1,
+    "repetition": "The two answers repeat through the majao; the lead changes the words and the chorus keeps the shape.",
+    "variation": "The second answer drops the ninth for a plain triad, or the chorus doubles the lead in unison at the final chorus.",
+    "phrase_ends": "The last bar of the mambo holds the final chord through the 'a' of 4; the band stops on beat 1.",
+    "sections": {
+      "intro": "Requinto over guira and bass, the chorus out",
+      "verse": "Derecho: the lead alone",
+      "pre_chorus": "A soft pickup into the majao",
+      "chorus": "Majao: the chorus answers the lead",
+      "bridge": "Mambo: the chorus holds the harmony under the requinto",
+      "breakdown": "The lead alone over the guira",
+      "solo": "The chorus answers the requinto",
+      "outro": "A requinto tag and a stop on beat 1"
+    },
+    "dynamics": "Derecho 0, majao 4 to 5, mambo 5 to 6; the chorus is under the lead and the requinto.",
+    "register": "MIDI 48..77 (C3 to F5; middle C = 60 = C3)",
+    "harmony": "Triads and add9 shapes with the lead on top; the chorus avoids the requinto's top octave and the bass's low register.",
+    "interplay": "Follows the lead and the requinto; leaves the melody to the lead and the rhythm to the guira and bongos.",
+    "fake_signs": [
+      "A rock chorus in the derecho",
+      "The chorus singing through the sung verse",
+      "A loud chorus over the requinto",
+      "The chorus in unison with the lead",
+      "A wide vibrato on the backing chords"
+    ],
+    "references": [
+      {
+        "artist": "Aventura",
+        "title": "Obsesion",
+        "why": "A backing chorus entering only at the majao"
+      },
+      {
+        "artist": "Romeo Santos",
+        "title": "Propuesta Indecente",
+        "why": "A soft chorus under a close lead"
+      },
+      {
+        "artist": "Juan Luis Guerra",
+        "title": "Burbujas de Amor",
+        "why": "Voices low in the mix, if at all"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated bachata vocal method found; the backing chorus rests on the recordings listed",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Latin/Voices/reggaeton",
+    "genre": "Latin",
+    "instrument": "Voices",
+    "style": "reggaeton",
+    "app_id": null,
+    "also_called": [
+      "gang vocal",
+      "hook"
+    ],
+    "era_region": "Puerto Rico and Colombia, about 2004 to the present",
+    "tempo_bpm": [
+      85,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, machine-fixed",
+    "setup": "A gang vocal or a stacked lead, heavily compressed; the hook doubles the dembow snare, not the kick",
+    "skeleton": "A short four-part shout on the 'a' of 1, the 'and' of 2, the 'a' of 3 and the 'and' of 4, doubling the dembow snare. The hook is a rhythm chant and drops out for the verse.",
+    "figure_length_bars": 1,
+    "repetition": "The shout pattern repeats under the dembow; the hook changes one position before the chorus.",
+    "variation": "The last shout drops to a three-note cluster, or the hook doubles the lead in octaves for the final chorus.",
+    "phrase_ends": "The last bar before the chorus leaves the voices silent on beat 4; the chorus returns with the shout on the crash.",
+    "sections": {
+      "intro": "Filtered hook, the voices out",
+      "verse": "Verse: the lead alone, no gang vocal",
+      "pre_chorus": "Pre-chorus: the gang drops out",
+      "chorus": "Chorus: the hook shouts double the dembow snare",
+      "bridge": "Bridge: one held chord, then the drop",
+      "breakdown": "The voices out entirely",
+      "solo": "The hook under the synth lead",
+      "outro": "The hook filters out with the dembow"
+    },
+    "dynamics": "Verse 0, chorus 6 to 7; the shouts are short and never mask the lead or the dembow snare.",
+    "register": "MIDI 48..77 (C3 to F5; middle C = 60 = C3)",
+    "harmony": "Cluster voicings with the third only in the chorus; the gang stays above the sub and below the lead's top line.",
+    "interplay": "Doubles the dembow snare rather than the kick; leaves the low end to the 808 and the hook to the synth.",
+    "fake_signs": [
+      "A live salsa coro",
+      "The gang vocal on the kick",
+      "Long pads over the dembow",
+      "The hook playing through the verse",
+      "A vibrato on the gang shout"
+    ],
+    "references": [
+      {
+        "artist": "Daddy Yankee",
+        "title": "Gasolina",
+        "why": "A short gang hook under a fixed dembow"
+      },
+      {
+        "artist": "Don Omar",
+        "title": "Dale Don Dale",
+        "why": "The hook as a rhythm chant"
+      },
+      {
+        "artist": "J Balvin and Willy William",
+        "title": "Mi Gente",
+        "why": "A hook that lifts only in the chorus"
+      },
+      {
+        "artist": "Bad Bunny",
+        "title": "Titi Me Pregunto",
+        "why": "A sparse gang vocal under a busy lead"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated reggaeton vocal method found; the gang hook rests on the recordings listed",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Latin/Voices/tango",
+    "genre": "Latin",
+    "instrument": "Voices",
+    "style": "tango",
+    "app_id": null,
+    "also_called": [
+      "tango vocals",
+      "vocal group"
+    ],
+    "era_region": "Argentina and Uruguay, about 1920 to the present",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with no swing",
+    "setup": "A vocal group overdub, close and dry, or a single voice with a doubled harmony; the group copies the bandoneon's marcato",
+    "skeleton": "The vocal group doubles the marcato on beats 1 and 3 and the chan-chan on beat 4 and the 'and' of 4, short and dry, with no vibrato. It is a modern overdub, not a traditional tango section.",
+    "figure_length_bars": 1,
+    "repetition": "The marcato repeats every bar; the chan-chan is saved for the end of an 8-bar phrase and the coda.",
+    "variation": "The last chan-chan drops the ninth and closes on a plain triad, or the group doubles the bandoneon in unison.",
+    "phrase_ends": "Every 8-bar phrase ends with the chan-chan on beat 4 and the 'and' of 4; the coda repeats it twice and stops on beat 1.",
+    "sections": {
+      "intro": "Marcato alone, 4 bars",
+      "verse": "A section: the group doubles the bandoneon marcato",
+      "pre_chorus": "A soft chord on beat 2",
+      "chorus": "B section: fuller harmony, higher voicing",
+      "bridge": "Return to A with the group louder",
+      "breakdown": "One voice alone, the group out",
+      "solo": "The group trades the chan-chan with the bandoneon",
+      "outro": "The coda ends on the chan-chan and a final beat-1 hit"
+    },
+    "dynamics": "A section 4 to 6, B section 6 to 7; the accents on 1 and 3 are strong and the chan-chan is the loudest vocal gesture.",
+    "register": "MIDI 48..77 (C3 to F5; middle C = 60 = C3)",
+    "harmony": "Triads and cluster shapes with no third in the loud marcato; the group adds the minor third only in the B section.",
+    "interplay": "Locks with the bandoneon and the piano marcato; leaves the melody to the bandoneon and the violins.",
+    "fake_signs": [
+      "A drum backbeat on 2 and 4",
+      "Marcato sung evenly with no accent on 1 and 3",
+      "No chan-chan at phrase ends",
+      "A wide vibrato on every marcato",
+      "Swing or shuffle in the 16ths"
+    ],
+    "references": [
+      {
+        "artist": "Carlos Gardel",
+        "title": "Por Una Cabeza",
+        "why": "The marcato and chan-chan under a sung melody"
+      },
+      {
+        "artist": "Juan D'Arienzo",
+        "title": "La Cumparsita",
+        "why": "A hard marcato with the chan-chan at every phrase end"
+      },
+      {
+        "artist": "Astor Piazzolla",
+        "title": "Libertango",
+        "why": "A modern arrangement with a tight vocal marcato"
+      },
+      {
+        "artist": "Gotan Project",
+        "title": "Santa Maria (del Buen Ayre)",
+        "why": "A dry vocal layer under electronics"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated tango vocal method found; the vocal group is a modern overdub and the card rests on the recordings listed",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Latin/Voices/latin-pop",
+    "genre": "Latin",
+    "instrument": "Voices",
+    "style": "latin-pop",
+    "app_id": null,
+    "also_called": [
+      "backing vocals",
+      "vocal stack"
+    ],
+    "era_region": "Global, about 1999 to the present",
+    "tempo_bpm": [
+      100,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, no swing",
+    "setup": "A stacked backing vocal, close and dry, mixed under the lead; the stack doubles the hook in the chorus",
+    "skeleton": "The backing stack doubles the hook in the chorus: a cluster on beat 1 held for a beat and an add9 on beat 3 held for a beat, mixed under the lead vocal. The verse is the lead alone.",
+    "figure_length_bars": 1,
+    "repetition": "The two answers repeat through the chorus; the lead changes the words and the stack keeps the shape.",
+    "variation": "The second answer widens from an add9 to a full cluster, or the stack doubles the lead in octaves at the final chorus.",
+    "phrase_ends": "The last bar of the chorus holds the final chord through the 'a' of 4; the outro filters the stack out with the shaker.",
+    "sections": {
+      "intro": "Hook over shaker, the stack out",
+      "verse": "Verse: the lead alone",
+      "pre_chorus": "Pre-chorus: a soft stack, no chords",
+      "chorus": "Chorus: the stack doubles the hook",
+      "bridge": "Bridge: the lead and guitar only",
+      "breakdown": "The stack out entirely",
+      "solo": "The stack under the synth lead",
+      "outro": "The stack filters out or stops on beat 1"
+    },
+    "dynamics": "Verse 0, chorus 5 to 6; the stack sits under the lead and the guitar hook.",
+    "register": "MIDI 48..79 (C3 to G5; middle C = 60 = C3)",
+    "harmony": "Cluster voicings with the third only in the chorus; the stack stays out of the lead's octave and below the synth hook.",
+    "interplay": "Follows the lead and the guitar hook; leaves the low end to the bass and 808.",
+    "fake_signs": [
+      "A salsa coro over a pop groove",
+      "The stack singing through the verse",
+      "A stack louder than the lead",
+      "A vibrato wide enough to blur the stack",
+      "Dembow, cumbia and bachata vocal layers stacked"
+    ],
+    "references": [
+      {
+        "artist": "Luis Fonsi and Daddy Yankee",
+        "title": "Despacito",
+        "why": "A light backing stack under the chorus"
+      },
+      {
+        "artist": "Karol G",
+        "title": "Provenza",
+        "why": "A pop stack that never crowds the lead"
+      },
+      {
+        "artist": "Ricky Martin",
+        "title": "Livin' la Vida Loca",
+        "why": "A vocal lift into the chorus"
+      },
+      {
+        "artist": "Shakira",
+        "title": "La Tortura",
+        "why": "A dry stack under a close lead"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Latin pop vocal method found; the backing stack rests on general pop production practice and on the recordings listed",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  }
+]

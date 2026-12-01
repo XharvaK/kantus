@@ -1,0 +1,1083 @@
+[
+  {
+    "id": "Balkan/Keys/kopanitsa",
+    "genre": "Balkan",
+    "instrument": "Keys",
+    "style": "kopanitsa",
+    "app_id": null,
+    "also_called": [
+      "kopanica",
+      "kopanitza",
+      "gankino horo"
+    ],
+    "era_region": "Bulgaria, 20th century to present",
+    "tempo_bpm": [
+      120,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "11/8",
+        "grouping": "4+4+6+4+4"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight sixteenths; the lift comes from the grouping, not from swing)",
+    "setup": "Piano accordion, three-row treble, stradella bass; the left hand plays bass buttons and the right hand plays three-note triads. A clarinet shares the lead.",
+    "skeleton": "Left-hand bass button on the first, third and fifth group heads with the fifth on the second and fourth; right-hand triads answer on the tek positions (3, 7, 11, 17, 21); the 3-group gets a longer bellows push.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar comp repeated under the clarinet; the left hand is the anchor.",
+    "variation": "Adds an inverted triad on 14 or an octave bass button on 22; 1-2 steps.",
+    "phrase_ends": "Two right-hand triads in the last group of bar 4; a climbing triad run through the last two groups of bar 8.",
+    "sections": {
+      "intro": "Accordion alone or with clarinet for 4-8 bars, right hand on the tonic triad, left hand on one bass button per bar.",
+      "verse": "Left hand on the group heads, right-hand triads on the tek positions; the clarinet keeps the melody.",
+      "pre_chorus": "Last 2 bars: dominant triad held, left-hand fifth pedal.",
+      "chorus": "Full comp: left hand on every group head, right-hand triads on 3, 7, 11, 17 and 21, bellows accent on the long group.",
+      "bridge": "Accordion drops out for the clarinet solo, or answers with short offbeat triads.",
+      "breakdown": "Tacet, or a single held triad under the tapan solo.",
+      "solo": "Accordion takes the melody in the right hand over the left-hand cell.",
+      "outro": "Final tonic triad on the last dum, held with the bellows."
+    },
+    "dynamics": "Left hand 7-9, right-hand triads 5-8; the long 3-group is the loudest.",
+    "register": "MIDI 45..84",
+    "harmony": "Chord-relative triads in the right hand, root and fifth bass buttons in the left; b7 and 9 only as passing colour, never as a full chord on the group head.",
+    "interplay": "Doubles the tapan dum with the left hand, answers the snare tek with the right, and leaves the clarinet's middle register free between the group heads.",
+    "fake_signs": [
+      "Block triads on every sixteenth",
+      "Left hand playing every eighth",
+      "Right hand in the clarinet's middle register",
+      "No bellows accent on the long group"
+    ],
+    "references": [
+      {
+        "artist": "Ivo Papasov",
+        "title": "Kopanitsa (Orpheus Ascending, 1989)",
+        "why": "Wedding-band drive and clarinet phrasing over the 11/8, with the drum set marking the five group heads."
+      },
+      {
+        "artist": "Ivo Papasov",
+        "title": "Balkanology (1991)",
+        "why": "Electric bass and accordion locking to the tapan under fast dance tempos."
+      },
+      {
+        "artist": "Kočani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "Asymmetric-meter brass playing with a heavy low end and a busy tapan."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Kalin Kirilov, Bulgarian Harmony: In Village, Wedding, and Choral Music of the Last Century, 2015",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Balkan/Keys/ruchenitsa",
+    "genre": "Balkan",
+    "instrument": "Keys",
+    "style": "ruchenitsa",
+    "app_id": null,
+    "also_called": [
+      "rachenitsa",
+      "ruchenica",
+      "handkerchief dance"
+    ],
+    "era_region": "Bulgaria, 20th century to present",
+    "tempo_bpm": [
+      140,
+      180
+    ],
+    "meters": [
+      {
+        "meter": "7/8",
+        "grouping": "4+4+6"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight sixteenths; the lift comes from the grouping, not from swing)",
+    "setup": "Piano accordion, three-row treble, stradella bass; bright treble register to cut above the clarinet.",
+    "skeleton": "Left-hand bass on 1 and 9, fifth on 5 and 11, octave on 13; right-hand triads on 3, 7, 11 and 13, with a short bellows accent on the 3-group.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar comp repeated; the right hand answers the snare.",
+    "variation": "An offbeat triad on 4 or the octave down to the fifth on 13; 1-2 steps.",
+    "phrase_ends": "A triad run on 9, 11 and 13 at the strain end.",
+    "sections": {
+      "intro": "Accordion alone for 4 bars, or clarinet and accordion in octaves.",
+      "verse": "Left hand on 1, 5, 9 and 11; right-hand triads on 3, 7 and 11.",
+      "pre_chorus": "Last 2 bars: dominant triad held, left-hand pedal.",
+      "chorus": "Right-hand triads on every tek, left hand on all three group heads.",
+      "bridge": "Accordion out for the clarinet solo.",
+      "breakdown": "Tacet for 4 bars.",
+      "solo": "Accordion melody over the left-hand cell.",
+      "outro": "Final tonic triad on the last dum."
+    },
+    "dynamics": "Left hand 7-8, right-hand triads 5-7; the 3-group is louder.",
+    "register": "MIDI 45..84",
+    "harmony": "Chord-relative triads, root-fifth bass buttons; no extended chords in the fast dance.",
+    "interplay": "Left hand with the kick, right hand with the snare, clarinet free above.",
+    "fake_signs": [
+      "Chords on every eighth",
+      "Left hand doubling the right hand",
+      "No 3-group accent",
+      "Muddy low triads"
+    ],
+    "references": [
+      {
+        "artist": "Ivo Papasov",
+        "title": "Bulchenska Ratchenitsa (Orpheus Ascending, 1989)",
+        "why": "A full wedding-band ruchenitsa: clarinet lead, accordion answers, bass and drum locked to 2+2+3."
+      },
+      {
+        "artist": "Ivo Papasov",
+        "title": "Balkanology (1991)",
+        "why": "Fast Bulgarian dance playing with the long 3-group clearly articulated."
+      },
+      {
+        "artist": "Kočani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "Macedonian brass reading of the same 7/8 dance family."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Kalin Kirilov, Bulgarian Harmony: In Village, Wedding, and Choral Music of the Last Century, 2015",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Global Grooves Rhythm Dataset v1.0 (Nuremberg University of Music), 2026",
+        "url": "https://zenodo.org/records/22058189",
+        "supports": "repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Balkan/Keys/lesnoto",
+    "genre": "Balkan",
+    "instrument": "Keys",
+    "style": "lesnoto",
+    "app_id": null,
+    "also_called": [
+      "lesno",
+      "lesnoto horo",
+      "easy dance"
+    ],
+    "era_region": "North Macedonia and Bulgarian Pirin, 20th century to present",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "7/8",
+        "grouping": "6+4+4"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight sixteenths; the lift comes from the grouping, not from swing)",
+    "setup": "Piano accordion, three-row treble, stradella bass; soft reeds and a warm low register.",
+    "skeleton": "Left hand root on 1, fifth on 5 inside the long group, root on 7, fifth on 11, octave on 13; right-hand triads on 4, 9 and 13; the long group is one held sound, not a repeated stab.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar comp repeated slowly; the chord changes with the harmony, not with every beat.",
+    "variation": "A soft triad on 12 or the octave down to the fifth on 13; 1-2 steps.",
+    "phrase_ends": "A triad run on 9, 11 and 13 into the final dum.",
+    "sections": {
+      "intro": "Accordion drone and one bass button per bar for 4 bars.",
+      "verse": "Left hand root on 1, fifth on 5 inside the long group, root on 7, fifth on 11; right-hand triads on 4, 9 and 13.",
+      "pre_chorus": "Last 2 bars: dominant triad held.",
+      "chorus": "Fuller triads on 4, 9 and 13, left hand on 1, 7 and 11.",
+      "bridge": "Accordion out for the clarinet solo.",
+      "breakdown": "Tacet for 4 bars.",
+      "solo": "Accordion melody over the left-hand cell.",
+      "outro": "Final tonic triad, held slow."
+    },
+    "dynamics": "Left hand 6-7, right-hand triads 4-5; the long group is sustained.",
+    "register": "MIDI 45..84",
+    "harmony": "Chord-relative triads, root-fifth bass buttons; the slow tempo allows a 9 or b7 as colour.",
+    "interplay": "Holds the harmony under the voice, answers the tapan dum with the left hand, leaves the short groups to the clarinet.",
+    "fake_signs": [
+      "A chord on every beat",
+      "A waltz-like 1-2-3 comp",
+      "Bright reeds over a slow line dance",
+      "No sustain in the long group"
+    ],
+    "references": [
+      {
+        "artist": "Kočani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "Slow Macedonian oro and cocek material with a weighted long group."
+      },
+      {
+        "artist": "Various artists",
+        "title": "Dances of the World's Peoples, Vol. 1 (1957)",
+        "why": "Field-style dance band recordings from Macedonia and the Balkans, useful for the slow 3+2+2 feel."
+      },
+      {
+        "artist": "Taraf de Haïdouks",
+        "title": "Honourable Brigands, Magic Horses and Evil Eye (1994)",
+        "why": "Village band texture and rubato lead phrasing that suit the slow line dance."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Borislav Petrov, Bulgarian Rhythms: Past, Present and Future, Dutch Journal of Music Theory 17(3), 2012",
+        "url": "",
+        "supports": "meters"
+      },
+      {
+        "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Balkan accordion comping method found; the left-hand bass and right-hand triad figures in this folder are the bank's own reading of the dance accent maps",
+        "url": "",
+        "supports": "skeleton, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Balkan/Keys/daichovo",
+    "genre": "Balkan",
+    "instrument": "Keys",
+    "style": "daichovo",
+    "app_id": null,
+    "also_called": [
+      "daichovo horo",
+      "dajcovo"
+    ],
+    "era_region": "Bulgaria, 20th century to present",
+    "tempo_bpm": [
+      120,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "9/8",
+        "grouping": "4+4+4+6"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight sixteenths; the lift comes from the grouping, not from swing)",
+    "setup": "Piano accordion, three-row treble, stradella bass; a clear middle register.",
+    "skeleton": "Left hand on 1, 5, 9 and 13, octave on 15; right-hand triads on 3, 7, 11 and 15; the long group gets a triad on 17.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar comp repeated; the left hand marks the four short groups.",
+    "variation": "An octave on 13 or a soft triad on 18; 1-2 steps.",
+    "phrase_ends": "A triad run on 13, 15 and 17 through the long group.",
+    "sections": {
+      "intro": "Accordion alone for 4 bars.",
+      "verse": "Left hand on 1, 5, 9 and 13; right-hand triads on 3, 7, 11 and 15.",
+      "pre_chorus": "Last 2 bars: dominant triad held.",
+      "chorus": "Right-hand triads on 15 and 17, left hand on the long group.",
+      "bridge": "Accordion out for the clarinet solo.",
+      "breakdown": "Tacet for 4 bars.",
+      "solo": "Accordion melody over the cell.",
+      "outro": "Final tonic triad on 1."
+    },
+    "dynamics": "Left hand 7-8, right-hand triads 5-7.",
+    "register": "MIDI 45..84",
+    "harmony": "Chord-relative triads and root-fifth bass buttons; b7 as passing colour in the long group.",
+    "interplay": "Left hand with the kick, right hand with the snare, clarinet free in the long group.",
+    "fake_signs": [
+      "Chords on every eighth",
+      "No long-group accent",
+      "Left hand playing the melody",
+      "Extended chords in a fast dance"
+    ],
+    "references": [
+      {
+        "artist": "Ivo Papasov",
+        "title": "Balkanology (1991)",
+        "why": "Wedding-band sets that move through the Bulgarian dance meters at speed."
+      },
+      {
+        "artist": "Kočani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "Brass and tapan handling of additive meters with a long final group."
+      },
+      {
+        "artist": "Fanfare Ciocărlia",
+        "title": "Iag Bari (2001)",
+        "why": "Fast Balkan dance tempos and tight brass punctuation."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Kalin Kirilov, Bulgarian Harmony: In Village, Wedding, and Choral Music of the Last Century, 2015",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Borislav Petrov, Bulgarian Rhythms: Past, Present and Future, Dutch Journal of Music Theory 17(3), 2012",
+        "url": "",
+        "supports": "meters"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Balkan/Keys/elenino-horo",
+    "genre": "Balkan",
+    "instrument": "Keys",
+    "style": "elenino-horo",
+    "app_id": null,
+    "also_called": [
+      "elenino",
+      "elenino horo"
+    ],
+    "era_region": "Bulgaria, Elena region, 20th century to present",
+    "tempo_bpm": [
+      130,
+      170
+    ],
+    "meters": [
+      {
+        "meter": "13/8",
+        "grouping": "4+4+4+4+4+6"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight sixteenths; the lift comes from the grouping, not from swing)",
+    "setup": "Piano accordion, three-row treble, stradella bass; fast treble reeds.",
+    "skeleton": "Left hand on the six group heads, fifth on the others; right-hand triads on 3, 7, 11, 15, 19, 23 and 25; the long group 21-26 gets a triad on 21, 23 and 25.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar comp repeated; the six group heads are fixed.",
+    "variation": "An octave on 13 or a soft triad on 26; 1-2 steps.",
+    "phrase_ends": "A climbing triad run 21, 23, 25 at the strain end.",
+    "sections": {
+      "intro": "Accordion alone for 4 bars or a short cadenza.",
+      "verse": "Left hand on the six group heads, right-hand triads on the tek positions.",
+      "pre_chorus": "Last 2 bars: dominant triad held.",
+      "chorus": "Full comp with triads on 21, 23 and 25 and a left-hand octave on 21.",
+      "bridge": "Accordion out for the clarinet solo.",
+      "breakdown": "Tacet for 8 bars.",
+      "solo": "Accordion melody over the cell.",
+      "outro": "Final tonic triad on 21, held."
+    },
+    "dynamics": "Left hand 8-9, right-hand triads 6-8; 21 is the heaviest.",
+    "register": "MIDI 45..84",
+    "harmony": "Chord-relative triads, root-fifth bass buttons; keep the right hand above the clarinet or below it, never in unison.",
+    "interplay": "Left hand with the tapan dum, right hand with the tek, clarinet across the group lines.",
+    "fake_signs": [
+      "Four beats plus a pickup",
+      "Triads on every sixteenth",
+      "No accent on 21",
+      "Left hand walking"
+    ],
+    "references": [
+      {
+        "artist": "Ivo Papasov",
+        "title": "Orpheus Ascending (1989)",
+        "why": "Clarinet-led Bulgarian dance music with a virtuosic, fast pulse."
+      },
+      {
+        "artist": "Kočani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "Brass-band energy across asymmetric meters."
+      },
+      {
+        "artist": "Fanfare Ciocărlia",
+        "title": "Iag Bari (2001)",
+        "why": "Fast dance tempos with a heavy low end."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Daniel Goldberg, What's the Meter of Elenino Horo? Rhythm and Timing in Drumming for a Bulgarian Folk Dance, Analytical Approaches to World Music 7(2), 2019",
+        "url": "",
+        "supports": "skeleton, dynamics, repetition"
+      },
+      {
+        "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Kalin Kirilov, Bulgarian Harmony: In Village, Wedding, and Choral Music of the Last Century, 2015",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Balkan/Keys/paidushko",
+    "genre": "Balkan",
+    "instrument": "Keys",
+    "style": "paidushko",
+    "app_id": null,
+    "also_called": [
+      "pajdusko",
+      "paidushka",
+      "limp dance"
+    ],
+    "era_region": "Bulgaria, 20th century to present",
+    "tempo_bpm": [
+      140,
+      180
+    ],
+    "meters": [
+      {
+        "meter": "5/8",
+        "grouping": "4+6"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight sixteenths; the lift comes from the grouping, not from swing)",
+    "setup": "Piano accordion, three-row treble, stradella bass; dry tuning.",
+    "skeleton": "Left hand on 1 and 5, octave on 9; right-hand triads on 3, 5, 7 and 9; the 2+3 limp is doubled by the left hand.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar comp repeated; the short dance needs the same accent map.",
+    "variation": "The octave down to the fifth on 9 or a soft triad on 10; 1-2 steps.",
+    "phrase_ends": "A b7 to A bass pair with triads on 5, 7 and 9.",
+    "sections": {
+      "intro": "Accordion alone for 2 bars.",
+      "verse": "Left hand on 1 and 5, triads on 3, 5, 7 and 9.",
+      "pre_chorus": "Last bar: dominant triad held.",
+      "chorus": "Triads on every tek, left hand on 1 and 5.",
+      "bridge": "Accordion out for the clarinet solo.",
+      "breakdown": "Tacet for 4 bars.",
+      "solo": "Accordion melody over the cell.",
+      "outro": "Final tonic triad on 5."
+    },
+    "dynamics": "Left hand 8, right-hand triads 5-6.",
+    "register": "MIDI 45..84",
+    "harmony": "Chord-relative triads, root-fifth bass buttons; no extended chords.",
+    "interplay": "Left hand with the kick on 1 and 5, right hand with the snare on 3 and 7.",
+    "fake_signs": [
+      "Equal beats in a 5/8",
+      "Chords on every eighth",
+      "No long-group weight",
+      "A waltz comp"
+    ],
+    "references": [
+      {
+        "artist": "Ivo Papasov",
+        "title": "Orpheus Ascending (1989)",
+        "why": "Wedding-band phrasing over the short Bulgarian dances."
+      },
+      {
+        "artist": "Ivo Papasov",
+        "title": "Balkanology (1991)",
+        "why": "Clarinet and accordion trading phrases over a fast 5/8."
+      },
+      {
+        "artist": "Kočani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "The 5/8 limp inside a brass-band set."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Global Grooves Rhythm Dataset v1.0 (Nuremberg University of Music), 2026",
+        "url": "https://zenodo.org/records/22058189",
+        "supports": "repetition"
+      },
+      {
+        "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Kalin Kirilov, Bulgarian Harmony: In Village, Wedding, and Choral Music of the Last Century, 2015",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Balkan/Keys/pravo-horo",
+    "genre": "Balkan",
+    "instrument": "Keys",
+    "style": "pravo-horo",
+    "app_id": null,
+    "also_called": [
+      "pravo",
+      "straight dance"
+    ],
+    "era_region": "Bulgaria, 20th century to present",
+    "tempo_bpm": [
+      100,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight sixteenths)",
+    "setup": "Piano accordion, three-row treble, stradella bass; the core wedding-band comp.",
+    "skeleton": "Left hand on 1 and 5, right-hand offbeat triads on 2, 4, 6 and 8; a small bellows lift on the second eighth of each beat.",
+    "figure_length_bars": 1,
+    "repetition": "Two-beat comp repeated for the whole open dance.",
+    "variation": "The octave down to the fifth on 7 or an inverted triad on 6; 1-2 steps.",
+    "phrase_ends": "A whole-bar turnaround R, 5, 5, A with offbeat triads.",
+    "sections": {
+      "intro": "Accordion alone for 4 bars.",
+      "verse": "Left hand on 1 and 5, right-hand offbeat triads on 2, 4, 6 and 8.",
+      "pre_chorus": "Last 2 bars: dominant triad held.",
+      "chorus": "Fuller offbeat triads and a left-hand octave on beat 2.",
+      "bridge": "Accordion out for the clarinet solo.",
+      "breakdown": "Tacet for 4 bars.",
+      "solo": "Accordion melody over the cell.",
+      "outro": "Final tonic triad on 1."
+    },
+    "dynamics": "Left hand 8, right-hand triads 5-6; the offbeat is light.",
+    "register": "MIDI 45..84",
+    "harmony": "Chord-relative triads and root-fifth bass buttons; the comp is triadic, not extended.",
+    "interplay": "Left hand with the kick, right hand with the snare's second eighth, clarinet on the melody.",
+    "fake_signs": [
+      "A rock 4/4 comp",
+      "Chords on every sixteenth",
+      "Left hand on every eighth",
+      "No offbeat lift"
+    ],
+    "references": [
+      {
+        "artist": "Ivo Papasov",
+        "title": "Orpheus Ascending (1989)",
+        "why": "The basic Bulgarian wedding-band dance pulse, with clarinet on top."
+      },
+      {
+        "artist": "Ivo Papasov",
+        "title": "Balkanology (1991)",
+        "why": "Electric bass and accordion holding down a long open dance."
+      },
+      {
+        "artist": "Kočani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "A brass-band reading of the straight 2/4 dance."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Kalin Kirilov, Bulgarian Harmony: In Village, Wedding, and Choral Music of the Last Century, 2015",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Timothy Rice, May It Fill Your Soul: Experiencing Bulgarian Music, 1994",
+        "url": "",
+        "supports": "variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Balkan/Keys/cocek",
+    "genre": "Balkan",
+    "instrument": "Keys",
+    "style": "cocek",
+    "app_id": null,
+    "also_called": [
+      "chochek",
+      "kyuchek",
+      "cocek dance"
+    ],
+    "era_region": "Balkans (Roma), 19th century to present",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight sixteenths)",
+    "setup": "Piano accordion, three-row treble, stradella bass; the accordion shares the lead with clarinet or trumpet.",
+    "skeleton": "Left hand on 1, 5, 7 and 9, fifth on 13, b7 on 15; right-hand triads on the displaced accents (3, 5, 11, 13, 15).",
+    "figure_length_bars": 1,
+    "repetition": "Two-bar comp with the tek-tek answer on beat 4.",
+    "variation": "The octave down to the fifth on 7 or a soft inverted triad on 16; 1-2 steps.",
+    "phrase_ends": "A R, 5, b7, 5, 4, 3, A turnaround across beats 3 and 4.",
+    "sections": {
+      "intro": "Accordion alone for 4 bars, or with clarinet.",
+      "verse": "Left hand on 1, 5 and 9, right-hand triads on the displaced accents.",
+      "pre_chorus": "Last 2 bars: dominant triad held.",
+      "chorus": "Triads on every offbeat, left hand on 1 and the and of 2.",
+      "bridge": "Accordion out for the clarinet or trumpet solo.",
+      "breakdown": "Tacet for 4 bars.",
+      "solo": "Accordion melody over the cell.",
+      "outro": "Final tonic triad on 1, held."
+    },
+    "dynamics": "Left hand 8-9, right-hand triads 5-7; beat 4 is the loudest offbeat.",
+    "register": "MIDI 45..84",
+    "harmony": "Chord-relative triads, root-fifth bass buttons; b7 and 9 as colour, not as the main voicing.",
+    "interplay": "Left hand with the kick, right hand with the snare's displaced accents, clarinet or trumpet on the melody.",
+    "fake_signs": [
+      "A plain backbeat comp",
+      "Chords only on downbeats",
+      "No tek-tek answer",
+      "Left hand on every eighth"
+    ],
+    "references": [
+      {
+        "artist": "Kočani Orkestar",
+        "title": "Burkan Cocek (L'Orient Est Rouge, 1997)",
+        "why": "A Roma brass cocek with a displaced accent and a heavy beat 4."
+      },
+      {
+        "artist": "Goran Bregović",
+        "title": "Kalašnjikov (Underground, 1995)",
+        "why": "The classic cocek groove at a mid tempo, with brass and drum set."
+      },
+      {
+        "artist": "Kočani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "Brass-band cocek and oro playing with a tapan."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
+        "url": "",
+        "supports": "skeleton, variation"
+      },
+      {
+        "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Kalin Kirilov, Bulgarian Harmony: In Village, Wedding, and Choral Music of the Last Century, 2015",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Balkan/Keys/serbian-brass",
+    "genre": "Balkan",
+    "instrument": "Keys",
+    "style": "serbian-brass",
+    "app_id": null,
+    "also_called": [
+      "trubaci",
+      "trubacki orkestar",
+      "brass band"
+    ],
+    "era_region": "Serbia, 19th century to present",
+    "tempo_bpm": [
+      110,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight sixteenths)",
+    "setup": "Accordion or tenor horn in the brass section; the accordion doubles the offbeat chords when present.",
+    "skeleton": "Left hand on 1 and 5, octave on beat 2; right-hand offbeat triads on 2, 4, 6 and 8; a march comp.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar comp repeated; the tune changes every 16 bars.",
+    "variation": "A b7 on 7 or an inverted triad on 6; 1-2 steps.",
+    "phrase_ends": "A whole-bar turnaround R, 5, 5, A with offbeat triads.",
+    "sections": {
+      "intro": "Accordion or tenor horn alone for 4 bars.",
+      "verse": "Left hand on 1 and 5, right-hand offbeat triads.",
+      "pre_chorus": "Last 2 bars: dominant triad held.",
+      "chorus": "Fuller offbeat triads, left-hand octave on beat 2.",
+      "bridge": "Accordion out for the trumpet solo.",
+      "breakdown": "Tacet for 4 bars.",
+      "solo": "Accordion melody over the cell.",
+      "outro": "Final tonic triad on 1."
+    },
+    "dynamics": "Left hand 8, right-hand triads 5-6.",
+    "register": "MIDI 45..84",
+    "harmony": "Chord-relative triads and root-fifth bass buttons; triadic, not extended.",
+    "interplay": "Left hand with the tuba, right hand with the snare's second beat, trumpets on the melody.",
+    "fake_signs": [
+      "A sustained pad instead of offbeat chords",
+      "Chords on every beat",
+      "No octave on beat 2",
+      "No march lift"
+    ],
+    "references": [
+      {
+        "artist": "Fanfare Ciocărlia and Boban Marković Orkestar",
+        "title": "Balkan Brass Battle (2011)",
+        "why": "Serbian and Romanian brass bands trading fast kolo and cocek material."
+      },
+      {
+        "artist": "Goran Bregović",
+        "title": "Underground (1995)",
+        "why": "The Boban Markovic Orkestar in a soundtrack setting, with a tight tuba and snare."
+      },
+      {
+        "artist": "Kočani Orkestar",
+        "title": "L'Orient Est Rouge (1997)",
+        "why": "Macedonian brass band with a tapan driving the march pulse."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Donna A. Buchanan, Performing Democracy: Bulgarian Music and Musicians in Transition, 2006",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Kalin Kirilov, Bulgarian Harmony: In Village, Wedding, and Choral Music of the Last Century, 2015",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Balkan/Keys/romanian-hora",
+    "genre": "Balkan",
+    "instrument": "Keys",
+    "style": "romanian-hora",
+    "app_id": null,
+    "also_called": [
+      "hora",
+      "hora mare"
+    ],
+    "era_region": "Romania, 19th century to present",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight sixteenths)",
+    "setup": "Piano accordion or harmonium, warm reeds; the accordion plays chords while the violin or clarinet leads.",
+    "skeleton": "Left hand on 1 and 9, fifth on 5; right-hand triads on the and of each beat (3, 7, 11); the 3/4 rolls rather than waltzes.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar comp repeated; the chord changes with the harmony.",
+    "variation": "The beat-3 fifth down to the root or a soft triad on 12; 1-2 steps.",
+    "phrase_ends": "A R, 5, b7, A bass turnaround with triads on 9 and 11.",
+    "sections": {
+      "intro": "Accordion alone for 4 bars.",
+      "verse": "Left hand on 1, right-hand triads on the and of each beat.",
+      "pre_chorus": "Last 2 bars: dominant triad held.",
+      "chorus": "Fuller triads on 3, 7 and 11, left hand on 1 and 9.",
+      "bridge": "Accordion out for the violin or clarinet solo.",
+      "breakdown": "Tacet for 4 bars.",
+      "solo": "Accordion melody over the cell.",
+      "outro": "Final tonic triad on 1, held."
+    },
+    "dynamics": "Left hand 6-7, right-hand triads 4-5; beat 1 is heavy, beats 2 and 3 light.",
+    "register": "MIDI 45..84",
+    "harmony": "Chord-relative triads and root-fifth bass buttons; a 9 or maj7 is possible in the slow hora but not on the group head.",
+    "interplay": "Left hand with the bass on 1, right hand with the offbeat, violin or clarinet on the melody.",
+    "fake_signs": [
+      "A waltz comp with a heavy 2 and 3",
+      "Chords on beat 1",
+      "Extended chords on every beat",
+      "Bright reeds over a slow hora"
+    ],
+    "references": [
+      {
+        "artist": "Fanfare Ciocărlia",
+        "title": "Hora din Petrosnitza (Iag Bari, 2001)",
+        "why": "A village hora in three, with tuba, accordion and brass."
+      },
+      {
+        "artist": "Taraf de Haïdouks",
+        "title": "Hora din Caval (1994)",
+        "why": "A lautari hora with violin lead and a rolling accompaniment."
+      },
+      {
+        "artist": "Fanfare Ciocărlia",
+        "title": "Iag Bari (2001)",
+        "why": "Romanian brass dance playing at speed."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Béla Bartók, Rumanian Folk Music, 1967",
+        "url": "",
+        "supports": "skeleton, phrase_ends"
+      },
+      {
+        "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Balkan accordion comping method found; the left-hand bass and right-hand triad figures in this folder are the bank's own reading of the dance accent maps",
+        "url": "",
+        "supports": "skeleton, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Balkan/Keys/sirba",
+    "genre": "Balkan",
+    "instrument": "Keys",
+    "style": "sirba",
+    "app_id": null,
+    "also_called": [
+      "sarba",
+      "sirba batuta"
+    ],
+    "era_region": "Romania, 19th century to present",
+    "tempo_bpm": [
+      130,
+      180
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight sixteenths)",
+    "setup": "Piano accordion or cimbalom, bright attack; the comp is offbeat and fast.",
+    "skeleton": "Left hand on 1 and 5, right-hand offbeat triads on 2, 4, 6 and 8; a short, dry chord on each offbeat.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar comp repeated for the fast dance.",
+    "variation": "The octave down to the fifth on 7 or an inverted triad on 6; 1-2 steps.",
+    "phrase_ends": "A whole-bar turnaround R, 5, 5, A with offbeat triads.",
+    "sections": {
+      "intro": "Accordion alone for 4 bars.",
+      "verse": "Left hand on 1 and 5, right-hand offbeat triads.",
+      "pre_chorus": "Last 2 bars: dominant triad held.",
+      "chorus": "Fuller offbeat triads, left hand on every beat.",
+      "bridge": "Accordion out for the violin or clarinet solo.",
+      "breakdown": "Tacet for 4 bars.",
+      "solo": "Accordion melody over the cell.",
+      "outro": "Final tonic triad on 1."
+    },
+    "dynamics": "Left hand 7-8, right-hand triads 5-6.",
+    "register": "MIDI 45..84",
+    "harmony": "Chord-relative triads, root-fifth bass buttons; no extended chords at speed.",
+    "interplay": "Left hand with the bass on 1 and 5, right hand with the offbeat, violin or clarinet on the melody.",
+    "fake_signs": [
+      "Hora tempo",
+      "Chords on every eighth",
+      "Sustained pads",
+      "No offbeat snap"
+    ],
+    "references": [
+      {
+        "artist": "Taraf de Haïdouks",
+        "title": "Sirba (Honourable Brigands, Magic Horses and Evil Eye, 1994)",
+        "why": "A lautari sirba with a fast root-fifth accompaniment and violin lead."
+      },
+      {
+        "artist": "Fanfare Ciocărlia",
+        "title": "Iag Bari (2001)",
+        "why": "Romanian brass dance sets that include hora and sirba."
+      },
+      {
+        "artist": "Taraf de Haïdouks",
+        "title": "Honourable Brigands, Magic Horses and Evil Eye (1994)",
+        "why": "Village band energy and ornamented lead playing."
+      }
+    ],
+    "sources": [
+      {
+        "source": "Béla Bartók, Rumanian Folk Music, 1967",
+        "url": "",
+        "supports": "skeleton, phrase_ends"
+      },
+      {
+        "source": "Carol Silverman, Romani Routes: Cultural Politics of Balkan Music in Diaspora, 2012",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated Balkan accordion comping method found; the left-hand bass and right-hand triad figures in this folder are the bank's own reading of the dance accent maps",
+        "url": "",
+        "supports": "skeleton, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Balkan/Keys/kalamatianos",
+    "genre": "Balkan",
+    "instrument": "Keys",
+    "style": "kalamatianos",
+    "app_id": null,
+    "also_called": [
+      "kalamatianos syrtos",
+      "syrtos kalamatianos"
+    ],
+    "era_region": "Greece, 19th century to present",
+    "tempo_bpm": [
+      100,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "7/8",
+        "grouping": "6+4+4"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight sixteenths; the lift comes from the grouping, not from swing)",
+    "setup": "Piano accordion or laouto; the accordion plays the group-head chords and the clarinet or violin leads.",
+    "skeleton": "Left hand on 1, 7 and 11, fifth on 3, 5, 9 and 13; right-hand triads on 4, 8, 10, 12 and 14; the long 3-group is left open for the melody.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar comp repeated; the line dance needs the same 3+2+2.",
+    "variation": "A soft triad on 6 or an octave on 5; 1-2 steps.",
+    "phrase_ends": "A R, A bass turnaround with triads on 10, 12 and 14.",
+    "sections": {
+      "intro": "Accordion alone or with clarinet for 4 bars.",
+      "verse": "Left hand on 1, 7 and 11, right-hand triads on the group ends.",
+      "pre_chorus": "Last 2 bars: dominant triad held.",
+      "chorus": "Fuller triads on 4, 8, 10, 12 and 14.",
+      "bridge": "Accordion out for the clarinet or violin solo.",
+      "breakdown": "Tacet for 4 bars.",
+      "solo": "Accordion melody over the cell.",
+      "outro": "Final tonic triad on 1, held slow."
+    },
+    "dynamics": "Left hand 7-8, right-hand triads 5-6; the group heads are the loudest.",
+    "register": "MIDI 45..84",
+    "harmony": "Chord-relative triads and root-fifth bass buttons; the comp stays triadic so the clarinet keeps the extensions.",
+    "interplay": "Left hand with the daouli dum, right hand on 4, 8, 10, 12 and 14, clarinet ornaments between the groups.",
+    "fake_signs": [
+      "A 2+2+3 accent pattern",
+      "Chords on every beat",
+      "A waltz comp",
+      "No long-group space"
+    ],
+    "references": [
+      {
+        "artist": "Lela Oikonomidou with Folk Orchestra cond. Spyros Peristeris",
+        "title": "Kalamatianos (1957)",
+        "why": "A mid-century Greek dance band reading of the 7/8 line dance."
+      },
+      {
+        "artist": "Tassos Chalkias",
+        "title": "Two Kalamatianos Dances of Epirus (1960s)",
+        "why": "Clarinet-led kalamatianos with ornamentation between the group heads."
+      },
+      {
+        "artist": "Various artists",
+        "title": "Dances of the World's Peoples, Vol. 1 (1957)",
+        "why": "Greek and Balkan dance band recordings with clear 3+2+2 phrasing."
+      }
+    ],
+    "sources": [
+      {
+        "source": "National Inventory of Intangible Cultural Heritage of Greece, Kalamatianos Dance, 2025",
+        "url": "",
+        "supports": "meters, skeleton"
+      },
+      {
+        "source": "No dedicated Balkan accordion comping method found; the left-hand bass and right-hand triad figures in this folder are the bank's own reading of the dance accent maps",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  }
+]

@@ -1,0 +1,675 @@
+[
+ {
+  "id": "Celtic/Guitar/reel",
+  "genre": "Celtic",
+  "instrument": "Guitar",
+  "style": "reel",
+  "app_id": null,
+  "also_called": [
+   "DADGAD-reel",
+   "cut-time-guitar"
+  ],
+  "era_region": "Ireland and the Irish diaspora, 18th century to present",
+  "tempo_bpm": [
+   96,
+   120
+  ],
+  "meters": [
+   {
+    "meter": "2/2",
+    "grouping": "8+8"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; the lilt comes from the tune's rolls and the guitar's offbeat placement, not from a triplet grid",
+  "setup": "DADGAD steel-string (D A D G A D), medium pick, light capo where the tune sits. The strings are damped with the side of the picking hand; the tone is dry and close, with no reverb.",
+  "skeleton": "Bass grip on the two half-note pulses (steps 1 and 9) held four 16ths, a three-note chord on the offbeat (steps 5 and 13), and a dead-string mute before each pulse (steps 7 and 15). The fretting hand holds the grip while the picking hand mutes.",
+  "figure_length_bars": 1,
+  "repetition": "The one-bar grip repeats under the whole A part; the chord shape changes with the bar's harmony, but the rhythm and the mutes do not.",
+  "variation": "Bar 3 inverts the offbeat at step 5 and opens the second offbeat to R+3+9; bar 7 does the same on the second pulse and replaces the mute with a root-fifth.",
+  "phrase_ends": "Bar 4: a short chord on steps 15 and 16 instead of the mute. Bar 8: a ninth chord at step 13 and a held chord across steps 15 and 16.",
+  "sections": {
+   "intro": "Tacet, or a single root-fifth on step 1 under the melody's first phrase.",
+   "verse": "A part: the DADGAD grip on the two pulses, with offbeat chords and dead-string mutes.",
+   "pre_chorus": "No pre-chorus; the last two bars of the A part hold the grip and leave the phrase-end roll alone.",
+   "chorus": "B part: the same grip with a brighter offbeat and more ring, because the tune rises.",
+   "bridge": "Third part or next reel: keep the rhythm, change the chord plan, and do not strum the first bar.",
+   "breakdown": "Slow air or song: tacet, or one root-fifth per bar with no offbeat.",
+   "solo": "Second pass: add the inversions and the ninth colour held back on the first pass.",
+   "outro": "Final bar: a root-fifth on the tonic, held and allowed to ring."
+  },
+  "dynamics": "The grip sits at 6-7, the offbeat chords at 4-5, and the mutes at 2. The second pulse is slightly stronger than the first, but the offbeat never accents above the grip.",
+  "register": "MIDI 45..79 (rhythm-guitar range; middle C = 60 = C3)",
+  "harmony": "Chord-relative shells: root and fifth on the pulse, root, third and fifth on the offbeat, with a ninth or an inversion as colour. The third is the chord's own third; DADGAD's open strings supply the drone. No fixed minor third and no jazz seventh.",
+  "interplay": "Locks with the bodhran's two pulses and the bass root; leaves the offbeat 8ths to the bouzouki or fiddle and stays out of the melody's octave.",
+  "fake_signs": [
+   "A rock backbeat on the guitar",
+   "A chord on every 8th of the reel, crowding the tune's rolls",
+   "A jazz seventh on a modal tune",
+   "Strumming through the melody's phrase-end roll",
+   "A capo transpose that puts the guitar in the fiddle's octave"
+  ],
+  "references": [
+   {
+    "artist": "Michael Coleman",
+    "title": "The Morning Dew",
+    "why": "Sligo reel phrasing and the pulse an accompanist follows"
+   },
+   {
+    "artist": "The Bothy Band",
+    "title": "The Bucks of Oranmore",
+    "why": "Bouzouki and guitar locking to the two pulses"
+   },
+   {
+    "artist": "Altan",
+    "title": "The Shaskeen Reel",
+    "why": "A modern band's chord plan and guitar placement"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Sarah McQuaid, The Irish DADGAD Guitar Book, 1995",
+    "url": "",
+    "supports": "skeleton, harmony, variation, setup"
+   },
+   {
+    "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+    "url": "",
+    "supports": "sections, interplay, era_region"
+   }
+  ],
+  "confidence": {
+   "skeleton": "high",
+   "sections": "medium",
+   "harmony": "high",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Celtic/Guitar/jig",
+  "genre": "Celtic",
+  "instrument": "Guitar",
+  "style": "jig",
+  "app_id": null,
+  "also_called": [
+   "DADGAD-jig",
+   "six-eight-guitar"
+  ],
+  "era_region": "Ireland and the Irish diaspora, 17th century to present",
+  "tempo_bpm": [
+   116,
+   138
+  ],
+  "meters": [
+   {
+    "meter": "6/8",
+    "grouping": "6+6"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; the lift is in the 3+3 grouping",
+  "setup": "DADGAD or standard-tuning steel-string, bare fingers for a short, dry chord. The bass grip is plucked with the thumb and the two answers with the fingers, so the inner 8ths do not ring into each other.",
+  "skeleton": "Dum-cha-cha inside each 6/8 pulse: root-fifth on the first 8th (steps 1 and 7), then short chords on the second and third 8ths (steps 3, 5, 9 and 11). The bass grip is held two 16ths; the answers last one 16th.",
+  "figure_length_bars": 1,
+  "repetition": "The two-pulse cell repeats for the whole part; only the chord shapes change with the harmony.",
+  "variation": "Bar 3 inverts the third 8th of the first pulse and opens the second pulse's third 8th to R+3+9; bar 7 keeps the grip and answers higher.",
+  "phrase_ends": "Bar 4: a short tek-like chord roll across the second pulse (steps 9 to 12). Bar 8: the same roll with a root-fifth landing.",
+  "sections": {
+   "intro": "Tacet, or a bare root-fifth on step 1 while the melody states the first phrase; the guitar enters on the second pulse.",
+   "verse": "A part: dum-cha-cha in both pulses, with the second pulse lighter.",
+   "pre_chorus": "No pre-chorus; the last two bars of the A part hold the grip and leave the last 8th to the melody.",
+   "chorus": "B part: the same cell with a brighter second answer and a little more ring.",
+   "bridge": "Third part or next jig: keep the pulse, change the chord plan, and do not fill the first bar.",
+   "breakdown": "Slow air or song: tacet, or one root-fifth per bar with no inner answers.",
+   "solo": "Second pass: add the inverted answer and the higher second-pulse chord.",
+   "outro": "Final bar: a root-fifth on the tonic, held through the last pulse."
+  },
+  "dynamics": "The bass grip sits at 6, the first answer at 4 and the second at 4-5; the second pulse is lighter and the offbeat chords never cover the fiddle's rolls.",
+  "register": "MIDI 45..79 (rhythm-guitar range; middle C = 60 = C3)",
+  "harmony": "Dum-cha chords: root and fifth on the pulse, a three-note chord with the chord's own third on the answers. The ninth appears only as colour on the second pulse. No fixed minor third and no seventh.",
+  "interplay": "Locks with the bodhran's two pulses and the bass root-fifth; leaves the last 8th of each phrase to the melody and keeps the answers short so the fiddle's rolls stay audible.",
+  "fake_signs": [
+   "Playing 6/8 as 3/4",
+   "A chord on every 8th of the 6/8, so the pulse disappears",
+   "A full six-string strum on every pulse",
+   "A bass note on every 16th",
+   "Filling the phrase-end 8th"
+  ],
+  "references": [
+   {
+    "artist": "The Bothy Band",
+    "title": "The Kesh Jig",
+    "why": "The dum te tek pulse at session speed"
+   },
+   {
+    "artist": "The Chieftains",
+    "title": "The Frost Is All Over",
+    "why": "Pipes and fiddle over a light jig pulse"
+   },
+   {
+    "artist": "Traditional",
+    "title": "The Lark in the Morning",
+    "why": "A standard jig for hearing the 3+3 grouping"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Sarah McQuaid, The Irish DADGAD Guitar Book, 1995",
+    "url": "",
+    "supports": "skeleton, harmony, variation, setup"
+   },
+   {
+    "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+    "url": "",
+    "supports": "sections, interplay, era_region"
+   }
+  ],
+  "confidence": {
+   "skeleton": "high",
+   "sections": "medium",
+   "harmony": "high",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Celtic/Guitar/slip-jig",
+  "genre": "Celtic",
+  "instrument": "Guitar",
+  "style": "slip-jig",
+  "app_id": null,
+  "also_called": [
+   "DADGAD-slip-jig",
+   "nine-eight-guitar"
+  ],
+  "era_region": "Ireland, 18th century to present",
+  "tempo_bpm": [
+   108,
+   126
+  ],
+  "meters": [
+   {
+    "meter": "9/8",
+    "grouping": "6+6+6"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; the long three-pulse line carries the lift",
+  "setup": "DADGAD steel-string, bare fingers, capo high enough that the open drones sit under the fiddle. The strings are allowed to ring across the bar; the picking hand damps only at the chord changes.",
+  "skeleton": "A root-fifth held for four 16ths on pulse 1 (step 1), a short answer inside the pulse (step 5), the same shape on pulse 2, and a third chord on pulse 3 that ends on an inverted chord (step 17).",
+  "figure_length_bars": 1,
+  "repetition": "The three-pulse cell repeats for the whole part; the long holds are what make the 9/8 breathe.",
+  "variation": "Bar 3 opens the answer at step 5 to R+3+9; bar 7 returns the final inverted chord to R+3+5.",
+  "phrase_ends": "Bar 4: the third pulse divides into a root-fifth, an offbeat ninth chord and a third chord. Bar 8: four short chords across the third pulse into a root-fifth landing.",
+  "sections": {
+   "intro": "Tacet, or one root-fifth on step 1 while the melody states the first phrase.",
+   "verse": "A part: the long three-pulse grip, with the third pulse ending on an inversion.",
+   "pre_chorus": "No pre-chorus; the last two bars of the A part hold the pulse-1 grip and leave the third pulse to the melody.",
+   "chorus": "B part: the same cell with a brighter answer on pulse 2 and more ring on the third chord.",
+   "bridge": "Third part is rare; a new slip jig keeps the cell and changes the chord plan.",
+   "breakdown": "Slow air or song: tacet, or one root-fifth held across each bar.",
+   "solo": "Second pass: add the ninth answer and the third-pulse run.",
+   "outro": "Final bar: a root-fifth on the tonic, held across the last pulse."
+  },
+  "dynamics": "The pulse-1 grip sits at 6, the inner answer at 4, and the third-pulse chord at 5; the second and third pulses stay softer than the first so the 9/8 does not become a waltz.",
+  "register": "MIDI 45..79 (rhythm-guitar range; middle C = 60 = C3)",
+  "harmony": "Open fifths, add9 clusters and one third chord per phrase. The third is the chord's own third; the ninth is colour, not a jazz extension. No fixed minor third and no seventh.",
+  "interplay": "Locks with the bodhran's first and third pulses and the bass root; leaves the middle of the phrase to the melody and does not fill the third-pulse cadence.",
+  "fake_signs": [
+   "Accenting every three steps like a waltz",
+   "A chord on every pulse",
+   "A bass note that holds through the third pulse",
+   "Jazz extensions on a modal tune",
+   "Filling the third-pulse cadence"
+  ],
+  "references": [
+   {
+    "artist": "The Bothy Band",
+    "title": "The Butterfly",
+    "why": "The three-pulse lilt and the long melodic line"
+   },
+   {
+    "artist": "Traditional",
+    "title": "The Drops of Brandy",
+    "why": "A slip jig with a clear third-pulse cadence"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Sarah McQuaid, The Irish DADGAD Guitar Book, 1995",
+    "url": "",
+    "supports": "skeleton, harmony, variation, setup"
+   },
+   {
+    "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+    "url": "",
+    "supports": "sections, interplay, era_region"
+   }
+  ],
+  "confidence": {
+   "skeleton": "high",
+   "sections": "medium",
+   "harmony": "high",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Celtic/Guitar/slide",
+  "genre": "Celtic",
+  "instrument": "Guitar",
+  "style": "slide",
+  "app_id": null,
+  "also_called": [
+   "slide-guitar",
+   "single-jig-guitar"
+  ],
+  "era_region": "Sliabh Luachra, County Kerry and County Cork, 19th century to present",
+  "tempo_bpm": [
+   128,
+   148
+  ],
+  "meters": [
+   {
+    "meter": "12/8",
+    "grouping": "3+3+3+3"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; the tune leans forward by phrase, not by swing",
+  "setup": "Standard-tuning steel-string with a thin pick, or DADGAD if the tune needs drones. The palm mutes the strings between chords so each beat is separate at speed.",
+  "skeleton": "One bass grip and one short chord per beat: root-fifth on the beat (steps 1, 4, 7 and 10) and a three-note chord on the second 8th (2, 5, 8 and 11). The third 8th of each beat is left empty.",
+  "figure_length_bars": 1,
+  "repetition": "The four-beat cell repeats for 8 bars; the chord shapes change with the harmony and the rhythm does not.",
+  "variation": "Bar 3 opens beat 2's chord to R+3+9; bar 7 inverts beat 4's chord to fifth-octave-root.",
+  "phrase_ends": "Bar 4: the last beat becomes a root-fifth, a ninth chord and a third chord. Bar 8: four short chords across beats 3 and 4, then a root landing.",
+  "sections": {
+   "intro": "Tacet, or a bare root-fifth on beat 1 while the melody starts; the first offbeat chord waits for beat 2.",
+   "verse": "A part: one grip and one short chord per beat, with the third 8th silent.",
+   "pre_chorus": "No pre-chorus; the last two bars of the A part leave beat 4 to the melody.",
+   "chorus": "B part: the same cell with a brighter chord on beat 3 and a little more ring.",
+   "bridge": "Third part or next slide: keep the four-beat frame and change the chord plan.",
+   "breakdown": "Slow air or song: tacet, or one short chord on beat 1 per bar.",
+   "solo": "Second pass: add the ninth chord and the beat-4 run.",
+   "outro": "Final bar: a root-fifth on beat 1 and a short chord on beat 2, then silence before the next tune."
+  },
+  "dynamics": "The grips sit at 6, the offbeat chords at 4-5, and the muted third 8th creates the bounce. Beats 1 and 3 are slightly stronger than 2 and 4.",
+  "register": "MIDI 45..79 (rhythm-guitar range; middle C = 60 = C3)",
+  "harmony": "Plain triads and root-fifth grips, with a ninth only on the varied offbeats. The third is the chord's own third; no sevenths and no fixed minor third.",
+  "interplay": "Locks with the bodhran's four beats and the bass root on the beat; leaves the 8th-note surface to the melody and does not fill the phrase-end beat.",
+  "fake_signs": [
+   "A jig-speed strum",
+   "A chord on every 8th at slide speed, blurring the four beats",
+   "A long chord that drags beat 4",
+   "A backbeat on the offbeats",
+   "Filling the phrase-end beat"
+  ],
+  "references": [
+   {
+    "artist": "Denis Murphy and Julia Clifford",
+    "title": "The Star above the Garter",
+    "why": "Sliabh Luachra slide phrasing at speed"
+   },
+   {
+    "artist": "The Chieftains",
+    "title": "The Star above the Garter",
+    "why": "A band arrangement of the same slide"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Sarah McQuaid, The Irish DADGAD Guitar Book, 1995",
+    "url": "",
+    "supports": "skeleton, harmony, variation, setup"
+   },
+   {
+    "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+    "url": "",
+    "supports": "sections, interplay, era_region"
+   }
+  ],
+  "confidence": {
+   "skeleton": "high",
+   "sections": "medium",
+   "harmony": "high",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Celtic/Guitar/hornpipe",
+  "genre": "Celtic",
+  "instrument": "Guitar",
+  "style": "hornpipe",
+  "app_id": null,
+  "also_called": [
+   "DADGAD-hornpipe",
+   "swung-hornpipe-guitar"
+  ],
+  "era_region": "Ireland and Britain, 18th century to present",
+  "tempo_bpm": [
+   80,
+   100
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "6+6+6+6"
+   }
+  ],
+  "feel": "swing",
+  "swing": "swung 8ths, long-short about 2:1, written on the 16th-triplet grid",
+  "setup": "DADGAD steel-string with a thumbpick and bare fingers, warm and dry. The capo is set so the drones sit below the fiddle; the picking hand lets the long note ring and cuts the short one.",
+  "skeleton": "Long-short pairs on the triplet grid: the grip is held for four triplet steps (steps 1, 7, 13 and 19) and the answer lasts two (steps 5, 11, 17 and 23). Beats 2 and 4 carry only the answer.",
+  "figure_length_bars": 1,
+  "repetition": "The pair repeats for the whole part; the chord shapes change with the harmony but the long-short rhythm does not.",
+  "variation": "Bar 3 drops the ninth from the beat-2 answer; bar 7 opens the last answer to R+3+9.",
+  "phrase_ends": "Bar 4: the last two beats become four short chord answers. Bar 8: six short answers across the last two beats and a root-fifth landing.",
+  "sections": {
+   "intro": "Tacet, or a bare root-fifth on step 1 while the melody states the first phrase; the guitar enters on the first swung offbeat.",
+   "verse": "A part: the swung long-short pairs, with the grip on beats 1 and 3.",
+   "pre_chorus": "No pre-chorus; the last two bars of the A part mark only the grips.",
+   "chorus": "B part: the same pairs with a brighter answer and a little more ring on the long note.",
+   "bridge": "Third part or next hornpipe: keep the swing, change the chord plan, and leave the first bar unfilled.",
+   "breakdown": "Slow air or song: tacet, or one long root-fifth per bar with no swung answer.",
+   "solo": "Second pass: add the ninth answer and the last-beat run.",
+   "outro": "Final bar: a root-fifth on the tonic, held through the last long note."
+  },
+  "dynamics": "The long grip sits at 7, the short answer at 5, and the second and fourth beats stay lighter. The short note is never accented above the long one.",
+  "register": "MIDI 45..79 (rhythm-guitar range; middle C = 60 = C3)",
+  "harmony": "Shells with root and fifth, a third chord on the answers, and a ninth as colour. The third is the chord's own third; no sevenths and no fixed minor third.",
+  "interplay": "Locks with the melody's swung pairs and the bodhran's offbeat; leaves the long note to ring and does not fill the rolled phrase-end beat.",
+  "fake_signs": [
+   "Straight 8ths",
+   "A reel-style 16th run",
+   "A chord on every 8th of the triplet grid, flattening the swing",
+   "A bass note on every triplet",
+   "Filling the rolled phrase-end beat"
+  ],
+  "references": [
+   {
+    "artist": "The Chieftains",
+    "title": "The Blackbird",
+    "why": "A set dance hornpipe with a deliberate lilt"
+   },
+   {
+    "artist": "Traditional",
+    "title": "The Boys of Bluehill",
+    "why": "A standard hornpipe for hearing the long-short pairs"
+   },
+   {
+    "artist": "Traditional",
+    "title": "The Harvest Home",
+    "why": "A hornpipe whose phrase ends leave room for the roll"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Sarah McQuaid, The Irish DADGAD Guitar Book, 1995",
+    "url": "",
+    "supports": "skeleton, harmony, variation, setup"
+   },
+   {
+    "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+    "url": "",
+    "supports": "sections, interplay, era_region"
+   }
+  ],
+  "confidence": {
+   "skeleton": "high",
+   "sections": "medium",
+   "harmony": "high",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Celtic/Guitar/polka",
+  "genre": "Celtic",
+  "instrument": "Guitar",
+  "style": "polka",
+  "app_id": null,
+  "also_called": [
+   "polka-guitar",
+   "two-four-guitar"
+  ],
+  "era_region": "Sliabh Luachra and the Irish midlands, 19th century to present",
+  "tempo_bpm": [
+   118,
+   138
+  ],
+  "meters": [
+   {
+    "meter": "2/4",
+    "grouping": "4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; the bounce is in the second beat",
+  "setup": "Standard-tuning steel-string with a stiff pick and a short decay; no capo unless the tune needs it. The palm damps the chord immediately after the offbeat.",
+  "skeleton": "Root-fifth on beat 1 (steps 1 to 2), a short chord on the 'and' (step 3), root-fifth on beat 2 (steps 5 to 6) and a short chord on its 'and' (step 7). The chords are off the beat so the second beat can push.",
+  "figure_length_bars": 1,
+  "repetition": "The two-beat bass-chord cell repeats for 8 bars; the offbeat chords change shape with the harmony, but the rhythm does not.",
+  "variation": "Bar 3 opens the first offbeat to R+3+9; bar 7 inverts the second offbeat to fifth-octave-root.",
+  "phrase_ends": "Bar 4: a short chord on step 6 and a root on step 7. Bar 8: a four-note run across beat 2, then a root landing.",
+  "sections": {
+   "intro": "Tacet, or a bare root-fifth on beat 1 while the melody starts; the guitar joins on the second bar.",
+   "verse": "A part: the two-beat grip and offbeat, with the second beat pushing.",
+   "pre_chorus": "No pre-chorus; the last two bars of the A part leave the phrase-end breath to the melody.",
+   "chorus": "B part: the same cell with a brighter offbeat and a stronger beat 2.",
+   "bridge": "Third part or next polka: keep the two-beat frame and change the chord plan.",
+   "breakdown": "Slow air or song: tacet, or one root-fifth on beat 1 and a ghost chord on beat 2.",
+   "solo": "Second pass: add the ninth chord and the beat-2 run, with the offbeat brighter.",
+   "outro": "Final bar: a root-fifth on beat 1 and a short chord on beat 2, then a single dum."
+  },
+  "dynamics": "The beat-1 grip sits at 6, the offbeat at 4, and the beat-2 grip at 6-7; the offbeat never becomes a backbeat.",
+  "register": "MIDI 45..79 (rhythm-guitar range; middle C = 60 = C3)",
+  "harmony": "Plain triads: root-fifth on the beat and root-third-fifth off the beat, with no seventh. The third is the chord's own third and the chords stay in the lower half of the guitar.",
+  "interplay": "Locks with the bodhran's two beats and the bass root on 1 and fifth on 2; leaves the 'and' of each beat to the tune's ornament and does not fill the phrase-end breath.",
+  "fake_signs": [
+   "Both beats equally heavy, so the second beat stops pushing",
+   "A chord on every 16th",
+   "A long chord that swallows beat 2",
+   "A backbeat",
+   "Filling the phrase-end breath"
+  ],
+  "references": [
+   {
+    "artist": "Denis Murphy and Julia Clifford",
+    "title": "The Ballydesmond Polkas",
+    "why": "Sliabh Luachra polka lift and phrasing"
+   },
+   {
+    "artist": "Traditional",
+    "title": "Maggie in the Woods",
+    "why": "A session polka with a clear two-beat bounce"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Sarah McQuaid, The Irish DADGAD Guitar Book, 1995",
+    "url": "",
+    "supports": "skeleton, harmony, variation, setup"
+   },
+   {
+    "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+    "url": "",
+    "supports": "sections, interplay, era_region"
+   }
+  ],
+  "confidence": {
+   "skeleton": "high",
+   "sections": "medium",
+   "harmony": "high",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Celtic/Guitar/strathspey",
+  "genre": "Celtic",
+  "instrument": "Guitar",
+  "style": "strathspey",
+  "app_id": null,
+  "also_called": [
+   "DADGAD-strathspey",
+   "scotch-snap-guitar"
+  ],
+  "era_region": "Scotland, particularly the north-east, 18th century to present",
+  "tempo_bpm": [
+   108,
+   128
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none in the 8ths; the Scotch snap is a short-long 16th figure on the beat",
+  "setup": "DADGAD steel-string with bare fingers and a crisp attack, capo set for the Scottish tune. The strings are damped after each snapped short note so the long note speaks alone.",
+  "skeleton": "The snap is in the guitar: a short chord on beats 2 and 4 (steps 5 and 13) answered by a long root-fifth on the next 16th (steps 6 and 14). Beats 1 and 3 are plain root-fifth holds.",
+  "figure_length_bars": 1,
+  "repetition": "The snap cell repeats for 8 bars; the chord shapes change with the harmony but the short-long shape does not.",
+  "variation": "Bar 3 adds the ninth to the first snapped long note; bar 7 changes the second snapped long note to a third-ninth cluster.",
+  "phrase_ends": "Bar 4: the last beat becomes a broken chord run that keeps the short-long shape. Bar 8: a descending run across steps 9 to 16 and a root-fifth landing.",
+  "sections": {
+   "intro": "Tacet, or the melody alone for the first phrase; the guitar enters on the repeat.",
+   "verse": "A part: the snap cell for 8 bars, with root-fifth on 1 and 3 and the snap on 2 and 4.",
+   "pre_chorus": "No pre-chorus; the last two bars before the B part hold the four beats and leave the snaps to the melody.",
+   "chorus": "B part: the same cell with a sharper snap and a brighter long note.",
+   "bridge": "Third part or the reel that follows: keep the snap until the reel starts, then drop it.",
+   "breakdown": "Slow air or song: tacet, or one root-fifth per bar with no snap.",
+   "solo": "Second pass: add the ninth long note and the beat-4 run.",
+   "outro": "Final bar: a root-fifth on beat 1 and a snapped chord on beat 2, then silence."
+  },
+  "dynamics": "The plain grip sits at 6, the snapped short chord at 6-7, and the long note at 5; the short note carries the snap and the long note is never accented above it.",
+  "register": "MIDI 45..79 (rhythm-guitar range; middle C = 60 = C3)",
+  "harmony": "Shells and add9 clusters. The third is the chord's own third; the snap colours the long note, not the short one. No fixed minor third and no seventh.",
+  "interplay": "Locks with the melody's snaps on beats 2 and 4 and with the bass root-fifth; leaves the reel-style 8th surface out and does not fill the snapped beat.",
+  "fake_signs": [
+   "Snaps played long-short",
+   "A reel strum with no snap",
+   "A chord on every 8th, which hides the snap",
+   "A bass note that misses the snap",
+   "Filling the snapped beat"
+  ],
+  "references": [
+   {
+    "artist": "James Scott Skinner",
+    "title": "The Devil in the Kitchen",
+    "why": "The strathspey snap and its dance lift"
+   },
+   {
+    "artist": "James Scott Skinner",
+    "title": "The Laird of Drumblair",
+    "why": "A classic strathspey with clear snapped beats"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Alastair J. Hardie, The Caledonian Companion, 1992",
+    "url": "",
+    "supports": "sections, harmony, era_region"
+   },
+   {
+    "source": "Sarah McQuaid, The Irish DADGAD Guitar Book, 1995",
+    "url": "",
+    "supports": "harmony, setup"
+   },
+   {
+    "source": "J. Murray Neil, The Scots Fiddle, 1999",
+    "url": "",
+    "supports": "phrase_ends, sections"
+   },
+   {
+    "source": "No dedicated strathspey rhythm-guitar method found; the snap is adapted from the Scottish fiddle and dance-band practice described by Hardie and Neil",
+    "url": "",
+    "supports": "skeleton, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Celtic/Guitar/march",
+  "genre": "Celtic",
+  "instrument": "Guitar",
+  "style": "march",
+  "app_id": null,
+  "also_called": [
+   "march-guitar",
+   "two-four-march-guitar"
+  ],
+  "era_region": "Ireland and Scotland, 18th century to present",
+  "tempo_bpm": [
+   88,
+   108
+  ],
+  "meters": [
+   {
+    "meter": "2/4",
+    "grouping": "4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; the pulse is steady and the second beat is lighter",
+  "setup": "Standard-tuning steel-string with a medium pick and a broad, warm tone. The guitar is capoed to the pipe or flute key and the bass grip is allowed to ring through each beat.",
+  "skeleton": "A broad grip: root-fifth held for three 16ths on beat 1 (steps 1 to 3), a short chord at step 4, root-fifth on beat 2 (steps 5 to 6) and a short answer at step 7. The first beat is heavier; the second is a lift.",
+  "figure_length_bars": 1,
+  "repetition": "The two-beat broad-grip cell repeats for 8 bars; the chord voicing changes at the phrase joins, but the dotted first beat does not.",
+  "variation": "Bar 3 opens the step-4 chord to R+3+9; bar 7 opens the step-7 answer to R+3+9 as well.",
+  "phrase_ends": "Bar 4: a short chord on step 8 instead of the rest. Bar 8: a four-note run across beat 2 and a root-fifth landing.",
+  "sections": {
+   "intro": "Tacet, or a bare root-fifth on beat 1 while the pipes or flute state the first phrase.",
+   "verse": "A part: the broad grip and step-4 chord, with the second beat lighter.",
+   "pre_chorus": "No pre-chorus; the last two bars of the A part mark the two beats and leave the 16th pickup.",
+   "chorus": "B part: the same cell with a fuller chord on beat 2 and a little more ring.",
+   "bridge": "Third part or next march: keep the two-beat frame and change the chord plan.",
+   "breakdown": "Slow air or song: tacet, or one broad root-fifth per bar, allowed to ring.",
+   "solo": "Second pass: add the ninth chord and the beat-2 run, with the first beat broader.",
+   "outro": "Final bar: a root-fifth on the tonic, held through the last beat."
+  },
+  "dynamics": "The beat-1 grip sits at 6, the step-4 chord at 5, and the beat-2 grip at 6; the second beat is a lift and the step-7 answer stays light.",
+  "register": "MIDI 45..79 (rhythm-guitar range; middle C = 60 = C3)",
+  "harmony": "Broad triads and root-fifth grips, with a ninth only on the varied chord. The third is the chord's own third; no sevenths and no fixed minor third.",
+  "interplay": "Locks with the melody's two beats and the bass root on 1 and fifth on 2; leaves the 16th pickup to the pipes or flute and does not fill it.",
+  "fake_signs": [
+   "Both beats equally heavy, so the march loses its lift",
+   "A swing that turns the march into a hornpipe",
+   "A chord on every 8th, which turns the march into a strum",
+   "A bass note that swallows beat 2",
+   "Filling the 16th pickup"
+  ],
+  "references": [
+   {
+    "artist": "Traditional",
+    "title": "Scotland the Brave",
+    "why": "A march pulse and a clear second-beat lift"
+   },
+   {
+    "artist": "The Chieftains",
+    "title": "The Minstrel Boy",
+    "why": "A march set with pipes and a steady guitar"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Sarah McQuaid, The Irish DADGAD Guitar Book, 1995",
+    "url": "",
+    "supports": "skeleton, setup"
+   },
+   {
+    "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+    "url": "",
+    "supports": "sections, interplay, era_region"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ }
+]

@@ -1,0 +1,566 @@
+[
+  {
+    "id": "ProgRock/Synth/prog-5-4",
+    "genre": "ProgRock",
+    "instrument": "Synth",
+    "style": "prog-5-4",
+    "app_id": null,
+    "also_called": [
+      "five-four-synth",
+      "3+2 sequence"
+    ],
+    "era_region": "UK and US, 1969-present",
+    "tempo_bpm": [
+      96,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "5/4",
+        "grouping": "12+8"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight subdivision; the lilt comes from the unequal groups, not from swing)",
+    "setup": "Minimoog Model D or ARP 2600 for mono lines, Prophet-5 or Oberheim OB-X for pads, Mellotron for string beds; short envelopes on sequences, slow attack on pads",
+    "skeleton": "A staccato eighth-note mono sequence: root on beat 1, beat 3 (step 9) and the 2-group start (step 13); fifth and third inside the groups; b7 on the last beat of the 2-group. The sequence is the riff, not a pad.",
+    "figure_length_bars": 2,
+    "repetition": "Cycles the 5/4 ostinato in 2-bar phrases, opening the filter on beat 5 of bar 4.",
+    "variation": "Turns the third inside the first group into b7 and the fifth in the 2-group into an octave.",
+    "phrase_ends": "Bar 4 lifts the last note to an octave; bar 8 thins the middle and climbs R-5-b7-A.",
+    "sections": {
+      "intro": "Mono sequence or pad alone for 4 or 8 bars, filter partly closed; drums enter on the second cycle.",
+      "verse": "Mono sequence at medium filter, root on every beat with the strongest on 1, 9 and 13; no upper octave doubling.",
+      "pre_chorus": "Open the filter and add an upper octave; hold the last note into the chorus.",
+      "chorus": "Adds an upper-octave 16th on each beat, opens the filter and doubles the riff.",
+      "bridge": "Drop to a single sustained note or a Mellotron bed; no sequence for 4 bars.",
+      "breakdown": "One held note or a slow filter sweep; the sequence returns on the last bar.",
+      "solo": "Trade with the lead; short answers between phrases, no continuous soloing.",
+      "outro": "Return to the intro sequence and close the filter, or hold the final chord."
+    },
+    "dynamics": "Group starts (beats 1 and 4) peak at 8; inner 16th pulses sit at 5-6.",
+    "register": "MIDI 40..96 (E2 to C7; middle C = 60 = C3)",
+    "harmony": "Root, fifth, third, b7 and octave; the line outlines the chord without stating the third on every group.",
+    "interplay": "Doubles the bass riff an octave up or plays a counter-line; leaves the low midrange to the organ and guitar.",
+    "fake_signs": [
+      "Running a 16-step 4/4 sequencer loop that drifts out of phase with 5/4",
+      "Leaving filter and velocity completely static across 8 bars",
+      "Burying the 3+2 pulse under a washed-out pad",
+      "No register lift in the chorus"
+    ],
+    "references": [
+      {
+        "artist": "Emerson, Lake and Palmer",
+        "title": "Tarkus",
+        "why": "mono synth lead inside an odd-meter suite"
+      },
+      {
+        "artist": "Yes",
+        "title": "Close to the Edge",
+        "why": "Minimoog and Mellotron layers"
+      },
+      {
+        "artist": "Rush",
+        "title": "2112",
+        "why": "synth sequence under a long-form prog arrangement"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, Oxford University Press, 2014",
+        "url": "",
+        "supports": "setup, harmony"
+      },
+      {
+        "source": "Dan Maske, Progressive Rock Keyboard, Hal Leonard, 2007",
+        "url": "",
+        "supports": "sections, variation"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "No dedicated progressive-rock synthesizer method found; figures follow the keyboard-part method in Maske and the synthesis reference in Vail.",
+        "url": "",
+        "supports": "skeleton, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "ProgRock/Synth/prog-7-8",
+    "genre": "ProgRock",
+    "instrument": "Synth",
+    "style": "prog-7-8",
+    "app_id": null,
+    "also_called": [
+      "seven-eight-synth",
+      "2+2+3 sequence"
+    ],
+    "era_region": "UK and US, 1969-present",
+    "tempo_bpm": [
+      104,
+      144
+    ],
+    "meters": [
+      {
+        "meter": "7/8",
+        "grouping": "4+4+6"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight subdivision; the lilt comes from the unequal groups, not from swing)",
+    "setup": "Minimoog Model D or ARP 2600 for mono lines, Prophet-5 or Oberheim OB-X for pads, Mellotron for string beds; short envelopes on sequences, slow attack on pads",
+    "skeleton": "A staccato eighth sequence with the root on all three group starts (steps 1, 5 and 9); fifth and third inside the groups; b7 closing the long group. The long group is the melodic answer.",
+    "figure_length_bars": 2,
+    "repetition": "Repeats the 14-step 2+2+3 sequence strictly, stepping up an octave or b7 at the 3-group tail.",
+    "variation": "Opens the third inside the second group to an octave.",
+    "phrase_ends": "Bar 4 walks 5-b7 inside the long group; bar 8 turns its last four steps into 5-b7-A-R.",
+    "sections": {
+      "intro": "Mono sequence or pad alone for 4 or 8 bars, filter partly closed; drums enter on the second cycle.",
+      "verse": "Mono sequence at medium filter, root on 1, 5 and 9; b7 at the end of the long group.",
+      "pre_chorus": "Open the filter and add an upper octave; hold the last note into the chorus.",
+      "chorus": "Octave doubling on the group starts, brighter filter, stronger last note.",
+      "bridge": "Drop to a single sustained note or a Mellotron bed; no sequence for 4 bars.",
+      "breakdown": "One held note or a slow filter sweep; the sequence returns on the last bar.",
+      "solo": "Trade with the lead; short answers between phrases, no continuous soloing.",
+      "outro": "Return to the intro sequence and close the filter, or hold the final chord."
+    },
+    "dynamics": "Steps 1, 5 and 9 accent at 8-9; inner steps sit at 5-6.",
+    "register": "MIDI 40..96 (E2 to C7; middle C = 60 = C3)",
+    "harmony": "Root, fifth, third, b7 and octave; modal minor colour.",
+    "interplay": "Doubles the bass or answers it; leaves the middle of the long group to the guitar.",
+    "fake_signs": [
+      "Forcing an 8-step or 16-step arp onto a 14-step bar",
+      "Ignoring the 2+2+3 accent hierarchy",
+      "Holding a flat drone with no rhythmic pulse",
+      "No variation in bar 3 or bar 7"
+    ],
+    "references": [
+      {
+        "artist": "Genesis",
+        "title": "Dance on a Volcano",
+        "why": "7/8 synth and organ doubling"
+      },
+      {
+        "artist": "King Crimson",
+        "title": "Discipline",
+        "why": "interlocking 7/8 lines"
+      },
+      {
+        "artist": "Rush",
+        "title": "Tom Sawyer",
+        "why": "7/8 synth and guitar answers inside a rock mix"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, Oxford University Press, 2014",
+        "url": "",
+        "supports": "setup, harmony"
+      },
+      {
+        "source": "Dan Maske, Progressive Rock Keyboard, Hal Leonard, 2007",
+        "url": "",
+        "supports": "sections, variation"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "No dedicated progressive-rock synthesizer method found; figures follow the keyboard-part method in Maske and the synthesis reference in Vail.",
+        "url": "",
+        "supports": "skeleton, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "ProgRock/Synth/prog-7-4",
+    "genre": "ProgRock",
+    "instrument": "Synth",
+    "style": "prog-7-4",
+    "app_id": null,
+    "also_called": [
+      "seven-four-synth",
+      "4+3 pad"
+    ],
+    "era_region": "UK and US, 1969-present",
+    "tempo_bpm": [
+      88,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "7/4",
+        "grouping": "16+12"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight subdivision; the lilt comes from the unequal groups, not from swing)",
+    "setup": "Minimoog Model D or ARP 2600 for mono lines, Prophet-5 or Oberheim OB-X for pads, Mellotron for string beds; short envelopes on sequences, slow attack on pads",
+    "skeleton": "A sustained poly pad rather than a sequence: a low triad held across the first half of the 4-group and a first-inversion triad at the 3-group start (beat 5). The pad states the 4+3 split by changing voicing, not by playing rhythm.",
+    "figure_length_bars": 2,
+    "repetition": "Holds the 4+3 arpeggiated sequence across 2-bar blocks, adding a beat-7 turn at phrase ends.",
+    "variation": "Adds a short upper stack inside the 4-group every second bar.",
+    "phrase_ends": "Bar 4 adds an add9 on the last beat of the 3-group; bar 8 walks inversions across its last two beats.",
+    "sections": {
+      "intro": "Mono sequence or pad alone for 4 or 8 bars, filter partly closed; drums enter on the second cycle.",
+      "verse": "Low triad across the first half of the 4-group, first-inversion triad at beat 5; slow attack, no rhythm.",
+      "pre_chorus": "Open the filter and add an upper octave; hold the last note into the chorus.",
+      "chorus": "Wider voicing, add9 colour on beat 5, stronger swell.",
+      "bridge": "Drop to a single sustained note or a Mellotron bed; no sequence for 4 bars.",
+      "breakdown": "One held note or a slow filter sweep; the sequence returns on the last bar.",
+      "solo": "Trade with the lead; short answers between phrases, no continuous soloing.",
+      "outro": "Return to the intro sequence and close the filter, or hold the final chord."
+    },
+    "dynamics": "Beats 1 and 5 hit 8; inner steps sit at 5-6; turnaround lifts to 8.",
+    "register": "MIDI 40..96 (E2 to C7; middle C = 60 = C3)",
+    "harmony": "Triads and add9 stacks; open fifths in the low register; modal minor with bVII.",
+    "interplay": "Follows the bass roots and the organ voicings; leaves the rhythm to the drums and the comping to the keys.",
+    "fake_signs": [
+      "Using a 4/4 synth pulse that resets awkwardly on beat 5",
+      "Over-sustaining notes so the 7/4 rhythm smears",
+      "Identical timbre and register in verse and chorus",
+      "No phrase-end turnaround in bar 4 or bar 8"
+    ],
+    "references": [
+      {
+        "artist": "Pink Floyd",
+        "title": "Money",
+        "why": "7/4 pad and synth layer"
+      },
+      {
+        "artist": "Porcupine Tree",
+        "title": "The Sound of Muzak",
+        "why": "7/4 sustained synth colour"
+      },
+      {
+        "artist": "Mahavishnu Orchestra",
+        "title": "The Dance of Maya",
+        "why": "7/4 sustained keyboard bed"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, Oxford University Press, 2014",
+        "url": "",
+        "supports": "setup, harmony"
+      },
+      {
+        "source": "Dan Maske, Progressive Rock Keyboard, Hal Leonard, 2007",
+        "url": "",
+        "supports": "sections, variation"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "No dedicated progressive-rock synthesizer method found; figures follow the keyboard-part method in Maske and the synthesis reference in Vail.",
+        "url": "",
+        "supports": "skeleton, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "ProgRock/Synth/prog-9-8",
+    "genre": "ProgRock",
+    "instrument": "Synth",
+    "style": "prog-9-8",
+    "app_id": null,
+    "also_called": [
+      "nine-eight-synth",
+      "2+2+2+3 sequence"
+    ],
+    "era_region": "UK and US, 1969-present",
+    "tempo_bpm": [
+      100,
+      138
+    ],
+    "meters": [
+      {
+        "meter": "9/8",
+        "grouping": "4+4+4+6"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight subdivision; the lilt comes from the unequal groups, not from swing)",
+    "setup": "Minimoog Model D or ARP 2600 for mono lines, Prophet-5 or Oberheim OB-X for pads, Mellotron for string beds; short envelopes on sequences, slow attack on pads",
+    "skeleton": "A staccato eighth sequence that restates the root on all four group starts (steps 1, 5, 9 and 13), then answers the long group with 3-b7-R. The short groups are clockwork; the long group is the turn.",
+    "figure_length_bars": 2,
+    "repetition": "Cycles the 18-step 2+2+2+3 sequence, brightening the final 3-eighth group every second bar.",
+    "variation": "Opens the third inside the second group to an octave and turns the fifth inside the third group into b7.",
+    "phrase_ends": "Bar 4 walks 5-3-b7 in the long group; bar 8 walks 5-3-b7-A.",
+    "sections": {
+      "intro": "Mono sequence or pad alone for 4 or 8 bars, filter partly closed; drums enter on the second cycle.",
+      "verse": "Mono sequence, root on the four group starts, 3-b7-R in the long group.",
+      "pre_chorus": "Open the filter and add an upper octave; hold the last note into the chorus.",
+      "chorus": "Octave doubling on groups 1 and 3, brighter filter, stronger long-group answer.",
+      "bridge": "Drop to a single sustained note or a Mellotron bed; no sequence for 4 bars.",
+      "breakdown": "One held note or a slow filter sweep; the sequence returns on the last bar.",
+      "solo": "Trade with the lead; short answers between phrases, no continuous soloing.",
+      "outro": "Return to the intro sequence and close the filter, or hold the final chord."
+    },
+    "dynamics": "Group heads (1, 5, 9, 13) punch at 8; inner steps at 5-6.",
+    "register": "MIDI 40..96 (E2 to C7; middle C = 60 = C3)",
+    "harmony": "Root, fifth, third, b7 and octave; modal minor colour.",
+    "interplay": "Doubles the bass on the group starts; leaves the inside of the long group to the guitar.",
+    "fake_signs": [
+      "Programming a 3+3+3 compound arp instead of 2+2+2+3",
+      "Dropping the accent on the fourth group head",
+      "No dynamic contrast between verse and chorus",
+      "Flat velocity on every step"
+    ],
+    "references": [
+      {
+        "artist": "Genesis",
+        "title": "Firth of Fifth",
+        "why": "9/8 synth and organ doubling"
+      },
+      {
+        "artist": "Dave Brubeck",
+        "title": "Blue Rondo a la Turk",
+        "why": "9/8 as 2+2+2+3 with a piano lead"
+      },
+      {
+        "artist": "Dream Theater",
+        "title": "Metropolis, Pt. 1",
+        "why": "9/8 synth sequence in a metal frame"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, Oxford University Press, 2014",
+        "url": "",
+        "supports": "setup, harmony"
+      },
+      {
+        "source": "Dan Maske, Progressive Rock Keyboard, Hal Leonard, 2007",
+        "url": "",
+        "supports": "sections, variation"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "No dedicated progressive-rock synthesizer method found; figures follow the keyboard-part method in Maske and the synthesis reference in Vail.",
+        "url": "",
+        "supports": "skeleton, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "ProgRock/Synth/prog-11-8",
+    "genre": "ProgRock",
+    "instrument": "Synth",
+    "style": "prog-11-8",
+    "app_id": null,
+    "also_called": [
+      "eleven-eight-synth",
+      "2+2+3+2+2 sequence"
+    ],
+    "era_region": "UK and US, 1969-present",
+    "tempo_bpm": [
+      96,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "11/8",
+        "grouping": "4+4+6+4+4"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight subdivision; the lilt comes from the unequal groups, not from swing)",
+    "setup": "Minimoog Model D or ARP 2600 for mono lines, Prophet-5 or Oberheim OB-X for pads, Mellotron for string beds; short envelopes on sequences, slow attack on pads",
+    "skeleton": "A staccato eighth sequence with the root on all five group starts (steps 1, 5, 9, 15 and 19), fifth and third inside the groups, b7 inside the long group. The five-group shape is the hook.",
+    "figure_length_bars": 2,
+    "repetition": "Locks the 22-step 2+2+3+2+2 sequence to the bass riff, varying only the final 2-group.",
+    "variation": "Turns the long-group fifth into b7 and adds a higher inversion in the last group.",
+    "phrase_ends": "Bar 4 walks b7-A across the last four steps; bar 8 walks b7-A-R.",
+    "sections": {
+      "intro": "Mono sequence or pad alone for 4 or 8 bars, filter partly closed; drums enter on the second cycle.",
+      "verse": "Mono sequence, root on the five group starts, b7 inside the long group.",
+      "pre_chorus": "Open the filter and add an upper octave; hold the last note into the chorus.",
+      "chorus": "Octave doubling on the group starts, brighter filter, higher inversion in the last group.",
+      "bridge": "Drop to a single sustained note or a Mellotron bed; no sequence for 4 bars.",
+      "breakdown": "One held note or a slow filter sweep; the sequence returns on the last bar.",
+      "solo": "Trade with the lead; short answers between phrases, no continuous soloing.",
+      "outro": "Return to the intro sequence and close the filter, or hold the final chord."
+    },
+    "dynamics": "Steps 1 and 9 lead at 8-9; secondary heads at 7; inner notes at 5.",
+    "register": "MIDI 40..96 (E2 to C7; middle C = 60 = C3)",
+    "harmony": "Root, fifth, third, b7 and octave; modal minor colour.",
+    "interplay": "Doubles the bass riff; leaves the middle of the short groups to the organ and guitar.",
+    "fake_signs": [
+      "Running a 16-step sequence over an 11/8 groove",
+      "Missing the central 3-eighth accent on step 9",
+      "Continuous unison doubling with zero rests",
+      "Static filter and velocity across all 8 bars"
+    ],
+    "references": [
+      {
+        "artist": "Porcupine Tree",
+        "title": "Herd Culling",
+        "why": "11/8 synth and organ weight"
+      },
+      {
+        "artist": "Dream Theater",
+        "title": "The Dance of Eternity",
+        "why": "a meter showcase with 11/8 synth parts"
+      },
+      {
+        "artist": "King Crimson",
+        "title": "Discipline",
+        "why": "interlocking odd-meter synth and guitar"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, Oxford University Press, 2014",
+        "url": "",
+        "supports": "setup, harmony"
+      },
+      {
+        "source": "Dan Maske, Progressive Rock Keyboard, Hal Leonard, 2007",
+        "url": "",
+        "supports": "sections, variation"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "No dedicated progressive-rock synthesizer method found; figures follow the keyboard-part method in Maske and the synthesis reference in Vail.",
+        "url": "",
+        "supports": "skeleton, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "ProgRock/Synth/math-rock-mixed",
+    "genre": "ProgRock",
+    "instrument": "Synth",
+    "style": "math-rock-mixed",
+    "app_id": null,
+    "also_called": [
+      "math-rock-synth",
+      "mixed-meter sequence"
+    ],
+    "era_region": "UK and US, 1969-present",
+    "tempo_bpm": [
+      112,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "4/4+7/8",
+        "grouping": "4+4+4+4+4+4+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight subdivision; the lilt comes from the unequal groups, not from swing)",
+    "setup": "Minimoog Model D or ARP 2600 for mono lines, Prophet-5 or Oberheim OB-X for pads, Mellotron for string beds; short envelopes on sequences, slow attack on pads",
+    "skeleton": "One written bar is a 4/4 bar then a 7/8 bar: a staccato eighth sequence with the root on 1, 9 and on the 7/8 group starts 17, 21 and 25; chord tones fill the groups. The synth states the cycle with the bass.",
+    "figure_length_bars": 2,
+    "repetition": "Plays a clipped 30-step 4/4+7/8 counter-melody, varying the final 7/8 group on bars 3 and 7.",
+    "variation": "Changes the third inside the second 7/8 group to b7.",
+    "phrase_ends": "Bar 4 walks 5-b7 inside the last 7/8 group; bar 8 walks 5-b7-A across its last four steps.",
+    "sections": {
+      "intro": "Mono sequence or pad alone for 4 or 8 bars, filter partly closed; drums enter on the second cycle.",
+      "verse": "Mono sequence, root on the 4/4 group starts and 17, 21 and 25; dry and short.",
+      "pre_chorus": "Open the filter and add an upper octave; hold the last note into the chorus.",
+      "chorus": "Octave doubling on 9 and 21, brighter filter, b7 inside the last 7/8 group.",
+      "bridge": "Drop to a single sustained note or a Mellotron bed; no sequence for 4 bars.",
+      "breakdown": "One held note or a slow filter sweep; the sequence returns on the last bar.",
+      "solo": "Trade with the lead; short answers between phrases, no continuous soloing.",
+      "outro": "Return to the intro sequence and close the filter, or hold the final chord."
+    },
+    "dynamics": "Sharp pluck attacks at 7-8 on syncopated accents; soft inner echoes at 4-5.",
+    "register": "MIDI 40..96 (E2 to C7; middle C = 60 = C3)",
+    "harmony": "Root, fifth, third, b7 and octave; the 4/4 half is diatonic, the 7/8 half can use bVII.",
+    "interplay": "Doubles the bass cycle; leaves the 4/4 backbeat and the 7/8 long group to the drums and guitar.",
+    "fake_signs": [
+      "Using a long-release 80s pad that obscures the 4/4+7/8 cut",
+      "Running a fixed 4/4 arp that ignores the 7/8 bar",
+      "Zero rests in the 30-step cycle",
+      "Identical octave between verse and chorus"
+    ],
+    "references": [
+      {
+        "artist": "Don Caballero",
+        "title": "Fire Back About Your New Baby's Sex",
+        "why": "synth and guitar sharing a mixed-meter cycle"
+      },
+      {
+        "artist": "Battles",
+        "title": "Atlas",
+        "why": "loop-like mixed meter with a tight synth layer"
+      },
+      {
+        "artist": "Tera Melos",
+        "title": "Frozen Zoo",
+        "why": "dry mixed-meter synth colour"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, Oxford University Press, 2014",
+        "url": "",
+        "supports": "setup, harmony"
+      },
+      {
+        "source": "Dan Maske, Progressive Rock Keyboard, Hal Leonard, 2007",
+        "url": "",
+        "supports": "sections, variation"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "No dedicated progressive-rock synthesizer method found; figures follow the keyboard-part method in Maske and the synthesis reference in Vail.",
+        "url": "",
+        "supports": "skeleton, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  }
+]

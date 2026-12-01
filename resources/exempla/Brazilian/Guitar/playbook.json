@@ -1,0 +1,744 @@
+[
+  {
+    "id": "Brazilian/Guitar/bossa-nova",
+    "genre": "Brazilian",
+    "instrument": "Guitar",
+    "style": "bossa-nova",
+    "app_id": null,
+    "also_called": [
+      "bossa guitar",
+      "batida"
+    ],
+    "era_region": "Brazil, Rio de Janeiro and the international bossa scene, 1958 to the present",
+    "tempo_bpm": [
+      120,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none on the grid; the lilt is in the batida's long-short pair, about 52 to 54 per cent",
+    "setup": "Nylon-string classical guitar, fingers only: thumb on the bass strings, index, middle and ring on the treble, nails short and filed. Close-miked at the twelfth fret so the string noise and the nail attack stay in the sound.",
+    "skeleton": "One gesture per chord: the thumb takes the root while the fingers strike the upper voices, so each attack is a three-note shape with the root on the bottom. The chord lands on beat 1, the 'and' of 2, beat 3 and the 'and' of 4 and is held for about a beat each time. The fretting hand keeps the shape and only the top voice moves when the harmony changes; the 'a' of 2 and the 'a' of 4 are the short answers.",
+    "figure_length_bars": 1,
+    "repetition": "The batida repeats bar for bar through the verse and the solo; bossa guitar is a vamp, and the same bar for thirty-two bars is correct playing.",
+    "variation": "One bar in four adds the two short answers on the 'a' of 2 and the 'a' of 4; the rest of the verse is the plain batida.",
+    "phrase_ends": "The last bar before a new section moves the final chord to a rootless shape on beat 4 and holds it; the guitar never fills with a run.",
+    "sections": {
+      "intro": "Batida alone, unfiltered, with the last bar rubato",
+      "verse": "The plain batida, thumb on 1 and 3, chord answers on the offbeats",
+      "pre_chorus": "No pre-chorus in the idiom; the batida simply thins to the thumb on 1 and 3",
+      "chorus": "The upper voices move to wider shapes and the answers double, one on the 'a' of 2 and one on the 'a' of 4",
+      "bridge": "Solo guitar for the first two bars, then the batida returns in the new key",
+      "breakdown": "Guitar and voice only, thumb and one upper voice",
+      "solo": "The batida continues under the soloist with no fills",
+      "outro": "The tag repeats and the last chord is left to ring, or a harmonic ends it"
+    },
+    "dynamics": "Thumb at 5 to 6, upper voices at 4 to 5, short answers at 4; nothing above 6, because the voice sits directly above the guitar.",
+    "register": "MIDI 45..76 (batida in the lower middle; middle C = 60 = C3)",
+    "harmony": "Three-note shapes with the root on the bottom and the third or seventh plus the ninth on top. The seventh is preferred to the sixth in the upper voice, and each shape is built from the chord of its own bar rather than moved in parallel.",
+    "interplay": "The thumb locks to the bass on 1 and 3. The upper voices answer the voice in the gaps, and the 'and' of 4 is left to the bass when the bass anticipates the next chord.",
+    "fake_signs": [
+      "Strumming all six strings on every beat, where bossa wants three-note shapes",
+      "A pick attack and a compressed acoustic, which removes the nail and string noise",
+      "The batida played as a fixed loop while the chords change underneath",
+      "Fills or runs at phrase ends instead of a single rootless chord",
+      "Doubling the melody in the verse, which crowds the singer"
+    ],
+    "references": [
+      {
+        "artist": "João Gilberto",
+        "title": "Chega de Saudade",
+        "why": "The batida as a single gesture, thumb and fingers together"
+      },
+      {
+        "artist": "Antônio Carlos Jobim",
+        "title": "Wave",
+        "why": "Wide shapes and rootless voicings under a slow melody"
+      },
+      {
+        "artist": "Elis Regina and Tom Jobim",
+        "title": "Águas de Março",
+        "why": "Two guitars trading the batida with almost no fills"
+      }
+    ],
+    "sources": [
+      {
+        "source": "GuitarSet, Xi, Bittner, Pauwels, Ye and Bello, 2019",
+        "url": "https://zenodo.org/records/3371780",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Nelson Faria, The Brazilian Guitar Book, 1995",
+        "url": "",
+        "supports": "skeleton, harmony, interplay"
+      },
+      {
+        "source": "Ruy Castro, Bossa Nova: The Story of the Brazilian Music That Seduced the World, 2000",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Brazilian/Guitar/samba",
+    "genre": "Brazilian",
+    "instrument": "Guitar",
+    "style": "samba",
+    "app_id": null,
+    "also_called": [
+      "cavaquinho chair",
+      "samba violao"
+    ],
+    "era_region": "Brazil, Rio de Janeiro, 1920s to the present",
+    "tempo_bpm": [
+      92,
+      116
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none on the grid; the long-short lilt of about 55 per cent sits in the damped strokes, not in triplets",
+    "setup": "Steel-string cavaquinho, or a guitar capoed high to take the cavaquinho chair: a small body, four courses, a thin pick, and the palm resting on the strings between strokes.",
+    "skeleton": "Three-note shapes in the upper register on the 3+3+2 cell: beat 1, the 'a' of 1 and the 'and' of 2, then the cell restarts on the next beat 1. Every stroke is damped with the palm, so a chord reads as a percussion hit, and the shape is built from the chord of the bar instead of moving in parallel.",
+    "figure_length_bars": 1,
+    "repetition": "The cell repeats for the whole verse at exactly the same three positions; the cavaquinho is a timekeeper and the tamborim leans on it.",
+    "variation": "The 'a' of 1 opens to a fifth and octave once per four bars and a fourth stroke answers on the 'a' of 2, then the plain cell returns.",
+    "phrase_ends": "The last bar of a section drops the third stroke and lands a third and seventh on beat 2, holding it so the parada has a chord under it.",
+    "sections": {
+      "intro": "Cell alone for two bars as a call",
+      "verse": "The plain cell, palm-muted, under the voice",
+      "pre_chorus": "No pre-chorus; the cell stops on beat 1 with the whole band",
+      "chorus": "The cell doubles its upper voice and the strokes get shorter",
+      "bridge": "The cell continues over the ponte with the last stroke dropped",
+      "breakdown": "One chord on beat 1 per bar, held",
+      "solo": "The cell continues and answers the soloist's phrase ends",
+      "outro": "Final parada: one chord on beat 1, left ringing"
+    },
+    "dynamics": "Beat 1 at 7, the 'a' of 1 and the 'and' of 2 at 5 to 6, and every palm mute below 4.",
+    "register": "MIDI 55..84 (cavaquinho register, above the voice; middle C = 60 = C3)",
+    "harmony": "Three-note shapes with the third and fifth and the root on the bottom; seventh chords are played as shells without the fifth so the upper voice can move.",
+    "interplay": "Locks to the tamborim's cell and to the surdo's beat 2. Leaves the second sixteenth of beat 1 to the pandeiro, and never doubles the caixa's sixteenths.",
+    "fake_signs": [
+      "Full six-string strums on the 3+3+2 cell instead of three-note shapes",
+      "A cell that runs at fixed positions while the chords change under it",
+      "No palm mute, so the chords ring into the tamborim and blur the interlock",
+      "A chromatic run at the parada instead of one held chord"
+    ],
+    "references": [
+      {
+        "artist": "Paulinho da Viola",
+        "title": "Foi um Rio que Passou em Minha Vida",
+        "why": "The cavaquinho cell under a samba with a full bateria"
+      },
+      {
+        "artist": "Beth Carvalho",
+        "title": "Andança",
+        "why": "Damped cell strokes that read as percussion"
+      },
+      {
+        "artist": "Clara Nunes",
+        "title": "Conto de Areia",
+        "why": "The cell holding through a produced samba arrangement"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Nelson Faria, The Brazilian Guitar Book, 1995",
+        "url": "",
+        "supports": "skeleton, harmony, interplay"
+      },
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Duduka Da Fonseca and Bob Weiner, Brazilian Rhythms for Drumset, 1991",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated study of cavaquinho comping sections found; the chorus and parada behaviour is inferred from samba arranging practice",
+        "url": "",
+        "supports": ""
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Brazilian/Guitar/batucada",
+    "genre": "Brazilian",
+    "instrument": "Guitar",
+    "style": "batucada",
+    "app_id": null,
+    "also_called": [
+      "bateria chank",
+      "samba de bateria guitar"
+    ],
+    "era_region": "Brazil, Rio de Janeiro and Salvador, 1930s to the present",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight sixteenths and a heavy mute",
+    "setup": "A low-tuned electric or a muted acoustic with the palm across the bridge and a thin pick; the amp is turned down, because the part only has to be felt next to a bateria.",
+    "skeleton": "A bateria has no guitar. When the style appears inside a song, the guitar plays a low muted chank that doubles the tamborim's accents: sixteenths on the root with dead notes between, a fifth on the 'a' of 1 and the root again on the 'and' of 2, all heavily damped so no pitch rings longer than one sixteenth.",
+    "figure_length_bars": 1,
+    "repetition": "The chank repeats unchanged; the guitar is a texture and any variation would compete with the bateria.",
+    "variation": "The 'and' of 1 becomes a real fifth instead of a dead note once per phrase, and the 'a' of 2 gets a fifth on top; nothing else moves.",
+    "phrase_ends": "The guitar drops out for the last beat before a parada instead of filling it, so the ensemble lands on a hole rather than a chord.",
+    "sections": {
+      "intro": "Silent while the bateria states the call; the chank enters only when the song does",
+      "verse": "Low muted chank on the tamborim's accents",
+      "pre_chorus": "Silent through the repinique cue",
+      "chorus": "The chank continues at the same level, no lift",
+      "bridge": "Silent, or one held low chord per bar",
+      "breakdown": "Silent",
+      "solo": "The chank continues under the soloist",
+      "outro": "Stops on the final parada with the rest of the band"
+    },
+    "dynamics": "Everything between 2 and 6; the guitar is the quietest voice in the arrangement and never accents above the tamborim.",
+    "register": "MIDI 40..64 (low, under the bateria; middle C = 60 = C3)",
+    "harmony": "Root and fifth only; no thirds or sevenths, because the chank's job is rhythmic and a third would ring against the bateria's tuning.",
+    "interplay": "Doubles the tamborim's accents and stays out of the surdo's beats 1 and 2. Drops out before every parada, which is the one ensemble rule that matters.",
+    "fake_signs": [
+      "A full guitar arrangement under a bateria, where the style wants one muted line or silence",
+      "Ringing chords with no palm mute, which smear the tamborim's sixteenths",
+      "Playing through the parada instead of dropping out",
+      "A distortion or delay that turns a percussion idiom into rock"
+    ],
+    "references": [
+      {
+        "artist": "Monobloco",
+        "title": "Monobloco Ao Vivo",
+        "why": "A bateria with no guitar at all, which is the reference for the silence"
+      },
+      {
+        "artist": "Carlinhos Brown",
+        "title": "A Namorada",
+        "why": "A muted guitar line that stays under the percussion"
+      },
+      {
+        "artist": "Airto Moreira",
+        "title": "Fingers",
+        "why": "How little a chordal instrument needs to add beside a bateria"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Uribe, The Essence of Brazilian Percussion and Drum Set, 1993",
+        "url": "",
+        "supports": ""
+      },
+      {
+        "source": "No dedicated batucada guitar method or dataset found; the guitar is absent from the idiom and the muted chank is a session convention",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Brazilian/Guitar/partido-alto",
+    "genre": "Brazilian",
+    "instrument": "Guitar",
+    "style": "partido-alto",
+    "app_id": null,
+    "also_called": [
+      "partido alto violao",
+      "roda guitar"
+    ],
+    "era_region": "Brazil, Rio de Janeiro, 1930s to the present",
+    "tempo_bpm": [
+      96,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light; long sixteenths about 55 to 58 per cent, felt in the damped strokes",
+    "setup": "Nylon-string guitar with the fingers, or a cavaquinho doubled an octave up; the strings are damped with the palm between chords and the guitar sits under the soloist rather than beside him.",
+    "skeleton": "The guitar doubles the tamborim cell: attacks on beat 1, the 'a' of 1, the 'and' of 2, the 'and' of 3 and the 'and' of 4. Each attack is a three-note shape with the third and seventh, so the harmony is carried without a keyboard. The last sixteenth of the bar stays empty for the singer's pickup.",
+    "figure_length_bars": 1,
+    "repetition": "The cell repeats through the refrain and the soloist's verses; the circle depends on the guitar holding the same five positions.",
+    "variation": "The 'a' of 4 opens to a fifth shape and the last sixteenth gets a short chord once per four bars, the answer that sets up the response group.",
+    "phrase_ends": "The fourth bar holds the beat-3 chord and lands a fifth shape on beat 4, then stops; the singer's pickup fills the gap instead of the guitar.",
+    "sections": {
+      "intro": "The cell alone for two bars, palm-muted",
+      "verse": "The plain cell under the soloist, no chord changes beyond the harmony",
+      "pre_chorus": "No pre-chorus; the cell simply stops on beat 4 before the refrain",
+      "chorus": "The cell thickens, the beat-1 chord is held a little longer and the answers double",
+      "bridge": "One chord per bar, held, while the tamborim takes a new call",
+      "breakdown": "Guitar out; surdo and voice alone",
+      "solo": "The cell continues under the soloist with no fills",
+      "outro": "The refrain repeats and the guitar stops on the last chord with the circle"
+    },
+    "dynamics": "Beat 1 at 6, the offbeat answers at 4 to 5, the palm mutes at 2; the guitar never rises above the tamborim.",
+    "register": "MIDI 45..76 (under the soloist's voice; middle C = 60 = C3)",
+    "harmony": "Three-note shapes built on the third and seventh of each chord, with the fifth dropped when the upper voice needs to move; dominant chords take the flat seventh and major chords the natural seventh.",
+    "interplay": "Locks to the tamborim's offbeats and to the surdo's 1 and 3. Leaves the last sixteenth to the singer and never answers the cuica's call.",
+    "fake_signs": [
+      "A straight strum on every beat, which erases the tamborim interlock",
+      "Chords that ring through the bar instead of being damped",
+      "Filling the last sixteenth where the singer's pickup goes",
+      "A capo or tuning that puts the guitar above the soloist's voice"
+    ],
+    "references": [
+      {
+        "artist": "Martinho da Vila",
+        "title": "Casa de Bamba",
+        "why": "The guitar doubling the tamborim cell under a soloist"
+      },
+      {
+        "artist": "Candeia",
+        "title": "Dia de Graça",
+        "why": "A damped cell that leaves the last sixteenth open"
+      },
+      {
+        "artist": "Paulinho da Viola",
+        "title": "Argumento",
+        "why": "The cell as the harmony carrier in a small circle"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Nelson Faria, The Brazilian Guitar Book, 1995",
+        "url": "",
+        "supports": "skeleton, harmony, interplay"
+      },
+      {
+        "source": "Duduka Da Fonseca and Bob Weiner, Brazilian Rhythms for Drumset, 1991",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "John P. Murphy, Music in Brazil, 2006",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated partido-alto guitar method found; the section arc is inferred from circle recordings",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Brazilian/Guitar/baiao",
+    "genre": "Brazilian",
+    "instrument": "Guitar",
+    "style": "baiao",
+    "app_id": null,
+    "also_called": [
+      "baiao violao",
+      "baiao de viola"
+    ],
+    "era_region": "Brazil, Pernambuco and the Northeast, 1940s to the present",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight sixteenths with a forward lean in the offbeat strokes",
+    "setup": "Nylon-string guitar or viola with a thin pick and the wrist resting on the bridge; the strings are muted between strokes so the chank is dry and the accordion keeps the ring.",
+    "skeleton": "A three-note shape on every 8th: beat 1 low and accented, the offbeat lighter, beat 2 again and the second offbeat lighter still. The wrist mutes the strings between strokes. There is no 3+3+2 here; the guitar is a two-beat chank that sits beside the zabumba rather than imitating it, and the third stays in the shape so the melody has harmony under it.",
+    "figure_length_bars": 1,
+    "repetition": "The chank repeats unchanged for a whole verse; the accordion carries the variety and the guitar is the pulse.",
+    "variation": "The 'a' of 1 opens to a fifth and octave and the 'a' of 2 answers with a short chord, once per four bars.",
+    "phrase_ends": "The last bar of a refrain strikes the chord on beat 2 and again on the 'e' and holds the third and seventh, landing with the zabumba's pickup.",
+    "sections": {
+      "intro": "Silent while the accordion states the melody, then the chank enters with the zabumba",
+      "verse": "The plain 8th chank, beat 1 accented",
+      "pre_chorus": "No pre-chorus; the chank thins to beat 1 only",
+      "chorus": "The chank doubles on the 'a' of 1 and the last offbeat, and the shapes rise a third",
+      "bridge": "Beat 1 only, held, while the accordion turns",
+      "breakdown": "Silent under accordion and voice",
+      "solo": "The chank continues under the accordion solo",
+      "outro": "The refrain repeats and the guitar stops on beat 1 with the trio"
+    },
+    "dynamics": "Beat 1 at 7, the first offbeat at 5, beat 2 at 6, the last offbeat at 4; the accent is always on the beat, never on the offbeat.",
+    "register": "MIDI 45..79 (middle register, under the accordion; middle C = 60 = C3)",
+    "harmony": "Three-note shapes with the root, third and fifth; dominant chords take the flat seventh instead of the fifth, and the shape is rebuilt for each chord instead of slid in parallel.",
+    "interplay": "Locks to the zabumba's bom on both beats and stays off the stick ta. Leaves the offbeat sixteenths to the triangle and never doubles the accordion's melody.",
+    "fake_signs": [
+      "A 3+3+2 samba cell under a baião, which flattens the two-beat lean",
+      "Chords left ringing so the zabumba's ta disappears",
+      "A chord on every sixteenth, which turns the chank into a wash",
+      "Doubling the accordion melody instead of comping under it"
+    ],
+    "references": [
+      {
+        "artist": "Luiz Gonzaga",
+        "title": "Asa Branca",
+        "why": "A dry two-beat chank under the accordion"
+      },
+      {
+        "artist": "Dominguinhos",
+        "title": "Eu Só Quero um Xodó",
+        "why": "The chank pushing with the zabumba at a faster tempo"
+      },
+      {
+        "artist": "Jackson do Pandeiro",
+        "title": "Chiclete com Banana",
+        "why": "Guitar and pandeiro sharing the offbeat space"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Nelson Faria, The Brazilian Guitar Book, 1995",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated baião guitar method found beyond the style chapters of general Brazilian guitar methods; the section arc is inferred from trio recordings",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Brazilian/Guitar/forro",
+    "genre": "Brazilian",
+    "instrument": "Guitar",
+    "style": "forro",
+    "app_id": null,
+    "also_called": [
+      "forro violao",
+      "forro pe-de-serra guitar"
+    ],
+    "era_region": "Brazil, the Northeast, 1950s to the present",
+    "tempo_bpm": [
+      110,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the drive comes from the density of the strokes, not from a swung grid",
+    "setup": "Nylon-string guitar with a thin pick, capoed where the singer needs it, strings muted with the heel of the hand so five strokes per bar stay separate.",
+    "skeleton": "Five strokes in the bar, two of them on consecutive sixteenths: beat 1, the 'e' of 1, the 'a' of 1, the 'e' of 2 and the 'and' of 2. Every stroke is short and muted, so the violão reads as another drum beside the zabumba, and the shapes stay in the middle register under the accordion.",
+    "figure_length_bars": 1,
+    "repetition": "The five-stroke bar repeats for the whole verse at speed; forró guitar is a percussion part and a clean repeat is the goal.",
+    "variation": "The 'and' of 1 opens to a fifth and octave and the 'a' of 2 gets a fourth stroke, once per four bars.",
+    "phrase_ends": "The last bar of a refrain lands one chord on beat 2 and holds it, leaving the second half to the triangle and the accordion's turn.",
+    "sections": {
+      "intro": "Silent for the first two bars, then the chank enters with the zabumba",
+      "verse": "The five-stroke chank, muted",
+      "pre_chorus": "The chank stops on beat 1 for the stop-time bar",
+      "chorus": "The chank keeps its five strokes and the shapes rise, with the last stroke held",
+      "bridge": "Two strokes per bar while the zabumba breaks",
+      "breakdown": "Silent",
+      "solo": "The chank continues under the accordion solo at verse level",
+      "outro": "One chord on beat 1, held, with the trio's stop"
+    },
+    "dynamics": "Beat 1 at 7, the 'e' and 'a' of 1 at 4, the strokes in beat 2 at 5 and 4; the chank stays under the accordion at all times.",
+    "register": "MIDI 48..79 (middle register; middle C = 60 = C3)",
+    "harmony": "Three-note shapes with root, third and fifth; the third is kept in every shape so the chank carries the major colour of the style.",
+    "interplay": "Locks to the zabumba's bom and stays off its ta. Leaves the sixteenth shimmer to the triangle and the melody to the accordion.",
+    "fake_signs": [
+      "A soft chank with no mute, which smears the five strokes into a strum",
+      "A samba 3+3+2 cell under a forró",
+      "Playing on the zabumba's ta instead of between them",
+      "A distorted or chorused guitar, which turns the trio into forró eletrônico by accident"
+    ],
+    "references": [
+      {
+        "artist": "Luiz Gonzaga",
+        "title": "Asa Branca",
+        "why": "A sparse violão under the accordion, leaving the rhythm to the zabumba"
+      },
+      {
+        "artist": "Dominguinhos",
+        "title": "Eu Só Quero um Xodó",
+        "why": "The chank at speed with the zabumba pushing"
+      },
+      {
+        "artist": "Elba Ramalho",
+        "title": "De Volta pro Aconchego",
+        "why": "A produced forró where the guitar stays percussive"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Nelson Faria, The Brazilian Guitar Book, 1995",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Duduka Da Fonseca and Bob Weiner, Brazilian Rhythms for Drumset, 1991",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "No dedicated forró guitar method or dataset found; section arc and ensemble balance are inferred from trio recordings",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Brazilian/Guitar/mpb",
+    "genre": "Brazilian",
+    "instrument": "Guitar",
+    "style": "mpb",
+    "app_id": null,
+    "also_called": [
+      "violao mpb",
+      "cancao guitar"
+    ],
+    "era_region": "Brazil, 1965 to the present",
+    "tempo_bpm": [
+      62,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; sections may go rubato and the guitar follows the voice rather than a grid",
+    "setup": "Nylon-string guitar, fingers, with the thumb free for an independent bass line; a wide dynamic range matters more than tone, and the same guitar has to go from a whisper to a full chord without a pedal.",
+    "skeleton": "Two long chords per bar, one on beat 1 and one on beat 3, each held for a beat pair. The thumb keeps the bass note moving under the chord, and the upper voices carry the colour: the seventh, the ninth, or a moving inner line. Short answers on the 'and' of 2 and the 'and' of 4 appear only when the lyric leaves a gap.",
+    "figure_length_bars": 1,
+    "repetition": "The voicing repeats while the harmony holds, and the pattern is rewritten when the chord changes; MPB guitar follows the song rather than vamping.",
+    "variation": "A short chord answers on the 'and' of 2 and another on the 'and' of 4 under the second half of a verse; the first half stays plain.",
+    "phrase_ends": "The last bar of a section moves to a rootless shape on beat 4 and holds it through the bar line, so the next section starts on a colour rather than a root.",
+    "sections": {
+      "intro": "Solo guitar, often rubato, stating the harmonic world",
+      "verse": "Two chords per bar, thumb and upper voices, sparse",
+      "pre_chorus": "Usually absent; if present, the guitar thins to the thumb",
+      "chorus": "Wider voicings with the ninth and a moving inner voice, fuller than the verse",
+      "bridge": "One chord per bar, held, with a chromatic inner line",
+      "breakdown": "Guitar and voice only, no tempo",
+      "solo": "The guitar returns to the verse pattern under the soloist",
+      "outro": "A short tag, a held chord, or a fade on the pattern"
+    },
+    "dynamics": "Verse at 4 to 5, chorus at 6, intro and breakdown at 3; the guitar is the arrangement's dynamic scale and must be able to drop to nothing under a spoken line.",
+    "register": "MIDI 43..76 (thumb bass below middle C, upper voices around it; middle C = 60 = C3)",
+    "harmony": "Extended voicings: maj7, m7, m7b5 and altered dominants, with the seventh or ninth in the upper voice and the bass note independent. Chords are voiced from the melody down, not from the root up.",
+    "interplay": "Follows the voice and the piano. The thumb is the only fixed pulse in many arrangements, and the guitar leaves the middle register to the singer.",
+    "fake_signs": [
+      "Plain triads where the style needs maj7, m7b5 and altered dominants",
+      "A fixed pattern that runs through a rubato bar",
+      "Block chords in the vocal's octave, crowding the melody",
+      "No dynamic difference between the intro, the verse and the bridge",
+      "Strumming where the arrangement wants a thumb bass and two upper voices"
+    ],
+    "references": [
+      {
+        "artist": "Chico Buarque",
+        "title": "Construção",
+        "why": "Guitar voicings that follow a through-composed form"
+      },
+      {
+        "artist": "Milton Nascimento",
+        "title": "Travessia",
+        "why": "Wide voicings and an independent thumb under a high voice"
+      },
+      {
+        "artist": "Djavan",
+        "title": "Flor de Lis",
+        "why": "Extended harmony carried by the guitar alone"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Nelson Faria, The Brazilian Guitar Book, 1995",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "John P. Murphy, Music in Brazil, 2006",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated MPB guitar method found; the section arc is inferred from arranging practice and recordings",
+        "url": "",
+        "supports": ""
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Brazilian/Guitar/samba-funk",
+    "genre": "Brazilian",
+    "instrument": "Guitar",
+    "style": "samba-funk",
+    "app_id": null,
+    "also_called": [
+      "samba soul guitar",
+      "samba-funk riff guitar"
+    ],
+    "era_region": "Brazil, Rio de Janeiro, 1970 to 1985, revived since 2000",
+    "tempo_bpm": [
+      95,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight sixteenths with a light samba lilt on the dead notes",
+    "setup": "Clean electric guitar with a short slap delay or a wah parked mid-travel, single coils, palm resting on the strings so the mutes are as loud as the notes.",
+    "skeleton": "The guitar doubles the bass riff instead of comping chords: a single line of roots, fifths and dead notes in sixteenths, with the palm resting on the strings so the mutes are as loud as the notes. The riff locks to the kick's syncopation and leaves the backbeat to the snare.",
+    "figure_length_bars": 1,
+    "repetition": "The riff repeats as a two-bar loop under the verse and the chorus; the guitar and the bass play it together and any drift between them is audible.",
+    "variation": "The 'e' of 2 becomes a fifth instead of a dead note and the 'a' of 3 turns into a mute, which shortens the riff before the repeat.",
+    "phrase_ends": "The last bar of a chorus climbs to the fifth on the 'a' of 3 and holds a fifth on the 'e' of 4, the note the horns enter on; the riff then restarts on bar 1.",
+    "sections": {
+      "intro": "The riff alone over a drum break",
+      "verse": "The riff locked to the bass, dead notes loud",
+      "pre_chorus": "The riff climbs a fourth and the mutes thin",
+      "chorus": "The riff continues with the horns, a fifth on the last sixteenth of every second bar",
+      "bridge": "The guitar drops to single-note stabs on the 'and' of each beat while the percussion takes the front",
+      "breakdown": "Guitar out, bass and drums alone",
+      "solo": "The riff continues under the solo, no fills",
+      "outro": "The riff stops on a unison hit with the band"
+    },
+    "dynamics": "Notes at 6, dead notes at 2 to 3, the held fifth at 5; the guitar sits under the horn stabs and level with the bass.",
+    "register": "MIDI 40..72 (low, doubling the bass an octave up; middle C = 60 = C3)",
+    "harmony": "Root, fifth and the flat seventh as a passing note; no thirds in the riff, because the thirds belong to the horns and the keys.",
+    "interplay": "Locks to the bass and the kick. Leaves the backbeat to the snare, the stabs to the horns and the ghost sixteenths to the percussion.",
+    "fake_signs": [
+      "Comping chords where the style wants a single-line riff doubling the bass",
+      "Dead notes at the same level as the notes, so the riff turns into noise",
+      "A distorted guitar under a samba-funk groove",
+      "Fills at the end of every four bars instead of holding the riff"
+    ],
+    "references": [
+      {
+        "artist": "Banda Black Rio",
+        "title": "Maria Fumaça",
+        "why": "Guitar and bass sharing one riff under horns"
+      },
+      {
+        "artist": "Jorge Ben",
+        "title": "Ponta de Lança Africano (Umbabarauma)",
+        "why": "A single-line guitar figure over a Brazilian groove"
+      },
+      {
+        "artist": "Tim Maia",
+        "title": "Sossego",
+        "why": "A rhythm guitar that stays out of the horn and vocal lanes"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Nelson Faria, The Brazilian Guitar Book, 1995",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "interplay, sections"
+      },
+      {
+        "source": "John P. Murphy, Music in Brazil, 2006",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated samba-funk guitar method or dataset found; the harmony is inferred from the records of the 1970s Rio scene",
+        "url": "",
+        "supports": "sections, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  }
+]

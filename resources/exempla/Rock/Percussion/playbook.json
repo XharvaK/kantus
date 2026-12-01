@@ -1,0 +1,846 @@
+[
+ {
+  "id": "Rock/Percussion/classic-rock",
+  "genre": "Rock",
+  "instrument": "Percussion",
+  "style": "classic-rock",
+  "app_id": null,
+  "also_called": [
+   "seventies-session-tambourine",
+   "cowbell-and-conga-rock"
+  ],
+  "era_region": "US and UK, about 1966-1979",
+  "tempo_bpm": [
+   100,
+   140
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight 8th shake, tambourine sits a little behind the snare",
+  "setup": "Tambourine on a stand or held, a low cowbell on a bracket and one low-tuned conga, all close-miked with no added reverb",
+  "skeleton": "Tambourine shakes straight 8ths, accenting beats 2 and 4 (steps 5 and 13). Cowbell marks beats 1 and 3 (steps 1 and 9). Conga plays open tones on beats 2 and 4 and a slap on the 'and' of 4 (step 15).",
+  "figure_length_bars": 1,
+  "repetition": "One bar repeats under the verse and the riff, with no internal fills inside a 4-bar phrase",
+  "variation": "The tambourine accent moves to beat 4 in the third bar, the cowbell adds the 'and' of 2, and the conga slap doubles at the phrase seam",
+  "phrase_ends": "Bar 4 gets a beat of tambourine 16ths and an extra conga open tone; bar 8 gets two beats of 16th roll, cowbell 8ths and a conga run into the landing",
+  "sections": {
+   "intro": "Tambourine alone or silent; cowbell and conga enter with the full band",
+   "verse": "Tambourine 8ths, cowbell on 1 and 3, conga open tones on 2 and 4",
+   "pre_chorus": "Cowbell moves to 8ths and the tambourine accents every beat across a 4-bar lift",
+   "chorus": "Brighter tambourine with an accent on the 'and' of 4, cowbell on 1 and the 'and' of 2, conga slap added",
+   "bridge": "Cowbell out, conga answers the organ, tambourine keeps its 8ths",
+   "breakdown": "Tambourine out; one conga open tone on the downbeat of each bar",
+   "solo": "Tambourine and cowbell under the solo, conga marks only 2 and 4",
+   "outro": "All three vamp the chorus figure and stop together on the final hit"
+  },
+  "dynamics": "Tambourine 5-7 with 7 on 2 and 4; cowbell 6-8 on downbeats; conga open 6-7, slap 8; the chorus sits one step louder than the verse",
+  "register": "n/a",
+  "harmony": "n/a; the conga open tone is pitched in practice but is chosen by ear from the bass root, never as an independent chord tone",
+  "interplay": "Locks to the snare backbeat and the bass root, and leaves the kick's offbeat pushes and the guitar riff to the kit and guitar",
+  "fake_signs": [
+   "Tambourine quantized to identical 16ths in a straight 8th style",
+   "Cowbell on every beat, so the riff accents disappear",
+   "Congas playing a Latin tumbao under a rock backbeat",
+   "One tambourine velocity for a whole verse",
+   "Percussion carrying on through a stop-time breakdown"
+  ],
+  "references": [
+   {
+    "artist": "Led Zeppelin",
+    "title": "Rock and Roll",
+    "why": "Tambourine and cowbell pushing a straight rock shuffle"
+   },
+   {
+    "artist": "Creedence Clearwater Revival",
+    "title": "Proud Mary",
+    "why": "Tambourine 8ths over a plain backbeat"
+   },
+   {
+    "artist": "Free",
+    "title": "All Right Now",
+    "why": "Cowbell and tambourine inside a riff-led arrangement"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Garwood Whaley and Neil Grover, The Art of Tambourine and Triangle Playing, 2000",
+    "url": "",
+    "supports": "setup, skeleton, dynamics"
+   },
+   {
+    "source": "Alan Dworsky and Betsy Sansby, Conga Drumming: A Beginner's Guide to Playing with Time, 1994",
+    "url": "",
+    "supports": "skeleton"
+   },
+   {
+    "source": "Bobby Owsinski and Paul Ill, The Studio Musician's Handbook, 2009",
+    "url": "",
+    "supports": "interplay"
+   },
+   {
+    "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+    "url": "",
+    "supports": "sections"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Rock/Percussion/hard-rock",
+  "genre": "Rock",
+  "instrument": "Percussion",
+  "style": "hard-rock",
+  "app_id": null,
+  "also_called": [
+   "cowbell-riff-accent",
+   "stadium-tambourine"
+  ],
+  "era_region": "UK and US, about 1970-1987",
+  "tempo_bpm": [
+   110,
+   150
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight 8ths, tambourine on the front of the beat",
+  "setup": "Tambourine on a stand and a high, cutting cowbell, both close-miked so they sit above the guitars without reverb",
+  "skeleton": "Tambourine drives straight 8ths with backbeat weight on 2 and 4. Cowbell answers the riff on beat 1, the 'and' of 2 and beat 3, leaving the rest of the bar to the guitars.",
+  "figure_length_bars": 1,
+  "repetition": "One bar repeats for the whole verse; the cowbell pattern is tied to the riff, not to the bar",
+  "variation": "The cowbell adds the 'a' of 3 at the end of a 4-bar phrase, the tambourine lifts beat 4, and both drop out for a stop",
+  "phrase_ends": "Bar 4 doubles the cowbell through beat 4; bar 8 rolls the tambourine in 16ths and ends on a single accented cowbell",
+  "sections": {
+   "intro": "Riff alone; percussion enters with the crash on the first full bar",
+   "verse": "Tambourine 8ths and cowbell on the riff accents, nothing else",
+   "pre_chorus": "Cowbell doubles to 8ths and the tambourine accents every beat for 4 bars",
+   "chorus": "Tambourine brighter, cowbell on 1, the 'and' of 2 and 3, both at full velocity",
+   "bridge": "Half-time feel; cowbell out, tambourine on 1 and 3 only",
+   "breakdown": "Riff and kick only, percussion silent",
+   "solo": "Chorus-level tambourine and cowbell under the solo, with a fill at each 4-bar seam",
+   "outro": "Riff vamp with tambourine and cowbell, then a unison stop"
+  },
+  "dynamics": "Tambourine 6-8, accented on 2 and 4; cowbell 7-9 on riff hits; chorus one step above verse and the breakdown silent",
+  "register": "n/a",
+  "harmony": "n/a; unpitched metal and shaker sound, no chord content",
+  "interplay": "Locks to the guitar riff accents and the snare backbeat; leaves the double-kick pattern and the bass root to the rhythm section",
+  "fake_signs": [
+   "Cowbell on the backbeat like a snare",
+   "Tambourine playing 16ths under a straight 8th riff",
+   "Percussion under a riff-only intro",
+   "Cowbell on every bar with no riff syncopation",
+   "Tambourine at verse level through the chorus"
+  ],
+  "references": [
+   {
+    "artist": "AC/DC",
+    "title": "Back in Black",
+    "why": "Tambourine and cowbell locked to a simple riff"
+   },
+   {
+    "artist": "Guns N' Roses",
+    "title": "Welcome to the Jungle",
+    "why": "Cowbell accents inside a dense hard-rock arrangement"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Garwood Whaley and Neil Grover, The Art of Tambourine and Triangle Playing, 2000",
+    "url": "",
+    "supports": "setup, skeleton"
+   },
+   {
+    "source": "Bobby Owsinski and Paul Ill, The Studio Musician's Handbook, 2009",
+    "url": "",
+    "supports": "interplay"
+   },
+   {
+    "source": "No dedicated hard-rock session-percussion method found; the riff-accent role is drawn from recordings",
+    "url": "",
+    "supports": "sections, variation"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "low",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Rock/Percussion/garage-rock",
+  "genre": "Rock",
+  "instrument": "Percussion",
+  "style": "garage-rock",
+  "app_id": null,
+  "also_called": [
+   "tambourine-and-shaker",
+   "basement-percussion"
+  ],
+  "era_region": "US and UK, about 1963-1968 and revived 2001-2010",
+  "tempo_bpm": [
+   110,
+   150
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; loose straight 8ths, tambourine ahead of the kit",
+  "setup": "One tambourine and one shaker, no cowbell or congas; both played by a band member and left uneven",
+  "skeleton": "Tambourine carries the 8ths and the backbeat accent; shaker adds a soft 8th layer underneath. Neither plays 16ths in the verse.",
+  "figure_length_bars": 1,
+  "repetition": "One bar repeats almost unchanged; the tambourine is allowed to drift against the kit",
+  "variation": "The shaker drops out for a bar, the tambourine accent lands late on 4, and both enter a bar early in the chorus",
+  "phrase_ends": "Bar 4 ends with a tambourine shake instead of a roll; bar 8 stops on the last 8th so the band can land the chord alone",
+  "sections": {
+   "intro": "Tambourine alone for 2 bars or silence, then shaker with the band",
+   "verse": "Tambourine 8ths, shaker soft underneath, no fills",
+   "pre_chorus": "Usually absent; if present, both instruments stop for the last beat",
+   "chorus": "Tambourine brighter and shaker louder, with 16ths only in the final bar",
+   "bridge": "Solo break on the verse groove, percussion unchanged",
+   "breakdown": "Both out; the band stops and the vocal or guitar is alone",
+   "solo": "Tambourine and shaker on the verse pattern, no extra fills",
+   "outro": "Riff repeat with a hard stop; percussion cuts with the band"
+  },
+  "dynamics": "Tambourine 5-7 with an uneven accent on 2 and 4; shaker 3-5; the chorus is louder but not busier",
+  "register": "n/a",
+  "harmony": "n/a; unpitched shake and jingle, no chord content",
+  "interplay": "Follows the snare and the guitar rhythm; leaves the bass and kick to thump together without percussion doubling them",
+  "fake_signs": [
+   "Perfectly even 16th shaker under a loose garage groove",
+   "Tambourine so bright it sounds like a hi-hat",
+   "Both instruments playing through the break",
+   "A produced roll at the end of every 4 bars",
+   "Identical velocity on every shake"
+  ],
+  "references": [
+   {
+    "artist": "The Kinks",
+    "title": "You Really Got Me",
+    "why": "Tambourine energy over a raw, simple kit"
+   },
+   {
+    "artist": "The Strokes",
+    "title": "Last Nite",
+    "why": "Loose tambourine and shaker inside a dry garage arrangement"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Garwood Whaley and Neil Grover, The Art of Tambourine and Triangle Playing, 2000",
+    "url": "",
+    "supports": "setup, dynamics"
+   },
+   {
+    "source": "No dedicated garage-rock percussion method found; the tambourine-led role is drawn from 1960s singles",
+    "url": "",
+    "supports": "skeleton, sections, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "low",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Rock/Percussion/punk",
+  "genre": "Rock",
+  "instrument": "Percussion",
+  "style": "punk",
+  "app_id": null,
+  "also_called": [
+   "gang-clap",
+   "tambourine-at-speed"
+  ],
+  "era_region": "US and UK, about 1976-1985",
+  "tempo_bpm": [
+   160,
+   200
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight 8ths at speed, no shuffle",
+  "setup": "Tambourine on a stand and two or three voices for claps, both recorded dry and loud",
+  "skeleton": "Tambourine rides unbroken 8ths with the accent on beats 2 and 4. Claps mark 2 and 4, with an extra pickup on the 'and' of 4 into the chorus.",
+  "figure_length_bars": 1,
+  "repetition": "One bar repeats for the whole verse; the clap is the only element that changes",
+  "variation": "The clap adds the 'and' of 4 at the chorus entry, the tambourine lifts beat 3, and both stop for the count",
+  "phrase_ends": "Bar 4 doubles the clap into 8ths; bar 8 rolls the tambourine in 16ths and cuts on the last 8th",
+  "sections": {
+   "intro": "Count-in or drum flurry; tambourine enters with the crash",
+   "verse": "Tambourine 8ths, claps on 2 and 4",
+   "pre_chorus": "Snare 8ths, tambourine accent on every beat, claps on 2 and 4",
+   "chorus": "Tambourine brighter, claps on 2, 4 and the 'and' of 4, all at full voice",
+   "bridge": "Break on the verse groove; claps out, tambourine keeps 8ths",
+   "breakdown": "Both out; one instrument or a stop for 2-4 bars",
+   "solo": "Short solo over the verse groove, tambourine and claps unchanged",
+   "outro": "Riff repeat into a stop; percussion cuts within one bar of the last vocal"
+  },
+  "dynamics": "Tambourine 7-9 with no soft shakes; claps 8-9 on the backbeat; the chorus adds the pickup, not more 16ths",
+  "register": "n/a",
+  "harmony": "n/a; unpitched jingle and hand clap, no chord content",
+  "interplay": "Locks to the snare backbeat and the guitar downstrokes; leaves the bass 8ths and the kick to the rhythm section",
+  "fake_signs": [
+   "Swung tambourine at punk tempo",
+   "Claps on every beat instead of 2 and 4",
+   "Tambourine playing 16ths at 190 BPM",
+   "Percussion during the stop-time break",
+   "A soft, produced tambourine under a hard backbeat"
+  ],
+  "references": [
+   {
+    "artist": "Ramones",
+    "title": "Blitzkrieg Bop",
+    "why": "Tambourine and handclaps driving a fast straight backbeat"
+   },
+   {
+    "artist": "Sex Pistols",
+    "title": "Anarchy in the U.K.",
+    "why": "Gang claps and tambourine inside a raw punk arrangement"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Garwood Whaley and Neil Grover, The Art of Tambourine and Triangle Playing, 2000",
+    "url": "",
+    "supports": "setup, skeleton, dynamics"
+   },
+   {
+    "source": "No dedicated punk percussion method found; the gang-clap role is drawn from recordings",
+    "url": "",
+    "supports": "sections, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "low",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Rock/Percussion/pop-punk",
+  "genre": "Rock",
+  "instrument": "Percussion",
+  "style": "pop-punk",
+  "app_id": null,
+  "also_called": [
+   "gang-vocal-clap",
+   "bright-tambourine"
+  ],
+  "era_region": "US, about 1994-2007",
+  "tempo_bpm": [
+   150,
+   190
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight 8ths, click-tight against the kit",
+  "setup": "Bright tambourine on a stand and a tight group clap, both compressed and dry so they read on small speakers",
+  "skeleton": "Tambourine plays bright 8ths with a lift on the 'and' of 4. Claps mark 2 and 4, with a ghost on the 'e' of 4 in the pre-chorus.",
+  "figure_length_bars": 1,
+  "repetition": "One bar repeats through the verse; the clap pattern changes at the pre-chorus and chorus",
+  "variation": "The tambourine lifts the last two 8ths at the chorus, claps double into 8ths in the last bar, and both drop out for the stop before the chorus",
+  "phrase_ends": "Bar 4 adds a clap ghost on the 'e' of 4; bar 8 rolls the tambourine in 16ths and doubles the claps",
+  "sections": {
+   "intro": "Guitar hook or drum pickup; tambourine enters with the crash",
+   "verse": "Tambourine 8ths, claps on 2 and 4",
+   "pre_chorus": "Claps move to 8ths or 16ths with the snare build, tambourine accents every beat",
+   "chorus": "Brighter tambourine, claps on 2 and 4 plus the 'and' of 4, one step louder",
+   "bridge": "Half-time or clean section; percussion sparse or out",
+   "breakdown": "Vocal and one guitar, then both re-enter on the crash",
+   "solo": "Tambourine and claps under the short lead, no extra fills",
+   "outro": "Final chorus tag, then a stop on the last clap"
+  },
+  "dynamics": "Tambourine 6-8, accented on 2 and 4; claps 8 on the backbeat and 6 on ghosts; the chorus is brighter, not busier",
+  "register": "n/a",
+  "harmony": "n/a; unpitched jingle and clap, no chord content",
+  "interplay": "Locks to the snare and the palm-muted guitar 8ths; leaves the kick doubles and the bass octaves to the rhythm section",
+  "fake_signs": [
+   "No difference between verse and chorus tambourine",
+   "Claps only on 1 and 3",
+   "A shaker replacing the clap in the chorus",
+   "Percussion louder than the snare",
+   "A big reverb tail on a tight pop-punk clap"
+  ],
+  "references": [
+   {
+    "artist": "blink-182",
+    "title": "All the Small Things",
+    "why": "Bright tambourine and gang claps under a pop-punk chorus"
+   },
+   {
+    "artist": "Green Day",
+    "title": "Basket Case",
+    "why": "Tambourine and claps pushing a fast straight backbeat"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Garwood Whaley and Neil Grover, The Art of Tambourine and Triangle Playing, 2000",
+    "url": "",
+    "supports": "setup, skeleton, dynamics"
+   },
+   {
+    "source": "No dedicated pop-punk percussion method found; the clap-and-tambourine layer is drawn from recordings",
+    "url": "",
+    "supports": "sections, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "low",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Rock/Percussion/grunge",
+  "genre": "Rock",
+  "instrument": "Percussion",
+  "style": "grunge",
+  "app_id": null,
+  "also_called": [
+   "loose-tambourine",
+   "shaker-under-the-kit"
+  ],
+  "era_region": "US Pacific Northwest, about 1988-1996",
+  "tempo_bpm": [
+   90,
+   140
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; loose 8ths behind the snare, shaker deliberately uneven",
+  "setup": "Tambourine and shaker only, played by a band member, recorded with room sound and no quantization",
+  "skeleton": "Tambourine plays uneven 8ths with accents that drift around 2 and 4; shaker adds a quiet 8th layer behind the snare. Both sit under the guitars.",
+  "figure_length_bars": 1,
+  "repetition": "One bar repeats with deliberate slack; the tambourine is not locked to the grid",
+  "variation": "The shaker drops out for the quiet verse, the tambourine enters late in the build, and both get louder without getting denser",
+  "phrase_ends": "Bar 4 ends with a single tambourine shake; bar 8 lets the shaker run into the crash instead of landing on it",
+  "sections": {
+   "intro": "Clean guitar first; percussion silent until the kit enters",
+   "verse": "Shaker and tambourine, both soft and uneven, behind the snare",
+   "pre_chorus": "Tambourine enters on the build and the shaker swells with the snare",
+   "chorus": "Both at full voice but still loose, tambourine accent on 2 and 4",
+   "bridge": "Noise or half-time section; percussion out or shaker only",
+   "breakdown": "Quiet verse groove returns, percussion sparse",
+   "solo": "Noise lead over the chorus groove, no extra percussion fills",
+   "outro": "Riff repeats while the shaker and tambourine decay with the feedback"
+  },
+  "dynamics": "Tambourine 4-7 with uneven accents; shaker 2-4 in the verse and 5-6 in the chorus; the chorus is louder, not tighter",
+  "register": "n/a",
+  "harmony": "n/a; unpitched jingle and shake, no chord content",
+  "interplay": "Follows the snare and the guitar wall rather than the kick; leaves the bass riff and the ghost notes to the kit",
+  "fake_signs": [
+   "Quantized shaker under a loose grunge groove",
+   "Tambourine on every 16th",
+   "Bright tambourine in the quiet verse",
+   "No dynamic jump between verse and chorus",
+   "A clean produced tambourine roll at every seam"
+  ],
+  "references": [
+   {
+    "artist": "Nirvana",
+    "title": "Smells Like Teen Spirit",
+    "why": "Loose tambourine and room noise around a quiet-loud arrangement"
+   },
+   {
+    "artist": "Pearl Jam",
+    "title": "Even Flow",
+    "why": "Percussion sitting inside a dense guitar mix"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Garwood Whaley and Neil Grover, The Art of Tambourine and Triangle Playing, 2000",
+    "url": "",
+    "supports": "setup, dynamics"
+   },
+   {
+    "source": "No dedicated grunge percussion method found; the loose room-percussion role is drawn from recordings",
+    "url": "",
+    "supports": "skeleton, sections, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "low",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Rock/Percussion/alt-indie-rock",
+  "genre": "Rock",
+  "instrument": "Percussion",
+  "style": "alt-indie-rock",
+  "app_id": null,
+  "also_called": [
+   "dry-tambourine",
+   "indie-shaker"
+  ],
+  "era_region": "US and UK, about 1983-2005",
+  "tempo_bpm": [
+   110,
+   160
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; even straight 8ths, dry and close",
+  "setup": "Tambourine and shaker, both close-miked and dry, with no room reverb; the shaker is the quieter of the two",
+  "skeleton": "Tambourine plays even 8ths with light accents on 1 and 3; shaker adds a quiet 8th layer. Neither fills the gaps between kit hits.",
+  "figure_length_bars": 1,
+  "repetition": "One bar repeats with small changes; the shaker is the constant and the tambourine is the colour",
+  "variation": "The shaker carries the verse alone, the tambourine enters in the chorus, and both drop out for the bridge",
+  "phrase_ends": "Bar 4 adds a shaker accent on beat 4; bar 8 rolls both instruments into the crash",
+  "sections": {
+   "intro": "Bass or guitar hook; shaker may enter before the kit",
+   "verse": "Shaker and tambourine, dry and even, with the tambourine low in the mix",
+   "pre_chorus": "Shaker louder with the snare build, tambourine enters on the last bar",
+   "chorus": "Tambourine 8ths and shaker 8ths, both dry and even",
+   "bridge": "Percussion out for 4 bars, then a shaker pickup back in",
+   "breakdown": "One chord or drone, percussion silent",
+   "solo": "Short melodic lead over the verse groove, shaker and tambourine unchanged",
+   "outro": "Riff or chord repeat, ending on a stop or a short fade"
+  },
+  "dynamics": "Tambourine 4-6 with even accents; shaker 3-5 and never above the snare; the chorus is wider, not much louder",
+  "register": "n/a",
+  "harmony": "n/a; unpitched jingle and shake, no chord content",
+  "interplay": "Locks to the dry backbeat and the picked bass; leaves the kick, the ride and the guitar hooks to the kit and guitars",
+  "fake_signs": [
+   "Stadium-sized tambourine under a dry small-amp arrangement",
+   "Shaker accenting every beat",
+   "Both instruments playing through the whole song",
+   "Reverb-drenched tambourine in a dry mix",
+   "Percussion busier than the kit"
+  ],
+  "references": [
+   {
+    "artist": "R.E.M.",
+    "title": "The One I Love",
+    "why": "Dry tambourine and shaker under a sparse arrangement"
+   },
+   {
+    "artist": "Pixies",
+    "title": "Debaser",
+    "why": "Percussion colour inside a dry, articulate kit"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Garwood Whaley and Neil Grover, The Art of Tambourine and Triangle Playing, 2000",
+    "url": "",
+    "supports": "setup, skeleton, dynamics"
+   },
+   {
+    "source": "Bobby Owsinski and Paul Ill, The Studio Musician's Handbook, 2009",
+    "url": "",
+    "supports": "interplay"
+   },
+   {
+    "source": "No dedicated alt-indie percussion method found; the dry layer is drawn from recordings",
+    "url": "",
+    "supports": "sections"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "low",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Rock/Percussion/halftime-rock",
+  "genre": "Rock",
+  "instrument": "Percussion",
+  "style": "halftime-rock",
+  "app_id": null,
+  "also_called": [
+   "slow-tambourine",
+   "half-time-shaker"
+  ],
+  "era_region": "US and UK, about 1991-2010",
+  "tempo_bpm": [
+   70,
+   90
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; half-time feel, tambourine on 1, 3 and the 'and' of 4, shaker slow",
+  "setup": "Tambourine and shaker, both played quietly and left to ring; no claps and no 16th shaker",
+  "skeleton": "Tambourine lands on beat 1, beat 3 and the 'and' of 4, with the space between hits left open. Shaker keeps a slow 8th pulse underneath.",
+  "figure_length_bars": 1,
+  "repetition": "One bar repeats for long stretches; the space is the figure",
+  "variation": "The tambourine adds a ghost on the 'a' of 2, the shaker accents beat 3, and both drop out for the breakdown",
+  "phrase_ends": "Bar 4 ends with one tambourine hit; bar 8 rolls the tambourine in 16ths into the crash, the only busy bar in the section",
+  "sections": {
+   "intro": "Riff alone or drums and bass; percussion enters with the full band",
+   "verse": "Tambourine on 1, 3 and the 'and' of 4, shaker slow underneath",
+   "pre_chorus": "Tambourine accents every beat for 4 bars, shaker grows",
+   "chorus": "Tambourine brighter with the backbeat, shaker at its loudest, no 16ths",
+   "bridge": "Percussion out or shaker only under the drone",
+   "breakdown": "Both out for the full stop, then a shaker pickup",
+   "solo": "Sparse percussion under the solo, one hit per bar",
+   "outro": "Riff repeats and rings out; percussion decays with it"
+  },
+  "dynamics": "Tambourine 4-6 on the three hits; shaker 2-4; the chorus adds weight, not notes",
+  "register": "n/a",
+  "harmony": "n/a; unpitched jingle and shake, no chord content",
+  "interplay": "Locks to the half-time snare on 3 and the bass root; leaves the kick's 'and' of 2 push and the guitar riff to the rhythm section",
+  "fake_signs": [
+   "16th shaker filling the half-time space",
+   "Tambourine on 2 and 4, which turns the feel into straight rock",
+   "Claps on the backbeat",
+   "Ghost notes on every 16th of a 70 BPM bar",
+   "A crash on every bar under the tambourine"
+  ],
+  "references": [
+   {
+    "artist": "Led Zeppelin",
+    "title": "When the Levee Breaks",
+    "why": "Half-time space with percussion left open"
+   },
+   {
+    "artist": "Queens of the Stone Age",
+    "title": "No One Knows",
+    "why": "Tambourine and shaker inside a slow, heavy pocket"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Garwood Whaley and Neil Grover, The Art of Tambourine and Triangle Playing, 2000",
+    "url": "",
+    "supports": "setup, skeleton"
+   },
+   {
+    "source": "No dedicated half-time rock percussion method found; the spaced role is drawn from recordings",
+    "url": "",
+    "supports": "sections, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "low",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Rock/Percussion/southern-rock",
+  "genre": "Rock",
+  "instrument": "Percussion",
+  "style": "southern-rock",
+  "app_id": null,
+  "also_called": [
+   "swamp-tambourine",
+   "cowbell-and-conga-southern"
+  ],
+  "era_region": "US South, about 1969-1979",
+  "tempo_bpm": [
+   80,
+   120
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight 8ths with a late, swampy accent",
+  "setup": "Tambourine, a low cowbell and one conga, all recorded with the band and left slightly behind the kit",
+  "skeleton": "Tambourine plays 8ths with a late accent on 2 and 4. Cowbell marks beat 1 and the 'and' of 3. Conga plays open tones on 2 and 4 under the two guitars.",
+  "figure_length_bars": 1,
+  "repetition": "One bar repeats under the verse; the cowbell and conga answer the guitar fills",
+  "variation": "The tambourine lifts beat 4, the cowbell moves to beat 3, and the conga adds a heel tone between the open tones",
+  "phrase_ends": "Bar 4 rolls the tambourine on the last beat; bar 8 adds cowbell 8ths and a conga run into the landing",
+  "sections": {
+   "intro": "Guitar riff or organ swell; percussion enters with the kit",
+   "verse": "Tambourine 8ths, cowbell on 1 and the 'and' of 3, conga open tones on 2 and 4",
+   "pre_chorus": "Cowbell to 8ths, tambourine accents every beat, conga adds heel tones",
+   "chorus": "Tambourine brighter, cowbell on 1 and 3, conga slap added",
+   "bridge": "Organ break; percussion drops to tambourine and conga",
+   "breakdown": "Band drops to bass and vocal, percussion out",
+   "solo": "Two guitars trade 4-bar phrases, percussion keeps the verse pattern",
+   "outro": "Chorus vamp with all three instruments, fade or unison hit"
+  },
+  "dynamics": "Tambourine 5-7 with a late accent; cowbell 6-8; conga open 6-7 and slap 8; the chorus sits one step louder",
+  "register": "n/a",
+  "harmony": "n/a; the conga open tone follows the bass root by ear, never an independent chord tone",
+  "interplay": "Locks to the snare and the boogie bass, answers the guitar fills, and leaves the organ pads and the kick to the rest of the band",
+  "fake_signs": [
+   "A Latin tumbao under a southern backbeat",
+   "Cowbell four on the floor",
+   "Tambourine 16ths in a straight 8th groove",
+   "Congas only entering for the solo",
+   "Percussion with no late, behind-the-beat feel"
+  ],
+  "references": [
+   {
+    "artist": "Lynyrd Skynyrd",
+    "title": "Sweet Home Alabama",
+    "why": "Tambourine and cowbell under a two-guitar arrangement"
+   },
+   {
+    "artist": "The Allman Brothers Band",
+    "title": "Ramblin' Man",
+    "why": "Congas and tambourine inside a boogie groove"
+   },
+   {
+    "artist": "ZZ Top",
+    "title": "La Grange",
+    "why": "Cowbell and a plain backbeat under a riff"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Garwood Whaley and Neil Grover, The Art of Tambourine and Triangle Playing, 2000",
+    "url": "",
+    "supports": "setup, skeleton"
+   },
+   {
+    "source": "Alan Dworsky and Betsy Sansby, Conga Drumming: A Beginner's Guide to Playing with Time, 1994",
+    "url": "",
+    "supports": "skeleton"
+   },
+   {
+    "source": "Bobby Owsinski and Paul Ill, The Studio Musician's Handbook, 2009",
+    "url": "",
+    "supports": "interplay"
+   },
+   {
+    "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+    "url": "",
+    "supports": "sections"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Rock/Percussion/post-rock",
+  "genre": "Rock",
+  "instrument": "Percussion",
+  "style": "post-rock",
+  "app_id": null,
+  "also_called": [
+   "build-shaker",
+   "wordless-percussion-layer"
+  ],
+  "era_region": "US, Canada and UK, about 1994-2015",
+  "tempo_bpm": [
+   80,
+   130
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   },
+   {
+    "meter": "6/8",
+    "grouping": "6+6"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight 8ths in the shaker, with the tambourine entering late",
+  "setup": "Shaker and tambourine, both played at low dynamics and allowed to grow over 8-16 bars; no claps, congas or cowbell",
+  "skeleton": "Shaker carries a quiet 8th pulse; tambourine marks beat 1 and beat 3 only. The groove grows by adding layers and velocity, not by adding subdivisions.",
+  "figure_length_bars": 1,
+  "repetition": "One bar repeats for a whole 8- or 16-bar build; the tambourine enters only after the first layer",
+  "variation": "The shaker lifts the 'and' of 4, the tambourine adds ghosts on the 'and' of 2 and the 'and' of 4, and both grow by one velocity step every 4 bars",
+  "phrase_ends": "Bar 4 adds one tambourine ghost; bar 8 rolls the tambourine through the last beat and lets the shaker run into the peak",
+  "sections": {
+   "intro": "One clean guitar or piano figure, percussion silent",
+   "verse": "Shaker only, very low, or silent",
+   "pre_chorus": "Shaker enters with the kick and snare, tambourine still out",
+   "chorus": "Tambourine enters on bar 1 of the peak, shaker at full voice",
+   "bridge": "Strip to one instrument or a drone, percussion out",
+   "breakdown": "Band out, percussion silent",
+   "solo": "Rare; if present, shaker and tambourine under a layered guitar melody",
+   "outro": "Return to the intro figure, percussion decays or stops on the final hit"
+  },
+  "dynamics": "Shaker 2-5 and tambourine 3-6, both rising across the build; the peak is louder, not busier",
+  "register": "n/a",
+  "harmony": "n/a; unpitched jingle and shake, no chord content",
+  "interplay": "Locks to the kick and the bass pedal for long stretches; leaves the layered guitars and the cymbal swells to the kit",
+  "fake_signs": [
+   "Tambourine from bar 1 of a 16-bar build",
+   "Shaker at full velocity in the quiet section",
+   "A 16th shaker with no dynamic arc",
+   "Percussion stopping dead before the peak",
+   "Claps or congas in a post-rock layer"
+  ],
+  "references": [
+   {
+    "artist": "Explosions in the Sky",
+    "title": "Your Hand in Mine",
+    "why": "Percussion layers growing across a long build"
+   },
+   {
+    "artist": "Mogwai",
+    "title": "Take Me Somewhere Nice",
+    "why": "Quiet shaker and tambourine under a slow crescendo"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Garwood Whaley and Neil Grover, The Art of Tambourine and Triangle Playing, 2000",
+    "url": "",
+    "supports": "setup, dynamics"
+   },
+   {
+    "source": "No dedicated post-rock percussion method found; the layered build role is drawn from recordings",
+    "url": "",
+    "supports": "skeleton, sections, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "low",
+   "interplay": "low"
+  }
+ }
+]

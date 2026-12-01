@@ -1,0 +1,1262 @@
+[
+  {
+    "id": "Jazz/Guitar/swing",
+    "genre": "Jazz",
+    "instrument": "Guitar",
+    "style": "swing",
+    "app_id": null,
+    "also_called": [
+      "Freddie Green comping",
+      "four-to-the-bar",
+      "shell comping"
+    ],
+    "era_region": "US, 1935 to present",
+    "tempo_bpm": [
+      120,
+      260
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60-66%; the guitar plays quarters, so the swing sits in the ride and the bass",
+    "setup": "Archtop acoustic or hollow-body electric with flatwound strings and a heavy pick, the right hand near the bridge; the tone is dry and short with no reverb, so each chord reads for a beat and stops",
+    "skeleton": "Four chops to the bar, one on each beat: a two-note root-seventh shell in the low-middle register, struck with a downstroke and damped by the right hand after two triplet steps. The left hand keeps the shape and moves to the next chord by the nearest voice.",
+    "figure_length_bars": 1,
+    "repetition": "The same four chops repeat for the whole head; the guitar is a metronome the band feels rather than hears",
+    "variation": "One chop per 8-bar phrase opens to a three-note root-seventh-ninth shell, usually the last beat of the phrase",
+    "phrase_ends": "The last two beats of an 8-bar phrase turn around with a flat-third shell on beat 4 and a ninth shell on the swung 'and' of 4 that rings into the next section",
+    "sections": {
+      "intro": "Solo guitar or four bars of shells alone, with no comping under the melody entry",
+      "verse": "Four chops to the bar at velocity 4 to 5, no chord above the twelfth fret",
+      "pre_chorus": "Not used; the last two bars of the bridge are the push",
+      "chorus": "Solo chorus: the same chops at a lighter velocity so the soloist is heard",
+      "bridge": "Shells follow the bridge changes, one shape per chord",
+      "breakdown": "Guitar lays out, or holds one shell per bar",
+      "solo": "The guitarist solos in single lines, then returns to four-to-the-bar",
+      "outro": "Final chord on beat 1, held with the band"
+    },
+    "dynamics": "Every chop is 4 to 5 with a small lift on 2 and 4; there is no accent on an offbeat because there is no offbeat",
+    "register": "MIDI 45..72 (A2 to C5; middle C = 60 = C3)",
+    "harmony": "Two-note shells, root plus flat seventh on minor and dominant bars and root plus major seventh on a major bar; the third is left to the piano and the horn section, and the voices move by a step or a half step",
+    "interplay": "The chops land with the bass's quarter notes and under the piano's offbeat comping; the guitar leaves the middle register to the piano and never plays on an 'and' where the piano comps",
+    "fake_signs": [
+      "Long sustained chords instead of chopped shells",
+      "Full six-string barre chords in the low register",
+      "Strumming on the offbeats",
+      "The same velocity on all four chops",
+      "Chords voiced above the twelfth fret"
+    ],
+    "references": [
+      {
+        "artist": "Count Basie Orchestra",
+        "title": "April in Paris",
+        "why": "four-to-the-bar shells under the brass"
+      },
+      {
+        "artist": "Oscar Peterson Trio",
+        "title": "Night Train",
+        "why": "guitar shells locking with the walking bass"
+      },
+      {
+        "artist": "Duke Ellington",
+        "title": "Take the A Train",
+        "why": "a comp that stays out of the piano's way"
+      }
+    ],
+    "sources": [
+      {
+        "source": "GuitarSet, Xi et al., 2019",
+        "url": "https://zenodo.org/records/3371780",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "Ralph Denyer, The Guitar Handbook, 1982",
+        "url": "",
+        "supports": "setup, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Guitar/bebop",
+    "genre": "Jazz",
+    "instrument": "Guitar",
+    "style": "bebop",
+    "app_id": null,
+    "also_called": [
+      "bop comping",
+      "clipped shells",
+      "horn-line answers"
+    ],
+    "era_region": "US, 1945 to 1960",
+    "tempo_bpm": [
+      200,
+      300
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60%, nearly even at the fastest tempos",
+    "setup": "Hollow-body electric with flatwounds, the tone rolled back, the pick close to the bridge and the amp clean; heavier strings keep the shells short and percussive",
+    "skeleton": "A root-seventh shell on beat 1, then two clipped flat-third shells on the swung 'and' of 2 and the swung 'and' of 4, each released within a triplet. The left hand moves in small steps from shell to shell.",
+    "figure_length_bars": 1,
+    "repetition": "The placement repeats over the changes; the shape follows each chord and the last stab answers the horn line",
+    "variation": "The last stab opens to a four-note stack and is released a triplet later; some choruses drop the beat-1 shell entirely",
+    "phrase_ends": "The last bar of the head and of each solo chorus gets a flat-fifth passing shell on beat 4 and a clipped ninth shell on the swung 'and' of 4",
+    "sections": {
+      "intro": "A short ii-V in shells, or four bars of comping alone",
+      "verse": "Head: clipped shells on beat 1, the swung 'and' of 2 and the swung 'and' of 4",
+      "pre_chorus": "Not used; the last bar of the head sets up the first solo",
+      "chorus": "Solo: comping thins to two stabs per bar and drops out under the piano",
+      "bridge": "The shells follow the bridge changes and the passing chords get a flat fifth",
+      "breakdown": "Guitar lays out for eight bars",
+      "solo": "The guitarist solos in single lines, then returns to clipped comping",
+      "outro": "Tag with a chromatic shell and a final clipped chord"
+    },
+    "dynamics": "Beat-1 shell at 5, offbeat stabs at 6, the passing shell at 6; nothing above 7 while a horn solos",
+    "register": "MIDI 48..76 (C3 to E5; middle C = 60 = C3)",
+    "harmony": "Rootless shells of third and seventh, or root and seventh with a flat fifth on the passing chord; altered dominants take a flat ninth or flat thirteenth on top",
+    "interplay": "The comp answers the horn's rhythm rather than doubling it, stays off the bass's quarters and leaves beat 3 empty for the soloist",
+    "fake_signs": [
+      "Comping on every downbeat",
+      "Full triads in the low register",
+      "Chords held for a whole bar",
+      "No chromatic approach at phrase ends"
+    ],
+    "references": [
+      {
+        "artist": "Charlie Parker",
+        "title": "Confirmation",
+        "why": "clipped shells answering an eighth-note head"
+      },
+      {
+        "artist": "Bud Powell",
+        "title": "Tempus Fugit",
+        "why": "comping that leaves the piano's right hand alone"
+      },
+      {
+        "artist": "Dizzy Gillespie",
+        "title": "Salt Peanuts",
+        "why": "short stabs under a fast head"
+      }
+    ],
+    "sources": [
+      {
+        "source": "GuitarSet, Xi et al., 2019",
+        "url": "https://zenodo.org/records/3371780",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Weimar Jazz Database (WJazzD), Pfleiderer et al., 2017",
+        "url": "https://jazzomat.hfm-weimar.de/download/download.html",
+        "supports": "variation, harmony"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Guitar/two-feel",
+    "genre": "Jazz",
+    "instrument": "Guitar",
+    "style": "two-feel",
+    "app_id": null,
+    "also_called": [
+      "two-beat comping",
+      "2 and 4 chords"
+    ],
+    "era_region": "US, 1935 to present",
+    "tempo_bpm": [
+      100,
+      220
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 62%, but the guitar plays only 2 and 4",
+    "setup": "Archtop with flatwounds, played with the thumb or a felt pick; the chord rings for a beat and the amp stays dark",
+    "skeleton": "Chords on beats 2 and 4 only, each a two-note root-seventh shell held for the whole beat, with beats 1 and 3 empty. A single short shell lands on beat 1 of the last bar of a phrase.",
+    "figure_length_bars": 1,
+    "repetition": "The 2 and 4 placement repeats exactly; the chord quality changes but the rhythm never does",
+    "variation": "The beat-4 shell opens to a ninth, and one phrase in four adds a short pickup on the swung 'and' of 1",
+    "phrase_ends": "The last bar of the head moves to a held flat-third shell on beat 3 and a ninth shell on beat 4 that rings into the next section",
+    "sections": {
+      "intro": "Four bars of 2 and 4 chords under a piano statement",
+      "verse": "Two-feel: chords on 2 and 4 only, each ringing for a beat",
+      "pre_chorus": "Not used; the last bar of the head adds one beat-1 shell",
+      "chorus": "If the bass switches to walking, the guitar keeps 2 and 4 and shortens the chords",
+      "bridge": "One held shell per half bar, no rhythm",
+      "breakdown": "Guitar out for four bars",
+      "solo": "Chords on 2 and 4 under the soloist, with the ninth on beat 4",
+      "outro": "A single tonic shell on beat 1, left to ring"
+    },
+    "dynamics": "Both chords at 5; the guitar is a cushion, not an accent",
+    "register": "MIDI 45..72 (A2 to C5; middle C = 60 = C3)",
+    "harmony": "Root-seventh shells held through the beat, with the ninth added on beat 4; the third stays with the piano",
+    "interplay": "The guitar fills the space between the bass's half notes and stays under the piano's right hand; the chord on 2 answers the hi-hat foot",
+    "fake_signs": [
+      "Comping on every beat",
+      "Walking-swing density over a two-beat bass",
+      "Chopped stabs instead of ringing chords",
+      "Chords in the piano's middle register"
+    ],
+    "references": [
+      {
+        "artist": "Count Basie Orchestra",
+        "title": "Lester Leaps In",
+        "why": "2 and 4 chords over a two-beat bass"
+      },
+      {
+        "artist": "Oscar Peterson Trio",
+        "title": "C Jam Blues",
+        "why": "the guitar cushioning the piano"
+      },
+      {
+        "artist": "Ray Brown Trio",
+        "title": "Blue Monk",
+        "why": "a two-feel with the chords ringing on 2 and 4"
+      }
+    ],
+    "sources": [
+      {
+        "source": "GuitarSet, Xi et al., 2019",
+        "url": "https://zenodo.org/records/3371780",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "Ralph Denyer, The Guitar Handbook, 1982",
+        "url": "",
+        "supports": "setup, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Guitar/ballad-brushes",
+    "genre": "Jazz",
+    "instrument": "Guitar",
+    "style": "ballad-brushes",
+    "app_id": null,
+    "also_called": [
+      "ballad comping",
+      "sustained clusters"
+    ],
+    "era_region": "US, 1940 to present",
+    "tempo_bpm": [
+      50,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "slow swing, long eighth about 60-66%, but the guitar holds, so the swing is in the brushes",
+    "setup": "Archtop or nylon-string with the tone rolled off and no pick attack; the chords are rolled with the thumb and left to ring, with no reverb",
+    "skeleton": "One four-note rootless cluster on beat 1 and one on beat 3, each held for six triplet steps and left to ring; the top voice moves by a step while the lower voices stay.",
+    "figure_length_bars": 1,
+    "repetition": "Two chords per bar, unchanged for the whole ballad; the guitar is a pad under the voice or the horn",
+    "variation": "The second cluster drops its ninth, and the last bar of the bridge adds a suspended fourth cluster",
+    "phrase_ends": "The last two bars ring a single cluster with the piano's final chord; there is no fill",
+    "sections": {
+      "intro": "Solo guitar or piano; the guitar enters on the first bar of the head",
+      "verse": "One cluster on 1 and one on 3, each ringing through the half bar",
+      "pre_chorus": "Not used; the last bar of the head holds the beat-1 cluster",
+      "chorus": "Solo: the guitar drops to one cluster per bar",
+      "bridge": "Clusters move to a higher register and a suspended shape",
+      "breakdown": "Guitar out, or one cluster held for four bars",
+      "solo": "One cluster per bar, no rhythm",
+      "outro": "The final chord rings with the piano and is left to decay"
+    },
+    "dynamics": "3 throughout with a small swell into the bridge, never above the singer",
+    "register": "MIDI 52..79 (E3 to G5; middle C = 60 = C3)",
+    "harmony": "Four-note rootless clusters with the ninth and thirteenth on top and no root in the bass, which the bass owns",
+    "interplay": "The guitar sustains what the piano arpeggiates; it leaves the melody register free and never plays on the singer's phrase endings",
+    "fake_signs": [
+      "Strummed chords with a pick attack",
+      "Comping in rhythm on a ballad",
+      "Chords voiced in the same octave as the voice",
+      "A crescendo into the last chorus"
+    ],
+    "references": [
+      {
+        "artist": "Miles Davis",
+        "title": "Blue in Green",
+        "why": "sustained colour under a slow melody"
+      },
+      {
+        "artist": "Ben Webster",
+        "title": "My Funny Valentine",
+        "why": "chords that stay below the horn"
+      },
+      {
+        "artist": "Bill Evans",
+        "title": "Waltz for Debby",
+        "why": "the guitar and piano sharing a soft pad"
+      }
+    ],
+    "sources": [
+      {
+        "source": "GuitarSet, Xi et al., 2019",
+        "url": "https://zenodo.org/records/3371780",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "Ralph Denyer, The Guitar Handbook, 1982",
+        "url": "",
+        "supports": "setup, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Guitar/jazz-waltz",
+    "genre": "Jazz",
+    "instrument": "Guitar",
+    "style": "jazz-waltz",
+    "app_id": null,
+    "also_called": [
+      "3/4 comping",
+      "waltz shells"
+    ],
+    "era_region": "US, 1955 to present",
+    "tempo_bpm": [
+      120,
+      200
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60-66% on an 18-step triplet bar",
+    "setup": "Archtop with flatwounds, thumb or felt pick; the 3/4 comp is one short chord and one ringing chord per bar",
+    "skeleton": "A short root-seventh shell on beat 1, a flat-third shell held through beat 2, and the same shell held across beat 3; the left hand keeps the shape for the whole bar.",
+    "figure_length_bars": 1,
+    "repetition": "The three-beat shape repeats; the chord quality follows the changes and nothing else moves",
+    "variation": "A short ninth shell on the swung 'and' of 2, added in every second phrase",
+    "phrase_ends": "The last bar of the waltz phrase holds the beat-3 shell and adds a ninth on the last triplet",
+    "sections": {
+      "intro": "Four bars of waltz shells, no melody comping",
+      "verse": "Short shell on 1, held shell through 2, held shell across 3",
+      "pre_chorus": "Not used; the last bar of the head adds the ninth on the last triplet",
+      "chorus": "Solo: the same comp at a lower velocity, beat 1 sometimes dropped",
+      "bridge": "One shell per bar, left to ring",
+      "breakdown": "Guitar out",
+      "solo": "Shells on 2 and 3 only, under the soloist",
+      "outro": "A final shell on beat 1 with the piano's chord"
+    },
+    "dynamics": "4 on beat 1, 5 on beats 2 and 3; the lilt comes from the held beat 2",
+    "register": "MIDI 48..76 (C3 to E5; middle C = 60 = C3)",
+    "harmony": "Root-seventh and flat-third-seventh shells with the ninth added on the swung 'and' of 2; no doubled thirds in the low register",
+    "interplay": "The beat-2 chord lands with the bass's third or fifth and the ride's beat 2; the guitar leaves the downbeat to the bass",
+    "fake_signs": [
+      "A 4/4 comp squeezed into 3/4",
+      "Comping on all three beats with equal weight",
+      "No chord on beat 2",
+      "The bass root doubled on every beat"
+    ],
+    "references": [
+      {
+        "artist": "Bill Evans",
+        "title": "Waltz for Debby",
+        "why": "3/4 comping with the chord on 2"
+      },
+      {
+        "artist": "John Coltrane",
+        "title": "Afro Blue",
+        "why": "a waltz carried by the rhythm section"
+      },
+      {
+        "artist": "Dave Brubeck",
+        "title": "Kathy's Waltz",
+        "why": "shells under a written waltz melody"
+      }
+    ],
+    "sources": [
+      {
+        "source": "GuitarSet, Xi et al., 2019",
+        "url": "https://zenodo.org/records/3371780",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "Ralph Denyer, The Guitar Handbook, 1982",
+        "url": "",
+        "supports": "setup, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Guitar/hard-bop",
+    "genre": "Jazz",
+    "instrument": "Guitar",
+    "style": "hard-bop",
+    "app_id": null,
+    "also_called": [
+      "soul-jazz comping",
+      "backbeat stacks"
+    ],
+    "era_region": "US, 1955 to 1968",
+    "tempo_bpm": [
+      130,
+      260
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60-64% with a hard backbeat",
+    "setup": "Hollow-body or semi-hollow with flatwounds and a slightly hotter amp; the chords are short and the backbeat is felt more than stated",
+    "skeleton": "A short root-seventh shell on beat 1, then three-note flat-third stacks on beats 2 and 4, each released after three triplet steps so the backbeat stays dry.",
+    "figure_length_bars": 2,
+    "repetition": "The accents on 2 and 4 repeat through the head; the beat-1 shell is optional and drops out under the organ",
+    "variation": "The beat-4 stack gains the fifth, and in the last chorus the beat-1 shell is replaced by a muted scratch",
+    "phrase_ends": "The last bar of the 12-bar blues pushes a three-note stack on 3, a wider stack on 4 and a short chop on the last triplet",
+    "sections": {
+      "intro": "A riff in stacks for four bars, no beat-1 shell",
+      "verse": "Head: beat-1 shell, flat-third stacks on 2 and 4",
+      "pre_chorus": "Not used; the last bar of the head doubles the backbeat stack",
+      "chorus": "Solo: comping drops to 2 and 4 only",
+      "bridge": "One stack per bar, left to ring",
+      "breakdown": "Guitar out under the organ",
+      "solo": "The guitar solos in bluesy single lines, then returns to stacks",
+      "outro": "Riff tag with a final stack on beat 1"
+    },
+    "dynamics": "Beat 1 at 4, backbeat stacks at 6 to 7; the guitar shares the backbeat with the snare",
+    "register": "MIDI 45..74 (A2 to D5; middle C = 60 = C3)",
+    "harmony": "Flat-third stacks of root, flat third and flat seventh with the fifth added on the backbeat, plus blues-scale passing tones between chords",
+    "interplay": "The stacks land with the snare backbeat and the piano's gospel clusters; the guitar stays out of the horn's middle register",
+    "fake_signs": [
+      "Bebop rootless comping with no backbeat",
+      "Long sustained chords",
+      "No blues inflection in the passing chords",
+      "Comping on every beat under the organ"
+    ],
+    "references": [
+      {
+        "artist": "Art Blakey and The Jazz Messengers",
+        "title": "Moanin'",
+        "why": "backbeat stacks under a bluesy head"
+      },
+      {
+        "artist": "Horace Silver",
+        "title": "Song for My Father",
+        "why": "the comp locking with the piano's clusters"
+      },
+      {
+        "artist": "Lee Morgan",
+        "title": "The Sidewinder",
+        "why": "a light comp that keeps the backbeat"
+      }
+    ],
+    "sources": [
+      {
+        "source": "GuitarSet, Xi et al., 2019",
+        "url": "https://zenodo.org/records/3371780",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "Ralph Denyer, The Guitar Handbook, 1982",
+        "url": "",
+        "supports": "setup, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Guitar/modal",
+    "genre": "Jazz",
+    "instrument": "Guitar",
+    "style": "modal",
+    "app_id": null,
+    "also_called": [
+      "quartal comping",
+      "modal vamp guitar"
+    ],
+    "era_region": "US, 1960 to present",
+    "tempo_bpm": [
+      100,
+      200
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "light swing, long eighth about 55-58%, with a triplet ride",
+    "setup": "Archtop with a dark tone, or a semi-hollow with light overdrive; the voicings are quartal and the chords are left to ring",
+    "skeleton": "Two quartal shells a bar, fourth to flat seventh to root, each held for half the bar; the shape moves in parallel and the third is left out.",
+    "figure_length_bars": 2,
+    "repetition": "The two shells repeat for as long as the solo lasts; the guitarist varies the top voice, not the rhythm",
+    "variation": "The second shell adds the ninth on top, and every fourth bar the pair moves up a step with the mode",
+    "phrase_ends": "No fill; the last bar holds one shell and lets it ring into the next solo chorus",
+    "sections": {
+      "intro": "A pedal or vamp for four bars, guitar enters on the second bar",
+      "verse": "Two quartal shells a bar, held for half a bar each",
+      "pre_chorus": "Not used; the last bar before the solo adds the ninth",
+      "chorus": "Solo: the same vamp a fifth lower than the piano",
+      "bridge": "The pair moves up a step with the mode change",
+      "breakdown": "One shell per bar",
+      "solo": "The guitar solos in the mode, then returns to the vamp",
+      "outro": "One shell held under the final cymbal"
+    },
+    "dynamics": "4 throughout, with the top voice slightly louder than the lower ones",
+    "register": "MIDI 48..79 (C3 to G5; middle C = 60 = C3)",
+    "harmony": "Quartal shells of fourth, flat seventh and root, plus a suspended fourth chord for the major mode; no functional ii-V",
+    "interplay": "The guitar plays a fifth below the piano's quartal chords, marks the vamp with the bass pedal and never fills the soloist's pauses",
+    "fake_signs": [
+      "Functional ii-V comping over a static vamp",
+      "Triads with a major third over a minor mode",
+      "A fixed loop with no change of top voice",
+      "Chords in the same register as the piano"
+    ],
+    "references": [
+      {
+        "artist": "Miles Davis",
+        "title": "So What",
+        "why": "quartal comping over a static form"
+      },
+      {
+        "artist": "John Coltrane",
+        "title": "Impressions",
+        "why": "the vamp under a long solo"
+      },
+      {
+        "artist": "McCoy Tyner",
+        "title": "Passion Dance",
+        "why": "quartal voicings and cross-rhythms"
+      },
+      {
+        "artist": "Herbie Hancock",
+        "title": "Maiden Voyage",
+        "why": "sus chords with no functional resolution"
+      }
+    ],
+    "sources": [
+      {
+        "source": "GuitarSet, Xi et al., 2019",
+        "url": "https://zenodo.org/records/3371780",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Weimar Jazz Database (WJazzD), Pfleiderer et al., 2017",
+        "url": "https://jazzomat.hfm-weimar.de/download/download.html",
+        "supports": "variation, harmony"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Guitar/straight-eighth",
+    "genre": "Jazz",
+    "instrument": "Guitar",
+    "style": "straight-eighth",
+    "app_id": null,
+    "also_called": [
+      "even-eighth comping",
+      "sus comping"
+    ],
+    "era_region": "US, 1965 to present",
+    "tempo_bpm": [
+      100,
+      220
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; even 8ths and 16ths",
+    "setup": "Clean archtop or semi-hollow with a chorus pedal at a low depth; the chords are even and sustained, with no pick attack",
+    "skeleton": "Four-note clusters on each quarter, each held for the full beat, so the comping is an even quarter-note pulse with no swing.",
+    "figure_length_bars": 1,
+    "repetition": "The quarter-note pulse repeats; the cluster follows the sus harmony and the top voice stays put",
+    "variation": "The beat-4 chord gains the ninth, and every second bar the beat-3 chord drops the seventh",
+    "phrase_ends": "The last bar of the section splits beat 4 and adds a ninth cluster on the 'and' of 4",
+    "sections": {
+      "intro": "A written vamp in clusters for four bars",
+      "verse": "Four clusters, one per quarter, each held a full beat",
+      "pre_chorus": "Not used; the last bar of the head adds the ninth",
+      "chorus": "Solo: the guitar holds one cluster per half bar",
+      "bridge": "Stop-time: only the written hits",
+      "breakdown": "Guitar out",
+      "solo": "Clusters on 1 and 3 under the soloist",
+      "outro": "A final cluster on beat 1, left ringing"
+    },
+    "dynamics": "4 on every quarter with no accent; the evenness is the point",
+    "register": "MIDI 52..79 (E3 to G5; middle C = 60 = C3)",
+    "harmony": "Sus and quartal clusters of root, fifth, flat seventh and ninth; the third appears only where the chart writes a major chord",
+    "interplay": "The guitar doubles the keyboard's straight 8th pulse an octave down and leaves the snare's backbeat alone",
+    "fake_signs": [
+      "Swing eighths under a straight-eighth head",
+      "Uneven accents on the quarters",
+      "Bebop voicings over sus harmony",
+      "Comping only on 1 and 3"
+    ],
+    "references": [
+      {
+        "artist": "Herbie Hancock",
+        "title": "Maiden Voyage",
+        "why": "sus clusters over an even pulse"
+      },
+      {
+        "artist": "Wayne Shorter",
+        "title": "Speak No Evil",
+        "why": "straight-eighth comping under a written head"
+      },
+      {
+        "artist": "Joe Henderson",
+        "title": "Inner Urge",
+        "why": "even comping at a fast tempo"
+      }
+    ],
+    "sources": [
+      {
+        "source": "GuitarSet, Xi et al., 2019",
+        "url": "https://zenodo.org/records/3371780",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "Ralph Denyer, The Guitar Handbook, 1982",
+        "url": "",
+        "supports": "setup, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Guitar/new-orleans-second-line",
+    "genre": "Jazz",
+    "instrument": "Guitar",
+    "style": "new-orleans-second-line",
+    "app_id": null,
+    "also_called": [
+      "second-line chops",
+      "parade guitar"
+    ],
+    "era_region": "New Orleans, US, 1950 to present",
+    "tempo_bpm": [
+      90,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; even 16ths with a march pulse",
+    "setup": "Clean electric or acoustic with a percussive right hand; the low strings are damped and the chords are offbeat chops",
+    "skeleton": "Offbeat chops only: a short flat-third-and-seventh shell on beat 2, the 'a' of 2 and beat 4, with every downbeat left to the bass and the congas.",
+    "figure_length_bars": 2,
+    "repetition": "The offbeat chops repeat through the tune; the guitar is a rhythm layer with the piano, not a solo voice",
+    "variation": "The last chop on beat 4 opens to a ninth, and the 'and' of 3 gains a chop in the shout chorus",
+    "phrase_ends": "The last bar of the parade phrase adds a chop on beat 3, a chop on beat 4 and a ninth shell on the 'and' of 4, then stops for the drum roll",
+    "sections": {
+      "intro": "The chop pattern alone for two bars, then the horns",
+      "verse": "Offbeat chops on the 'and' of 1, the 'and' of 2 and beat 3",
+      "pre_chorus": "Not used; the last bar of the head adds the 'and' of 3",
+      "chorus": "Shout: chops on every offbeat with the piano's boogie",
+      "bridge": "A stop-time break with only the written chords",
+      "breakdown": "Guitar out for the drum break",
+      "solo": "Chops under the soloist, no fills",
+      "outro": "The final tonic hit on beat 1 with the band"
+    },
+    "dynamics": "Chops at 6, with the 'and' of 2 the loudest; the downbeats are silent",
+    "register": "MIDI 45..74 (A2 to D5; middle C = 60 = C3)",
+    "harmony": "Flat-third and flat-seventh shells with the ninth added; the third is minor on the blues and major only where the tune is major",
+    "interplay": "The chops interlock with the piano's stride or boogie and leave the downbeat to the bass drum; the guitar never doubles the bass root",
+    "fake_signs": [
+      "Rock strumming on the downbeats",
+      "Jazz voicings instead of blues shells",
+      "No offbeat chops",
+      "Chords ringing through the bar"
+    ],
+    "references": [
+      {
+        "artist": "The Meters",
+        "title": "Cissy Strut",
+        "why": "offbeat chops in a second-line groove"
+      },
+      {
+        "artist": "Dr. John",
+        "title": "Right Place Wrong Time",
+        "why": "the guitar locking with the parade rhythm"
+      },
+      {
+        "artist": "Rebirth Brass Band",
+        "title": "Do Whatcha Wanna",
+        "why": "a brass-band march with the guitar on the offbeats"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ralph Denyer, The Guitar Handbook, 1982",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Guitar/gypsy-jazz",
+    "genre": "Jazz",
+    "instrument": "Guitar",
+    "style": "gypsy-jazz",
+    "app_id": null,
+    "also_called": [
+      "la pompe",
+      "manouche rhythm guitar",
+      "pompe"
+    ],
+    "era_region": "France and Belgium, 1930 to present",
+    "tempo_bpm": [
+      140,
+      280
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60-66%; la pompe is the time, so the guitar's quarters carry the pulse",
+    "setup": "Selmer-style or small archtop with a thick pick and a dry amp; the right hand plays la pompe, a downstroke on every beat with the strings damped by the palm",
+    "skeleton": "La pompe: a three-note root, flat-third and flat-seventh chord on every beat, chopped after two triplet steps, with 2 and 4 accented and the upstroke silent.",
+    "figure_length_bars": 1,
+    "repetition": "The four-beat pompe repeats for the whole tune and is the time; it does not change between solos",
+    "variation": "The beat-4 chord opens to a ninth, and the 'e' of 3 gets a passing chord in the last bar of a phrase",
+    "phrase_ends": "The last two beats of a phrase add a passing chord on the last triplet of beat 3 and an accented chord on the swung 'and' of 4 before the new section",
+    "sections": {
+      "intro": "Four bars of la pompe alone, or a guitar cadenza",
+      "verse": "The melody on violin or lead guitar over la pompe",
+      "pre_chorus": "Not used; the last bar of the head adds the passing chord",
+      "chorus": "Solo: la pompe stays exactly the same under every soloist",
+      "bridge": "The pompe follows the key change, same rhythm",
+      "breakdown": "Bass alone, or guitar alone",
+      "solo": "The rhythm guitarist keeps la pompe and does not solo",
+      "outro": "A final chord with a guitar flourish"
+    },
+    "dynamics": "4 on 1 and 3, 7 on 2 and 4; the accent is what makes la pompe swing",
+    "register": "MIDI 52..81 (E3 to A5; middle C = 60 = C3)",
+    "harmony": "Three-note minor sixth shapes of root, flat third and flat seventh, with the sixth added on the passing chord; dominant bars take a major third and a flat seventh",
+    "interplay": "The pompe is the time, so the bass's two-feel and the violin's line sit on top of it; the guitar never plays a fill and never stops",
+    "fake_signs": [
+      "Long sustained chords instead of la pompe",
+      "Even accents on all four beats",
+      "Full six-string chords",
+      "Comping with a pick and no palm damping",
+      "A drum kit crowding the pompe"
+    ],
+    "references": [
+      {
+        "artist": "Django Reinhardt",
+        "title": "Minor Swing",
+        "why": "la pompe alone carries the time"
+      },
+      {
+        "artist": "Django Reinhardt",
+        "title": "Nuages",
+        "why": "a slow piece with the same chopped quarters"
+      },
+      {
+        "artist": "Stephane Grappelli",
+        "title": "Djangology",
+        "why": "violin over la pompe"
+      },
+      {
+        "artist": "The Rosenberg Trio",
+        "title": "Caravan",
+        "why": "the modern pompe at a fast tempo"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Michael Dregni, Django: The Life and Music of a Gypsy Legend, 2004",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Ralph Denyer, The Guitar Handbook, 1982",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Weimar Jazz Database (WJazzD), Pfleiderer et al., 2017",
+        "url": "https://jazzomat.hfm-weimar.de/download/download.html",
+        "supports": "variation, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Guitar/big-band",
+    "genre": "Jazz",
+    "instrument": "Guitar",
+    "style": "big-band",
+    "app_id": null,
+    "also_called": [
+      "rhythm guitar",
+      "Freddie Green chair"
+    ],
+    "era_region": "US, 1935 to present",
+    "tempo_bpm": [
+      100,
+      260
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60-66% at every tempo",
+    "setup": "Archtop with heavy flatwounds and a stiff pick, unamplified or barely amplified; the guitar is a percussion instrument in the rhythm section",
+    "skeleton": "Four-to-the-bar root-seventh shells at a light velocity, each chopped after two triplet steps; the chords stay between the third and the tenth fret and never move above the staff.",
+    "figure_length_bars": 2,
+    "repetition": "The four chops repeat for the whole chart; the guitarist reads the chord symbols and changes shape, not rhythm",
+    "variation": "One chop per phrase gains the ninth, and under a shout the guitarist drops to two chops per bar",
+    "phrase_ends": "The last two beats of a written figure mark the push on 3 and a ninth shell on the swung 'and' of 4 with the brass",
+    "sections": {
+      "intro": "A written ensemble figure with the guitar on four chops",
+      "verse": "Head or soli: four chops to the bar at velocity 4",
+      "pre_chorus": "Not used; the last two bars of the head add the push on 3",
+      "chorus": "Shout: two chops per bar so the brass is heard",
+      "bridge": "One shell per chord, no rhythm",
+      "breakdown": "Guitar out",
+      "solo": "Solo chorus: the guitar continues at 4 under the band",
+      "outro": "Final hit with a single shell, then a ring-out"
+    },
+    "dynamics": "4 throughout and 5 on 2 and 4; the guitar must be felt under thirteen horns and not heard over them",
+    "register": "MIDI 45..72 (A2 to C5; middle C = 60 = C3)",
+    "harmony": "Two-note shells with the seventh, plus the ninth on phrase ends; no thirds in the low register and no barre chords",
+    "interplay": "The guitar locks with the bass's quarters and the hi-hat's 2 and 4, and leaves the piano's comping register free",
+    "fake_signs": [
+      "Amplified chords sitting on top of the brass",
+      "Chords above the twelfth fret",
+      "Strumming instead of chopping",
+      "Playing fills between the written figures"
+    ],
+    "references": [
+      {
+        "artist": "Count Basie Orchestra",
+        "title": "Corner Pocket",
+        "why": "the rhythm guitar inside a full book"
+      },
+      {
+        "artist": "Duke Ellington",
+        "title": "Cotton Tail",
+        "why": "four-to-the-bar under a shout"
+      },
+      {
+        "artist": "Thad Jones and Mel Lewis",
+        "title": "Us",
+        "why": "a modern book with the same guitar role"
+      }
+    ],
+    "sources": [
+      {
+        "source": "GuitarSet, Xi et al., 2019",
+        "url": "https://zenodo.org/records/3371780",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Sammy Nestico, The Complete Arranger",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Ralph Denyer, The Guitar Handbook, 1982",
+        "url": "",
+        "supports": "setup, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Guitar/jazz-fusion-4-4",
+    "genre": "Jazz",
+    "instrument": "Guitar",
+    "style": "jazz-fusion-4-4",
+    "app_id": null,
+    "also_called": [
+      "fusion funk comping",
+      "gated 16th chords"
+    ],
+    "era_region": "US, 1970 to present",
+    "tempo_bpm": [
+      90,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths",
+    "setup": "Semi-hollow or solid-body with a clean amp and a wah or chorus pedal; the right hand gates every chord and the low strings are muted",
+    "skeleton": "Sixteenth-note funk comping: a short root-seventh-ninth chord on 1, 3 and 4, muted scratches on the 'a' of 1, the 'e' of 2, the 'and' of 3 and the 'and' of 4, all with a tight right-hand gate.",
+    "figure_length_bars": 1,
+    "repetition": "The one-bar gate repeats for the whole vamp; the scratches matter as much as the chords",
+    "variation": "The last scratch becomes a short chord, and every fourth bar the beat-3 chord adds the eleventh",
+    "phrase_ends": "The last bar of the 4- or 8-bar vamp moves to a chord on 2, a tick on the 'a' of 3 and a held chord on the 'e' of 4",
+    "sections": {
+      "intro": "The gated vamp for four bars, no melody",
+      "verse": "Chords on 1 and 3, scratches on the 'a' of 1, the 'and' of 2 and the 'e' of 3",
+      "pre_chorus": "Not used; the last bar of the vamp adds the eleventh",
+      "chorus": "Solo: the guitar holds the gate while the keys move to pads",
+      "bridge": "Half-time: one chord per bar, no scratches",
+      "breakdown": "Scratches alone for four bars",
+      "solo": "The guitar doubles the synth lead in single notes",
+      "outro": "A final gated chord with the kick, or a fade"
+    },
+    "dynamics": "Chords at 5 and scratches at 3; the gate is what makes the part sit",
+    "register": "MIDI 52..81 (E3 to A5; middle C = 60 = C3)",
+    "harmony": "Root, flat seventh and ninth stacks with the eleventh added on the vamp's last bar; no third unless the chart is major",
+    "interplay": "The chords land with the kick and the clavinet stabs; the guitar leaves the 16th hats to the drummer and the bass line to the bass",
+    "fake_signs": [
+      "A rock barre groove with no muting",
+      "Chords on every 16th",
+      "No difference between chord and scratch velocity",
+      "Swing feel under a straight vamp"
+    ],
+    "references": [
+      {
+        "artist": "Herbie Hancock",
+        "title": "Chameleon",
+        "why": "a gated chord vamp under a long solo"
+      },
+      {
+        "artist": "The Brecker Brothers",
+        "title": "Some Skunk Funk",
+        "why": "tight fusion stabs with scratches"
+      },
+      {
+        "artist": "Weather Report",
+        "title": "Birdland",
+        "why": "a written funk vamp with the guitar doubling"
+      }
+    ],
+    "sources": [
+      {
+        "source": "GuitarSet, Xi et al., 2019",
+        "url": "https://zenodo.org/records/3371780",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Rick Latham, Advanced Funk Studies, 1980",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Guitar/jazz-fusion-7-4",
+    "genre": "Jazz",
+    "instrument": "Guitar",
+    "style": "jazz-fusion-7-4",
+    "app_id": null,
+    "also_called": [
+      "7/4 fusion guitar",
+      "4+3 comping"
+    ],
+    "era_region": "US and UK, 1970 to present",
+    "tempo_bpm": [
+      80,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "7/4",
+        "grouping": "16+12"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths in a 4+3 bar",
+    "setup": "Solid-body with a clean amp and a compressor; the chords are short and the muted scratches mark the inside of the 4+3 bar",
+    "skeleton": "A held root-seventh-ninth chord at the top of each group, a muted scratch inside the first group, and a second held chord at the 4+3 boundary; the last three beats ring.",
+    "figure_length_bars": 1,
+    "repetition": "The seven-beat figure repeats through the solo; the two group chords never move off the boundary",
+    "variation": "The second group chord adds the eleventh, and the scratch inside the first group moves a 16th later",
+    "phrase_ends": "The last three beats of the bar take the turnaround: a chord on the boundary, a scratch inside it and a longer chord at the end",
+    "sections": {
+      "intro": "The 7/4 riff on drums and bass for four bars, guitar enters on the second",
+      "verse": "Group chords on beat 1 and beat 5, a scratch inside the first group",
+      "pre_chorus": "Not used; the last bar of the head adds the eleventh",
+      "chorus": "Solo: the vamp continues, the guitar varies the scratch placement",
+      "bridge": "4/4 section with one chord per bar",
+      "breakdown": "Guitar out, cowbell and bass only",
+      "solo": "The guitar doubles the riff in single notes",
+      "outro": "A final group-boundary chord with the kick"
+    },
+    "dynamics": "6 on the group chords and 3 on the scratches; the boundary is the loudest point",
+    "register": "MIDI 50..79 (D3 to G5; middle C = 60 = C3)",
+    "harmony": "Root, flat seventh and ninth stacks with the eleventh added; the same voicing on both groups so the grouping reads clearly",
+    "interplay": "The guitar marks the boundary with the kick and the bass riff; the scratches fill the group without adding a third accent",
+    "fake_signs": [
+      "Phrasing the bar as 3+4",
+      "Chords on every beat of the 4+3 bar",
+      "No scratch inside the group",
+      "A 4/4 comp with a beat dropped"
+    ],
+    "references": [
+      {
+        "artist": "Mahavishnu Orchestra",
+        "title": "The Dance of Maya",
+        "why": "a 7/4 riff with the group boundary marked"
+      },
+      {
+        "artist": "Dave Brubeck Quartet",
+        "title": "Unsquare Dance",
+        "why": "7/8, the eighth-note cousin of the grouping"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rick Latham, Advanced Funk Studies, 1980",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Ralph Denyer, The Guitar Handbook, 1982",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "No dedicated 7/4 fusion guitar method found; the grouping map and the recordings are the support",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Jazz/Guitar/jazz-fusion-11-4",
+    "genre": "Jazz",
+    "instrument": "Guitar",
+    "style": "jazz-fusion-11-4",
+    "app_id": null,
+    "also_called": [
+      "11/4 fusion guitar",
+      "3+3+3+2 comping"
+    ],
+    "era_region": "US, 1970 to present",
+    "tempo_bpm": [
+      70,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "11/4",
+        "grouping": "12+12+12+8"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths in a 3+3+3+2 bar",
+    "setup": "Solid-body with a clean amp and a short delay; the chords are clipped and the tag is left to ring",
+    "skeleton": "Short root-seventh-ninth chords on the three 3-beat group starts and a longer held chord through the final 2-beat tag, with muted scratches inside the groups.",
+    "figure_length_bars": 1,
+    "repetition": "The eleven-beat cycle repeats; the tag is the only part that changes",
+    "variation": "The third group chord adds the eleventh and the tag chord is held a beat longer",
+    "phrase_ends": "The final two beats are the fill: a held chord and a closing scratch that points at the next group start",
+    "sections": {
+      "intro": "Bass ostinato and drums for four bars, guitar on the repeats",
+      "verse": "Group chords on the three 3-beat starts, a held chord on the tag",
+      "pre_chorus": "Not used; the last bar of the head widens the tag chord",
+      "chorus": "Solo: the guitar holds the cycle and varies the tag",
+      "bridge": "A 4/4 or 7/4 section with one chord per bar",
+      "breakdown": "Guitar out",
+      "solo": "The guitar doubles the ostinato in single notes",
+      "outro": "A final tag chord with the band"
+    },
+    "dynamics": "6 on the group chords, 4 on the tag and 3 on the scratches",
+    "register": "MIDI 50..79 (D3 to G5; middle C = 60 = C3)",
+    "harmony": "Root, flat seventh and ninth stacks with the eleventh on the third group; no third unless the chart is major",
+    "interplay": "The guitar marks 3+3+3+2 with the kick and the bass ostinato and leaves the tag to the synth pad",
+    "fake_signs": [
+      "Counting the bar as 4+4+3",
+      "Chords on every beat with no group boundary",
+      "The tag played as a group start",
+      "No dynamic difference between the groups and the tag"
+    ],
+    "references": [
+      {
+        "artist": "Don Ellis Orchestra",
+        "title": "Bulgarian Bulge",
+        "why": "11/8, the eighth-note cousin of this additive meter"
+      },
+      {
+        "artist": "Mahavishnu Orchestra",
+        "title": "The Dance of Maya",
+        "why": "the odd-meter fusion language"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rick Latham, Advanced Funk Studies, 1980",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Ralph Denyer, The Guitar Handbook, 1982",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "No dedicated 11/4 fusion guitar method found; the grouping map and the recordings are the support",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  }
+]

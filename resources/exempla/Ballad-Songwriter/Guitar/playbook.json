@@ -1,0 +1,557 @@
+[
+  {
+    "id": "Ballad-Songwriter/Guitar/piano-ballad",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Guitar",
+    "style": "piano-ballad",
+    "app_id": null,
+    "also_called": [
+      "nylon ballad guitar",
+      "piano-ballad fingerpicking"
+    ],
+    "era_region": "US and UK, 1970-present",
+    "tempo_bpm": [
+      60,
+      76
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; rubato under the piano intro, steady once the band enters",
+    "setup": "Nylon-string classical or a warm OM played with bare fingers; close mic at the 12th fret, no pick and no added reverb; the action is low enough to hold a note for a whole beat without fret buzz",
+    "skeleton": "Half-note fingerpicking under the piano: root on beat 1, fifth on beat 2, octave on beat 3, then fifth and third inside beat 4; the thumb takes beats 1 and 3, the fingers answer on beats 2 and 4, and nothing is strummed",
+    "figure_length_bars": 2,
+    "repetition": "The four-note shape repeats under a whole verse, one voicing per chord; the guitar shadows the piano's left hand rather than becoming a second voice",
+    "variation": "At the 4-bar line the 'and' of 4 climbs from the third to the ninth, or beat 3 answers the piano's top note an octave below it",
+    "phrase_ends": "Bar 4 turns down to the second and back to the third in its last beat, and bar 8 answers with a rising third, second and fifth into the chorus",
+    "sections": {
+      "intro": "Out: the piano intro is unaccompanied",
+      "verse": "Half-note fingerpicking below the vocal, entering at bar 5 of verse 1 or at verse 2",
+      "pre_chorus": "The same shape with the thumb moving to the fifth on beat 1 as the bass starts to walk",
+      "chorus": "The shape climbs an octave and doubles the piano's left hand, still fingerpicked",
+      "bridge": "Out for the first four bars, then one sustained root under the piano",
+      "breakdown": "Out; piano and voice only",
+      "solo": "The verse shape continues under the piano solo with no fills",
+      "outro": "The shape slows with the piano and rings on the final tonic"
+    },
+    "dynamics": "Velocity 3-5; the thumb on beat 1 is the loudest note and the inner third the softest, and the guitar adds no accent the piano does not already have",
+    "register": "MIDI 45..72 (below the vocal; middle C = 60 = C3)",
+    "harmony": "Root, fifth and octave with the third only as an inner answer; no sevenths; every top note is a chord tone so it cannot fight the melody",
+    "interplay": "Follows the piano's left hand rather than the vocal, locks to the bass root on beat 1 and keeps beats 2 and 4 light so the voice stays on top",
+    "fake_signs": [
+      "A strummed acoustic where the record has single-note fingerpicking",
+      "The guitar tracing the vocal melody in the same octave",
+      "Even velocity on thumb and fingers, so the half-note pulse disappears",
+      "A capo-and-strum folk pattern under a piano ballad"
+    ],
+    "references": [
+      {
+        "artist": "Elton John",
+        "title": "Your Song",
+        "why": "Acoustic guitar tucked under piano, strings and voice"
+      },
+      {
+        "artist": "Carole King",
+        "title": "So Far Away",
+        "why": "Soft acoustic doubling that never competes with the piano"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Hanson, The Art of Contemporary Travis Picking, 1986",
+        "url": "",
+        "supports": "skeleton, variation, repetition"
+      },
+      {
+        "source": "GuitarSet, 2019: played live on a hexaphonic acoustic guitar, per-string notes annotated, timing left unquantised, velocities not real",
+        "url": "https://zenodo.org/records/3371780",
+        "supports": "skeleton, register"
+      },
+      {
+        "source": "Jimmy Kachulis, The Songwriter's Workshop: Harmony, 2004",
+        "url": "",
+        "supports": "harmony, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Ballad-Songwriter/Guitar/acoustic-ballad",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Guitar",
+    "style": "acoustic-ballad",
+    "app_id": null,
+    "also_called": [
+      "travis-picked ballad",
+      "fingerpicked ballad"
+    ],
+    "era_region": "US and UK, 1968-present",
+    "tempo_bpm": [
+      68,
+      84
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the thumb is even but the phrase is not played to a click",
+    "setup": "Steel-string dreadnought or OM with a capo at fret 2 to 4, thumb and two fingers, close-miked; the low string is damped by the palm between bass notes",
+    "skeleton": "Alternating-bass fingerpicking in 8ths: the thumb takes root, fifth, root and fifth across the four beats while the fingers add the third between the bass notes and the octave on the 'a' of 4; the top finger note is the melody of the accompaniment",
+    "figure_length_bars": 2,
+    "repetition": "The eight-note cycle is fixed for a whole verse; only the chord under the fingers changes and the thumb keeps its two-note alternation",
+    "variation": "One finger note per 4-bar phrase changes: the 'and' of 4 rises from the octave to the ninth, or the 'and' of 3 doubles the fifth",
+    "phrase_ends": "Bar 4 ends on the ninth and bar 8 climbs fifth, octave and ninth on the last three 8ths into the chorus",
+    "sections": {
+      "intro": "The pattern alone for four bars on the verse harmony",
+      "verse": "Travis pattern under the voice with the thumb alternating root and fifth",
+      "pre_chorus": "The pattern becomes block chords on beats 1 and 3 while the bass walks to the next chord",
+      "chorus": "The pattern moves up an octave with a harder thumb and a light shaker under it",
+      "bridge": "The pattern stops; one strummed chord per bar or a single held bass note",
+      "breakdown": "Voice alone for two bars, the pattern returning on the third",
+      "solo": "The pattern continues under the solo with no fills",
+      "outro": "A tag on the chorus, ritardando, final open chord left ringing"
+    },
+    "dynamics": "Thumb 5-6 and fingers 4-5, with the octave allowed to ring; the off-beat finger note never reaches the thumb's level, and the chorus lifts one step rather than accenting every note",
+    "register": "MIDI 48..76 (middle C = 60 = C3)",
+    "harmony": "Root, third, fifth and octave with the ninth only at a phrase end; open strings are left ringing where the chord allows; no sevenths",
+    "interplay": "The thumb locks with the bass root on beat 1 and leaves the vocal's octave to the voice; the pattern breathes with the singer rather than a click",
+    "fake_signs": [
+      "Identical velocity on thumb and fingers",
+      "Machine-even 8ths under a vocal that drifts",
+      "16th-note strumming where the style needs a rolling thumb",
+      "A capo pattern that never leaves first position"
+    ],
+    "references": [
+      {
+        "artist": "Nick Drake",
+        "title": "Pink Moon",
+        "why": "One fingerpicked guitar carrying the whole arrangement"
+      },
+      {
+        "artist": "Tracy Chapman",
+        "title": "Fast Car",
+        "why": "A repeating fingerpicked figure that holds a long story"
+      },
+      {
+        "artist": "James Taylor",
+        "title": "Fire and Rain",
+        "why": "Alternating-bass accompaniment under a quiet vocal"
+      },
+      {
+        "artist": "Iron and Wine",
+        "title": "Naked as We Came",
+        "why": "A soft Travis pattern with the voice close"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Hanson, The Art of Contemporary Travis Picking, 1986",
+        "url": "",
+        "supports": "skeleton, variation, repetition"
+      },
+      {
+        "source": "GuitarSet, 2019: played live on a hexaphonic acoustic guitar, per-string notes annotated, timing left unquantised, velocities not real",
+        "url": "https://zenodo.org/records/3371780",
+        "supports": "skeleton, register"
+      },
+      {
+        "source": "Jimmy Kachulis, The Songwriter's Workshop: Harmony, 2004",
+        "url": "",
+        "supports": "harmony, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Ballad-Songwriter/Guitar/ballad-6-8",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Guitar",
+    "style": "ballad-6-8",
+    "app_id": null,
+    "also_called": [
+      "six-eight ballad guitar",
+      "slow-six fingerpicking"
+    ],
+    "era_region": "US, 1960-present",
+    "tempo_bpm": [
+      60,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; two dotted-quarter pulses per bar, no triplet feel",
+    "setup": "Steel-string with a capo or a nylon-string; fingers only, the thumb damping each bass note after it sounds so the 3+3 groups stay separate",
+    "skeleton": "6/8 fingerpick in two groups of three 8ths: root, third and fifth in the first group and octave, third and fifth in the second; the thumb plays one bass note at the start of each group and the roll fills the rest",
+    "figure_length_bars": 2,
+    "repetition": "The six-note roll repeats for every bar of the verse; the arch over the two groups is the identity of the style",
+    "variation": "The sixth 8th becomes the ninth so the second group arches higher; at a cadence the second group turns third, fifth, octave",
+    "phrase_ends": "Bar 4 ends on the octave of the second group; bar 8 turns third, fifth, octave and holds the octave into the chorus",
+    "sections": {
+      "intro": "The roll alone for four bars",
+      "verse": "The roll under the voice with two bass notes per bar",
+      "pre_chorus": "The roll widens to the octave on the fourth 8th and adds a 16th pickup into the chorus",
+      "chorus": "Block chords on the two dotted-quarter beats; the roll survives only under the last line",
+      "bridge": "One sustained chord per bar, thumb only",
+      "breakdown": "Voice and a single arpeggiated chord",
+      "solo": "The roll returns under the solo",
+      "outro": "The roll slows over two bars and stops on the first 8th of the tonic"
+    },
+    "dynamics": "Even 4-6; the fourth 8th is the top of the arch and carries the accent, and the second bass note stays under the first",
+    "register": "MIDI 45..74",
+    "harmony": "Root, third, fifth and octave; the ninth is the only colour; the second group may change inversion but stays chord-tonal",
+    "interplay": "The two bass notes mark the 3+3 lilt with the kick and the bass, the roll stays below the vocal, and the fourth 8th is left open when the voice holds a long note",
+    "fake_signs": [
+      "A 4/4 arpeggio forced into 6/8",
+      "Six equal notes with no arch",
+      "The thumb playing every 8th",
+      "A straight backbeat strum in 6/8"
+    ],
+    "references": [
+      {
+        "artist": "Jeff Buckley",
+        "title": "Hallelujah",
+        "why": "A 6/8 guitar figure that carries the whole arrangement"
+      },
+      {
+        "artist": "R.E.M.",
+        "title": "Everybody Hurts",
+        "why": "A slow 6/8 pulse under a quiet lead vocal"
+      },
+      {
+        "artist": "Percy Sledge",
+        "title": "When a Man Loves a Woman",
+        "why": "A slow six feel with long sustained chords"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Hanson, The Art of Contemporary Travis Picking, 1986",
+        "url": "",
+        "supports": "skeleton, variation, repetition"
+      },
+      {
+        "source": "GuitarSet, 2019: played live on a hexaphonic acoustic guitar, per-string notes annotated, timing left unquantised, velocities not real",
+        "url": "https://zenodo.org/records/3371780",
+        "supports": "skeleton, register"
+      },
+      {
+        "source": "Jimmy Kachulis, The Songwriter's Workshop: Harmony, 2004",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "No dedicated study of ballad-songwriter guitar interplay found; the field is inferred from the reference recordings",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Ballad-Songwriter/Guitar/waltz-3-4",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Guitar",
+    "style": "waltz-3-4",
+    "app_id": null,
+    "also_called": [
+      "three-four fingerpicking",
+      "folk waltz guitar"
+    ],
+    "era_region": "UK and US, 1965-present",
+    "tempo_bpm": [
+      72,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; three even beats with no lilt",
+    "setup": "Nylon-string or a soft steel-string, fingers only; the bass note rings while the two light chords are damped almost at once",
+    "skeleton": "One bass-led chord on beat 1 held through the beat, then two short chord answers on beats 2 and 3; the beat-1 voicing carries the root and the answers sit above it",
+    "figure_length_bars": 1,
+    "repetition": "The oom-pah-pah repeats without change for a whole verse; the bar is the phrase unit and the guitar marks it",
+    "variation": "The beat-3 answer moves to a root, third and ninth voicing, and a turnaround lifts the beat-2 chord to the same colour",
+    "phrase_ends": "Bar 4 lifts the beat-3 chord to the ninth; bar 8 lifts the beat-2 chord to the ninth and turns to the first inversion on beat 3",
+    "sections": {
+      "intro": "The waltz figure alone for four bars",
+      "verse": "Root chord on 1, two short answers on 2 and 3",
+      "pre_chorus": "The answers move up an octave and the beat-1 chord loses its fifth",
+      "chorus": "Fuller three-note voicings on all three beats with beat 1 accented",
+      "bridge": "One chord per two bars, or a single held bass note",
+      "breakdown": "Voice and one chord on beat 1",
+      "solo": "The verse figure with one inversion",
+      "outro": "The figure twice, ritardando, final chord on beat 1"
+    },
+    "dynamics": "Beat 1 at 6, beats 2 and 3 at 4; the first chord is long and the answers are short and even",
+    "register": "MIDI 50..74",
+    "harmony": "Triads with the second inversion on beat 3 to voice-lead the next bar; the add9 only at a phrase end; no sevenths in the verse",
+    "interplay": "Beat 1 locks with the bass and the kick; the two answers stay out of the vocal's way and nothing sounds between beats 2 and 3",
+    "fake_signs": [
+      "A root-fifth bass on every beat",
+      "Four beats' worth of chords in a three-beat bar",
+      "An arpeggio where the style wants an oom-pah",
+      "Two chords per bar"
+    ],
+    "references": [
+      {
+        "artist": "Leonard Cohen",
+        "title": "Famous Blue Raincoat",
+        "why": "A waltz with one chord per bar and room for the lyric"
+      },
+      {
+        "artist": "Elliott Smith",
+        "title": "Waltz #2 (XO)",
+        "why": "Three-four chords that step into the next bar"
+      },
+      {
+        "artist": "The Beatles",
+        "title": "Norwegian Wood (This Bird Has Flown)",
+        "why": "A pop waltz with a light two-chord answer"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Hanson, The Art of Contemporary Travis Picking, 1986",
+        "url": "",
+        "supports": "skeleton, variation, repetition"
+      },
+      {
+        "source": "Jimmy Kachulis, The Songwriter's Workshop: Harmony, 2004",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "GuitarSet, 2019: played live on a hexaphonic acoustic guitar, per-string notes annotated, timing left unquantised, velocities not real",
+        "url": "https://zenodo.org/records/3371780",
+        "supports": "skeleton, register"
+      },
+      {
+        "source": "No dedicated study of ballad-songwriter guitar interplay found; the field is inferred from the reference recordings",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Ballad-Songwriter/Guitar/folk-singer-songwriter",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Guitar",
+    "style": "folk-singer-songwriter",
+    "app_id": null,
+    "also_called": [
+      "boom-chuck guitar",
+      "folk strum"
+    ],
+    "era_region": "US and UK, 1962-present",
+    "tempo_bpm": [
+      72,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the strum is unquantised and follows the voice",
+    "setup": "Steel-string dreadnought with a medium pick and a capo where the voice needs it; close-miked, no compression, the pick noise left in",
+    "skeleton": "Boom-chuck: a two-note root-and-fifth boom on beats 1 and 3 and a three-note chord chuck on beats 2 and 4, the chuck damped immediately; the bass strings carry the boom and the treble strings the chuck",
+    "figure_length_bars": 2,
+    "repetition": "The boom-chuck is the same for a whole verse; the guitar is the timekeeper and does not vary until the harmony does",
+    "variation": "The beat-2 chuck inverts to put the third in the bass, and the last bar of a phrase replaces the final chuck with an add9",
+    "phrase_ends": "Bar 4 ends on the inverted chuck; bar 8 replaces the last chuck with an add9 and lets it ring into the chorus",
+    "sections": {
+      "intro": "The pattern alone for four bars, or a harmonica line over it",
+      "verse": "Boom-chuck under the voice with the bass on 1 and 3",
+      "pre_chorus": "Usually none; the last two bars of the verse open the chuck into a full strum",
+      "chorus": "A fuller strum on every beat with the boom still audible on 1 and 3",
+      "bridge": "Drops to a single bass note per bar, or stops",
+      "breakdown": "A full stop on the tonic for one bar, then the pattern returns",
+      "solo": "The pattern under the solo with no fills",
+      "outro": "The pattern repeats under the last line and stops with the voice"
+    },
+    "dynamics": "Boom 6 and chuck 4; the chuck is short and never louder than the bass, and the chorus lifts the whole pattern by one step",
+    "register": "MIDI 48..76",
+    "harmony": "Root, third and fifth in the chuck and root and fifth in the boom; the add9 only at the end of a phrase; no sevenths except a written one",
+    "interplay": "The boom lands with the bass on 1 and 3; the chuck fills the space between vocal phrases and never plays on the singer's last syllable",
+    "fake_signs": [
+      "A grid-perfect strum with a loud snare behind it",
+      "Every verse identical with no textural change",
+      "A drum fill into every chorus",
+      "The guitar doubling the vocal melody"
+    ],
+    "references": [
+      {
+        "artist": "Bob Dylan",
+        "title": "Don't Think Twice, It's All Right",
+        "why": "A fingerpicked boom-chuck under a close voice"
+      },
+      {
+        "artist": "Joni Mitchell",
+        "title": "A Case of You",
+        "why": "A sparse acoustic part that leaves the words alone"
+      },
+      {
+        "artist": "Gillian Welch",
+        "title": "Everything Is Free",
+        "why": "Chords that mark the bar and nothing more"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Hanson, The Art of Contemporary Travis Picking, 1986",
+        "url": "",
+        "supports": "skeleton, variation, repetition"
+      },
+      {
+        "source": "GuitarSet, 2019: played live on a hexaphonic acoustic guitar, per-string notes annotated, timing left unquantised, velocities not real",
+        "url": "https://zenodo.org/records/3371780",
+        "supports": "skeleton, register"
+      },
+      {
+        "source": "Jimmy Kachulis, The Songwriter's Workshop: Harmony, 2004",
+        "url": "",
+        "supports": "harmony, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Ballad-Songwriter/Guitar/chamber-pop",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Guitar",
+    "style": "chamber-pop",
+    "app_id": null,
+    "also_called": [
+      "written guitar counter-line",
+      "chamber guitar"
+    ],
+    "era_region": "US and UK, 1995-present",
+    "tempo_bpm": [
+      65,
+      88
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the part is written and played straight",
+    "setup": "Nylon-string or a clean electric with no effects, close-miked; the part is arranged, so the same fingering returns on every pass",
+    "skeleton": "A written single-line figure inside the chord: root on beat 1, third on beat 2, fifth on the 'and' of 2, octave on beat 3, then sixth and fifth across beat 4, with rests where the vocal phrase begins",
+    "figure_length_bars": 2,
+    "repetition": "The written cell returns exactly for each verse; the arrangement changes around it rather than the part changing itself",
+    "variation": "The sixth on beat 4 becomes the fourth, and at a section end the figure closes on the tonic instead of the fifth",
+    "phrase_ends": "Bar 4 ends on the fifth; bar 8 rises to the ninth on the 'and' of 3 and closes on the tonic in the last beat",
+    "sections": {
+      "intro": "The written figure alone, or doubled by a string pad",
+      "verse": "The figure under the voice with one colour tone per bar",
+      "pre_chorus": "The figure moves up an octave and the rests close",
+      "chorus": "Doubled by the piano or a second guitar, still one line",
+      "bridge": "Out, or a single held chord",
+      "breakdown": "A four-bar written interlude for guitar alone",
+      "solo": "The figure continues under the solo instrument",
+      "outro": "The intro figure returns and ends on the written final chord"
+    },
+    "dynamics": "Even 4-6 with written crescendos only; no accent inside the bar that the arrangement does not mark",
+    "register": "MIDI 50..78",
+    "harmony": "Chord tones with one colour tone per bar (ninth, sixth or fourth); the line is voice-led and never doubles the vocal's register",
+    "interplay": "Answers the string counter-line rather than the voice; the rests are placed where the vocal phrase begins",
+    "fake_signs": [
+      "Improvised fills where the arrangement is written",
+      "Close triads in the same octave as the strings",
+      "A rock strum under a chamber arrangement",
+      "Dynamics that never leave mezzo-forte"
+    ],
+    "references": [
+      {
+        "artist": "Sufjan Stevens",
+        "title": "Casimir Pulaski Day",
+        "why": "A written guitar line inside a small chamber arrangement"
+      },
+      {
+        "artist": "Belle and Sebastian",
+        "title": "Get Me Away from Here, I'm Dying",
+        "why": "A guitar part that leaves the middle for the voice"
+      },
+      {
+        "artist": "Antony and the Johnsons",
+        "title": "Hope There's Someone",
+        "why": "Sparse accompaniment under an exposed voice"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Hanson, The Art of Contemporary Travis Picking, 1986",
+        "url": "",
+        "supports": "skeleton, variation, repetition"
+      },
+      {
+        "source": "GuitarSet, 2019: played live on a hexaphonic acoustic guitar, per-string notes annotated, timing left unquantised, velocities not real",
+        "url": "https://zenodo.org/records/3371780",
+        "supports": "skeleton, register"
+      },
+      {
+        "source": "Jimmy Kachulis, The Songwriter's Workshop: Harmony, 2004",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "No dedicated study of ballad-songwriter guitar interplay found; the field is inferred from the reference recordings",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  }
+]

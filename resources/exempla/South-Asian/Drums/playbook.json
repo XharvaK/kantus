@@ -1,0 +1,553 @@
+[
+  {
+    "id": "South-Asian/Drums/bhangra",
+    "genre": "South-Asian",
+    "instrument": "Drums",
+    "style": "bhangra",
+    "app_id": null,
+    "also_called": [
+      "punjabi-folk-drums",
+      "dhol-chaal",
+      "bhangra-dhol"
+    ],
+    "era_region": "Punjab (India and Pakistan) and the diaspora, 1960s-present",
+    "tempo_bpm": [
+      140,
+      175
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the lilt is the dhol chaal and the tirkit fills, not a swung grid",
+    "setup": "Kit reading of a dhol: deep kick for the low dham, tight snare or rim for the high ta, two rack toms and a floor tom for tirkit runs, light hats, crash only on section landings. Live bhangra uses dhol and dholak; the kit transfer keeps the low-high contrast.",
+    "skeleton": "Dham (kick) on beat 1, the 'and' of 2 and beat 3, with a pickup on the 'a' of 4; ta (snare) on 2 and 4; hats keep a light 8th pulse. Fills are tirkit runs of 16ths in the last beat, snare to high tom to mid tom, ending on the next dham.",
+    "figure_length_bars": 2,
+    "repetition": "Very strict one-bar chaal under the verse; the dhol break opens into 2- and 4-bar cycles",
+    "variation": "Adds a dham on the 'a' of 3, an open hat on the 'and' of 4, or a tom answer in the last beat",
+    "phrase_ends": "One-beat tirkit fill in bar 4; two-beat tom and snare fill in bar 8 into the chorus; a dhol break ends on a tihai and one dham",
+    "sections": {
+      "intro": "Solo dhol pattern or a two-bar tumbi loop; the band enters on bar 4",
+      "verse": "Chaal under the vocal, soft ta, no crash",
+      "pre_chorus": "Bare dham and ta pulse; two-beat silence before the chorus",
+      "chorus": "Full dhol with claps on the ta, open hats and tom tirkit fills",
+      "bridge": "Dhol break: kick and toms only, 2- and 4-bar cycles",
+      "breakdown": "Kit out or kick only while the dhol player or sample takes over",
+      "solo": "Dhol break with the kit answering the tihai",
+      "outro": "Single dham with crash, or a one-bar tag that stops dead"
+    },
+    "dynamics": "Dham accents 8-9, ta 7-8, hats 6 on downbeats and 4-5 offbeats, ghosts 2-3; open hats only at phrase lifts",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks with the bass on every dham, leaves the vocal midrange clear, and answers the tumbi loop in the gaps",
+    "fake_signs": [
+      "A rock backbeat with no dham-ta contrast between low and high drum",
+      "Straight 8th hats at one flat velocity for the whole song",
+      "No dhol break and no tihai; every section is the same 8-bar loop",
+      "Toms tuned like a rock kit, so the tirkit fill sounds like a stadium fill"
+    ],
+    "references": [
+      {
+        "artist": "Panjabi MC",
+        "title": "Mundian To Bach Ke",
+        "why": "Dhol loop and chaal under a Punjabi vocal"
+      },
+      {
+        "artist": "Daler Mehndi",
+        "title": "Tunak Tunak Tun",
+        "why": "Fast chaal with a full boliyan-style chorus"
+      },
+      {
+        "artist": "Malkit Singh",
+        "title": "Tutak Tutak Tutiya",
+        "why": "Classic dhol-led dance groove and tirkit break"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Gibb Schreffler, Dhol: Drummers, Identities, and Modern Punjab, 2021",
+        "url": "",
+        "supports": "skeleton, dynamics, interplay"
+      },
+      {
+        "source": "Alison Arnold (ed.), The Garland Encyclopedia of World Music, Volume 5: South Asia, 2000",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "Peter Manuel, Popular Musics of the Non-Western World, 1988",
+        "url": "",
+        "supports": "sections, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "South-Asian/Drums/bollywood-pop",
+    "genre": "South-Asian",
+    "instrument": "Drums",
+    "style": "bollywood-pop",
+    "app_id": null,
+    "also_called": [
+      "hindi-film-pop-drums",
+      "mumbai-pop-groove"
+    ],
+    "era_region": "Mumbai film industry and the diaspora, 1990-present",
+    "tempo_bpm": [
+      96,
+      126
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a light dholak lilt is played, not gridded as swing",
+    "setup": "Hybrid kit: tight kick, snare with a clap layer for the dha-ta backbeat, snare rim for dholak na, hats, tambourine or shaker. The dholak is often programmed or played live on top of the kit.",
+    "skeleton": "Dha (kick) on 1, the 'a' of 2, beat 3 and the 'and' of 3; snare and clap together on 2 and 4; dholak na on the rim at the 'and' of 2 and 4; hats only where the hands are free. Fills are short snare and tom figures in the last beat.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar theka repeated across the verse; the chorus keeps the same cell with a louder clap and busier hats",
+    "variation": "Adds a kick pickup on the 'a' of 4, an open hat, or a rim answer on the last offbeat",
+    "phrase_ends": "One-beat snare and tom fill at bar 4; two-beat fill or a beat-4 drop-out at bar 8 into the chorus",
+    "sections": {
+      "intro": "Hook on flute, harmonium or plucked synth over a soft theka; dholak pickup into the verse",
+      "verse": "Sparse kit, clap on 2 and 4, soft rim na, root-fifth bass; keys answer at phrase ends",
+      "pre_chorus": "Claps double to 8ths, bass climbs, pad opens, last beat drops out",
+      "chorus": "Full kit, crash on bar 1, dholak-style fills, octave bass lift, harmonium or string pad at full width",
+      "bridge": "Percussion break, key lift, or a half-time feel for 4 bars",
+      "breakdown": "Kick, clap and one percussive layer under the vocal",
+      "solo": "Dance break with dholak and kit trading 1-bar figures",
+      "outro": "Repeated hook tag, a final beat-1 hit, or a short fade on the chorus"
+    },
+    "dynamics": "Dha accents 8-9, clap 7-8, rim na 5-6, hat downbeats 5 and offbeats 3-4",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and bass share the dha; the clap frames the vocal; keys and pad leave the midrange when the singer is low",
+    "fake_signs": [
+      "Every section at the same density with no beat-4 drop before the chorus",
+      "Dholak ghosts at one flat velocity, so the theka loses its dha-ta weight",
+      "A rock kit with a crash every 4 bars and no clap layer",
+      "Keys and pad filling the vocal midrange through the whole verse"
+    ],
+    "references": [
+      {
+        "artist": "A. R. Rahman",
+        "title": "Chaiyya Chaiyya",
+        "why": "Dholak-driven film groove with a percussion break"
+      },
+      {
+        "artist": "Jatin-Lalit",
+        "title": "Bole Chudiyan",
+        "why": "Clap and dholak theka under a dance chorus"
+      },
+      {
+        "artist": "Pritam",
+        "title": "Tum Hi Ho",
+        "why": "Sparse film ballad with a late, restrained kit entrance"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Gregory D. Booth, Behind the Curtain: Making Music in Mumbai's Film Studios, 2008",
+        "url": "",
+        "supports": "sections, interplay, setup"
+      },
+      {
+        "source": "Anna Morcom, Hindi Film Songs and the Cinema, 2007",
+        "url": "",
+        "supports": "skeleton, sections, phrase_ends"
+      },
+      {
+        "source": "Alison Arnold (ed.), The Garland Encyclopedia of World Music, Volume 5: South Asia, 2000",
+        "url": "",
+        "supports": "era_region, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "South-Asian/Drums/filmi-classic",
+    "genre": "South-Asian",
+    "instrument": "Drums",
+    "style": "filmi-classic",
+    "app_id": null,
+    "also_called": [
+      "classic-filmi",
+      "old-hindi-film-drums",
+      "golden-era-filmi"
+    ],
+    "era_region": "Mumbai film industry, about 1955-1978",
+    "tempo_bpm": [
+      72,
+      112
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a light two-feel lilt, played straight on the grid",
+    "setup": "Session kit with brushes and side-stick, plus tabla, bongos or dholak; low ride and a thin crash; no double kick and no big toms. The kit is a colour under the strings and harmonium, not the lead voice.",
+    "skeleton": "Soft kick on 1 and 3; side-stick or brush on 2 and 4; low ride 8ths; bongo or tabla answer on the 'and' of 4. The double bass plays a two-feel underneath. Figures here are 4/4; the era also cut 6/8 and 3/4 songs with a different cell.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar cell held through the mukhda, with the fills written to the tune rather than looped",
+    "variation": "Adds a soft kick on the 'and' of 2, a tom answer in the last beat, or a brush swirl at the phrase end",
+    "phrase_ends": "Bongo or tom figure in the last beat of bar 4; a written 2-beat fill and a soft crash at bar 8 into the antara",
+    "sections": {
+      "intro": "Strings, harmonium or accordion state the tune over a light tabla or bongo pulse",
+      "verse": "Side-stick or brushes on 2 and 4, root-fifth bass, harmonium with the voice, low ride",
+      "pre_chorus": "Kick and side-stick only, or a tabla fill that sets up the antara",
+      "chorus": "Fuller kit, arco or walking bass, harmonium chords, string pad; the melody climbs",
+      "bridge": "Instrumental solo over the same metre, band vamps, soloist takes the tune",
+      "breakdown": "Tabla or bongos alone under the voice",
+      "solo": "Kit drops to ride and side-stick while the solo instrument carries the phrase",
+      "outro": "Strings slow the phrase; the song ends on a written tonic cadence"
+    },
+    "dynamics": "Soft overall, kick 5-6, side-stick 6-7, ride 3-4, fills 5-7; the crash is thin and never a rock accent",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Follows the song metre rather than a loop; the bass two-feel and the harmonium carry the harmony while the kit colours the bar",
+    "fake_signs": [
+      "A modern pop backbeat looping unchanged under a through-composed melody",
+      "Hard rock snare and crash in a quiet mukhda",
+      "No prelude, no interlude and no string or harmonium answer lines",
+      "Bass playing 16th-note funk instead of root-fifth two-feel"
+    ],
+    "references": [
+      {
+        "artist": "Lata Mangeshkar",
+        "title": "Lag Jaa Gale",
+        "why": "Slow filmi ballad with brushes and a two-feel"
+      },
+      {
+        "artist": "Mohammed Rafi",
+        "title": "Chaudhvin Ka Chand",
+        "why": "6/8-era lilt and light kit colour"
+      },
+      {
+        "artist": "Kishore Kumar",
+        "title": "Roop Tera Mastana",
+        "why": "Sparse groove and a composed cadence"
+      },
+      {
+        "artist": "Asha Bhosle",
+        "title": "Piya Tu Ab To Aaja",
+        "why": "Dance-number energy with bongos and a written fill"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Gregory D. Booth, Behind the Curtain: Making Music in Mumbai's Film Studios, 2008",
+        "url": "",
+        "supports": "sections, setup, interplay"
+      },
+      {
+        "source": "Peter Manuel, Cassette Culture: Popular Music and Technology in North India, 1993",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Alison Arnold (ed.), The Garland Encyclopedia of World Music, Volume 5: South Asia, 2000",
+        "url": "",
+        "supports": "sections, era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "South-Asian/Drums/qawwali",
+    "genre": "South-Asian",
+    "instrument": "Drums",
+    "style": "qawwali",
+    "app_id": null,
+    "also_called": [
+      "sufi-qawwali-drums",
+      "qawwali-theka"
+    ],
+    "era_region": "South Asia (India and Pakistan) and the diaspora, 13th century to present",
+    "tempo_bpm": [
+      80,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the lilt comes from the kaharva theka and the clap cycle, not a swung grid",
+    "setup": "Dholak or tabla, hand claps (taali) and harmonium. The kit transfer uses kick for dum, snare rim for ta, ghost snare for ka, and a clap or two for the party. No hats and no crash.",
+    "skeleton": "Dum (kick) on 1 and 3; the party clap on 1 and a damped khali clap on 3; ta on the rim at the 'and' of each beat; ka as a ghost on the 'a'. The cycle flows in 8ths and never becomes a pop backbeat. Tempo rises across the performance.",
+    "figure_length_bars": 2,
+    "repetition": "The theka repeats for long stretches; the interest comes from tempo and intensity, not from new patterns",
+    "variation": "Adds a clap or a rim double in the last beat as the tihai approaches",
+    "phrase_ends": "A rising rim tihai in the last beat of bar 4; a longer tihai across bar 8 landing on sam",
+    "sections": {
+      "intro": "Harmonium drone and a slow theka; the lead tests the tonic",
+      "verse": "Low intensity, claps alone or with a soft dholak; the voice carries the text",
+      "pre_chorus": "The party answers at the end of each line; the dholak adds na and ka",
+      "chorus": "Fuller claps, faster theka, harmonium in unison with the voice",
+      "bridge": "Tarana or sargam section, tabla or dholak to the fore",
+      "breakdown": "Claps alone under a held note",
+      "solo": "Dholak or tabla solo over the cycle, claps keeping sam",
+      "outro": "Short cadence on sam; no fade"
+    },
+    "dynamics": "Clap on sam 7-8 and khali 4-5; dum 8-9; ta 5-6; ka 2-3; intensity rises with tempo, not with cymbal volume",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The clap is the conductor, the harmonium and voice move together, and the dholak marks sam and khali; the responding party answers each line",
+    "fake_signs": [
+      "A kit backbeat with the clap treated as a sample decoration rather than the cycle",
+      "Quantised claps at one velocity with no khali contrast",
+      "Tempo fixed for the whole piece, so the ecstatic build never happens",
+      "Crash cymbals and a rock fill at the peak"
+    ],
+    "references": [
+      {
+        "artist": "Nusrat Fateh Ali Khan",
+        "title": "Allah Hoo Allah Hoo",
+        "why": "Long cycle with a gradual tempo and intensity rise"
+      },
+      {
+        "artist": "Sabri Brothers",
+        "title": "Bhar Do Jholi Meri",
+        "why": "Party response and clap cycle in the foreground"
+      },
+      {
+        "artist": "Abida Parveen",
+        "title": "Tere Ishq Nachaya",
+        "why": "Harmonium and claps framing a rising vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Regula Burckhardt Qureshi, Sufi Music of India and Pakistan: Sound, Context and Meaning in Qawwali, 1986",
+        "url": "",
+        "supports": "skeleton, sections, interplay, dynamics"
+      },
+      {
+        "source": "James Kippen, The Tabla of Lucknow: A Cultural Analysis of a Musical Tradition, 1988",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Alison Arnold (ed.), The Garland Encyclopedia of World Music, Volume 5: South Asia, 2000",
+        "url": "",
+        "supports": "sections, era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "South-Asian/Drums/indian-fusion",
+    "genre": "South-Asian",
+    "instrument": "Drums",
+    "style": "indian-fusion",
+    "app_id": null,
+    "also_called": [
+      "indo-jazz-drums",
+      "tabla-kit-fusion"
+    ],
+    "era_region": "India, Europe and the US, 1970s-present",
+    "tempo_bpm": [
+      92,
+      118
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with tabla-derived articulation",
+    "setup": "Jazz kit with a dry snare, light ride, two toms, plus tabla or a tabla sample for the bols; tuned higher and drier than a rock kit.",
+    "skeleton": "Light kick on 1, the 'and' of 2, 3 and the 'and' of 3; snare on 2 and 4; 8th hats; na ghosts on the offbeats. Fills are tabla-derived 16ths spread over snare and toms. Odd meter is out of scope for this card.",
+    "figure_length_bars": 2,
+    "repetition": "The 4/4 cell is a vamp; the development comes from solo phrases and tihai, not from section loops",
+    "variation": "Adds a kick on the 'a' of 4, a tom answer, or a short tihai across the last beat",
+    "phrase_ends": "Tabla-style tom figure in the last beat of bar 4; a tihai across bar 8 landing on sam",
+    "sections": {
+      "intro": "Drone, then a free-rhythm phrase; the kit enters on the theme",
+      "verse": "Theme over the 4/4 cell, light kick, dry snare, na ghosts",
+      "pre_chorus": "A written unison line or a tihai sets up the solo",
+      "chorus": "Theme restated louder with busier kit and ride",
+      "bridge": "Open solo vamp over one or two chords",
+      "breakdown": "Kit drops to ride and ghosts under the lead",
+      "solo": "Long solo section, kit answering tabla bols",
+      "outro": "Tihai and a final sam hit, or a drone ring-out"
+    },
+    "dynamics": "Dry accents, kick 6-8, snare 6-7, ghosts 2-3, ride 4-5; the build is through subdivision, not volume alone",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kit and tabla vocabulary trade phrases; bass locks to the kick and holds the root; keys leave the middle open for the lead",
+    "fake_signs": [
+      "A rock kit with no tabla-derived articulation, so the fusion is only a scale choice",
+      "Every section at the same intensity with no tihai or sam",
+      "Rock toms and crash wash covering the lead",
+      "Odd-meter phrases forced into a 4/4 loop"
+    ],
+    "references": [
+      {
+        "artist": "Shakti",
+        "title": "Joy",
+        "why": "Violin and tabla over a jazz-rock kit"
+      },
+      {
+        "artist": "Indian Ocean",
+        "title": "Kandisa",
+        "why": "Rock band with tabla and Hindustani phrasing"
+      },
+      {
+        "artist": "Talvin Singh",
+        "title": "Traveller",
+        "why": "Tabla and electronics in a 4/4 frame"
+      },
+      {
+        "artist": "Karsh Kale",
+        "title": "Distance",
+        "why": "Kit and tabla layers over a drone"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated study of Indian fusion drum kit found; the kit reading of tabla bols is drawn from Gottlieb and Kippen and from listening",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Robert S. Gottlieb, Solo Tabla Drumming of North India, 1993",
+        "url": "",
+        "supports": "dynamics, phrase_ends"
+      },
+      {
+        "source": "Alison Arnold (ed.), The Garland Encyclopedia of World Music, Volume 5: South Asia, 2000",
+        "url": "",
+        "supports": "era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "South-Asian/Drums/desi-hip-hop",
+    "genre": "South-Asian",
+    "instrument": "Drums",
+    "style": "desi-hip-hop",
+    "app_id": null,
+    "also_called": [
+      "desi-rap-drums",
+      "punjabi-hip-hop-drums"
+    ],
+    "era_region": "Punjab, the South-Asian diaspora and India, 2000-present",
+    "tempo_bpm": [
+      82,
+      98
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none in this card (straight 8th hats); some tracks use a light 54-58% swing on the 16ths or half-time hats, stated on the card when written",
+    "setup": "Boom-bap or trap kit: sampled kick and snare, 8th or 16th hats, a dhol or dholak one-shot or loop as the signature layer, and an 808 sub under the kick.",
+    "skeleton": "Kick on 1, the 'a' of 2 and 3; snare on 2 and 4; straight 8th hats; the dhol sample supplies the offbeat answer. The 808 holds the root under the kick. Half-time and swung hats exist in the style and are stated on the card when used; this card writes straight 8ths.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar loop held for a 16-bar verse; the vocal and the dhol sample carry the variation",
+    "variation": "Adds a kick on the 'a' of 3, an open hat, or a filtered drop of the sample for 2 bars",
+    "phrase_ends": "Snare pickup in the last beat of bar 4; a beat-drop or a filtered sample stop at bar 8 into the hook",
+    "sections": {
+      "intro": "Filtered dhol loop or a single pluck motif",
+      "verse": "Sparse drums, 808 root, one sample; the vocal carries everything",
+      "pre_chorus": "Half-time drop or a filtered 2-bar lift",
+      "chorus": "Fuller drums, doubled sample, claps or a second percussion layer",
+      "bridge": "Beat switch or drums out for 8 bars",
+      "breakdown": "Sample and vocal only",
+      "solo": "Short percussive break over the loop",
+      "outro": "Short tag or a hard stop"
+    },
+    "dynamics": "Kick 8-9, snare 7-8, hats 3-4 with a 5 on the downbeat, sample at 6-7; the drop is a filter move, not a velocity move",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "808 and kick lock; the dhol sample answers the snare; keys or pluck hold a 2- or 4-bar motif; the vocal stays loud and central",
+    "fake_signs": [
+      "A generic trap beat with a dhol one-shot dropped in and no rhythmic relationship to the kick",
+      "808 gliding on every note with no root-fifth anchor",
+      "Hats at one velocity with no downbeat accent",
+      "The dhol sample used only as an intro effect and muted in the verse"
+    ],
+    "references": [
+      {
+        "artist": "Bohemia",
+        "title": "Kali Denali",
+        "why": "Punjabi rap over a sparse dhol-inflected beat"
+      },
+      {
+        "artist": "Divine",
+        "title": "Mere Gully Mein",
+        "why": "Mumbai rap vocal over a boom-bap frame"
+      },
+      {
+        "artist": "Nucleya",
+        "title": "Laung Gawacha",
+        "why": "Dhol and electronic low end in a club frame"
+      },
+      {
+        "artist": "Raftaar",
+        "title": "Swag Mera Desi",
+        "why": "Hindi rap with a hard 8th-note hat pulse"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated study of desi hip-hop drum programming found; the beat is read from released records and from general hip-hop practice",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Gregory D. Booth and Bradley Shope (eds.), More than Bollywood: Studies in Indian Popular Music, 2014",
+        "url": "",
+        "supports": "era_region"
+      },
+      {
+        "source": "Peter Manuel, Cassette Culture: Popular Music and Technology in North India, 1993",
+        "url": "",
+        "supports": "variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low"
+    }
+  }
+]

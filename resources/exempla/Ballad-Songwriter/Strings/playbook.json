@@ -1,0 +1,547 @@
+[
+  {
+    "id": "Ballad-Songwriter/Strings/piano-ballad",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Strings",
+    "style": "piano-ballad",
+    "app_id": null,
+    "also_called": [
+      "ballad string pad",
+      "piano-ballad strings"
+    ],
+    "era_region": "US and UK, 1970-present",
+    "tempo_bpm": [
+      60,
+      76
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; one bow per bar unless the phrase is written otherwise",
+    "setup": "A small section of eight to twelve players, close and room mics; no vibrato below mezzo-forte and a little on the top line; cellos on the root, violins on the third and octave, violas filling the middle",
+    "skeleton": "One sustained four-note voicing bowed on beat 1 and again on beat 3, each held for two beats; the cello holds the root while the top voice moves by step, and the section attacks only on those two beats",
+    "figure_length_bars": 1,
+    "repetition": "The pad bows the same two voicings for a whole bar and changes only with the chord; there is no rhythm between the two bows",
+    "variation": "At a 4-bar line the beat-3 bow opens to the ninth, and the turnaround climbs to the eleventh",
+    "phrase_ends": "Bar 4 adds the ninth and root on beat 4 after the beat-3 bow; bar 8 swells through the eleventh on beat 3 and the add9 on beat 4 into the chorus",
+    "sections": {
+      "intro": "Out, or a single cello note under the piano",
+      "verse": "Two bows per bar at a low dynamic, below the vocal",
+      "pre_chorus": "The pad rises an octave and adds the ninth",
+      "chorus": "Two bows per bar with four-note voicings and the top line doubled by the violas",
+      "bridge": "Out; a solo cello holds the root",
+      "breakdown": "Out entirely",
+      "solo": "The pad returns under the piano solo at verse level",
+      "outro": "A final sustained tonic with a slow diminuendo"
+    },
+    "dynamics": "All notes at 3-5; the beat-3 bow is slightly louder than the beat-1 bow, and the swell is written rather than played",
+    "register": "MIDI 40..84 (cello root to violin top; middle C = 60 = C3)",
+    "harmony": "Root, third, fifth and octave with the ninth at cadences; close position in the upper voices and open in the bass; no doubled thirds low down",
+    "interplay": "Sits above the vocal and never in it; the cello locks with the bass root and both bows land with the piano half notes so the pad never pulses",
+    "fake_signs": [
+      "A pad that attacks on every beat",
+      "Strings in the vocal's octave",
+      "A single sustained note with no voice-leading",
+      "A synth-string swell where the score asks for a bow change"
+    ],
+    "references": [
+      {
+        "artist": "Elton John",
+        "title": "Your Song",
+        "why": "A small string section that swells under the piano and voice"
+      },
+      {
+        "artist": "Adele",
+        "title": "When We Were Young",
+        "why": "Strings that stay under the lead until the last chorus"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 1982",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Jimmy Kachulis, The Songwriter's Workshop: Harmony, 2004",
+        "url": "",
+        "supports": "harmony, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Ballad-Songwriter/Strings/acoustic-ballad",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Strings",
+    "style": "acoustic-ballad",
+    "app_id": null,
+    "also_called": [
+      "solo cello under guitar",
+      "unplugged strings"
+    ],
+    "era_region": "US and UK, 1970-present",
+    "tempo_bpm": [
+      68,
+      84
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the bow changes under the guitar's thumb",
+    "setup": "A solo cello, or two cellos in unison, recorded close; no section and no vibrato on the long notes, and the bow changes are hidden under the guitar's arpeggio",
+    "skeleton": "One long cello note per bar under the guitar: the root on beat 1 held to beat 3, then the fifth held to the bar line; the line moves only at a phrase end",
+    "figure_length_bars": 2,
+    "repetition": "The same two long notes per bar for a whole verse; the cello is a floor for the guitar, not a counter-melody",
+    "variation": "The second note of the bar moves from the fifth to the ninth, or the phrase ends on the third",
+    "phrase_ends": "Bar 4 holds the fifth through the bar line; bar 8 steps down from the octave to the fifth as the chorus arrives",
+    "sections": {
+      "intro": "Out; the guitar intro is alone",
+      "verse": "A single cello root and fifth under the guitar from verse 2",
+      "pre_chorus": "The cello moves to half notes and steps to the next root",
+      "chorus": "Two cellos, root and third, still one bow per bar",
+      "bridge": "Out, or one held note",
+      "breakdown": "Out",
+      "solo": "The cello holds the root under the solo",
+      "outro": "A final low tonic left to ring"
+    },
+    "dynamics": "One dynamic level per bar at 3-4; the bow change is inaudible and nothing accents",
+    "register": "MIDI 40..64 (cello below the vocal; middle C = 60 = C3)",
+    "harmony": "Root and fifth with the third only at a cadence; no vibrato-heavy romantic lines; the note is chosen to stay under the guitar's top voice",
+    "interplay": "Locks with the bass root and leaves the guitar's arpeggio and the vocal untouched; the bow change falls where the guitar has a bass note",
+    "fake_signs": [
+      "A full string section where the record has one cello",
+      "A counter-melody that competes with the vocal",
+      "A synth pad with no bow change",
+      "Vibrato on every note of a quiet verse"
+    ],
+    "references": [
+      {
+        "artist": "James Taylor",
+        "title": "Fire and Rain",
+        "why": "Strings that enter late and stay under the voice"
+      },
+      {
+        "artist": "Elton John",
+        "title": "Your Song",
+        "why": "A small section with the low strings under the piano"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Louis Potter Jr., The Art of Cello Playing, 1980",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 1982",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated study of ballad-songwriter string-section interplay found; the field is inferred from the genre description and the reference recordings",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Ballad-Songwriter/Strings/ballad-6-8",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Strings",
+    "style": "ballad-6-8",
+    "app_id": null,
+    "also_called": [
+      "six-eight string pad",
+      "slow-six strings"
+    ],
+    "era_region": "US, 1960-present",
+    "tempo_bpm": [
+      60,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; two dotted-quarter bows per bar",
+    "setup": "A small section with cellos on the root and violins divided; the bow changes on the two dotted-quarter beats and never inside them",
+    "skeleton": "Two bowed chords per bar, one at the start of each 3+3 group and each held for its group; the top voice arches to the octave in the second group so the bar breathes as two halves",
+    "figure_length_bars": 1,
+    "repetition": "The two-bow shape repeats for every bar; the 6/8 lilt comes from the harmonic rhythm rather than from the strings",
+    "variation": "The second group's top note moves to the ninth, and the last bar of a phrase re-bows on the fifth, octave and root",
+    "phrase_ends": "Bar 4 holds the second chord through the bar line; bar 8 re-bows both groups with a crescendo into the chorus",
+    "sections": {
+      "intro": "Out; the guitar or piano states the 6/8 figure",
+      "verse": "One low cello note per group with no violins",
+      "pre_chorus": "Violins enter with the third above the cello",
+      "chorus": "The full section, two chords per bar with the top voice on the octave",
+      "bridge": "A single sustained chord per bar",
+      "breakdown": "Out, or one cello note",
+      "solo": "The section returns under the solo at verse level",
+      "outro": "The last chord is held and left to decay"
+    },
+    "dynamics": "4-6 with the second chord of each bar a little louder; the swell is written across the two groups",
+    "register": "MIDI 40..84",
+    "harmony": "Root, third, fifth and octave with the ninth on the arch; the second group may invert; no doubled leading tone",
+    "interplay": "The bow changes land with the bass's two long notes; the section rises above the vocal only on the arch and drops under it elsewhere",
+    "fake_signs": [
+      "A 4/4 pad squeezed into 6/8",
+      "Six bows per bar",
+      "The strings playing the vocal melody",
+      "No arch, so the bar sounds like two equal halves"
+    ],
+    "references": [
+      {
+        "artist": "R.E.M.",
+        "title": "Everybody Hurts",
+        "why": "A string section that follows a slow 6/8 lilt"
+      },
+      {
+        "artist": "Percy Sledge",
+        "title": "When a Man Loves a Woman",
+        "why": "Slow six feel with long sustained chords"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 1982",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Jimmy Kachulis, The Songwriter's Workshop: Harmony, 2004",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "No dedicated study of ballad-songwriter string-section interplay found; the field is inferred from the genre description and the reference recordings",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Ballad-Songwriter/Strings/waltz-3-4",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Strings",
+    "style": "waltz-3-4",
+    "app_id": null,
+    "also_called": [
+      "waltz violin line",
+      "three-four strings"
+    ],
+    "era_region": "UK and US, 1965-present",
+    "tempo_bpm": [
+      72,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; one bow per bar, no waltz lilt in the strings",
+    "setup": "A solo violin, or violin and viola, recorded close; the bow is changed per bar in the verse so the waltz pulse stays with the bass and piano",
+    "skeleton": "A solo violin line: the third on beat 1 held through beat 2, then the fifth on beat 3 held to the bar line; two bow strokes per bar and never the oom-pah",
+    "figure_length_bars": 1,
+    "repetition": "The two notes per bar return for the whole verse; the violin is a line, not a pad, and it never plays the oom-pah",
+    "variation": "The beat-3 note rises from the fifth to the sixth, or the bar re-bows the third on beat 2",
+    "phrase_ends": "Bar 4 holds the fifth into the next bar; bar 8 re-bows the third on beat 2, steps to the sixth on beat 3 and falls to the fifth",
+    "sections": {
+      "intro": "Out; the piano or guitar states the waltz",
+      "verse": "One violin note on beat 1 and one on beat 3, no vibrato",
+      "pre_chorus": "The line moves up an octave and the bow changes on beat 2",
+      "chorus": "Violin and viola in thirds, still two notes per bar",
+      "bridge": "A single held note per bar",
+      "breakdown": "Out",
+      "solo": "The violin holds the root under the solo",
+      "outro": "The line descends to the tonic and holds"
+    },
+    "dynamics": "3-5 with one bow per note; no accent on beat 1 that the bass does not have",
+    "register": "MIDI 62..84 (violin above the vocal in the chorus; middle C = 60 = C3)",
+    "harmony": "Third and fifth of the chord with the sixth as a passing tone; no double stops in the verse; the line avoids the vocal's octave",
+    "interplay": "The beat-1 note lands with the bass oom, the beat-3 note answers the piano's pah, and the verse line never attacks beat 2",
+    "fake_signs": [
+      "A string pad with a bow change on every beat",
+      "A violin doubling the vocal",
+      "A 4/4 phrase in a three-beat bar",
+      "Vibrato on every note"
+    ],
+    "references": [
+      {
+        "artist": "Leonard Cohen",
+        "title": "Famous Blue Raincoat",
+        "why": "A waltz that leaves the middle open for the voice"
+      },
+      {
+        "artist": "Elliott Smith",
+        "title": "Waltz #2 (XO)",
+        "why": "A three-four line that steps into the next bar"
+      },
+      {
+        "artist": "The Beatles",
+        "title": "Norwegian Wood (This Bird Has Flown)",
+        "why": "A light three-four accompaniment with space between the beats"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ivan Galamian, Principles of Violin Playing and Teaching, 1962",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 1982",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated study of ballad-songwriter string-section interplay found; the field is inferred from the genre description and the reference recordings",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Ballad-Songwriter/Strings/folk-singer-songwriter",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Strings",
+    "style": "folk-singer-songwriter",
+    "app_id": null,
+    "also_called": [
+      "fiddle answer",
+      "folk string line"
+    ],
+    "era_region": "US and UK, 1962-present",
+    "tempo_bpm": [
+      72,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the fiddle follows the singer, not a click",
+    "setup": "A solo fiddle, close-miked with a little room; no vibrato on the long notes and a narrow bow stroke; the fiddle is a second voice, not a pad",
+    "skeleton": "Long bowed notes in the gaps of the vocal: the fifth on beat 3 held to the bar line, with a turn at the phrase end; the fiddle rests wherever the singer sings",
+    "figure_length_bars": 2,
+    "repetition": "The same single answer note for a whole verse; the fiddle speaks only where the voice stops",
+    "variation": "The answer ends with a turn to the third on the 'and' of 4, or the fifth is held through the phrase",
+    "phrase_ends": "Bar 4 holds the fifth into the next bar; bar 8 turns sixth, fifth and third in the last two beats and stops before the chorus",
+    "sections": {
+      "intro": "A four-bar fiddle line over the pattern, or out",
+      "verse": "One answer note per line, in the gaps",
+      "pre_chorus": "Usually none; the fiddle holds a long fifth",
+      "chorus": "The fiddle doubles the vocal an octave above, or adds a third below",
+      "bridge": "Out, or a single long note",
+      "breakdown": "Out",
+      "solo": "A full fiddle chorus over the pattern",
+      "outro": "The fiddle takes the last line alone and ends on the tonic"
+    },
+    "dynamics": "4-6; the bow attack is soft and the note grows, with no accent at the start",
+    "register": "MIDI 55..84",
+    "harmony": "Open-string drones under the line, fifths and thirds with the sixth as a passing tone; modal colour where the tune allows",
+    "interplay": "Answers the voice and never overlaps it; the fiddle's rests are the arrangement and it locks with the guitar's phrase ends",
+    "fake_signs": [
+      "A fiddle playing continuously under the vocal",
+      "Classical vibrato on a folk line",
+      "The fiddle doubling the guitar's arpeggio",
+      "A synth pad instead of a bow"
+    ],
+    "references": [
+      {
+        "artist": "Bob Dylan",
+        "title": "Hurricane",
+        "why": "A single violin line that answers the vocal without doubling it"
+      },
+      {
+        "artist": "Fairport Convention",
+        "title": "Matty Groves",
+        "why": "A fiddle that carries the tune between the sung lines"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Marion Thede, The Fiddle Book, 1967",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Ivan Galamian, Principles of Violin Playing and Teaching, 1962",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 1982",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "No dedicated study of ballad-songwriter string-section interplay found; the field is inferred from the genre description and the reference recordings",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Ballad-Songwriter/Strings/chamber-pop",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Strings",
+    "style": "chamber-pop",
+    "app_id": null,
+    "also_called": [
+      "written string arrangement",
+      "chamber strings"
+    ],
+    "era_region": "US and UK, 1995-present",
+    "tempo_bpm": [
+      65,
+      88
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; written parts, played straight",
+    "setup": "A sextet or small chamber group, close and room mics; the parts are written and doubled where the arrangement says so, with the middle of the texture kept open for the voice",
+    "skeleton": "A written four-part chord on beat 1 and a second colour chord on beat 3, each bowed and held; the inner voices move by step and the rhythm never changes inside the bar",
+    "figure_length_bars": 2,
+    "repetition": "The written cell returns for each section and changes with the arrangement rather than by improvisation",
+    "variation": "A four-note chord with the eleventh appears on beat 4 at a written swell, and the last bar of a section moves to the eleventh before resolving",
+    "phrase_ends": "Bar 4 adds a four-note eleventh chord on beat 4; bar 8 moves to the eleventh on beat 3 and resolves to the add9 on beat 4",
+    "sections": {
+      "intro": "The written intro chord with the piano",
+      "verse": "Four-part chords on beats 1 and 3 with one colour tone per bar",
+      "pre_chorus": "The inner voices move in contrary motion and the dynamic opens",
+      "chorus": "Wider spacing, the counter-line doubled by the violas",
+      "bridge": "A reduced two-part writing, or a new key",
+      "breakdown": "A written four-bar interlude without drums",
+      "solo": "Written accompaniment under the solo instrument",
+      "outro": "The intro voicing returns on the final chord with a fermata"
+    },
+    "dynamics": "Controlled 4-7; the arrangement writes the swell, so the players keep the touch even",
+    "register": "MIDI 48..84",
+    "harmony": "Root, third, fifth, octave and ninth in written four-part voicings; wide spacing with the middle open for the voice; no doubled thirds in the low register",
+    "interplay": "The beat-1 chord lands with the piano and bass; the beat-3 chord answers the vocal rather than the drums, and the middle of the texture stays clear",
+    "fake_signs": [
+      "A pad with no written inner movement",
+      "Strings in unison with the vocal",
+      "Improvised swells where the score is fixed",
+      "A drum kit driving a chamber arrangement"
+    ],
+    "references": [
+      {
+        "artist": "Sufjan Stevens",
+        "title": "Casimir Pulaski Day",
+        "why": "Written strings inside a small chamber arrangement"
+      },
+      {
+        "artist": "Belle and Sebastian",
+        "title": "Get Me Away from Here, I'm Dying",
+        "why": "A string line that answers the voice"
+      },
+      {
+        "artist": "Antony and the Johnsons",
+        "title": "Hope There's Someone",
+        "why": "Sparse, wide chords under an exposed voice"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 1982",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Norman Del Mar, Anatomy of the Orchestra, 1981",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Jimmy Kachulis, The Songwriter's Workshop: Harmony, 2004",
+        "url": "",
+        "supports": "harmony, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  }
+]

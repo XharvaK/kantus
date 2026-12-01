@@ -1,0 +1,514 @@
+[
+ {
+  "id": "MENA/Voices/maqsum",
+  "genre": "MENA",
+  "instrument": "Voices",
+  "style": "maqsum",
+  "app_id": null,
+  "also_called": ["jawab", "arabic backing vocals"],
+  "era_region": "Egypt and the eastern Arab world, 1900s to present",
+  "tempo_bpm": [90, 130],
+  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+  "feel": "straight",
+  "swing": "none; the voices are on the grid, and the expression comes from the vowel and the cut-off",
+  "setup": "Three backing singers, lead plus two, recorded close and dry. The answers are sung on an open 'ah' or 'ya leil', with a soft onset and a clean cut before the lead's next word.",
+  "skeleton": "The trio answers only at the end of the lead's line: a root, third and fifth on beat 4, held to the bar line, then silence for the first three beats. In the chorus the answer doubles to beat 3 and beat 4 with the top voice on the octave.",
+  "figure_length_bars": 1,
+  "repetition": "The one-bar answer repeats after each vocal line for the whole verse; the words change with the lead and the chord shape does not.",
+  "variation": "The answer starts on the 'and' of 3 instead of beat 4, the third moves to the top voice, or the trio cuts early and leaves the last sixteenth to the lead.",
+  "phrase_ends": "The last bar of a phrase answers twice, a third, fifth and octave then the tonic triad, and cuts with the band rather than ringing over the next line.",
+  "sections": {
+   "intro": "The trio hums the tonic under the taqsim, then drops out when the voice enters.",
+   "verse": "One answer a bar on beat 4, soft, never over the lead.",
+   "pre_chorus": "The answer moves earlier to the 'and' of 3 and the vowel opens.",
+   "chorus": "Two answers a bar, octave on top, louder and higher.",
+   "bridge": "The trio holds a sustained chord under the instrumental lead.",
+   "breakdown": "Tacet for the drum solo; a single 'ah' on the re-entry.",
+   "solo": "Short answers at the soloist's phrase ends only.",
+   "outro": "The tonic triad holds and cuts with the final dum."
+  },
+  "dynamics": "Verse 3 to 4, chorus 5 to 6; the top voice is the strongest and the inner voices stay even so the chord reads as one sound.",
+  "register": "MIDI 48..77 (C2 to F5; middle C = 60 = C3)",
+  "harmony": "Chord-relative triads with the third following the chord: minor over Dm and Gm, major over Bb and C. The top voice takes the octave in the chorus and the group never doubles the lead in the same octave.",
+  "interplay": "Answers the lead and leaves the last word of each line alone; locks with the darbuka's phrase ends and never sings through the darbuka fill.",
+  "fake_signs": [
+   "The trio singing through the lead's last word",
+   "All three voices on the same note in the verse",
+   "A wide vibrato on every answer",
+   "A chord on every beat of a slow maqsum",
+   "The answer louder than the lead"
+  ],
+  "references": [
+   {"artist": "Umm Kulthum", "title": "Darit el-Ayyam", "why": "The chorus answers the lead only at phrase ends"},
+   {"artist": "Abdel Halim Hafez", "title": "Qari'at al-Fingan", "why": "A close trio under a long maqsum vocal"},
+   {"artist": "Fairuz", "title": "Waraqu al-Asfar", "why": "A light group answer with the top voice on the octave"}
+  ],
+  "sources": [
+   {"source": "Johnny Farraj and Sami Abu Shumays, Inside Arabic Music, 2019", "url": "", "supports": "skeleton, sections, harmony, interplay"},
+   {"source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996", "url": "", "supports": "harmony, sections"},
+   {"source": "Ali Jihad Racy, Making Music in the Arab World: The Culture and Artistry of Tarab, 2003", "url": "", "supports": "sections, dynamics"},
+   {"source": "Scott L. Marcus, Music in Egypt: Experiencing Music, Expressing Culture, 2007", "url": "", "supports": "interplay, sections"}
+  ],
+  "confidence": {"skeleton": "medium", "sections": "medium", "harmony": "medium", "interplay": "medium"}
+ },
+ {
+  "id": "MENA/Voices/baladi",
+  "genre": "MENA",
+  "instrument": "Voices",
+  "style": "baladi",
+  "app_id": null,
+  "also_called": ["baladi chorus"],
+  "era_region": "Egypt, 1900s to present",
+  "tempo_bpm": [80, 120],
+  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+  "feel": "straight",
+  "swing": "none; the answer sits behind the beat and is pulled by the doubled dum",
+  "setup": "A low alto and tenor group of three or four, recorded dark and close. The vowels are round and the answers are short, so the group sounds like weight under the voice rather than a choir.",
+  "skeleton": "A low four-voice chord on beat 1, held through the first half, then a second chord on beat 4 that leans into the doubled dum. The group never answers on beats 2 and 3.",
+  "figure_length_bars": 1,
+  "repetition": "The two-chord bar repeats through the verse; the group follows the harmony and keeps the same late timing on beat 4.",
+  "variation": "The beat-4 answer moves to the 'e' of 4, the flat seventh drops out of the top voice, or the group holds only the first chord for a quiet pass.",
+  "phrase_ends": "The last bar answers on beat 4 with a fourth, fifth, octave and flat seventh, an open suspension over the final dum.",
+  "sections": {
+   "intro": "The group holds the tonic chord under the melody's first phrase.",
+   "verse": "Two chords a bar, low, with the beat-4 answer late.",
+   "pre_chorus": "The top voice takes the flat seventh and the chord grows heavier.",
+   "chorus": "Both chords louder, the octave on top and the answer on the 'e' of 4.",
+   "bridge": "The group drops to a tonic drone while the melody moves to maqsum.",
+   "breakdown": "Tacet through the drum solo.",
+   "solo": "A single low 'ah' under the solo's first phrase.",
+   "outro": "The tonic chord holds through the last doubled dum."
+  },
+  "dynamics": "Verse 3, chorus 5, with the beat-4 chord stronger than the first; the group swells into the doubled dum and drops at the bar line.",
+  "register": "MIDI 43..72 (G1 to C4; middle C = 60 = C3)",
+  "harmony": "Chord-relative clusters with the third following the chord. The flat seventh is a colour on the beat-4 chord, never a chord tone on beat 1.",
+  "interplay": "Locks with the bass and the frame drum on the doubled dum; leaves the teks and the ornaments to the riq and stays out of the lead's octave.",
+  "fake_signs": [
+   "A bright choir sound over the doubled dum",
+   "An answer on every beat",
+   "The group singing the lead's melody in unison",
+   "A major third on a minor cadence",
+   "A straight, on-the-beat answer that kills the weight"
+  ],
+  "references": [
+   {"artist": "Muhammad Abdel Wahab", "title": "'Aziza", "why": "A low chorus weighting the doubled dum"},
+   {"artist": "Hassan al-Haffar", "title": "Talumuni Wa Lam Tarthu Li Hali", "why": "A slow baladi with a dark group answer"},
+   {"artist": "Muhammad Khayri", "title": "Qadd Malik Ya Hilwa", "why": "A folk baladi where the group answers on beat 4"}
+  ],
+  "sources": [
+   {"source": "Johnny Farraj and Sami Abu Shumays, Inside Arabic Music, 2019", "url": "", "supports": "skeleton, sections, harmony, interplay"},
+   {"source": "Scott L. Marcus, Music in Egypt: Experiencing Music, Expressing Culture, 2007", "url": "", "supports": "sections, interplay"},
+   {"source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996", "url": "", "supports": "harmony, sections"}
+  ],
+  "confidence": {"skeleton": "medium", "sections": "medium", "harmony": "medium", "interplay": "medium"}
+ },
+ {
+  "id": "MENA/Voices/saidi",
+  "genre": "MENA",
+  "instrument": "Voices",
+  "style": "saidi",
+  "app_id": null,
+  "also_called": ["tahtib chorus"],
+  "era_region": "Upper Egypt, 1900s to present",
+  "tempo_bpm": [100, 140],
+  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+  "feel": "straight",
+  "swing": "none; the shout is on the grid and the power comes from unison, not from a lilt",
+  "setup": "A male chorus of six to eight in octaves, recorded live and slightly distant. No vibrato, chest voice, and the shout is one syllable, not a word.",
+  "skeleton": "The chorus answers on the middle dum pair alone: root and octave on the 'and' of 2 and again on beat 3. Nothing sounds on beats 1 and 2, and nothing fills the gap after the pair.",
+  "figure_length_bars": 1,
+  "repetition": "The pair is answered the same way for the whole tahtib section; the leader changes the call and the chorus keeps the two shouts.",
+  "variation": "A third shout on the 'and' of 4, the octave dropped to the root alone, or the chorus doubling the leader's last syllable in unison.",
+  "phrase_ends": "The tahtib break ends with the root alone on the 'and' of 4, a low shout that closes the call before the mizmar returns.",
+  "sections": {
+   "intro": "The leader calls, the chorus answers the pair once, then silence.",
+   "verse": "Two shouts a bar on the middle pair, no harmony.",
+   "pre_chorus": "A third shout is added on the 'and' of 4 and the chorus grows louder.",
+   "chorus": "The pair is shouted at full voice with the claps.",
+   "bridge": "Tahtib break: the chorus and claps only, no drum.",
+   "breakdown": "Call and response with the leader, one bar each.",
+   "solo": "The chorus answers the mizmar's phrases on the pair.",
+   "outro": "The root alone on the last 'and' of 4, then silence."
+  },
+  "dynamics": "Both shouts at 7 to 8, the third shout at 5; the pair is equal and loud, the rest is silence.",
+  "register": "MIDI 48..72 (C2 to C4; middle C = 60 = C3)",
+  "harmony": "Unison in octaves, root and octave on the pair, with the third only when the leader's line needs it. No chord and no seventh.",
+  "interplay": "Locks with the claps and the darbuka's middle pair; leaves beats 1 and 2 to the leader and never sings through the mizmar's answer.",
+  "fake_signs": [
+   "A mixed choir with vibrato on a tahtib shout",
+   "An answer on beats 1 and 2 instead of the middle pair",
+   "A three-part chord where the style wants unison",
+   "The chorus singing over the leader's call",
+   "A quiet, polite shout"
+  ],
+  "references": [
+   {"artist": "Abdel Halim Hafez", "title": "Sawwah", "why": "A full saidi with the chorus on the middle pair"},
+   {"artist": "Abdel Halim Hafez", "title": "Zayy el-Hawa", "why": "A tahtib-style answer with claps"},
+   {"artist": "Hossam Ramzy", "title": "Saaidi", "why": "The percussion cycle the shout answers"}
+  ],
+  "sources": [
+   {"source": "Scott L. Marcus, Music in Egypt: Experiencing Music, Expressing Culture, 2007", "url": "", "supports": "sections, interplay, skeleton"},
+   {"source": "Johnny Farraj and Sami Abu Shumays, Inside Arabic Music, 2019", "url": "", "supports": "skeleton, harmony"},
+   {"source": "Ali Jihad Racy, Making Music in the Arab World: The Culture and Artistry of Tarab, 2003", "url": "", "supports": "dynamics, sections"}
+  ],
+  "confidence": {"skeleton": "medium", "sections": "medium", "harmony": "medium", "interplay": "medium"}
+ },
+ {
+  "id": "MENA/Voices/malfuf",
+  "genre": "MENA",
+  "instrument": "Voices",
+  "style": "malfuf",
+  "app_id": null,
+  "also_called": ["malfouf chorus"],
+  "era_region": "Egypt and the Levant, 1900s to present",
+  "tempo_bpm": [110, 150],
+  "meters": [{"meter": "2/4", "grouping": "3+3+2"}],
+  "feel": "straight",
+  "swing": "none; short straight shouts with the last two sixteenths empty",
+  "setup": "A small group of three or four, recorded close and dry. The answer is a closed 'hey' on a triad, not a sustained vowel, and it stops dead before the next stroke.",
+  "skeleton": "A three-part 'hey' on the two teks, with the last two sixteenths of the cycle empty. In one variation the group starts on the dum instead of answering it.",
+  "figure_length_bars": 1,
+  "repetition": "The same two shouts repeat for the whole verse and chorus; the group varies the vowel, not the rhythm.",
+  "variation": "The first shout moves back to the dum, the second shout softens, or the group answers only the first tek for one pass.",
+  "phrase_ends": "A three-stroke tag at bar 4, the plain cell at bar 8, and a final tonic triad on the last dum.",
+  "sections": {
+   "intro": "The group shouts the two teks once with the darbuka, then waits.",
+   "verse": "Two shouts a bar, closed vowels, no sustain.",
+   "pre_chorus": "The shouts move to the dum and the first tek and grow louder.",
+   "chorus": "Both shouts at full voice with the claps.",
+   "bridge": "A switch to a 4/4 answer for 4 bars, then back.",
+   "breakdown": "Tacet behind the drum break, one shout on the return.",
+   "solo": "The group answers the soloist's two-bar phrases.",
+   "outro": "The tonic triad on the last dum, cut dead."
+  },
+  "dynamics": "First shout 6, second 5, chorus 7; the group never sustains, so the silence after each shout is as audible as the chord.",
+  "register": "MIDI 48..74 (C2 to D4; middle C = 60 = C3)",
+  "harmony": "Chord-relative triads on root, third and fifth, with the third following the chord. No seventh and no octave doublings, because the shout has to stay narrow.",
+  "interplay": "Answers the darbuka's two teks and never sings on the dum unless the arrangement calls for it; leaves the last two sixteenths to the drum.",
+  "fake_signs": [
+   "A sustained choir note in a cycle that needs short shouts",
+   "An answer on every stroke of the bar",
+   "Wide vibrato on a closed vowel",
+   "A four-part chord where three voices are enough",
+   "No silence at the end of the cycle"
+  ],
+  "references": [
+   {"artist": "Fairuz", "title": "Ya Dara Duri Fina", "why": "A short group answer inside the malfuf cell"},
+   {"artist": "Umm Kulthum", "title": "Amal Hayati", "why": "Malfuf in a longer form with the chorus answering the voice"},
+   {"artist": "El-Funoun Ensemble", "title": "Tulbah", "why": "A folk group shout over the three-stroke cycle"}
+  ],
+  "sources": [
+   {"source": "Johnny Farraj and Sami Abu Shumays, Inside Arabic Music, 2019", "url": "", "supports": "sections, harmony"},
+   {"source": "Johnny Farraj, MaqamWorld, iqa' pages, 2001-2018", "url": "https://www.maqamworld.com/en/iqaa.php", "supports": "skeleton"},
+   {"source": "No dedicated vocal transcription for malfuf found; the two-shout placement follows the iqa' and the recordings above", "url": "", "supports": "skeleton, variation, dynamics"}
+  ],
+  "confidence": {"skeleton": "low", "sections": "medium", "harmony": "medium", "interplay": "medium"}
+ },
+ {
+  "id": "MENA/Voices/ayoub",
+  "genre": "MENA",
+  "instrument": "Voices",
+  "style": "ayoub",
+  "app_id": null,
+  "also_called": ["zar chant response"],
+  "era_region": "Egypt and North Africa, 1900s to present",
+  "tempo_bpm": [100, 150],
+  "meters": [{"meter": "2/4", "grouping": "4+4"}],
+  "feel": "straight",
+  "swing": "none; the response sits on the two dums and is held, so the loop never hurries",
+  "setup": "A chant group of men and women in octaves, unaccompanied or over the def. Chest voice, no vibrato, and one long breath per response.",
+  "skeleton": "A two-note response on the two dums: root on beat 1 and fifth on beat 2, each held through the beat. The group repeats it until the leader changes the line.",
+  "figure_length_bars": 1,
+  "repetition": "The response repeats without variation for 16 or 32 bars; the leader's call is the only thing that changes.",
+  "variation": "The second note falls to the fourth, the octave drops to the root alone, or the group takes a breath and leaves one bar silent.",
+  "phrase_ends": "There is no internal phrase end; the chant ends on a held tonic that releases with the final dum or fades under the loop.",
+  "sections": {
+   "intro": "The leader calls, the group answers the two notes once and holds.",
+   "verse": "The response repeats on the dums, no ornament.",
+   "pre_chorus": "The group moves to the fourth on the second dum and grows louder.",
+   "chorus": "The response is at full voice with the claps.",
+   "bridge": "The leader sings alone while the group holds a tonic drone.",
+   "breakdown": "Drums and claps only, the group silent.",
+   "solo": "The group answers the soloist's call at the end of each phrase.",
+   "outro": "The tonic holds and fades under the loop."
+  },
+  "dynamics": "A flat 5 to 6 with no accents inside the phrase; the swell comes from more voices joining, not from louder individuals.",
+  "register": "MIDI 48..72 (C2 to C4; middle C = 60 = C3)",
+  "harmony": "Root and fifth in octaves, with the fourth as the only alternative. No third and no seventh, so the response stays open over any chord the leader implies.",
+  "interplay": "Locks with the def and claps on the two dums by holding across them; leaves every tek to the darbuka and every ornament to the leader.",
+  "fake_signs": [
+   "A rhythmic response that fills the teks",
+   "A new harmony on every bar",
+   "A solo voice standing out of the group",
+   "Vibrato on a chant note",
+   "A choral crescendo at the end of every four bars"
+  ],
+  "references": [
+   {"artist": "Noureddine Khourshid", "title": "Atani Zamani", "why": "A chant leader and a group response over a fixed loop"},
+   {"artist": "Sheikh Hamza Shakkur", "title": "Tajallat Wa-njalat Laylan", "why": "A long trance with the response unbroken"},
+   {"artist": "Hossam Ramzy", "title": "Zaar", "why": "The loop the chant sits on"}
+  ],
+  "sources": [
+   {"source": "Johnny Farraj and Sami Abu Shumays, Inside Arabic Music, 2019", "url": "", "supports": "skeleton, sections, harmony, interplay"},
+   {"source": "Ali Jihad Racy, Making Music in the Arab World: The Culture and Artistry of Tarab, 2003", "url": "", "supports": "sections, dynamics"},
+   {"source": "Scott L. Marcus, Music in Egypt: Experiencing Music, Expressing Culture, 2007", "url": "", "supports": "interplay, sections"}
+  ],
+  "confidence": {"skeleton": "medium", "sections": "medium", "harmony": "medium", "interplay": "medium"}
+ },
+ {
+  "id": "MENA/Voices/masmoudi",
+  "genre": "MENA",
+  "instrument": "Voices",
+  "style": "masmoudi",
+  "app_id": null,
+  "also_called": ["masmoudi saghir chorus"],
+  "era_region": "Egypt and the eastern Arab world, 1900s to present",
+  "tempo_bpm": [70, 110],
+  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+  "feel": "straight",
+  "swing": "none; long sustained chords, the group moving with the harmony and not with the drum",
+  "setup": "A four-part group of mixed voices, recorded in a warm room with a long natural tail. Soft onsets, no vibrato, and the group is mixed as a bed under the lead.",
+  "skeleton": "The 4/4 masmoudi saghir, not the 8-beat kebir: one four-note chord on beat 1, held for the whole bar under the tarab voice, with a re-attack on beat 3 only when the phrase needs air. The group never answers inside the vocal line.",
+  "figure_length_bars": 1,
+  "repetition": "The sustained chord repeats bar by bar and changes only with the harmony; the group is a bed, not a call and response.",
+  "variation": "A re-attack on beat 3, the flat seventh moved to the top voice at a cadence, or the group thinning to three voices under a quiet line.",
+  "phrase_ends": "The last bar moves to a flat seventh cluster on beat 3 and holds, a suspension that sets up the final cadence on the tonic.",
+  "sections": {
+   "intro": "The group enters on the tonic after the orchestra's first phrase.",
+   "verse": "One chord a bar, long, under the voice.",
+   "pre_chorus": "A re-attack on beat 3 and the chord opens to four voices.",
+   "chorus": "The chord is louder and the top voice takes the octave.",
+   "bridge": "The group drops to a tonic drone under a taqsim.",
+   "breakdown": "Tacet through the drum solo, then a two-bar re-entry.",
+   "solo": "A sustained tonic under the soloist, no movement.",
+   "outro": "The tonic chord holds through the last three dums and releases."
+  },
+  "dynamics": "A flat 3 to 5 with a slow swell inside each bar, the peak after the drum's beat 3; the group never accents an attack.",
+  "register": "MIDI 45..72 (A1 to C4; middle C = 60 = C3)",
+  "harmony": "Four-note chords with the third following the chord and the seventh only as a cadential suspension. The group avoids the lead's octave and stays below the strings.",
+  "interplay": "Locks with the string pad and the bass on the harmony; leaves every drum stroke and every vocal ornament to the lead and the percussion.",
+  "fake_signs": [
+   "A rhythmic chorus under a slow tarab voice",
+   "A new chord on every beat",
+   "A hard attack on a sustained bed",
+   "The group singing above the strings",
+   "A wide vibrato that makes the chord beat"
+  ],
+  "references": [
+   {"artist": "Muhammad Abdel Wahab", "title": "Bint el-Balad", "why": "A sustained chorus under a slow orchestral verse"},
+   {"artist": "Umm Kulthum", "title": "Ruba'iyyat al-Khayam", "why": "Long vocal phrases over a held choral bed"},
+   {"artist": "Sabah Fakhri", "title": "Zarani al-Mahbub", "why": "A heavy masmoudi with the group at full voice"}
+  ],
+  "sources": [
+   {"source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996", "url": "", "supports": "harmony, sections"},
+   {"source": "Ali Jihad Racy, Making Music in the Arab World: The Culture and Artistry of Tarab, 2003", "url": "", "supports": "sections, dynamics"},
+   {"source": "Johnny Farraj and Sami Abu Shumays, Inside Arabic Music, 2019", "url": "", "supports": "skeleton, interplay"}
+  ],
+  "confidence": {"skeleton": "medium", "sections": "medium", "harmony": "medium", "interplay": "medium"}
+ },
+ {
+  "id": "MENA/Voices/chaabi",
+  "genre": "MENA",
+  "instrument": "Voices",
+  "style": "chaabi",
+  "app_id": null,
+  "also_called": ["moroccan chaabi chorus"],
+  "era_region": "Morocco, 1960s to present",
+  "tempo_bpm": [90, 130],
+  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+  "feel": "straight",
+  "swing": "none; the group sings behind the percussion, with the syllables pushed off the beat",
+  "setup": "A unison group of men, recorded live and close, shouting the refrain with the lead. No harmony and no vibrato; the power comes from the number of voices on one note.",
+  "skeleton": "A single line, not a chord: tonic, second, third and back, with short syllables on the offbeats. The group sings the refrain an octave below the lead and stops where the lead takes a breath.",
+  "figure_length_bars": 1,
+  "repetition": "The refrain line repeats for minutes at a wedding, and the group ornaments it by shouting harder rather than changing the notes.",
+  "variation": "The last two notes fall to the third and second, a fourth is added at the top of the phrase, or the group drops out for a bar and lets the lead answer alone.",
+  "phrase_ends": "The refrain ends on the tonic with the drum tag, and the long finale repeats the last bar with the group louder each time.",
+  "sections": {
+   "intro": "The lead states the refrain, the group joins on the second line.",
+   "verse": "The group answers the lead's line in unison, no harmony.",
+   "pre_chorus": "The group climbs to the fourth and the syllables shorten.",
+   "chorus": "Full unison shout with the tar and darbuka accents.",
+   "bridge": "The group drops out for the oud and qanun exchange.",
+   "breakdown": "A cappella lead, then the group re-enters on the refrain.",
+   "solo": "The group shouts the refrain under the solo.",
+   "outro": "The refrain repeats and ends on the tonic with the drum tag."
+  },
+  "dynamics": "Verse 5, chorus 7 to 8; the group is a wall of one note, and the loudest moment is the first syllable of the refrain.",
+  "register": "MIDI 48..74 (C2 to D4; middle C = 60 = C3)",
+  "harmony": "A unison line on the maqam's tonic, second, third and fourth, with no chord. The third is the maqam's third and is never forced major.",
+  "interplay": "Locks with the lead's breath and the tar's accents; leaves the ornaments to the lead, the oud and the qanun, and never harmonises the refrain.",
+  "fake_signs": [
+   "A four-part choir on a unison refrain",
+   "Smooth legato syllables where the style shouts",
+   "The group singing through the lead's breath",
+   "A major third forced over a minor refrain",
+   "A quiet, blended group in the chorus"
+  ],
+  "references": [
+   {"artist": "Nass El Ghiwane", "title": "Essiniya", "why": "A group refrain shouted over the percussion"},
+   {"artist": "Hajja El Hamdaouia", "title": "Mahmouma", "why": "A lead and group exchange in the chaabi refrain"},
+   {"artist": "Najat Aatabou", "title": "J'en ai marre", "why": "A modern chaabi with a loud unison chorus"}
+  ],
+  "sources": [
+   {"source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006", "url": "", "supports": "era_region, sections"},
+   {"source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996", "url": "", "supports": "harmony"},
+   {"source": "No dedicated vocal transcription for Moroccan chaabi found; the unison refrain is inferred from the recordings above", "url": "", "supports": "skeleton, harmony, dynamics, variation"}
+  ],
+  "confidence": {"skeleton": "low", "sections": "medium", "harmony": "low", "interplay": "medium"}
+ },
+ {
+  "id": "MENA/Voices/khaleeji",
+  "genre": "MENA",
+  "instrument": "Voices",
+  "style": "khaleeji",
+  "app_id": null,
+  "also_called": ["sawt chorus", "gulf chorus"],
+  "era_region": "The Arabian Gulf, mid 1900s to present",
+  "tempo_bpm": [75, 130],
+  "meters": [{"meter": "6/8", "grouping": "6+6"}],
+  "feel": "straight",
+  "swing": "none; the 6/8 is two groups of three eighths and the group answers on the dums",
+  "setup": "A small mixed group of four to six, recorded warm and close, with the lead in front. The answers are on open vowels and the tawshih close is sung in a tighter three-part harmony.",
+  "skeleton": "The group answers on the first dum of the cycle and again on the second eighth of the second group, a three-part chord each time, held for the rest of the group. Between answers the claps and oud are audible.",
+  "figure_length_bars": 1,
+  "repetition": "The answer repeats through the sawt verse; the group changes the vowel at the tawshih and keeps the same two entries.",
+  "variation": "The second answer moves to the first eighth of the group, the octave is added at the top, or the group drops out and lets the oud answer alone.",
+  "phrase_ends": "The tawshih closes on a brighter root, fifth and octave and cuts with the final dum; the group does not hold over the claps.",
+  "sections": {
+   "intro": "The group hums the tonic under the oud taqsim, then drops out.",
+   "verse": "Two answers a bar, soft, on the dums.",
+   "pre_chorus": "The octave is added and the second answer moves forward.",
+   "chorus": "Both answers louder with the claps and the tabl.",
+   "bridge": "A new cycle with the group on a single sustained chord.",
+   "breakdown": "Tacet behind the claps and mirwas.",
+   "solo": "Short answers to the oud solo at phrase ends.",
+   "outro": "The tawshih chord holds through the last dum and cuts."
+  },
+  "dynamics": "Verse 4, chorus 6, with the first answer of each group stronger; the group never covers the lead's line.",
+  "register": "MIDI 50..77 (D2 to F5; middle C = 60 = C3)",
+  "harmony": "Chord-relative triads with the third following the chord; the tawshih close adds the octave at the top. No seventh in the answers.",
+  "interplay": "Locks with the oud and the first dum of each group; leaves the sixteenth between the eighths to the claps and the lead's ornaments.",
+  "fake_signs": [
+   "A 4/4 chorus that ignores the 6/8 groups",
+   "The group singing through every clap",
+   "A single voice standing out of the answer",
+   "A major third in the vocal answer over a minor sawt",
+   "A tawshih close sung with no harmonic lift"
+  ],
+  "references": [
+   {"artist": "Mohammed Abdu", "title": "Al Amaken", "why": "The group answers the lead on the dums"},
+   {"artist": "Talal Maddah", "title": "Maqadir", "why": "A sawt with a soft chorus under a long verse"},
+   {"artist": "Miami Band", "title": "Shiloha Sheila", "why": "A modern dance arrangement with a bright group answer"}
+  ],
+  "sources": [
+   {"source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006", "url": "", "supports": "era_region, sections"},
+   {"source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996", "url": "", "supports": "harmony, sections"},
+   {"source": "Mary Ellen Donald, Arabic Tambourine, 1985, which includes the Saudi and 6/8 rhythms", "url": "", "supports": "skeleton"},
+   {"source": "Johnny Farraj and Sami Abu Shumays, Inside Arabic Music, 2019", "url": "", "supports": "interplay, harmony"}
+  ],
+  "confidence": {"skeleton": "medium", "sections": "medium", "harmony": "medium", "interplay": "medium"}
+ },
+ {
+  "id": "MENA/Voices/rai",
+  "genre": "MENA",
+  "instrument": "Voices",
+  "style": "rai",
+  "app_id": null,
+  "also_called": ["rai backing vocals"],
+  "era_region": "Western Algeria, 1970s to present",
+  "tempo_bpm": [95, 140],
+  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+  "feel": "straight",
+  "swing": "none; straight 16ths, the group pad on the beat and the answer just ahead of it",
+  "setup": "A modern backing stack of four voices, or two singers doubled, recorded bright and dry with a short plate. The pad is an open 'ah', the answer a short syllable, and the stack sits behind the lead in the mix.",
+  "skeleton": "A four-note 'ah' bed on beat 1 and a short three-note answer on beat 4, both behind the lead. The group never takes the hook and never answers inside the lead's line.",
+  "figure_length_bars": 1,
+  "repetition": "The pad repeats through the verse and chorus; the answer moves earlier in the chorus and the harmony thickens.",
+  "variation": "The answer moves to the 'and' of 3, the pad drops out for the pre-chorus, or the top voice doubles the lead's last note.",
+  "phrase_ends": "The chorus tag holds the tonic cluster through beats 2 and 4 and cuts with the band on the final hit.",
+  "sections": {
+   "intro": "The stack enters under the accordion hook, one chord a bar.",
+   "verse": "Pad on beat 1, low, with a short answer on beat 4.",
+   "pre_chorus": "The pad drops out and the answer moves to the 'and' of 3.",
+   "chorus": "Full stack, octave on top, the answer doubled by the lead.",
+   "bridge": "The stack drops out for the rap verse and returns on the last bar.",
+   "breakdown": "Tacet behind voice and synth.",
+   "solo": "A long tonic cluster under the solo.",
+   "outro": "The tonic cluster holds and cuts with the final cadence."
+  },
+  "dynamics": "Verse 3 to 4, chorus 6; the pad swells after the beat and the answer is short and soft, so the lead stays on top.",
+  "register": "MIDI 48..74 (C2 to D4; middle C = 60 = C3)",
+  "harmony": "Chord-relative clusters with the third following the chord, and no seventh, so the pad cannot collide with the lead's melodic seventh. The answer uses the third and fifth only.",
+  "interplay": "Locks with the bass cell and the chord changes; leaves the backbeat to the bendir and the hook to the accordion and the lead.",
+  "fake_signs": [
+   "A gospel-sized stack on a sparse rai verse",
+   "A pad on every 16th",
+   "The group doubling the hook instead of answering it",
+   "Sevenths stacked under a modal lead",
+   "A wide, slow vibrato on a dry pop stack"
+  ],
+  "references": [
+   {"artist": "Khaled", "title": "Didi", "why": "A backing stack behind a dance hook"},
+   {"artist": "Rachid Taha", "title": "Ya Rayah", "why": "A modern arrangement with an 'ah' pad under the lead"},
+   {"artist": "Cheb Mami", "title": "Parisien du Nord", "why": "A production where the stack and drum machine share the bed"}
+  ],
+  "sources": [
+   {"source": "Marc Schade-Poulsen, Men and Popular Music in Algeria: The Social Significance of Rai, 1999", "url": "", "supports": "sections, interplay"},
+   {"source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006", "url": "", "supports": "era_region"},
+   {"source": "No dedicated vocal-arrangement source for rai found; the pad and answer are inferred from the recordings above", "url": "", "supports": "skeleton, harmony, dynamics, variation"}
+  ],
+  "confidence": {"skeleton": "low", "sections": "medium", "harmony": "low", "interplay": "medium"}
+ },
+ {
+  "id": "MENA/Voices/dabke",
+  "genre": "MENA",
+  "instrument": "Voices",
+  "style": "dabke",
+  "app_id": null,
+  "also_called": ["dabke chorus"],
+  "era_region": "The Levant, 1900s to present",
+  "tempo_bpm": [110, 150],
+  "meters": [{"meter": "6/8", "grouping": "6+6"}],
+  "feel": "straight",
+  "swing": "none; straight 6/8, the shout on the stomp and nothing between",
+  "setup": "A group of eight or more, men and women in octaves, recorded live with the dancers. Open vowels, chest voice, no vibrato, and the shout is timed to the stomp.",
+  "skeleton": "A group shout in octaves on the first dum of each 6/16 group: tonic in the first group and fourth in the second, each cut before the next stroke. Nothing sounds between the shouts except the claps.",
+  "figure_length_bars": 1,
+  "repetition": "The two shouts repeat for the whole refrain and the dance break, sometimes for many minutes; the group varies volume, not placement.",
+  "variation": "The second shout rises to the fifth, the group turns down through fifth, fourth and third, or it drops out for a bar and lets the mijwiz call.",
+  "phrase_ends": "The refrain ends on the fourth with the stomp, and the finale repeats the last group and stops on the tonic.",
+  "sections": {
+   "intro": "The mijwiz calls, the group answers the stomp once.",
+   "verse": "Two shouts a bar, tonic and fourth, under the lead.",
+   "pre_chorus": "The second shout rises to the fifth and the group grows louder.",
+   "chorus": "Full group at the stomp with the claps and the mijwiz.",
+   "bridge": "Dance break: the group and claps only.",
+   "breakdown": "The group drops out, then re-enters on the refrain.",
+   "solo": "The group shouts the refrain under the mijwiz solo.",
+   "outro": "The last group repeats and stops on the tonic with the stomp."
+  },
+  "dynamics": "Both shouts at 7 to 8, the third at 5; the group is one block and the silence after each shout is part of the rhythm.",
+  "register": "MIDI 48..72 (C2 to C4; middle C = 60 = C3)",
+  "harmony": "Unison in octaves, root and fourth then root and fifth, with no chord. The third appears only in the closing turn and is the maqam's third.",
+  "interplay": "Locks with the stomp, the claps and the mijwiz; leaves the teks and the last group to the percussion and never harmonises the shout.",
+  "fake_signs": [
+   "A mixed choir singing harmony on a unison shout",
+   "The group sustaining through the stomp",
+   "An answer on every sixteenth",
+   "A soft, blended group in the dance break",
+   "A tempo that drifts from the dancers"
+  ],
+  "references": [
+   {"artist": "Fairuz", "title": "Dal'ouna", "why": "A group shout timed to the Levantine stomp"},
+   {"artist": "Fares Karam", "title": "El Tannoura", "why": "A modern dabke with a loud unison chorus"},
+   {"artist": "Omar Souleyman", "title": "Warni Warni", "why": "A fast dance where the shout drives the line"}
+  ],
+  "sources": [
+   {"source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006", "url": "", "supports": "era_region, sections"},
+   {"source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996", "url": "", "supports": "harmony, sections"},
+   {"source": "Johnny Farraj and Sami Abu Shumays, Inside Arabic Music, 2019", "url": "", "supports": "skeleton, interplay"}
+  ],
+  "confidence": {"skeleton": "medium", "sections": "medium", "harmony": "medium", "interplay": "medium"}
+ }
+]

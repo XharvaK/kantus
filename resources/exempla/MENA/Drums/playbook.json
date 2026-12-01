@@ -1,0 +1,963 @@
+[
+  {
+    "id": "MENA/Drums/maqsum",
+    "genre": "MENA",
+    "instrument": "Drums",
+    "style": "maqsum",
+    "app_id": null,
+    "also_called": [
+      "maqsoum",
+      "maksum",
+      "wahda wa nisf"
+    ],
+    "era_region": "Egypt and the eastern Arab world, 1900s to present",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the 16ths are straight, with tiny human push on the teks",
+    "setup": "Kit translation of darbuka, riq and frame drum: kick as the dum, snare as the tek, closed hats as the riq's 16th jingles, side stick or rim for a softer tek, one crash for section starts. Tune the snare dry and short so a tek reads as a stroke.",
+    "skeleton": "Kick on beat 1 and beat 3 (the two dums). Snare on the 'and' of 1, the 'and' of 2 and beat 4 (the teks). Hats or riq keep an 8th pulse in the verse and 16ths in the chorus, with the offbeats slightly brighter. Nothing lands on every quarter note.",
+    "figure_length_bars": 2,
+    "repetition": "The 1-bar cell repeats for a whole verse; the riq density and the teks change, the dum skeleton does not.",
+    "variation": "Adds a tek on the 'and' of 3, opens the riq on the last 'and', or drops the hats for a bar and lets the frame drum carry the pulse.",
+    "phrase_ends": "A one-beat tek pickup at bar 4; a two-dum qafla at bar 8; long vamps end on a unison dum.",
+    "sections": {
+      "intro": "Darbuka alone or with riq for 4 bars, then the full band enters on a dum.",
+      "verse": "Sparse cell, soft teks, riq at moderate density, bass on the two dums.",
+      "pre_chorus": "Drummer adds ornaments around the teks, riq opens, bass climbs to the dominant.",
+      "chorus": "Fuller darbuka, riq 16ths, bass more active, keys in block chords, claps on the dum.",
+      "bridge": "A new iqa' or a displaced maqsum, with a melodic taqsim over it.",
+      "breakdown": "Drum solo or percussion break, then a one-bar qafla.",
+      "solo": "Darbuka solo over the cycle, band marking the downbeats.",
+      "outro": "Repeat the dum-tek call, then a final unison dum."
+    },
+    "dynamics": "Dum 8 to 9, tek 6 to 7, riq 4 to 6, ghost teks 2 to 3; the dum is the only strong accent.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks with the bass on both dums; leaves the teks to the riq and the melody; answers the vocal at phrase ends instead of filling over it.",
+    "fake_signs": [
+      "A four-on-the-floor kick under a maqsum melody",
+      "Snare on 2 and 4 with no tek ornament and no dum on beat 3",
+      "Hats at one flat velocity on every 16th",
+      "Bass playing a note on every 8th instead of locking to the two dums",
+      "A Western tom fill every four bars in place of a qafla"
+    ],
+    "references": [
+      {
+        "artist": "Umm Kulthum",
+        "title": "Darit el-Ayyam",
+        "why": "A long tarab maqsum where the cycle stays put under a changing vocal"
+      },
+      {
+        "artist": "Abdel Halim Hafez",
+        "title": "Qari'at al-Fingan",
+        "why": "Darbuka ornaments around the teks while the bass holds the dums"
+      },
+      {
+        "artist": "Fairuz",
+        "title": "Waraqu al-Asfar",
+        "why": "A light maqsum with riq and frame drum under a close vocal"
+      },
+      {
+        "artist": "Ahmad Adaweya",
+        "title": "Ana Bahibb el-Gedid",
+        "why": "A street-pop maqsum with a hard first dum"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Johnny Farraj, MaqamWorld, iqa' pages, 2001-2018",
+        "url": "https://www.maqamworld.com/en/iqaa.php",
+        "supports": "skeleton, variation, phrase_ends"
+      },
+      {
+        "source": "Mary Ellen Donald, Doumbec Delight, 1976, and Arabic Tambourine, 1985",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Hossam Ramzy, Rhythms of the Nile: Introduction to Egyptian Dance Rhythms, ARC Music, 1998",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Scott L. Marcus, Music in Egypt: Experiencing Music, Expressing Culture, 2007",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Johnny Farraj and Sami Abu Shumays, Inside Arabic Music, 2019",
+        "url": "",
+        "supports": "interplay, repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "MENA/Drums/baladi",
+    "genre": "MENA",
+    "instrument": "Drums",
+    "style": "baladi",
+    "app_id": null,
+    "also_called": [
+      "masmoudi saghir",
+      "baladi rhythm",
+      "small masmoudi"
+    ],
+    "era_region": "Egypt, 1900s to present",
+    "tempo_bpm": [
+      80,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; heavy and even, with a little weight on the first dum",
+    "setup": "Kit translation of darbuka and riq: kick as the dum, snare as the tek, closed hats as the riq, frame drum on the first dum if available. The kick needs a deep, round tone so the doubled dum reads as weight.",
+    "skeleton": "Kick on beat 1 and the 'and' of 1 (the doubled dum), snare on the 'and' of 2, kick on beat 3, snare on beat 4. Hats keep an 8th pulse. The second dum is softer than the first.",
+    "figure_length_bars": 2,
+    "repetition": "The cell repeats for the whole verse; the drummer ornaments the teks, not the dum pair.",
+    "variation": "Adds a ghost tek on the 'a' of 4, a kick pickup on the last 16th, or a frame-drum slap on the second dum.",
+    "phrase_ends": "A one-beat tek pickup at bar 4; a two-dum qafla at bar 8; the final refrain ends on the first dum.",
+    "sections": {
+      "intro": "Darbuka and riq state the doubled dum, then the melody enters.",
+      "verse": "Heavy first dum, softer second dum and teks, bass on the dums.",
+      "pre_chorus": "Drummer adds teks between the dums, bass walks to the next root.",
+      "chorus": "More riq density, accented first dum, bass octave or fifth, keys fuller.",
+      "bridge": "A shift to maqsum or saidi, then back to baladi.",
+      "breakdown": "Drum solo over the baladi cycle, melody resting.",
+      "solo": "Darbuka or riq solo, band marking the first dum.",
+      "outro": "The doubled dum repeated, then a final dum and tonic."
+    },
+    "dynamics": "First dum 8 to 9, second dum 6 to 7, tek 6, riq 4 to 6; the first dum carries the weight.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks with the bass on the doubled dum and beat 3; leaves the teks to the riq and the melody; does not crowd the vocal.",
+    "fake_signs": [
+      "Only one dum at the start, which turns baladi into maqsum",
+      "A rock backbeat on 2 and 4 over the doubled dum",
+      "Bass popping the second dum instead of holding its weight",
+      "Riq 16ths at full brightness under a quiet verse"
+    ],
+    "references": [
+      {
+        "artist": "Muhammad Abdel Wahab",
+        "title": "'Aziza",
+        "why": "The classic baladi instrumental with a clear doubled dum"
+      },
+      {
+        "artist": "Hassan al-Haffar",
+        "title": "Talumuni Wa Lam Tarthu Li Hali",
+        "why": "A vocal baladi where the drummer ornaments without moving the dums"
+      },
+      {
+        "artist": "Muhammad Khayri",
+        "title": "Qadd Malik Ya Hilwa",
+        "why": "A light baladi with riq and frame drum"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Johnny Farraj, MaqamWorld, iqa' pages, 2001-2018",
+        "url": "https://www.maqamworld.com/en/iqaa.php",
+        "supports": "skeleton, variation, phrase_ends"
+      },
+      {
+        "source": "Mary Ellen Donald, Doumbec Delight, 1976, and Arabic Tambourine, 1985",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Hossam Ramzy, Rhythms of the Nile: Introduction to Egyptian Dance Rhythms, ARC Music, 1998",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Scott L. Marcus, Music in Egypt: Experiencing Music, Expressing Culture, 2007",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "MENA/Drums/saidi",
+    "genre": "MENA",
+    "instrument": "Drums",
+    "style": "saidi",
+    "app_id": null,
+    "also_called": [
+      "sa'idi",
+      "saidii",
+      "upper Egyptian"
+    ],
+    "era_region": "Upper Egypt, 1900s to present",
+    "tempo_bpm": [
+      100,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the middle dum pair is the strongest point",
+    "setup": "Kit translation of darbuka, riq and tabl: kick as the dum, snare as the tek, closed hats as the riq, a low tom or floor tom for the second middle dum. The kit must make the middle dum pair obvious.",
+    "skeleton": "Kick on beat 1, snare on the 'and' of 1, kick on the 'and' of 2 and beat 3 (the middle dum pair), snare on beat 4. Hats keep an 8th pulse. The two middle dums are the signature and must be even.",
+    "figure_length_bars": 2,
+    "repetition": "The cell repeats; the drummer varies the teks and the riq, not the middle pair.",
+    "variation": "Adds a ghost tek on the 'and' of 3, a kick pickup on the 'a' of 4, or a clap on the middle dums.",
+    "phrase_ends": "A one-beat tek pickup at bar 4; a middle-dum qafla at bar 8; the final refrain ends on the middle pair.",
+    "sections": {
+      "intro": "Mizmar call over darbuka, then the full cycle.",
+      "verse": "Moderate density, middle dum pair clear, bass on the dums.",
+      "pre_chorus": "Drum ornaments around the middle pair, mizmar holds a long tone.",
+      "chorus": "Full band, riq brighter, bass more active, claps on the middle dums.",
+      "bridge": "Tahtib break with drum and claps only.",
+      "breakdown": "Darbuka solo over the cycle, middle pair as anchor.",
+      "solo": "Mizmar or darbuka solo, band marking the middle dums.",
+      "outro": "Final middle dum pair, then a unison dum."
+    },
+    "dynamics": "Middle dums 8 to 9, first dum 8, tek 6 to 7, riq 4 to 6; the middle pair is the loudest event.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks with the bass on the middle dum pair; leaves the teks to the riq and the mizmar; the claps double the middle dums.",
+    "fake_signs": [
+      "The middle dum pair played as one dum and one tek",
+      "A straight 2 and 4 rock backbeat instead of the saidi cycle",
+      "Mizmar phrasing that ignores the drum's middle pair",
+      "Bass playing through the middle dums instead of landing on them"
+    ],
+    "references": [
+      {
+        "artist": "Abdel Halim Hafez",
+        "title": "Sawwah",
+        "why": "A saidi cycle with a clear middle dum pair under the vocal"
+      },
+      {
+        "artist": "Abdel Halim Hafez",
+        "title": "Zayy el-Hawa",
+        "why": "A lively saidi that modulates with maqsum"
+      },
+      {
+        "artist": "Hossam Ramzy",
+        "title": "Saaidi",
+        "why": "A percussion demonstration of the cycle and its ornaments"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Johnny Farraj, MaqamWorld, iqa' pages, 2001-2018",
+        "url": "https://www.maqamworld.com/en/iqaa.php",
+        "supports": "skeleton, variation, phrase_ends"
+      },
+      {
+        "source": "Mary Ellen Donald, Doumbec Delight, 1976, and Arabic Tambourine, 1985",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Hossam Ramzy, Rhythms of the Nile: Introduction to Egyptian Dance Rhythms, ARC Music, 1998",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Scott L. Marcus, Music in Egypt: Experiencing Music, Expressing Culture, 2007",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "MENA/Drums/malfuf",
+    "genre": "MENA",
+    "instrument": "Drums",
+    "style": "malfuf",
+    "app_id": null,
+    "also_called": [
+      "laff",
+      "malfouf"
+    ],
+    "era_region": "Egypt and the eastern Arab world, 1900s to present",
+    "tempo_bpm": [
+      110,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "3+3+2"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; short and cyclical, with a light lift on the teks",
+    "setup": "Kit translation of darbuka and riq: kick as the dum, snare as the tek, closed hats or tambourine as the riq. The kit plays a three-stroke cell, not a full bar of backbeat.",
+    "skeleton": "Kick on beat 1, snare on the 'a' of 1 and the 'and' of 2. Hats keep a light 8th pulse. The cell is 3+3+2, three strokes and a short rest, and it repeats every bar.",
+    "figure_length_bars": 2,
+    "repetition": "The three-stroke cell repeats for the whole section; the drummer adds one ornament per pass at most.",
+    "variation": "Adds a soft tek on the last 16th, a kick pickup on the final 16th, or a tambourine shake on the second tek.",
+    "phrase_ends": "A short tag at bar 4; the cell repeated at bar 8; the final bar ends on the dum.",
+    "sections": {
+      "intro": "Drum states the three-stroke cell, then the melody enters.",
+      "verse": "Light cell, soft teks, bass on the dum.",
+      "pre_chorus": "Drummer adds a tek between the strokes, bass moves to the dominant.",
+      "chorus": "Fuller riq, accented dum, bass more active, melody higher.",
+      "bridge": "A switch to a 4/4 cycle, then back.",
+      "breakdown": "Drum and claps only.",
+      "solo": "Darbuka solo over the cell.",
+      "outro": "The cell slows, then a final dum."
+    },
+    "dynamics": "Dum 8 to 9, teks 6 to 7, riq 4 to 5; the dum and the first tek are the strong points.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks with the bass on the dum; leaves the two teks to the drum; the melody answers the cell, not the bar line.",
+    "fake_signs": [
+      "Playing the three strokes as a straight 4/4 rock beat",
+      "A bass note on each tek, which crowds the cell",
+      "Riq accenting every stroke at the same weight",
+      "A long 8-bar drum fill in a cycle that needs a short tag"
+    ],
+    "references": [
+      {
+        "artist": "Fairuz",
+        "title": "Ya Dara Duri Fina",
+        "why": "A short malfuf cell under a close vocal"
+      },
+      {
+        "artist": "Umm Kulthum",
+        "title": "Amal Hayati",
+        "why": "Malfuf used inside a longer vocal form"
+      },
+      {
+        "artist": "El-Funoun Ensemble",
+        "title": "Tulbah",
+        "why": "A folk ensemble treatment of the cycle"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Johnny Farraj, MaqamWorld, iqa' pages, 2001-2018",
+        "url": "https://www.maqamworld.com/en/iqaa.php",
+        "supports": "skeleton, variation, phrase_ends"
+      },
+      {
+        "source": "Mary Ellen Donald, Doumbec Delight, 1976, and Arabic Tambourine, 1985",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Hossam Ramzy, Rhythms of the Nile: Introduction to Egyptian Dance Rhythms, ARC Music, 1998",
+        "url": "",
+        "supports": "skeleton, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "MENA/Drums/ayoub",
+    "genre": "MENA",
+    "instrument": "Drums",
+    "style": "ayoub",
+    "app_id": null,
+    "also_called": [
+      "ayyub",
+      "zar",
+      "zaar"
+    ],
+    "era_region": "Egypt and the eastern Arab world, 1900s to present",
+    "tempo_bpm": [
+      100,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; rapid and even, with no swing",
+    "setup": "Kit translation of darbuka and frame drum: kick as the dum, snare as the tek, frame drum or tambourine for the claps. The kick must be short so the two dums can breathe.",
+    "skeleton": "Kick on beat 1 and on the 'a' of 1 (the last 16th before beat 2), snare on beat 2 with light kas on the 'and' of 1 and the 'and' of 2. Hats keep a light 8th pulse. The loop is two dums, one tek and two kas, and it stays fixed.",
+    "figure_length_bars": 2,
+    "repetition": "The 1-bar loop repeats for many bars; the drummer changes only the ornaments and the dynamic level.",
+    "variation": "Adds a ghost tek on the 'e' of 2, a kick pickup on the last 16th, or a clap on the second dum.",
+    "phrase_ends": "A short tag at bar 4; the loop continues at bar 8; the final bar ends on the second dum or fades.",
+    "sections": {
+      "intro": "Frame drum or darbuka alone states the loop, then claps enter.",
+      "verse": "Steady loop, soft teks, bass on the dums.",
+      "pre_chorus": "Drummer adds ornaments, claps thicken.",
+      "chorus": "Full loop with accented dums, brighter riq, bass octave.",
+      "bridge": "The loop continues under a chant or solo.",
+      "breakdown": "Drum and claps only, tempo steady.",
+      "solo": "Darbuka solo over the loop.",
+      "outro": "The loop stops on a final dum or fades under the chant."
+    },
+    "dynamics": "Dums 8 to 9, teks 5 to 7, claps 6 to 8; the two dums carry the trance.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks with the bass on the two dums; leaves the teks to the frame drum; the chant sits above the loop.",
+    "fake_signs": [
+      "A 4/4 pop beat instead of the two-dum 2/4 loop",
+      "Bass playing on the teks and blurring the dums",
+      "A fill every four bars in a trance loop that should stay steady",
+      "Riq and claps at the same accent, with no dum weight"
+    ],
+    "references": [
+      {
+        "artist": "Noureddine Khourshid",
+        "title": "Atani Zamani",
+        "why": "A Sufi treatment of the ayoub loop"
+      },
+      {
+        "artist": "Sheikh Hamza Shakkur",
+        "title": "Tajallat Wa-njalat Laylan",
+        "why": "A chant over the zar cycle"
+      },
+      {
+        "artist": "Hossam Ramzy",
+        "title": "Zaar",
+        "why": "A percussion demonstration of the loop and its ornaments"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Johnny Farraj, MaqamWorld, iqa' pages, 2001-2018",
+        "url": "https://www.maqamworld.com/en/iqaa.php",
+        "supports": "skeleton, variation, phrase_ends"
+      },
+      {
+        "source": "Mary Ellen Donald, Doumbec Delight, 1976, and Arabic Tambourine, 1985",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Hossam Ramzy, Rhythms of the Nile: Introduction to Egyptian Dance Rhythms, ARC Music, 1998",
+        "url": "",
+        "supports": "skeleton, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "MENA/Drums/masmoudi",
+    "genre": "MENA",
+    "instrument": "Drums",
+    "style": "masmoudi",
+    "app_id": null,
+    "also_called": [
+      "masmudi",
+      "masmoudi saghir",
+      "masmudi saghir"
+    ],
+    "era_region": "Egypt and the eastern Arab world, 1900s to present",
+    "tempo_bpm": [
+      70,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; slow and weighty, with a long swing-free pulse",
+    "setup": "Kit translation of darbuka and riq: kick as the dum, snare as the tek, closed hats as the riq, low tom for extra weight. The kit plays the masmoudi saghir, not a fast pop groove.",
+    "skeleton": "Masoudi saghir, the 4/4 form of masmoudi (baladi plus one tek); masmoudi kebir is the separate 8-beat cycle. Kick on beat 1, the 'and' of 1 and beat 3. Snare on the 'and' of 2, beat 4 and the 'and' of 4. Hats keep an 8th pulse. The third dum on beat 3 is essential.",
+    "figure_length_bars": 2,
+    "repetition": "The cell repeats for long stretches; the drummer ornaments the teks and the riq, not the dums.",
+    "variation": "Adds a kick pickup on the last 16th, a stronger final tek, or a frame-drum slap on the first dum.",
+    "phrase_ends": "A one-beat tek pickup at bar 4; a three-dum qafla at bar 8; the final refrain ends on the first dum.",
+    "sections": {
+      "intro": "Full percussion states the cycle, then the orchestra enters.",
+      "verse": "Weighty dums, soft teks, bass on the dums, keys sustained.",
+      "pre_chorus": "Drummer adds ornaments around the teks, bass climbs.",
+      "chorus": "Fuller riq, accented dums, bass more active, melody higher.",
+      "bridge": "A lighter 4/4 cycle or a taqsim, then back.",
+      "breakdown": "Drum solo over the compressed cycle.",
+      "solo": "Darbuka solo, band marking the dums.",
+      "outro": "The three dums slow, then a final unison dum."
+    },
+    "dynamics": "Dums 8 to 9, teks 5 to 6, riq 3 to 5; the dums are heavy and the teks stay soft.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks with the bass on the three dums; leaves the teks to the riq and the melody; the bass holds through the bar instead of popping.",
+    "fake_signs": [
+      "Treating the compressed 4/4 as a fast pop groove",
+      "Missing the third dum on beat 3",
+      "Bass playing short pops instead of weighty notes",
+      "A busy 16th riq under a slow tarab vocal"
+    ],
+    "references": [
+      {
+        "artist": "Muhammad Abdel Wahab",
+        "title": "Bint el-Balad",
+        "why": "A long masmoudi saghir with the dums spread across the cycle"
+      },
+      {
+        "artist": "Muhammad Abdel Wahab",
+        "title": "Khayyi Khayyi",
+        "why": "A vocal masmoudi with a heavy first dum"
+      },
+      {
+        "artist": "Umm Kulthum",
+        "title": "Ruba'iyyat al-Khayam",
+        "why": "A slow tarab setting of the cycle"
+      },
+      {
+        "artist": "Sabah Fakhri",
+        "title": "Zarani al-Mahbub",
+        "why": "A muwashah with a clear masmoudi framework"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Johnny Farraj, MaqamWorld, iqa' pages, 2001-2018",
+        "url": "https://www.maqamworld.com/en/iqaa.php",
+        "supports": "skeleton, variation, phrase_ends"
+      },
+      {
+        "source": "Mary Ellen Donald, Doumbec Delight, 1976, and Arabic Tambourine, 1985",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Hossam Ramzy, Rhythms of the Nile: Introduction to Egyptian Dance Rhythms, ARC Music, 1998",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Johnny Farraj and Sami Abu Shumays, Inside Arabic Music, 2019",
+        "url": "",
+        "supports": "interplay, repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "MENA/Drums/chaabi",
+    "genre": "MENA",
+    "instrument": "Drums",
+    "style": "chaabi",
+    "app_id": null,
+    "also_called": [
+      "chaabi marocain",
+      "moroccan chaabi",
+      "shaabi"
+    ],
+    "era_region": "Morocco, Casablanca and Rabat, 1920s to present",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a springy push against the bar line, not triplet swing",
+    "setup": "Kit translation of darbuka and tar: kick as the dum, snare as the tek, closed hats as the tar's edge, tambourine for the frame-drum shimmer. The kit should push against the voice rather than sit in a fixed backbeat.",
+    "skeleton": "Kick on beat 1 and beat 3, with syncopated pickups on the 'a' of 1 and the 'a' of 3. Snare on beat 2, the 'and' of 2 and beat 4. Hats keep an 8th pulse with brighter offbeats. The accents shift against the Western bar line.",
+    "figure_length_bars": 2,
+    "repetition": "The cell repeats, but the drummer re-ornaments it every pass; the tar and tambourine carry the small shifts.",
+    "variation": "Moves the syncopated kick from the 'a' of 1 to the 'a' of 2, adds a ghost tek on the 'and' of 4, or drops the hats for a bar.",
+    "phrase_ends": "A busy one-beat tag at bar 4; a percussion cadence at bar 8; the final refrain ends on a unison dum.",
+    "sections": {
+      "intro": "Oud or qanun taqsim over a light percussion bed.",
+      "verse": "Voice and oud, light darbuka, bass on the roots.",
+      "pre_chorus": "Percussion thickens, qanun answers the voice.",
+      "chorus": "Full ensemble, tar and darbuka accents, bass more active, violin doubling.",
+      "bridge": "Instrumental exchange between oud, qanun and violin.",
+      "breakdown": "Percussion feature or a cappella vocal line.",
+      "solo": "Oud or qanun solo over the cycle.",
+      "outro": "Repeated refrain with percussion ornaments, then a final cadence."
+    },
+    "dynamics": "Dum 7 to 9, tek 5 to 7, tar 4 to 6; accents shift, so no single stroke is always loudest.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks with the bass on the root motion; leaves the ornaments to the oud and qanun; pushes against the vocal rather than filling under it.",
+    "fake_signs": [
+      "A straight rock or pop backbeat under the ornamented vocal",
+      "Bass playing a Western root-fifth pattern with no shifted accents",
+      "Qanun and oud both playing continuous runs with no space for the voice",
+      "Percussion at one dynamic level through the whole song"
+    ],
+    "references": [
+      {
+        "artist": "Nass El Ghiwane",
+        "title": "Essiniya",
+        "why": "A chaabi classic where the percussion pushes against the vocal"
+      },
+      {
+        "artist": "Hajja El Hamdaouia",
+        "title": "Mahmouma",
+        "why": "A voice-and-percussion argument over a springy 4/4"
+      },
+      {
+        "artist": "Najat Aatabou",
+        "title": "J'en ai marre",
+        "why": "A modern chaabi production with a hard-working darbuka"
+      },
+      {
+        "artist": "Jil Jilala",
+        "title": "Laayoune Ainiya",
+        "why": "A group treatment of the chaabi pulse"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "No dedicated kit transcription or method for Moroccan chaabi found; the figure rests on the recordings above and the ensemble descriptions in the Rough Guide",
+        "url": "",
+        "supports": "skeleton, variation, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "MENA/Drums/khaleeji",
+    "genre": "MENA",
+    "instrument": "Drums",
+    "style": "khaleeji",
+    "app_id": null,
+    "also_called": [
+      "khaliji",
+      "khaleegy",
+      "saudi",
+      "gulf"
+    ],
+    "era_region": "The Arabian Gulf, Saudi Arabia, Kuwait, Bahrain, UAE, 1900s to present",
+    "tempo_bpm": [
+      75,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a lilting 6/8 with a slight lift on the second group",
+    "setup": "Kit translation of mirwas, tabl and daff: kick as the dum, snare as the tek, closed hats as the mirwas edge, tambourine or shaker for the claps. The 6/8 frame is the bank's; Gulf players often teach the same shape in 2/4.",
+    "skeleton": "Kick on the first and third 16ths of each 6/16 group, snare on the fifth 16th of each group. Hats keep an 8th pulse and a shaker fills the gaps. The two groups are dum-dum-tek, dum-dum-tek.",
+    "figure_length_bars": 2,
+    "repetition": "The two-group cell repeats; the drummer varies the shaker and the second-group teks.",
+    "variation": "Adds a soft tek at the end of the first group, lifts the second tek, or adds a kick on the final 16th.",
+    "phrase_ends": "A rolling tag at bar 4; a two-group cadence at bar 8; the final refrain ends on the first dum.",
+    "sections": {
+      "intro": "Oud or violin taqsim over a light mirwas, then claps enter.",
+      "verse": "Sparse mirwas, voice and oud, bass on the roots.",
+      "pre_chorus": "Claps thicken, tabl enters, violin answers the voice.",
+      "chorus": "Full percussion, bass more active, violin doubling, claps on the dum.",
+      "bridge": "Instrumental or a new cycle, then back.",
+      "breakdown": "Claps and mirwas only.",
+      "solo": "Oud or violin solo over the cycle.",
+      "outro": "A tawshih-like closing phrase or a repeated refrain with claps."
+    },
+    "dynamics": "Dum 7 to 9, tek 5 to 7, claps 5 to 7, shaker 2 to 4; the first dum of each group is the anchor.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks with the bass on the two dums; leaves the teks to the mirwas; the claps fill the sherbaka role.",
+    "fake_signs": [
+      "A 4/4 pop beat that ignores the 6/8 sway",
+      "No clap or sherbaka layer in a dance arrangement",
+      "Bass playing a busy Western line under a slow sawt",
+      "Violin and oud both doubling the voice with no answer phrases"
+    ],
+    "references": [
+      {
+        "artist": "Mohammed Abdu",
+        "title": "Al Amaken",
+        "why": "A slow khaleeji ballad with a long, patient build"
+      },
+      {
+        "artist": "Talal Maddah",
+        "title": "Maqadir",
+        "why": "A classic Saudi song with a clear Gulf pulse"
+      },
+      {
+        "artist": "Miami Band",
+        "title": "Shiloha Sheila",
+        "why": "A fast khaleeji dance track with propulsive percussion"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "Mary Ellen Donald, Arabic Tambourine, 1985, which includes the Saudi and 6/8 rhythms",
+        "url": "",
+        "supports": "skeleton, variation"
+      },
+      {
+        "source": "No dedicated kit transcription of the 6/8 Gulf frame found; the 6/8 placement is the bank's adaptation of the 2/4 dum-dum-tek teaching",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "MENA/Drums/rai",
+    "genre": "MENA",
+    "instrument": "Drums",
+    "style": "rai",
+    "app_id": null,
+    "also_called": [
+      "raï",
+      "algerian rai",
+      "oran rai"
+    ],
+    "era_region": "Algeria, Oran and the diaspora, 1920s to present",
+    "tempo_bpm": [
+      95,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a hard 2 and 4 with a light push on the syncopated dums",
+    "setup": "Kit translation of bendir and darbuka: kick as the dum, snare as the tek, closed hats as the bendir's edge, tambourine for the frame shimmer. The kit can be hybrid with a drum machine, but the 2 and 4 must stay human.",
+    "skeleton": "Kick on beat 1 and beat 3, with syncopated dums on the 'a' of 1 and the 'a' of 3. Snare on beat 2 and beat 4, plus teks on the 'and' of 2 and the 'and' of 4. Hats keep an 8th pulse. The backbeat is strong but the dums are not four-on-the-floor.",
+    "figure_length_bars": 2,
+    "repetition": "The 2-bar cell repeats through verse and chorus; the drummer varies the fills and the hat density.",
+    "variation": "Adds a ghost tek on the 'and' of 4, softens the last backbeat, or doubles the kick on the final 16th.",
+    "phrase_ends": "A one-beat tag at bar 4; a two-beat snare tag at bar 8; the final chorus ends on a unison hit.",
+    "sections": {
+      "intro": "Synth or accordion hook over the drum cell.",
+      "verse": "Voice forward, light drums, bass on the root cell.",
+      "pre_chorus": "Drums build, synth pad opens, bass climbs.",
+      "chorus": "Full band, stronger 2 and 4, bass more active, synth or accordion hook.",
+      "bridge": "Instrumental solo or a rap verse over a stripped beat.",
+      "breakdown": "Voice and synth only, then drums return.",
+      "solo": "Accordion, synth or guitar solo over the cell.",
+      "outro": "Repeated chorus hook, then a final cadence."
+    },
+    "dynamics": "Backbeat 7 to 9, dums 7 to 8, teks 5 to 7, hats 4 to 6; the 2 and 4 are the loudest strokes.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks with the bass on the root cell; leaves the midrange to the voice and accordion; the guitar or synth answers at phrase ends.",
+    "fake_signs": [
+      "A generic four-on-the-floor dance beat with no rai swing",
+      "Bass playing a long Western melodic line instead of a short cell",
+      "No accordion or synth answer to the vocal",
+      "Drums at full density under the verse"
+    ],
+    "references": [
+      {
+        "artist": "Khaled",
+        "title": "Didi",
+        "why": "A rai hit with a hard 2 and 4 and a synth hook"
+      },
+      {
+        "artist": "Khaled",
+        "title": "Aicha",
+        "why": "A slower rai production with a clean backbeat"
+      },
+      {
+        "artist": "Rachid Taha",
+        "title": "Ya Rayah",
+        "why": "A rai-rock treatment with a driving kit"
+      },
+      {
+        "artist": "Cheb Mami",
+        "title": "Parisien du Nord",
+        "why": "A rai and hip-hop crossover with a programmed-but-human beat"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Marc Schade-Poulsen, Men and Popular Music in Algeria: The Social Significance of Rai, 1999",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "No dedicated drum transcription or method for rai found; the figure rests on the recordings above",
+        "url": "",
+        "supports": "skeleton, variation, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "MENA/Drums/dabke",
+    "genre": "MENA",
+    "instrument": "Drums",
+    "style": "dabke",
+    "app_id": null,
+    "also_called": [
+      "debke",
+      "dabka",
+      "line dance"
+    ],
+    "era_region": "Lebanon, Syria, Jordan, Palestine, 1900s to present",
+    "tempo_bpm": [
+      110,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a heavy stomp with a light second group",
+    "setup": "Kit translation of tabla, darbuka and claps: kick as the stomp dum, snare as the tek, closed hats as the riq, tambourine or claps for the line-dance pulse. The kick must be heavy enough for a room of dancers.",
+    "skeleton": "Kick on the first, third and ninth 16ths, snare on the fifth, seventh and eleventh. Hats keep an 8th pulse and a shaker fills the gaps. The pattern is D D T T D T across the two 6/16 groups.",
+    "figure_length_bars": 2,
+    "repetition": "The stomp repeats for the whole dance; the drummer adds teks and claps but keeps the first dum heavy.",
+    "variation": "Softens the second tek, adds a kick on the final 16th, or doubles the claps on the first group.",
+    "phrase_ends": "A short tag at bar 4; a stomp cadence at bar 8; the final refrain ends on the first dum.",
+    "sections": {
+      "intro": "Mijwiz call or drum stomp, then claps.",
+      "verse": "Voice over the stomp, light mijwiz answers.",
+      "pre_chorus": "Claps thicken, drum adds teks, bass climbs.",
+      "chorus": "Full band, accented stomp, mijwiz and voice in call and response.",
+      "bridge": "Dance break with claps and drum.",
+      "breakdown": "Drum and claps only, then full band.",
+      "solo": "Mijwiz or darbuka solo over the stomp.",
+      "outro": "Repeated refrain and a final stomp."
+    },
+    "dynamics": "Stomp 8 to 9, teks 6 to 7, claps 6 to 8, shaker 2 to 4; the first stomp is the loudest event.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks with the bass on the three dums; leaves the teks to the drum and claps; the mijwiz answers the stomp.",
+    "fake_signs": [
+      "A 4/4 pop beat instead of the 6/8 stomp",
+      "No clap layer under the dance break",
+      "Bass playing through the teks instead of landing on the dums",
+      "A rushed tempo that leaves the line dance behind"
+    ],
+    "references": [
+      {
+        "artist": "Fairuz",
+        "title": "Dal'ouna",
+        "why": "A Levantine dabke with a clear stomp and clap layer"
+      },
+      {
+        "artist": "Fares Karam",
+        "title": "El Tannoura",
+        "why": "A modern Lebanese dabke with a heavy tabla"
+      },
+      {
+        "artist": "Najwa Karam",
+        "title": "Saharni",
+        "why": "A dance-floor dabke with a strong first dum"
+      },
+      {
+        "artist": "Omar Souleyman",
+        "title": "Warni Warni",
+        "why": "A Syrian dabke with a hard, fast stomp"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Suhaila Salimpour, Rhythms, suhaila.com/rhythms, 2024",
+        "url": "https://suhaila.com/rhythms/",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "No dedicated drum transcription or method for dabke found; the figure rests on the recordings above and the 6/8 figure in Suhaila Salimpour's rhythm list",
+        "url": "",
+        "supports": "skeleton, variation, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  }
+]

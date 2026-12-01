@@ -1,0 +1,947 @@
+[
+  {
+    "id": "Caribbean/Keys/ska",
+    "genre": "Caribbean",
+    "instrument": "Keys",
+    "style": "ska",
+    "app_id": null,
+    "also_called": [
+      "first-wave ska keys",
+      "2-tone keyboard",
+      "offbeat piano"
+    ],
+    "era_region": "Jamaica, 1962-1967; UK 2-tone revival 1979-1983",
+    "tempo_bpm": [
+      140,
+      180
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the lift is the offbeat placement, not a swing)",
+    "setup": "Upright piano or a bright combo organ, no chorus, no reverb. Short decay and a hard attack; the chord is shorter than an 8th note.",
+    "skeleton": "Both hands play the offbeat 8ths (steps 3, 7, 11, 15). LH plays a root-fifth at MIDI 48-60; RH plays a root-fifth-octave stack at MIDI 60-79, above the bass and below the horn line. Nothing on the downbeat, and the chord is released before the next beat.",
+    "figure_length_bars": 1,
+    "repetition": "Strict: the same offbeat chord for a whole verse; the guitar doubles the same placement.",
+    "variation": "Adds a 9 or a 6 on one offbeat, turns a chord over, or drops one offbeat for a breath; one to three steps. It does not move to the downbeat.",
+    "phrase_ends": "Four stabs on the beats in bars 3 and 4, and a 9-6 run in the last beat of bar 8.",
+    "sections": {
+      "intro": "The skank alone or with the guitar, no horns.",
+      "verse": "Offbeat root-fifth in both hands, short and dry, no fills.",
+      "pre_chorus": "The last two bars add a 9 on the top of the chord.",
+      "chorus": "The chord moves up an octave, the horn line doubles the rhythm, the skank stays on the offbeat.",
+      "bridge": "Organ or piano solo over the verse skank.",
+      "breakdown": "Keys drop out for two bars, then the skank returns alone.",
+      "solo": "The solo doubles the offbeat rhythm at phrase ends.",
+      "outro": "Riff repeated, then a unison stop on beat 1."
+    },
+    "dynamics": "Even and short: 7 on the offbeat, 5-6 on the inner offbeats. No dynamic swell; the horn line supplies the shape.",
+    "register": "LH MIDI 48..60, RH MIDI 60..79; chorus RH to 84",
+    "harmony": "Root and fifth, with an octave on top. 9 and 6 are the only added colour; no thirds in the fixed figure because the chart moves between major and minor chords.",
+    "interplay": "Locks with the guitar skank on the same offbeat 8ths, an octave apart, and leaves beat 1 to the kick and bass. The RH register stays under the horn line and above the vocal's lower range.",
+    "fake_signs": [
+      "The chord on the downbeat, which turns ska into reggae.",
+      "Sustained chords that ring into the next beat.",
+      "A full close-voiced triad in the low register, which muddies the bass.",
+      "Organ pads under the verse instead of stabs.",
+      "A different rhythm in each bar instead of the offbeat loop."
+    ],
+    "references": [
+      {
+        "artist": "The Skatalites",
+        "title": "Guns of Navarone",
+        "why": "offbeat organ and piano under a horn riff"
+      },
+      {
+        "artist": "Toots and the Maytals",
+        "title": "54-46 Was My Number",
+        "why": "short offbeat chords at speed"
+      },
+      {
+        "artist": "The Wailers",
+        "title": "Simmer Down",
+        "why": "piano skank in the upper-mid register"
+      },
+      {
+        "artist": "The Specials",
+        "title": "A Message to You Rudy",
+        "why": "2-tone organ offbeat"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Jimmy Peart, How to Play Reggae Keyboard (Hal Leonard), 1999, ska and modern ska material",
+        "url": "",
+        "supports": "skeleton, variation, harmony"
+      },
+      {
+        "source": "Heather Augustyn, Ska: An Oral History, 2010",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Lloyd Bradley, Bass Culture: When Reggae Was King, 2000",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Caribbean/Keys/rocksteady",
+    "genre": "Caribbean",
+    "instrument": "Keys",
+    "style": "rocksteady",
+    "app_id": null,
+    "also_called": [
+      "rock steady keys",
+      "slow ska piano",
+      "soul reggae keys"
+    ],
+    "era_region": "Jamaica, 1966-1969",
+    "tempo_bpm": [
+      80,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, played slightly behind the beat)",
+    "setup": "Upright piano or a warm organ with no chorus, tone rolled back. The chord is fuller and longer than in ska but still short of a pad.",
+    "skeleton": "The skank moves to beats 2 and 4 (steps 5 and 13). LH holds a root-fifth at MIDI 48-60 with a 9 on top in the RH at 60-72, for two steps. Nothing on the offbeat 8ths; a third stab on beat 3 is the usual variation.",
+    "figure_length_bars": 1,
+    "repetition": "Strict over 2 or 4 bars, with one colour change on the repeat.",
+    "variation": "Drops the 9 to an octave, takes a 6 or a b7 on the last stab, or adds a third stab on beat 3; one to three steps.",
+    "phrase_ends": "A b7 colour on the last beat of bar 4 and a 9-8-5 run in bar 8.",
+    "sections": {
+      "intro": "Piano and guitar skank, bass alone, no horns.",
+      "verse": "Root-fifth on 2 and 4, 9 on top, two-step hold, no offbeat.",
+      "pre_chorus": "The last two bars add a third stab on beat 3 and a b7.",
+      "chorus": "The chord moves up, the horns enter, the skank stays on 2 and 4.",
+      "bridge": "Organ solo over the verse skank.",
+      "breakdown": "Keys out for two bars, then a single chord on beat 1.",
+      "solo": "The solo answers the skank in the gaps.",
+      "outro": "Fade on the chorus, or a stop on beat 1."
+    },
+    "dynamics": "Warm and even: 6 on the stabs, 5 on the inner chords. The chord is held for two steps, not four.",
+    "register": "LH MIDI 48..60, RH MIDI 60..79; chorus RH to 84",
+    "harmony": "Root, fifth and 9, with 6 and b7 as colour. The third is left to the guitar and the vocal, so the fixed figure stays quality-neutral.",
+    "interplay": "Locks with the guitar on 2 and 4 at the same placement, and leaves 1 and 3 to the bass and kick. The 9 sits above the vocal's midrange so the lyric stays clear.",
+    "fake_signs": [
+      "The skank on the offbeat 8ths, which is ska at the wrong tempo.",
+      "A four-step pad that fills the vocal's space.",
+      "Close triads in the low register.",
+      "A bright, chorused organ over a soft soul vocal.",
+      "A different voicing every bar, so there is no hook."
+    ],
+    "references": [
+      {
+        "artist": "Alton Ellis",
+        "title": "Rock Steady",
+        "why": "warm offbeat-2-and-4 piano under a soul vocal"
+      },
+      {
+        "artist": "The Paragons",
+        "title": "The Tide Is High",
+        "why": "a soft skank with a 9 on top"
+      },
+      {
+        "artist": "Desmond Dekker",
+        "title": "007 (Shanty Town)",
+        "why": "organ stabs on 2 and 4"
+      },
+      {
+        "artist": "Bob Andy",
+        "title": "I've Got to Go Back Home",
+        "why": "a warm, sparse keyboard part"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Jimmy Peart, How to Play Reggae Keyboard (Hal Leonard), 1999, skank and bubble chapters",
+        "url": "",
+        "supports": "skeleton, variation, harmony"
+      },
+      {
+        "source": "Lloyd Bradley, Bass Culture: When Reggae Was King, 2000",
+        "url": "",
+        "supports": "interplay, sections"
+      },
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae (3rd ed.), 2004",
+        "url": "",
+        "supports": "era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Caribbean/Keys/reggae-one-drop",
+    "genre": "Caribbean",
+    "instrument": "Keys",
+    "style": "reggae-one-drop",
+    "app_id": "reggaeSkank",
+    "also_called": [
+      "one drop keys",
+      "roots reggae organ",
+      "skank and bubble"
+    ],
+    "era_region": "Jamaica, 1968-1985",
+    "tempo_bpm": [
+      65,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, heavy and laid back)",
+    "setup": "Combo organ (Hammond or a clone) plus piano. The organ plays the bubble with a short percussive attack; the piano plays the skank with a dry, clipped tone. No chorus, no long reverb on the keys.",
+    "skeleton": "Right hand plays the skank on beats 2 and 4 (steps 5 and 13) at MIDI 64-79, short and dry. Left hand plays the organ bubble on the offbeat 8ths (steps 3, 7, 11, 15) at MIDI 48-60, a root-fifth stab. Beat 3 is left to the kick and the bass, and beat 1 is left to the vocal.",
+    "figure_length_bars": 1,
+    "repetition": "Very strict: the same bubble and skank for a whole verse; the arrangement changes by muting one of them.",
+    "variation": "Adds a 9 on the skank, turns a bubble chord over, or doubles the bubble into 8ths at the end of a phrase; one to three steps.",
+    "phrase_ends": "A b7 on the last stab of bar 4 and a doubled bubble with a 9-8-5 run in bar 8.",
+    "sections": {
+      "intro": "Organ bubble alone, or a single chord with delay.",
+      "verse": "Skank on 2 and 4 in the RH, bubble on the offbeat 8ths in the LH, beat 3 empty.",
+      "pre_chorus": "The bubble doubles into 8ths and the skank gains a 9.",
+      "chorus": "The skank moves up an octave, the bubble is louder, the horns answer.",
+      "bridge": "Dub section: the bubble drops out and only the skank remains, with echo.",
+      "breakdown": "Keys out for two bars, then a single b7 chord.",
+      "solo": "Melodica or horn solo over the skank; the keys add one 6 per phrase.",
+      "outro": "Stop on beat 3, or a fade with the delay tail."
+    },
+    "dynamics": "Skank 7-8, bubble 4-5. The skank is the loudest key event; the bubble is felt more than heard.",
+    "register": "LH MIDI 48..60, RH MIDI 60..79; chorus RH to 84",
+    "harmony": "Root, fifth and 9 on the skank; root and fifth on the bubble. 6 and b7 are colour on the last stab. No thirds in the fixed figure because the chart moves between major and minor chords.",
+    "interplay": "Locks with the guitar skank on 2 and 4 and with the bass root on 3. The bubble fills the offbeat 8ths but stays below the skank, and both leave beat 1 to the vocal.",
+    "fake_signs": [
+      "The skank on the offbeat 8ths instead of 2 and 4.",
+      "A sustained organ pad through the verse.",
+      "The bubble in the same register as the skank, so the two collide.",
+      "A chord on beat 3, which doubles the kick and the bass.",
+      "A different voicing every bar instead of a fixed hook."
+    ],
+    "references": [
+      {
+        "artist": "Bob Marley and the Wailers",
+        "title": "Stir It Up",
+        "why": "skank on 2 and 4 with an organ bubble"
+      },
+      {
+        "artist": "The Abyssinians",
+        "title": "Satta Massagana",
+        "why": "a slow bubble under vocal harmony"
+      },
+      {
+        "artist": "Burning Spear",
+        "title": "Marcus Garvey",
+        "why": "a sparse organ skank"
+      },
+      {
+        "artist": "The Wailers",
+        "title": "Small Axe",
+        "why": "early one-drop piano and organ"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Jimmy Peart, How to Play Reggae Keyboard (Hal Leonard), 1999, skank and bubble chapters",
+        "url": "",
+        "supports": "skeleton, variation, harmony, interplay"
+      },
+      {
+        "source": "Lloyd Bradley, Bass Culture: When Reggae Was King, 2000",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae (3rd ed.), 2004",
+        "url": "",
+        "supports": "era_region, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Caribbean/Keys/rockers",
+    "genre": "Caribbean",
+    "instrument": "Keys",
+    "style": "rockers",
+    "app_id": null,
+    "also_called": [
+      "rockers keys",
+      "Channel One organ",
+      "dense bubble"
+    ],
+    "era_region": "Jamaica, 1975-1982",
+    "tempo_bpm": [
+      72,
+      88
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, forward and dense)",
+    "setup": "Organ with a bright attack plus piano, both compressed. The bubble is louder than in a one-drop and the skank has a 9 on top.",
+    "skeleton": "The bubble runs on the beat and the 'and' of 1, the 'and' of 2 and beat 3, with the skank on 2 and 4 and an octave then a 9 on top. Denser than a one-drop, and the RH top note pushes the phrase forward.",
+    "figure_length_bars": 1,
+    "repetition": "Strict over 4 bars; the last bar of the phrase changes one chord.",
+    "variation": "Turns a bubble chord over, takes a 6 or b7 on the last skank, or adds a bubble on the 'a' of 3; one to three steps.",
+    "phrase_ends": "A b7 on the last beat of bar 4 and a doubled bubble with a 9-8-5 run in bar 8.",
+    "sections": {
+      "intro": "Organ bubble and drums, no skank for four bars.",
+      "verse": "Bubble on the beat and the 'and' of 1, skank on 2 and 4 with a 9.",
+      "pre_chorus": "The bubble doubles and the skank climbs.",
+      "chorus": "The skank moves up an octave, the organ opens, the horns enter.",
+      "bridge": "Horn or guitar solo over the bubble.",
+      "breakdown": "Organ alone for two bars, then the skank returns.",
+      "solo": "The solo trades with the organ; one fill at the end.",
+      "outro": "Stop on the beat-3 drop, or a long fade."
+    },
+    "dynamics": "Bubble 5-6, skank 7-8. The bubble is nearly as loud as the skank, which is what makes rockers dense.",
+    "register": "LH MIDI 48..60, RH MIDI 60..79; chorus RH to 84",
+    "harmony": "Root, fifth and 9 on the skank; root and fifth on the bubble, with 6 and b7 at phrase ends. No thirds in the fixed figure.",
+    "interplay": "Locks with the guitar skank on 2 and 4 and with the bass on 1 and 3. The bubble sits under the skank and above the bass, and the two hands never share a register.",
+    "fake_signs": [
+      "A one-drop bubble with no extra movement, so the style has no lift.",
+      "Both hands in the same octave.",
+      "A pad instead of a rhythmic bubble.",
+      "A different chord in every bar.",
+      "A bright, chorused organ that smears the stabs."
+    ],
+    "references": [
+      {
+        "artist": "Johnny Clarke",
+        "title": "None Shall Escape the Judgement",
+        "why": "a dense organ bubble"
+      },
+      {
+        "artist": "Augustus Pablo",
+        "title": "King Tubby Meets Rockers Uptown",
+        "why": "a bright skank over a heavy rhythm"
+      },
+      {
+        "artist": "Jacob Miller",
+        "title": "Tenement Yard",
+        "why": "organ and piano trading the skank"
+      },
+      {
+        "artist": "The Mighty Diamonds",
+        "title": "Right Time",
+        "why": "Channel One keyboard density"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Jimmy Peart, How to Play Reggae Keyboard (Hal Leonard), 1999, skank and bubble chapters",
+        "url": "",
+        "supports": "skeleton, variation, harmony"
+      },
+      {
+        "source": "Lloyd Bradley, Bass Culture: When Reggae Was King, 2000",
+        "url": "",
+        "supports": "interplay, sections"
+      },
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae (3rd ed.), 2004",
+        "url": "",
+        "supports": "era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Caribbean/Keys/steppers",
+    "genre": "Caribbean",
+    "instrument": "Keys",
+    "style": "steppers",
+    "app_id": null,
+    "also_called": [
+      "steppers keys",
+      "four-on-the-floor organ",
+      "disco reggae keys"
+    ],
+    "era_region": "Jamaica, 1976-1985",
+    "tempo_bpm": [
+      70,
+      85
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths over a four-on-the-floor kick)",
+    "setup": "Organ plus piano, compressed and even. The LH holds a chord on every beat; the RH skanks on 2 and 4.",
+    "skeleton": "LH puts a root-fifth on every beat with the four-on-the-floor kick and holds it; RH skanks on 2 and 4 with a 9, then a 5-8-9 top on the last stab. The held left hand is what keeps the style from sounding like a sequence of stabs.",
+    "figure_length_bars": 1,
+    "repetition": "Strict: the held chords loop for a whole section.",
+    "variation": "Turns the third LH chord over, takes a 6 on the last skank, or adds a push on the 'a' of 3; one to three steps.",
+    "phrase_ends": "A b7 on the last beat of bar 4 and a broken hold with two stabs in bar 8.",
+    "sections": {
+      "intro": "Kick, bass and one held chord per bar.",
+      "verse": "LH root-fifth on every beat, RH skank on 2 and 4.",
+      "pre_chorus": "The LH hold breaks into 8ths and the RH climbs.",
+      "chorus": "The skank moves up, the organ opens, the horns stab on the offbeat.",
+      "bridge": "Dub section: the keys drop out and return with one chord.",
+      "breakdown": "One chord per bar, no skank, for two bars.",
+      "solo": "Horn solo over the held chords.",
+      "outro": "Fade over the four-on-the-floor, or a stop on beat 3."
+    },
+    "dynamics": "Even: LH 6 on every beat, RH 7-8 on the skank. The chorus lifts by register, not by more notes.",
+    "register": "LH MIDI 48..60, RH MIDI 60..79; chorus RH to 84",
+    "harmony": "Root and fifth in the LH, root-fifth-9 in the RH, 6 and b7 at phrase ends. No thirds in the fixed figure.",
+    "interplay": "Locks with the kick on all four beats and with the guitar on 2 and 4. The LH is a pad with a pulse; the RH is the skank above it.",
+    "fake_signs": [
+      "A short LH stab on every beat with no hold, which sounds like a machine.",
+      "The skank on the offbeat 8ths.",
+      "A one-drop keyboard part under a four-on-the-floor kick.",
+      "A pad with no rhythm at all.",
+      "A different chord in every bar."
+    ],
+    "references": [
+      {
+        "artist": "Bob Marley and the Wailers",
+        "title": "Exodus",
+        "why": "held organ chords over a four-on-the-floor"
+      },
+      {
+        "artist": "Burning Spear",
+        "title": "Slavery Days",
+        "why": "a steppers keyboard part with a held LH"
+      },
+      {
+        "artist": "Steel Pulse",
+        "title": "Handsworth Revolution",
+        "why": "UK steppers with organ stabs"
+      },
+      {
+        "artist": "Black Uhuru",
+        "title": "Guess Who's Coming to Dinner",
+        "why": "a deep, even keyboard layer"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Jimmy Peart, How to Play Reggae Keyboard (Hal Leonard), 1999, skank and bubble chapters",
+        "url": "",
+        "supports": "skeleton, variation, harmony"
+      },
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae (3rd ed.), 2004",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Lloyd Bradley, Bass Culture: When Reggae Was King, 2000",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Caribbean/Keys/dub",
+    "genre": "Caribbean",
+    "instrument": "Keys",
+    "style": "dub",
+    "app_id": null,
+    "also_called": [
+      "dub keys",
+      "version organ",
+      "echo organ"
+    ],
+    "era_region": "Jamaica, 1972-1985",
+    "tempo_bpm": [
+      60,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, extremely sparse)",
+    "setup": "Organ or piano with a long decay, recorded wet enough that the chord tail is part of the part. The mix, not the player, decides how much of it survives.",
+    "skeleton": "One left-hand chord on beat 1 held for four steps, one right-hand chord on beat 2 held for four, and nothing else. The gaps are the part; the chord is voiced low and wide so the delay has something to repeat.",
+    "figure_length_bars": 2,
+    "repetition": "Extremely strict: the same two chords for a whole section.",
+    "variation": "Falls to b7, adds a 4-r chord on the 'a' of 4, or moves the second chord to a 5-r inversion; one to three steps.",
+    "phrase_ends": "A b7 chord on the last beat of bar 8 that hangs into the next section.",
+    "sections": {
+      "intro": "One chord with delay, no skank.",
+      "verse": "One LH chord on 1, one RH chord on 2, long gaps.",
+      "pre_chorus": "The chords drop out and the delay continues.",
+      "chorus": "A single chord returns with a horn fragment.",
+      "bridge": "Dub section: one chord per bar, the echo does the rest.",
+      "breakdown": "Keys out, delay only.",
+      "solo": "A melodica fragment over the held chord.",
+      "outro": "Delay tail, no final chord."
+    },
+    "dynamics": "Soft: 5 on each chord, no accents. The chord is long and even, and the silence after it is part of the shape.",
+    "register": "LH MIDI 48..60, RH MIDI 60..79; chorus RH to 84",
+    "harmony": "Root, fifth and octave, with b7 and 4 as colour. No thirds in the fixed figure; the chord quality is left to the horns and the vocal.",
+    "interplay": "Locks with the bass as one voice and leaves the rest to the mix. The two chords must not fill the holes the engineer needs for the delay and the drop-outs.",
+    "fake_signs": [
+      "A full skank and bubble running through the dub.",
+      "Short stabs with no tail.",
+      "A chord on every beat.",
+      "A bright, dry organ with no room.",
+      "A different voicing every bar."
+    ],
+    "references": [
+      {
+        "artist": "Augustus Pablo",
+        "title": "King Tubby Meets Rockers Uptown",
+        "why": "a single organ chord under a melodica"
+      },
+      {
+        "artist": "The Upsetters",
+        "title": "Super Ape",
+        "why": "chords that appear and disappear"
+      },
+      {
+        "artist": "King Tubby",
+        "title": "Dub From the Roots",
+        "why": "long keyboard tails in the mix"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Jimmy Peart, How to Play Reggae Keyboard (Hal Leonard), 1999, skank and bubble chapters",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Michael E. Veal, Dub: Soundscapes and Shattered Songs in Jamaican Reggae, 2007",
+        "url": "",
+        "supports": "sections, interplay, era_region"
+      },
+      {
+        "source": "No dedicated dub keyboard arrangement method found; the drop-out shape rests on Veal's analysis and on the dub mixes cited",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Keys/dancehall",
+    "genre": "Caribbean",
+    "instrument": "Keys",
+    "style": "dancehall",
+    "app_id": null,
+    "also_called": [
+      "ragga keys",
+      "digital dancehall stabs",
+      "bashment keyboard"
+    ],
+    "era_region": "Jamaica, 1985-present",
+    "tempo_bpm": [
+      95,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (quantised 16ths; the grid is the point)",
+    "setup": "Digital synth or a sampled stab, short decay, no room. The stab is a percussion event, often doubled by a synth brass or a plucked patch.",
+    "skeleton": "A short stab on every offbeat 8th (steps 3, 7, 11, 15) at MIDI 60-79, and a single sub-heavy root-fifth on 1 and 3 in the LH. No bubble, no sustain; the stab is quantised and identical every time.",
+    "figure_length_bars": 1,
+    "repetition": "Loop-based: one bar for a whole section, with variation by muting the stab.",
+    "variation": "Adds a 9 to one stab, moves the last stab to a 5-8-9 top, or adds a 5-r push in the LH on the 'a' of 4; one to three steps.",
+    "phrase_ends": "No melodic fill: a b7 stab on the last offbeat of bar 8, or a mute rather than a fill.",
+    "sections": {
+      "intro": "Riddim alone for 4 to 8 bars.",
+      "verse": "Offbeat stabs, LH root-fifth on 1 and 3, no bubble.",
+      "pre_chorus": "The stabs drop out for two bars.",
+      "chorus": "A second stab layer an octave up, crash on bar 1.",
+      "bridge": "A different riddim or a half-time version.",
+      "breakdown": "One stab per bar, everything else muted.",
+      "solo": "DJ section over the loop; the keys do not change.",
+      "outro": "Sudden stop or a one-bar delay tail."
+    },
+    "dynamics": "Stab 8, LH 9. The stab is short and bright; the LH is long and low. No middle ground.",
+    "register": "LH MIDI 48..60, RH MIDI 60..79; chorus RH to 84",
+    "harmony": "Root, fifth and octave on the stab, with 9 and b7 as colour. No third-heavy voicings, because the riddim is usually minor and the vocal carries the quality.",
+    "interplay": "Locks with the kick on 1 and 3 and with the bass loop. The stab owns the offbeat 8ths, the bass owns the sub, and the vocal owns everything between.",
+    "fake_signs": [
+      "A full chord on the downbeat.",
+      "A sustained pad under a dancehall riddim.",
+      "A guitar skank where the style wants a synth stab.",
+      "Human timing on a quantised grid.",
+      "A different stab every bar instead of a loop."
+    ],
+    "references": [
+      {
+        "artist": "Wayne Smith",
+        "title": "Under Me Sleng Teng",
+        "why": "a digital stab over a machine riddim"
+      },
+      {
+        "artist": "Barrington Levy",
+        "title": "Here I Come",
+        "why": "early dancehall keyboard stabs"
+      },
+      {
+        "artist": "Chaka Demus and Pliers",
+        "title": "Murder She Wrote",
+        "why": "a looped offbeat stab"
+      },
+      {
+        "artist": "Sean Paul",
+        "title": "Get Busy",
+        "why": "2000s dancehall with a bright synth stab"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Norman C. Stolzoff, Wake the Town and Tell the People: Dancehall Culture in Jamaica, 2000",
+        "url": "",
+        "supports": "era_region, sections, interplay"
+      },
+      {
+        "source": "Jimmy Peart, How to Play Reggae Keyboard (Hal Leonard), 1999, skank and bubble chapters",
+        "url": "",
+        "supports": "harmony, variation"
+      },
+      {
+        "source": "No dedicated dancehall keyboard method found; the stab pattern rests on the recordings cited and on the reggae keyboard method",
+        "url": "",
+        "supports": "skeleton, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Keys/soca",
+    "genre": "Caribbean",
+    "instrument": "Keys",
+    "style": "soca",
+    "app_id": null,
+    "also_called": [
+      "sokah keys",
+      "Trinidad soca keyboard",
+      "power soca stabs"
+    ],
+    "era_region": "Trinidad and Tobago, 1970s-present",
+    "tempo_bpm": [
+      150,
+      165
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths with a driving four-on-the-floor)",
+    "setup": "Bright digital piano or synth brass, short decay, compressed. The stab is short and loud enough to sit above the horns.",
+    "skeleton": "LH root-fifths on every 8th lock to the four-on-the-floor kick; RH triads stab on every offbeat 8th (steps 3, 7, 11, 15) at MIDI 64-79. The stab is short so the horns and the iron keep the top end.",
+    "figure_length_bars": 1,
+    "repetition": "Strict over 2 or 4 bars; the chorus adds an octave to the RH.",
+    "variation": "Adds a 9 to one stab, moves the last to a 5-8-9 top, or turns two LH chords over; one to three steps.",
+    "phrase_ends": "A b7 stab on the last offbeat of bar 8, and an octave-up RH in the chorus.",
+    "sections": {
+      "intro": "Riddim and iron, LH chords only.",
+      "verse": "LH 8ths, RH offbeat stabs.",
+      "pre_chorus": "The stabs climb and the LH turns over.",
+      "chorus": "RH up an octave, crash on bar 1, horns double the stabs.",
+      "bridge": "A one-bar tag or a call-and-response break.",
+      "breakdown": "LH chords only for two bars.",
+      "solo": "Horn or synth solo over the verse stabs.",
+      "outro": "Hard unison stop on beat 1."
+    },
+    "dynamics": "LH 6-7, RH 8. Even and bright; the chorus lifts by register and velocity.",
+    "register": "LH MIDI 48..60, RH MIDI 60..79; chorus RH to 84",
+    "harmony": "Root and fifth in the LH, root-fifth-octave in the RH, with 9 and b7 as colour. No thirds in the fixed figure.",
+    "interplay": "Locks with the kick on every beat and with the horns on the offbeat. The iron owns the high end, so the RH stays below it.",
+    "fake_signs": [
+      "Stabs on the downbeat.",
+      "A sustained pad under a Carnival chorus.",
+      "Kick on 1 and 3 only, which is calypso tempo.",
+      "A slow tempo under a soca arrangement.",
+      "A different voicing every bar."
+    ],
+    "references": [
+      {
+        "artist": "Arrow",
+        "title": "Hot Hot Hot",
+        "why": "offbeat keyboard stabs under a horn riff"
+      },
+      {
+        "artist": "Alison Hinds",
+        "title": "Roll It Gal",
+        "why": "power soca with an octave chorus"
+      },
+      {
+        "artist": "Kevin Lyttle",
+        "title": "Turn Me On",
+        "why": "a slower soca with a busy keyboard part"
+      },
+      {
+        "artist": "Bunji Garlin",
+        "title": "Differentology",
+        "why": "modern soca with a digital stab"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated soca keyboard method found; the stab pattern rests on the soca recordings cited and on the reggae keyboard method",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Peter Manuel with Michael Largey, Caribbean Currents: Caribbean Music from Rumba to Reggae (3rd ed.), 2016",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "Mick Berry and Jason Gianni, The Drummer's Bible (2nd ed.), 2012, soca chapter",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Keys/calypso",
+    "genre": "Caribbean",
+    "instrument": "Keys",
+    "style": "calypso",
+    "app_id": null,
+    "also_called": [
+      "kaiso keys",
+      "Trinidad calypso piano",
+      "road march keys"
+    ],
+    "era_region": "Trinidad and Tobago, 1930s-present",
+    "tempo_bpm": [
+      110,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths with a relaxed two-beat lilt)",
+    "setup": "Upright piano with a warm, dry tone, or a light organ. The chord is fuller than in soca and the rhythm is relaxed.",
+    "skeleton": "A warm root-fifth on 1 and 3 in the LH and a two-note-top skank on 2 and 4 in the RH. Relaxed, not offbeat; a third stab on beat 3 is the usual variation, and the iron and shaker own the high end.",
+    "figure_length_bars": 1,
+    "repetition": "Strict over 2 or 4 bars with one colour change.",
+    "variation": "Adds a 9 to the beat-2 skank, takes a 6 on beat 4, or adds a third stab on beat 3; one to three steps.",
+    "phrase_ends": "A b7 on the last beat of bar 4 and a 9-8-5 run in bar 8.",
+    "sections": {
+      "intro": "Piano comp and bass, iron enters.",
+      "verse": "Root-fifth on 1 and 3, skank on 2 and 4, relaxed.",
+      "pre_chorus": "A third stab on beat 3 and a 9 on top.",
+      "chorus": "The RH moves up, horns enter, crash on bar 1.",
+      "bridge": "Steel pan or horn solo over the verse comp.",
+      "breakdown": "Piano alone for two bars.",
+      "solo": "Pan solo; the comp stays relaxed.",
+      "outro": "Tag on the last line, then a stop on beat 1."
+    },
+    "dynamics": "Warm and even: 6 on the comp, 6-7 on the skank. No hard accents; the vocal supplies the shape.",
+    "register": "LH MIDI 48..60, RH MIDI 60..79; chorus RH to 84",
+    "harmony": "Root, fifth and 9, with 6 and b7 as colour. The third is left to the guitar and the vocal.",
+    "interplay": "Locks with the bass on 1 and 3 and with the guitar on 2 and 4. The iron and shaker own the high end, so the RH stays in the upper-mid.",
+    "fake_signs": [
+      "Soca's offbeat stabs at calypso tempo.",
+      "A four-on-the-floor LH chord.",
+      "A close triad in the low register.",
+      "A bright digital stab over an acoustic arrangement.",
+      "A different voicing every bar."
+    ],
+    "references": [
+      {
+        "artist": "Mighty Sparrow",
+        "title": "Jean and Dinah",
+        "why": "a relaxed piano comp under a lyric"
+      },
+      {
+        "artist": "Lord Kitchener",
+        "title": "Sugar Bum Bum",
+        "why": "road-march calypso with a two-beat comp"
+      },
+      {
+        "artist": "Harry Belafonte",
+        "title": "Day-O (The Banana Boat Song)",
+        "why": "a calypso-influenced keyboard part"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated calypso keyboard method found; the comp rests on the calypso recordings cited and on the reggae keyboard method",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Donald R. Hill, Calypso Calaloo: Early Carnival Music in Trinidad, 1993",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Peter Manuel with Michael Largey, Caribbean Currents: Caribbean Music from Rumba to Reggae (3rd ed.), 2016",
+        "url": "",
+        "supports": "sections, era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Keys/zouk",
+    "genre": "Caribbean",
+    "instrument": "Keys",
+    "style": "zouk",
+    "app_id": null,
+    "also_called": [
+      "zouk beton keys",
+      "Antillean zouk pads",
+      "Carnival zouk keys"
+    ],
+    "era_region": "Guadeloupe and Martinique, 1980s-present",
+    "tempo_bpm": [
+      130,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the ti-bwa grid supplies the lift)",
+    "setup": "Bright digital piano, synth brass and a wide pad. The pad fills the midrange; the stab pushes into each beat.",
+    "skeleton": "LH root-fifths on every 8th (steps 1, 3, 5, 7, 9, 11, 13, 15); RH stabs on the 'a' of every beat (steps 4, 8, 12, 16) that push into the next beat. That push is the keyboard version of the ti-bwa, and it never stops.",
+    "figure_length_bars": 1,
+    "repetition": "Strict over 2 or 4 bars; the chorus doubles the RH.",
+    "variation": "Adds a 9 to one push, takes a 6 on the last push, or turns two LH chords over; one to three steps.",
+    "phrase_ends": "A b7 push on the last beat of bar 8, and an octave-up RH in the chorus.",
+    "sections": {
+      "intro": "Pad and ti-bwa, no stabs.",
+      "verse": "LH 8ths, RH pushes on the 'a' of every beat.",
+      "pre_chorus": "The pushes climb and the pad opens.",
+      "chorus": "RH up an octave, crash on bar 1, synth brass doubles.",
+      "bridge": "Synth or guitar solo over the verse pushes.",
+      "breakdown": "Pad and ti-bwa only for two bars.",
+      "solo": "Solo over the pushes; the RH answers at phrase ends.",
+      "outro": "Fade over the chorus, or a unison stop on beat 1."
+    },
+    "dynamics": "LH 6-7, RH 8. Even and busy; the chorus lifts by register and by the pad opening.",
+    "register": "LH MIDI 48..60, RH MIDI 60..79; chorus RH to 84",
+    "harmony": "Root and fifth in the LH, root-fifth-octave in the RH, with 9 and 6 as colour. No thirds in the fixed figure because the chart moves between major and minor chords.",
+    "interplay": "Locks with the fast bass on 1 and 3 and with the ti-bwa on the 16th grid. The pad owns the midrange, so the stabs stay short and the vocal stays above them.",
+    "fake_signs": [
+      "A reggae skank on 2 and 4 under zouk harmony.",
+      "No 16th layer above, so the groove feels half speed.",
+      "Long pads with no rhythmic push.",
+      "An acoustic piano with room sound over a synth-built arrangement.",
+      "A different voicing every bar."
+    ],
+    "references": [
+      {
+        "artist": "Kassav'",
+        "title": "Zouk la se sel medikaman nou ni",
+        "why": "synth pads and pushes over a fast bass"
+      },
+      {
+        "artist": "Zouk Machine",
+        "title": "Maldon",
+        "why": "Carnival zouk with a bright keyboard layer"
+      },
+      {
+        "artist": "Jocelyne Beroard",
+        "title": "Siwo",
+        "why": "a dense midrange with a driven comp"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Jocelyne Guilbault, Zouk: World Music in the West Indies, 1993",
+        "url": "",
+        "supports": "sections, interplay, era_region"
+      },
+      {
+        "source": "Jimmy Peart, How to Play Reggae Keyboard (Hal Leonard), 1999, skank and bubble chapters",
+        "url": "",
+        "supports": "skeleton, variation, harmony"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  }
+]

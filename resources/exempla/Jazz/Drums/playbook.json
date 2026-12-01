@@ -1,0 +1,1211 @@
+[
+  {
+    "id": "Jazz/Drums/swing",
+    "genre": "Jazz",
+    "instrument": "Drums",
+    "style": "swing",
+    "app_id": "jazz",
+    "also_called": [
+      "four-four swing",
+      "medium swing",
+      "riding"
+    ],
+    "era_region": "US, 1935 to present; the default jazz time feel",
+    "tempo_bpm": [
+      120,
+      260
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60-66% of the beat, sixteenth-triplet grid",
+    "setup": "20 inch bass drum feathered, 5.5 by 14 inch snare, 20 to 22 inch ride with a dry stick sound, 14 inch hi-hat closed with the foot, light sticks or brushes at low volume",
+    "skeleton": "Ride plays 1, 2, the swung 'and' of 2, 3, 4, the swung 'and' of 4. The hi-hat foot closes on 2 and 4. The bass drum feathers every quarter at ghost velocity. The snare comps one or two soft notes per bar around the swung thirds and never doubles the ride accents.",
+    "figure_length_bars": 1,
+    "repetition": "The ride pattern is fixed for long stretches; the snare comp changes every 2 or 4 bars.",
+    "variation": "Comping moves between the swung 'and' of 2, the swung 'and' of 3 and the last triplet of 4; one soft bass-drum bomb per 4 or 8 bars; the ride accent lifts on beat 1 at phrase starts.",
+    "phrase_ends": "Bar 4 gets a one-beat snare or bass-drum push; bar 8 gets a two-beat snare and tom fill or a crash on beat 1 of the next section.",
+    "sections": {
+      "intro": "Ride and hi-hat only for 1 to 4 bars, or brushes under a piano intro",
+      "verse": "Full ride pattern, feathered bass drum, sparse snare comp",
+      "pre_chorus": "Rare in the idiom; where an arrangement builds, the snare comp doubles and the ride accent grows",
+      "chorus": "Shout chorus: crash on bar 1, heavier ride, bass-drum bombs, snare set-ups into the ensemble figures",
+      "bridge": "Comping thins, the ride continues, brushes are possible",
+      "breakdown": "Drums lay out, or keep only hi-hat foot and ride",
+      "solo": "Comping answers the soloist at phrase endings; 4- and 8-bar trades with the drums",
+      "outro": "Tag, crash on the final beat 1, or ride continues under a ritard"
+    },
+    "dynamics": "Ride accents on 1 and 3, softer swung notes on 2 and 4; snare ghosts 1 to 3, comps 4 to 6, accents 7 to 9; bass drum feathering stays at 1 to 2.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The ride defines the pulse for the bass quarter notes; the snare comps answer the soloist and stay off the piano's comp accents; the feathered bass drum supports the bass without masking it.",
+    "fake_signs": [
+      "Ride plays even eighths with no long-short pair",
+      "Bass drum stomped on every quarter instead of feathered",
+      "Snare comps on every beat and fills the soloist's phrase endings",
+      "The same dynamic on every chorus",
+      "Crash cymbals on bars 3 and 5 instead of section starts"
+    ],
+    "references": [
+      {
+        "artist": "Count Basie Orchestra",
+        "title": "April in Paris",
+        "why": "Ride pattern and hi-hat foot at a medium swing tempo"
+      },
+      {
+        "artist": "Oscar Peterson Trio",
+        "title": "Night Train",
+        "why": "Feathered bass drum under a driving ride"
+      },
+      {
+        "artist": "Duke Ellington",
+        "title": "Take the A Train",
+        "why": "Comping that answers the horn line"
+      }
+    ],
+    "sources": [
+      {
+        "source": "John Riley, The Art of Bop Drumming, 1994",
+        "url": "",
+        "supports": "skeleton, sections, interplay, dynamics, variation"
+      },
+      {
+        "source": "Weimar Jazz Database ride-cymbal onset extension, 2017",
+        "url": "https://jazzomat.hfm-weimar.de/download/download.html",
+        "supports": "repetition, timing"
+      },
+      {
+        "source": "Jazz Trio Database drum onsets, 2024",
+        "url": "https://github.com/HuwCheston/Jazz-Trio-Database",
+        "supports": "interplay, repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high",
+      "dynamics": "high"
+    }
+  },
+  {
+    "id": "Jazz/Drums/bebop",
+    "genre": "Jazz",
+    "instrument": "Drums",
+    "style": "bebop",
+    "app_id": null,
+    "also_called": [
+      "bop",
+      "fast swing",
+      "burning"
+    ],
+    "era_region": "US, 1945 to 1960",
+    "tempo_bpm": [
+      200,
+      300
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60-66%, slightly straighter at the fastest tempos",
+    "setup": "Small kit: 18 or 20 inch bass drum, 5 by 14 inch snare, 20 inch ride, 13 or 14 inch hi-hat, one crash",
+    "skeleton": "Ride keeps 1, 2, the swung 'and' of 2, 3, 4, the swung 'and' of 4 with hard accents on 1 and 3. Hi-hat foot marks 2 and 4. Snare comps on the swung 'and' of 2 and the swung 'and' of 3. Bass drum drops bombs on weak triplets, often the second triplet of 3 or the last triplet of 4.",
+    "figure_length_bars": 2,
+    "repetition": "Ride pattern repeats; comping and bombs change every 1 or 2 bars.",
+    "variation": "Bombs move from bar to bar; the snare answers the horn line's rhythm; the ride accent moves to beat 2 for a bar to push the time.",
+    "phrase_ends": "Bar 4 gets a short snare answer; bar 8 gets a two-beat snare and bass-drum break or a crash into the next solo.",
+    "sections": {
+      "intro": "Drum set-up of 2 or 4 bars, often with the ride already running",
+      "verse": "Head: ride and comping under the melody, bass two-feel or walking",
+      "pre_chorus": "Not used; the equivalent is the last 2 bars of the head, where the drums set up the first solo",
+      "chorus": "Solo chorus: comping gets busier, bombs under long notes, 4-bar trades at the end",
+      "bridge": "Comping thins for the bridge, then a set-up into the last 8",
+      "breakdown": "Drums alone for 1 or 2 bars in a trade",
+      "solo": "Trades of 8s or 4s; keep time in the last bar of each trade",
+      "outro": "Tag the last 2 or 4 bars, then a clipped final hit"
+    },
+    "dynamics": "Hard ride accents on 1 and 3; bombs at 5 to 7; snare comps at 4 to 6; ghosts 2 to 3.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The ride and walking bass share the quarter pulse; snare and bass-drum bombs fill the gaps in the horn line; the piano comps around the bombs.",
+    "fake_signs": [
+      "Constant snare chatter with no space",
+      "Bombs on strong beats instead of weak triplets",
+      "Ride pattern loses its long-short shape at fast tempos",
+      "Fills on every 4-bar line instead of selected phrase ends"
+    ],
+    "references": [
+      {
+        "artist": "Charlie Parker",
+        "title": "Confirmation",
+        "why": "Fast ride and snare answers under an eighth-note head"
+      },
+      {
+        "artist": "Dizzy Gillespie",
+        "title": "Salt Peanuts",
+        "why": "Bombs and stop-time fills"
+      },
+      {
+        "artist": "Bud Powell",
+        "title": "Tempus Fugit",
+        "why": "Drums and piano trading short accents"
+      }
+    ],
+    "sources": [
+      {
+        "source": "John Riley, The Art of Bop Drumming, 1994",
+        "url": "",
+        "supports": "skeleton, sections, interplay, variation, dynamics"
+      },
+      {
+        "source": "Weimar Jazz Database ride-cymbal onset extension, 2017",
+        "url": "https://jazzomat.hfm-weimar.de/download/download.html",
+        "supports": "repetition, timing"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high",
+      "dynamics": "high"
+    }
+  },
+  {
+    "id": "Jazz/Drums/two-feel",
+    "genre": "Jazz",
+    "instrument": "Drums",
+    "style": "two-feel",
+    "app_id": null,
+    "also_called": [
+      "two-beat",
+      "half-note feel"
+    ],
+    "era_region": "US, 1935 to present",
+    "tempo_bpm": [
+      100,
+      220
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60-64%, lighter than full swing",
+    "setup": "Light kit or brushes: 18 inch bass drum, 5 by 14 inch snare, 20 inch ride, hi-hat",
+    "skeleton": "Ride plays a light quarter pulse with the swung 'and' of 2 and 4. Hi-hat foot marks 2 and 4. Bass drum feathers each quarter. Snare comps one soft note per bar, often on the swung 'and' of 3, and otherwise leaves the bar open for the bass half notes.",
+    "figure_length_bars": 1,
+    "repetition": "Very stable; the pattern is a light timekeeper, not a statement.",
+    "variation": "One comp per 2 or 4 bars; a bass-drum push on the last triplet of 4 at phrase ends; brushes replace sticks in quiet sections.",
+    "phrase_ends": "Bar 4 gets a single light snare push; bar 8 gets a two-beat brush or snare fill into the next section.",
+    "sections": {
+      "intro": "Ride and hi-hat alone, or brushes for 4 bars",
+      "verse": "Light ride, feathered kick, almost no snare",
+      "pre_chorus": "Not used; the last 2 bars of a section get one push",
+      "chorus": "If the arrangement lifts, the snare comp grows but the two-feel pulse stays",
+      "bridge": "Brushes or ride only",
+      "breakdown": "Drums out for 4 bars, or hi-hat foot alone",
+      "solo": "Keeps the light pulse and lets the bass and piano fill the space",
+      "outro": "Final two-beat hit and a light crash"
+    },
+    "dynamics": "Ride 5 to 7, snare comps 3 to 5, bass drum 1 to 2.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The bass half notes own the motion; the drummer marks 2 and 4 and stays out of the piano's comping register; the light ride leaves room for the melody.",
+    "fake_signs": [
+      "Full walking-swing ride pattern crowding the two-feel",
+      "Snare comping every beat",
+      "Bass drum loud on every quarter",
+      "No difference between two-feel and full swing choruses"
+    ],
+    "references": [
+      {
+        "artist": "Count Basie Orchestra",
+        "title": "Lester Leaps In",
+        "why": "Light two-beat pulse under a riff head"
+      },
+      {
+        "artist": "Oscar Peterson Trio",
+        "title": "C Jam Blues",
+        "why": "Two-feel with a walking bass switch"
+      },
+      {
+        "artist": "Ray Brown Trio",
+        "title": "Blue Monk",
+        "why": "Space and light comping behind a walking bass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "John Riley, The Art of Bop Drumming, 1994",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Jazz Trio Database drum onsets, 2024",
+        "url": "https://github.com/HuwCheston/Jazz-Trio-Database",
+        "supports": "interplay, repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "high",
+      "dynamics": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Drums/ballad-brushes",
+    "genre": "Jazz",
+    "instrument": "Drums",
+    "style": "ballad-brushes",
+    "app_id": null,
+    "also_called": [
+      "brush ballad",
+      "slow swing with brushes"
+    ],
+    "era_region": "US, 1940 to present",
+    "tempo_bpm": [
+      50,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "slow swing, long eighth about 62-66%",
+    "setup": "Brushes on a 5 by 14 inch snare, 18 inch bass drum, hi-hat, no ride or a very soft ride",
+    "skeleton": "The right brush sweeps a steady eighth-note pulse on the snare in a continuous circle at ghost velocity. The left brush accents the swung 'and' of 2 and the swung 'and' of 3. Hi-hat foot marks 2 and 4. Bass drum feathers each quarter, barely audible.",
+    "figure_length_bars": 1,
+    "repetition": "The sweep is continuous; accents change every 2 or 4 bars.",
+    "variation": "The accent moves from the swung 'and' of 2 to the last triplet of 3; one small swirl into the next section; dynamics rise and fall with the soloist.",
+    "phrase_ends": "Bar 4 gets one soft swirl; bar 8 gets a two-beat brush roll or a single cymbal swell into the next section.",
+    "sections": {
+      "intro": "Brushes join a rubato piano intro, often on beat 3 of the first bar",
+      "verse": "Continuous sweep, two soft accents per bar",
+      "pre_chorus": "Not used; a crescendo in the last 2 bars of the bridge takes its place",
+      "chorus": "Slightly larger sweep and one more accent, never loud",
+      "bridge": "Drops to a whisper or lays out",
+      "breakdown": "Brushes alone under the voice",
+      "solo": "Accents answer the soloist; no fills",
+      "outro": "Swirl under the last chord, then silence"
+    },
+    "dynamics": "Brush sweep 1 to 2, accents 3 to 4, bass drum 1, no accent above 5.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The sweep is the time; the bass plays long notes and stays out of the way; the piano owns the harmony and the drummer only colours it.",
+    "fake_signs": [
+      "A constant snare roll with no circular sweep or dynamic shape",
+      "Loud backbeat on 2 and 4",
+      "Busy fills at 60 BPM",
+      "No difference between the head and the solo"
+    ],
+    "references": [
+      {
+        "artist": "Miles Davis",
+        "title": "Blue in Green",
+        "why": "Brush sweep and soft cymbal colour"
+      },
+      {
+        "artist": "Ben Webster",
+        "title": "My Funny Valentine",
+        "why": "Brushes under a breathy ballad"
+      },
+      {
+        "artist": "Bill Evans",
+        "title": "Waltz for Debby",
+        "why": "Brush work at a slow tempo"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Thigpen, The Sound of Brushes, 1999",
+        "url": "",
+        "supports": "skeleton, dynamics, variation"
+      },
+      {
+        "source": "Jazz Trio Database drum onsets, 2024",
+        "url": "https://github.com/HuwCheston/Jazz-Trio-Database",
+        "supports": "repetition, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "high",
+      "dynamics": "high"
+    }
+  },
+  {
+    "id": "Jazz/Drums/jazz-waltz",
+    "genre": "Jazz",
+    "instrument": "Drums",
+    "style": "jazz-waltz",
+    "app_id": null,
+    "also_called": [
+      "three-four jazz",
+      "waltz feel"
+    ],
+    "era_region": "US, 1955 to present",
+    "tempo_bpm": [
+      120,
+      200
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60-66% inside a 3/4 bar",
+    "setup": "Standard jazz kit, light ride, hi-hat, brushes optional",
+    "skeleton": "Ride plays beat 1, beat 2, the swung 'and' of 2 and beat 3. Hi-hat foot marks 2 and 3. Bass drum feathers each beat. Snare comps one soft note, usually on the swung 'and' of 3.",
+    "figure_length_bars": 1,
+    "repetition": "The ride pattern is fixed; comping changes every 4 bars.",
+    "variation": "The snare comp moves to the second triplet of 2; a bass-drum push on the last triplet of 3; brushes for the piano solo.",
+    "phrase_ends": "Bar 4 gets a light snare push; bar 8 gets a two-beat snare and tom fill into the next section.",
+    "sections": {
+      "intro": "Ride and hi-hat for 4 bars, or brushes under a piano waltz figure",
+      "verse": "Full waltz ride, light comp",
+      "pre_chorus": "Not used; the last 2 bars of the bridge build instead",
+      "chorus": "Ride accent grows, one crash on bar 1, more snare comps",
+      "bridge": "Comping thins; brushes possible",
+      "breakdown": "Hi-hat foot and ride only",
+      "solo": "Comping answers phrase endings; the 3/4 pulse stays strict",
+      "outro": "Final beat-1 chord and a light crash"
+    },
+    "dynamics": "Ride accent on 1, softer 2 and 3; snare 2 to 5; bass drum 1.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The ride defines three beats; the bass walks in three; the piano comps on 2 and the swung 'and' of 2; the drummer leaves beat 1 open for the bass root.",
+    "fake_signs": [
+      "A straight 3/4 rock ride with no swung 'and' of 2",
+      "Hi-hat silent on 2 and 3",
+      "Snare backbeat on 2 and 3 like a pop waltz",
+      "Comping on every beat"
+    ],
+    "references": [
+      {
+        "artist": "Bill Evans",
+        "title": "Waltz for Debby",
+        "why": "Classic 3/4 ride and brush colour"
+      },
+      {
+        "artist": "John Coltrane",
+        "title": "Afro Blue",
+        "why": "3/4 with a heavy ride and cross-rhythm"
+      },
+      {
+        "artist": "Dave Brubeck",
+        "title": "Kathy's Waltz",
+        "why": "Light 3/4 comping and hi-hat foot"
+      }
+    ],
+    "sources": [
+      {
+        "source": "John Riley, The Art of Bop Drumming, 1994",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Jazz Trio Database drum onsets, 2024",
+        "url": "https://github.com/HuwCheston/Jazz-Trio-Database",
+        "supports": "repetition, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium",
+      "dynamics": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Drums/hard-bop",
+    "genre": "Jazz",
+    "instrument": "Drums",
+    "style": "hard-bop",
+    "app_id": null,
+    "also_called": [
+      "soul jazz",
+      "bluesy bop"
+    ],
+    "era_region": "US, 1955 to 1968",
+    "tempo_bpm": [
+      130,
+      260
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60-64% with a strong backbeat",
+    "setup": "20 inch bass drum, 5.5 by 14 inch snare tuned fat, 20 or 22 inch ride, hi-hat",
+    "skeleton": "Ride keeps the swing pattern with hard accents. Snare plays a real backbeat on 2 and 4, not a ghost. Hi-hat foot reinforces 2 and 4. Bass drum feathers the quarters and adds a bomb on the second triplet of 3. Snare comps on the swung 'and' of 2.",
+    "figure_length_bars": 1,
+    "repetition": "The backbeat and ride repeat; comps change every 2 or 4 bars.",
+    "variation": "Backbeat accent moves between 7 and 9; a second bomb on the swung 'and' of 4; the ride bell replaces the ride bow for a shout.",
+    "phrase_ends": "Bar 4 gets a snare and tom push in its last beat; bar 8 gets a two-beat fill or a crash with the horn riff.",
+    "sections": {
+      "intro": "Drum groove or riff for 4 bars",
+      "verse": "Head with backbeat and fat snare",
+      "pre_chorus": "Not used; the last 2 bars of the head set up the solo",
+      "chorus": "Shout chorus: crash on bar 1, ride bell, harder backbeat",
+      "bridge": "Comping thins for the bridge",
+      "breakdown": "Drums alone in a trade",
+      "solo": "Strong backbeat under the soloist, 4-bar trades",
+      "outro": "Riff tag, then a beat-1 hit"
+    },
+    "dynamics": "Backbeat 7 to 9, ride 7 to 8, bombs 5 to 7, ghosts 2 to 3.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The backbeat is the hook; the bass locks with it on 2 and 4; the piano comps with bluesy weight; the drummer leaves the horn riffs clear.",
+    "fake_signs": [
+      "No backbeat, so the style sounds like bebop",
+      "Thin snare with no body",
+      "Comping on every beat",
+      "The same ride pattern at every dynamic"
+    ],
+    "references": [
+      {
+        "artist": "Art Blakey and The Jazz Messengers",
+        "title": "Moanin'",
+        "why": "Fat backbeat and hard-bop ride"
+      },
+      {
+        "artist": "Horace Silver",
+        "title": "Song for My Father",
+        "why": "Bluesy comping and drum groove"
+      },
+      {
+        "artist": "Lee Morgan",
+        "title": "The Sidewinder",
+        "why": "Laid-back hard-bop pocket"
+      }
+    ],
+    "sources": [
+      {
+        "source": "John Riley, The Art of Bop Drumming, 1994",
+        "url": "",
+        "supports": "skeleton, sections, dynamics, variation"
+      },
+      {
+        "source": "Jazz Trio Database drum onsets, 2024",
+        "url": "https://github.com/HuwCheston/Jazz-Trio-Database",
+        "supports": "interplay, repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high",
+      "dynamics": "high"
+    }
+  },
+  {
+    "id": "Jazz/Drums/modal",
+    "genre": "Jazz",
+    "instrument": "Drums",
+    "style": "modal",
+    "app_id": null,
+    "also_called": [
+      "modal jazz",
+      "vamp jazz",
+      "post-bop modal"
+    ],
+    "era_region": "US, 1958 to 1975",
+    "tempo_bpm": [
+      100,
+      200
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "light swing, long eighth about 58-64%",
+    "setup": "Standard jazz kit with a bright ride, toms tuned open, hi-hat",
+    "skeleton": "Ride keeps a light swing pattern but the comping is free: snare and toms imply a cross-rhythm against the ride, often a 3-against-4 or a displaced triplet. Hi-hat foot marks 2 and 4. Bass drum feathers the quarters and accents the vamp's group boundary.",
+    "figure_length_bars": 2,
+    "repetition": "The vamp repeats for 8 or 16 bars; the drummer varies the comping every pass.",
+    "variation": "Comping moves from a single snare ghost to a tom answer; the ride accent shifts; the dynamic grows over 8 bars and drops back.",
+    "phrase_ends": "Bar 4 gets a tom answer; bar 8 gets a bigger tom and snare phrase into the next solo chorus.",
+    "sections": {
+      "intro": "Bass pedal and cymbal wash for 4 to 8 bars",
+      "verse": "Head over the vamp with a light ride and sparse comping",
+      "pre_chorus": "Not used; the vamp itself is the form",
+      "chorus": "Solo: comping becomes more active, toms enter",
+      "bridge": "A shift to a related mode, often a half-step up",
+      "breakdown": "Drums drop to ride and hi-hat",
+      "solo": "Long solos, the drummer builds across 8-bar blocks",
+      "outro": "Fade or a final pedal with a cymbal"
+    },
+    "dynamics": "Ride 6 to 8, toms 4 to 6, snare ghosts 1 to 3, bass drum 1 to 2.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The bass pedal and the ride are the anchor; the piano's quartal chords leave the middle open; the drummer's cross-rhythms must not disturb the vamp.",
+    "fake_signs": [
+      "A fixed loop with no cross-rhythm or dynamic shape",
+      "Snare comping functional bebop licks over a static vamp",
+      "Ride pattern that speeds up as the solo builds",
+      "Fills every 4 bars, breaking the trance"
+    ],
+    "references": [
+      {
+        "artist": "Miles Davis",
+        "title": "So What",
+        "why": "Light swing ride and free comping over a vamp"
+      },
+      {
+        "artist": "John Coltrane",
+        "title": "Impressions",
+        "why": "Modal vamp with a driving ride"
+      },
+      {
+        "artist": "McCoy Tyner",
+        "title": "Passion Dance",
+        "why": "Cross-rhythmic comping and tom work"
+      }
+    ],
+    "sources": [
+      {
+        "source": "John Riley, Beyond Bop Drumming, 1997",
+        "url": "",
+        "supports": "skeleton, variation, dynamics"
+      },
+      {
+        "source": "Jazz Trio Database drum onsets, 2024",
+        "url": "https://github.com/HuwCheston/Jazz-Trio-Database",
+        "supports": "interplay, repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium",
+      "dynamics": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Drums/straight-eighth",
+    "genre": "Jazz",
+    "instrument": "Drums",
+    "style": "straight-eighth",
+    "app_id": null,
+    "also_called": [
+      "ECM feel",
+      "even-eighth jazz",
+      "contemporary jazz"
+    ],
+    "era_region": "US and Europe, 1965 to present",
+    "tempo_bpm": [
+      100,
+      220
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; even eighths on the ride",
+    "setup": "Standard kit with a flat ride, light snare, hi-hat, optional brushes",
+    "skeleton": "Ride plays straight eighths across the bar with accents on 1 and 3. Hi-hat foot marks 2 and 4. Bass drum feathers each quarter. Snare comps on the 'a' of 2 and the 'a' of 4 at low velocity, with a backbeat available for louder sections.",
+    "figure_length_bars": 1,
+    "repetition": "The ride pattern is even and steady; comping changes every 2 or 4 bars.",
+    "variation": "Snare comps move to the 'e' of 3; a light backbeat appears in the solo; the ride moves to the bell for a lift.",
+    "phrase_ends": "Bar 4 gets a one-beat snare push; bar 8 gets a two-beat fill or a cymbal swell into the next section.",
+    "sections": {
+      "intro": "Straight 8th ride or a drum groove for 4 bars",
+      "verse": "Even ride, light comp, feathered kick",
+      "pre_chorus": "Not used; the last 2 bars of a section build with a snare crescendo",
+      "chorus": "Backbeat and ride bell, still even eighths",
+      "bridge": "Half-time or a metric shift",
+      "breakdown": "Ride and hi-hat only",
+      "solo": "Backbeat may enter, ride stays even",
+      "outro": "Written hit or a vamp fade"
+    },
+    "dynamics": "Ride 6 to 8, backbeat 7 to 9, snare comps 3 to 5, bass drum 1 to 2.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The bass walks in quarters; the piano comps with quartal voicings; the drummer's even ride is the reference and the backbeat, when it appears, locks with the bass.",
+    "fake_signs": [
+      "Ride plays swung eighths, turning the style into fast swing",
+      "A full rock backbeat from bar 1",
+      "Snare fills every 4 bars",
+      "No dynamic difference between head and solo"
+    ],
+    "references": [
+      {
+        "artist": "Herbie Hancock",
+        "title": "Maiden Voyage",
+        "why": "Even 8th ride under sus harmony"
+      },
+      {
+        "artist": "Wayne Shorter",
+        "title": "Speak No Evil",
+        "why": "Straight-eighth comping and light backbeat"
+      },
+      {
+        "artist": "Joe Henderson",
+        "title": "Inner Urge",
+        "why": "Fast even eighths and metric colour"
+      }
+    ],
+    "sources": [
+      {
+        "source": "John Riley, Beyond Bop Drumming, 1997",
+        "url": "",
+        "supports": "skeleton, variation"
+      },
+      {
+        "source": "Jazz Trio Database drum onsets, 2024",
+        "url": "https://github.com/HuwCheston/Jazz-Trio-Database",
+        "supports": "repetition, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium",
+      "dynamics": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Drums/new-orleans-second-line",
+    "genre": "Jazz",
+    "instrument": "Drums",
+    "style": "new-orleans-second-line",
+    "app_id": null,
+    "also_called": [
+      "second line",
+      "brass band beat",
+      "street beat"
+    ],
+    "era_region": "New Orleans, US, 1900 to present",
+    "tempo_bpm": [
+      90,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; 16th-note march feel",
+    "setup": "Snare with a crisp march sound, 20 or 22 inch bass drum, hi-hat or ride, optional cowbell",
+    "skeleton": "Bass drum marks 1 and 3 with a pickup on the 'a' of 3. Snare plays a backbeat on 2 and 4 inside a rudimental 16th-note field of ghosts, rolls and flams. Hi-hat keeps an 8th-note pulse. The snare and bass drum answer each other like a parade cadence.",
+    "figure_length_bars": 2,
+    "repetition": "The cadence repeats with small rudimental variations every 2 bars.",
+    "variation": "Ghosts become a press roll; the snare adds a flam on 4; the bass drum answers with an extra pickup.",
+    "phrase_ends": "Bar 4 gets a short snare roll; bar 8 gets a two-beat march cadence into the next section.",
+    "sections": {
+      "intro": "Snare cadence alone for 4 bars",
+      "verse": "Full street beat under the head",
+      "pre_chorus": "Not used; a drum break takes its place",
+      "chorus": "Full band with a louder snare and ride bell",
+      "bridge": "Stop-time or a drum break",
+      "breakdown": "Snare and bass drum only",
+      "solo": "The drummer plays a cadence solo, then the band returns",
+      "outro": "Roll and a tonic hit"
+    },
+    "dynamics": "Snare backbeat 7 to 9, ghosts 2 to 3, bass drum 7 to 9, hi-hat 3 to 5.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The snare and bass drum trade cadence figures; the bass plays two-feel with the kick; the piano vamps stride or boogie; the drummer leaves the horn riffs clear.",
+    "fake_signs": [
+      "A plain rock backbeat with no rudimental 16ths",
+      "Bass drum only on 1 and 3 with no pickup",
+      "No press rolls or flams",
+      "A straight funk groove instead of a march"
+    ],
+    "references": [
+      {
+        "artist": "The Meters",
+        "title": "Cissy Strut",
+        "why": "New Orleans snare and bass-drum dialogue"
+      },
+      {
+        "artist": "Rebirth Brass Band",
+        "title": "Do Whatcha Wanna",
+        "why": "Second-line street beat"
+      },
+      {
+        "artist": "Dr. John",
+        "title": "Right Place Wrong Time",
+        "why": "March feel under a funk arrangement"
+      },
+      {
+        "artist": "Preservation Hall Jazz Band",
+        "title": "When the Saints Go Marching In",
+        "why": "Traditional parade cadence"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Stanton Moore, Groove Alchemy, 2010",
+        "url": "",
+        "supports": "skeleton, variation, dynamics"
+      },
+      {
+        "source": "Charley Wilcoxon, The All-American Drummer, 1915",
+        "url": "",
+        "supports": "skeleton, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium",
+      "dynamics": "high"
+    }
+  },
+  {
+    "id": "Jazz/Drums/gypsy-jazz",
+    "genre": "Jazz",
+    "instrument": "Drums",
+    "style": "gypsy-jazz",
+    "app_id": null,
+    "also_called": [
+      "jazz manouche",
+      "hot club jazz",
+      "gypsy swing"
+    ],
+    "era_region": "France and Europe, 1930 to present",
+    "tempo_bpm": [
+      140,
+      280
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60-66%",
+    "setup": "The idiom normally has no drum kit; when drums are added, a small snare with brushes or a light kit, no ride wash, and a soft bass drum",
+    "skeleton": "Light side-stick or brush backbeat on 2 and 4, hi-hat foot on 2 and 4, feathered bass drum, and one or two brush ghosts on the swung thirds. The drums stay under the rhythm guitar's la pompe and never fill.",
+    "figure_length_bars": 1,
+    "repetition": "The light backbeat repeats for the whole tune; variation is minimal.",
+    "variation": "A brush swirl at the end of an 8-bar phrase; the backbeat moves to the rim; the bass drum drops out for a chorus.",
+    "phrase_ends": "Bar 4 gets one brush swirl; bar 8 gets a two-beat brush roll into the next solo.",
+    "sections": {
+      "intro": "Drums out, or brushes under the guitar cadenza",
+      "verse": "Light backbeat and brush ghosts",
+      "pre_chorus": "Not used",
+      "chorus": "Solo: the same light groove, no build",
+      "bridge": "Drums out for the guitar solo if the room is small",
+      "breakdown": "Brushes only",
+      "solo": "Keep the backbeat and stay under the violin",
+      "outro": "Drums out for the final chord"
+    },
+    "dynamics": "Backbeat 5 to 7, ghosts 1 to 3, bass drum 1 to 2.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The rhythm guitar's la pompe is the time; the bass plays two-feel; the drummer marks 2 and 4 and otherwise stays out of the small-group texture.",
+    "fake_signs": [
+      "A full jazz ride pattern in a drumless idiom",
+      "Loud snare backbeat over la pompe",
+      "Fills at fast tempos",
+      "A rock beat under the violin"
+    ],
+    "references": [
+      {
+        "artist": "Django Reinhardt",
+        "title": "Minor Swing",
+        "why": "La pompe pulse with no drum kit"
+      },
+      {
+        "artist": "Django Reinhardt",
+        "title": "Nuages",
+        "why": "Slow gypsy swing with a light pulse"
+      },
+      {
+        "artist": "Stéphane Grappelli",
+        "title": "Djangology",
+        "why": "Violin phrasing over the hot-club rhythm"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated gypsy-jazz drum method found; the idiom normally has no drum kit",
+        "url": "",
+        "supports": "skeleton, sections, interplay, dynamics"
+      },
+      {
+        "source": "Michael Dregni, Django: The Life and Music of a Gypsy Legend, 2004",
+        "url": "",
+        "supports": "era_region, references"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low",
+      "dynamics": "low"
+    }
+  },
+  {
+    "id": "Jazz/Drums/big-band",
+    "genre": "Jazz",
+    "instrument": "Drums",
+    "style": "big-band",
+    "app_id": null,
+    "also_called": [
+      "jazz orchestra",
+      "stage band",
+      "swing band"
+    ],
+    "era_region": "US, 1935 to present",
+    "tempo_bpm": [
+      100,
+      260
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60-66%",
+    "setup": "20 or 22 inch bass drum, 5.5 by 14 inch snare, 20 to 22 inch ride, hi-hat, two crashes, three toms",
+    "skeleton": "Ride keeps the swing pattern with accented quarters. Hi-hat foot marks 2 and 4. Bass drum feathers and adds written kicks. Snare comps on the swung 'and' of 2 and the swung 'and' of 3 and plays set-ups into every written ensemble figure.",
+    "figure_length_bars": 1,
+    "repetition": "The time pattern repeats; set-ups change with every written figure.",
+    "variation": "Set-ups grow in the last bar of each 8-bar phrase; the ride moves to the bell for a shout; crashes mark shout-chorus downbeats.",
+    "phrase_ends": "Bar 4 gets a short snare set-up; bar 8 gets a two-beat snare and tom set-up or a crash with the band's final hit.",
+    "sections": {
+      "intro": "Written ensemble figure with a drum set-up in the last bar",
+      "verse": "Head or soli with the full time pattern",
+      "pre_chorus": "The last 2 bars of a section build with snare and bass drum",
+      "chorus": "Shout chorus: maximum ride, crash each phrase, set-ups",
+      "bridge": "Solo chorus, lighter ride, brushes possible",
+      "breakdown": "Band drops out, drums keep time or play a break",
+      "solo": "Light ride and brushes under a soloist",
+      "outro": "Final written hit, crash and ring-out"
+    },
+    "dynamics": "Ride 7 to 9, set-ups 7 to 9, feathering 1 to 2, brushes 3 to 5.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The drummer sets up every written figure; the bass locks with the kick on the chart accents; the piano comps sparsely so the sections are heard; the ride is the reference for the whole band.",
+    "fake_signs": [
+      "No set-up into written figures",
+      "Piano comping over every horn section",
+      "Bass busy instead of locking with the kick",
+      "No dynamic difference between a solo chorus and a shout"
+    ],
+    "references": [
+      {
+        "artist": "Count Basie Orchestra",
+        "title": "Corner Pocket",
+        "why": "Sparse comping and perfect set-ups"
+      },
+      {
+        "artist": "Thad Jones and Mel Lewis",
+        "title": "Us",
+        "why": "Modern big-band drumming and chart set-ups"
+      },
+      {
+        "artist": "Duke Ellington",
+        "title": "Cotton Tail",
+        "why": "Ride-driven shout chorus"
+      },
+      {
+        "artist": "Buddy Rich",
+        "title": "Mercy, Mercy, Mercy",
+        "why": "Big-band fills and dynamics"
+      }
+    ],
+    "sources": [
+      {
+        "source": "John Riley, The Art of Bop Drumming, 1994",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Sammy Nestico, The Complete Arranger, 1993",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Jazz Trio Database drum onsets, 2024",
+        "url": "https://github.com/HuwCheston/Jazz-Trio-Database",
+        "supports": "repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high",
+      "dynamics": "high"
+    }
+  },
+  {
+    "id": "Jazz/Drums/jazz-fusion-4-4",
+    "genre": "Jazz",
+    "instrument": "Drums",
+    "style": "jazz-fusion-4-4",
+    "app_id": null,
+    "also_called": [
+      "jazz rock",
+      "fusion",
+      "electric jazz"
+    ],
+    "era_region": "US and UK, 1969 to 1985",
+    "tempo_bpm": [
+      90,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a rock backbeat",
+    "setup": "Large kit: 22 inch bass drum, 5.5 by 14 inch snare (often brass), 14 inch hi-hat, two rides, four toms",
+    "skeleton": "Snare backbeat on 2 and 4. Kick syncopates on the 'a' of 1, the 'and' of 2 and the 'and' of 3. Closed hi-hat runs continuous 16ths with accents on the quarters. Open hat or ride bell on the last 16th of a 2-bar phrase.",
+    "figure_length_bars": 2,
+    "repetition": "The 2-bar groove repeats for 4 or 8 bars; fills mark the phrase ends.",
+    "variation": "Kick adds a 16th on the 'e' of 3; the hi-hat opens on the 'a' of 4; the snare adds a ghost on the 'e' of 2.",
+    "phrase_ends": "Bar 4 gets a one-beat tom and snare fill; bar 8 gets a two-beat tom cascade or a crash with the band.",
+    "sections": {
+      "intro": "Vamp with drums and bass for 4 bars",
+      "verse": "Backbeat and 16th hats under the head",
+      "pre_chorus": "The last 2 bars build with open hats and a snare crescendo",
+      "chorus": "Ride bell, louder backbeat, busier kick",
+      "bridge": "Half-time or odd-meter section",
+      "breakdown": "Drums and bass only",
+      "solo": "The groove stays; the drummer opens the hats and adds fills",
+      "outro": "Written hit or a fade over the vamp"
+    },
+    "dynamics": "Backbeat 8 to 9, hats 3 to 5, kick 6 to 8, ghosts 2 to 3.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The kick locks with the electric bass's syncopations; the keys comp on the offbeats; the drummer leaves the middle register for the Rhodes.",
+    "fake_signs": [
+      "A plain rock beat with no jazz cymbal colour",
+      "No 16th-note hat detail",
+      "Fills only at the end of the song",
+      "The same groove under every section"
+    ],
+    "references": [
+      {
+        "artist": "Herbie Hancock",
+        "title": "Chameleon",
+        "why": "16th hats and a syncopated kick"
+      },
+      {
+        "artist": "Weather Report",
+        "title": "Birdland",
+        "why": "Fusion groove with a written head"
+      },
+      {
+        "artist": "The Brecker Brothers",
+        "title": "Some Skunk Funk",
+        "why": "Fast fusion backbeat and fills"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rick Latham, Advanced Funk Studies, 1980",
+        "url": "",
+        "supports": "skeleton, variation, dynamics"
+      },
+      {
+        "source": "Jazz Trio Database drum onsets, 2024",
+        "url": "https://github.com/HuwCheston/Jazz-Trio-Database",
+        "supports": "repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium",
+      "dynamics": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Drums/jazz-fusion-7-4",
+    "genre": "Jazz",
+    "instrument": "Drums",
+    "style": "jazz-fusion-7-4",
+    "app_id": null,
+    "also_called": [
+      "seven-four fusion",
+      "odd-meter fusion"
+    ],
+    "era_region": "US, 1970 to 1980",
+    "tempo_bpm": [
+      80,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "7/4",
+        "grouping": "16+12"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths",
+    "setup": "Large fusion kit with a tight snare, 22 inch kick, two rides and four toms",
+    "skeleton": "The bar is 4 beats plus 3. Kick marks beat 1 and the 'and' of 2, then beat 5 and the 'and' of 6. Snare falls on beats 3 and 7. Closed hats play straight 8ths across all seven beats, and the last 3 beats carry the fill.",
+    "figure_length_bars": 2,
+    "repetition": "The 2-bar pattern repeats; the fill lands in the 3-beat tag.",
+    "variation": "The kick moves to the 'a' of 2; the snare adds a ghost in the 3-group; the hats open on the last 16th.",
+    "phrase_ends": "Bar 4 gets a short tom fill in the 3-group; bar 8 gets a two-beat tom cascade across the tag.",
+    "sections": {
+      "intro": "Drums and bass state the 7/4 riff for 4 bars",
+      "verse": "Head over the 4+3 groove",
+      "pre_chorus": "The last 2 bars build with open hats",
+      "chorus": "Ride bell and a busier kick",
+      "bridge": "A 4/4 or half-time section",
+      "breakdown": "Drums alone on the 7/4 cycle",
+      "solo": "The vamp continues, the drummer varies the tag",
+      "outro": "Final group-boundary hit"
+    },
+    "dynamics": "Backbeat 7 to 9, hats 3 to 5, kick 6 to 8.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The kick and bass mark the 4+3 boundary; the keys comp on the group starts; the drummer's tag fill must not collide with the bass riff.",
+    "fake_signs": [
+      "The band counts 4+3 but phrases 3+4",
+      "A 4/4 beat with one beat dropped at the end",
+      "Keys comping every beat",
+      "The solo section drifts because nobody marks the group boundary"
+    ],
+    "references": [
+      {
+        "artist": "Mahavishnu Orchestra",
+        "title": "The Dance of Maya",
+        "why": "7/4 fusion with a 4+3 grouping"
+      },
+      {
+        "artist": "Dave Brubeck Quartet",
+        "title": "Unsquare Dance",
+        "why": "7/8 odd-meter jazz language"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated 7/4 fusion drum method found; the grouping map and recordings are the support",
+        "url": "",
+        "supports": "skeleton, sections, interplay, dynamics"
+      },
+      {
+        "source": "Rick Latham, Advanced Funk Studies, 1980",
+        "url": "",
+        "supports": "dynamics, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low",
+      "dynamics": "low"
+    }
+  },
+  {
+    "id": "Jazz/Drums/jazz-fusion-11-4",
+    "genre": "Jazz",
+    "instrument": "Drums",
+    "style": "jazz-fusion-11-4",
+    "app_id": null,
+    "also_called": [
+      "eleven-four fusion",
+      "additive fusion"
+    ],
+    "era_region": "US and Europe, 1970 to present",
+    "tempo_bpm": [
+      70,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "11/4",
+        "grouping": "12+12+12+8"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths",
+    "setup": "Large fusion kit, tight snare, 22 inch kick, two rides, four toms",
+    "skeleton": "The bar is 3+3+3+2. Kick marks the start of each 3-group (beats 1, 4, 7) and the tag (beat 10), with anticipations before the second and third groups and the tag. Snare falls on beats 4, 7 and 10. Closed hats play straight 8ths across the bar, and the final 2-beat tag carries the fill.",
+    "figure_length_bars": 2,
+    "repetition": "The 2-bar pattern repeats; the tag is where variation happens.",
+    "variation": "The kick adds a push on the 'and' of 6; the snare ghost moves into the second 3-group; the hats open in the tag.",
+    "phrase_ends": "Bar 4 gets a short tom fill in the tag; bar 8 gets a two-beat cascade across the tag.",
+    "sections": {
+      "intro": "Bass ostinato and drum groove for 4 bars",
+      "verse": "Head over the 3+3+3+2",
+      "pre_chorus": "The last 2 bars build through the tag",
+      "chorus": "Ride bell and a busier kick",
+      "bridge": "A 4/4 or 7/4 section",
+      "breakdown": "Drums alone on the 11/4 cycle",
+      "solo": "The ostinato continues, drums vary the tag",
+      "outro": "Final tag hit"
+    },
+    "dynamics": "Backbeat 7 to 9, hats 3 to 5, kick 6 to 8.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The kick and bass mark the three 3-groups and the tag; the keys comp on the group starts; the drummer fills only in the tag.",
+    "fake_signs": [
+      "The band plays 11 as 4+4+3",
+      "A 4/4 backbeat with three beats added at the end",
+      "Keys comping through the tag",
+      "The ostinato resets at the bar line instead of carrying the grouping"
+    ],
+    "references": [
+      {
+        "artist": "Don Ellis Orchestra",
+        "title": "Bulgarian Bulge",
+        "why": "11/8 additive jazz language, the eighth-note cousin of this grouping"
+      },
+      {
+        "artist": "Mahavishnu Orchestra",
+        "title": "The Dance of Maya",
+        "why": "Odd-meter fusion drumming vocabulary"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated 11/4 fusion drum method found; the grouping map and recordings are the support",
+        "url": "",
+        "supports": "skeleton, sections, interplay, dynamics"
+      },
+      {
+        "source": "Rick Latham, Advanced Funk Studies, 1980",
+        "url": "",
+        "supports": "dynamics, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low",
+      "dynamics": "low"
+    }
+  }
+]

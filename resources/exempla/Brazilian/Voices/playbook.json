@@ -1,0 +1,747 @@
+[
+  {
+    "id": "Brazilian/Voices/bossa-nova",
+    "genre": "Brazilian",
+    "instrument": "Voices",
+    "style": "bossa-nova",
+    "app_id": null,
+    "also_called": [
+      "bossa backing group",
+      "bossa ooh stack"
+    ],
+    "era_region": "Brazil, Rio de Janeiro and the international bossa scene, 1958 to the present",
+    "tempo_bpm": [
+      120,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight, with a soft consonant and a closed vowel",
+    "setup": "Two or three singers close to one microphone, no reverb beyond the room, closed-mouth 'ooh' and a light 'ah' for the answers. The group is mixed under the lead by several dB and never doubled.",
+    "skeleton": "A three-note stack, root, third and fifth, sung closed-mouth on an 'ooh' and held for two beats on beat 1 and again on beat 3. The syllable never opens to a word, the attack is soft and the cut-off sits on the bar line. The top voice moves with the chord while the lower two hold, so the stack changes colour without changing shape.",
+    "figure_length_bars": 1,
+    "repetition": "The same stack repeats for the whole verse; bossa backing is a colour and a group that moves on every bar crowds the lead.",
+    "variation": "A short open 'ah' answers on the 'and' of 2 and another on the 'and' of 4, once per eight bars.",
+    "phrase_ends": "The last bar of a section opens the top voice to a seventh on beat 4 and holds it, then cuts with the guitar's final chord.",
+    "sections": {
+      "intro": "Silent; the voice is solo with the guitar",
+      "verse": "The closed 'ooh' stack on beats 1 and 3 only",
+      "pre_chorus": "Not part of the idiom",
+      "chorus": "The stack stays, the vowel opens to 'ah' on the answers and the group moves a step louder",
+      "bridge": "One held stack per bar, no answers",
+      "breakdown": "Silent; lead voice and guitar",
+      "solo": "Silent, or one long 'ooh' under the last phrase",
+      "outro": "A final stack on the tonic, cut with the guitar"
+    },
+    "dynamics": "The stack sits at 4 to 5 and the answers at 4; the group is always under the lead and never sings at the same volume as the melody.",
+    "register": "MIDI 52..76 (mixed group, below the lead's top notes; middle C = 60 = C3)",
+    "harmony": "Root, third and fifth in close position, with the seventh added on phrase ends. No root doubling an octave down, because the guitar already covers it.",
+    "interplay": "Answers the lead's phrase ends and locks to the guitar's chords. Leaves the offbeats of the verse to the guitar and never sings across a line of the lyric.",
+    "fake_signs": [
+      "A choir singing words under a bossa lead instead of a closed vowel",
+      "The group at the same level as the lead, or louder",
+      "Wide four-part harmony where bossa wants a close three-note stack",
+      "Vibrato and a hard consonant attack, which read as a pop choir"
+    ],
+    "references": [
+      {
+        "artist": "João Gilberto",
+        "title": "Chega de Saudade",
+        "why": "Voice and guitar alone, which shows how little backing the style needs"
+      },
+      {
+        "artist": "Elis Regina and Tom Jobim",
+        "title": "Águas de Março",
+        "why": "Two voices trading and stacking without a choir"
+      },
+      {
+        "artist": "Antônio Carlos Jobim",
+        "title": "Wave",
+        "why": "A small group humming under the melody at conversational level"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ruy Castro, Bossa Nova: The Story of the Brazilian Music That Seduced the World, 2000",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2009",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated bossa vocal-ensemble method found; the closed-mouth stack is inferred from recordings",
+        "url": "",
+        "supports": ""
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Brazilian/Voices/samba",
+    "genre": "Brazilian",
+    "instrument": "Voices",
+    "style": "samba",
+    "app_id": null,
+    "also_called": [
+      "samba response group",
+      "resposta"
+    ],
+    "era_region": "Brazil, Rio de Janeiro, 1920s to the present",
+    "tempo_bpm": [
+      92,
+      116
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none on the grid; the group sings the long-short sixteenth lilt of the tamborim",
+    "setup": "A response group of six to twenty voices, unison with an octave doubling on the answers, no microphones in the circle and a single mic in the studio. The group stands behind the lead and answers, never doubling him line for line.",
+    "skeleton": "The group sings the refrain line in unison: the first syllable on beat 1, a short answer on the 'a' of 1, and the second half entering on the 'e' of 2 and held. The octave doubling appears only on the answer, so the group thickens on the second half of the phrase. No harmony, because the cavaquinho and tamborim already fill the middle.",
+    "figure_length_bars": 1,
+    "repetition": "The response repeats with the refrain; the lead varies and the group stays fixed, which is what makes the call and response audible.",
+    "variation": "A syllable lands on the 'and' of 1 and the last sixteenth answers when the refrain line is longer than usual.",
+    "phrase_ends": "The last bar of a refrain lands the octave on beat 2 and holds it through the parada, so the group is still singing when the bateria stops.",
+    "sections": {
+      "intro": "Silent while the bateria or the lead states the call",
+      "verse": "The response line after each lead phrase, unison with the octave on the answer",
+      "pre_chorus": "Silent through the parada",
+      "chorus": "The group doubles its answer and the octave stays through the whole line",
+      "bridge": "A single held note per bar under the lead's ponte",
+      "breakdown": "Silent; the puxador sings alone",
+      "solo": "The group answers the soloist's last phrase only",
+      "outro": "The refrain repeats and the group holds the final octave with the bateria's parada"
+    },
+    "dynamics": "The group sits at 5 to 6 and the octave answer at 6; the lead is always the loudest voice in the arrangement.",
+    "register": "MIDI 48..72 (mixed group around the lead's octave; middle C = 60 = C3)",
+    "harmony": "Unison with an octave doubling. No thirds or fifths, because a large amateur group in a circle drifts out of tune as soon as it divides.",
+    "interplay": "Answers the lead's phrase ends and locks to the surdo's beat 1 for its entries. Leaves the last sixteenth before the parada to the lead alone.",
+    "fake_signs": [
+      "A choir singing harmony where a samba response is unison",
+      "The group doubling the lead line for line instead of answering it",
+      "A polished studio choir with vibrato, which loses the untrained circle sound",
+      "The group singing through the parada instead of stopping with the bateria"
+    ],
+    "references": [
+      {
+        "artist": "Clara Nunes",
+        "title": "Conto de Areia",
+        "why": "A response group answering a lead over a full bateria"
+      },
+      {
+        "artist": "Beth Carvalho",
+        "title": "Andança",
+        "why": "Unison answers with the octave on the second half"
+      },
+      {
+        "artist": "Paulinho da Viola",
+        "title": "Foi um Rio que Passou em Minha Vida",
+        "why": "A small group keeping the call-and-response clear"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "John P. Murphy, Music in Brazil, 2006",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Alma Guillermoprieto, Samba, 1990",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated samba vocal-ensemble method found; the response practice is described from history and recordings",
+        "url": "",
+        "supports": ""
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Brazilian/Voices/batucada",
+    "genre": "Brazilian",
+    "instrument": "Voices",
+    "style": "batucada",
+    "app_id": null,
+    "also_called": [
+      "bateria shout",
+      "batucada chorus"
+    ],
+    "era_region": "Brazil, Rio de Janeiro and Salvador, 1930s to the present",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the shout is straight and cut with the ensemble",
+    "setup": "No microphones and no arrangement: the voices are the whole bateria shouting one syllable together, often with cupped hands. In a studio the shout is recorded live with the percussion, not overdubbed.",
+    "skeleton": "One unison syllable on beat 1, short and open, answering the repinique's call. There is no pitch content beyond the shout and no harmony, and the rest of the block is silence. A second shout on beat 2 makes the answer two syllables when the bateria wants a longer cue.",
+    "figure_length_bars": 1,
+    "repetition": "The shout repeats only at the parada, often after thirty-two bars of percussion; there is nothing to repeat between the breaks.",
+    "variation": "A second shout lands on beat 2, and the final bar fires two quick syllables as the cue into the parada.",
+    "phrase_ends": "The parada is the phrase end: the shout cuts with the surdo on beat 1 and does not carry into the next block.",
+    "sections": {
+      "intro": "Silent; the call belongs to the repinique or the apito",
+      "verse": "Silent",
+      "pre_chorus": "Silent through the cue",
+      "chorus": "One unison shout on the parada with the full bateria",
+      "bridge": "Silent, or two syllables on the new call",
+      "breakdown": "Silent",
+      "solo": "Silent",
+      "outro": "The final shout, cut with the last surdo stroke"
+    },
+    "dynamics": "One level: 8 to 9. A quiet shout is inaudible against a bateria, so there is no middle dynamic.",
+    "register": "MIDI 40..64 (low, chest voice; middle C = 60 = C3)",
+    "harmony": "Unison only, on the tonic or on a shout with no fixed pitch. Harmony would blur a cue that has to cut through percussion.",
+    "interplay": "Answers the repinique's call and cuts with the surdo on the parada. The voices never lead a block, because the call belongs to the percussion.",
+    "fake_signs": [
+      "A sung chorus with words under a batucada instead of a shout",
+      "A harmonised shout, where the style wants unison",
+      "A soft studio vocal that cannot cut through the bateria",
+      "Voices answering every repinique call instead of only the parada"
+    ],
+    "references": [
+      {
+        "artist": "Monobloco",
+        "title": "Monobloco Ao Vivo",
+        "why": "A bateria's own shout carrying a stadium without microphones"
+      },
+      {
+        "artist": "Carlinhos Brown",
+        "title": "A Namorada",
+        "why": "A single shouted cue cutting through a large ensemble"
+      },
+      {
+        "artist": "Airto Moreira",
+        "title": "Fingers",
+        "why": "How a vocal cue sits against a percussion texture"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Alma Guillermoprieto, Samba, 1990",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": ""
+      },
+      {
+        "source": "No dedicated batucada vocal method or dataset found; the shout is ensemble practice and every field here is inferred",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Brazilian/Voices/partido-alto",
+    "genre": "Brazilian",
+    "instrument": "Voices",
+    "style": "partido-alto",
+    "app_id": null,
+    "also_called": [
+      "partido alto response",
+      "coro da roda"
+    ],
+    "era_region": "Brazil, Rio de Janeiro, 1930s to the present",
+    "tempo_bpm": [
+      96,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light; the group sings the long-short sixteenth lilt of the tamborim, about 55 per cent",
+    "setup": "The circle answers: ten to thirty voices, unison with an octave on alternate beats, no microphones and no harmony. The response group stands behind the soloist and comes in on the last sixteenth of his line.",
+    "skeleton": "One syllable per beat, unison with the octave on the second and fourth beats, each held for a beat and cut. The group answers the soloist line by line and never harmonises, because the whole point is that untrained voices can join. The entry is on the last sixteenth of the soloist's line, not on the downbeat.",
+    "figure_length_bars": 1,
+    "repetition": "The response repeats for the whole refrain; the soloist varies his verses against a fixed answer.",
+    "variation": "An extra syllable on the 'and' of 2 and another on the 'and' of 4 lengthen the response when the soloist's line runs long.",
+    "phrase_ends": "The last bar holds the final syllable through the bar line instead of cutting it, so the circle is still singing when the next verse starts.",
+    "sections": {
+      "intro": "Silent; the tamborim and pandeiro state the call",
+      "verse": "The response after each solo line, one syllable per beat",
+      "pre_chorus": "No pre-chorus",
+      "chorus": "The response thickens, the octave stays and the group answers the full refrain",
+      "bridge": "One held syllable per bar under the soloist",
+      "breakdown": "Silent; surdo and solo voice",
+      "solo": "The response continues under the soloist with no change",
+      "outro": "The refrain repeats and the group holds the last syllable with the circle's final chord"
+    },
+    "dynamics": "The group sits at 6 and the octave answers at 6, with no variation inside a verse; the soloist is always louder.",
+    "register": "MIDI 48..72 (mixed circle, around the soloist's octave; middle C = 60 = C3)",
+    "harmony": "Unison with an octave doubling on alternate beats. No harmony, for the same reason as the samba response group: a large untrained group divides and drifts.",
+    "interplay": "Answers the soloist and enters on the last sixteenth of his line. Leaves the tamborim's 'and' of 2 alone, which is where the swing lives.",
+    "fake_signs": [
+      "A harmonised choir where the style wants a unison circle",
+      "The response entering on the downbeat instead of the last sixteenth",
+      "Words varied every verse, when the group's answer is fixed",
+      "A polished vocal sound that loses the untrained circle character"
+    ],
+    "references": [
+      {
+        "artist": "Martinho da Vila",
+        "title": "Casa de Bamba",
+        "why": "A circle answering a soloist line by line"
+      },
+      {
+        "artist": "Candeia",
+        "title": "Dia de Graça",
+        "why": "The response group at low volume around one voice"
+      },
+      {
+        "artist": "Chico Buarque",
+        "title": "Partido Alto",
+        "why": "The response used as the hook of a produced song"
+      }
+    ],
+    "sources": [
+      {
+        "source": "John P. Murphy, Music in Brazil, 2006",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated partido-alto vocal method or dataset found; the section arc and the harmony are inferred from circle practice",
+        "url": "",
+        "supports": "sections, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Brazilian/Voices/baiao",
+    "genre": "Brazilian",
+    "instrument": "Voices",
+    "style": "baiao",
+    "app_id": null,
+    "also_called": [
+      "baiao refrain group",
+      "baiao coro"
+    ],
+    "era_region": "Brazil, Pernambuco and the Northeast, 1940s to the present",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight, with the consonants placed on the beat",
+    "setup": "A small refrain group of three to six voices in parallel thirds, close to one microphone, with no reverb and a dry, speech-like attack. The group answers the lead and stays under the accordion.",
+    "skeleton": "One pair of thirds on beat 1 and the same pair on beat 2, each held and cut. The thirds are the whole harmony: no root and no fifth. The group sings short words or open syllables and stays under the accordion's melody rather than doubling it.",
+    "figure_length_bars": 1,
+    "repetition": "The two pairs repeat for the whole refrain; the lead varies and the group keeps the answer fixed.",
+    "variation": "A short pair answers on the 'and' of 1 and another on the 'and' of 2, so the refrain has four syllables instead of two.",
+    "phrase_ends": "The last bar moves the pair up to a fifth and octave on beat 2 and holds it, the lift into the final refrain.",
+    "sections": {
+      "intro": "Silent while the accordion states the melody",
+      "verse": "The two thirds under the lead",
+      "pre_chorus": "No pre-chorus",
+      "chorus": "The group answers every line and the pair moves a third higher",
+      "bridge": "One held pair per bar",
+      "breakdown": "Silent; accordion and lead voice",
+      "solo": "The group answers the accordion solo's last phrase",
+      "outro": "The final pair on the tonic, cut with the trio"
+    },
+    "dynamics": "The group sits at 5 and never rises above the accordion; the answer is a colour, not a chorus.",
+    "register": "MIDI 50..74 (mixed group under the lead; middle C = 60 = C3)",
+    "harmony": "Parallel thirds only, with the third on top. No root and no fifth, so the pair floats over the bass and the zabumba instead of thickening them.",
+    "interplay": "Answers the lead's phrase ends and stays off the zabumba's ta. Leaves the melody to the accordion and never doubles it.",
+    "fake_signs": [
+      "A full four-part choir under a baião trio",
+      "Parallel fifths or root doubling instead of thirds",
+      "The group louder than the accordion",
+      "Long held words where the style wants short syllables placed on the beat"
+    ],
+    "references": [
+      {
+        "artist": "Luiz Gonzaga",
+        "title": "Asa Branca",
+        "why": "The lead alone with the accordion, the reference for how little the group should add"
+      },
+      {
+        "artist": "Dominguinhos",
+        "title": "Eu Só Quero um Xodó",
+        "why": "A faster baião where a small group answers on the beat"
+      },
+      {
+        "artist": "Jackson do Pandeiro",
+        "title": "Chiclete com Banana",
+        "why": "Short syllables placed on the beat under a busy trio"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "John P. Murphy, Music in Brazil, 2006",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2009",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated baião vocal method or dataset found; the parallel-third refrain is inferred from recordings",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Brazilian/Voices/forro",
+    "genre": "Brazilian",
+    "instrument": "Voices",
+    "style": "forro",
+    "app_id": null,
+    "also_called": [
+      "forro refrain group",
+      "forro coro"
+    ],
+    "era_region": "Brazil, the Northeast, 1950s to the present",
+    "tempo_bpm": [
+      110,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight, with the answer placed on the 'e' of 2",
+    "setup": "A close three-part answer group, one microphone, dry and loud enough to cut the triangle. The group sings open vowels and cuts with the accordion, so the answer sounds like part of the melody.",
+    "skeleton": "One chord on beat 1 and one on the 'e' of 2, both short, in three close parts. The group sings open vowels and stops where the accordion stops. The answer is placed late in the bar on purpose, so the zabumba's ta and the group's chord do not collide.",
+    "figure_length_bars": 1,
+    "repetition": "The two chords repeat for the whole refrain at speed; the group is a fixed answer and the lead varies above it.",
+    "variation": "A chord lands on the 'and' of 1 and the last sixteenth answers when the refrain has four lines instead of two.",
+    "phrase_ends": "The last bar lands a third and seventh on beat 2 and holds it, so the next refrain starts on a colour rather than the tonic.",
+    "sections": {
+      "intro": "Silent; zabumba and triangle state the groove",
+      "verse": "The two short chords under the lead",
+      "pre_chorus": "Silent through the stop-time bar",
+      "chorus": "The group answers every line and the chords move up",
+      "bridge": "One chord per bar, held",
+      "breakdown": "Silent; accordion and lead",
+      "solo": "The group answers the accordion solo's last phrase",
+      "outro": "The final chord on beat 1, cut with the trio's stop"
+    },
+    "dynamics": "The group sits at 6, loud enough to cut the triangle but under the lead; forró is a loud style and a quiet group disappears.",
+    "register": "MIDI 52..76 (mixed group around the lead; middle C = 60 = C3)",
+    "harmony": "Close three-part chords with the third on top, no root doubling. The seventh appears only on the held phrase-end chord.",
+    "interplay": "Answers the lead late in the bar and cuts with the accordion. Stays off the zabumba's ta and leaves the triangle's sixteenths uncovered.",
+    "fake_signs": [
+      "A soft choir under a loud forró trio",
+      "The answer on the beat where the zabumba's ta lands",
+      "Words sung legato through the accordion's turn",
+      "A group louder than the lead, which turns the refrain into a chorus number"
+    ],
+    "references": [
+      {
+        "artist": "Elba Ramalho",
+        "title": "De Volta pro Aconchego",
+        "why": "A refrain group cutting through a loud trio"
+      },
+      {
+        "artist": "Dominguinhos",
+        "title": "Eu Só Quero um Xodó",
+        "why": "Short answers placed late in the bar"
+      },
+      {
+        "artist": "Luiz Gonzaga",
+        "title": "Asa Branca",
+        "why": "The lead alone, the reference for how much the group should add"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2009",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated forró vocal method or dataset found; section arc and the balance with the trio are inferred from recordings",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Brazilian/Voices/mpb",
+    "genre": "Brazilian",
+    "instrument": "Voices",
+    "style": "mpb",
+    "app_id": null,
+    "also_called": [
+      "mpb choir",
+      "cancao backing voices"
+    ],
+    "era_region": "Brazil, 1965 to the present",
+    "tempo_bpm": [
+      62,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; rubato sections are common and the choir waits for the voice",
+    "setup": "A four to eight voice choir, or a single multitracked singer, with a soft attack and no vibrato. The pad is mixed wide and low, and in many arrangements it is replaced by strings without changing the part.",
+    "skeleton": "A four-note closed-mouth stack on beat 1 and a colour chord on beat 3, each held for half a bar with a soft attack and a tapered release. The choir breathes with the singer and never sings a word while the lead has a line. The bottom voice holds the root, the top voice moves with the melody's harmony.",
+    "figure_length_bars": 1,
+    "repetition": "The pad holds while the harmony holds; re-attacking every bar turns the choir into a backing-vocal group and loses the MPB scale.",
+    "variation": "A short re-attack on the 'and' of 2 and another on the 'and' of 4 under a lyric that moves faster than one chord per bar.",
+    "phrase_ends": "The last bar of a section moves to a colour chord on beat 4 and holds it, so the bridge begins on a chord the verse never used.",
+    "sections": {
+      "intro": "Silent; piano or guitar states the harmony",
+      "verse": "Silent, or one held stack at the very end",
+      "pre_chorus": "Usually absent",
+      "chorus": "The choir enters and holds under the lead",
+      "bridge": "Two chords per bar, still soft, the choir's main exposure",
+      "breakdown": "Silent; lead and one instrument",
+      "solo": "One long note under the soloist's last phrase",
+      "outro": "A final held chord, tapered with the piano"
+    },
+    "dynamics": "The pad sits at 3 to 4, lower than any other style in this folder; the chorus is louder through voicing, not through volume.",
+    "register": "MIDI 45..79 (wide spread, baritone to soprano; middle C = 60 = C3)",
+    "harmony": "Extended voicings with the seventh and ninth, spread over two octaves, no root doubling. The choir is voiced wide so the middle stays clear for the lead.",
+    "interplay": "Follows the lead and the piano and enters and leaves with the lyric. Never sings under a spoken or rubato line.",
+    "fake_signs": [
+      "A bright pop choir under a quiet MPB verse",
+      "Close voicings in the lead's octave",
+      "Words under every line of the lyric instead of a closed vowel",
+      "A choir that re-attacks every bar instead of holding"
+    ],
+    "references": [
+      {
+        "artist": "Chico Buarque",
+        "title": "Construção",
+        "why": "A choir that follows a through-composed form instead of a loop"
+      },
+      {
+        "artist": "Milton Nascimento",
+        "title": "Travessia",
+        "why": "Wide, soft voicings under a high lead"
+      },
+      {
+        "artist": "Elis Regina",
+        "title": "Como Nossos Pais",
+        "why": "The arrangement's dynamic scale, with the lead always on top"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "John P. Murphy, Music in Brazil, 2006",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2009",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated MPB choir method or dataset found; the pad is an arranging choice inferred from recordings",
+        "url": "",
+        "supports": ""
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Brazilian/Voices/samba-funk",
+    "genre": "Brazilian",
+    "instrument": "Voices",
+    "style": "samba-funk",
+    "app_id": null,
+    "also_called": [
+      "samba soul backing",
+      "samba-funk ah stabs"
+    ],
+    "era_region": "Brazil, Rio de Janeiro, 1970 to 1985, revived since 2000",
+    "tempo_bpm": [
+      95,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a clipped cut-off",
+    "setup": "Three or four backing singers in close harmony, tracked tight, with a hard cut and no reverb tails. The stabs share the guitar riff's accents and sit under the lead and the horns.",
+    "skeleton": "Short 'ah' stabs in four parts: a chord on beat 1 and beat 3, each held for a beat, with a short answer on the 'and' of 2 and the 'and' of 4. The stabs share the guitar riff's accents and leave the backbeat to the snare. Every chord is cut hard, because the gaps are what make the funk read.",
+    "figure_length_bars": 1,
+    "repetition": "The stabs repeat as a two-bar loop with the riff; the group and the guitar play the same accents, so the answer cannot vary alone.",
+    "variation": "A short chord lands on the 'a' of 1 and another on the 'a' of 3, thickening the stab without changing its pitch content.",
+    "phrase_ends": "The last bar of a chorus lands a third, fifth, flat seventh and ninth on beat 4 and holds it while the percussion stops.",
+    "sections": {
+      "intro": "Silent over the drum break; the group enters on the last bar",
+      "verse": "The short stabs under the lead",
+      "pre_chorus": "The stabs double and move up a third",
+      "chorus": "The full loop with the guitar, accents matched",
+      "bridge": "One held chord per bar while the percussion takes the front",
+      "breakdown": "Silent; bass and drums",
+      "solo": "The stabs continue under the solo at verse level",
+      "outro": "The loop stops on the unison hit with the band"
+    },
+    "dynamics": "Stabs at 6, the held final chord at 7; the group sits level with the horns and under the lead.",
+    "register": "MIDI 48..76 (close four-part, above the horns' bottom voice; middle C = 60 = C3)",
+    "harmony": "Four-part close harmony with the third, fifth, flat seventh and ninth, no root. The top voice carries the riff's accent.",
+    "interplay": "Shares the accent map with the guitar riff and the horns, and leaves the backbeat to the snare. Never sings on beat 4 of a chorus bar unless the band hits together.",
+    "fake_signs": [
+      "A legato choir where the style wants clipped stabs",
+      "The group on a different accent from the guitar riff",
+      "Words under the stabs instead of an open 'ah'",
+      "A group louder than the lead or the horns"
+    ],
+    "references": [
+      {
+        "artist": "Banda Black Rio",
+        "title": "Maria Fumaça",
+        "why": "Voices, horns and guitar sharing one accent map"
+      },
+      {
+        "artist": "Tim Maia",
+        "title": "Sossego",
+        "why": "A backing group that stays out of the lead's lane"
+      },
+      {
+        "artist": "Jorge Ben",
+        "title": "Ponta de Lança Africano (Umbabarauma)",
+        "why": "Short vocal stabs against a percussion-heavy groove"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "John P. Murphy, Music in Brazil, 2006",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2009",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated samba-funk vocal method or dataset found; the stab writing is inferred from 1970s Rio records",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  }
+]

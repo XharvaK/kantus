@@ -1,0 +1,908 @@
+[
+  {
+    "id": "Rock/Drums/classic-rock",
+    "genre": "Rock",
+    "instrument": "Drums",
+    "style": "classic-rock",
+    "app_id": "rock",
+    "also_called": [
+      "album-rock",
+      "seventies-rock",
+      "blues-rock-shuffle"
+    ],
+    "era_region": "US and UK, about 1965-1979",
+    "tempo_bpm": [
+      100,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none on straight cuts; blues-based songs shuffle with a long eighth around 60-66 percent",
+    "setup": "Vintage-style acoustic kit: 22 inch kick with a small pillow, 14 inch snare with light dampening, 13 and 16 inch toms, 14 inch hi-hats, 18 and 20 inch crashes, 20 inch ride",
+    "skeleton": "Kick lands on beat 1 and beat 3 with a push on the 'and' of 3; snare is square on 2 and 4; closed hi-hats run straight 8ths and open on the 'and' of 4; fills are one bar of snare and toms at section edges, not every fourth bar.",
+    "figure_length_bars": 2,
+    "repetition": "One 1-bar groove carries the verse almost unchanged; a 2-bar variant appears only at the end of a 4-bar phrase",
+    "variation": "Adds a kick on the 'and' of 2, a ghost note before the backbeat, or an open hat on the 'and' of 4 every second or fourth bar",
+    "phrase_ends": "Bar 4 takes a 1-beat snare and tom pickup in its last group; bar 8 takes a full descending tom fill and lands on a crash at the next downbeat",
+    "sections": {
+      "intro": "Riff alone for 2-4 bars, then the kit enters with a 1-bar pickup and no crash until the vocal arrives",
+      "verse": "Kick on 1 and 3, snare on 2 and 4, straight 8th hats, open hat on the 'and' of 4, almost no fills",
+      "pre_chorus": "When present, a 4-bar climb: snare moves to 8ths, bass walks, kick thins to 1 and the 'and' of 2",
+      "chorus": "Crash on bar 1 beat 1, open hats, kick doubles on the 'and' of 3, snare at full velocity, 2-bar tom fill at the exit",
+      "bridge": "Organ or piano takes over, drums pull back to kick and snare, then a 2-bar tom fill returns the band",
+      "breakdown": "Kit drops out for 4 bars under the riff and vocal, re-entering with a crash on the downbeat",
+      "solo": "The verse groove continues with a fill every 4 bars and a crash at the top of each 8",
+      "outro": "Vamp the riff with the verse groove, then a unison stop or a ride out"
+    },
+    "dynamics": "Beat-1 kick 8, snare 8 on 2 and 4, 8th hats 5-6 with a heavier downbeat, open hat 6, ghosts 2-3, fills 7-9",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and bass share beat 1 and the 'and' of 2 push; the snare keeps beat 3 clear for the riff; hats sit below the vocal and organ",
+    "fake_signs": [
+      "Four-on-the-floor kick under a riff written for 1 and 3",
+      "Identical hi-hat velocity on every 8th with no downbeat weight",
+      "A tom fill at the end of every 4 bars instead of at section edges",
+      "Crash on every bar, which flattens the chorus entry",
+      "Verse and chorus at the same density and velocity"
+    ],
+    "references": [
+      {
+        "artist": "Led Zeppelin",
+        "title": "Rock and Roll",
+        "why": "Straight 8th drive with a hard 2 and 4 and a full-bar tom exit"
+      },
+      {
+        "artist": "Free",
+        "title": "All Right Now",
+        "why": "Sparse verse groove that opens into a wide chorus"
+      },
+      {
+        "artist": "Creedence Clearwater Revival",
+        "title": "Proud Mary",
+        "why": "Plain backbeat and riff-locked kick with a swampy edge"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Tommy Igoe, Groove Essentials 1.0, 2006",
+        "url": "",
+        "supports": "skeleton, dynamics, phrase_ends"
+      },
+      {
+        "source": "Jim Riley, Survival Guide for the Modern Drummer, 2013",
+        "url": "",
+        "supports": "sections, variation"
+      },
+      {
+        "source": "Toni Bechtold et al., The Lucerne Groove Library, Behavior Research Methods, 2026",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "repetition, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Rock/Drums/hard-rock",
+    "genre": "Rock",
+    "instrument": "Drums",
+    "style": "hard-rock",
+    "app_id": null,
+    "also_called": [
+      "heavy-rock",
+      "arena-rock"
+    ],
+    "era_region": "UK and US, about 1969-1985",
+    "tempo_bpm": [
+      110,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (squared-off straight 8ths)",
+    "setup": "Large acoustic kit tuned low: 24 inch kick, 14 inch snare (sometimes with a second snare), 13 and 16 inch toms, 14 inch hi-hats, 18 and 20 inch crashes, 22 inch ride, china",
+    "skeleton": "Kick hits 1 and 3 and doubles the guitar riff accents, often adding an 'and' of 3 or a 16th push; snare is heavy on 2 and 4; hats run 8ths and switch to open hats or ride in the chorus; crashes mark the riff's first accent, not every bar.",
+    "figure_length_bars": 2,
+    "repetition": "The riff dictates the kick pattern, so the groove repeats strictly while the guitar figure holds",
+    "variation": "Adds a kick double under the riff accent, a china hit on the last beat of a 4-bar phrase, or a 16th snare pickup into the chorus",
+    "phrase_ends": "Bar 4 ends with a 2-beat snare and tom run; bar 8 ends with a full-bar tom descent and a crash plus kick on the next downbeat",
+    "sections": {
+      "intro": "Riff alone for 2-4 bars, then a crash and the full kit on the downbeat",
+      "verse": "Kick 1 and 3 plus riff accents, snare 2 and 4, 8th hats, bass glued to the kick, no decorative fills",
+      "pre_chorus": "4-bar build with snare 8ths, bass climbing, guitar sustaining, and a 1-beat stop before the chorus",
+      "chorus": "Crash on bar 1, double kick or kick doubles, open hats, snare at 9, tom fill at the exit",
+      "bridge": "Half-time feel or clean arpeggio, kick and snare only, then a 2-bar tom build",
+      "breakdown": "Riff with kick and china accents, or a full stop on beat 1 followed by one bar of silence",
+      "solo": "Chorus-level energy with double kick, fills at 4-bar seams, ride or open hats for lift",
+      "outro": "Riff vamp into a unison stop or a ringing tonic chord with a final crash"
+    },
+    "dynamics": "Kick 8-9 on 1 and riff accents, snare 8-9 on 2 and 4, hats 5-6, china and crash 8, ghosts rare",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Bass doubles the riff at the octave or plays the root under each kick accent; the snare leaves the riff's syncopations alone",
+    "fake_signs": [
+      "A crash on every bar so the riff accents stop registering",
+      "Double kick running through a verse written for a simple 1-and-3 kick",
+      "Bass playing a different rhythm from the riff",
+      "No clean or half-time contrast anywhere in the arrangement",
+      "Fills in every bar of the verse"
+    ],
+    "references": [
+      {
+        "artist": "AC/DC",
+        "title": "Back in Black",
+        "why": "Riff-locked kick and a plain, huge backbeat"
+      },
+      {
+        "artist": "Guns N' Roses",
+        "title": "Welcome to the Jungle",
+        "why": "Verse restraint into a wide, crash-heavy chorus"
+      },
+      {
+        "artist": "Deep Purple",
+        "title": "Highway Star",
+        "why": "Fast straight 8ths with double-kick bursts under the riff"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Tommy Igoe, Groove Essentials 2.0, 2008",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Jim Riley, Survival Guide for the Modern Drummer, 2013",
+        "url": "",
+        "supports": "sections, phrase_ends"
+      },
+      {
+        "source": "Toni Bechtold et al., The Lucerne Groove Library, Behavior Research Methods, 2026",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "interplay, repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Rock/Drums/garage-rock",
+    "genre": "Rock",
+    "instrument": "Drums",
+    "style": "garage-rock",
+    "app_id": null,
+    "also_called": [
+      "garage-punk",
+      "sixties-garage"
+    ],
+    "era_region": "US and UK, 1963-1968 and revived from 2001",
+    "tempo_bpm": [
+      110,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (loose straight 8ths, slightly ahead of the click)",
+    "setup": "Small kit: 20 inch kick, 13 or 14 inch snare with no dampening, one rack tom, one floor tom, 13 inch hi-hats, one crash, tambourine on the backbeat or 8ths",
+    "skeleton": "Kick thumps 1 and 3, snare cracks 2 and 4, tambourine or closed hats mark the 8ths, and the fill is a plain snare or tom run at the end of a section; the kit stays small and the room does the work.",
+    "figure_length_bars": 2,
+    "repetition": "The same 1-bar pattern runs for whole verses with no variation except a tambourine pickup",
+    "variation": "Adds a snare ghost before 2 and 4 or a single tom hit on the 'and' of 4 in the last bar of a phrase",
+    "phrase_ends": "Bar 4 gets a 1-beat snare pickup; bar 8 gets a 2-beat tom and snare run into the chorus crash",
+    "sections": {
+      "intro": "Guitar riff or a drum pickup for 2-4 bars, no build",
+      "verse": "Kick 1 and 3, snare 2 and 4, tambourine or 8th hats, bass roots, no crashes",
+      "pre_chorus": "Usually absent; if present, a 2-bar stop-time push with snare 8ths",
+      "chorus": "Crash on bar 1, open hats, bass octaves, guitar doubles the vocal",
+      "bridge": "Solo or a 4-bar break on the verse groove with no arrangement change",
+      "breakdown": "Band stops, vocal or guitar alone for 2-4 bars, then a count back in",
+      "solo": "Verse groove with one crash at the start and no extra fills",
+      "outro": "Riff repeat into a hard stop or a short fade"
+    },
+    "dynamics": "Kick and snare 7-8, tambourine 6, hats 4-5, no ghosts, fills 6-7",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and bass thump together on 1 and 3; the guitar owns the midrange and the tambourine marks the 8ths above the snare",
+    "fake_signs": [
+      "Perfectly quantized drums with identical hat velocities",
+      "A produced tom fill where the style wants a plain backbeat",
+      "Too many cymbal colors for a one-crash kit",
+      "Bass and guitar doubling in the same octave",
+      "A chorus that is only louder, not tighter"
+    ],
+    "references": [
+      {
+        "artist": "The Kinks",
+        "title": "You Really Got Me",
+        "why": "Two-chord riff with a plain, pounding backbeat"
+      },
+      {
+        "artist": "The Sonics",
+        "title": "Have Love Will Travel",
+        "why": "Loose kit and tambourine energy with almost no cymbal work"
+      },
+      {
+        "artist": "The Strokes",
+        "title": "Last Nite",
+        "why": "Dry, tight garage revival pocket with 8th hats"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Tommy Igoe, Groove Essentials 1.0, 2006",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Toni Bechtold et al., The Lucerne Groove Library, Behavior Research Methods, 2026",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "interplay, repetition"
+      },
+      {
+        "source": "No dedicated garage-rock drum method found; the pattern is drawn from 1960s garage singles and general rock vocabulary",
+        "url": "",
+        "supports": "sections, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Rock/Drums/punk",
+    "genre": "Rock",
+    "instrument": "Drums",
+    "style": "punk",
+    "app_id": "punk",
+    "also_called": [
+      "first-wave-punk",
+      "hardcore-punk"
+    ],
+    "era_region": "US and UK, 1976-present",
+    "tempo_bpm": [
+      160,
+      200
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (strictly straight 8ths)",
+    "setup": "Small, tightly tuned kit: 22 inch kick, 14 inch snare cranked high, one rack and one floor tom, 14 inch hi-hats, one or two crashes, no ride in the verse",
+    "skeleton": "Kick slams 1 and 3, snare cracks 2 and 4, closed hats run unbroken 8ths, and the only fill is a 1-beat snare or tom burst at the end of an 8-bar section; there is no ride, no ghost-note clutter and no dynamic dip.",
+    "figure_length_bars": 2,
+    "repetition": "The pattern repeats without change for the whole verse; variation is saved for the last bar before a section",
+    "variation": "Adds a kick on the 'and' of 3 or an open hat on the 'and' of 4 in the last bar of a phrase",
+    "phrase_ends": "Bar 4 gets a 1-beat snare pickup in its last group; bar 8 gets a 2-beat snare and tom run into the chorus crash",
+    "sections": {
+      "intro": "Four bars of riff or a counted 1-2-3-4, crash on the first downbeat",
+      "verse": "Kick 1 and 3, snare 2 and 4, 8th hats, bass 8th roots, no fills",
+      "pre_chorus": "2-4 bars with snare 8ths and a bass climb, then a beat-4 stop",
+      "chorus": "Crash on bar 1, open hats, kick double on the 'and' of 3, bass octaves, gang vocal",
+      "bridge": "A 4-bar break on the verse groove or one half-time bar, then straight back in",
+      "breakdown": "One instrument or a full stop for 2-4 bars, then a drum pickup",
+      "solo": "Short 8-bar lead over the verse groove with no extra fills",
+      "outro": "Riff repeat into a unison stop within one bar of the last vocal"
+    },
+    "dynamics": "Snare and kick 8-9 throughout, hats 6, open hat 7, no ghosts, fills 7-8",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Bass plays straight 8th roots under the guitar and locks to the kick; the drums keep the backbeat plain so chord changes read at speed",
+    "fake_signs": [
+      "Half-time choruses and long sustained notes",
+      "Tom fills every 4 bars that kill the forward motion",
+      "Swing or heavy hat velocity variation",
+      "A tempo that sags at the chorus",
+      "Busy melodic bass instead of 8th roots"
+    ],
+    "references": [
+      {
+        "artist": "Ramones",
+        "title": "Blitzkrieg Bop",
+        "why": "Unbroken 8th hats and a backbeat with no decoration"
+      },
+      {
+        "artist": "Sex Pistols",
+        "title": "Anarchy in the U.K.",
+        "why": "Fast straight groove with fills only at section edges"
+      },
+      {
+        "artist": "Bad Religion",
+        "title": "American Jesus",
+        "why": "Hardcore-adjacent speed with a clean 2 and 4"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Tommy Igoe, Groove Essentials 2.0, 2008",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Jim Riley, Survival Guide for the Modern Drummer, 2013",
+        "url": "",
+        "supports": "sections, phrase_ends"
+      },
+      {
+        "source": "Toni Bechtold et al., The Lucerne Groove Library, Behavior Research Methods, 2026",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "interplay, repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Rock/Drums/pop-punk",
+    "genre": "Rock",
+    "instrument": "Drums",
+    "style": "pop-punk",
+    "app_id": null,
+    "also_called": [
+      "skate-punk",
+      "melodic-hardcore"
+    ],
+    "era_region": "US, 1994-present",
+    "tempo_bpm": [
+      150,
+      190
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (click-tight straight 16ths)",
+    "setup": "Bright, tightly tuned kit: 22 inch kick, 13 or 14 inch snare with a crack, 12 and 16 inch toms, 14 inch hi-hats, two crashes, ride for the chorus",
+    "skeleton": "Verse keeps kick on 1 and 3, snare on 2 and 4, and 8th hats; the chorus doubles the hats to 16ths, opens them on the 'and' of 4, and adds kick doubles; a tom run and a crash land together at the chorus entry.",
+    "figure_length_bars": 2,
+    "repetition": "Verse groove repeats strictly; the chorus pattern is a separate, busier figure rather than a variation",
+    "variation": "Adds a kick on the 'a' of 2 or a snare ghost before 4, and swaps the last hat of a phrase for an open hat",
+    "phrase_ends": "Bar 4 gets a 1-beat snare and tom pickup; bar 8 gets a 2-beat tom run and a crash on the next downbeat",
+    "sections": {
+      "intro": "Guitar hook or drum pickup for 4 bars, crash on the downbeat",
+      "verse": "8th hats, snare 2 and 4, kick 1 and 3, bass root 8ths, palm-muted guitar",
+      "pre_chorus": "Snare 8ths or 16ths, bass climbs, guitar opens, 1-beat stop before the chorus",
+      "chorus": "Crash on bar 1, 16th hats, open hat on the 'and' of 4, kick doubles, bass octaves, vocal harmony",
+      "bridge": "Half-time or clean arpeggio, drums sparse, then a 2-bar tom build",
+      "breakdown": "Vocal and one guitar, then a full-band re-entry on a crash",
+      "solo": "Short melodic lead over the chorus groove",
+      "outro": "Final chorus tag into a hard stop or a ringing chord"
+    },
+    "dynamics": "Verse snare 7, chorus snare 9, hats 5 in verse and 6 in chorus, open hat 7, fills 8-9",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and bass lock on the 8th pulse while guitars play palm-muted 8ths; the snare backbeat stays the anchor in both sections",
+    "fake_signs": [
+      "No difference between verse 8ths and chorus 16ths",
+      "No pre-chorus snare build",
+      "Stadium-spaced toms instead of a tight pop-punk kit",
+      "Bass playing only downbeats at 170 BPM",
+      "A final chorus that adds no layer"
+    ],
+    "references": [
+      {
+        "artist": "blink-182",
+        "title": "All the Small Things",
+        "why": "Verse 8ths into a 16th-hat chorus with a big tom entry"
+      },
+      {
+        "artist": "Green Day",
+        "title": "Basket Case",
+        "why": "Fast straight backbeat with snare-led fills"
+      },
+      {
+        "artist": "Sum 41",
+        "title": "Fat Lip",
+        "why": "Section switches with a hard tom and crash entry"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Tommy Igoe, Groove Essentials 2.0, 2008",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Jim Riley, Survival Guide for the Modern Drummer, 2013",
+        "url": "",
+        "supports": "phrase_ends, variation"
+      },
+      {
+        "source": "No dedicated pop-punk drum method found; the pattern combines the punk chapter vocabulary with pop section practice",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Rock/Drums/grunge",
+    "genre": "Rock",
+    "instrument": "Drums",
+    "style": "grunge",
+    "app_id": null,
+    "also_called": [
+      "seattle-sound",
+      "nineties-alt-rock"
+    ],
+    "era_region": "US Pacific Northwest, 1988-1996",
+    "tempo_bpm": [
+      90,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (loose straight feel, snare sits behind the beat)",
+    "setup": "Big, open kit tuned low and recorded roomy: 24 inch kick, 14 inch snare with a fat rimshot, 13 and 16 inch toms, 14 inch hats, 20 inch crash, 22 inch ride",
+    "skeleton": "Kick hits 1 and 3, snare hits 2 and 4 with a loose, behind-the-beat placement, hats run 8ths at medium velocity; ghost notes appear before the backbeat in quiet verses, and the loud chorus keeps the same figure at much higher velocity rather than adding notes.",
+    "figure_length_bars": 2,
+    "repetition": "The same figure repeats through a section; the change between verse and chorus is dynamic and timbral, not rhythmic",
+    "variation": "Adds a snare ghost before 2 or 4, a kick on the 'and' of 2, or an open hat on the 'and' of 4 in the last bar of a phrase",
+    "phrase_ends": "Bar 4 takes a 1-beat snare pickup; bar 8 takes a loose 2-beat tom and snare run and lands on a crash",
+    "sections": {
+      "intro": "Clean or filtered guitar, drums enter on bar 3 or 5 with a loose fill",
+      "verse": "Quiet kit, kick 1 and 3, snare 2 and 4 with ghosts, 8th hats, bass root with a flat tone",
+      "pre_chorus": "4-bar crescendo, guitar opens, snare thickens to 8ths, bass climbs, then a 1-bar drop",
+      "chorus": "Loud and simple, crash on bar 1, snare 2 and 4 at full velocity, kick 1 and 3, bass root 8ths",
+      "bridge": "Noise, feedback or a half-time groove, drums sparse or out",
+      "breakdown": "Quiet verse groove returns, then a loud re-entry on a crash",
+      "solo": "Noise lead over the chorus groove with few fills",
+      "outro": "Riff repeats, feedback rings, or a sudden stop"
+    },
+    "dynamics": "Verse snares 4-6 with ghosts 2, chorus snares 9, kicks 6 in verse and 8 in chorus, hats 4-5, crashes 8",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Bass follows the guitar riff rather than the kick, usually on the root; the snare stays loose so the vocal and guitar wall sit on top",
+    "fake_signs": [
+      "Identical dynamics in verse and chorus",
+      "A tight, modern, quantized kit where the style wants room and slack",
+      "No ghost notes under the backbeat",
+      "Bass brighter and more melodic than the guitar",
+      "A polished tom fill at every seam"
+    ],
+    "references": [
+      {
+        "artist": "Nirvana",
+        "title": "Smells Like Teen Spirit",
+        "why": "Quiet verse to loud chorus with the same simple figure"
+      },
+      {
+        "artist": "Pearl Jam",
+        "title": "Even Flow",
+        "why": "Loose backbeat and riff-locked bass under a busy guitar"
+      },
+      {
+        "artist": "Soundgarden",
+        "title": "Black Hole Sun",
+        "why": "Half-time bridge and a heavy, unhurried kit"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Tommy Igoe, Groove Essentials 1.0, 2006",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Mark Yarm, Everybody Loves Our Town: An Oral History of Grunge, 2011",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Toni Bechtold et al., The Lucerne Groove Library, Behavior Research Methods, 2026",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Rock/Drums/alt-indie-rock",
+    "genre": "Rock",
+    "instrument": "Drums",
+    "style": "alt-indie-rock",
+    "app_id": null,
+    "also_called": [
+      "indie-rock",
+      "college-rock",
+      "alternative-rock"
+    ],
+    "era_region": "US and UK, 1983-present",
+    "tempo_bpm": [
+      110,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (dry straight 8ths, slight push in the chorus)",
+    "setup": "Dry, articulate kit: 22 inch kick, 14 inch snare with a tight crack, 12 and 16 inch toms, 14 inch hats, 18 inch crash, 20 inch ride",
+    "skeleton": "Kick on 1 and the 'and' of 2, snare on 2 and 4, hats 8ths with a light 16th skip, ride in the chorus; fills are short, dry and placed at 4-bar seams so the vocal line stays exposed.",
+    "figure_length_bars": 2,
+    "repetition": "The figure repeats for 8 bars at a time, with the ride and hat mix changing between verse and chorus",
+    "variation": "Moves the kick from the 'and' of 2 to the 'a' of 2, adds a snare ghost, or swaps hats for ride in the last bar of a phrase",
+    "phrase_ends": "Bar 4 takes a 1-beat snare and tom pickup; bar 8 takes a 2-beat tom run and a crash",
+    "sections": {
+      "intro": "Guitar or bass hook for 4-8 bars, drums enter on the downbeat or after 4 bars",
+      "verse": "Dry kick and snare, 8th hats or ride, bass moves between root, fifth and octave",
+      "pre_chorus": "Tom or snare build, bass climbs, guitar sustains, 1-beat stop",
+      "chorus": "Crash on bar 1, ride or open hats, busier kick, bass octave pops, guitar doubles the vocal",
+      "bridge": "Sparse, often bass and vocal, drums out for 4 bars, then a fill back",
+      "breakdown": "One chord or a drone, band re-enters on a crash",
+      "solo": "Rare; a short melodic lead over the verse groove",
+      "outro": "Riff or chord repeat, ending on a stop or a short fade"
+    },
+    "dynamics": "Verse snare 6, chorus snare 8, kicks 6-7, hats 4-5, ride 6, ghosts 2-3",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Bass plays melodic counter-lines around the kick; the dry snare leaves the midrange to the vocal and the guitar hook",
+    "fake_signs": [
+      "Stadium-sized drums under a dry, small-amp arrangement",
+      "Bass playing only whole notes while the kick moves",
+      "The same 8-bar loop for every section",
+      "Cymbals on every bar",
+      "No dynamic difference between verse and chorus"
+    ],
+    "references": [
+      {
+        "artist": "R.E.M.",
+        "title": "The One I Love",
+        "why": "Dry backbeat and a chorus that opens on the ride"
+      },
+      {
+        "artist": "Pixies",
+        "title": "Debaser",
+        "why": "Short, dry fills and a bass line that carries the hook"
+      },
+      {
+        "artist": "Sonic Youth",
+        "title": "Teen Age Riot",
+        "why": "Even 8th pulse under layered guitars"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Tommy Igoe, Groove Essentials 1.0, 2006",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Michael Azerrad, Our Band Could Be Your Life, 2001",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Toni Bechtold et al., The Lucerne Groove Library, Behavior Research Methods, 2026",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "repetition, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Rock/Drums/halftime-rock",
+    "genre": "Rock",
+    "instrument": "Drums",
+    "style": "halftime-rock",
+    "app_id": "halftimerock",
+    "also_called": [
+      "half-time-rock",
+      "heavy-halftime"
+    ],
+    "era_region": "US and UK, 1971-present",
+    "tempo_bpm": [
+      70,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none (straight, with a heavy behind-the-beat snare)",
+    "setup": "Large, low-tuned kit: 24 inch kick, 14 inch snare (often a second deeper snare), 16 and 18 inch floor toms, 15 inch hats, 20 and 22 inch crashes",
+    "skeleton": "Kick hits 1 and the 'and' of 2, snare lands on beat 3 only, hats run 8ths, and beat 4 stays open for the riff; the bar reads as two slow beats, so the space between hits is as important as the hits.",
+    "figure_length_bars": 2,
+    "repetition": "The figure holds for 8 or 16 bars; the arrangement changes by adding guitar layers, not by changing the groove",
+    "variation": "Adds a kick on the 'and' of 3, a ghost before the beat-3 snare, or an open hat on the 'and' of 4 in the last bar",
+    "phrase_ends": "Bar 4 gets a 1-beat tom and snare pickup; bar 8 gets a 2-beat floor-tom run into the next section",
+    "sections": {
+      "intro": "Riff alone or drums and bass for 4-8 bars, crash on the first full-band bar",
+      "verse": "Kick 1 and 'and' of 2, snare 3, 8th hats, bass long roots",
+      "pre_chorus": "4-bar build, snare 8ths or 16ths, bass climbs, guitar opens",
+      "chorus": "Crash on bar 1, heavier kick, snare 3 with a ghost before it, open hats, bass octaves",
+      "bridge": "Drums out or a floor-tom pulse, bass drone, clean guitar",
+      "breakdown": "Full stop, then one bar of toms into the last chorus",
+      "solo": "Sparse, over the verse groove, with long notes",
+      "outro": "Riff repeats and rings out, or a hard stop"
+    },
+    "dynamics": "Kick 8-9, snare 9 on 3, hats 5, open hat 6, ghosts 3, crash 9",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and bass hit 1 and the 'and' of 2 together; the snare on 3 leaves beat 4 for the riff, and the bass holds long roots rather than filling",
+    "fake_signs": [
+      "Filling the space with 16th hats or busy kick patterns",
+      "A backbeat on 2 and 4, which turns the style into ordinary rock",
+      "Bass playing 8th notes instead of long roots",
+      "Crashes on every bar",
+      "No dynamic drop between verse and chorus"
+    ],
+    "references": [
+      {
+        "artist": "Led Zeppelin",
+        "title": "When the Levee Breaks",
+        "why": "Huge half-time backbeat with a wide-open bar"
+      },
+      {
+        "artist": "Queens of the Stone Age",
+        "title": "No One Knows",
+        "why": "Half-time feel with a driving kick and tom fills"
+      },
+      {
+        "artist": "Deftones",
+        "title": "Change (In the House of Flies)",
+        "why": "Sparse half-time groove under a wide dynamic arc"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Tommy Igoe, Groove Essentials 1.0, 2006",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Jim Riley, Survival Guide for the Modern Drummer, 2013",
+        "url": "",
+        "supports": "phrase_ends, variation"
+      },
+      {
+        "source": "Toni Bechtold et al., The Lucerne Groove Library, Behavior Research Methods, 2026",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "interplay, repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Rock/Drums/southern-rock",
+    "genre": "Rock",
+    "instrument": "Drums",
+    "style": "southern-rock",
+    "app_id": null,
+    "also_called": [
+      "southern-boogie",
+      "swamp-rock"
+    ],
+    "era_region": "US South, 1969-1979",
+    "tempo_bpm": [
+      80,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light shuffle in the cymbal hand, long eighth around 58-62 percent on boogie cuts",
+    "setup": "Warm acoustic kit: 22 inch kick, 14 inch snare, 13 and 16 inch toms, 14 inch hats, 18 inch crash, 20 inch ride, tambourine",
+    "skeleton": "Kick marks 1 and 3 with a light 'and' of 3 push, snare is plain on 2 and 4, and the ride or hats carry a relaxed 8th pulse; the kit stays simple so the two-guitar harmony and organ can be heard.",
+    "figure_length_bars": 2,
+    "repetition": "One figure runs the verse and chorus; the chorus adds open hats and a crash rather than new notes",
+    "variation": "Adds a kick on the 'and' of 2, a snare ghost before 4, or a tambourine pickup in the last bar of a phrase",
+    "phrase_ends": "Bar 4 gets a 1-beat snare pickup; bar 8 gets a 2-beat tom and snare run into the solo or chorus",
+    "sections": {
+      "intro": "Guitar riff or organ swell for 4-8 bars, drums enter with a simple fill",
+      "verse": "Kick 1 and 3, snare 2 and 4, 8th hats or ride, bass boogie walk, organ pads",
+      "pre_chorus": "4-bar climb, bass walks up, guitar sustains, snare thickens",
+      "chorus": "Crash on bar 1, open hats, bass octaves, guitar harmony, organ swells",
+      "bridge": "Solo section or a 4-bar organ break",
+      "breakdown": "Band drops to bass and vocal, then a drum fill returns",
+      "solo": "Two guitars trade 4-bar phrases over the verse groove",
+      "outro": "Vamp the chorus, fade or end on a unison hit"
+    },
+    "dynamics": "Kick 7, snare 7, hats 4-5, ride 5, open hat 6, fills 7",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Bass walks the boogie under the chord while the kick marks 1 and 3; the snare stays plain so the guitar harmony and organ read",
+    "fake_signs": [
+      "A straight root-8th bass where the style wants a boogie walk",
+      "Only one guitar in the arrangement",
+      "No organ or piano padding",
+      "A hard-rock double kick under a laid-back groove",
+      "A chorus that is louder but not wider"
+    ],
+    "references": [
+      {
+        "artist": "Lynyrd Skynyrd",
+        "title": "Sweet Home Alabama",
+        "why": "Plain backbeat under a boogie bass and twin guitars"
+      },
+      {
+        "artist": "The Allman Brothers Band",
+        "title": "Ramblin' Man",
+        "why": "Relaxed 8th pulse with organ and guitar harmony"
+      },
+      {
+        "artist": "ZZ Top",
+        "title": "La Grange",
+        "why": "Shuffle-boogie feel with a dry, small-kit sound"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Tommy Igoe, Groove Essentials 1.0, 2006",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Jim Riley, Survival Guide for the Modern Drummer, 2013",
+        "url": "",
+        "supports": "sections, phrase_ends"
+      },
+      {
+        "source": "Toni Bechtold et al., The Lucerne Groove Library, Behavior Research Methods, 2026",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "interplay, repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Rock/Drums/post-rock",
+    "genre": "Rock",
+    "instrument": "Drums",
+    "style": "post-rock",
+    "app_id": null,
+    "also_called": [
+      "instrumental-rock",
+      "crescendo-rock"
+    ],
+    "era_region": "US, UK and Canada, 1991-present",
+    "tempo_bpm": [
+      80,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      },
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (even 8ths, long builds)",
+    "setup": "Open kit with a wide dynamic range: 22 inch kick, 14 inch snare, 13 and 16 inch toms, 14 inch hats, 18 and 20 inch crashes, 22 inch ride",
+    "skeleton": "The quiet layer is rim or side-stick with ride 8ths and a soft kick on 1; the peak layer is a full backbeat with kick on 1 and 3, snare on 2 and 4, crash on bar 1 and toms across the last bar of the build. The figure is repeated for 8-16 bars at rising density.",
+    "figure_length_bars": 2,
+    "repetition": "Deliberately strict: the same figure returns at several dynamic levels, and the listener hears the build through density and cymbal choice",
+    "variation": "Adds a tom every 4 bars through a build, moves from ride to open hats, and fills only in the last bar before a peak",
+    "phrase_ends": "Bar 4 stays plain during the build; bar 8 or the last bar of a 16-bar build takes a full tom run and a crash at the peak",
+    "sections": {
+      "intro": "Guitar or piano alone for 8-16 bars, no drums",
+      "verse": "Rim or side-stick, ride 8ths, soft kick on 1, bass pedal",
+      "pre_chorus": "Drums enter with kick and snare, bass moves, guitars layer",
+      "chorus": "Full backbeat, crash on bar 1, toms, bass octaves, guitars in octaves",
+      "bridge": "Strip to one instrument or a drone for 8 bars",
+      "breakdown": "Band out, single guitar or piano for 8 bars",
+      "solo": "Rare; a layered guitar melody over the peak groove",
+      "outro": "Return to the intro figure, decay or a final hit"
+    },
+    "dynamics": "Quiet layer 2-4, mid build 5-6, peak 8-9, crash 9, no ghosts in the quiet layer",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Drums and bass lock on a repeating figure for long stretches while guitars layer above; the bass holds the root and the arrangement does the harmonic work",
+    "fake_signs": [
+      "A build made only by adding volume, not density and register",
+      "Fills every 4 bars during a 16-bar build",
+      "Cymbals already at full brightness in the quiet section",
+      "Bass playing busy lines under a drone",
+      "A peak that arrives without the 8-bar ramp"
+    ],
+    "references": [
+      {
+        "artist": "Explosions in the Sky",
+        "title": "Your Hand in Mine",
+        "why": "Long clean build into a full-band peak"
+      },
+      {
+        "artist": "Mogwai",
+        "title": "Take Me Somewhere Nice",
+        "why": "Quiet rim and ride layer under a slow crescendo"
+      },
+      {
+        "artist": "Godspeed You! Black Emperor",
+        "title": "Storm",
+        "why": "Repeating figure that grows by density over many bars"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated post-rock drum method found; the idiom is drawn from recordings and general rock vocabulary",
+        "url": "",
+        "supports": "skeleton, sections, variation"
+      },
+      {
+        "source": "Toni Bechtold et al., The Lucerne Groove Library, Behavior Research Methods, 2026",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "repetition"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "interplay, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "medium"
+    }
+  }
+]

@@ -1,0 +1,541 @@
+[
+  {
+    "id": "South-Asian/Bass/bhangra",
+    "genre": "South-Asian",
+    "instrument": "Bass",
+    "style": "bhangra",
+    "app_id": null,
+    "also_called": [
+      "punjabi-bass",
+      "dhol-pop-bass"
+    ],
+    "era_region": "Punjab and the diaspora, 1980s-present",
+    "tempo_bpm": [
+      140,
+      175
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the bass sits on the straight 16th grid with the dhol",
+    "setup": "Electric bass or a synth bass with a round, sub-forward tone: flatwounds or a soft fingerstyle attack, low action, minimal top end. The line supports the dhol and tumbi, so it is felt more than heard.",
+    "skeleton": "Root on beat 1 held for two beats, fifth on the 'and' of 2, root on 3, fifth or octave on the 'and' of 4. The root is the drone and the fifth is the only regular movement. Locks to every dham (kick).",
+    "figure_length_bars": 2,
+    "repetition": "One-bar cell repeated without change through the verse; the chorus doubles the root pulse",
+    "variation": "Moves the last note from fifth to octave, adds a dead-note ghost, or drops the fifth for a bar",
+    "phrase_ends": "In the last bar, a 4-5-A or 4-b7-A climb into the next section; the dhol break leaves the bass on the root",
+    "sections": {
+      "intro": "Tacet or a single held tonic under the tumbi loop",
+      "verse": "Root-fifth drone locked to the dham, long notes, no 16th ghosts",
+      "pre_chorus": "Root pedal with a two-beat silence before the chorus",
+      "chorus": "Doubled root pulse with an octave lift on the 'and' of 4",
+      "bridge": "Root only through the dhol break, with one fifth at the tihai",
+      "breakdown": "Tacet, or a sub drone under the dhol",
+      "solo": "Root-fifth as in the chorus under the dhol break",
+      "outro": "Single tonic note with the final dham"
+    },
+    "dynamics": "Root 8-9 on beat 1, fifth 6, approach 4-5; no 16th-note ghosts and no pops",
+    "register": "MIDI 28..50 (E0 to D2; middle C = 60 = C3)",
+    "harmony": "Root, fifth and octave; the fourth and flat seventh only as passing notes in the turnaround. The tonic is treated as a drone.",
+    "interplay": "Locks to the dham, stays out of the tumbi and vocal, and never doubles the dhol's high ta",
+    "fake_signs": [
+      "A funk line with 16th ghosts under a dhol chaal",
+      "Slap and pop attacks in a style that holds long roots",
+      "Bass moving on every beat instead of holding the drone",
+      "Ignoring the dham and landing on the ta"
+    ],
+    "references": [
+      {
+        "artist": "Panjabi MC",
+        "title": "Mundian To Bach Ke",
+        "why": "Low dhol and bass lock under the loop"
+      },
+      {
+        "artist": "Daler Mehndi",
+        "title": "Tunak Tunak Tun",
+        "why": "Root-fifth bass pushing the fast chaal"
+      },
+      {
+        "artist": "Malkit Singh",
+        "title": "Tutak Tutak Tutiya",
+        "why": "Long root notes under a busy dhol"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated bhangra bass method found; the root-fifth and drone approach is read from records and from the dhol role described by Schreffler",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Peter Manuel, Popular Musics of the Non-Western World, 1988",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "Alison Arnold (ed.), The Garland Encyclopedia of World Music, Volume 5: South Asia, 2000",
+        "url": "",
+        "supports": "harmony, register"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "South-Asian/Bass/bollywood-pop",
+    "genre": "South-Asian",
+    "instrument": "Bass",
+    "style": "bollywood-pop",
+    "app_id": null,
+    "also_called": [
+      "hindi-film-pop-bass",
+      "mumbai-pop-bass"
+    ],
+    "era_region": "Mumbai and the diaspora, 1990-present",
+    "tempo_bpm": [
+      96,
+      126
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a light dholak lilt in the drums, the bass stays straight",
+    "setup": "Electric bass or synth bass with a clean, compressed low end; fingerstyle with short sustain, a pick attack on dance numbers. The line sits under the dholak and the vocal.",
+    "skeleton": "Root on 1, fifth on the 'and' of 2, root on 3, chromatic approach on the 'and' of 4; occasional octave lift on the 'a' of 4. Kick and bass share the dha.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar cell held across the verse; the chorus adds the octave lift",
+    "variation": "Adds a dead note, an octave lift, or a second fifth in the bar",
+    "phrase_ends": "4-b7-A turnaround in bar 4; a stepwise climb or a drop to the root in bar 8",
+    "sections": {
+      "intro": "Held root or a single fifth under the hook",
+      "verse": "Root-fifth with a chromatic approach, locked to the dha",
+      "pre_chorus": "Stepwise climb to the fifth, then a beat-4 rest",
+      "chorus": "Octave lift and a tighter kick lock",
+      "bridge": "Held roots under the percussion break",
+      "breakdown": "Root only, or tacet under the vocal",
+      "solo": "Chorus line under the dance break",
+      "outro": "Final root with the beat-1 hit"
+    },
+    "dynamics": "Root 8, fifth 6, approach 4-5, octave 7; ghosts are rare and soft",
+    "register": "MIDI 28..50 (E0 to D2; middle C = 60 = C3)",
+    "harmony": "Root, fifth, octave, and a chromatic approach; thirds only when the bass doubles a melodic line",
+    "interplay": "Locks to the kick, leaves the clap and vocal clear, and does not double the harmonium's inner voices",
+    "fake_signs": [
+      "A busy funk or disco line under a sparse film verse",
+      "Bass and kick landing on different accents",
+      "Every bar identical with no approach into the chorus",
+      "Sub-bass so loud it masks the dholak's dha"
+    ],
+    "references": [
+      {
+        "artist": "A. R. Rahman",
+        "title": "Chaiyya Chaiyya",
+        "why": "Bass and dholak lock under a dance groove"
+      },
+      {
+        "artist": "Shankar-Ehsaan-Loy",
+        "title": "Kal Ho Naa Ho",
+        "why": "Root-fifth line under a big chorus"
+      },
+      {
+        "artist": "Pritam",
+        "title": "Tum Hi Ho",
+        "why": "Sparse sustained bass in a film ballad"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Gregory D. Booth, Behind the Curtain: Making Music in Mumbai's Film Studios, 2008",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Anna Morcom, Hindi Film Songs and the Cinema, 2007",
+        "url": "",
+        "supports": "sections, phrase_ends"
+      },
+      {
+        "source": "Alison Arnold (ed.), The Garland Encyclopedia of World Music, Volume 5: South Asia, 2000",
+        "url": "",
+        "supports": "harmony, register"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "South-Asian/Bass/filmi-classic",
+    "genre": "South-Asian",
+    "instrument": "Bass",
+    "style": "filmi-classic",
+    "app_id": null,
+    "also_called": [
+      "classic-filmi-bass",
+      "old-hindi-film-bass"
+    ],
+    "era_region": "Mumbai, about 1955-1978",
+    "tempo_bpm": [
+      72,
+      112
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a light two-feel, played straight",
+    "setup": "Double bass, or an electric bass played soft with flatwounds to imitate it: long sustain, no slap or pop. The double bass is the era default; later recordings use electric bass.",
+    "skeleton": "Root on 1 held, fifth on 3, chromatic approach on the 'a' of 4. A two-feel: two notes per bar, not a walking line. The bass follows the song's chord changes rather than a loop.",
+    "figure_length_bars": 2,
+    "repetition": "The two-feel repeats through the mukhda; the antara may walk in the last bar",
+    "variation": "Adds a flat seventh before the approach, or a passing fourth in the last beat",
+    "phrase_ends": "A 4-b7-A or 5-A cadence in bar 4; the antara lands on the root with the strings in bar 8",
+    "sections": {
+      "intro": "Long sustained tonic under the string or harmonium prelude",
+      "verse": "Two-feel root and fifth, following the mukhda harmony",
+      "pre_chorus": "A step up to the fifth and a rest before the antara",
+      "chorus": "Firmer two-feel, occasional walking approach in the last bar",
+      "bridge": "Sustained roots under the instrumental solo",
+      "breakdown": "Tacet, or a single held tonic under the voice",
+      "solo": "Two-feel under the solo instrument",
+      "outro": "Final root held with the string cadence"
+    },
+    "dynamics": "Root 6-7, fifth 5-6, approach 4; soft attack, no accent above 7",
+    "register": "MIDI 28..48 (E0 to C2; middle C = 60 = C3)",
+    "harmony": "Root and fifth, with the fourth, flat seventh and leading tone as approach notes. No extensions in the bass; the harmonium and strings carry the colour.",
+    "interplay": "Follows the song's harmony with the harmonium, leaves the voice and strings the top, and marks the metre with the side-stick",
+    "fake_signs": [
+      "A looped pop bass under a through-composed melody",
+      "16th-note funk or disco octaves in a 1960s two-feel",
+      "Bass changing chord before the harmonium does",
+      "Slap attack and bright roundwound tone"
+    ],
+    "references": [
+      {
+        "artist": "Lata Mangeshkar",
+        "title": "Lag Jaa Gale",
+        "why": "Sustained two-feel under a slow ballad"
+      },
+      {
+        "artist": "Mohammed Rafi",
+        "title": "Chaudhvin Ka Chand",
+        "why": "Root-fifth bass in a 6/8-era song"
+      },
+      {
+        "artist": "Kishore Kumar",
+        "title": "Roop Tera Mastana",
+        "why": "Sparse harmonic rhythm with a held bass"
+      },
+      {
+        "artist": "Asha Bhosle",
+        "title": "Piya Tu Ab To Aaja",
+        "why": "Dance-number two-feel with a walking last bar"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Gregory D. Booth, Behind the Curtain: Making Music in Mumbai's Film Studios, 2008",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Peter Manuel, Cassette Culture: Popular Music and Technology in North India, 1993",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Alison Arnold (ed.), The Garland Encyclopedia of World Music, Volume 5: South Asia, 2000",
+        "url": "",
+        "supports": "era_region, register"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "South-Asian/Bass/qawwali",
+    "genre": "South-Asian",
+    "instrument": "Bass",
+    "style": "qawwali",
+    "app_id": null,
+    "also_called": [
+      "qawwali-drone-bass",
+      "sufi-bass"
+    ],
+    "era_region": "South Asia (India and Pakistan) and the diaspora, 13th century to present",
+    "tempo_bpm": [
+      80,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the lilt is the kaharva theka and the clap cycle",
+    "setup": "Usually no bass. Where a bass is added in modern productions it is a sustained electric or synth bass under the harmonium drone, with almost no attack.",
+    "skeleton": "A long root under the harmonium drone, a fifth swell at beat 3, and a chromatic approach only at a section change. The part is a drone, not a groove; the clap and dholak carry the rhythm.",
+    "figure_length_bars": 2,
+    "repetition": "The same root for long stretches; movement happens only at a section or a tempo change",
+    "variation": "Moves the fifth swell to the 'and' of 3, or drops the fifth for a cycle",
+    "phrase_ends": "A fifth swell and a soft approach in the last two beats before a new cycle",
+    "sections": {
+      "intro": "Tacet; harmonium alone holds the drone",
+      "verse": "Long root under the harmonium, no rhythmic activity",
+      "pre_chorus": "Root held while the claps and dholak intensify",
+      "chorus": "Root with a fifth swell at beat 3",
+      "bridge": "Tacet or a single held root under the tarana",
+      "breakdown": "Tacet",
+      "solo": "Root only under the tabla or dholak solo",
+      "outro": "Final root on sam"
+    },
+    "dynamics": "Root 7, fifth 5, approach 4; the bass never accents above the clap",
+    "register": "MIDI 28..43 (E0 to G1; middle C = 60 = C3)",
+    "harmony": "The tonic drone, with the fifth as the only regular interval. No thirds or sevenths; the harmonium and voice define the mode.",
+    "interplay": "Sits under the harmonium drone and leaves the clap cycle and the dholak completely clear; it is an addition, not a traditional voice",
+    "fake_signs": [
+      "A pop or funk bass line under a qawwali cycle",
+      "Bass attacking on every clap and doubling the dholak",
+      "Thirds and sevenths in the bass, clashing with the mode",
+      "A bass that gets louder as the tempo rises instead of staying a drone"
+    ],
+    "references": [
+      {
+        "artist": "Nusrat Fateh Ali Khan",
+        "title": "Allah Hoo Allah Hoo",
+        "why": "Harmonium drone and clap cycle with no bass"
+      },
+      {
+        "artist": "Sabri Brothers",
+        "title": "Bhar Do Jholi Meri",
+        "why": "Claps and harmonium as the frame"
+      },
+      {
+        "artist": "Abida Parveen",
+        "title": "Tere Ishq Nachaya",
+        "why": "Drone-led accompaniment under a rising voice"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated qawwali bass method found; the part is an optional modern drone and is read from records",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Regula Burckhardt Qureshi, Sufi Music of India and Pakistan: Sound, Context and Meaning in Qawwali, 1986",
+        "url": "",
+        "supports": "sections, harmony"
+      },
+      {
+        "source": "Alison Arnold (ed.), The Garland Encyclopedia of World Music, Volume 5: South Asia, 2000",
+        "url": "",
+        "supports": "harmony, register"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "South-Asian/Bass/indian-fusion",
+    "genre": "South-Asian",
+    "instrument": "Bass",
+    "style": "indian-fusion",
+    "app_id": null,
+    "also_called": [
+      "indo-jazz-bass",
+      "tabla-fusion-bass"
+    ],
+    "era_region": "India, Europe and the US, 1970s-present",
+    "tempo_bpm": [
+      92,
+      118
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a jazz-rock attack",
+    "setup": "Electric bass with a round fingerstyle tone, or upright on the acoustic side of the idiom; medium action, a little growl, no slapping.",
+    "skeleton": "Root on 1, fifth on the 'e' of 2, root on 3, fourth and chromatic approach in the last beat. The root is held as a pedal between attacks. Not a walking line, and odd meter is out of scope for this card.",
+    "figure_length_bars": 2,
+    "repetition": "The vamp repeats while the solo develops; the bass holds the root rather than walking",
+    "variation": "Adds an octave on the 'a' of 3, a dead-note ghost, or a fourth before the approach",
+    "phrase_ends": "A 4-b7-A turn in bar 4; a longer climb or a drop to the root at bar 8",
+    "sections": {
+      "intro": "Tacet under the drone, then a single root as the theme starts",
+      "verse": "Root-fifth vamp with a fourth and approach at the end of the bar",
+      "pre_chorus": "Pedal root under a tihai",
+      "chorus": "Busier root-fifth with octave lifts",
+      "bridge": "Open vamp, root only, for the solo",
+      "breakdown": "Root pedal, no movement",
+      "solo": "Root with sparse fifth answers to the soloist",
+      "outro": "Final root on sam, then a ring-out"
+    },
+    "dynamics": "Root 8, fifth 6, approach 5, octave 7; the growl comes from the amp, not from velocity",
+    "register": "MIDI 28..52 (E0 to E2; middle C = 60 = C3)",
+    "harmony": "Root, fifth, fourth and flat seventh; modal, with the tonic as a pedal. No functional walking harmony.",
+    "interplay": "Locks to the kick, holds the drone for the lead, and leaves the middle register to the keys",
+    "fake_signs": [
+      "A walking jazz line that fights the drone",
+      "Slap bass in a meditative vamp",
+      "Bass and tabla both filling every 16th",
+      "Odd-meter phrases forced into 4/4"
+    ],
+    "references": [
+      {
+        "artist": "Shakti",
+        "title": "Joy",
+        "why": "Bass pedal under violin and tabla"
+      },
+      {
+        "artist": "Indian Ocean",
+        "title": "Kandisa",
+        "why": "Rock bass holding a modal vamp"
+      },
+      {
+        "artist": "Karsh Kale",
+        "title": "Distance",
+        "why": "Low end under tabla and drone"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Indian fusion bass method found; the vamp is read from records and from general jazz-rock practice",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Alison Arnold (ed.), The Garland Encyclopedia of World Music, Volume 5: South Asia, 2000",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Gregory D. Booth and Bradley Shope (eds.), More than Bollywood: Studies in Indian Popular Music, 2014",
+        "url": "",
+        "supports": "era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "South-Asian/Bass/desi-hip-hop",
+    "genre": "South-Asian",
+    "instrument": "Bass",
+    "style": "desi-hip-hop",
+    "app_id": null,
+    "also_called": [
+      "desi-808",
+      "punjabi-rap-bass"
+    ],
+    "era_region": "Punjab, the South-Asian diaspora and India, 2000-present",
+    "tempo_bpm": [
+      82,
+      98
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none in this card; some tracks use a light 16th swing, stated on the card when written",
+    "setup": "808 sub or a synth bass with a long glide and a clean sub; almost no midrange. Sits under the kick and the dhol sample.",
+    "skeleton": "Root held for the bar, fifth at beat 3, octave drop on beat 4 in the variation; long glide between notes, no 16th activity. The sub is a drone with two or three moves per bar.",
+    "figure_length_bars": 2,
+    "repetition": "The same two-bar sub loop for the verse; the hook may add the octave drop",
+    "variation": "Adds an octave drop on beat 4, a dead note at the end of the bar, or a glide into the next root",
+    "phrase_ends": "A fifth and a chromatic approach in the last beat before the hook; the beat switch usually drops the bass out",
+    "sections": {
+      "intro": "Tacet or a filtered sub under the dhol loop",
+      "verse": "Root and fifth, long glide, no 16ths",
+      "pre_chorus": "Root pedal with the sample filtered down",
+      "chorus": "Root with the octave drop and a louder sub",
+      "bridge": "Bass out for the beat switch, or a single held root",
+      "breakdown": "Tacet",
+      "solo": "Root only under the percussive break",
+      "outro": "Final root with the hard stop"
+    },
+    "dynamics": "Root 9, fifth 7, octave drop 6, dead note 4; the sub is compressed and even",
+    "register": "MIDI 28..40 (E0 to E1; middle C = 60 = C3)",
+    "harmony": "Root, fifth and the octave below; no thirds or sevenths. The sub is a drone under a minor-key sample.",
+    "interplay": "Locks to the kick, leaves the snare and dhol sample clear, and never doubles the vocal",
+    "fake_signs": [
+      "808 gliding on every note with no root-fifth anchor",
+      "A busy funk line under a trap frame",
+      "Sub so loud the kick and dhol sample disappear",
+      "A different bass note under every kick, with no tonal centre"
+    ],
+    "references": [
+      {
+        "artist": "Bohemia",
+        "title": "Kali Denali",
+        "why": "Sparse sub under a Punjabi rap vocal"
+      },
+      {
+        "artist": "Divine",
+        "title": "Mere Gully Mein",
+        "why": "Boom-bap low end with a held root"
+      },
+      {
+        "artist": "Nucleya",
+        "title": "Laung Gawacha",
+        "why": "Dhol and sub bass in a club frame"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated desi hip-hop bass method found; the 808 approach is read from released records",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Gregory D. Booth and Bradley Shope (eds.), More than Bollywood: Studies in Indian Popular Music, 2014",
+        "url": "",
+        "supports": "era_region"
+      },
+      {
+        "source": "Peter Manuel, Cassette Culture: Popular Music and Technology in North India, 1993",
+        "url": "",
+        "supports": "variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low"
+    }
+  }
+]

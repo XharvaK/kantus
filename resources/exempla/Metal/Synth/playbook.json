@@ -1,0 +1,1070 @@
+[
+  {
+    "id": "Metal/Synth/doom-metal",
+    "genre": "Metal",
+    "instrument": "Synth",
+    "style": "doom-metal",
+    "app_id": null,
+    "also_called": [
+      "doom-synth",
+      "doom-pad"
+    ],
+    "era_region": "UK and US, 1970 to present",
+    "tempo_bpm": [
+      50,
+      75
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none",
+    "setup": "Slow analog pad or a Mellotron-style string layer, low-pass filtered, long attack and release; no arpeggiator.",
+    "skeleton": "The synth covers the riff by swelling with it: a three-note minor triad on beat 1 held for half the bar, then the same triad on beat 3. It moves twice per bar, never with the 16th grid, and sits under the guitar's midrange.",
+    "figure_length_bars": 2,
+    "repetition": "Very high: the same two swells for 8 or 16 bars.",
+    "variation": "The second swell opens the top of the triad to the octave, or the pad re-enters a bar late.",
+    "phrase_ends": "Four quarter-note triads in the last two beats of bar 8, then a long release.",
+    "sections": {
+      "intro": "A single pad swell under feedback for 4 to 8 bars.",
+      "verse": "Two slow swells per bar, filtered and quiet.",
+      "pre_chorus": "Usually absent; a wider filter opening at most.",
+      "chorus": "Quarter-note triads with a brighter filter and a longer release.",
+      "bridge": "A solo pad or a choir layer with no drums.",
+      "breakdown": "One held chord with a slow filter sweep.",
+      "solo": "A sustained pad under the solo.",
+      "outro": "A final chord with a long release and no cut."
+    },
+    "dynamics": "Slow attack, long release; the pad never accents the riff; the filter opens in the chorus and closes in the verse.",
+    "register": "MIDI 40..72",
+    "harmony": "Minor triads, open fifths and octaves; no sevenths or ninths; the pad stays simple so the guitar keeps the dissonance.",
+    "interplay": "Rides under the guitar and organ; adds width the guitar cannot; leaves the low end to the bass.",
+    "fake_signs": [
+      "A bright arpeggio over a whole-note doom riff",
+      "A pad that changes chord every beat",
+      "A short staccato envelope with no sustain",
+      "A wide stereo pad that masks the vocal"
+    ],
+    "references": [
+      {
+        "artist": "Black Sabbath",
+        "title": "Black Sabbath",
+        "why": "Slow sustained keyboard layer under doom"
+      },
+      {
+        "artist": "Candlemass",
+        "title": "Solitude",
+        "why": "Mellotron-style strings over a slow riff"
+      },
+      {
+        "artist": "Electric Wizard",
+        "title": "Funeralopolis",
+        "why": "Drone and noise under fuzz"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer: A Comprehensive Guide to Understanding, Programming, Playing, and Recording the Ultimate Electronic Music Instrument, 2014",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Robert Walser, Running with the Devil: Power, Gender, and Madness in Heavy Metal Music, 1993",
+        "url": "",
+        "supports": "harmony, skeleton"
+      },
+      {
+        "source": "No dedicated doom-metal synth method found; the slow swell role is documented in recordings",
+        "url": "",
+        "supports": "skeleton, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Metal/Synth/sludge",
+    "genre": "Metal",
+    "instrument": "Synth",
+    "style": "sludge",
+    "app_id": null,
+    "also_called": [
+      "sludge-synth",
+      "sludge-drone"
+    ],
+    "era_region": "US South and Midwest, late 1980s to present",
+    "tempo_bpm": [
+      60,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none, loose",
+    "setup": "A fuzzed drone or a detuned analog pad through a guitar amp; the synth is a noise source as much as a pitch source.",
+    "skeleton": "The synth covers the riff with a three-note cluster (root, fifth, octave) held for half a bar at a time, deliberately buzzy and slightly detuned, so it thickens the bass rather than competing with the guitar. It moves twice per bar and distorts when the band is loud.",
+    "figure_length_bars": 2,
+    "repetition": "Very high: one cluster per half bar for 8 bars.",
+    "variation": "The second drone adds the flat seventh to the cluster, the dissonance the style leans on.",
+    "phrase_ends": "Four quarter-note clusters in the last two beats of bar 8, then a feedback swell.",
+    "sections": {
+      "intro": "A single detuned drone under feedback.",
+      "verse": "Two held clusters per bar, buzzy and low.",
+      "pre_chorus": "A noise swell or a 2-bar filter sweep.",
+      "chorus": "The same clusters louder and more distorted.",
+      "bridge": "A solo noise bed with no drums.",
+      "breakdown": "One cluster held through the break.",
+      "solo": "A drone under the noise solo.",
+      "outro": "A final cluster with feedback."
+    },
+    "dynamics": "Loud and even; the distortion increases in the chorus; no soft playing.",
+    "register": "MIDI 40..67",
+    "harmony": "Root, fifth, octave and flat seventh; clusters rather than chords; no thirds.",
+    "interplay": "Blends with the distorted bass and guitar; adds a layer of noise the band can lean on; leaves the vocal to fight through.",
+    "fake_signs": [
+      "A clean, polite pad in a sludge mix",
+      "An arpeggio over a held riff",
+      "A wide chord with no distortion",
+      "The synth audible as a separate, pretty layer"
+    ],
+    "references": [
+      {
+        "artist": "Melvins",
+        "title": "Night Goat",
+        "why": "Noise and drone under a slow riff"
+      },
+      {
+        "artist": "Eyehategod",
+        "title": "Take as Needed for Pain",
+        "why": "Feedback and drone in the same space"
+      },
+      {
+        "artist": "Crowbar",
+        "title": "Planets Collide",
+        "why": "Heavy sustained layer under a chug"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated sludge synth method found; the drone role is documented in recordings",
+        "url": "",
+        "supports": "skeleton, sections, harmony"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer: A Comprehensive Guide to Understanding, Programming, Playing, and Recording the Ultimate Electronic Music Instrument, 2014",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "dynamics, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "Metal/Synth/thrash",
+    "genre": "Metal",
+    "instrument": "Synth",
+    "style": "thrash",
+    "app_id": null,
+    "also_called": [
+      "thrash-synth",
+      "thrash-lead"
+    ],
+    "era_region": "US and Germany, 1981 to present",
+    "tempo_bpm": [
+      160,
+      220
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Thin saw lead or a short brass patch, no reverb; an optional colour layer in a style that usually has no synth.",
+    "skeleton": "The synth covers the riff with a single-note saw lead an octave above the guitar: the same gallop, the same chromatic approach, one note at a time. It is a doubling voice, not a pad, and it usually appears only in the intro or a solo section.",
+    "figure_length_bars": 2,
+    "repetition": "High while active; the line changes with each riff.",
+    "variation": "The beat-3 fifth goes up an octave, or the flat seventh down to a sixth.",
+    "phrase_ends": "An 8th-note unison line for two beats, then fifth, flat seventh, sixth and approach in the last two beats of bar 8.",
+    "sections": {
+      "intro": "A solo saw line over the riff, or tacet.",
+      "verse": "Tacet in most thrash; when used, a thin unison line.",
+      "pre_chorus": "A rising saw line with the guitar.",
+      "chorus": "A unison lead doubling the riff an octave up.",
+      "bridge": "Tacet or a sustained chord in the half-time breakdown.",
+      "breakdown": "A single sustained note.",
+      "solo": "A trade-off with the guitar lead.",
+      "outro": "A final unison run to a hard stop."
+    },
+    "dynamics": "Bright and even; the saw cuts through the guitars; no soft playing.",
+    "register": "MIDI 52..88",
+    "harmony": "Roots, fifths, flat sevenths and chromatic approaches; single notes only.",
+    "interplay": "Doubles the guitar riff an octave up; leaves the low end to the bass; adds a thin high layer the guitars do not have.",
+    "fake_signs": [
+      "A pad holding chords under a thrash riff",
+      "A synth solo in the middle of a verse",
+      "A warm, wide patch that blurs the riff",
+      "Portamento or pitch bend on a tight unison line"
+    ],
+    "references": [
+      {
+        "artist": "Metallica",
+        "title": "Battery",
+        "why": "Riff doubled by an optional high layer"
+      },
+      {
+        "artist": "Slayer",
+        "title": "Raining Blood",
+        "why": "Fast unison riffing"
+      },
+      {
+        "artist": "Megadeth",
+        "title": "Holy Wars... The Punishment Due",
+        "why": "Riff changes tracked across the band"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated thrash synth method found; the optional unison lead is documented in recordings",
+        "url": "",
+        "supports": "skeleton, sections, harmony"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer: A Comprehensive Guide to Understanding, Programming, Playing, and Recording the Ultimate Electronic Music Instrument, 2014",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Robert Walser, Running with the Devil: Power, Gender, and Madness in Heavy Metal Music, 1993",
+        "url": "",
+        "supports": "harmony, skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "Metal/Synth/death-metal",
+    "genre": "Metal",
+    "instrument": "Synth",
+    "style": "death-metal",
+    "app_id": null,
+    "also_called": [
+      "death-synth",
+      "death-choir"
+    ],
+    "era_region": "US, Sweden and the UK, 1984 to present",
+    "tempo_bpm": [
+      180,
+      260
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "double-time",
+    "swing": "none",
+    "setup": "Low choir or sub drone, filtered, with a slow attack; the synth is an intro and outro texture.",
+    "skeleton": "The synth covers the death metal riff by holding its root, tritone and flat seventh as long single notes while the guitar tremolos; it never doubles the 16ths. The line is a drone with two or three moves per bar, deliberately buried.",
+    "figure_length_bars": 2,
+    "repetition": "High: one note per half bar while the layer is active.",
+    "variation": "The last root drops to the fifth, so the drone opens at the end of the bar.",
+    "phrase_ends": "A low drone for two beats, then tritone, fifth and approach in the last two beats of bar 8.",
+    "sections": {
+      "intro": "A low choir chord under the slow intro riff.",
+      "verse": "Usually tacet.",
+      "pre_chorus": "Tacet or a single sustained tritone.",
+      "chorus": "A low drone under the slower chorus riff.",
+      "bridge": "A held chord under the groove section.",
+      "breakdown": "Tacet or a sub drone.",
+      "solo": "A sustained chord under the lead, if used.",
+      "outro": "A final low chord with a long decay."
+    },
+    "dynamics": "Loud and even when present; in or out, no subtle motion.",
+    "register": "MIDI 40..64",
+    "harmony": "Root, tritone and flat seventh; single notes or a bare fifth; no triads.",
+    "interplay": "Holds the root while the guitar and bass move; leaves the 16th grid to them; the vocal is the only midrange element.",
+    "fake_signs": [
+      "An arpeggio or a lead line in a death metal verse",
+      "A bright choir chord with major thirds",
+      "The synth doubling the tremolo 16ths",
+      "A wide pad that masks the blast"
+    ],
+    "references": [
+      {
+        "artist": "Death",
+        "title": "Pull the Plug",
+        "why": "Low keyboard colour under a slow riff"
+      },
+      {
+        "artist": "Morbid Angel",
+        "title": "Immortal Rites",
+        "why": "Dissonant riffing with a dark texture"
+      },
+      {
+        "artist": "Cannibal Corpse",
+        "title": "Hammer Smashed Face",
+        "why": "Guitar-only weight the synth must not blur"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated death-metal synth method found; the low drone role is documented in recordings",
+        "url": "",
+        "supports": "skeleton, sections, harmony"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer: A Comprehensive Guide to Understanding, Programming, Playing, and Recording the Ultimate Electronic Music Instrument, 2014",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Bobby Owsinski, The Mixing Engineer's Handbook, 2017",
+        "url": "",
+        "supports": "dynamics, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "Metal/Synth/black-metal",
+    "genre": "Metal",
+    "instrument": "Synth",
+    "style": "black-metal",
+    "app_id": null,
+    "also_called": [
+      "black-synth",
+      "black-metal-choir"
+    ],
+    "era_region": "Norway, Sweden and the global underground, 1984 to present",
+    "tempo_bpm": [
+      160,
+      220
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "double-time",
+    "swing": "none",
+    "setup": "Cold digital choir, string machine or a thin analog pad; short release, no warmth.",
+    "skeleton": "The synth covers the riff by holding open fifths on each quarter while the guitar tremolos; the top line is thin and distant and never doubles the tremolo articulation. The last 16th of the bar takes a short fifth answer.",
+    "figure_length_bars": 2,
+    "repetition": "Very high: one fifth per beat for 8 or 16 bars.",
+    "variation": "A short fifth on the last 16th, or the pad dropping to the tonic.",
+    "phrase_ends": "Held fifths for two beats, then fifth, flat seventh and approach in the last two beats of bar 8.",
+    "sections": {
+      "intro": "A solo choir or string pad for 8 bars before the blast.",
+      "verse": "A cold pad under the tremolo, fifths on each quarter.",
+      "pre_chorus": "Usually absent.",
+      "chorus": "A wider pad with the fifth doubled.",
+      "bridge": "A solo keyboard or string line with no drums.",
+      "breakdown": "A held chord while the blast stops.",
+      "solo": "A sustained pad under the tremolo lead.",
+      "outro": "A long, cold fade."
+    },
+    "dynamics": "Even and distant; mixed low; no accents on the riff.",
+    "register": "MIDI 60..88",
+    "harmony": "Root, fifth and octave; key-relative; the tritone stays in the guitar and bass, not the pad.",
+    "interplay": "Sits above the guitars without doubling their articulation; adds cold width; leaves the low midrange to the bass.",
+    "fake_signs": [
+      "A warm analog pad in a thin, cold mix",
+      "The pad doubling the tremolo 16ths",
+      "Major-key choir chords under a minor riff",
+      "A big reverb tail that smears the blast"
+    ],
+    "references": [
+      {
+        "artist": "Emperor",
+        "title": "I Am the Black Wizards",
+        "why": "Cold keyboard ambience inside black metal"
+      },
+      {
+        "artist": "Mayhem",
+        "title": "Freezing Moon",
+        "why": "Thin production with a pad underneath"
+      },
+      {
+        "artist": "Burzum",
+        "title": "Dunkelheit",
+        "why": "Simple minor-key synth over tremolo"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated black-metal synth method found; the cold pad role is documented in recordings",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer: A Comprehensive Guide to Understanding, Programming, Playing, and Recording the Ultimate Electronic Music Instrument, 2014",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Ian Christe, Sound of the Beast: The Complete Headbanging History of Heavy Metal, 2003",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Metal/Synth/power-metal",
+    "genre": "Metal",
+    "instrument": "Synth",
+    "style": "power-metal",
+    "app_id": null,
+    "also_called": [
+      "power-synth",
+      "power-metal-brass"
+    ],
+    "era_region": "Germany, Scandinavia and Japan, 1983 to present",
+    "tempo_bpm": [
+      140,
+      200
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Synth brass, a bright lead or a choir layer; the synth is a featured voice, not a pad.",
+    "skeleton": "The synth covers the riff with block triads on the same three-16th gallop as the guitar, the top voice opening on the last beat; in the chorus the lead doubles the vocal melody. This is the one metal style where the synth carries the riff as a lead.",
+    "figure_length_bars": 2,
+    "repetition": "High in the verse; the chorus adds a counter-melody.",
+    "variation": "The beat-4 triad opens to a brighter first inversion.",
+    "phrase_ends": "A shorter gallop and a bright inversion in the last two beats of bar 8.",
+    "sections": {
+      "intro": "A solo synth fanfare or a classical quote; the synth leads.",
+      "verse": "Brass gallop and block triads under the vocal.",
+      "pre_chorus": "A rising triad sequence with the guitar.",
+      "chorus": "Brass triads plus a lead doubling the vocal.",
+      "bridge": "A half-time chordal section or a key change.",
+      "breakdown": "A fanfare or a sustained chord before the final chorus.",
+      "solo": "A synth lead trade-off with the guitar.",
+      "outro": "A fast scalar run to a final major chord."
+    },
+    "dynamics": "Bright and even; the brass cuts through the double kick; the chorus is louder and higher.",
+    "register": "MIDI 48..84",
+    "harmony": "Major and minor triads, power chords and harmonic-minor colour in the leads.",
+    "interplay": "Doubles the guitar gallop and the vocal; leaves the low end to the bass; the keys and synth share the lead.",
+    "fake_signs": [
+      "A pad holding whole notes through a gallop riff",
+      "No counter-melody in the chorus",
+      "Brass in the same octave as the vocal",
+      "A fanfare with no guitar doubling it"
+    ],
+    "references": [
+      {
+        "artist": "Helloween",
+        "title": "Eagle Fly Free",
+        "why": "Gallop riff with a synth counter-line"
+      },
+      {
+        "artist": "Stratovarius",
+        "title": "Black Diamond",
+        "why": "Synth brass and neoclassical lead"
+      },
+      {
+        "artist": "DragonForce",
+        "title": "Through the Fire and Flames",
+        "why": "Fast unison runs with a synth layer"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer: A Comprehensive Guide to Understanding, Programming, Playing, and Recording the Ultimate Electronic Music Instrument, 2014",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Robert Walser, Running with the Devil: Power, Gender, and Madness in Heavy Metal Music, 1993",
+        "url": "",
+        "supports": "harmony, skeleton"
+      },
+      {
+        "source": "No dedicated power-metal synth method found; the brass doubling and lead role is documented in recordings",
+        "url": "",
+        "supports": "skeleton, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Metal/Synth/metalcore",
+    "genre": "Metal",
+    "instrument": "Synth",
+    "style": "metalcore",
+    "app_id": null,
+    "also_called": [
+      "metalcore-synth",
+      "metalcore-pad"
+    ],
+    "era_region": "US and UK, 1990s to present",
+    "tempo_bpm": [
+      140,
+      200
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (half-time breakdowns)",
+    "setup": "A low sub drone and a wide ambient pad; the sub is gated to the kick, the pad is filtered and quiet.",
+    "skeleton": "The synth covers the heavy riff by holding the root under it: single low notes on the riff's structural hits, held through the gaps, and a pad in the clean chorus. It never doubles the 16th chugs; its job is weight and space.",
+    "figure_length_bars": 2,
+    "repetition": "High in the verse; the breakdown repeats a 1-bar figure for 4 to 8 bars.",
+    "variation": "The second root drops to the fifth and the flat seventh closes on a sixth.",
+    "phrase_ends": "A low drone for two beats, then fifth and approach in the last two beats of bar 8.",
+    "sections": {
+      "intro": "A pad or a clean synth line, no sub.",
+      "verse": "A low sub on the riff's structural notes.",
+      "pre_chorus": "A pad swell with the riff dropping out.",
+      "chorus": "A wide pad under the sung melody.",
+      "bridge": "A solo pad or ambient texture with no drums.",
+      "breakdown": "A low drone under the chugs, with long gaps.",
+      "solo": "A pad under the melodic lead.",
+      "outro": "A final low note and a fade."
+    },
+    "dynamics": "Quiet and tight in the verse, wide in the chorus, one loud note in the breakdown.",
+    "register": "MIDI 40..72",
+    "harmony": "Single roots and fifths in the verse, triads and add9 in the clean chorus.",
+    "interplay": "Locks to the kick's structural hits; leaves the 16th gaps to the guitar; the pad fills the chorus.",
+    "fake_signs": [
+      "A busy arpeggio over a chugging verse",
+      "A sub that doubles every 16th",
+      "A bright pad in the heavy sections",
+      "No clean contrast in the chorus"
+    ],
+    "references": [
+      {
+        "artist": "Killswitch Engage",
+        "title": "My Last Serenade",
+        "why": "Clean synth pad under a sung chorus"
+      },
+      {
+        "artist": "As I Lay Dying",
+        "title": "94 Hours",
+        "why": "Sub weight under a chugging verse"
+      },
+      {
+        "artist": "Parkway Drive",
+        "title": "Carrion",
+        "why": "Sparse low texture under a breakdown"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated metalcore synth method found; the sub-and-pad role is documented in recordings",
+        "url": "",
+        "supports": "skeleton, sections, harmony"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer: A Comprehensive Guide to Understanding, Programming, Playing, and Recording the Ultimate Electronic Music Instrument, 2014",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "dynamics, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "Metal/Synth/djent",
+    "genre": "Metal",
+    "instrument": "Synth",
+    "style": "djent",
+    "app_id": null,
+    "also_called": [
+      "djent-synth",
+      "djent-pad"
+    ],
+    "era_region": "Sweden, US and UK, mid 2000s to present",
+    "tempo_bpm": [
+      100,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (machine-tight)",
+    "setup": "A gated ambient pad with a long reverb and a short attack; a sub oscillator for the low chugs.",
+    "skeleton": "The synth covers the riff by swelling on the displaced group starts and holding through the gaps, so the pad colours the space between the chugs instead of doubling them. A high answer sits inside a group; the sub holds the low root.",
+    "figure_length_bars": 2,
+    "repetition": "A 1- or 2-bar figure repeats for 4 bars, then displaces with the riff.",
+    "variation": "The second swell adds the flat seventh, the suspended colour djent pads use.",
+    "phrase_ends": "A second swell and a flat-seventh cluster in the last two beats of bar 8.",
+    "sections": {
+      "intro": "A pad alone or the riff with no synth.",
+      "verse": "Swelling pads on the group starts, a high answer in the gaps.",
+      "pre_chorus": "A pad swell with the riff dropping out.",
+      "chorus": "A wider pad under a simpler riff.",
+      "bridge": "A solo ambient texture with no drums.",
+      "breakdown": "A low sub drone under the low chugs.",
+      "solo": "A clean or synth lead over the pad.",
+      "outro": "A final pad chord and a hard cut."
+    },
+    "dynamics": "Sparse and even; quiet in the verse, wide in the chorus; silence between hits is part of the part.",
+    "register": "MIDI 52..88",
+    "harmony": "Power chords, fifths and octaves with a flat seventh or add9 colour; no dense voicings.",
+    "interplay": "Locks to the displaced group starts; fills the gaps without doubling the 16ths; the sub holds the low end with the bass.",
+    "fake_signs": [
+      "A chord bed filling every 16th",
+      "A pad that changes on the barline instead of the group",
+      "A busy arpeggio doubling the chugs",
+      "A long reverb with no gap between hits"
+    ],
+    "references": [
+      {
+        "artist": "Periphery",
+        "title": "Icarus Lives!",
+        "why": "Ambient synth around a displaced riff"
+      },
+      {
+        "artist": "TesseracT",
+        "title": "Concealing Fate, Part 1",
+        "why": "Wide pad under a syncopated groove"
+      },
+      {
+        "artist": "Animals as Leaders",
+        "title": "CAFO",
+        "why": "Clean synth texture over odd groupings"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated djent synth method found; the ambient doubling is documented in recordings",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer: A Comprehensive Guide to Understanding, Programming, Playing, and Recording the Ultimate Electronic Music Instrument, 2014",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Jeff Wagner, Mean Deviation: Four Decades of Progressive Heavy Metal, 2010",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Metal/Synth/nu-metal",
+    "genre": "Metal",
+    "instrument": "Synth",
+    "style": "nu-metal",
+    "app_id": null,
+    "also_called": [
+      "nu-metal-synth",
+      "nu-metal-sample"
+    ],
+    "era_region": "US, mid 1990s to mid 2000s",
+    "tempo_bpm": [
+      85,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none",
+    "setup": "A lo-fi lead, a cheap sample or a detuned mono synth; small, dry and slightly out of tune against the guitars.",
+    "skeleton": "The synth covers the riff with sparse single-note stabs on the riff's syncopations, and a flat seventh or octave answer in the gaps. It never doubles the low chugs; it is a small, strange voice on top of the drop-tuned riff.",
+    "figure_length_bars": 2,
+    "repetition": "High: a 1-bar figure repeats for 8 bars.",
+    "variation": "The flat seventh becomes the root, or the octave answer drops to the fifth and the approach falls to the flat seventh.",
+    "phrase_ends": "Sparse stabs for two beats, then fifth, flat seventh, sixth and approach in the last two beats of bar 8.",
+    "sections": {
+      "intro": "A lo-fi loop or a sample, no chugging.",
+      "verse": "Sparse stabs on the riff syncopations.",
+      "pre_chorus": "A sustained minor chord under the build.",
+      "chorus": "A wider lead doubling the vocal hook.",
+      "bridge": "A sample or a solo synth break with no drums.",
+      "breakdown": "One low note with a long gap.",
+      "solo": "A short synth or sample lead.",
+      "outro": "A final stab or a sample tag."
+    },
+    "dynamics": "Small and dry in the verse, wider in the chorus; the synth never matches the guitar's distortion.",
+    "register": "MIDI 40..72",
+    "harmony": "Minor triads, flat sevenths and octaves; modal minor with no extensions.",
+    "interplay": "Answers the riff's syncopations; leaves the chugs to the guitar and bass; contrasts with the drop-tuned weight by staying small.",
+    "fake_signs": [
+      "A big arena lead in a lo-fi nu-metal mix",
+      "The synth doubling every 16th chug",
+      "Major-key chords under a minor riff",
+      "A clean, wide pad with no sample character"
+    ],
+    "references": [
+      {
+        "artist": "Korn",
+        "title": "Blind",
+        "why": "Small synth and sample layer over drop-tuned guitars"
+      },
+      {
+        "artist": "Deftones",
+        "title": "My Own Summer (Shove It)",
+        "why": "Sparse verse with a wide chorus"
+      },
+      {
+        "artist": "Slipknot",
+        "title": "Wait and Bleed",
+        "why": "Sample and synth texture in the mix"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated nu-metal synth method found; the small-layer role is documented in recordings",
+        "url": "",
+        "supports": "skeleton, sections, harmony"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer: A Comprehensive Guide to Understanding, Programming, Playing, and Recording the Ultimate Electronic Music Instrument, 2014",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "dynamics, fake_signs"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "Metal/Synth/prog-metal-7-8",
+    "genre": "Metal",
+    "instrument": "Synth",
+    "style": "prog-metal-7-8",
+    "app_id": null,
+    "also_called": [
+      "progressive-metal-7/8-synth",
+      "odd-meter-lead"
+    ],
+    "era_region": "US and Europe, 1985 to present",
+    "tempo_bpm": [
+      100,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "7/8",
+        "grouping": "4+4+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "A clean lead synth or a sine lead with a short attack and a delay synced to the tempo; the synth trades the lead with the guitar.",
+    "skeleton": "7/8 in 4+4+6: a single-note lead that follows the 4+4+6 grouping and leaves the last sixth of the bar to the guitar. The synth covers the riff by doubling its contour an octave above, not by playing chords.",
+    "figure_length_bars": 2,
+    "repetition": "The 7/8 cycle repeats for 4 or 8 bars; the chorus may move to 4/4.",
+    "variation": "The second answer opens the fifth to the octave and the flat seventh closes on a sixth.",
+    "phrase_ends": "The lead line for the 4+4 opening, then fifth, flat seventh and approach in the 6-group.",
+    "sections": {
+      "intro": "A solo 7/8 synth figure.",
+      "verse": "A lead line doubling the riff an octave up.",
+      "pre_chorus": "A rising line or a metric modulation with the guitar.",
+      "chorus": "4/4 lead or a wide pad.",
+      "bridge": "A solo synth 7/8 arpeggio.",
+      "breakdown": "A single sustained note.",
+      "solo": "A trade-off with the guitar over the riff.",
+      "outro": "A final 7/8 note and a unison stop."
+    },
+    "dynamics": "Even and bright; the lead is as loud as the guitar in the instrumental; no soft comping.",
+    "register": "MIDI 60..88",
+    "harmony": "Single notes, fifths, sixths and flat sevenths; modal minor with chromatic approaches.",
+    "interplay": "Locks to the bass's 4+4+6 and trades the lead with the guitar; the pad, when used, stays out of the lead's octave.",
+    "fake_signs": [
+      "A 4/4 arpeggio over a 7/8 riff",
+      "A pad holding through the whole bar with no group movement",
+      "A lead that ignores the 6-group",
+      "A synth doubling the guitar in the same octave"
+    ],
+    "references": [
+      {
+        "artist": "Dream Theater",
+        "title": "The Dance of Eternity",
+        "why": "Synth and guitar trading odd-meter lines"
+      },
+      {
+        "artist": "Tool",
+        "title": "Schism",
+        "why": "Odd-meter riff with a melodic synth layer"
+      },
+      {
+        "artist": "Opeth",
+        "title": "Bleak",
+        "why": "Synth under odd-meter riffing"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated prog-metal synth method for 7/8 found; the lead doubling is documented in recordings",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer: A Comprehensive Guide to Understanding, Programming, Playing, and Recording the Ultimate Electronic Music Instrument, 2014",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Jeff Wagner, Mean Deviation: Four Decades of Progressive Heavy Metal, 2010",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Metal/Synth/prog-metal-11-8",
+    "genre": "Metal",
+    "instrument": "Synth",
+    "style": "prog-metal-11-8",
+    "app_id": null,
+    "also_called": [
+      "progressive-metal-11/8-synth",
+      "odd-meter-lead"
+    ],
+    "era_region": "US and Europe, 1990 to present",
+    "tempo_bpm": [
+      90,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "11/8",
+        "grouping": "4+4+6+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "A clean lead synth with a short attack and a tempo-synced delay; the synth and guitar trade the lead.",
+    "skeleton": "11/8 in 4+4+6+4+4: a single-note lead that marks all five groups and turns inside the 6-group, so the synth makes the meter audible when the guitar drops out. It doubles the riff's contour an octave above rather than playing chords.",
+    "figure_length_bars": 2,
+    "repetition": "The 11/8 cycle repeats for 4 or 8 bars; the chorus usually resolves to 4/4.",
+    "variation": "The 6-group answer moves to a sixth and the last fifth opens to the octave.",
+    "phrase_ends": "The lead line for the first three groups, then fifth, flat seventh and approach in the last two 4-groups.",
+    "sections": {
+      "intro": "A solo 11/8 synth figure.",
+      "verse": "A lead line doubling the riff an octave up.",
+      "pre_chorus": "A 4/4 build or a 3+3+3+2 grouping.",
+      "chorus": "4/4 lead or a wide pad.",
+      "bridge": "A solo 11/8 arpeggio.",
+      "breakdown": "Stops on the group downbeats.",
+      "solo": "A trade-off with the guitar.",
+      "outro": "A final 11/8 note and a unison stop."
+    },
+    "dynamics": "Even and bright; the 6-group is the loudest turn.",
+    "register": "MIDI 60..88",
+    "harmony": "Single notes, fifths, sixths and flat sevenths; modal minor with chromatic approaches.",
+    "interplay": "Locks to the bass's five groups and trades the lead with the guitar.",
+    "fake_signs": [
+      "The 11/8 bar played as 4/4",
+      "A pad with no group accents",
+      "A lead that ignores the 6-group",
+      "A synth doubling the guitar in the same octave"
+    ],
+    "references": [
+      {
+        "artist": "Dream Theater",
+        "title": "The Mirror",
+        "why": "Odd-meter synth and guitar trade-offs"
+      },
+      {
+        "artist": "Tool",
+        "title": "The Grudge",
+        "why": "Long odd cycles with a melodic synth"
+      },
+      {
+        "artist": "Opeth",
+        "title": "The Drapery Falls",
+        "why": "Synth under mixed-meter riffing"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated prog-metal synth method for 11/8 found; the lead doubling is documented in recordings",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer: A Comprehensive Guide to Understanding, Programming, Playing, and Recording the Ultimate Electronic Music Instrument, 2014",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Jeff Wagner, Mean Deviation: Four Decades of Progressive Heavy Metal, 2010",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Metal/Synth/prog-metal-13-8",
+    "genre": "Metal",
+    "instrument": "Synth",
+    "style": "prog-metal-13-8",
+    "app_id": null,
+    "also_called": [
+      "progressive-metal-13/8-synth",
+      "odd-meter-lead"
+    ],
+    "era_region": "US and Europe, 1990 to present",
+    "tempo_bpm": [
+      90,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "13/8",
+        "grouping": "6+6+6+8"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "A clean lead synth with a short attack and a wide delay; the synth carries the long last group.",
+    "skeleton": "13/8 in 6+6+6+8: a single-note lead that marks the three 3-eighth groups and the long 8 at the end, sitting an octave above the guitar so the last group reads as the release. It doubles the riff's contour rather than playing chords.",
+    "figure_length_bars": 2,
+    "repetition": "The 13/8 cycle repeats for 4 or 8 bars; the chorus usually moves to 4/4.",
+    "variation": "The second group turns to a sixth and the fifth before the close opens to the octave.",
+    "phrase_ends": "The lead line for the first three 6-groups, then fifth, flat seventh and approach in the last 8-group.",
+    "sections": {
+      "intro": "A solo 13/8 synth figure.",
+      "verse": "A lead line doubling the riff an octave up.",
+      "pre_chorus": "A 4/4 lift or a 3+3+3+4 acceleration.",
+      "chorus": "4/4 lead or a wide pad.",
+      "bridge": "A solo 13/8 arpeggio.",
+      "breakdown": "A repeated last group with stops.",
+      "solo": "A trade-off with the guitar.",
+      "outro": "A final 13/8 note and a unison hit."
+    },
+    "dynamics": "The three 3s even, the last 8 open and loud; the lead peaks in the last group.",
+    "register": "MIDI 60..88",
+    "harmony": "Single notes, fifths, sixths and flat sevenths; the long last group carries the harmonic release.",
+    "interplay": "Locks to the bass's 3+3+3+4 and trades the lead with the guitar.",
+    "fake_signs": [
+      "The 13/8 played as 12/8 plus a stray eighth",
+      "A pad with no group movement",
+      "A lead that ignores the last group",
+      "A synth doubling the guitar in the same octave"
+    ],
+    "references": [
+      {
+        "artist": "Dream Theater",
+        "title": "The Dance of Eternity",
+        "why": "13/8 synth lines inside a long odd-meter piece"
+      },
+      {
+        "artist": "Opeth",
+        "title": "The Grand Conjuration",
+        "why": "Long odd cycles with a melodic synth"
+      },
+      {
+        "artist": "Between the Buried and Me",
+        "title": "Ants of the Sky",
+        "why": "Meter changes tracked by the synth"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated prog-metal synth method for 13/8 found; the lead doubling is documented in recordings",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer: A Comprehensive Guide to Understanding, Programming, Playing, and Recording the Ultimate Electronic Music Instrument, 2014",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Jeff Wagner, Mean Deviation: Four Decades of Progressive Heavy Metal, 2010",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  }
+]

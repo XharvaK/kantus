@@ -1,0 +1,688 @@
+[
+  {
+    "id": "Jazz/Synth/swing",
+    "genre": "Jazz",
+    "instrument": "Synth",
+    "style": "swing",
+    "app_id": null,
+    "also_called": ["vibes synth", "jazz comp synth"],
+    "era_region": "US, 1970 to present, as a doubling or replacement voice",
+    "tempo_bpm": [120, 260],
+    "meters": [{"meter": "4/4", "grouping": "6+6+6+6"}],
+    "feel": "swing",
+    "swing": "long eighth about 60-66%",
+    "setup": "Vibraphone or celesta patch on an analog or sample-based synth, short decay, no chorus; a warm pad only for arrangements that want one",
+    "skeleton": "A mono vibes-style line doubles the piano's comp: root on beat 1, minor third on beat 2, fifth on the swung 'and' of 2, ninth on the swung 'and' of 3. In pad mode the synth holds a rootless cluster for half a bar and moves with the chord.",
+    "figure_length_bars": 1,
+    "repetition": "The line repeats with the piano's comp; it is a colour, not a second soloist.",
+    "variation": "The flat seventh replaces the fifth on the swung 'and' of 2, the line drops out for a chorus, and the patch changes from vibes to pad for a ballad section.",
+    "phrase_ends": "Bar 4 gets a single-note pickup on the last triplet; bar 8 doubles the piano's turnaround in octaves.",
+    "sections": {
+      "intro": "Vibes patch doubles the piano's first statement",
+      "verse": "Doubles the comp or holds a pad",
+      "pre_chorus": "Not used",
+      "chorus": "Shout: doubles the piano cluster in the upper octave",
+      "bridge": "Pad only",
+      "breakdown": "Lays out",
+      "solo": "Lays out or holds a pad under the soloist",
+      "outro": "Final note with the piano"
+    },
+    "dynamics": "4 to 6, always under the piano; the synth is a colour.",
+    "register": "MIDI 48..84 (C3 to C6; middle C = 60 = C3)",
+    "harmony": "Doubles the piano's shells and rootless clusters; 9 and 13 as colour; no new harmony.",
+    "interplay": "The synth follows the piano's comp and leaves the soloist's register free; it must not double the bass line.",
+    "fake_signs": [
+      "A synth pad sustaining through a swing comp",
+      "The synth doubling the bass instead of the piano",
+      "A bright lead cutting through the soloist",
+      "The same patch for every style"
+    ],
+    "references": [
+      {"artist": "Herbie Hancock", "title": "Maiden Voyage", "why": "Synth colours in a jazz setting"},
+      {"artist": "Weather Report", "title": "Birdland", "why": "Synth doubling a written line"},
+      {"artist": "Miles Davis", "title": "Bitches Brew", "why": "Electric keyboards in a jazz texture"}
+    ],
+    "sources": [
+      {"source": "No dedicated jazz-synth playing method found; the role is a doubling of the piano comp", "url": "", "supports": "skeleton, sections, interplay, dynamics"},
+      {"source": "Mark Levine, The Jazz Piano Book, 1989", "url": "", "supports": "harmony"},
+      {"source": "Mark Vail, The Synthesizer, 2014", "url": "", "supports": "setup, sound"}
+    ],
+    "confidence": {"skeleton": "low", "sections": "low", "interplay": "low", "harmony": "medium"}
+  },
+  {
+    "id": "Jazz/Synth/bebop",
+    "genre": "Jazz",
+    "instrument": "Synth",
+    "style": "bebop",
+    "app_id": null,
+    "also_called": ["bop synth pad"],
+    "era_region": "US, 1970 to present, in hybrid arrangements only",
+    "tempo_bpm": [200, 300],
+    "meters": [{"meter": "4/4", "grouping": "6+6+6+6"}],
+    "feel": "swing",
+    "swing": "long eighth about 60%",
+    "setup": "Warm pad or Rhodes-like patch, no attack transient; used only when an arrangement adds a synth to an acoustic group",
+    "skeleton": "The synth has no native bebop role. In a hybrid chart it holds a rootless cluster for a bar, doubling the piano's left hand, or plays a single-note line in unison with the piano's right hand. It never takes the horn's line.",
+    "figure_length_bars": 1,
+    "repetition": "Holds with the piano's harmony; no independent rhythm.",
+    "variation": "The pad moves to a ninth at beat 3; the unison line drops out for a solo chorus.",
+    "phrase_ends": "Bar 4 gets no fill; bar 8 releases with the piano's turnaround.",
+    "sections": {
+      "intro": "Pad under a piano intro",
+      "verse": "Doubles the piano shell",
+      "pre_chorus": "Not used",
+      "chorus": "Lays out during solos",
+      "bridge": "Pad only",
+      "breakdown": "Lays out",
+      "solo": "Lays out",
+      "outro": "Final chord with the piano"
+    },
+    "dynamics": "3 to 5, below the piano.",
+    "register": "MIDI 48..84 (C3 to C6; middle C = 60 = C3)",
+    "harmony": "Rootless clusters and shells; altered dominants; the same harmony as the piano.",
+    "interplay": "Follows the piano; leaves the horn and piano registers free; no rhythmic independence.",
+    "fake_signs": [
+      "A synth lead playing bebop lines",
+      "A pad with a slow attack blurring fast changes",
+      "The synth doubling the bass",
+      "A modern EDM timbre in an acoustic arrangement"
+    ],
+    "references": [
+      {"artist": "Bud Powell", "title": "Tempus Fugit", "why": "The acoustic comp the synth would double"},
+      {"artist": "Miles Davis", "title": "Bitches Brew", "why": "Electric keyboard colour added to a jazz group"}
+    ],
+    "sources": [
+      {"source": "No dedicated bebop synth method found; the idiom has no native synth role", "url": "", "supports": "skeleton, sections, interplay, dynamics"},
+      {"source": "Mark Levine, The Jazz Piano Book, 1989", "url": "", "supports": "harmony"},
+      {"source": "Mark Vail, The Synthesizer, 2014", "url": "", "supports": "setup, sound"}
+    ],
+    "confidence": {"skeleton": "low", "sections": "low", "interplay": "low", "harmony": "medium"}
+  },
+  {
+    "id": "Jazz/Synth/two-feel",
+    "genre": "Jazz",
+    "instrument": "Synth",
+    "style": "two-feel",
+    "app_id": null,
+    "also_called": ["two-beat pad"],
+    "era_region": "US, 1970 to present, in hybrid arrangements only",
+    "tempo_bpm": [100, 220],
+    "meters": [{"meter": "4/4", "grouping": "6+6+6+6"}],
+    "feel": "swing",
+    "swing": "long eighth about 62%",
+    "setup": "Soft pad with a slow attack, or a Rhodes patch; no percussion",
+    "skeleton": "A sustained rootless cluster for the whole bar, changing at beat 3. The synth fills the space that the piano leaves in two-feel, but at lower volume and with no rhythm of its own.",
+    "figure_length_bars": 1,
+    "repetition": "One chord per bar; the pad follows the changes.",
+    "variation": "The pad opens to an eleventh at beat 3, drops out for a chorus, and returns for the out head.",
+    "phrase_ends": "Bar 4 releases; bar 8 moves with the piano's turnaround.",
+    "sections": {
+      "intro": "Pad under a piano intro",
+      "verse": "Sustained pad behind the head",
+      "pre_chorus": "Not used",
+      "chorus": "Lays out or holds a quiet pad",
+      "bridge": "Pad only",
+      "breakdown": "Lays out",
+      "solo": "Lays out",
+      "outro": "Final chord with the piano"
+    },
+    "dynamics": "3 to 5; the pad sits under the piano.",
+    "register": "MIDI 48..84 (C3 to C6; middle C = 60 = C3)",
+    "harmony": "Rootless clusters with 9 and 11; the same changes as the piano.",
+    "interplay": "Follows the piano and stays out of the bass's half notes; no rhythmic independence.",
+    "fake_signs": [
+      "A rhythmic synth comp in a two-feel",
+      "A pad that sustains through chord changes",
+      "The synth louder than the piano",
+      "A bright lead in a sparse arrangement"
+    ],
+    "references": [
+      {"artist": "Oscar Peterson Trio", "title": "C Jam Blues", "why": "The acoustic two-feel the pad would sit under"},
+      {"artist": "Miles Davis", "title": "Bitches Brew", "why": "Electric keyboard pad in a jazz group"}
+    ],
+    "sources": [
+      {"source": "No dedicated two-feel synth method found; the idiom has no native synth role", "url": "", "supports": "skeleton, sections, interplay, dynamics"},
+      {"source": "Mark Levine, The Jazz Piano Book, 1989", "url": "", "supports": "harmony"},
+      {"source": "Mark Vail, The Synthesizer, 2014", "url": "", "supports": "setup, sound"}
+    ],
+    "confidence": {"skeleton": "low", "sections": "low", "interplay": "low", "harmony": "medium"}
+  },
+  {
+    "id": "Jazz/Synth/ballad-brushes",
+    "genre": "Jazz",
+    "instrument": "Synth",
+    "style": "ballad-brushes",
+    "app_id": null,
+    "also_called": ["ballad pad", "string pad"],
+    "era_region": "US, 1975 to present",
+    "tempo_bpm": [50, 80],
+    "meters": [{"meter": "4/4", "grouping": "6+6+6+6"}],
+    "feel": "swing",
+    "swing": "slow swing, long eighth about 64%",
+    "setup": "Warm analog pad or a soft string patch, slow attack and long release, no chorus",
+    "skeleton": "A soft four- or five-note cluster held for a bar, changing with the harmony. The pad sits below the piano and above the bass, and never articulates rhythm on its own.",
+    "figure_length_bars": 1,
+    "repetition": "One chord per half bar; the pad follows the piano.",
+    "variation": "The pad opens to an eleventh in the second half, swells with the soloist, and drops out for the last chorus.",
+    "phrase_ends": "Bar 4 releases with the piano; bar 8 swells into the next section.",
+    "sections": {
+      "intro": "Pad under a rubato piano intro",
+      "verse": "Sustained pad behind the melody",
+      "pre_chorus": "Not used",
+      "chorus": "Pad swells slightly",
+      "bridge": "A new key centre, wider voicing",
+      "breakdown": "Pad alone",
+      "solo": "Pad under the soloist",
+      "outro": "Final chord with a long release"
+    },
+    "dynamics": "3 to 5, shaped slowly; no attack accent.",
+    "register": "MIDI 48..84 (C3 to C6; middle C = 60 = C3)",
+    "harmony": "Rootless clusters with 9, 11 and 13; sus chords; the same changes as the piano.",
+    "interplay": "The pad fills the space between the piano and the brushes; it follows the soloist's dynamics and never covers the voice.",
+    "fake_signs": [
+      "A pad with a hard attack in a ballad",
+      "The pad louder than the piano",
+      "Rhythmic stabs in a rubato section",
+      "The same voicing under every chord"
+    ],
+    "references": [
+      {"artist": "Miles Davis", "title": "Blue in Green", "why": "Sustained colour under a ballad"},
+      {"artist": "Bill Evans", "title": "Waltz for Debby", "why": "Sparse ballad accompaniment"}
+    ],
+    "sources": [
+      {"source": "No dedicated ballad-synth method found; the pad doubles the piano's harmony", "url": "", "supports": "skeleton, sections, interplay, dynamics"},
+      {"source": "Mark Levine, The Jazz Piano Book, 1989", "url": "", "supports": "harmony"},
+      {"source": "Mark Vail, The Synthesizer, 2014", "url": "", "supports": "setup, sound"}
+    ],
+    "confidence": {"skeleton": "low", "sections": "low", "interplay": "low", "harmony": "medium"}
+  },
+  {
+    "id": "Jazz/Synth/jazz-waltz",
+    "genre": "Jazz",
+    "instrument": "Synth",
+    "style": "jazz-waltz",
+    "app_id": null,
+    "also_called": ["celesta synth", "waltz vibes"],
+    "era_region": "US, 1970 to present, as a doubling voice",
+    "tempo_bpm": [120, 200],
+    "meters": [{"meter": "3/4", "grouping": "6+6+6"}],
+    "feel": "swing",
+    "swing": "long eighth about 60-66% in 3/4",
+    "setup": "Celesta or vibes patch, short decay, no sustain pedal",
+    "skeleton": "A mono line doubles the piano's top voice: root on beat 1, third on beat 2, fifth on beat 3. In pad mode the synth holds a rootless cluster for the bar and changes at beat 2.",
+    "figure_length_bars": 1,
+    "repetition": "Follows the piano's waltz figure.",
+    "variation": "The ninth replaces the fifth on beat 3, the line drops out for the bridge, and the patch changes to pad.",
+    "phrase_ends": "Bar 4 gets a single-note pickup on beat 3; bar 8 doubles the piano's turnaround.",
+    "sections": {
+      "intro": "Celesta doubles the piano's first statement",
+      "verse": "Doubles the comp or holds a pad",
+      "pre_chorus": "Not used",
+      "chorus": "Shout: doubles the piano an octave up",
+      "bridge": "Pad only",
+      "breakdown": "Lays out",
+      "solo": "Lays out",
+      "outro": "Final note with the piano"
+    },
+    "dynamics": "4 to 6, under the piano.",
+    "register": "MIDI 48..84 (C3 to C6; middle C = 60 = C3)",
+    "harmony": "Doubles the piano's shells and clusters; 9 as colour.",
+    "interplay": "Follows the piano and leaves beat 1 to the bass; no independent rhythm.",
+    "fake_signs": [
+      "A pad with a slow attack in a waltz",
+      "The synth playing the bass line",
+      "A lead cutting through the melody",
+      "A 4/4 figure in 3/4"
+    ],
+    "references": [
+      {"artist": "Bill Evans", "title": "Waltz for Debby", "why": "The waltz comp the synth doubles"},
+      {"artist": "Weather Report", "title": "Birdland", "why": "Synth doubling a written line"}
+    ],
+    "sources": [
+      {"source": "No dedicated waltz-synth method found; the role is a doubling of the piano", "url": "", "supports": "skeleton, sections, interplay, dynamics"},
+      {"source": "Mark Levine, The Jazz Piano Book, 1989", "url": "", "supports": "harmony"},
+      {"source": "Mark Vail, The Synthesizer, 2014", "url": "", "supports": "setup, sound"}
+    ],
+    "confidence": {"skeleton": "low", "sections": "low", "interplay": "low", "harmony": "medium"}
+  },
+  {
+    "id": "Jazz/Synth/hard-bop",
+    "genre": "Jazz",
+    "instrument": "Synth",
+    "style": "hard-bop",
+    "app_id": null,
+    "also_called": ["organ synth", "soul-jazz synth"],
+    "era_region": "US, 1965 to present; organ is native, synth is an adaptation",
+    "tempo_bpm": [130, 260],
+    "meters": [{"meter": "4/4", "grouping": "6+6+6+6"}],
+    "feel": "swing",
+    "swing": "long eighth about 60-64% with a backbeat",
+    "setup": "Organ-style patch with percussion and a rotary speaker effect, or a warm mono lead doubling the piano",
+    "skeleton": "A mono line doubles the piano's block chords: root, minor third, flat seventh and ninth, with a bluesy colour. In pad mode the synth holds a cluster on the backbeat. The organ tradition is real; the synth is a stand-in for it.",
+    "figure_length_bars": 1,
+    "repetition": "Follows the piano's block-chord rhythm.",
+    "variation": "A grace note on beat 2, a ninth on beat 3, and a drop to one note per bar in the solo.",
+    "phrase_ends": "Bar 4 gets a short bluesy answer; bar 8 doubles the riff into the next section.",
+    "sections": {
+      "intro": "Organ patch doubles the riff",
+      "verse": "Doubles the block chords",
+      "pre_chorus": "Not used",
+      "chorus": "Shout: doubles the riff an octave up",
+      "bridge": "Lays out or holds a pad",
+      "breakdown": "Lays out",
+      "solo": "Organ-style solo chorus",
+      "outro": "Final chord with the piano"
+    },
+    "dynamics": "5 to 7, under the piano and horns.",
+    "register": "MIDI 48..84 (C3 to C6; middle C = 60 = C3)",
+    "harmony": "Block-chord tones with 6, 9 and b7; blues scale; the same harmony as the piano.",
+    "interplay": "Doubles the piano and locks with the backbeat; leaves the horn riffs and the soloist clear.",
+    "fake_signs": [
+      "A thin sine lead instead of an organ-like body",
+      "No blues inflection",
+      "The synth doubling the bass",
+      "A pad sustaining through the block chords"
+    ],
+    "references": [
+      {"artist": "Horace Silver", "title": "Song for My Father", "why": "The block-chord comp the synth doubles"},
+      {"artist": "Jimmy Smith", "title": "Back at the Chicken Shack", "why": "Organ tone and phrasing the patch imitates"}
+    ],
+    "sources": [
+      {"source": "No dedicated hard-bop synth method found; organ is the native keyboard and synth is a stand-in", "url": "", "supports": "skeleton, sections, interplay, dynamics"},
+      {"source": "Mark Levine, The Jazz Piano Book, 1989", "url": "", "supports": "harmony"},
+      {"source": "Mark Vail, The Synthesizer, 2014", "url": "", "supports": "setup, sound"}
+    ],
+    "confidence": {"skeleton": "low", "sections": "low", "interplay": "low", "harmony": "medium"}
+  },
+  {
+    "id": "Jazz/Synth/modal",
+    "genre": "Jazz",
+    "instrument": "Synth",
+    "style": "modal",
+    "app_id": null,
+    "also_called": ["analog modal lead", "quartal synth"],
+    "era_region": "US and Europe, 1970 to present",
+    "tempo_bpm": [100, 200],
+    "meters": [{"meter": "4/4", "grouping": "6+6+6+6"}],
+    "feel": "swing",
+    "swing": "light swing about 58-64%",
+    "setup": "Analog mono lead with a round filter, or a warm pad; no sharp attack",
+    "skeleton": "A mono line on root, fourth, flat seventh and ninth, the quartal colour of the mode, played as long notes. In pad mode the synth holds a quartal stack for a bar and moves in parallel. There is no functional cadence.",
+    "figure_length_bars": 2,
+    "repetition": "The line circles the mode for 4 or 8 bars.",
+    "variation": "The fourth becomes the fifth, the ninth becomes the eleventh, and the line climbs an octave for the solo.",
+    "phrase_ends": "Bar 4 gets a two-note answer; bar 8 climbs through three notes into the next section.",
+    "sections": {
+      "intro": "Analog lead states the mode over a pedal",
+      "verse": "Long notes or a quartal pad",
+      "pre_chorus": "Not used",
+      "chorus": "Solo: the lead doubles the soloist or lays out",
+      "bridge": "A shift to a related mode",
+      "breakdown": "Pad only",
+      "solo": "Lays out or holds a pad",
+      "outro": "Final note with the piano"
+    },
+    "dynamics": "4 to 6, shaped over 8 bars.",
+    "register": "MIDI 48..88 (C3 to E6; middle C = 60 = C3)",
+    "harmony": "Quartal stacks and modal colour; root, fourth, flat seventh, ninth; no functional ii-V.",
+    "interplay": "The line sits above the bass pedal and leaves the piano's middle register free; the drummer's cross-rhythms work against the sustained notes.",
+    "fake_signs": [
+      "Functional bebop lines over a static mode",
+      "A sharp attack in a sustained modal texture",
+      "The synth doubling the bass pedal",
+      "A pad with no movement for 16 bars"
+    ],
+    "references": [
+      {"artist": "Miles Davis", "title": "So What", "why": "Modal vamp colour"},
+      {"artist": "Herbie Hancock", "title": "Maiden Voyage", "why": "Sus harmony and electric colour"},
+      {"artist": "Weather Report", "title": "Birdland", "why": "Analog lead in a modal fusion setting"}
+    ],
+    "sources": [
+      {"source": "No dedicated modal-synth method found; the line doubles the piano's quartal harmony", "url": "", "supports": "skeleton, sections, interplay, dynamics"},
+      {"source": "Mark Levine, The Jazz Piano Book, 1989", "url": "", "supports": "harmony"},
+      {"source": "Mark Vail, The Synthesizer, 2014", "url": "", "supports": "setup, sound"}
+    ],
+    "confidence": {"skeleton": "low", "sections": "low", "interplay": "low", "harmony": "medium"}
+  },
+  {
+    "id": "Jazz/Synth/straight-eighth",
+    "genre": "Jazz",
+    "instrument": "Synth",
+    "style": "straight-eighth",
+    "app_id": null,
+    "also_called": ["ECM synth pad", "even-eighth synth"],
+    "era_region": "Europe and US, 1970 to present",
+    "tempo_bpm": [100, 220],
+    "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+    "feel": "straight",
+    "swing": "none; even eighths",
+    "setup": "Rhodes-like or soft pad patch, moderate attack, no chorus",
+    "skeleton": "Two quartal clusters per bar in even eighth-note placement, or a sustained pad for a whole bar. The synth doubles the piano's sus harmony and leaves the middle register for the horn.",
+    "figure_length_bars": 2,
+    "repetition": "The two-bar figure repeats; the voicing changes with the chord.",
+    "variation": "The second cluster opens to a sus colour, the pad moves at beat 3, and the synth drops out for a chorus.",
+    "phrase_ends": "Bar 4 gets a two-note answer; bar 8 moves with the written figure.",
+    "sections": {
+      "intro": "Pad or Rhodes vamp",
+      "verse": "Even-eighth clusters behind the head",
+      "pre_chorus": "Builds with the written figure",
+      "chorus": "Thins to a pad under the solo",
+      "bridge": "A written stop-time",
+      "breakdown": "Pad alone",
+      "solo": "Lays out or holds a pad",
+      "outro": "Written hit or fade"
+    },
+    "dynamics": "4 to 6, even.",
+    "register": "MIDI 48..88 (C3 to E6; middle C = 60 = C3)",
+    "harmony": "Quartal stacks, sus chords, 9 and 11; the same harmony as the piano.",
+    "interplay": "Follows the written vamp and the piano; leaves the horn's register free.",
+    "fake_signs": [
+      "Swung eighths in a straight-eighth tune",
+      "A bright lead over a sus vamp",
+      "The synth playing the bass line",
+      "A pad with no chord change"
+    ],
+    "references": [
+      {"artist": "Herbie Hancock", "title": "Maiden Voyage", "why": "Sus harmony and electric colour"},
+      {"artist": "Wayne Shorter", "title": "Speak No Evil", "why": "Straight-eighth comping"}
+    ],
+    "sources": [
+      {"source": "No dedicated straight-eighth synth method found; the role is a doubling of the piano", "url": "", "supports": "skeleton, sections, interplay, dynamics"},
+      {"source": "Mark Levine, The Jazz Piano Book, 1989", "url": "", "supports": "harmony"},
+      {"source": "Mark Vail, The Synthesizer, 2014", "url": "", "supports": "setup, sound"}
+    ],
+    "confidence": {"skeleton": "low", "sections": "low", "interplay": "low", "harmony": "medium"}
+  },
+  {
+    "id": "Jazz/Synth/new-orleans-second-line",
+    "genre": "Jazz",
+    "instrument": "Synth",
+    "style": "new-orleans-second-line",
+    "app_id": null,
+    "also_called": ["second-line synth", "brass-band synth"],
+    "era_region": "New Orleans, US, 1970 to present, in hybrid arrangements only",
+    "tempo_bpm": [90, 140],
+    "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+    "feel": "straight",
+    "swing": "none; march 16th feel",
+    "setup": "Short brass-like or organ-like patch; a pad is wrong for this idiom",
+    "skeleton": "A short triad on the backbeat and beat 3, doubling the piano's offbeat answers. The synth is a brass or organ substitute, not a pad, and never plays the bass line.",
+    "figure_length_bars": 2,
+    "repetition": "The offbeat answers repeat; the voicing changes with the chord.",
+    "variation": "A triplet answer on beat 4, an octave on the last chorus, and a stop-time bar.",
+    "phrase_ends": "Bar 4 gets a short answer in beat 4; bar 8 doubles the cadence into the next section.",
+    "sections": {
+      "intro": "Brass-like stabs under a drum cadence",
+      "verse": "Offbeat triads behind the head",
+      "pre_chorus": "Not used; a drum break takes its place",
+      "chorus": "Full band with louder stabs",
+      "bridge": "Stop-time or a break",
+      "breakdown": "Lays out",
+      "solo": "Lays out or plays short answers",
+      "outro": "Final cadence"
+    },
+    "dynamics": "5 to 7 on the backbeat.",
+    "register": "MIDI 48..84 (C3 to C6; middle C = 60 = C3)",
+    "harmony": "Triads and sixth chords; blues scale; no rootless jazz voicings.",
+    "interplay": "Locks with the snare backbeat and the bass drum; leaves the horn riffs clear.",
+    "fake_signs": [
+      "A sustained pad in a march",
+      "Rootless jazz clusters",
+      "The synth doubling the tuba line",
+      "No backbeat accent"
+    ],
+    "references": [
+      {"artist": "Rebirth Brass Band", "title": "Do Whatcha Wanna", "why": "Brass-band backbeat answers"},
+      {"artist": "The Meters", "title": "Cissy Strut", "why": "New Orleans offbeat comping"}
+    ],
+    "sources": [
+      {"source": "No dedicated second-line synth method found; the idiom has no native synth role", "url": "", "supports": "skeleton, sections, interplay, dynamics"},
+      {"source": "Stanton Moore, Groove Alchemy, 2010", "url": "", "supports": "interplay"},
+      {"source": "Mark Vail, The Synthesizer, 2014", "url": "", "supports": "setup, sound"}
+    ],
+    "confidence": {"skeleton": "low", "sections": "low", "interplay": "low", "harmony": "low"}
+  },
+  {
+    "id": "Jazz/Synth/gypsy-jazz",
+    "genre": "Jazz",
+    "instrument": "Synth",
+    "style": "gypsy-jazz",
+    "app_id": null,
+    "also_called": ["manouche synth", "hot-club synth"],
+    "era_region": "Europe, 1970 to present, in hybrid arrangements only",
+    "tempo_bpm": [140, 280],
+    "meters": [{"meter": "4/4", "grouping": "6+6+6+6"}],
+    "feel": "swing",
+    "swing": "long eighth about 62-66%",
+    "setup": "Short plucked or accordion-like patch; a pad is wrong for this idiom",
+    "skeleton": "A short triad on every beat with an accent on 2 and 4, imitating la pompe. The synth clips the chord and leaves the violin's register free.",
+    "figure_length_bars": 1,
+    "repetition": "The four-beat pump repeats for the whole tune.",
+    "variation": "An inversion on beat 3, a chromatic passing chord, a stop on beat 4.",
+    "phrase_ends": "Bar 4 gets a short chromatic chord; bar 8 pumps four chords into the next section.",
+    "sections": {
+      "intro": "Pump under a guitar cadenza",
+      "verse": "Pump behind the melody",
+      "pre_chorus": "Not used",
+      "chorus": "Lighter pump under the solo",
+      "bridge": "A minor or key-change section",
+      "breakdown": "Lays out",
+      "solo": "Pump under the violin",
+      "outro": "Final chord"
+    },
+    "dynamics": "5 to 7 on 2 and 4.",
+    "register": "MIDI 48..84 (C3 to C6; middle C = 60 = C3)",
+    "harmony": "Triads, sixth chords and dominant sevenths; chromatic passing chords.",
+    "interplay": "Locks with the bass two-feel and the la pompe; leaves the soloist's register free.",
+    "fake_signs": [
+      "A sustained pad instead of a clipped pump",
+      "Rootless jazz voicings",
+      "No accent on 2 and 4",
+      "The synth in the violin's register"
+    ],
+    "references": [
+      {"artist": "Django Reinhardt", "title": "Minor Swing", "why": "La pompe pulse"},
+      {"artist": "Django Reinhardt", "title": "Nuages", "why": "Slow gypsy swing comping"}
+    ],
+    "sources": [
+      {"source": "No dedicated gypsy-jazz synth method found; the idiom is guitar-led and has no native synth role", "url": "", "supports": "skeleton, sections, interplay, harmony"},
+      {"source": "Michael Dregni, Django: The Life and Music of a Gypsy Legend, 2004", "url": "", "supports": "era_region, references"}
+    ],
+    "confidence": {"skeleton": "low", "sections": "low", "interplay": "low", "harmony": "low"}
+  },
+  {
+    "id": "Jazz/Synth/big-band",
+    "genre": "Jazz",
+    "instrument": "Synth",
+    "style": "big-band",
+    "app_id": null,
+    "also_called": ["orchestra synth", "brass pad"],
+    "era_region": "US, 1975 to present, in hybrid arrangements only",
+    "tempo_bpm": [100, 260],
+    "meters": [{"meter": "4/4", "grouping": "6+6+6+6"}],
+    "feel": "swing",
+    "swing": "long eighth about 60-66%",
+    "setup": "Warm brass-like pad or cluster patch; a synth string pad can double a written section",
+    "skeleton": "A sustained three- or four-note cluster doubles a written brass or string pad, changing with the chart. The synth does not comp; it reinforces the ensemble at low volume.",
+    "figure_length_bars": 1,
+    "repetition": "Follows the written chart.",
+    "variation": "The cluster opens at the shout, drops out for a solo chorus, and returns for the out head.",
+    "phrase_ends": "Bar 4 releases with the section; bar 8 swells with the written figure.",
+    "sections": {
+      "intro": "Doubles the written intro figure",
+      "verse": "Doubles the section pad",
+      "pre_chorus": "Follows the written build",
+      "chorus": "Doubles the shout an octave up",
+      "bridge": "Lays out",
+      "breakdown": "Lays out",
+      "solo": "Lays out",
+      "outro": "Final written chord"
+    },
+    "dynamics": "3 to 5, under the brass.",
+    "register": "MIDI 48..84 (C3 to C6; middle C = 60 = C3)",
+    "harmony": "Triads and clusters matching the written brass voicings; no independent harmony.",
+    "interplay": "Follows the chart and the conductor; leaves the brass and the soloist clear.",
+    "fake_signs": [
+      "The synth replacing a horn section instead of doubling it",
+      "A pad louder than the brass",
+      "Comping through the written figures",
+      "An EDM timbre in a swing chart"
+    ],
+    "references": [
+      {"artist": "Count Basie Orchestra", "title": "Corner Pocket", "why": "The brass section the synth doubles"},
+      {"artist": "Thad Jones and Mel Lewis", "title": "Us", "why": "Modern big-band writing"}
+    ],
+    "sources": [
+      {"source": "No dedicated big-band synth method found; the synth doubles written brass or string pads", "url": "", "supports": "skeleton, sections, interplay, dynamics"},
+      {"source": "Sammy Nestico, The Complete Arranger, 1993", "url": "", "supports": "sections"},
+      {"source": "Mark Vail, The Synthesizer, 2014", "url": "", "supports": "setup, sound"}
+    ],
+    "confidence": {"skeleton": "low", "sections": "low", "interplay": "low", "harmony": "low"}
+  },
+  {
+    "id": "Jazz/Synth/jazz-fusion-4-4",
+    "genre": "Jazz",
+    "instrument": "Synth",
+    "style": "jazz-fusion-4-4",
+    "app_id": null,
+    "also_called": ["analog fusion lead", "sync lead", "fusion synth bass"],
+    "era_region": "US and UK, 1969 to 1985",
+    "tempo_bpm": [90, 160],
+    "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+    "feel": "straight",
+    "swing": "none; straight 16ths",
+    "setup": "Analog mono lead with a resonant filter and portamento, plus a poly pad; the lead is the voice, the pad is the bed",
+    "skeleton": "The lead plays a syncopated mono figure: root on 1, minor third on the 'a' of 1, fifth on the 'and' of 2, flat seventh on the 'and' of 3, ninth on the 'and' of 4. The pad holds a cluster for the bar and moves with the chord.",
+    "figure_length_bars": 2,
+    "repetition": "The 2-bar riff repeats for 4 or 8 bars; the lead varies at phrase ends.",
+    "variation": "A pitch bend into beat 1, an octave leap on the last 16th, a filter sweep for the solo, and a pad swell in the bridge.",
+    "phrase_ends": "Bar 4 gets a short bend and a 16th pickup; bar 8 gets a four-note run into the next section.",
+    "sections": {
+      "intro": "Pad and a two-note lead motif",
+      "verse": "Lead states the head over the vamp",
+      "pre_chorus": "Filter sweep and a rising line",
+      "chorus": "Solo: the lead doubles the soloist or takes a chorus",
+      "bridge": "Half-time or odd-meter pad",
+      "breakdown": "Pad alone",
+      "solo": "The synth takes a lead chorus, then lays out",
+      "outro": "Final note with the band"
+    },
+    "dynamics": "6 to 8 on the lead, 4 to 5 on the pad.",
+    "register": "MIDI 48..88 (C3 to E6; middle C = 60 = C3)",
+    "harmony": "Root, minor third, fifth, flat seventh and ninth; dorian and mixolydian; the pad uses quartal colour.",
+    "interplay": "The lead answers the soloist and leaves the middle register to the Rhodes; the pad fills the background; the synth bass locks with the kick if it takes that role.",
+    "fake_signs": [
+      "A static saw lead with no filter movement",
+      "The pad and the lead in the same octave",
+      "The lead doubling the vocal or horn line exactly",
+      "No pitch bend or portamento in a fusion lead"
+    ],
+    "references": [
+      {"artist": "Herbie Hancock", "title": "Chameleon", "why": "Analog synth lead and bass"},
+      {"artist": "Weather Report", "title": "Birdland", "why": "Lead synth melody over a fusion vamp"},
+      {"artist": "The Brecker Brothers", "title": "Some Skunk Funk", "why": "Fast fusion lead and comp"}
+    ],
+    "sources": [
+      {"source": "No dedicated jazz-fusion synth method found; the lead role is learned from recordings", "url": "", "supports": "skeleton, sections, interplay, dynamics"},
+      {"source": "Mark Vail, The Synthesizer, 2014", "url": "", "supports": "setup, sound"},
+      {"source": "Mark Levine, The Jazz Piano Book, 1989", "url": "", "supports": "harmony"}
+    ],
+    "confidence": {"skeleton": "low", "sections": "low", "interplay": "low", "harmony": "medium"}
+  },
+  {
+    "id": "Jazz/Synth/jazz-fusion-7-4",
+    "genre": "Jazz",
+    "instrument": "Synth",
+    "style": "jazz-fusion-7-4",
+    "app_id": null,
+    "also_called": ["seven-four fusion lead", "odd-meter synth"],
+    "era_region": "US, 1970 to 1980",
+    "tempo_bpm": [80, 150],
+    "meters": [{"meter": "7/4", "grouping": "16+12"}],
+    "feel": "straight",
+    "swing": "none; straight 16ths",
+    "setup": "Analog mono lead, resonant filter, portamento; a poly pad for the vamp",
+    "skeleton": "The lead plays a riff that crosses the 4+3 boundary: root on 1, minor third on beat 2, fifth on beat 3, flat seventh on beat 5, ninth on the 'and' of 6, chromatic approach on the 'and' of 7.",
+    "figure_length_bars": 2,
+    "repetition": "The 2-bar riff repeats; the tag varies.",
+    "variation": "The ninth replaces the flat seventh, a bend leads into beat 5, and the pad opens in the 3-group.",
+    "phrase_ends": "Bar 4 gets a short tag figure; bar 8 gets a four-note run across the 3-group.",
+    "sections": {
+      "intro": "Riff over the 7/4 vamp",
+      "verse": "Lead states the head",
+      "pre_chorus": "Builds through the 3-group",
+      "chorus": "Solo: the lead doubles or lays out",
+      "bridge": "A 4/4 or half-time pad",
+      "breakdown": "Pad alone",
+      "solo": "The synth takes a chorus over the 7/4",
+      "outro": "Final group-boundary note"
+    },
+    "dynamics": "6 to 8 on the lead, 4 to 5 on the pad.",
+    "register": "MIDI 48..88 (C3 to E6; middle C = 60 = C3)",
+    "harmony": "Root, minor third, fifth, flat seventh and ninth; the riff marks the grouping.",
+    "interplay": "The lead locks with the bass riff on the 4+3; the pad marks the group starts; the drummer's tag fill leaves the lead clear.",
+    "fake_signs": [
+      "A 4/4 riff with three beats added",
+      "The lead phrasing 3+4",
+      "A pad sustaining through the group boundary",
+      "No filter or bend movement"
+    ],
+    "references": [
+      {"artist": "Mahavishnu Orchestra", "title": "The Dance of Maya", "why": "7/4 fusion with a 4+3 grouping"},
+      {"artist": "Dave Brubeck Quartet", "title": "Unsquare Dance", "why": "7/8 odd-meter language"}
+    ],
+    "sources": [
+      {"source": "No dedicated 7/4 fusion synth method found; the grouping map and recordings are the support", "url": "", "supports": "skeleton, sections, interplay, harmony"},
+      {"source": "Mark Vail, The Synthesizer, 2014", "url": "", "supports": "setup, sound"}
+    ],
+    "confidence": {"skeleton": "low", "sections": "low", "interplay": "low", "harmony": "low"}
+  },
+  {
+    "id": "Jazz/Synth/jazz-fusion-11-4",
+    "genre": "Jazz",
+    "instrument": "Synth",
+    "style": "jazz-fusion-11-4",
+    "app_id": null,
+    "also_called": ["eleven-four fusion lead", "additive synth"],
+    "era_region": "US and Europe, 1970 to present",
+    "tempo_bpm": [70, 140],
+    "meters": [{"meter": "11/4", "grouping": "12+12+12+8"}],
+    "feel": "straight",
+    "swing": "none; straight 16ths",
+    "setup": "Analog mono lead or arpeggiator, resonant filter; a poly pad for the vamp",
+    "skeleton": "The lead marks the 3+3+3+2: root on beat 1, minor third on the 'and' of 2, fifth on beat 4, flat seventh on beat 7, ninth on beat 10, chromatic approach in the tag. An arpeggiator can carry the same figure in 16ths.",
+    "figure_length_bars": 2,
+    "repetition": "The 2-bar riff repeats; the tag varies.",
+    "variation": "The ninth replaces the flat seventh, the arpeggio rate doubles, and the pad opens in the tag.",
+    "phrase_ends": "Bar 4 gets a short tag figure; bar 8 gets a four-note run across the tag.",
+    "sections": {
+      "intro": "Riff over the 11/4 ostinato",
+      "verse": "Lead states the head",
+      "pre_chorus": "Builds through the tag",
+      "chorus": "Solo: the lead doubles or lays out",
+      "bridge": "A 4/4 or 7/4 pad",
+      "breakdown": "Pad alone",
+      "solo": "The synth takes a chorus over the 11/4",
+      "outro": "Final tag note"
+    },
+    "dynamics": "6 to 8 on the lead, 4 to 5 on the pad.",
+    "register": "MIDI 48..88 (C3 to E6; middle C = 60 = C3)",
+    "harmony": "Root, minor third, fifth, flat seventh and ninth; the riff marks the 3-beat groups and the tag.",
+    "interplay": "The lead locks with the bass ostinato; the pad marks the group starts; the drummer fills only the tag.",
+    "fake_signs": [
+      "The bar played as 4+4+3",
+      "The arpeggio resets at the bar line",
+      "A pad sustaining through the tag",
+      "No filter movement"
+    ],
+    "references": [
+      {"artist": "Don Ellis Orchestra", "title": "Bulgarian Bulge", "why": "11/8 additive jazz language"},
+      {"artist": "Mahavishnu Orchestra", "title": "The Dance of Maya", "why": "Odd-meter fusion vocabulary"}
+    ],
+    "sources": [
+      {"source": "No dedicated 11/4 fusion synth method found; the grouping map and recordings are the support", "url": "", "supports": "skeleton, sections, interplay, harmony"},
+      {"source": "Mark Vail, The Synthesizer, 2014", "url": "", "supports": "setup, sound"}
+    ],
+    "confidence": {"skeleton": "low", "sections": "low", "interplay": "low", "harmony": "low"}
+  }
+]

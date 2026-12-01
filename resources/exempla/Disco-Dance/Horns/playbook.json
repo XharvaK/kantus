@@ -1,0 +1,706 @@
+[
+  {
+    "id": "Disco-Dance/Horns/disco",
+    "genre": "Disco-Dance",
+    "instrument": "Horns",
+    "style": "disco",
+    "app_id": null,
+    "also_called": [
+      "disco-horns",
+      "disco-brass",
+      "disco-section"
+    ],
+    "era_region": "US (New York, Philadelphia, Miami), 1974-1980",
+    "tempo_bpm": [
+      110,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths with a tight section attack)",
+    "setup": "A three or four-piece live section: trumpet, tenor sax and trombone, with an optional baritone; close mics, no reverb, and the players standing close so the stabs are tight and the falls land together",
+    "skeleton": "The section rests through the first half of the bar and answers in the second: a short three-part stab on beat 3, another on the 'a' of 3 and a closing stab on the 'and' of 4. Every note is short and released together, and the last stab of a phrase often falls away. The horns never play through the vocal line.",
+    "figure_length_bars": 1,
+    "repetition": "The same one-bar answer repeats for 8 and 16 bars while the vocal carries the phrase; the section only changes at the section boundaries",
+    "variation": "The closing stab moves from the 'and' of 4 to the 'e' of 4, the beat-3 stab opens to a flat seventh, or one stab is dropped to leave a hole for the guitar",
+    "phrase_ends": "A four-stab run across beats 3 and 4 of bar 4, with the top note accented; a two-group answer in bar 8 that ends on a fall or a held dominant seventh",
+    "sections": {
+      "intro": "A short fanfare or a single stab with the string hook, 4 to 8 bars",
+      "verse": "Short three-stab answers on the second half of the bar, low in the mix",
+      "pre_chorus": "The stabs thin to one per bar and the last note is held",
+      "chorus": "Four stabs per bar, brighter and louder, doubling the piano accents",
+      "bridge": "Horns drop out, or a single sustained chord under the strings",
+      "breakdown": "A two-bar written line over the percussion break, then silence",
+      "solo": "Short written answers under the sax or guitar solo, with falls at the ends",
+      "outro": "The stab loop continues, then a final unison hit on beat 1 with the strings"
+    },
+    "dynamics": "Stabs at 7 to 8 with the closing note at 9; the section breathes between phrases, and there is no soft verse level, only fewer notes",
+    "register": "MIDI 48..79 (C3 to G5; middle C = 60 = C3)",
+    "harmony": "Three-part close voicings: trumpet on top, tenor in the middle, trombone below; triads and dominant seventh shells with the third in an inner voice; the ninth is added on the last stab of a phrase, never on every chord",
+    "interplay": "The horns share the second half of the bar with the strings and the guitar, so the three answer the vocal in turn rather than together. The section sits above the keys and below the lead vocal, and it leaves beats 1 and 2 to the rhythm section.",
+    "fake_signs": [
+      "Horns playing sustained pads through the verse instead of short answers",
+      "All three players attacking at slightly different times, so the stab smears",
+      "Rock or big-band vocabulary with long held notes in a disco arrangement",
+      "The section doubling the vocal melody instead of answering it",
+      "A dry, thin sample with no section noise or breath"
+    ],
+    "references": [
+      {
+        "artist": "Chic",
+        "title": "Le Freak",
+        "why": "Short brass answers between the vocal lines"
+      },
+      {
+        "artist": "Sister Sledge",
+        "title": "We Are Family",
+        "why": "A tight section stab doubling the piano"
+      },
+      {
+        "artist": "The Trammps",
+        "title": "Disco Inferno",
+        "why": "Horn stabs and falls over a live kit"
+      },
+      {
+        "artist": "Donna Summer",
+        "title": "Bad Girls",
+        "why": "A section answer that leaves the first half of the bar open"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Peter Shapiro, Turn the Beat Around: The Secret History of Disco, 2005",
+        "url": "",
+        "supports": "era_region, sections, skeleton, interplay"
+      },
+      {
+        "source": "Alice Echols, Hot Stuff: Disco and the Remaking of American Culture, 2010",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration (3rd ed.), 2002",
+        "url": "",
+        "supports": "harmony, register, setup"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Disco-Dance/Horns/philly-disco",
+    "genre": "Disco-Dance",
+    "instrument": "Horns",
+    "style": "philly-disco",
+    "app_id": null,
+    "also_called": [
+      "philly-horns",
+      "philadelphia-brass",
+      "sweet-philly-horns"
+    ],
+    "era_region": "Philadelphia, US, 1973-1979",
+    "tempo_bpm": [
+      108,
+      122
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths with a soft, blended section attack)",
+    "setup": "A four or five-piece live section with flugelhorn and French horn colours alongside trumpet, tenor and trombone, recorded in the same room as the strings; the writing is chorale-like and the players blend rather than bite",
+    "skeleton": "The section plays a written four-part chord on beat 1 and holds it for half a bar, then re-voices the same harmony in an inversion for the second half. There are no short stabs: the horns sing with the strings, and the top voice moves by step while the lower voices hold. The phrase ends with a soft swell, not a fall.",
+    "figure_length_bars": 1,
+    "repetition": "Two sustained chords per bar, repeated for 8 or 16 bars; the chord quality moves with the harmony and the rhythm stays still",
+    "variation": "The second chord arrives on the 'and' of 3 instead of beat 3, the top voice moves to the ninth, or the section rests for a bar under the vocal",
+    "phrase_ends": "A rising pair of inversions in beats 3 and 4 of bar 4; a two-bar swell into the chorus in bar 8, with the top voice climbing to the ninth",
+    "sections": {
+      "intro": "The section states the hook with the strings, 8 bars, no vocal",
+      "verse": "Low sustained chords under the voice, one re-voicing per bar",
+      "pre_chorus": "The section climbs by step and opens to the ninth",
+      "chorus": "Wider voicings, the top voice on the ninth, one step louder",
+      "bridge": "Horns and strings carry the key lift together",
+      "breakdown": "Horns out, or a single French horn note under the vocal",
+      "solo": "Written counter-lines under the solo, no stabs",
+      "outro": "A sustained tonic chord with the strings, then a slow release"
+    },
+    "dynamics": "Soft attacks at 5 to 6 and a swell to 7 in the chorus; the section never accents above the vocal and the inner voices stay even",
+    "register": "MIDI 48..79 (C3 to G5; middle C = 60 = C3)",
+    "harmony": "Four-part close harmony with the third and seventh in the inner voices and the ninth on top; major sevenths and ninths on the major chords, minor ninths on the minor chords; inversions rather than root position",
+    "interplay": "The horns double the string harmony in the chorus and trade two-bar answers with them in the verse, so the two sections breathe in alternation. The horns stay under the vocal and above the Rhodes, and they never mark the backbeat.",
+    "fake_signs": [
+      "Short funk stabs in a sustained Philadelphia arrangement",
+      "Plain triads where the style needs sevenths and ninths",
+      "A bright, biting brass tone instead of a blended section",
+      "Horns and strings playing the same rhythm at the same time",
+      "No dynamic difference between the verse and the chorus"
+    ],
+    "references": [
+      {
+        "artist": "MFSB",
+        "title": "TSOP (The Sound of Philadelphia)",
+        "why": "Horns and strings sharing a written harmony"
+      },
+      {
+        "artist": "The O'Jays",
+        "title": "I Love Music",
+        "why": "Sustained brass under a vocal group"
+      },
+      {
+        "artist": "Harold Melvin and the Blue Notes",
+        "title": "Bad Luck",
+        "why": "A soft section swell into the chorus"
+      },
+      {
+        "artist": "Lou Rawls",
+        "title": "See You When I Git There",
+        "why": "Horns trading two-bar answers with the strings"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Alice Echols, Hot Stuff: Disco and the Remaking of American Culture, 2010",
+        "url": "",
+        "supports": "era_region, sections, interplay"
+      },
+      {
+        "source": "Peter Shapiro, Turn the Beat Around: The Secret History of Disco, 2005",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration (3rd ed.), 2002",
+        "url": "",
+        "supports": "harmony, register, setup"
+      },
+      {
+        "source": "No dedicated Philadelphia disco horn method found; the sustained chorale writing is read from the recordings listed",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Disco-Dance/Horns/hi-nrg",
+    "genre": "Disco-Dance",
+    "instrument": "Horns",
+    "style": "hi-nrg",
+    "app_id": null,
+    "also_called": [
+      "high-energy-brass",
+      "hi-nrg-synth-brass",
+      "machine-brass"
+    ],
+    "era_region": "US (San Francisco) and UK, 1979-1989",
+    "tempo_bpm": [
+      124,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (machine-tight straight 16ths)",
+    "setup": "A synth brass patch with a fast attack and a short release, doubled by a live sax or trumpet in the chorus; hard, bright and compressed, with the same reverb as the snare",
+    "skeleton": "The brass plays short three-note stabs on beat 1, the 'and' of 2, beat 3 and the 'and' of 4, on the same rhythm as the piano. Every stab is a hard, even hit with no fall and no breath. The synth brass doubles the live sax in the chorus, and both play the same written line.",
+    "figure_length_bars": 1,
+    "repetition": "A strict one-bar stab pattern for 8 and 16 bars, identical in the verse and the chorus; the chorus only adds the live player and level",
+    "variation": "A softer double on the 'e' of 1 and another on the 'a' of 4, or eighth-note pushes in the last two beats before a break",
+    "phrase_ends": "A doubled stab on the 'a' of 4 in bar 4; eighth-note pushes in beats 3 and 4 of bar 8, with the last one accented into the chorus",
+    "sections": {
+      "intro": "Synth brass and piano stabs with the drum machine, 8 bars",
+      "verse": "Synth brass stabs alone, short and even, no live player",
+      "pre_chorus": "The stabs thin to one per bar while the arp climbs",
+      "chorus": "Synth and live brass together on the same stabs, hardest level",
+      "bridge": "Brass out for the synth break",
+      "breakdown": "One stab per bar, filtered",
+      "solo": "Stabs under the synth solo, live player out",
+      "outro": "The stab loop stops on a cold beat-1 hit"
+    },
+    "dynamics": "Hard even stabs at 8 with the last one at 9; no ghost notes and no soft verse touch, because the part is a machine layer with a live double",
+    "register": "MIDI 50..80 (D3 to G#5; middle C = 60 = C3)",
+    "harmony": "Major and minor triads in close position, with an add9 on the last stab of a phrase; the live sax doubles the top note and the synth fills the middle",
+    "interplay": "The brass and the piano share the same rhythm, so they read as one part, and the live sax doubles the synth in the chorus. The stabs sit above the octave bass and between the kick and the clap, and they leave the offbeat vocal space alone.",
+    "fake_signs": [
+      "Sustained brass pads instead of short stabs",
+      "A live section with human timing over a machine-tight track",
+      "Brass and piano playing different rhythms",
+      "A dark, warm brass tone in a bright electronic mix",
+      "No live double in the chorus, so the brass sounds like a preset"
+    ],
+    "references": [
+      {
+        "artist": "Sylvester",
+        "title": "You Make Me Feel (Mighty Real)",
+        "why": "Synth brass and piano on the same stabs"
+      },
+      {
+        "artist": "Patrick Cowley",
+        "title": "Menergy",
+        "why": "Machine brass over a synth bass"
+      },
+      {
+        "artist": "Dead or Alive",
+        "title": "You Spin Me Round (Like a Record)",
+        "why": "Hard brass stabs at the top of the tempo range"
+      },
+      {
+        "artist": "Divine",
+        "title": "Native Love (Step by Step)",
+        "why": "A live sax doubling the synth line"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture, 1998",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup, sections"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration (3rd ed.), 2002",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "No dedicated hi-NRG brass method found; the stab practice is described from the recordings listed",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Disco-Dance/Horns/italo-disco",
+    "genre": "Disco-Dance",
+    "instrument": "Horns",
+    "style": "italo-disco",
+    "app_id": null,
+    "also_called": [
+      "italo-brass",
+      "italo-fanfare",
+      "italo-synth-brass"
+    ],
+    "era_region": "Italy and central Europe, 1983-1989",
+    "tempo_bpm": [
+      100,
+      128
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (drum-machine straight 16ths)",
+    "setup": "A synth brass or fanfare patch on a Juno-60, DX7 or Prophet, with a slower attack and a chorus; the chords are held for a quarter note rather than stabbed, and the patch is mixed bright above the piano",
+    "skeleton": "The brass plays a quarter-note chord on beat 1, another on beat 3, and a short answer on the 'and' of 4. Each chord is held for its full quarter and then released, so the part is a fanfare rather than a stab. There is no live section and no fall.",
+    "figure_length_bars": 1,
+    "repetition": "One bar of two long chords and an answer repeats for 8 and 16 bars; the chord changes move the shape and the rhythm stays fixed",
+    "variation": "An octave answer on the 'a' of 2, the closing stab raised to the octave, or the beat-3 chord dropped for a bar under the vocal",
+    "phrase_ends": "Two long chords in beats 3 and 4 of bar 4, the second an octave up; a rising chord on beat 4 of bar 8 that rings into the chorus",
+    "sections": {
+      "intro": "A brass fanfare with the arpeggio and drums, 8 bars",
+      "verse": "Two long chords per bar under the vocal",
+      "pre_chorus": "The chords climb to the octave and hold",
+      "chorus": "Wider fanfare chords, one step brighter, doubling the piano",
+      "bridge": "Brass out for the synth break",
+      "breakdown": "A single held chord under the filter",
+      "solo": "Long chords under the synth solo",
+      "outro": "The fanfare continues, the filter closes, then a cold stop"
+    },
+    "dynamics": "Even long chords at 7 with the octave answer at 8; no hard attack and no accent inside the chord, because the patch has a slow envelope",
+    "register": "MIDI 50..82 (D3 to A#5; middle C = 60 = C3)",
+    "harmony": "Major and minor triads with the octave on top; minor sevenths on the minor chords; no added ninths and no close clusters, because the patch is wide and simple",
+    "interplay": "The brass doubles the piano chords an octave up, so the two must move together on beats 1 and 3. It sits above the arpeggio and below the lead, and it leaves the offbeats to the cowbell and the string machine.",
+    "fake_signs": [
+      "Short hard stabs instead of quarter-note chords",
+      "A live brass section in a drum-machine arrangement",
+      "Jazz extensions and close voicings in a simple fanfare",
+      "Brass in the same octave as the piano, so the two chords collide",
+      "No octave on the top voice, so the fanfare lacks its brightness"
+    ],
+    "references": [
+      {
+        "artist": "Baltimora",
+        "title": "Tarzan Boy",
+        "why": "A synth brass fanfare over a machine four"
+      },
+      {
+        "artist": "Gazebo",
+        "title": "I Like Chopin",
+        "why": "Long brass chords above a piano arpeggio"
+      },
+      {
+        "artist": "Ryan Paris",
+        "title": "Dolce Vita",
+        "why": "A bright fanfare in the chorus"
+      },
+      {
+        "artist": "Sabrina",
+        "title": "Boys (Summertime Love)",
+        "why": "Brass and piano moving together"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Reynolds, Rip It Up and Start Again: Postpunk 1978-1984, 2005",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup, sections"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer: A Comprehensive Guide to Understanding, Programming, Playing, and Recording the Ultimate Electronic Music Instrument, 2014",
+        "url": "",
+        "supports": "setup"
+      },
+      {
+        "source": "No dedicated Italo-disco brass method found; the fanfare practice is read from the recordings listed",
+        "url": "",
+        "supports": "skeleton, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Disco-Dance/Horns/eurodance",
+    "genre": "Disco-Dance",
+    "instrument": "Horns",
+    "style": "eurodance",
+    "app_id": null,
+    "also_called": [
+      "euro-brass",
+      "90s-dance-brass",
+      "eurodance-stabs"
+    ],
+    "era_region": "Germany, Italy, Netherlands and Sweden, 1992-1999",
+    "tempo_bpm": [
+      126,
+      145
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (hard-quantised straight 16ths)",
+    "setup": "A sampled or synth brass stab with a hard attack and no tail, layered with a live sax on the chorus; the stabs double the piano and the offbeat bass pump and are compressed with the drums",
+    "skeleton": "The brass hits every offbeat 8th, one short three-note stab per beat, with a softer double on the 'a' of 4. It plays nothing on the beats. In the chorus a live sax doubles the top note, and in the rap verse the brass is usually out.",
+    "figure_length_bars": 1,
+    "repetition": "A strict one-bar offbeat loop for 8 and 16 bars, identical in every chorus",
+    "variation": "A softer double on the 'a' of 1 and a ninth chord on the beat-3 offbeat, or eighth-note pushes in the last two beats before the final chorus",
+    "phrase_ends": "A softer double on the 'a' of 4 in bar 4; eighth-note pushes in beats 3 and 4 of bar 8 with the last offbeat accented",
+    "sections": {
+      "intro": "The brass hook with the piano, 8 bars",
+      "verse": "Brass out under the rap, or one quiet stab per bar",
+      "pre_chorus": "The stabs return on the last two beats of each bar as a build",
+      "chorus": "Full offbeat stabs with the live sax doubling the top",
+      "bridge": "Brass out under the piano and voice",
+      "breakdown": "One stab per bar, filtered",
+      "solo": "Offbeat stabs under the synth lead",
+      "outro": "The offbeat loop stops on a cold beat-1 hit"
+    },
+    "dynamics": "Offbeat stabs at 8 with the 'and' of 4 at 9; the doubles sit at 7; there is no accent on the beat and no soft verse level",
+    "register": "MIDI 50..82 (D3 to A#5; middle C = 60 = C3)",
+    "harmony": "Major and minor triads in root position, with the fifth on top; an added ninth on the last stab of a phrase; no sevenths, because the piano carries the chord colour",
+    "interplay": "The brass, the piano and the bass all hit the offbeat together, so the three land as one stab. The live sax doubles the synth top in the chorus. The brass leaves the beats to the kick and the rap vocal.",
+    "fake_signs": [
+      "Brass stabs on the beat instead of the offbeat",
+      "A sustained brass pad under a rap verse",
+      "A live section with human timing in a hard-quantised track",
+      "Jazz voicings where the style wants plain triads",
+      "No live sax in the chorus, so the brass sounds thin"
+    ],
+    "references": [
+      {
+        "artist": "Snap!",
+        "title": "Rhythm Is a Dancer",
+        "why": "Brass and piano stabs under a rap verse"
+      },
+      {
+        "artist": "Haddaway",
+        "title": "What Is Love",
+        "why": "Offbeat brass doubling the piano pump"
+      },
+      {
+        "artist": "Corona",
+        "title": "The Rhythm of the Night",
+        "why": "Short brass stabs over a dry four"
+      },
+      {
+        "artist": "2 Unlimited",
+        "title": "No Limit",
+        "why": "Hard offbeat brass at the top of the tempo range"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Reynolds, Energy Flash: A Journey Through Rave Music and Dance Culture, 1998",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "John Seabrook, The Song Machine: Inside the Hit Factory, 2015",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup, sections"
+      },
+      {
+        "source": "No dedicated Eurodance brass method found; the offbeat stab practice is described from the recordings listed",
+        "url": "",
+        "supports": "skeleton, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Disco-Dance/Horns/nu-disco",
+    "genre": "Disco-Dance",
+    "instrument": "Horns",
+    "style": "nu-disco",
+    "app_id": null,
+    "also_called": [
+      "neo-disco-horns",
+      "played-disco-brass",
+      "nu-disco-section"
+    ],
+    "era_region": "Europe and US, 2001-present",
+    "tempo_bpm": [
+      100,
+      124
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths with a played, slightly behind-the-beat section)",
+    "setup": "A live four-piece with trumpet, tenor, trombone and baritone, recorded close with room mics; the section plays short funk stabs and written two-bar answers, and the baritone doubles the bass line at the phrase ends",
+    "skeleton": "The section plays short stabs on the 'e' of 1, the 'and' of 2, the 'e' of 3 and the 'and' of 4, with a shell voicing on the first and third and a ninth chord on the second and fourth. The stabs are short but not clipped, and the section answers the vocal rather than doubling it.",
+    "figure_length_bars": 1,
+    "repetition": "A one-bar answer repeats for 8 bars, with the last stab varied at the phrase edge",
+    "variation": "The first and last stabs open from the flat seventh to the ninth, one stab is dropped for a bar, or the baritone adds a low answer at the end of the phrase",
+    "phrase_ends": "A doubled stab with the ninth in the last beat of bar 4; a written two-bar line across bars 7 and 8 with the baritone on the bottom, ending on a shell that rings",
+    "sections": {
+      "intro": "A short written horn line with the bass riff, 8 bars",
+      "verse": "Sparse stabs on the 'e' and 'and', low in the mix",
+      "pre_chorus": "The section plays a two-bar climb with the strings",
+      "chorus": "Full stabs with the ninth on top and the baritone doubling the bass",
+      "bridge": "Horns out for the groove break",
+      "breakdown": "A single held chord under the vocal",
+      "solo": "Written answers under the guitar or Rhodes solo",
+      "outro": "The stabs thin to one per bar, then stop with the loop"
+    },
+    "dynamics": "Played and uneven at 6 to 8, with the ninth stabs softer than the shells; the chorus is one step louder and the verse keeps the section under 6",
+    "register": "MIDI 48..78 (C3 to F#5; middle C = 60 = C3)",
+    "harmony": "Shell voicings with the flat seventh and ninth chords on the answers; the baritone doubles the bass root at the phrase ends; no clusters and no close harmony",
+    "interplay": "The section answers the vocal in the gaps the guitar and clavinet leave, and the baritone doubles the bass at the phrase ends. It stays above the keys and below the lead, and it never plays on the downbeat with the kick.",
+    "fake_signs": [
+      "A sampled brass preset with no section noise or breath",
+      "Stabs on the downbeat with the kick",
+      "Sustained pads instead of short funk answers",
+      "No baritone, so the bottom of the section is missing",
+      "The same stabs in the verse and the chorus"
+    ],
+    "references": [
+      {
+        "artist": "Metro Area",
+        "title": "Miura",
+        "why": "Live horns answering a disco groove"
+      },
+      {
+        "artist": "Hercules and Love Affair",
+        "title": "Blind",
+        "why": "A written section under a vocal"
+      },
+      {
+        "artist": "Todd Terje",
+        "title": "Inspector Norse",
+        "why": "Sparse horn stabs with space for the bass"
+      },
+      {
+        "artist": "Lindstrom",
+        "title": "I Feel Space",
+        "why": "A filtered horn loop inside a cosmic track"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Reynolds, Retromania: Pop Culture's Addiction to Its Own Past, 2011",
+        "url": "",
+        "supports": "era_region, sections, interplay"
+      },
+      {
+        "source": "Peter Shapiro, Turn the Beat Around: The Secret History of Disco, 2005",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated nu-disco horn method found; the stab and answer practice is read from the recordings listed",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Disco-Dance/Horns/french-touch",
+    "genre": "Disco-Dance",
+    "instrument": "Horns",
+    "style": "french-touch",
+    "app_id": null,
+    "also_called": [
+      "french-house-brass",
+      "filtered-horn-stab",
+      "filter-disco-brass"
+    ],
+    "era_region": "France, 1995-2008",
+    "tempo_bpm": [
+      100,
+      124
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (sample-tight straight 16ths; the timing belongs to the sampled record)",
+    "setup": "A sampled horn stab from a disco record, filtered with the chord loop and given a long release; no live section, no reverb of its own, and the filter is the only dynamic",
+    "skeleton": "Two four-note stabs per bar, one on the 'and' of 1 and one on the 'and' of 3, each held for the rest of its half bar. The downbeats are empty. There are no fills and no falls; the stab tail and the filter carry the phrase.",
+    "figure_length_bars": 1,
+    "repetition": "A one-bar loop repeats for 8 and 16 bars without variation; the filter and the mute are the arrangement",
+    "variation": "The second stab moves from the 'and' of 3 to the 'a' of 3, the chord opens to a ninth, or the section drops out for a bar in the filter break",
+    "phrase_ends": "The second stab moves to beat 3 in bar 4 and rings across the last beat; a held stab on beat 3 of bar 8 that rings into the filter opening",
+    "sections": {
+      "intro": "The stab loop behind a half-closed filter, 8 to 16 bars",
+      "verse": "Two stabs per bar, filter half open, vocal on top",
+      "pre_chorus": "The filter sweeps open over 4 bars",
+      "chorus": "Filter fully open, stabs wider and brighter",
+      "bridge": "The horns drop out for the filter break",
+      "breakdown": "A single filtered stab per bar under the vocoder",
+      "solo": "The loop continues under the lead with the filter moving",
+      "outro": "The filter closes on the loop, then a hard edit"
+    },
+    "dynamics": "Even stab attacks at 6, no accents; the apparent dynamics come from the filter and the strokes stay identical",
+    "register": "MIDI 48..78 (C3 to F#5; middle C = 60 = C3)",
+    "harmony": "Four-note chords with the ninth on top; major and minor sevenths on the implied harmony; no plain triads and no low bass notes",
+    "interplay": "The stab tail fills the space the bass leaves while the filter is open, and the loop sits above the vocal and below the string sample. The horns and the keys share the same filter, so they open and close together.",
+    "fake_signs": [
+      "A live section with human timing over a sample-tight loop",
+      "Short dry stabs with no tail",
+      "No filter movement across the section",
+      "Plain triads with no seventh or ninth",
+      "A stab on every beat, so the loop has no space"
+    ],
+    "references": [
+      {
+        "artist": "Daft Punk",
+        "title": "One More Time",
+        "why": "A filtered horn and chord loop with a long tail"
+      },
+      {
+        "artist": "Stardust",
+        "title": "Music Sounds Better with You",
+        "why": "One loop carried by the filter"
+      },
+      {
+        "artist": "Modjo",
+        "title": "Lady (Hear Me Tonight)",
+        "why": "A sampled brass stab under a dry kit"
+      },
+      {
+        "artist": "Cassius",
+        "title": "1999",
+        "why": "Filter-house stabs with a hard attack and a soft tail"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ben Cardew, Daft Punk's Discovery: The Future Unfurled, 2021",
+        "url": "",
+        "supports": "era_region, sections, setup"
+      },
+      {
+        "source": "Simon Reynolds, Retromania: Pop Culture's Addiction to Its Own Past, 2011",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "No dedicated French touch brass method found; the filtered stab practice is described from the recordings listed",
+        "url": "",
+        "supports": "skeleton, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  }
+]

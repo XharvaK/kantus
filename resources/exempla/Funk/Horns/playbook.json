@@ -1,0 +1,654 @@
+[
+  {
+    "id": "Funk/Horns/70s-funk",
+    "genre": "Funk",
+    "instrument": "Horns",
+    "style": "70s-funk",
+    "app_id": null,
+    "also_called": [
+      "James Brown horn section",
+      "JB horns"
+    ],
+    "era_region": "US, about 1968-1979",
+    "tempo_bpm": [
+      95,
+      115
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with short, clipped section attacks",
+    "setup": "Three to five horns (trumpet, tenor and baritone sax, trombone) close-miked with no reverb; bright trumpets and dry saxes, short stabs and no vibrato",
+    "skeleton": "The section plays together in three-note triads: a short stab on the One, answers on the 'and' of 2 and the 'and' of 3, and a short pickup on the 'a' of 3; every note is short and cut with the breath.",
+    "figure_length_bars": 1,
+    "repetition": "The same one-bar stab answers the vocal for 8 or 16 bars; the section never plays through the singer",
+    "variation": "Adds a lower third-flat7 answer on the 'e' of 4, opens a stab to a ninth, or drops the beat-2 answer for one bar",
+    "phrase_ends": "Bar 4 ends with a single stab on the 'and' of 4; bar 8 plays a four-note climb into the chorus or the next vocal line",
+    "sections": {
+      "intro": "Horns enter on the last 2 beats with one stab",
+      "verse": "Short answers after the vocal, no pads",
+      "pre_chorus": "Repeats the last stab and holds the breath",
+      "chorus": "Higher voicings, stabs on every 'and', the hook doubled by the guitar",
+      "bridge": "Horn break with written riffs and no vocal",
+      "breakdown": "One stab per bar or silence",
+      "solo": "Short answers behind the soloist, mostly on the 'and' of 4",
+      "outro": "Tag on the One, or a final stab and ring-out"
+    },
+    "dynamics": "Stabs 8-9, pickups 7, no note longer than an 8th; the section breathes between every phrase",
+    "register": "MIDI 46..79",
+    "harmony": "Triads and shell voicings, root-flat3-fifth for minor and root-third-flat7 for dominant, with a ninth on top for colour; no extended pads",
+    "interplay": "Answers the vocal at the end of each line, locks with the guitar stabs and leaves the bass and drums to carry the One",
+    "fake_signs": [
+      "Horns holding pads through the vocal",
+      "Every stab the same length and attack",
+      "Full four-part harmony on a one-chord vamp",
+      "Sax vibrato on short funk notes",
+      "The section playing the bass line"
+    ],
+    "references": [
+      {
+        "artist": "James Brown",
+        "title": "Cold Sweat",
+        "why": "Short section stabs that answer the vocal and never cover it"
+      },
+      {
+        "artist": "The J.B.'s",
+        "title": "Pass the Peas",
+        "why": "A horn riff that works as a hook over a one-chord vamp"
+      },
+      {
+        "artist": "Kool & the Gang",
+        "title": "Jungle Boogie",
+        "why": "Bright unison stabs under a chant"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Allan Slutsky and Chuck Silverman, The Funkmasters: The Great James Brown Rhythm Sections 1960-1973, 1997",
+        "url": "",
+        "supports": "skeleton, phrase_ends, interplay"
+      },
+      {
+        "source": "Fred Wesley, Hit Me, Fred: Recollections of a Sideman, 2002",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Sammy Nestico, The Complete Arranger, 1993",
+        "url": "",
+        "supports": "harmony, register"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Funk/Horns/p-funk",
+    "genre": "Funk",
+    "instrument": "Horns",
+    "style": "p-funk",
+    "app_id": null,
+    "also_called": [
+      "Parliament horn section",
+      "P-Funk horns"
+    ],
+    "era_region": "US, about 1975-1983",
+    "tempo_bpm": [
+      92,
+      112
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the pads sit behind the beat and ring across the bar",
+    "setup": "Four to six horns with a synth-brass layer, long reverb and a delayed tail; bright trumpets and round trombones",
+    "skeleton": "Long root-flat7-ninth pads for two beats and a thirteenth colour on beat 3, then the tail is left open; the section breathes in 2- and 4-bar phrases.",
+    "figure_length_bars": 1,
+    "repetition": "The one-bar pads repeat for 8 bars and leave the chant exposed",
+    "variation": "Moves the thirteenth pad to beat 2, drops the answer for the bridge, or doubles the synth-brass line an octave up",
+    "phrase_ends": "At bar 4 the section holds the last chord; at bar 8 a short three-note tag answers the chant",
+    "sections": {
+      "intro": "One long pad under the synth sweep",
+      "verse": "Pads on beats 1 and 2, short answers at line ends",
+      "pre_chorus": "One held chord through the stop",
+      "chorus": "Fuller voicings, synth-brass doubles the hook",
+      "bridge": "Horn break with spaced stabs",
+      "breakdown": "One pad per bar",
+      "solo": "Pads only, no counter-line",
+      "outro": "Final pad rings out"
+    },
+    "dynamics": "Pads 6-7, stabs 8, the last tag 8; the long tail is part of the sound",
+    "register": "MIDI 46..79",
+    "harmony": "Minor ninths with a thirteenth; root-flat7-ninth and root-flat7-thirteen; no thirds in the pads so one voicing fits both chords",
+    "interplay": "Leaves the chant and the bass riff alone, doubles the synth only at phrase ends",
+    "fake_signs": [
+      "Short clipped stabs when the style needs long pads",
+      "No reverb or tail",
+      "Horns playing through the chant",
+      "A different voicing for every bar",
+      "Bright thin saxes with no low mids"
+    ],
+    "references": [
+      {
+        "artist": "Parliament",
+        "title": "Give Up the Funk (Tear the Roof off the Sucker)",
+        "why": "Long horn pads that sit under the group chant"
+      },
+      {
+        "artist": "Parliament",
+        "title": "Flash Light",
+        "why": "A synth-brass hook with a horn tail behind it"
+      },
+      {
+        "artist": "Funkadelic",
+        "title": "One Nation Under a Groove",
+        "why": "Spaced horn answers around a laid-back groove"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rickey Vincent, Funk: The Music, the People, and the Rhythm of the One, 1996",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Sammy Nestico, The Complete Arranger, 1993",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Fred Wesley, Hit Me, Fred: Recollections of a Sideman, 2002",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "No dedicated P-Funk horn-section method found; idiom details synthesized from the Parliament-Funkadelic recordings",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Funk/Horns/minneapolis-funk",
+    "genre": "Funk",
+    "instrument": "Horns",
+    "style": "minneapolis-funk",
+    "app_id": null,
+    "also_called": [
+      "Minneapolis synth-brass",
+      "LinnDrum horns"
+    ],
+    "era_region": "US (Minneapolis), about 1982-1989",
+    "tempo_bpm": [
+      100,
+      118
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the machine grid is rigid and the section is gated to it",
+    "setup": "Synth-brass or a three-horn section through a gate, dry and clipped; trumpet, tenor and trombone with a short decay and no reverb",
+    "skeleton": "Short triads on the One, the 'e' of 2, beat 3 and the 'and' of 4, all gated; the section answers the synth hook rather than the vocal.",
+    "figure_length_bars": 1,
+    "repetition": "One bar repeated for 8 bars with the machine, with no pads and no variation inside the verse",
+    "variation": "A stab on the 'a' of 1 and another on beat 4 every fourth bar",
+    "phrase_ends": "Bar 4 ends with a clipped stab; bar 8 plays four stabs and stops before the chorus",
+    "sections": {
+      "intro": "Synth-brass hook alone",
+      "verse": "Clipped stabs between vocal lines",
+      "pre_chorus": "One rising stab, then silence",
+      "chorus": "Higher voicings and a doubled hook",
+      "bridge": "Short written line or silence",
+      "breakdown": "One stab per bar",
+      "solo": "Answers only at 8-bar lines",
+      "outro": "Final stab on the One"
+    },
+    "dynamics": "Stabs 7-8, all equal length; no accent above 8",
+    "register": "MIDI 46..79",
+    "harmony": "Triads with a ninth on top; root-third-fifth for major and root-flat3-fifth for minor; no pads and no fourths",
+    "interplay": "Locks with the synth-bass pop and the machine clap; leaves the vocal and the guitar scratch clear",
+    "fake_signs": [
+      "Long horn pads over a dry machine groove",
+      "A live room sound with reverb over a gated machine groove",
+      "Horns doubling the vocal melody",
+      "Every stab a different length",
+      "A full sax section with wide vibrato"
+    ],
+    "references": [
+      {
+        "artist": "Prince",
+        "title": "1999",
+        "why": "Clipped synth-brass stabs against a machine pulse"
+      },
+      {
+        "artist": "The Time",
+        "title": "Jungle Love",
+        "why": "Short horn answers inside a live Minneapolis arrangement"
+      },
+      {
+        "artist": "Sheila E.",
+        "title": "The Glamorous Life",
+        "why": "Synth-brass and horns stay out of the percussion hook"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rickey Vincent, Funk: The Music, the People, and the Rhythm of the One, 1996",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup"
+      },
+      {
+        "source": "Sammy Nestico, The Complete Arranger, 1993",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "No dedicated Minneapolis horn-section method found; idiom details synthesized from Minneapolis-sound recordings",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Funk/Horns/funk-rock",
+    "genre": "Funk",
+    "instrument": "Horns",
+    "style": "funk-rock",
+    "app_id": null,
+    "also_called": [
+      "rock-funk horns",
+      "heavy funk section"
+    ],
+    "era_region": "US, about 1983-1995",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; hard rock backbeat with short funk stabs",
+    "setup": "Two or three horns (trumpet, tenor, trombone) through a distorted amp or a synth-brass layer, hard and short with no reverb",
+    "skeleton": "Two-note root-fifth stabs on the One, the 'a' of 2 and the 'and' of 3, with the rest of the bar left to the guitar riff and no pads.",
+    "figure_length_bars": 1,
+    "repetition": "The stabs repeat with the riff for 8 bars and function as an accent, not a melody",
+    "variation": "Adds a stab on beat 2 and another on the 'e' of 4, or doubles the guitar riff in the chorus",
+    "phrase_ends": "Bar 4 ends with a muted stab; bar 8 plays four root-fifth answers into the final chorus",
+    "sections": {
+      "intro": "Horns enter with the riff on the One",
+      "verse": "Sparse stabs under the vocal",
+      "pre_chorus": "One rising stab and a stop",
+      "chorus": "Fuller voicings double the guitar hook",
+      "bridge": "Half-time stabs or tacet",
+      "breakdown": "One stab per bar",
+      "solo": "Short answers behind the guitar",
+      "outro": "Final unison stab"
+    },
+    "dynamics": "Stabs 8-9, all short; no note held across a beat",
+    "register": "MIDI 46..79",
+    "harmony": "Root and fifth, with a flat seventh on the chorus; no thirds in the rhythm stabs; minor pentatonic lines in the solo answers",
+    "interplay": "Locks with the guitar riff and the kick; leaves the vocal and the snare clear",
+    "fake_signs": [
+      "Horn pads under a heavy riff",
+      "A clean jazz tone",
+      "Horns playing the vocal melody",
+      "Long notes that fight the guitar",
+      "Every stab at the same pitch"
+    ],
+    "references": [
+      {
+        "artist": "Extreme",
+        "title": "Get the Funk Out",
+        "why": "Hard section stabs against a fast funk-rock riff"
+      },
+      {
+        "artist": "Living Colour",
+        "title": "Cult of Personality",
+        "why": "A heavy arrangement with space for short horn-like accents"
+      },
+      {
+        "artist": "Tower of Power",
+        "title": "What Is Hip?",
+        "why": "The tight section vocabulary that funk-rock borrows"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Allan Slutsky and Chuck Silverman, The Funkmasters: The Great James Brown Rhythm Sections 1960-1973, 1997",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Fred Wesley, Hit Me, Fred: Recollections of a Sideman, 2002",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Sammy Nestico, The Complete Arranger, 1993",
+        "url": "",
+        "supports": "harmony, register"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Funk/Horns/go-go",
+    "genre": "Funk",
+    "instrument": "Horns",
+    "style": "go-go",
+    "app_id": null,
+    "also_called": [
+      "Washington go-go horns",
+      "chant horns"
+    ],
+    "era_region": "US (Washington, D.C.), about 1976-1995",
+    "tempo_bpm": [
+      90,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "swung 16ths, long-short about 60-66% on each beat",
+    "setup": "Three to five horns with a bright, dry mix; trumpet, tenor, trombone and sometimes baritone, short stabs and no reverb",
+    "skeleton": "Short triads on the One, the third triplet of beat 2 and the fourth triplet of beat 3, answering the chant; the rest of the bar belongs to the percussion.",
+    "figure_length_bars": 1,
+    "repetition": "The answers repeat for the whole set and change only at chant lines",
+    "variation": "A stab on the fifth triplet of beat 1 and another on the third triplet of beat 4 every second bar",
+    "phrase_ends": "At 8-bar lines the section plays four stabs across beats 3 and 4 and lands on the One",
+    "sections": {
+      "intro": "Horns state the chant hook",
+      "verse": "Short answers between call-and-response lines",
+      "pre_chorus": "Stabs double the chant rhythm",
+      "chorus": "Fuller voicings, hook doubled by the guitar",
+      "bridge": "Percussion break, horns drop to one stab per bar",
+      "breakdown": "One stab per bar or silence",
+      "solo": "Short answers behind the soloist",
+      "outro": "Tag and segue"
+    },
+    "dynamics": "Stabs 8-9, pickups 7; no long notes",
+    "register": "MIDI 46..79",
+    "harmony": "Triads and root-flat7 shells; major and minor as the chant requires; a ninth on top for the chorus",
+    "interplay": "Locks with the cowbell and the chant; leaves the congas and the vocal clear",
+    "fake_signs": [
+      "Straight 16th stabs instead of go-go swing",
+      "Long pads through the chant",
+      "Horns louder than the cowbell",
+      "A fixed jazz riff that ignores the chant",
+      "Horns stopping between songs"
+    ],
+    "references": [
+      {
+        "artist": "Trouble Funk",
+        "title": "Pump Me Up",
+        "why": "Horn answers inside a continuous go-go groove"
+      },
+      {
+        "artist": "E.U.",
+        "title": "Da Butt",
+        "why": "Short section stabs under a call-and-response chant"
+      },
+      {
+        "artist": "Chuck Brown & the Soul Searchers",
+        "title": "Bustin' Loose",
+        "why": "A horn hook over a long vamp"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Kip Lornell and Charles C. Stephenson Jr., The Beat: Go-Go Music from Washington, D.C., 2009",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Fred Wesley, Hit Me, Fred: Recollections of a Sideman, 2002",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Sammy Nestico, The Complete Arranger, 1993",
+        "url": "",
+        "supports": "harmony, register"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Funk/Horns/jazz-funk",
+    "genre": "Funk",
+    "instrument": "Horns",
+    "style": "jazz-funk",
+    "app_id": null,
+    "also_called": [
+      "fusion horn section",
+      "Rhodes-funk horns"
+    ],
+    "era_region": "US, about 1971-1982",
+    "tempo_bpm": [
+      95,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; light 16ths with a softer attack than 70s funk",
+    "setup": "Four to six horns with a warm, roomy sound; trumpet, flugelhorn, tenor, trombone and baritone with light reverb",
+    "skeleton": "A four-note minor-ninth pad held for beats 1 and 2, then silence; a fifth-ninth-thirteenth answer on the 'and' of 4, with written answers at phrase ends.",
+    "figure_length_bars": 1,
+    "repetition": "The one-bar pads repeat over the vamp; the voicings move with the harmony and the rhythm stays sparse",
+    "variation": "Moves the pad to beat 3, adds a lower third-fifth-flat7 answer on the 'and' of 4, or writes a counter-line under the solo",
+    "phrase_ends": "At bar 4 the section leaves the last beat open; at bar 8 a written three-note line leads into the solo",
+    "sections": {
+      "intro": "One pad per bar under the Rhodes",
+      "verse": "Sparse pads and written answers",
+      "pre_chorus": "A chord on the stop, then silence",
+      "chorus": "Fuller voicings, the head doubled",
+      "bridge": "New key, written line",
+      "breakdown": "One pad per bar or tacet",
+      "solo": "Pads only, no counter-line",
+      "outro": "Final chord rings out"
+    },
+    "dynamics": "Pads 5-7, written answers 6-7; no accent above 7",
+    "register": "MIDI 46..79",
+    "harmony": "Minor ninths, thirteenths and eleventh colours; four-note voicings with the third and seventh; dorian and mixolydian; no plain triads",
+    "interplay": "Locks with the Rhodes and the bass; leaves the soloist's register open and never doubles the head in the same octave",
+    "fake_signs": [
+      "Plain triads instead of extended voicings",
+      "Loud funk stabs over a jazz-funk vamp",
+      "Horns playing through the solo",
+      "Every pad held through the bar",
+      "A dry close-miked sound with no room"
+    ],
+    "references": [
+      {
+        "artist": "Weather Report",
+        "title": "Birdland",
+        "why": "A written horn line over a vamp with room around it"
+      },
+      {
+        "artist": "The Crusaders",
+        "title": "Put It Where You Want It",
+        "why": "Sparse section writing that leaves the soloist space"
+      },
+      {
+        "artist": "Earth, Wind & Fire",
+        "title": "Shining Star",
+        "why": "Extended voicings and a tight section hook"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Sammy Nestico, The Complete Arranger, 1993",
+        "url": "",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Rickey Vincent, Funk: The Music, the People, and the Rhythm of the One, 1996",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Funk/Horns/boogie",
+    "genre": "Funk",
+    "instrument": "Horns",
+    "style": "boogie",
+    "app_id": null,
+    "also_called": [
+      "boogie synth-brass",
+      "electro-funk horns"
+    ],
+    "era_region": "US, about 1980-1985",
+    "tempo_bpm": [
+      108,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; machine-tight offbeat stabs",
+    "setup": "Synth-brass or a three-horn section through a short gate and a bright plate; clipped stabs and no pads",
+    "skeleton": "Short triads on the 'and' of every beat, clipped and dry, with the downbeats left to the machine and the bass.",
+    "figure_length_bars": 1,
+    "repetition": "One bar locked to the machine for 8 or 16 bars",
+    "variation": "The 'a' of 1 doubles the stab and beat 4 opens with another every fourth bar",
+    "phrase_ends": "Bar 4 ends with a stab on the 'and' of 4; bar 8 plays four clipped triads and stops on the One",
+    "sections": {
+      "intro": "Synth-brass hook with the machine",
+      "verse": "Offbeat stabs, dry",
+      "pre_chorus": "Drops out for the build",
+      "chorus": "Fuller voicings, hook doubled by the synth",
+      "bridge": "One stab per bar or tacet",
+      "breakdown": "Handclaps and vocal, horns out",
+      "solo": "Sparse stabs under the synth",
+      "outro": "Final stab and edit"
+    },
+    "dynamics": "Stabs 7-8, all short; no note longer than an 8th",
+    "register": "MIDI 46..79",
+    "harmony": "Triads with a ninth on top; root-third-fifth for major and root-flat3-fifth for minor; no pads",
+    "interplay": "Locks with the machine clap and the synth-bass octaves; leaves the vocal and synth hook clear",
+    "fake_signs": [
+      "Long horn pads over a machine groove",
+      "A live room sound with reverb on a dry machine edit",
+      "Horns on the downbeats instead of the offbeats",
+      "Full four-part harmony",
+      "A slow attack on a clipped stab"
+    ],
+    "references": [
+      {
+        "artist": "D-Train",
+        "title": "You're the One for Me",
+        "why": "Clipped synth-brass stabs over a machine groove"
+      },
+      {
+        "artist": "The Gap Band",
+        "title": "Outstanding",
+        "why": "A section hook that answers the synth without filling the bar"
+      },
+      {
+        "artist": "Evelyn \"Champagne\" King",
+        "title": "I'm in Love",
+        "why": "Short horn-like accents against a dancefloor pulse"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rickey Vincent, Funk: The Music, the People, and the Rhythm of the One, 1996",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup"
+      },
+      {
+        "source": "Sammy Nestico, The Complete Arranger, 1993",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "No dedicated boogie horn-section method found; idiom details synthesized from boogie production practice",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  }
+]

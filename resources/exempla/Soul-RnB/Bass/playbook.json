@@ -1,0 +1,786 @@
+[
+  {
+    "id": "Soul-RnB/Bass/motown",
+    "genre": "Soul-RnB",
+    "instrument": "Bass",
+    "style": "motown",
+    "app_id": "motownSoul",
+    "also_called": [
+      "jamerson-style",
+      "detroit-bass",
+      "motown-bass"
+    ],
+    "era_region": "Detroit, US, about 1961-1972",
+    "tempo_bpm": [
+      110,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the push comes from 16th-note anticipation, not from swing",
+    "setup": "Fender Precision with flatwound strings, played with one finger (the hook), tone rolled off, action high; amp set warm with little treble",
+    "skeleton": "Root on beat 1, then a melodic 16th-note path: fifth on the 'a' of 1, an octave on the 'e' of 2, a root on the '&' of 2, the root again on beat 3, a ghost on the 'a' of 3, then a flat seventh and a chromatic approach in beat 4. The line anticipates the kick as often as it doubles it.",
+    "figure_length_bars": 1,
+    "repetition": "The shape repeats, but the notes change with every chord; Jamerson rarely played the same bar twice in a row",
+    "variation": "One or two notes move to a different chord tone, a ghost note is added, or the approach note changes; the rhythmic silhouette stays",
+    "phrase_ends": "A chromatic or scalar approach in the last beat of bar 4; a longer walking figure in the last two beats of bar 8",
+    "sections": {
+      "intro": "Often tacet or plays a single root per bar under the band hit",
+      "verse": "Busy but low: roots, 5ths, octaves, ghosts and chromatic approaches, leaving the top for the vocal",
+      "pre_chorus": "A scalar climb in the last two bars, usually 5-6-b7 into the chorus",
+      "chorus": "Higher register, more octaves and 16th runs, still locked to beat 1",
+      "bridge": "Pedal on the new root or a repeated figure, fewer notes",
+      "breakdown": "Root and ghost only, or tacet behind the vocal",
+      "solo": "The bass becomes the lead: longer runs, more chromaticism, but the same pocket",
+      "outro": "Repeats the chorus figure, adds fills, fades or stops on beat 1"
+    },
+    "dynamics": "Strong beat-1 and beat-3 roots, ghost notes at low velocity, approach notes softer; no slapping and no pops, the power comes from length and low midrange",
+    "register": "MIDI 28..50, rarely above 43; the line lives between E1 and D3",
+    "harmony": "Chord tones on strong beats, chromatic approach notes into the next root, occasional 6th and 9th colour, pentatonic passing figures",
+    "interplay": "Locks to the kick on 1 and often on 3, anticipates the kick elsewhere; leaves the snare backbeat clear; piano and drums follow the bass line rather than the reverse",
+    "fake_signs": [
+      "Root-quarter-note padding with no melodic motion",
+      "Every note on the grid, with no 16th-note anticipation",
+      "Slap or pop attacks, which do not belong in this style",
+      "A bright, thin tone with new roundwound strings",
+      "Fills that step on the vocal instead of answering it"
+    ],
+    "references": [
+      {
+        "artist": "Marvin Gaye",
+        "title": "I Heard It Through the Grapevine",
+        "why": "Chromatic, restless line under a slow minor groove"
+      },
+      {
+        "artist": "The Four Tops",
+        "title": "Reach Out I'll Be There",
+        "why": "Octave leaps and 16th-note pushes against a four-on-the-floor kick"
+      },
+      {
+        "artist": "The Supremes",
+        "title": "You Can't Hurry Love",
+        "why": "Melodic root-fifth-octave motion at a fast tempo"
+      },
+      {
+        "artist": "The Temptations",
+        "title": "Ain't Too Proud to Beg",
+        "why": "Ghost notes and approach tones under a hard backbeat"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Allan Slutsky, Standing in the Shadows of Motown, 1989",
+        "url": "",
+        "supports": "skeleton, harmony, dynamics, phrase_ends"
+      },
+      {
+        "source": "Zoro, The Commandments of R&B Drumming, 1998",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Bechtold, Jerjen, Hoesl, Kilchenmann and Senn, The Lucerne Groove Library, 2026",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "repetition, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "harmony": "high",
+      "interplay": "high",
+      "sections": "medium"
+    }
+  },
+  {
+    "id": "Soul-RnB/Bass/stax-southern-soul",
+    "genre": "Soul-RnB",
+    "instrument": "Bass",
+    "style": "stax-southern-soul",
+    "app_id": null,
+    "also_called": [
+      "memphis-bass",
+      "duck-dunn-style",
+      "southern-soul-bass"
+    ],
+    "era_region": "Memphis, US, about 1961-1975",
+    "tempo_bpm": [
+      70,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the notes sit deep and slightly behind the beat",
+    "setup": "Fender Precision with flatwounds, foam mute under the strings, fingers, tone nearly off; a thick, short, dry sound",
+    "skeleton": "Root on beat 1, a fifth on the 'and' of 2, root on 3, then a low approach or a repeated root in beat 4. Long notes, wide holes, almost no 16th-note motion.",
+    "figure_length_bars": 1,
+    "repetition": "Very strict; the same two-bar figure can carry a whole song",
+    "variation": "The fifth moves to a sixth or a flat seventh, or the last beat walks up to the next chord",
+    "phrase_ends": "A simple 5-6-b7 walk in the last two beats of bar 4; a longer climb in bar 8, still sparse",
+    "sections": {
+      "intro": "Roots only, one per bar, under the horn riff",
+      "verse": "Root, fifth, root, approach; long decays and holes",
+      "pre_chorus": "A two-bar walk up to the chorus, usually 5-6-b7",
+      "chorus": "Same figure, louder and slightly busier, with an octave on the last beat",
+      "bridge": "Pedal on the new root, or a repeated two-note figure",
+      "breakdown": "Root and silence, stop-time with the drums",
+      "solo": "Keeps the same pocket under a horn or guitar solo, adding only small fills",
+      "outro": "Repeats the riff and stops cold or fades"
+    },
+    "dynamics": "Every note played firm and long; ghost notes are rare; the accent is on beat 1 and the 'and' of 2, the rest is even",
+    "register": "MIDI 28..48, mostly below 43",
+    "harmony": "Roots, fifths, sixths and flat sevenths; no extended chords; chromatic approach only at phrase ends",
+    "interplay": "Locks to the kick on 1, the 'and' of 2 and 3; leaves the backbeat to the snare; organ and horns fill the space above",
+    "fake_signs": [
+      "Busy 16th-note lines that fill every hole",
+      "A bright, clanky tone with no foam mute",
+      "Slap and pop articulation",
+      "Notes that rush the backbeat instead of sitting behind it"
+    ],
+    "references": [
+      {
+        "artist": "Sam & Dave",
+        "title": "Soul Man",
+        "why": "Two-note root-fifth figure with enormous space"
+      },
+      {
+        "artist": "Otis Redding",
+        "title": "Respect",
+        "why": "Deep root motion and a short walk into the chorus"
+      },
+      {
+        "artist": "Wilson Pickett",
+        "title": "In the Midnight Hour",
+        "why": "Sparse, repeated root with a hypnotic pull"
+      },
+      {
+        "artist": "Booker T. & the M.G.'s",
+        "title": "Green Onions",
+        "why": "Minimal bass under an organ lead"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Nick Rosaci, Soul Fingers: The Music and Life of Legendary Bassist Donald Duck Dunn, 2022",
+        "url": "",
+        "supports": "skeleton, harmony, dynamics, phrase_ends"
+      },
+      {
+        "source": "Zoro, The Commandments of R&B Drumming, 1998",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Hosken, Bechtold, Hoesl, Kilchenmann and Senn, Drum Groove Corpora, 2022",
+        "url": "https://osf.io/3sejt/",
+        "supports": "dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "harmony": "high",
+      "interplay": "high",
+      "sections": "medium"
+    }
+  },
+  {
+    "id": "Soul-RnB/Bass/philly-soul",
+    "genre": "Soul-RnB",
+    "instrument": "Bass",
+    "style": "philly-soul",
+    "app_id": null,
+    "also_called": [
+      "philly-bass",
+      "baker-style",
+      "philadelphia-bass"
+    ],
+    "era_region": "Philadelphia, US, about 1970-1979",
+    "tempo_bpm": [
+      100,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light 16th-note shuffle, long 16th about 55-58%; the bass plays straight 8ths over it",
+    "setup": "Fender Precision or Jazz with flatwounds, fingers, tone half open; a round, singing midrange that sits under the strings",
+    "skeleton": "Root on 1, octave on the 'and' of 1, fifth on 2, root on the 'and' of 2, octave on 3, fifth on the 'and' of 3, sixth and flat seventh leading into the next bar. A continuous 8th-note flow with octave leaps.",
+    "figure_length_bars": 1,
+    "repetition": "The 8th-note flow repeats, with the note choices following the chord changes",
+    "variation": "The octave moves to a fifth or a sixth, one 16th is added, or the last two notes change to approach the next chord",
+    "phrase_ends": "A scalar 5-6-b7-A climb in the last two beats of bar 4; a longer octave run in bar 8",
+    "sections": {
+      "intro": "Roots and octaves only, half notes, under the strings",
+      "verse": "Continuous 8ths with octave leaps, mid register, under the vocal",
+      "pre_chorus": "Climbs stepwise, more 16ths, pushes into the chorus",
+      "chorus": "Busier, higher, with octave pops on beats 1 and 3",
+      "bridge": "Pedal or repeated octave figure, fewer notes",
+      "breakdown": "Long sustained root, then a scalar run back in",
+      "solo": "Melodic counterline under a sax or guitar solo",
+      "outro": "Repeats the chorus figure and fades"
+    },
+    "dynamics": "Even 8th-note weight with accents on 1 and 3, octaves slightly louder; the line should sing rather than thump",
+    "register": "MIDI 28..55, often up to 50 for octave pops",
+    "harmony": "Roots, fifths, octaves, sixths and flat sevenths; occasional 9th on a major chord; chromatic approach at phrase ends",
+    "interplay": "Interlocks with the rolling kick, doubles the string line at cadences, leaves the snare and tambourine to carry the top",
+    "fake_signs": [
+      "Root-only quarter notes with no octave motion",
+      "A dull, dark tone with no midrange sing",
+      "No 16th-note pickup into the chorus",
+      "Lines that fight the string countermelody instead of supporting it"
+    ],
+    "references": [
+      {
+        "artist": "The O'Jays",
+        "title": "Love Train",
+        "why": "Octave-heavy 8th-note flow under a disco-adjacent groove"
+      },
+      {
+        "artist": "Harold Melvin & the Blue Notes",
+        "title": "If You Don't Know Me by Now",
+        "why": "Slow, singing line with wide vibrato and space"
+      },
+      {
+        "artist": "Billy Paul",
+        "title": "Me and Mrs. Jones",
+        "why": "Melodic bass under a jazz-inflected ballad"
+      },
+      {
+        "artist": "The Stylistics",
+        "title": "You Make Me Feel Brand New",
+        "why": "Bass and strings trading the countermelody"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Zoro, The Commandments of R&B Drumming, 1998",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated Philadelphia soul bass method found; the card rests on the era's recordings and the general soul and R&B references",
+        "url": "",
+        "supports": "skeleton, sections, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "harmony": "medium",
+      "interplay": "medium",
+      "sections": "low"
+    }
+  },
+  {
+    "id": "Soul-RnB/Bass/soul-ballad",
+    "genre": "Soul-RnB",
+    "instrument": "Bass",
+    "style": "soul-ballad",
+    "app_id": null,
+    "also_called": [
+      "slow-soul-bass",
+      "ballad-bass",
+      "deep-soul-bass"
+    ],
+    "era_region": "US, about 1961-present",
+    "tempo_bpm": [
+      58,
+      76
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; notes are long and sit behind the beat",
+    "setup": "Fender Precision with flatwounds, foam mute, fingers, tone low; a deep, soft attack with a long decay",
+    "skeleton": "Whole-note or half-note root on beat 1, fifth on beat 3, a chromatic approach in the last beat of the phrase. Two or three notes per bar at most.",
+    "figure_length_bars": 2,
+    "repetition": "Extremely strict; the same two-bar figure repeats until the chord changes",
+    "variation": "One note moves to a sixth or a flat seventh, or the approach note changes; the rhythm barely moves",
+    "phrase_ends": "A 5-6-b7-A walk in the last two beats of bar 4; a slow descending run in bar 8",
+    "sections": {
+      "intro": "Tacet or a single sustained root",
+      "verse": "Long roots and fifths, one or two notes per bar",
+      "pre_chorus": "A stepwise climb in the last two bars",
+      "chorus": "Roots on 1 and 3 with an octave lift, still sustained",
+      "bridge": "Pedal on the new root, or tacet for four bars",
+      "breakdown": "Tacet behind the vocal, then a single low root",
+      "solo": "Slow counterline under a sax solo, long notes only",
+      "outro": "Final root with a slow decay, no fill"
+    },
+    "dynamics": "Soft attack, long sustain, no accents above medium; the bass supports rather than leads",
+    "register": "MIDI 28..45, mostly below 40",
+    "harmony": "Roots, fifths, occasional sixths; chromatic approach at phrase ends; no extended chords",
+    "interplay": "Meets the kick on 1 and 3, leaves the snare and vocal exposed, lets the piano carry the harmony",
+    "fake_signs": [
+      "Busy 8th or 16th motion in an exposed ballad",
+      "A hard, clicky attack",
+      "Fills in every bar instead of at phrase ends",
+      "Bright roundwound tone that clashes with the soft arrangement"
+    ],
+    "references": [
+      {
+        "artist": "Percy Sledge",
+        "title": "When a Man Loves a Woman",
+        "why": "Slow descending bass under a raw vocal"
+      },
+      {
+        "artist": "Etta James",
+        "title": "At Last",
+        "why": "Long sustained roots and a gentle walk at the cadence"
+      },
+      {
+        "artist": "Al Green",
+        "title": "Let's Stay Together",
+        "why": "Sparse, deep root motion with a chromatic lift"
+      },
+      {
+        "artist": "Whitney Houston",
+        "title": "Saving All My Love for You",
+        "why": "Bass enters late and stays sustained"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "Zoro, The Commandments of R&B Drumming, 1998",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated soul-ballad bass method found; the card rests on the era's recordings and general soul references",
+        "url": "",
+        "supports": "skeleton, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "harmony": "medium",
+      "interplay": "medium",
+      "sections": "medium"
+    }
+  },
+  {
+    "id": "Soul-RnB/Bass/new-jack-swing",
+    "genre": "Soul-RnB",
+    "instrument": "Bass",
+    "style": "new-jack-swing",
+    "app_id": null,
+    "also_called": [
+      "njs-bass",
+      "swingbeat-bass",
+      "slap-rnb"
+    ],
+    "era_region": "New York and Minneapolis, US, about 1987-1995",
+    "tempo_bpm": [
+      95,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "hard 16th-note swing close to 2:1, written on a triplet grid (24 steps per bar)",
+    "setup": "Active Jazz or Music Man with roundwounds, slap and pop, or a synth bass layered underneath; bright, compressed, mid-forward",
+    "skeleton": "Root on 1, an octave on the '&' of 1, a ghost on the 'a' of 1, a root on the '&' of 2 with a fifth on the 'a' of 2, a fifth on beat 3, an octave on the '&' of 3, then a root and fifth on the '&' and 'a' of 4. The line is syncopated around the swung kick, not on top of it.",
+    "figure_length_bars": 1,
+    "repetition": "The one-bar loop repeats; the fills are short pops at the end of a four-bar phrase",
+    "variation": "An octave pop moves to a fifth, a ghost note is added, or the last triplet group changes to approach the next chord",
+    "phrase_ends": "A pop-and-ghost figure in the last triplet group of bar 4; a longer slap run in bar 8",
+    "sections": {
+      "intro": "Root and octave loop, filtered, under the vocal catchphrase",
+      "verse": "Syncopated root-octave-fifth line, low in the mix, locked to the kick",
+      "pre_chorus": "A two-bar chromatic climb or a filtered slide",
+      "chorus": "Busier slap and pop, higher octaves, more ghosts",
+      "bridge": "Rap section: pedal on the root, fewer notes, more space",
+      "breakdown": "One-bar stop, then a slide back into the chorus",
+      "solo": "Keeps the loop under a rap or talkbox, adds small pops",
+      "outro": "Loop with ad-libs, cold stop or short tag"
+    },
+    "dynamics": "Hard pops on the octave, soft ghosts between, strong beat-1 root; compression is part of the sound",
+    "register": "MIDI 28..55, octave pops up to 50",
+    "harmony": "Roots, octaves, fifths, minor sevenths; pentatonic passing notes; chromatic approach at phrase ends",
+    "interplay": "Locks to the swung kick, answers the synth stabs, leaves the snare and clap clear; the line and the kick are the hook",
+    "fake_signs": [
+      "Straight 16ths instead of a hard triplet swing",
+      "Root-only lines with no octave pops",
+      "A dull, flat tone with no compression",
+      "Fills that ignore the swung grid"
+    ],
+    "references": [
+      {
+        "artist": "Bobby Brown",
+        "title": "My Prerogative",
+        "why": "Slap-pop octaves over a swung kick"
+      },
+      {
+        "artist": "Bell Biv DeVoe",
+        "title": "Poison",
+        "why": "Syncopated bass locked to the NJS loop"
+      },
+      {
+        "artist": "Guy",
+        "title": "Groove Me",
+        "why": "Teddy Riley's swingbeat with a busy, popping bass"
+      },
+      {
+        "artist": "Wreckx-N-Effect",
+        "title": "Rump Shaker",
+        "why": "Sparse swung groove with a low, repeating bass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Zoro, The Commandments of R&B Drumming, 1998",
+        "url": "",
+        "supports": "interplay, sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, fake_signs"
+      },
+      {
+        "source": "No dedicated new jack swing bass method found; the card rests on the era's recordings and general R&B references",
+        "url": "",
+        "supports": "skeleton, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "harmony": "medium",
+      "interplay": "medium",
+      "sections": "medium"
+    }
+  },
+  {
+    "id": "Soul-RnB/Bass/90s-rnb",
+    "genre": "Soul-RnB",
+    "instrument": "Bass",
+    "style": "90s-rnb",
+    "app_id": null,
+    "also_called": [
+      "hip-hop-soul-bass",
+      "quiet-storm-bass",
+      "swing-rnb-bass"
+    ],
+    "era_region": "US, about 1991-2000",
+    "tempo_bpm": [
+      80,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light, long 16th about 52-55%; the bass plays on the grid with a late feel",
+    "setup": "Fender Jazz or a synth bass (Moog, Juno) with a round sub, fingers or thumb; compressed, smooth top end",
+    "skeleton": "Root on 1, a fifth on the '&' of 2, root on 3, an octave on the 'e' of 3, a fifth on the 'a' of 3, then a flat seventh in beat 4 with a slide into the next chord. Long notes with a soft attack, sitting under the kick.",
+    "figure_length_bars": 1,
+    "repetition": "The loop repeats with small changes at the four-bar line",
+    "variation": "A slide replaces a note, an octave appears on beat 3, or the last beat walks to the next chord",
+    "phrase_ends": "A short 5-6-b7 slide in the last beat of bar 4; a two-beat run in bar 8",
+    "sections": {
+      "intro": "Filtered root loop, low in the mix",
+      "verse": "Sparse root-fifth-octave line, long notes, under the vocal",
+      "pre_chorus": "A bass slide or a two-bar climb",
+      "chorus": "Fuller tone, more octaves, a pad doubles the low end",
+      "bridge": "Rap or half-time: pedal on the root",
+      "breakdown": "One- or two-bar stop, then a slide back in",
+      "solo": "Loop with ad-libs, small fills only",
+      "outro": "Loop and fade, or a final sustained root"
+    },
+    "dynamics": "Soft attack, even 8th weight, octaves slightly louder; the sub carries the weight, so the top stays smooth",
+    "register": "MIDI 28..50",
+    "harmony": "Roots, fifths, octaves, minor sevenths, occasional 9th; pentatonic passing tones; slides between chord tones",
+    "interplay": "Shares the kick's syncopated pushes, leaves the clap backbeat alone, stays out of the Rhodes midrange",
+    "fake_signs": [
+      "A bright, clicky attack with no sub",
+      "Bass on every 16th, crowding the vocal",
+      "No slide or ghost into the next chord",
+      "Timing that is perfectly quantized with no late feel"
+    ],
+    "references": [
+      {
+        "artist": "TLC",
+        "title": "Creep",
+        "why": "Smooth sub bass locked to a programmed kick"
+      },
+      {
+        "artist": "SWV",
+        "title": "Weak",
+        "why": "Simple root-fifth line under a layered vocal"
+      },
+      {
+        "artist": "Mary J. Blige",
+        "title": "Real Love",
+        "why": "Hip-hop swing with a deep, repeating bass"
+      },
+      {
+        "artist": "Aaliyah",
+        "title": "One in a Million",
+        "why": "Sparse, late bass under a spacious groove"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Zoro, The Commandments of R&B Drumming, 1998",
+        "url": "",
+        "supports": "interplay, sections"
+      },
+      {
+        "source": "Mark Harrison, Modern Pop Keyboard, 2016",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Pereira, Araujo, Korzeniowski and Vogl, MoisesDB, 2023",
+        "url": "https://github.com/moises-ai/moises-db",
+        "supports": "dynamics, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "harmony": "medium",
+      "interplay": "high",
+      "sections": "medium"
+    }
+  },
+  {
+    "id": "Soul-RnB/Bass/neo-soul",
+    "genre": "Soul-RnB",
+    "instrument": "Bass",
+    "style": "neo-soul",
+    "app_id": "neoSoul",
+    "also_called": [
+      "soulquarian-bass",
+      "pino-style",
+      "organic-soul-bass"
+    ],
+    "era_region": "US, about 1995-2010",
+    "tempo_bpm": [
+      70,
+      95
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light, long 16th about 52-56%; the line sits behind the beat and slides into notes",
+    "setup": "Fender Precision or a fretless with flatwounds, fingers, tone low; or an upright for the acoustic wing; soft attack, long decay, audible finger noise",
+    "skeleton": "Root on 1, a 16th-late answer on the 'a' of 1, octave or fifth on the 'and' of 2, fifth on 3, a ghost and a slide into the next chord in beat 4. The line is melodic and full of holes.",
+    "figure_length_bars": 1,
+    "repetition": "The shape repeats but each pass is slightly different; the bass answers the drums rather than driving them",
+    "variation": "A ghost note appears, a slide replaces a pluck, one note moves to the 6th or 9th",
+    "phrase_ends": "A slide and a ghost in the last beat of bar 4; a melodic 5-6-b7-A run in bar 8",
+    "sections": {
+      "intro": "Root and 9th only, long notes, under the Rhodes",
+      "verse": "Melodic root-fifth-octave line with ghosts and slides, behind the beat",
+      "pre_chorus": "Often absent; a two-bar lift with a slide",
+      "chorus": "Fuller tone, more octaves, a countermelody under the vocal",
+      "bridge": "Pedal or a repeated 6/9 figure, fewer notes",
+      "breakdown": "Root and ghost only, or tacet",
+      "solo": "Melodic counterline under a Rhodes solo",
+      "outro": "Vamp with slides and ad-libs, long fade"
+    },
+    "dynamics": "Soft attack, strong midrange, ghosts at low velocity; the note length and the slide do the expressive work",
+    "register": "MIDI 28..52",
+    "harmony": "Roots, fifths, octaves, 6ths and 9ths; chromatic approach and slides; dorian and minor pentatonic colour",
+    "interplay": "Shares a broken pattern with the kick, answers the snare a 16th later, leaves the Rhodes clusters and vocal space",
+    "fake_signs": [
+      "A quantized, metronomic line with no late feel",
+      "No slides, ghosts or finger noise",
+      "Root-only playing under dense chords",
+      "A hard attack that crowds the vocal"
+    ],
+    "references": [
+      {
+        "artist": "D'Angelo",
+        "title": "Brown Sugar",
+        "why": "Late, melodic bass with slides and ghosts"
+      },
+      {
+        "artist": "Erykah Badu",
+        "title": "On & On",
+        "why": "Sparse, warm line under a loose pocket"
+      },
+      {
+        "artist": "Jill Scott",
+        "title": "A Long Walk",
+        "why": "Bass answers the vocal and the kick"
+      },
+      {
+        "artist": "Maxwell",
+        "title": "Ascension (Don't Ever Wonder)",
+        "why": "Rolling melodic line under a soft groove"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Bechtold, Jerjen, Hoesl, Kilchenmann and Senn, The Lucerne Groove Library, 2026",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Zoro, The Commandments of R&B Drumming, 1998",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Mark Harrison, Modern Pop Keyboard, 2016",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated neo-soul bass method found; the card rests on the era's recordings and the Lucerne bass measurements",
+        "url": "",
+        "supports": "sections, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "harmony": "medium",
+      "interplay": "high",
+      "sections": "low"
+    }
+  },
+  {
+    "id": "Soul-RnB/Bass/contemporary-rnb",
+    "genre": "Soul-RnB",
+    "instrument": "Bass",
+    "style": "contemporary-rnb",
+    "app_id": null,
+    "also_called": [
+      "alt-rnb-bass",
+      "808-rnb",
+      "atmospheric-bass"
+    ],
+    "era_region": "Global, about 2010-present",
+    "tempo_bpm": [
+      65,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none; the grid is straight and the space is deliberate",
+    "setup": "808-style sub bass or a heavily filtered synth bass, sine or triangle source, long glide, light saturation; often one note per bar",
+    "skeleton": "Root on 1 with a long decay, a slide to the fifth or octave at the 'and' of 3, silence in between. Two notes per bar is normal; the sub and the kick move as one voice.",
+    "figure_length_bars": 2,
+    "repetition": "Loop-based and strict; the arrangement changes through texture and filters",
+    "variation": "A slide moves a 16th, the octave is dropped for a bar, or the filter opens in the chorus",
+    "phrase_ends": "A short slide or a dead note in the last beat of bar 4; a two-note drop in bar 8",
+    "sections": {
+      "intro": "Tacet or a filtered sub drone",
+      "verse": "Root and one slide, long notes, under the clap",
+      "pre_chorus": "Often absent; a filter lift instead",
+      "chorus": "Filter opens, octave appears, sub is louder",
+      "bridge": "Tacet or a single sustained sub note",
+      "breakdown": "Near silence, one sub hit",
+      "solo": "No solo; the vocal ad-lib is the lead",
+      "outro": "Filtered loop, fade, or one final sub hit"
+    },
+    "dynamics": "Low and even; the sub carries the weight, the mids stay clear for the vocal; no accents above medium",
+    "register": "MIDI 28..43, mostly below 36",
+    "harmony": "Roots and fifths, occasional minor 7th or 9th; no chord-scale runs; glides between chord tones",
+    "interplay": "Moves with the kick as one voice, leaves the clap and pad clear, never fills the midrange",
+    "fake_signs": [
+      "A busy fingered line in a sub-bass style",
+      "No glide or decay",
+      "Sub and kick fighting for the same transient",
+      "Midrange bass that masks the vocal"
+    ],
+    "references": [
+      {
+        "artist": "Frank Ocean",
+        "title": "Thinkin Bout You",
+        "why": "Sparse sub under a half-time backbeat"
+      },
+      {
+        "artist": "The Weeknd",
+        "title": "Earned It",
+        "why": "Long sub notes with slides and a lot of space"
+      },
+      {
+        "artist": "H.E.R.",
+        "title": "Focus",
+        "why": "Filtered low end under a soft clap"
+      },
+      {
+        "artist": "Daniel Caesar",
+        "title": "Best Part",
+        "why": "Minimal bass leaving the vocal exposed"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated contemporary R&B bass method or dataset found; the card rests on production practice and the soul lineage",
+        "url": "",
+        "supports": "skeleton, sections, phrase_ends"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, dynamics, interplay"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "dynamics"
+      },
+      {
+        "source": "Mark Harrison, Modern Pop Keyboard, 2016",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "harmony": "medium",
+      "interplay": "medium",
+      "sections": "low"
+    }
+  }
+]

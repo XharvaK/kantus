@@ -1,0 +1,601 @@
+[
+  {
+    "id": "ProgRock/Drums/prog-5-4",
+    "genre": "ProgRock",
+    "instrument": "Drums",
+    "style": "prog-5-4",
+    "app_id": "rock",
+    "also_called": [
+      "five-four",
+      "3+2 prog"
+    ],
+    "era_region": "UK and US, 1969-present",
+    "tempo_bpm": [
+      96,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "5/4",
+        "grouping": "12+8"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight subdivision; the lilt comes from the unequal groups, not from swing)",
+    "setup": "Maple or birch kit with a 22 inch kick, 14 inch snare, 13 and 16 inch toms, 14 inch hi-hats, 18 and 20 inch crashes and a 22 inch ride; medium-low tuning, wide dynamic range, no sample replacement",
+    "skeleton": "Kick on beat 1, beat 3 (step 9) and the first beat of the 2-group (step 13); snare on beat 2 and beat 5; closed hats on every eighth with the strongest accents on steps 1, 9 and 13. The 3+2 split is carried by the kick on steps 1 and 13, not by a missing beat.",
+    "figure_length_bars": 2,
+    "repetition": "Holds the 3+2 quarter-note anchor for 2 or 4 bars before varying the 2-group tail.",
+    "variation": "Adds an open hat or a 16th kick on the last beat of the 2-group every second or fourth bar, and a one-beat snare/tom fill at bar 4.",
+    "phrase_ends": "Bar 4 gets a one-beat snare and tom lift inside the 2-group; bar 8 opens the last two beats into toms and snare.",
+    "sections": {
+      "intro": "Hi-hat and kick only for 4 or 8 bars, stating the group accents; crash and full kit on the last bar.",
+      "verse": "The 3+2 anchor at medium dynamics, snare on 2 and 5, no crash after bar 1; the long 3-group stays open.",
+      "pre_chorus": "Switch to 4/4 or half-time for 4 bars, build with snare and toms, then stop on the last eighth.",
+      "chorus": "Crash on bar 1, 16th hats, a beat-3 kick anchor, and a snare lift in the last beat of the 2-group.",
+      "bridge": "New meter or a kick-and-tambourine pattern; the kit drops out for 2 bars before the return.",
+      "breakdown": "Kick, hat and bass only, or a tom pattern on the group starts; no cymbals.",
+      "solo": "Follow the soloist's phrasing; open the long group with toms and keep the group starts anchored.",
+      "outro": "Riff reprise, then a single unison hit on group 1 or a held crash over the last bar."
+    },
+    "dynamics": "Beats 1 and 4 anchor at 8-9, snare backbeats on 2 and 5 at 7-8, inner eighth hats at 4-5.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks the two group starts with the bass and the low keyboard voice; leaves the middle of the 3-group to the vocal and guitar.",
+    "fake_signs": [
+      "Playing 5/4 as a clipped 4/4 bar with an extra beat tacked on instead of a clear 3+2 pulse.",
+      "Putting the kick only on beat 1 while leaving beat 4 unmarked.",
+      "Starting fills on beat 3 and hiding the 3+2 boundary.",
+      "Identical velocity on all five quarter notes."
+    ],
+    "references": [
+      {
+        "artist": "Jethro Tull",
+        "title": "Living in the Past",
+        "why": "5/4 riff with the kick and bass stating the 3+2 split"
+      },
+      {
+        "artist": "Radiohead",
+        "title": "15 Step",
+        "why": "programmed 5/4 groove with a displaced backbeat"
+      },
+      {
+        "artist": "Dream Theater",
+        "title": "The Dance of Eternity",
+        "why": "meter changes around a 5/4 core, useful for section transitions"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Dave Lewitt, The Odd Time Drumming Book, Hudson Music",
+        "url": "",
+        "supports": "skeleton, variation, phrase_ends"
+      },
+      {
+        "source": "Gavin Harrison, Rhythmic Designs, Hudson Music, 2010",
+        "url": "",
+        "supports": "sections, dynamics"
+      },
+      {
+        "source": "Mickael Zehren, Marco Alunno and Paolo Bientinesi, ADTOF, ISMIR 2021",
+        "url": "https://github.com/MZehren/ADTOF",
+        "supports": "repetition, variation"
+      },
+      {
+        "source": "Edward Macan, Rocking the Classics, 1997",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "ProgRock/Drums/prog-7-8",
+    "genre": "ProgRock",
+    "instrument": "Drums",
+    "style": "prog-7-8",
+    "app_id": null,
+    "also_called": [
+      "seven-eight",
+      "2+2+3"
+    ],
+    "era_region": "UK and US, 1969-present",
+    "tempo_bpm": [
+      104,
+      144
+    ],
+    "meters": [
+      {
+        "meter": "7/8",
+        "grouping": "4+4+6"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight subdivision; the lilt comes from the unequal groups, not from swing)",
+    "setup": "Maple or birch kit with a 22 inch kick, 14 inch snare, 13 and 16 inch toms, 14 inch hi-hats, 18 and 20 inch crashes and a 22 inch ride; medium-low tuning, wide dynamic range, no sample replacement",
+    "skeleton": "Kick on the three group starts (steps 1, 5 and 9); snare on the second eighth of the short groups and the last eighth of the long group (steps 3, 7 and 13); closed hats on every eighth, with the long 3-group closing the bar. The bar leans forward into the next downbeat.",
+    "figure_length_bars": 2,
+    "repetition": "Repeats the 2+2+3 cycle in 2-bar pairs; every fourth bar opens the final 3-eighth group.",
+    "variation": "Adds a 16th kick inside the long group and an open hat on the final eighth every second bar.",
+    "phrase_ends": "Bar 4 gets a snare and high-tom answer inside the long group; bar 8 fills the long group with snare and toms.",
+    "sections": {
+      "intro": "Hi-hat and kick only for 4 or 8 bars, stating the group accents; crash and full kit on the last bar.",
+      "verse": "Kick on 1, 5 and 9, snare on 3, 7 and 13, hats even; the long group is left open for the vocal.",
+      "pre_chorus": "Switch to 4/4 or half-time for 4 bars, build with snare and toms, then stop on the last eighth.",
+      "chorus": "Crash on bar 1, ride or open hats, extra kick inside the 3-group, toms on the last two eighths.",
+      "bridge": "New meter or a kick-and-tambourine pattern; the kit drops out for 2 bars before the return.",
+      "breakdown": "Kick, hat and bass only, or a tom pattern on the group starts; no cymbals.",
+      "solo": "Follow the soloist's phrasing; open the long group with toms and keep the group starts anchored.",
+      "outro": "Riff reprise, then a single unison hit on group 1 or a held crash over the last bar."
+    },
+    "dynamics": "Group heads (steps 1, 5, 9) hit 8-9; the three-eighth tail swells from 4 to 7 into the next downbeat.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and bass mark 1, 5 and 9 together; the snare answers inside each group instead of on a fixed backbeat.",
+    "fake_signs": [
+      "Treating 7/8 as 4/4 minus an eighth with a rushed turn-around.",
+      "Accenting evenly across all seven eighths so the 2+2+3 lilt disappears.",
+      "Cramming a 4/4 rock fill across the last three eighths.",
+      "Crash cymbals landing on every bar instead of phrase downbeats."
+    ],
+    "references": [
+      {
+        "artist": "Genesis",
+        "title": "Dance on a Volcano",
+        "why": "7/8 riff with a clear 2+2+3 lean"
+      },
+      {
+        "artist": "Rush",
+        "title": "Tom Sawyer",
+        "why": "instrumental 7/8 passage with a hard-rock kit"
+      },
+      {
+        "artist": "Tool",
+        "title": "Schism",
+        "why": "7/8 and 5/8 displacement inside a heavy groove"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Dave Lewitt, The Odd Time Drumming Book, Hudson Music",
+        "url": "",
+        "supports": "skeleton, variation, phrase_ends"
+      },
+      {
+        "source": "Gavin Harrison, Rhythmic Designs, Hudson Music, 2010",
+        "url": "",
+        "supports": "sections, dynamics"
+      },
+      {
+        "source": "Mickael Zehren, Marco Alunno and Paolo Bientinesi, ADTOF, ISMIR 2021",
+        "url": "https://github.com/MZehren/ADTOF",
+        "supports": "repetition, variation"
+      },
+      {
+        "source": "Edward Macan, Rocking the Classics, 1997",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "ProgRock/Drums/prog-7-4",
+    "genre": "ProgRock",
+    "instrument": "Drums",
+    "style": "prog-7-4",
+    "app_id": null,
+    "also_called": [
+      "seven-four",
+      "4+3"
+    ],
+    "era_region": "UK and US, 1969-present",
+    "tempo_bpm": [
+      88,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "7/4",
+        "grouping": "16+12"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight subdivision; the lilt comes from the unequal groups, not from swing)",
+    "setup": "Maple or birch kit with a 22 inch kick, 14 inch snare, 13 and 16 inch toms, 14 inch hi-hats, 18 and 20 inch crashes and a 22 inch ride; medium-low tuning, wide dynamic range, no sample replacement",
+    "skeleton": "Kick on beat 1 and beat 5 (the 3-group start, step 17); snare on beats 2, 4 and 7; closed hats on every eighth. The first four beats behave like 4/4 and the last three like 3/4, so the bar is a wide question and answer.",
+    "figure_length_bars": 2,
+    "repetition": "Locks a 4+3 quarter-note frame across 2-bar phrases, keeping the snare anchored on 2, 4 and 6.",
+    "variation": "Adds one 16th kick inside each group and an open hat on the last eighth every fourth bar.",
+    "phrase_ends": "Bar 4 gets a snare and tom lift in the last beat of the 3-group; bar 8 opens the whole 3-group into toms.",
+    "sections": {
+      "intro": "Hi-hat and kick only for 4 or 8 bars, stating the group accents; crash and full kit on the last bar.",
+      "verse": "Wide 4+3 anchor, kick on 1 and 5, snare on 2, 4 and 7; the 3-group is left sparse.",
+      "pre_chorus": "Switch to 4/4 or half-time for 4 bars, build with snare and toms, then stop on the last eighth.",
+      "chorus": "Crash on bar 1, ride bell, block chords on 1 and 5, toms opening the 3-group.",
+      "bridge": "New meter or a kick-and-tambourine pattern; the kit drops out for 2 bars before the return.",
+      "breakdown": "Kick, hat and bass only, or a tom pattern on the group starts; no cymbals.",
+      "solo": "Follow the soloist's phrasing; open the long group with toms and keep the group starts anchored.",
+      "outro": "Riff reprise, then a single unison hit on group 1 or a held crash over the last bar."
+    },
+    "dynamics": "Downbeat 1 and group-2 head (beat 5) peak at 8-9; inner beats sit at 5-6 with soft ghosts at 2-3.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks beat 1 and beat 5 with bass and keys; leaves beat 3 and the inside of the 3-group for fills.",
+    "fake_signs": [
+      "Drifting into 4/4+3/4 waltz accents instead of a unified seven-beat rock groove.",
+      "Over-filling beats 5-7 every bar so the 4+3 symmetry is lost.",
+      "Flat hi-hat eighths with no accent on beat 5.",
+      "Missing the bar-4 small fill in beat 7."
+    ],
+    "references": [
+      {
+        "artist": "Pink Floyd",
+        "title": "Money",
+        "why": "7/4 bass riff with a clear 4+3 split"
+      },
+      {
+        "artist": "Porcupine Tree",
+        "title": "The Sound of Muzak",
+        "why": "7/4 verse groove with a displaced backbeat"
+      },
+      {
+        "artist": "Peter Gabriel",
+        "title": "Solsbury Hill",
+        "why": "7/4 song form with a straight eighth pulse"
+      },
+      {
+        "artist": "Mahavishnu Orchestra",
+        "title": "The Dance of Maya",
+        "why": "7/4 fusion groove with a wide kit"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Dave Lewitt, The Odd Time Drumming Book, Hudson Music",
+        "url": "",
+        "supports": "skeleton, variation, phrase_ends"
+      },
+      {
+        "source": "Gavin Harrison, Rhythmic Designs, Hudson Music, 2010",
+        "url": "",
+        "supports": "sections, dynamics"
+      },
+      {
+        "source": "Mickael Zehren, Marco Alunno and Paolo Bientinesi, ADTOF, ISMIR 2021",
+        "url": "https://github.com/MZehren/ADTOF",
+        "supports": "repetition, variation"
+      },
+      {
+        "source": "Edward Macan, Rocking the Classics, 1997",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Bill Bruford, When in Doubt, Roll!, Foruli Classics reprint 2012",
+        "url": "",
+        "supports": "sections, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "ProgRock/Drums/prog-9-8",
+    "genre": "ProgRock",
+    "instrument": "Drums",
+    "style": "prog-9-8",
+    "app_id": null,
+    "also_called": [
+      "nine-eight",
+      "2+2+2+3"
+    ],
+    "era_region": "UK and US, 1969-present",
+    "tempo_bpm": [
+      100,
+      138
+    ],
+    "meters": [
+      {
+        "meter": "9/8",
+        "grouping": "4+4+4+6"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight subdivision; the lilt comes from the unequal groups, not from swing)",
+    "setup": "Maple or birch kit with a 22 inch kick, 14 inch snare, 13 and 16 inch toms, 14 inch hi-hats, 18 and 20 inch crashes and a 22 inch ride; medium-low tuning, wide dynamic range, no sample replacement",
+    "skeleton": "Kick on all four group starts (steps 1, 5, 9 and 13); snare on the second eighth of each short group and the third eighth of the long group (steps 3, 7, 11 and 17); closed hats on every eighth. The last six sixteenths are the answer.",
+    "figure_length_bars": 2,
+    "repetition": "Cycles the 2+2+2+3 nine-eighth figure across 4-bar phrases, varying only the closing 3-eighth group.",
+    "variation": "Adds a 16th kick inside the long group and an open hat on the last eighth.",
+    "phrase_ends": "Bar 4 answers the long group with snare and high tom; bar 8 fills the long group across four steps.",
+    "sections": {
+      "intro": "Hi-hat and kick only for 4 or 8 bars, stating the group accents; crash and full kit on the last bar.",
+      "verse": "Kick on 1, 5, 9 and 13, snare on 3, 7, 11 and 17; hats even, long group open.",
+      "pre_chorus": "Switch to 4/4 or half-time for 4 bars, build with snare and toms, then stop on the last eighth.",
+      "chorus": "Crash on bar 1, ride, extra kick in the long group, snare and tom lift on the last two eighths.",
+      "bridge": "New meter or a kick-and-tambourine pattern; the kit drops out for 2 bars before the return.",
+      "breakdown": "Kick, hat and bass only, or a tom pattern on the group starts; no cymbals.",
+      "solo": "Follow the soloist's phrasing; open the long group with toms and keep the group starts anchored.",
+      "outro": "Riff reprise, then a single unison hit on group 1 or a held crash over the last bar."
+    },
+    "dynamics": "Four group heads punch at 7-9; the closing 3-eighth tail adds a crisp snare or tom lift at 6-7.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and bass mark all four groups; the snare and keys answer inside them, so the 9 is felt as four short pushes plus a long release.",
+    "fake_signs": [
+      "Playing 9/8 as a compound 3+3+3 slip-jig instead of asymmetric 2+2+2+3.",
+      "Losing the kick anchor on the fourth group head (step 13).",
+      "Heavy snare fills that cut across the third and fourth groups on bar 4.",
+      "Identical density between verse and chorus."
+    ],
+    "references": [
+      {
+        "artist": "Genesis",
+        "title": "Firth of Fifth",
+        "why": "9/8 keyboard passage with a classical lilt"
+      },
+      {
+        "artist": "Dave Brubeck",
+        "title": "Blue Rondo a la Turk",
+        "why": "9/8 as 2+2+2+3 with a jazz quartet"
+      },
+      {
+        "artist": "Dream Theater",
+        "title": "Metropolis, Pt. 1",
+        "why": "9/8 and 7/8 sections in a prog-metal frame"
+      },
+      {
+        "artist": "Dream Theater",
+        "title": "The Dance of Eternity",
+        "why": "a meter showcase with 9/8 inside it"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Dave Lewitt, The Odd Time Drumming Book, Hudson Music",
+        "url": "",
+        "supports": "skeleton, variation, phrase_ends"
+      },
+      {
+        "source": "Gavin Harrison, Rhythmic Designs, Hudson Music, 2010",
+        "url": "",
+        "supports": "sections, dynamics"
+      },
+      {
+        "source": "Mickael Zehren, Marco Alunno and Paolo Bientinesi, ADTOF, ISMIR 2021",
+        "url": "https://github.com/MZehren/ADTOF",
+        "supports": "repetition, variation"
+      },
+      {
+        "source": "Edward Macan, Rocking the Classics, 1997",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "ProgRock/Drums/prog-11-8",
+    "genre": "ProgRock",
+    "instrument": "Drums",
+    "style": "prog-11-8",
+    "app_id": null,
+    "also_called": [
+      "eleven-eight",
+      "2+2+3+2+2"
+    ],
+    "era_region": "UK and US, 1969-present",
+    "tempo_bpm": [
+      96,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "11/8",
+        "grouping": "4+4+6+4+4"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none (straight subdivision; the lilt comes from the unequal groups, not from swing)",
+    "setup": "Maple or birch kit with a 22 inch kick, 14 inch snare, 13 and 16 inch toms, 14 inch hi-hats, 18 and 20 inch crashes and a 22 inch ride; medium-low tuning, wide dynamic range, no sample replacement",
+    "skeleton": "Kick on all five group starts (steps 1, 5, 9, 15 and 19); snare on the second eighth of the short groups and the third eighth of the long group (steps 3, 7, 13, 17 and 21); closed hats on every eighth. The single long group sits third, so the bar feels like two short pairs, a stretch, two short pairs.",
+    "figure_length_bars": 2,
+    "repetition": "Holds the 2+2+3+2+2 asymmetric cycle strictly for 2 bars, with variations confined to the final 2+2 tail.",
+    "variation": "Adds a 16th kick inside the 3-group and an open hat on the final sixteenth.",
+    "phrase_ends": "Bar 4 fills the last group with high tom and snare; bar 8 fills the last two groups.",
+    "sections": {
+      "intro": "Hi-hat and kick only for 4 or 8 bars, stating the group accents; crash and full kit on the last bar.",
+      "verse": "Kick on the five group starts, snare inside each group, hats even; the long group carries the only fill.",
+      "pre_chorus": "Switch to 4/4 or half-time for 4 bars, build with snare and toms, then stop on the last eighth.",
+      "chorus": "Crash on bar 1, ride, extra kick in the long group, toms across the last two groups.",
+      "bridge": "New meter or a kick-and-tambourine pattern; the kit drops out for 2 bars before the return.",
+      "breakdown": "Kick, hat and bass only, or a tom pattern on the group starts; no cymbals.",
+      "solo": "Follow the soloist's phrasing; open the long group with toms and keep the group starts anchored.",
+      "outro": "Riff reprise, then a single unison hit on group 1 or a held crash over the last bar."
+    },
+    "dynamics": "Primary weight on steps 1 and 9 (the 3-group head) at 8-9; secondary group heads at 7; inner subdivisions at 3-5.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "All five group starts are shared by kick, bass and the lowest keyboard voice; the long group is the only place the drums open up.",
+    "fake_signs": [
+      "Flattening the central 3-eighth group so the bar feels like random 2s.",
+      "Dropping the snare backbeat cues that orient the listener inside 11/8.",
+      "Fills that start before the final 2-group on bar 4.",
+      "No dynamic drop between verse and bridge."
+    ],
+    "references": [
+      {
+        "artist": "Porcupine Tree",
+        "title": "Herd Culling",
+        "why": "11/8 throughout, with the long group stated by the riff"
+      },
+      {
+        "artist": "King Crimson",
+        "title": "Larks' Tongues in Aspic, Part Two",
+        "why": "a 5/4 riff that opens with a single 11/8 bar"
+      },
+      {
+        "artist": "Dream Theater",
+        "title": "The Dance of Eternity",
+        "why": "a meter showcase with 11/8 inside it"
+      },
+      {
+        "artist": "King Crimson",
+        "title": "Discipline",
+        "why": "interlocking odd-meter patterns in a dry kit mix"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Dave Lewitt, The Odd Time Drumming Book, Hudson Music",
+        "url": "",
+        "supports": "skeleton, variation, phrase_ends"
+      },
+      {
+        "source": "Gavin Harrison, Rhythmic Designs, Hudson Music, 2010",
+        "url": "",
+        "supports": "sections, dynamics"
+      },
+      {
+        "source": "Mickael Zehren, Marco Alunno and Paolo Bientinesi, ADTOF, ISMIR 2021",
+        "url": "https://github.com/MZehren/ADTOF",
+        "supports": "repetition, variation"
+      },
+      {
+        "source": "Edward Macan, Rocking the Classics, 1997",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Mike Portnoy, Progressive Drum Concepts, Hal Leonard, 2003",
+        "url": "",
+        "supports": "skeleton, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "ProgRock/Drums/math-rock-mixed",
+    "genre": "ProgRock",
+    "instrument": "Drums",
+    "style": "math-rock-mixed",
+    "app_id": null,
+    "also_called": [
+      "math-rock",
+      "4/4+7/8 cycle"
+    ],
+    "era_region": "UK and US, 1969-present",
+    "tempo_bpm": [
+      112,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "4/4+7/8",
+        "grouping": "4+4+4+4+4+4+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight subdivision; the lilt comes from the unequal groups, not from swing)",
+    "setup": "Maple or birch kit with a 22 inch kick, 14 inch snare, 13 and 16 inch toms, 14 inch hi-hats, 18 and 20 inch crashes and a 22 inch ride; medium-low tuning, wide dynamic range, no sample replacement",
+    "skeleton": "One written bar is a 4/4 bar (steps 1 to 16, groups 4+4+4+4) followed by a 7/8 bar (steps 17 to 30, groups 4+4+6): kick on 1, 9, 17, 21 and 25, snare on the 4/4 backbeat (5 and 13) and inside the 7/8 groups (19, 23 and 29), hats on every eighth.",
+    "figure_length_bars": 2,
+    "repetition": "Alternates a 4/4 bar and a 7/8 bar as a single 30-step cell; variations appear only at the end of the 7/8 bar.",
+    "variation": "Adds a 16th kick in each half and an open hat on the final 7/8 sixteenth every second cycle.",
+    "phrase_ends": "Bar 4 fills the last 7/8 group with snare and high tom; bar 8 opens the last two 7/8 groups into toms.",
+    "sections": {
+      "intro": "Hi-hat and kick only for 4 or 8 bars, stating the group accents; crash and full kit on the last bar.",
+      "verse": "Dry 4/4 backbeat then the 7/8 answer; no crash after bar 1, hats tight, snare crisp.",
+      "pre_chorus": "Switch to 4/4 or half-time for 4 bars, build with snare and toms, then stop on the last eighth.",
+      "chorus": "Crash on bar 1, open hats, extra kick in both halves, toms across the last 7/8 group.",
+      "bridge": "New meter or a kick-and-tambourine pattern; the kit drops out for 2 bars before the return.",
+      "breakdown": "Kick, hat and bass only, or a tom pattern on the group starts; no cymbals.",
+      "solo": "Follow the soloist's phrasing; open the long group with toms and keep the group starts anchored.",
+      "outro": "Riff reprise, then a single unison hit on group 1 or a held crash over the last bar."
+    },
+    "dynamics": "Crisp, dry, high-contrast articulation: accented rim/snare hits at 8-9 against quiet 16th ghost notes at 2-3.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The drummer and bassist announce the cycle together; the 4/4 half is a normal backbeat and the 7/8 half is the displaced answer.",
+    "fake_signs": [
+      "Playing the 4/4 half like arena rock and stumbling into the 7/8 half.",
+      "Using heavy wash cymbals that blur the tight 16th-note metric handoff.",
+      "Failing to align kick accents with the angular guitar/bass riff across the barline.",
+      "Adding predictable 4/4 rock fills at the end of the 7/8 half."
+    ],
+    "references": [
+      {
+        "artist": "Don Caballero",
+        "title": "Fire Back About Your New Baby's Sex",
+        "why": "dry kit, shifting 4/4 and 7/8 cells"
+      },
+      {
+        "artist": "Hella",
+        "title": "Biblical Violence",
+        "why": "drums and guitar trading odd groupings"
+      },
+      {
+        "artist": "Battles",
+        "title": "Atlas",
+        "why": "loop-like mixed meter with a tight kit"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Dave Lewitt, The Odd Time Drumming Book, Hudson Music",
+        "url": "",
+        "supports": "skeleton, variation, phrase_ends"
+      },
+      {
+        "source": "Gavin Harrison, Rhythmic Designs, Hudson Music, 2010",
+        "url": "",
+        "supports": "sections, dynamics"
+      },
+      {
+        "source": "Mickael Zehren, Marco Alunno and Paolo Bientinesi, ADTOF, ISMIR 2021",
+        "url": "https://github.com/MZehren/ADTOF",
+        "supports": "repetition, variation"
+      },
+      {
+        "source": "Edward Macan, Rocking the Classics, 1997",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Gary Chaffee, Rhythm and Meter Patterns, 1994",
+        "url": "",
+        "supports": "skeleton, variation"
+      },
+      {
+        "source": "Stef Broks, Polymath Drumbook",
+        "url": "",
+        "supports": "skeleton, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  }
+]

@@ -1,0 +1,372 @@
+[
+  {
+    "id": "Disco-Dance/Keys/disco",
+    "genre": "Disco-Dance",
+    "instrument": "Keys",
+    "style": "disco",
+    "app_id": "rhythmicChords",
+    "also_called": ["disco-piano", "disco-ep", "string-machine-disco"],
+    "era_region": "US (New York, Philadelphia, Miami), 1974-1980",
+    "tempo_bpm": [110, 130],
+    "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+    "feel": "straight",
+    "swing": "none (straight 16ths, with a light push on the offbeat stabs)",
+    "setup": "Wurlitzer 200 or Fender Rhodes through a clean amp, a Hohner Clavinet through a wah or phase pedal, and an acoustic piano; the string machine (Solina, ARP String Ensemble) sits above the piano for the sustained pad",
+    "skeleton": "The left hand holds a string-machine chord on the downbeat and lets it ring. The right hand plays short chord stabs on the offbeat 8ths, one per beat, with the last 16th of the bar often added as a push. The stabs are the rhythm; the pad is the colour. The piano doubles the bass root in octaves in the chorus.",
+    "figure_length_bars": 1,
+    "repetition": "Strict one-bar comp for 8 and 16 bars; the stabs stay the same while the chord changes underneath",
+    "variation": "Moves one stab to the 'a' of the beat, adds an add9 or a 6th to the last stab, or doubles the left-hand pad an octave up in bar 3 and bar 7",
+    "phrase_ends": "A one-beat chord push in bar 4 with an add9; a two-beat push in bar 8 with the right hand climbing through inversions into the chorus",
+    "sections": {
+      "intro": "String-machine pad alone, or piano stabs with the pad, 4 to 8 bars",
+      "verse": "Pad sustained, right-hand stabs on the offbeats, no piano octaves",
+      "pre_chorus": "Stabs thin out, the pad climbs, and the last beat is left open",
+      "chorus": "Pad wider, stabs louder with add9 colour, piano octaves double the bass",
+      "bridge": "Pad and voice, or a Rhodes solo over the strings",
+      "breakdown": "Pad alone under the vocal, or the keys drop out with the kit",
+      "solo": "Clavinet or Rhodes solo over the same comp, with the pad held",
+      "outro": "The stab loop continues, the pad holds the tonic, then a final chord on beat 1"
+    },
+    "dynamics": "Stabs accented (7 to 8), pad soft and even (5 to 6), chorus stabs one or two steps louder, and the inner voices kept below the vocal",
+    "register": "MIDI 36..88 (C2 to E6; middle C = 60 = C3)",
+    "harmony": "Triads and add9 or 6 chords in the right hand, open fifths or triads in the pad, root and fifth in the piano octaves; sevenths are left to the strings and the guitar in the verse",
+    "interplay": "The stabs share the offbeat with the guitar and the open hat, so the three are written to hit the same step. The pad sits under the vocal and above the bass. The piano octaves double the bass root in the chorus without covering it.",
+    "fake_signs": [
+      "Block chords on every beat with no offbeat space",
+      "A string pad that changes chord on every beat instead of holding",
+      "Right-hand voicings in the same octave as the vocal",
+      "No add9 or 6th colour, so the chorus sounds like a rock comp",
+      "Stabs that land on the kick instead of between kicks"
+    ],
+    "references": [
+      {"artist": "Chic", "title": "Le Freak", "why": "Clavinet and piano stabs locked to the offbeat"},
+      {"artist": "Sister Sledge", "title": "We Are Family", "why": "Piano and string pad under a vocal group"},
+      {"artist": "The Trammps", "title": "Disco Inferno", "why": "Rhodes and piano comping over a live kit"},
+      {"artist": "Donna Summer", "title": "Bad Girls", "why": "Keyboard stabs sharing the offbeat with the guitar"}
+    ],
+    "sources": [
+      {"source": "Mark Harrison, The Pop Piano Book, 1995", "url": "", "supports": "skeleton, harmony, register"},
+      {"source": "Rick Snoman, Dance Music Manual (4th ed.), 2019", "url": "", "supports": "sections, fake_signs"},
+      {"source": "Peter Shapiro, Turn the Beat Around: The Secret History of Disco, 2005", "url": "", "supports": "era_region, sections"}
+    ],
+    "confidence": {"skeleton": "high", "sections": "high", "harmony": "high"}
+  },
+  {
+    "id": "Disco-Dance/Keys/philly-disco",
+    "genre": "Disco-Dance",
+    "instrument": "Keys",
+    "style": "philly-disco",
+    "app_id": null,
+    "also_called": ["philadelphia-disco-keys", "rhodes-disco", "sweet-philly-keys"],
+    "era_region": "Philadelphia, US, 1973-1979",
+    "tempo_bpm": [108, 122],
+    "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+    "feel": "straight",
+    "swing": "none (straight 16ths with a relaxed comp)",
+    "setup": "Fender Rhodes Mk I with a warm tremolo, an acoustic piano, and a string machine or a real string section doubling the pad; the Rhodes carries the comp and the piano adds weight on the downbeats",
+    "skeleton": "The left hand holds a shell (root, third, flat seventh) for a full bar or half bar. The right hand adds a ninth or a sixth above it, usually on beat 2 or the 'and' of 2, and lets the chord ring. There are no short stabs; the comp is sustained and the movement is in the inner voices.",
+    "figure_length_bars": 1,
+    "repetition": "Two sustained chords per bar, repeated for 8 bars; the chord quality changes with the harmony, not the rhythm",
+    "variation": "Adds a ninth on the 'and' of 2, moves the third to the ninth in the right hand, or re-voices the second chord up a third in bar 3 and bar 7",
+    "phrase_ends": "A one-beat Rhodes fill with a ninth in bar 4; a two-beat chord push in bar 8 with the right hand climbing into the chorus voicing",
+    "sections": {
+      "intro": "Rhodes and strings state the harmony, 8 bars, piano out",
+      "verse": "Sustained shell chords, ninth on beat 2, no piano octaves",
+      "pre_chorus": "The pad climbs and the right hand adds a sixth, then the last beat is left open",
+      "chorus": "Piano doubles the Rhodes, wider voicings, the ninth on every other bar",
+      "bridge": "Strings and Rhodes under a key change, piano out",
+      "breakdown": "Rhodes alone under the vocal, or keys out with the kit",
+      "solo": "Rhodes solo over the same sustained comp",
+      "outro": "Sustained tonic with the strings, then the Rhodes holds the last chord"
+    },
+    "dynamics": "Even and warm (5 to 7), with the ninth slightly softer and the chorus one step louder; no hard accents",
+    "register": "MIDI 36..84 (C2 to C6; middle C = 60 = C3)",
+    "harmony": "Shell voicings (root, third, flat seventh) with a ninth or sixth on top; major sevenths, minor ninths and suspended colours; the left hand stays out of the bass register below C2",
+    "interplay": "The Rhodes fills the midrange that the rolling bass leaves, and the piano doubles the downbeat without covering the strings. The comp answers the vocal lines and stays out of the horn and string phrases.",
+    "fake_signs": [
+      "Short stabs in a style built on sustained chords",
+      "Plain triads with no seventh or ninth colour",
+      "Left-hand voicings below C2 that muddy the rolling bass",
+      "The same voicing in the verse and the chorus",
+      "A rock piano attack instead of a round Rhodes tone"
+    ],
+    "references": [
+      {"artist": "MFSB", "title": "TSOP (The Sound of Philadelphia)", "why": "Rhodes and strings sharing a sustained harmony"},
+      {"artist": "The O'Jays", "title": "I Love Music", "why": "Extended chord comp under a vocal group"},
+      {"artist": "Harold Melvin and the Blue Notes", "title": "Bad Luck", "why": "Rhodes comping with a ninth on top"},
+      {"artist": "Lou Rawls", "title": "See You When I Git There", "why": "Warm sustained keys under a string line"}
+    ],
+    "sources": [
+      {"source": "Mark Harrison, The Pop Piano Book, 1995", "url": "", "supports": "harmony, register"},
+      {"source": "Mark Levine, The Jazz Piano Book, 1989", "url": "", "supports": "harmony, voicings"},
+      {"source": "Alice Echols, Hot Stuff: Disco and the Remaking of American Culture, 2010", "url": "", "supports": "sections, interplay"},
+      {"source": "No dedicated Philadelphia disco keyboard method found; the sustained comp is described from the recordings listed and from general pop and jazz piano methods", "url": "", "supports": "skeleton, variation, phrase_ends"}
+    ],
+    "confidence": {"skeleton": "low", "sections": "medium", "harmony": "high", "variation": "low", "phrase_ends": "low"}
+  },
+  {
+    "id": "Disco-Dance/Keys/hi-nrg",
+    "genre": "Disco-Dance",
+    "instrument": "Keys",
+    "style": "hi-nrg",
+    "app_id": null,
+    "also_called": ["high-energy-piano", "hi-nrg-stabs", "80s-dance-piano"],
+    "era_region": "US (San Francisco) and UK, 1979-1989",
+    "tempo_bpm": [124, 140],
+    "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+    "feel": "straight",
+    "swing": "none (machine-tight straight 16ths)",
+    "setup": "Bright acoustic piano or a sampled piano, a poly synth brass patch, and a string machine; short, hard piano stabs with a little compression, no sustain pedal",
+    "skeleton": "The left hand plays octave roots on beats 1 and 3. The right hand plays short triads on beat 1, the 'and' of 2, beat 3 and the 'and' of 4, so the piano answers the vocal and the brass. Every stab is short and the offbeats are as loud as the downbeats.",
+    "figure_length_bars": 1,
+    "repetition": "Strict one-bar stab pattern repeated for 8 bars; the synth brass doubles the same rhythm in the chorus",
+    "variation": "Adds a stab on the 'e' of 3, moves the last stab to the 'a' of 4, or opens the last chord to an inversion in bar 3 and bar 7",
+    "phrase_ends": "A one-beat piano run in bar 4; a two-beat chord push with a brass stab in bar 8 into the chorus",
+    "sections": {
+      "intro": "Synth brass and piano stabs with the drum machine, 8 bars",
+      "verse": "Piano stabs on the backbeat, left-hand octaves, no brass",
+      "pre_chorus": "Stabs thin to one per bar while the synth arp climbs",
+      "chorus": "Piano and brass stabs together on the same rhythm, octaves louder",
+      "bridge": "Piano out, synth pad and arp carry the break",
+      "breakdown": "A single piano chord per bar under the vocal",
+      "solo": "Piano stabs under the synth solo, brass answers at the ends",
+      "outro": "The stab loop continues, then a final chord on beat 1"
+    },
+    "dynamics": "Hard even stabs (8), left-hand octaves (7), brass doubled at the same level, and no soft verse touch",
+    "register": "MIDI 40..84 (E2 to C6; middle C = 60 = C3)",
+    "harmony": "Major and minor triads, add9 and sus4 on the last stab, octave roots in the left hand; the brass doubles the top note",
+    "interplay": "The piano and the synth brass share the same rhythm, so they read as one part. The stabs sit above the octave bass and between the kick and the clap. The arp runs underneath and leaves the stab steps free.",
+    "fake_signs": [
+      "Sustained piano chords instead of short stabs",
+      "Stabs on the beat with no offbeat answer",
+      "A soft, pedalled piano tone in a machine arrangement",
+      "Brass and piano playing different rhythms",
+      "No octave roots, so the low end is left to the synth bass alone"
+    ],
+    "references": [
+      {"artist": "Sylvester", "title": "You Make Me Feel (Mighty Real)", "why": "Piano stabs and brass over a machine four"},
+      {"artist": "Dead or Alive", "title": "You Spin Me Round (Like a Record)", "why": "Hard piano and brass stabs"},
+      {"artist": "Divine", "title": "Native Love (Step by Step)", "why": "Backbeat piano stabs at hi-NRG tempo"},
+      {"artist": "Patrick Cowley", "title": "Menergy", "why": "Synth brass and piano sharing a rhythm"}
+    ],
+    "sources": [
+      {"source": "Mark Harrison, The Pop Piano Book, 1995", "url": "", "supports": "harmony, register"},
+      {"source": "Rick Snoman, Dance Music Manual (4th ed.), 2019", "url": "", "supports": "sections, setup"},
+      {"source": "Simon Reynolds, Energy Flash, 1998", "url": "", "supports": "era_region"},
+      {"source": "No dedicated hi-NRG keyboard method found; the stab practice is described from the recordings listed", "url": "", "supports": "skeleton, variation, phrase_ends"}
+    ],
+    "confidence": {"skeleton": "low", "sections": "medium", "harmony": "medium", "variation": "low"}
+  },
+  {
+    "id": "Disco-Dance/Keys/italo-disco",
+    "genre": "Disco-Dance",
+    "instrument": "Keys",
+    "style": "italo-disco",
+    "app_id": null,
+    "also_called": ["italo-piano", "italo-keys", "italo-arpeggio-piano"],
+    "era_region": "Italy and central Europe, 1983-1989",
+    "tempo_bpm": [100, 128],
+    "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+    "feel": "straight",
+    "swing": "none (drum-machine straight 16ths)",
+    "setup": "Bright digital or analog piano (DX7, Juno-60, Korg Poly-61) with a short attack and a little chorus, plus a string machine; the piano is bright and thin so the synth arp can sit above it",
+    "skeleton": "The left hand plays a root on each beat. The right hand arpeggiates the chord in eighth notes, root, third, fifth, octave, and repeats without a rest. The piano arpeggio and the synth arpeggio are two different parts: the piano is lower and shorter, the synth is higher and sustained.",
+    "figure_length_bars": 1,
+    "repetition": "Strict one-bar arpeggio repeated; the chord change moves the pattern, the rhythm never changes",
+    "variation": "Adds a passing tone on the last two 16ths, inverts the arpeggio in bar 3, or doubles the root at the octave in bar 7",
+    "phrase_ends": "A one-beat arpeggio run up to the octave in bar 4; a two-beat run with a chromatic approach in bar 8 into the chorus",
+    "sections": {
+      "intro": "Piano arpeggio and string pad with the drum machine, 8 bars",
+      "verse": "Sparse piano arpeggio, one note per 8th, pad sustained",
+      "pre_chorus": "The arpeggio climbs and the pad opens, then the last beat is left to the synth",
+      "chorus": "Piano chords on the beat plus the arpeggio, pad wide, higher register",
+      "bridge": "Piano out, synth arp and pad carry the break",
+      "breakdown": "A single piano chord per bar under the vocal",
+      "solo": "Piano arpeggio under the synth solo, with the pad held",
+      "outro": "The arpeggio continues, the filter closes, then a final chord"
+    },
+    "dynamics": "Even arpeggio (6 to 7), a brighter top note (8), and chords in the chorus at 8; no ghost notes",
+    "register": "MIDI 40..88 (E2 to E6; middle C = 60 = C3)",
+    "harmony": "Triads and minor sevenths, arpeggiated root, third, fifth and octave; add9 on the last note of a phrase; the left hand stays on roots and fifths",
+    "interplay": "The piano arpeggio and the synth arpeggio divide the register: the piano sits in the middle, the synth above, and the bass holds the root. The string pad fills the sustained top. The gated snare owns 2 and 4 and the piano stays off those steps in the verse.",
+    "fake_signs": [
+      "A piano arpeggio in the same octave as the synth arp",
+      "Block chords on every beat with no arpeggio",
+      "A long sustained piano note that covers the arp",
+      "Arpeggios that change rhythm with every chord",
+      "No string pad, so the arrangement has no sustained layer"
+    ],
+    "references": [
+      {"artist": "Baltimora", "title": "Tarzan Boy", "why": "Piano arpeggio under a synth arp hook"},
+      {"artist": "Gazebo", "title": "I Like Chopin", "why": "Piano and string pad over a machine four"},
+      {"artist": "Ryan Paris", "title": "Dolce Vita", "why": "Bright piano chords and arpeggios"},
+      {"artist": "Sabrina", "title": "Boys (Summertime Love)", "why": "Piano stabs and a melodic arp in the chorus"}
+    ],
+    "sources": [
+      {"source": "Mark Harrison, The Pop Piano Book, 1995", "url": "", "supports": "harmony, register"},
+      {"source": "Mark Vail, The Synthesizer, 2014", "url": "", "supports": "setup"},
+      {"source": "Simon Reynolds, Rip It Up and Start Again, 2005", "url": "", "supports": "era_region, sections"},
+      {"source": "No dedicated Italo-disco keyboard method found; the arpeggio practice is described from the recordings listed", "url": "", "supports": "skeleton, variation, harmony"}
+    ],
+    "confidence": {"skeleton": "low", "sections": "medium", "harmony": "low", "variation": "low"}
+  },
+  {
+    "id": "Disco-Dance/Keys/eurodance",
+    "genre": "Disco-Dance",
+    "instrument": "Keys",
+    "style": "eurodance",
+    "app_id": null,
+    "also_called": ["euro-piano", "90s-dance-piano", "piano-stab-house"],
+    "era_region": "Germany, Italy, Netherlands and Sweden, 1992-1999",
+    "tempo_bpm": [126, 145],
+    "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+    "feel": "straight",
+    "swing": "none (hard-quantised straight 16ths)",
+    "setup": "Bright sampled or digital piano with a hard attack and a short release, compressed and wide; often doubled by an organ or a synth brass patch in the chorus",
+    "skeleton": "The left hand plays octave roots on the beat. The right hand plays triads on every offbeat 8th, root position on beats 1 and 2 and first inversion on beat 3, with the last offbeat often a fourth above. The stabs are short and hard and they double the bass pump.",
+    "figure_length_bars": 1,
+    "repetition": "Strict one-bar stab pattern for 8 and 16 bars, identical in the chorus and the final chorus",
+    "variation": "Adds an add9 on the last stab, moves the beat-3 stab to the 'a' of 3, or doubles the top note in the last bar of a phrase",
+    "phrase_ends": "A one-beat chord push with an added ninth in bar 4; a two-beat descending inversion run in bar 8 into the final chorus",
+    "sections": {
+      "intro": "The piano hook alone or with the drum machine, 8 bars",
+      "verse": "Piano out or one sustained chord per bar under the rap",
+      "pre_chorus": "A filtered piano chord and a snare build, then a one-beat silence",
+      "chorus": "Full offbeat piano stabs, doubled by organ or brass, wide and loud",
+      "bridge": "Piano and voice only, then a four-bar build",
+      "breakdown": "One piano chord per bar, or the piano out with the vocal",
+      "solo": "Piano stabs under the synth lead, with the organ doubling",
+      "outro": "The stab pattern continues, then a final chord on beat 1"
+    },
+    "dynamics": "Hard even stabs (8 to 9), octave roots (8), and a chorus lift through doubling rather than a louder single part",
+    "register": "MIDI 40..88 (E2 to E6; middle C = 60 = C3)",
+    "harmony": "Major and minor triads, add9 and sus4 on the last stab, first inversions on beat 3, octave roots in the left hand; no jazz extensions",
+    "interplay": "The piano doubles the offbeat bass pump, so bass and piano hit the same steps and the kick stays clear. The organ or brass doubles the piano in the chorus. The synth lead answers in the gaps between vocal lines.",
+    "fake_signs": [
+      "Sustained piano chords under the rap verse",
+      "Stabs on the beat instead of the offbeat",
+      "Jazz voicings and extensions in a plain triad style",
+      "A soft or pedalled piano tone with no attack",
+      "Piano and bass playing different rhythms, so the pump breaks"
+    ],
+    "references": [
+      {"artist": "Snap!", "title": "Rhythm Is a Dancer", "why": "Piano stabs under a rap verse and a sung chorus"},
+      {"artist": "Haddaway", "title": "What Is Love", "why": "Offbeat piano doubling the bass pump"},
+      {"artist": "Corona", "title": "The Rhythm of the Night", "why": "Piano-led chorus over a dry four"},
+      {"artist": "2 Unlimited", "title": "No Limit", "why": "Hard piano and organ stabs at the top of the tempo range"}
+    ],
+    "sources": [
+      {"source": "Mark Harrison, The Pop Piano Book, 1995", "url": "", "supports": "harmony, register"},
+      {"source": "Rick Snoman, Dance Music Manual (4th ed.), 2019", "url": "", "supports": "sections, setup"},
+      {"source": "John Seabrook, The Song Machine, 2015", "url": "", "supports": "era_region, sections"},
+      {"source": "No dedicated Eurodance keyboard method found; the piano-stab practice is described from the recordings listed", "url": "", "supports": "skeleton, variation, phrase_ends"}
+    ],
+    "confidence": {"skeleton": "low", "sections": "medium", "harmony": "medium", "variation": "low"}
+  },
+  {
+    "id": "Disco-Dance/Keys/nu-disco",
+    "genre": "Disco-Dance",
+    "instrument": "Keys",
+    "style": "nu-disco",
+    "app_id": null,
+    "also_called": ["neo-disco-keys", "rhodes-disco-house", "filtered-rhodes"],
+    "era_region": "Europe and US, 2001-present",
+    "tempo_bpm": [100, 124],
+    "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+    "feel": "straight",
+    "swing": "none (straight 16ths with a played, slightly behind-the-beat comp)",
+    "setup": "Fender Rhodes or Wurlitzer through a wah, a phaser or a low-pass filter, plus a Clavinet for the sharper comps; the amp is clean and the pedals do the colour",
+    "skeleton": "The left hand plays shell chords in a syncopated 16th pattern: beat 1, the 'and' of 2, beat 3 and the 'a' of 3, with rests between. The right hand adds ninth and sixth clusters off the beat, so the two hands interlock rather than stack. The comp leaves holes for the bass and the percussion.",
+    "figure_length_bars": 2,
+    "repetition": "A two-bar comp repeated for 8 bars, with one or two ghosted chords moving at the phrase edges",
+    "variation": "Moves a chord from the 'and' to the 'a', adds a ninth to the last chord, or drops the beat-3 chord for a bar in bar 3 and bar 7",
+    "phrase_ends": "A one-beat chord push with a ninth in bar 4; a two-beat run of chords in bar 8 with the filter opening into the chorus",
+    "sections": {
+      "intro": "Rhodes chords enter after the drums and bass, filtered, 8 bars",
+      "verse": "Syncopated comp, narrow filter, no right-hand clusters",
+      "pre_chorus": "The filter opens and the right hand adds ninths",
+      "chorus": "Wider voicings, clavinet doubles, the comp busier at the ends",
+      "bridge": "Keys out for the groove break, or a single sustained chord",
+      "breakdown": "A filtered chord or a Rhodes swell under the vocal",
+      "solo": "Rhodes solo over the same comp",
+      "outro": "The comp continues, the filter closes, then a final chord"
+    },
+    "dynamics": "Played and uneven (5 to 7), with the ninth chords softer and the chorus one or two steps louder",
+    "register": "MIDI 36..84 (C2 to C6; middle C = 60 = C3)",
+    "harmony": "Shell voicings with ninths, sixths and major sevenths; minor ninths on the minor chords; the right hand stays above the vocal fundamental",
+    "interplay": "The comp leaves the beat-1 root and the offbeat octaves to the bass, and the holes in the 16th pattern are where the percussion and the vocal sit. The right hand answers the vocal rather than filling every gap.",
+    "fake_signs": [
+      "Block chords on every beat with no holes",
+      "A quantised comp with no played unevenness",
+      "Plain triads with no ninth or sixth colour",
+      "The same voicing and register in the verse and the chorus",
+      "A bright digital piano tone instead of a filtered Rhodes"
+    ],
+    "references": [
+      {"artist": "Metro Area", "title": "Miura", "why": "Syncopated Rhodes comp over a live disco groove"},
+      {"artist": "Hercules and Love Affair", "title": "Blind", "why": "Rhodes and strings in a live arrangement"},
+      {"artist": "Todd Terje", "title": "Inspector Norse", "why": "Filtered keys with space for the bass"},
+      {"artist": "Lindstrom", "title": "I Feel Space", "why": "Filtered chord loops with a cosmic top"}
+    ],
+    "sources": [
+      {"source": "Mark Harrison, The Pop Piano Book, 1995", "url": "", "supports": "harmony, register"},
+      {"source": "Mark Levine, The Jazz Piano Book, 1989", "url": "", "supports": "voicings"},
+      {"source": "Simon Reynolds, Retromania, 2011", "url": "", "supports": "era_region, sections"},
+      {"source": "No dedicated nu-disco keyboard method found; the comp is described from the recordings listed and from general pop and jazz piano methods", "url": "", "supports": "skeleton, variation, phrase_ends"}
+    ],
+    "confidence": {"skeleton": "low", "sections": "low", "harmony": "medium", "variation": "low"}
+  },
+  {
+    "id": "Disco-Dance/Keys/french-touch",
+    "genre": "Disco-Dance",
+    "instrument": "Keys",
+    "style": "french-touch",
+    "app_id": null,
+    "also_called": ["french-house-keys", "filtered-chords", "filter-disco-keys"],
+    "era_region": "France, 1995-2008",
+    "tempo_bpm": [100, 124],
+    "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+    "feel": "straight",
+    "swing": "none (sample-tight straight 16ths)",
+    "setup": "A sampled disco or funk keyboard chord, or a Rhodes, Wurlitzer or clavinet replaying one, through a resonant low-pass filter with a slow envelope; long release so the chord tail is part of the groove",
+    "skeleton": "The left hand holds a shell chord for half a bar. The right hand plays a filtered cluster on the offbeat of 1 and the offbeat of 3 and lets it ring, so the chord decays across the beat. There are only two or three chord events per bar and the filter opens across 8 or 16 bars.",
+    "figure_length_bars": 1,
+    "repetition": "A one-bar chord loop repeated without variation; the filter and the mutes are the arrangement",
+    "variation": "Moves the second chord to the 'a' of 3, adds a ninth to the tail, or drops the chord for a bar in bar 3 and bar 7",
+    "phrase_ends": "A one-beat filtered chord in bar 4; a two-beat chord swell in bar 8 before the filter opens on the chorus",
+    "sections": {
+      "intro": "The chord loop with the filter closed, 8 to 16 bars",
+      "verse": "Two chords per bar, filter half open, vocal on top",
+      "pre_chorus": "The filter sweeps open over 4 bars",
+      "chorus": "Filter fully open, chords wider, a string or brass layer added",
+      "bridge": "Filter break with the chords narrowed or out",
+      "breakdown": "A single filtered chord per bar under the vocoder",
+      "solo": "The chord loop under the lead with the filter moving",
+      "outro": "The filter closes on the loop, then a hard edit"
+    },
+    "dynamics": "Even chord attacks (6 to 7), no accents, and a filter sweep instead of a velocity change",
+    "register": "MIDI 36..84 (C2 to C6; middle C = 60 = C3)",
+    "harmony": "Major and minor seventh chords with a ninth on top; shell voicings in the left hand and a three or four note cluster in the right; no plain triads",
+    "interplay": "The chord tail fills the space the bass leaves while the filter is open. The chords sit above the vocal and below the string or brass layer. The filter movement is shared with the drum bus, so the whole arrangement breathes together.",
+    "fake_signs": [
+      "Short dry stabs with no tail",
+      "No filter movement across the section",
+      "Plain triads with no seventh or ninth",
+      "A chord on every beat, so the loop has no space",
+      "A bright modern piano tone instead of a filtered vintage keyboard"
+    ],
+    "references": [
+      {"artist": "Daft Punk", "title": "One More Time", "why": "Filtered chord loop with a long tail"},
+      {"artist": "Stardust", "title": "Music Sounds Better with You", "why": "One chord loop carried by the filter"},
+      {"artist": "Modjo", "title": "Lady (Hear Me Tonight)", "why": "Sampled disco chords under a dry kit"},
+      {"artist": "Cassius", "title": "1999", "why": "Filter-house chords with a hard attack and a soft tail"}
+    ],
+    "sources": [
+      {"source": "Mark Harrison, The Pop Piano Book, 1995", "url": "", "supports": "harmony, register"},
+      {"source": "Ben Cardew, Daft Punk's Discovery: The Future Unfurled, 2021", "url": "", "supports": "era_region, sections, setup"},
+      {"source": "Simon Reynolds, Retromania, 2011", "url": "", "supports": "era_region, sections"},
+      {"source": "No dedicated French touch keyboard method found; the filtered-chord practice is described from the recordings listed", "url": "", "supports": "skeleton, variation, phrase_ends"}
+    ],
+    "confidence": {"skeleton": "low", "sections": "medium", "harmony": "low", "variation": "low"}
+  }
+]

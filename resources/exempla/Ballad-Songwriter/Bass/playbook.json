@@ -1,0 +1,584 @@
+[
+  {
+    "id": "Ballad-Songwriter/Bass/piano-ballad",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Bass",
+    "style": "piano-ballad",
+    "app_id": null,
+    "also_called": [
+      "piano ballad",
+      "slow ballad",
+      "ballad bass"
+    ],
+    "era_region": "US and UK, 1968-present",
+    "tempo_bpm": [
+      60,
+      76
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; long notes with a little human push into beat 3",
+    "setup": "Fingerstyle electric bass, flatwounds, tone rolled back, played near the neck; an upright on the jazz-leaning end of the style",
+    "skeleton": "Root on beat 1 held through the half bar; root again on beat 3 or left to ring; a step to the 2nd on the last 16th to point at the next chord; nothing on beat 4 unless it is the approach",
+    "figure_length_bars": 2,
+    "repetition": "The root sits for a whole bar at a time; the same one-note-per-bar shape repeats until the phrase end",
+    "variation": "A passing 4th on beat 4, or a chromatic approach on the last 16th instead of the 2nd",
+    "phrase_ends": "A stepwise walk 2-3-4-A over the last two beats of bar 8, or 5-6-b7-A into the chorus",
+    "sections": {
+      "intro": "Silent; the piano establishes the harmony",
+      "verse": "Root on 1 and 3; one step at the very end of the bar; no octaves",
+      "pre_chorus": "Half notes with a step on beat 4 of every second bar",
+      "chorus": "Root on 1, octave on beat 2, root on 3, one step at the cadence",
+      "bridge": "Root only, one note per bar, or tacet",
+      "breakdown": "Silent for 4 bars; re-enters on the section downbeat",
+      "solo": "Holds the chorus shape at verse volume",
+      "outro": "One long tonic, then silence under the piano's last chord"
+    },
+    "dynamics": "Soft and even, velocity 5 to 7; the only accent is the approach note at the phrase end",
+    "register": "MIDI 28 to 50 in the verse, up to 55 in the chorus",
+    "harmony": "Root, 2nd, 3rd and 4th of each chord; approach the next root by step or by a semitone; never alternate root and fifth as a default",
+    "interplay": "The root lands with the kick on beat 1; the step at the end of the bar answers the piano's right hand; nothing plays in the vocal's register",
+    "fake_signs": [
+      "Root-fifth alternation on every beat",
+      "A note on every 8th under a slow vocal",
+      "Octave pops in a verse that needs one note",
+      "No approach note at a section change"
+    ],
+    "references": [
+      {
+        "artist": "Elton John",
+        "title": "Your Song",
+        "why": "A bass that holds the root and moves only at the phrase end"
+      },
+      {
+        "artist": "Adele",
+        "title": "When We Were Young",
+        "why": "Long sustained roots under a piano-led verse"
+      },
+      {
+        "artist": "Carole King",
+        "title": "So Far Away",
+        "why": "Simple root motion with one step into each new chord"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Hal Leonard Bass Method, 1997",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Ed Friedland, Building Walking Bass Lines, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated open dataset of played ballad-songwriter bass found; variation and repetition are inferred from the recordings above",
+        "url": "",
+        "supports": "variation, repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "harmony": "high",
+      "sections": "medium",
+      "interplay": "medium",
+      "variation": "low"
+    }
+  },
+  {
+    "id": "Ballad-Songwriter/Bass/acoustic-ballad",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Bass",
+    "style": "acoustic-ballad",
+    "app_id": null,
+    "also_called": [
+      "acoustic ballad",
+      "unplugged ballad",
+      "folk ballad"
+    ],
+    "era_region": "US and UK, 1970-present",
+    "tempo_bpm": [
+      68,
+      84
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; rubato at the ends of phrases",
+    "setup": "Fingerstyle electric with flatwounds, or an upright recorded with one microphone; no slap, no pick",
+    "skeleton": "One root per bar, held for the whole bar; a step to the 2nd or a 4-3 pair on the last beat; the bass often does not enter until Verse 2",
+    "figure_length_bars": 2,
+    "repetition": "One note per bar for a whole verse; the arpeggio above it is the motion",
+    "variation": "A 4-3 pair in the last beat, or a single 2nd on the last 16th",
+    "phrase_ends": "A 2-3-4-A walk across the last two beats, and a wider version at the end of the chorus",
+    "sections": {
+      "intro": "Silent",
+      "verse": "Root whole notes; enters at bar 5 or in Verse 2",
+      "pre_chorus": "Half notes with a step on beat 4",
+      "chorus": "Root on 1 and 3, one step at the cadence",
+      "bridge": "Root only, or tacet",
+      "breakdown": "Silent",
+      "solo": "Root notes with one passing tone per bar",
+      "outro": "Sustains the tonic to the end of the chord"
+    },
+    "dynamics": "Soft, velocity 4 to 6; a single accent at the phrase end",
+    "register": "MIDI 28 to 50",
+    "harmony": "Root and a step above it; 4-3 or 2 as the passing pair; no fifth above the root unless the chord demands it",
+    "interplay": "The root sits under the arpeggio's first note; the last-beat step answers the arpeggio's top note; the bass leaves the midrange to the voice and the acoustic instrument",
+    "fake_signs": [
+      "A busy 8th-note line under a fingerpicked guitar",
+      "Root-fifth on every beat",
+      "Octave pops in an acoustic arrangement",
+      "A bass that enters in bar 1 of every song"
+    ],
+    "references": [
+      {
+        "artist": "Tracy Chapman",
+        "title": "Fast Car",
+        "why": "A bass that enters late and holds one note per bar"
+      },
+      {
+        "artist": "James Taylor",
+        "title": "Fire and Rain",
+        "why": "Sustained roots with a single step at the phrase end"
+      },
+      {
+        "artist": "Iron and Wine",
+        "title": "Naked as We Came",
+        "why": "Almost no low-end motion; the bass marks the chord change only"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Hal Leonard Bass Method, 1997",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Ed Friedland, Building Walking Bass Lines, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated open dataset of played acoustic-ballad bass found; variation and repetition are inferred from the recordings above",
+        "url": "",
+        "supports": "variation, repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "harmony": "high",
+      "sections": "medium",
+      "interplay": "medium",
+      "variation": "low"
+    }
+  },
+  {
+    "id": "Ballad-Songwriter/Bass/ballad-6-8",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Bass",
+    "style": "ballad-6-8",
+    "app_id": "balladSustain",
+    "also_called": [
+      "six-eight ballad",
+      "slow six",
+      "soul ballad"
+    ],
+    "era_region": "US, 1955-present",
+    "tempo_bpm": [
+      60,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; two dotted-quarter pulses per bar",
+    "setup": "Fingerstyle bass with flatwounds, or upright; long decay, no mute, no pick",
+    "skeleton": "Root on the 1st eighth and again on the 4th; each root held to the end of its 3+3 group; a step to the 2nd or a chromatic approach on the 6th eighth",
+    "figure_length_bars": 2,
+    "repetition": "Two long notes per bar, the same shape for the verse; the approach on the 6th eighth is the only change",
+    "variation": "A 2nd on the 5th eighth and a chromatic approach on the 6th; or a step on the 4th eighth",
+    "phrase_ends": "A 2-4-A walk across the second group of bar 8",
+    "sections": {
+      "intro": "Silent, or one sustained tonic under the piano",
+      "verse": "Root on the 1st and 4th eighths, held",
+      "pre_chorus": "The same two notes with a step on the 6th eighth of every second bar",
+      "chorus": "Root, octave, root, step; louder and wider than the verse",
+      "bridge": "One root per bar, held for the whole 6/8",
+      "breakdown": "Silent",
+      "solo": "The chorus shape at verse volume",
+      "outro": "Final root held through the last bar"
+    },
+    "dynamics": "Soft to medium, velocity 5 to 8; the two roots are equal and the approach is the accent",
+    "register": "MIDI 28 to 52",
+    "harmony": "Root, 2nd, 4th and a chromatic approach; no fifth, no octave in the verse",
+    "interplay": "The two roots land with the kick on the 1st and 5th eighths; the step on the 6th eighth answers the piano's top note; the long sustain leaves the bar to the voice",
+    "fake_signs": [
+      "Six even notes per bar",
+      "One long root with no movement at the cadence",
+      "A 4/4 walking line squeezed into 6/8",
+      "Octave pops in the verse"
+    ],
+    "references": [
+      {
+        "artist": "Percy Sledge",
+        "title": "When a Man Loves a Woman",
+        "why": "Two long roots per 6/8 bar and nothing else"
+      },
+      {
+        "artist": "R.E.M.",
+        "title": "Everybody Hurts",
+        "why": "A 6/8 bass that holds and steps rather than walks"
+      },
+      {
+        "artist": "Jeff Buckley",
+        "title": "Hallelujah",
+        "why": "Long notes that let the 6/8 lilt come from the guitar"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Hal Leonard Bass Method, 1997",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Ed Friedland, Building Walking Bass Lines, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated open dataset of played 6/8 ballad bass found; variation and repetition are inferred from the recordings above",
+        "url": "",
+        "supports": "variation, repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "harmony": "high",
+      "sections": "medium",
+      "interplay": "medium",
+      "variation": "low"
+    }
+  },
+  {
+    "id": "Ballad-Songwriter/Bass/waltz-3-4",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Bass",
+    "style": "waltz-3-4",
+    "app_id": null,
+    "also_called": [
+      "slow waltz",
+      "three-four ballad",
+      "folk waltz"
+    ],
+    "era_region": "UK and US, 1965-present",
+    "tempo_bpm": [
+      72,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; three even beats",
+    "setup": "Fingerstyle electric or upright; round tone, no mute, no pick",
+    "skeleton": "One root on beat 1 held through the bar; a step to the 2nd or a 4-2 fall on beat 3; beats 2 and 3 stay empty unless the line is turning",
+    "figure_length_bars": 2,
+    "repetition": "One note per bar for a whole verse; the waltz is carried by the piano's two chords",
+    "variation": "A 4th on beat 3 and a 2nd on the last 16th",
+    "phrase_ends": "A 2nd and a chromatic approach across beat 3 of bar 8",
+    "sections": {
+      "intro": "Silent",
+      "verse": "Root on beat 1, held",
+      "pre_chorus": "Root on 1 with a step on beat 3",
+      "chorus": "Root on 1, a step on 3, a little more level",
+      "bridge": "One root per bar, or tacet",
+      "breakdown": "Silent",
+      "solo": "Verse pattern with one passing tone",
+      "outro": "Final tonic on beat 1, held to the end"
+    },
+    "dynamics": "Soft, velocity 5 to 7; beat 1 is the only accent",
+    "register": "MIDI 28 to 48",
+    "harmony": "Root, 2nd and 4th; approach the next root by step; no fifth on beats 2 or 3",
+    "interplay": "The root lands with the kick on beat 1; the step on beat 3 answers the piano's second chord; nothing on beat 2",
+    "fake_signs": [
+      "A root-fifth oom-pah on every beat",
+      "A 4/4 bass line in a 3/4 song",
+      "Two notes per bar in a one-chord-per-bar waltz",
+      "A pickup on beat 2 that covers the piano's chord"
+    ],
+    "references": [
+      {
+        "artist": "Leonard Cohen",
+        "title": "Famous Blue Raincoat",
+        "why": "A waltz bass that holds beat 1 and leaves the rest"
+      },
+      {
+        "artist": "Elliott Smith",
+        "title": "Waltz #2 (XO)",
+        "why": "Root motion by step in a three-four ballad"
+      },
+      {
+        "artist": "The Beatles",
+        "title": "Norwegian Wood (This Bird Has Flown)",
+        "why": "A pop waltz with the bass marking one note per bar"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Hal Leonard Bass Method, 1997",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Ed Friedland, Building Walking Bass Lines, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated waltz-ballad bass method or open dataset found; variation and repetition are inferred from the recordings above",
+        "url": "",
+        "supports": "variation, repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "harmony": "medium",
+      "sections": "medium",
+      "interplay": "medium",
+      "variation": "low"
+    }
+  },
+  {
+    "id": "Ballad-Songwriter/Bass/folk-singer-songwriter",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Bass",
+    "style": "folk-singer-songwriter",
+    "app_id": null,
+    "also_called": [
+      "folk ballad",
+      "singer-songwriter folk",
+      "acoustic folk"
+    ],
+    "era_region": "US and UK, 1962-present",
+    "tempo_bpm": [
+      72,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; played without a click",
+    "setup": "Fingerstyle electric with flatwounds, or an upright with a single microphone; no pick, no effects",
+    "skeleton": "Half-note roots on 1 and 3; nothing between them; a 4-2 walk on the last beat into the next chord; the line is deliberately the least busy part",
+    "figure_length_bars": 2,
+    "repetition": "Two roots per bar for a whole verse; the same two notes until the chord changes",
+    "variation": "A 4-2 or 2-3-4-A walk in the last beat of the phrase",
+    "phrase_ends": "A stepwise 2-3-4-A walk across beats 3 and 4 of bar 8",
+    "sections": {
+      "intro": "Silent",
+      "verse": "Roots on 1 and 3; no passing tones until bar 8",
+      "pre_chorus": "Usually none; the last bar of the verse carries the walk",
+      "chorus": "Roots on 1 and 3 with one step at the end of each 4-bar line",
+      "bridge": "Root only, or tacet",
+      "breakdown": "Silent for a bar, then the root returns",
+      "solo": "Two roots per bar, no fills",
+      "outro": "Tonic held under the last verse line"
+    },
+    "dynamics": "Soft and even, velocity 5 to 7; the walk into the next chord is the only accent",
+    "register": "MIDI 28 to 50",
+    "harmony": "Root, 4th and 2nd; approach the next root by step; no fifth above the root in the middle of a bar",
+    "interplay": "Roots land with the kick on 1 and 3; the walk answers the guitar's last chord; the bass stays out of the vocal's way by staying still",
+    "fake_signs": [
+      "A busy 8th-note line under a fingerpicked guitar",
+      "Root-fifth on every beat",
+      "A bass that plays through every vocal phrase end",
+      "A quantised line in a track that is otherwise played"
+    ],
+    "references": [
+      {
+        "artist": "Bob Dylan",
+        "title": "Don't Think Twice, It's All Right",
+        "why": "Almost no bass; when it enters it marks the chord change"
+      },
+      {
+        "artist": "Joni Mitchell",
+        "title": "A Case of You",
+        "why": "A low end that holds and moves by step"
+      },
+      {
+        "artist": "Gillian Welch",
+        "title": "Everything Is Free",
+        "why": "Two notes per bar and a walk at the section end"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Hal Leonard Bass Method, 1997",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Ed Friedland, Building Walking Bass Lines, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated folk-singer-songwriter bass method or open dataset found; variation and repetition are inferred from the recordings above",
+        "url": "",
+        "supports": "variation, repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "harmony": "high",
+      "sections": "medium",
+      "interplay": "medium",
+      "variation": "low"
+    }
+  },
+  {
+    "id": "Ballad-Songwriter/Bass/chamber-pop",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Bass",
+    "style": "chamber-pop",
+    "app_id": null,
+    "also_called": [
+      "orchestral pop",
+      "baroque pop",
+      "chamber ballad"
+    ],
+    "era_region": "US and UK, 1995-present",
+    "tempo_bpm": [
+      65,
+      88
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; written parts, played straight",
+    "setup": "Upright bass or a cello doubling the bass line; fingerstyle electric with a round tone; no pick, no slap",
+    "skeleton": "Root on beat 1, a step to the 2nd on beat 3 and a 3rd on the last 16th; the line is written and moves by step in both directions",
+    "figure_length_bars": 2,
+    "repetition": "The written cell repeats for a section and then changes with the arrangement",
+    "variation": "A passing 4th on beat 4, or a written descent 4-3-2-A at the cadence",
+    "phrase_ends": "A written descent 4-3-2-A across beats 3 and 4 of bar 8",
+    "sections": {
+      "intro": "A written line under the intro figure, or tacet",
+      "verse": "Root, 2nd, 3rd, all by step",
+      "pre_chorus": "The same line doubled by a cello",
+      "chorus": "Root on 1 with a written counter-line, louder than the verse",
+      "bridge": "Half notes or a pedal",
+      "breakdown": "A written 4-bar interlude, often without bass",
+      "solo": "Written line under the solo instrument",
+      "outro": "Final written descent to the tonic"
+    },
+    "dynamics": "Controlled, velocity 5 to 7; the arrangement writes the crescendo, not the player",
+    "register": "MIDI 28 to 52",
+    "harmony": "Stepwise motion through root, 2nd, 3rd and 4th; chromatic approach at cadences; no unplanned leaps",
+    "interplay": "The line doubles the piano's left hand or the cello; it leaves the bass drum's beat 1 clear and answers the string counter-line",
+    "fake_signs": [
+      "A pop root-fifth line under a written arrangement",
+      "Improvised fills where the arrangement is fixed",
+      "A bass that doubles the cello note for note in the same octave",
+      "No chromatic approach at the cadence"
+    ],
+    "references": [
+      {
+        "artist": "Sufjan Stevens",
+        "title": "Casimir Pulaski Day",
+        "why": "A written bass line that moves by step under the arrangement"
+      },
+      {
+        "artist": "Belle and Sebastian",
+        "title": "Get Me Away from Here, I'm Dying",
+        "why": "A bass that answers the strings rather than the drums"
+      },
+      {
+        "artist": "Antony and the Johnsons",
+        "title": "Hope There's Someone",
+        "why": "A low end that holds and moves only at the cadence"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Hal Leonard Bass Method, 1997",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Ed Friedland, Building Walking Bass Lines, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated chamber-pop bass method or open dataset found; interplay and variation are inferred from the recordings above",
+        "url": "",
+        "supports": "interplay, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "harmony": "medium",
+      "sections": "medium",
+      "interplay": "low",
+      "variation": "low"
+    }
+  }
+]

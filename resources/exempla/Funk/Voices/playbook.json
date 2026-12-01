@@ -1,0 +1,649 @@
+[
+  {
+    "id": "Funk/Voices/70s-funk",
+    "genre": "Funk",
+    "instrument": "Voices",
+    "style": "70s-funk",
+    "app_id": null,
+    "also_called": [
+      "group chant",
+      "James Brown backing vocals"
+    ],
+    "era_region": "US, about 1968-1979",
+    "tempo_bpm": [
+      95,
+      115
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with short spoken-sung answers",
+    "setup": "Three to five backing voices mixed close and dry; unison or simple triads, handclaps on some hooks and no reverb",
+    "skeleton": "The group answers the lead in short vowel stabs on the One, the 'and' of 2 and beat 4; each answer is one syllable and the group breathes before the next line.",
+    "figure_length_bars": 1,
+    "repetition": "The same answer repeats for 8 or 16 bars; the group never sings through the lead's call",
+    "variation": "Adds a soft answer on the 'and' of 1 or the 'and' of 4, or moves the last answer to the 'a' of 4",
+    "phrase_ends": "Bar 4 ends with one short answer on the 'and' of 4; bar 8 climbs with a three-note tag into the chorus",
+    "sections": {
+      "intro": "Group chant or handclaps only",
+      "verse": "Short answers after each lead line",
+      "pre_chorus": "Repeats the last answer and stops",
+      "chorus": "Fuller triad, answers on every 'and', chants doubled",
+      "bridge": "Call-and-response with the lead, no harmony",
+      "breakdown": "One answer per bar or handclaps",
+      "solo": "Sparse answers on the 'and' of 4",
+      "outro": "Tag and fade, or a final shout on the One"
+    },
+    "dynamics": "Answers 8-9, inner voices 6-7, with a breath between every phrase",
+    "register": "MIDI 48..79",
+    "harmony": "Unison and simple triads, root-flat3-fifth for minor and root-third-fifth for major; no extended harmony, and the top voice stays below the lead",
+    "interplay": "Answers the lead at line ends, locks with the horn stabs and leaves the vocal midrange to the lead",
+    "fake_signs": [
+      "A full choir singing through the lead",
+      "Every answer on the same vowel and pitch",
+      "Sustained pads under the chant",
+      "Backing voices above the lead",
+      "No breath between answers"
+    ],
+    "references": [
+      {
+        "artist": "James Brown",
+        "title": "Get Up (I Feel Like Being a) Sex Machine",
+        "why": "Short group answers that leave the lead call exposed"
+      },
+      {
+        "artist": "Kool & the Gang",
+        "title": "Jungle Boogie",
+        "why": "A chant hook built from one-syllable group answers"
+      },
+      {
+        "artist": "Sly & the Family Stone",
+        "title": "Thank You (Falettinme Be Mice Elf Agin)",
+        "why": "A loose group vocal that works as another rhythm part"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rickey Vincent, Funk: The Music, the People, and the Rhythm of the One, 1996",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Allan Slutsky and Chuck Silverman, The Funkmasters: The Great James Brown Rhythm Sections 1960-1973, 1997",
+        "url": "",
+        "supports": "skeleton, phrase_ends"
+      },
+      {
+        "source": "No dedicated funk backing-vocal method found; idiom details synthesized from the James Brown and Kool & the Gang recordings",
+        "url": "",
+        "supports": "harmony, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Funk/Voices/p-funk",
+    "genre": "Funk",
+    "instrument": "Voices",
+    "style": "p-funk",
+    "app_id": null,
+    "also_called": [
+      "P-Funk chant",
+      "Parliament group vocals"
+    ],
+    "era_region": "US, about 1975-1983",
+    "tempo_bpm": [
+      92,
+      112
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the chant sits behind the beat and rings across the bar",
+    "setup": "Four to eight voices with a long reverb and a delayed tail; group unison and octave chants, with a vocoder on some hooks",
+    "skeleton": "A group vowel is held for two beats, then a thirteenth colour on beat 3, the tail left open; the group moves in 2- and 4-bar phrases and leaves the lead call exposed.",
+    "figure_length_bars": 1,
+    "repetition": "The one-bar chant repeats for 8 bars on the same vowel",
+    "variation": "Moves the held vowel to beat 3, doubles the chant an octave, or drops out for the bridge",
+    "phrase_ends": "At bar 4 the group holds the last vowel; at bar 8 a three-note chant tag answers the lead",
+    "sections": {
+      "intro": "One long chant under the synth sweep",
+      "verse": "Held vowel on beats 1 and 2, short answers",
+      "pre_chorus": "One held chord through the stop",
+      "chorus": "Fuller group, chant doubled by the horns",
+      "bridge": "Chant and handclaps only",
+      "breakdown": "One vowel per bar",
+      "solo": "Chant pads only",
+      "outro": "Chant and fade"
+    },
+    "dynamics": "Chant 6-7, answers 8, the last tag 8; the long tail is part of the sound",
+    "register": "MIDI 48..79",
+    "harmony": "Unison, octaves and open fifths, with a minor-ninth colour on the pad; no close triads in the low register",
+    "interplay": "Leaves the lead call and the bass riff alone and doubles the horn tag at phrase ends",
+    "fake_signs": [
+      "A tight close-harmony choir instead of a loose group chant",
+      "No reverb or tail",
+      "Backing voices filling the lead's space",
+      "Every chant on the same pitch",
+      "A dry pop vocal sound"
+    ],
+    "references": [
+      {
+        "artist": "Parliament",
+        "title": "Give Up the Funk (Tear the Roof off the Sucker)",
+        "why": "A group chant that works as the hook and as a rhythm part"
+      },
+      {
+        "artist": "Funkadelic",
+        "title": "One Nation Under a Groove",
+        "why": "A loose chant over a laid-back groove with long tails"
+      },
+      {
+        "artist": "Parliament",
+        "title": "Flash Light",
+        "why": "A vocoder and group chant sharing the hook"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rickey Vincent, Funk: The Music, the People, and the Rhythm of the One, 1996",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated P-Funk vocal method found; idiom details synthesized from the Parliament-Funkadelic recordings",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Funk/Voices/minneapolis-funk",
+    "genre": "Funk",
+    "instrument": "Voices",
+    "style": "minneapolis-funk",
+    "app_id": null,
+    "also_called": [
+      "Minneapolis group vocals",
+      "machine-gated backing vocals"
+    ],
+    "era_region": "US (Minneapolis), about 1982-1989",
+    "tempo_bpm": [
+      100,
+      118
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the machine grid is rigid and the voices are gated to it",
+    "setup": "Three to five voices, dry and gated, with a short plate; group unison shouts and clipped triads",
+    "skeleton": "Short triads on the One, the 'a' of 2 and the 'and' of 4, cut with the breath; the group answers the lead in one-syllable shouts.",
+    "figure_length_bars": 1,
+    "repetition": "One bar repeated for 8 bars, with no pads and no variation inside the verse",
+    "variation": "An answer on the 'a' of 1 and another on beat 4 every fourth bar",
+    "phrase_ends": "Bar 4 ends with a clipped answer; bar 8 plays four shouts and stops before the chorus",
+    "sections": {
+      "intro": "Group shout with the machine",
+      "verse": "Clipped answers between lead lines",
+      "pre_chorus": "One rising shout, then silence",
+      "chorus": "Fuller triads, chant doubled",
+      "bridge": "Short call-and-response or silence",
+      "breakdown": "Handclaps and lead only",
+      "solo": "Answers at 8-bar lines",
+      "outro": "Final shout on the One"
+    },
+    "dynamics": "Shouts 7-8, all equal length; no note longer than an 8th",
+    "register": "MIDI 48..79",
+    "harmony": "Triads with a ninth on top; root-third-fifth for major and root-flat3-fifth for minor; no pads",
+    "interplay": "Locks with the machine clap and the synth-bass pop; leaves the lead and the guitar scratch clear",
+    "fake_signs": [
+      "Long choir pads over a dry machine groove",
+      "Live room reverb",
+      "Voices doubling the lead melody",
+      "Every shout a different length",
+      "A gospel choir vibrato"
+    ],
+    "references": [
+      {
+        "artist": "Prince",
+        "title": "1999",
+        "why": "A group shout that sits inside a machine groove"
+      },
+      {
+        "artist": "The Time",
+        "title": "Jungle Love",
+        "why": "Clipped backing vocals under a live Minneapolis band"
+      },
+      {
+        "artist": "Sheila E.",
+        "title": "The Glamorous Life",
+        "why": "Group answers that stay out of the percussion hook"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rickey Vincent, Funk: The Music, the People, and the Rhythm of the One, 1996",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup"
+      },
+      {
+        "source": "No dedicated Minneapolis vocal method found; idiom details synthesized from Minneapolis-sound recordings",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Sammy Nestico, The Complete Arranger, 1993",
+        "url": "",
+        "supports": "harmony, register"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Funk/Voices/funk-rock",
+    "genre": "Funk",
+    "instrument": "Voices",
+    "style": "funk-rock",
+    "app_id": null,
+    "also_called": [
+      "rock-funk shouts",
+      "heavy funk backing vocals"
+    ],
+    "era_region": "US, about 1983-1995",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; shouts on the hard rock backbeat",
+    "setup": "Two to four voices shouted in unison or octaves through a compressed rock mix; no reverb and no choir",
+    "skeleton": "A hard root-and-octave shout on the One and beat 3, with the rest of the bar left to the guitar riff and no harmony pads.",
+    "figure_length_bars": 1,
+    "repetition": "The shouts repeat with the riff for 8 bars and function as an accent",
+    "variation": "A shout on the 'a' of 2 and another on the 'and' of 4, or a doubled octave in the chorus",
+    "phrase_ends": "Bar 4 ends with a muted shout; bar 8 plays four shouts into the final chorus",
+    "sections": {
+      "intro": "One shout with the riff",
+      "verse": "Sparse shouts under the lead",
+      "pre_chorus": "One rising shout and a stop",
+      "chorus": "Fuller octaves double the hook",
+      "bridge": "Half-time shouts or tacet",
+      "breakdown": "One shout per bar",
+      "solo": "Short answers behind the guitar",
+      "outro": "Final unison shout"
+    },
+    "dynamics": "Shouts 8-9, all short; no note held across a beat",
+    "register": "MIDI 48..79",
+    "harmony": "Unison and octaves with a fifth on the chorus; no thirds in the shout; minor pentatonic lines for the answer",
+    "interplay": "Locks with the guitar riff and the kick; leaves the lead and the snare clear",
+    "fake_signs": [
+      "A choir pad under a heavy riff",
+      "Close harmonies instead of shouts",
+      "Voices singing the lead melody",
+      "Long notes that fight the guitar",
+      "A clean pop vocal tone"
+    ],
+    "references": [
+      {
+        "artist": "Red Hot Chili Peppers",
+        "title": "Give It Away",
+        "why": "A shouted group hook over a hard funk-rock riff"
+      },
+      {
+        "artist": "Faith No More",
+        "title": "Epic",
+        "why": "Group shouts used as accents inside a heavy arrangement"
+      },
+      {
+        "artist": "Living Colour",
+        "title": "Cult of Personality",
+        "why": "Backing voices that stay out of the guitar's way"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rickey Vincent, Funk: The Music, the People, and the Rhythm of the One, 1996",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Allan Slutsky and Chuck Silverman, The Funkmasters: The Great James Brown Rhythm Sections 1960-1973, 1997",
+        "url": "",
+        "supports": "skeleton, phrase_ends, interplay"
+      },
+      {
+        "source": "No dedicated funk-rock vocal method found; idiom details synthesized from the recorded arrangements",
+        "url": "",
+        "supports": "harmony, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Funk/Voices/go-go",
+    "genre": "Funk",
+    "instrument": "Voices",
+    "style": "go-go",
+    "app_id": null,
+    "also_called": [
+      "go-go chant",
+      "call-and-response chant"
+    ],
+    "era_region": "US (Washington, D.C.), about 1976-1995",
+    "tempo_bpm": [
+      90,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "swung 16ths, long-short about 60-66% on each beat",
+    "setup": "Four to eight voices live and dry with handclaps; unison chants and simple triads, with the audience often joining the chorus",
+    "skeleton": "The group answers the lead on the One and on the first triplet of beat 3, with the lead call in between; the chant is short and repeats with the percussion.",
+    "figure_length_bars": 1,
+    "repetition": "The same call-and-response runs for the whole set and changes only at chant lines",
+    "variation": "Answers fill the first triplet of beats 2 and 4 every second bar, trading with the lead every two beats",
+    "phrase_ends": "At 8-bar lines the group plays four stabs across beats 3 and 4 and lands on the One",
+    "sections": {
+      "intro": "Chant and handclaps with the percussion",
+      "verse": "Call-and-response over the pocket",
+      "pre_chorus": "Group doubles the chant rhythm",
+      "chorus": "Full chant, audience joins",
+      "bridge": "Percussion break, chant only",
+      "breakdown": "Chant and handclaps",
+      "solo": "Sparse answers behind the soloist",
+      "outro": "Chant and segue"
+    },
+    "dynamics": "Chants 8-9, answers 7; no long notes",
+    "register": "MIDI 48..79",
+    "harmony": "Unison and simple triads, major and minor as the chant requires, with a fifth on top for the chorus",
+    "interplay": "Locks with the cowbell and the congas; leaves the lead call and the horn answers clear",
+    "fake_signs": [
+      "A studio choir instead of a room chant",
+      "Straight 16th answers instead of go-go swing",
+      "Long pads through the chant",
+      "Voices louder than the cowbell",
+      "No handclaps or audience"
+    ],
+    "references": [
+      {
+        "artist": "Trouble Funk",
+        "title": "Pump Me Up",
+        "why": "A chant hook that trades with the lead over percussion"
+      },
+      {
+        "artist": "E.U.",
+        "title": "Da Butt",
+        "why": "Call-and-response chanting built for the room"
+      },
+      {
+        "artist": "Chuck Brown & the Soul Searchers",
+        "title": "Bustin' Loose",
+        "why": "A long chant that runs with the groove instead of stopping it"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Kip Lornell and Charles C. Stephenson Jr., The Beat: Go-Go Music from Washington, D.C., 2009",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Rickey Vincent, Funk: The Music, the People, and the Rhythm of the One, 1996",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "No dedicated go-go vocal method found; idiom details synthesized from the go-go band tradition",
+        "url": "",
+        "supports": "harmony, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Funk/Voices/jazz-funk",
+    "genre": "Funk",
+    "instrument": "Voices",
+    "style": "jazz-funk",
+    "app_id": null,
+    "also_called": [
+      "wordless fusion vocals",
+      "Rhodes-funk choir"
+    ],
+    "era_region": "US, about 1971-1982",
+    "tempo_bpm": [
+      95,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; light 16ths with a soft attack",
+    "setup": "Four to six voices used as a wordless section, with a warm room and light reverb; vowel pads rather than lyrics",
+    "skeleton": "A four-note minor-ninth vowel held for beats 1 and 2, then silence; a fifth-ninth-thirteenth answer on the 'and' of 4, with written answers at phrase ends.",
+    "figure_length_bars": 1,
+    "repetition": "The one-bar pads repeat over the vamp; the voicings move with the harmony and the rhythm stays sparse",
+    "variation": "Moves the pad to beat 3, adds a lower third-fifth-flat7 answer on the 'and' of 4, or writes a counter-line under the solo",
+    "phrase_ends": "At bar 4 the group leaves the last beat open; at bar 8 a written three-note line leads into the solo",
+    "sections": {
+      "intro": "One vowel per bar under the Rhodes",
+      "verse": "Sparse pads and written answers",
+      "pre_chorus": "A chord on the stop, then silence",
+      "chorus": "Fuller voicings, the head doubled",
+      "bridge": "New key, written line",
+      "breakdown": "One pad per bar or tacet",
+      "solo": "Pads only, no counter-line",
+      "outro": "Final chord rings out"
+    },
+    "dynamics": "Pads 5-6, written answers 6, no accent above 7",
+    "register": "MIDI 48..79",
+    "harmony": "Minor ninths, thirteenths and eleventh colours; four-note voicings with the third and seventh; dorian and mixolydian; no plain triads",
+    "interplay": "Locks with the Rhodes and the bass; leaves the soloist's register open and never doubles the head in the same octave",
+    "fake_signs": [
+      "Plain triads instead of extended voicings",
+      "A gospel choir sound over a jazz-funk vamp",
+      "Voices singing lyrics through the solo",
+      "Every pad held through the bar",
+      "A dry close-miked pop vocal"
+    ],
+    "references": [
+      {
+        "artist": "Earth, Wind & Fire",
+        "title": "Shining Star",
+        "why": "A group vocal used as a horn-like section colour"
+      },
+      {
+        "artist": "Steely Dan",
+        "title": "Peg",
+        "why": "Backing voices placed as part of the arrangement, not as a choir"
+      },
+      {
+        "artist": "Herbie Hancock",
+        "title": "Chameleon",
+        "why": "An instrumental jazz-funk reference that shows how little vocal the style usually carries"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Sammy Nestico, The Complete Arranger, 1993",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Rickey Vincent, Funk: The Music, the People, and the Rhythm of the One, 1996",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "No dedicated jazz-funk vocal method found; idiom details synthesized from the recorded arrangements",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Funk/Voices/boogie",
+    "genre": "Funk",
+    "instrument": "Voices",
+    "style": "boogie",
+    "app_id": null,
+    "also_called": [
+      "boogie group vocals",
+      "electro-funk backing vocals"
+    ],
+    "era_region": "US, about 1980-1985",
+    "tempo_bpm": [
+      108,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; machine-tight offbeat vowels",
+    "setup": "Three to five voices, dry and gated, with a short plate; unison 'ooh' stabs and simple triads",
+    "skeleton": "Short triads on the 'and' of every beat, clipped and dry, with the downbeats left to the machine and the lead.",
+    "figure_length_bars": 1,
+    "repetition": "One bar locked to the machine for 8 or 16 bars",
+    "variation": "The 'a' of 1 doubles the vowel and beat 4 opens with another every fourth bar",
+    "phrase_ends": "Bar 4 ends with a vowel on the 'and' of 4; bar 8 plays four clipped triads and stops on the One",
+    "sections": {
+      "intro": "Group vowel with the machine",
+      "verse": "Offbeat vowels, dry",
+      "pre_chorus": "Drops out for the build",
+      "chorus": "Fuller triads, hook doubled by the synth",
+      "bridge": "One vowel per bar or tacet",
+      "breakdown": "Handclaps and lead only",
+      "solo": "Sparse vowels under the synth",
+      "outro": "Final vowel and edit"
+    },
+    "dynamics": "Vowels 7-8, all short; no note longer than an 8th",
+    "register": "MIDI 48..79",
+    "harmony": "Triads with a ninth on top; root-third-fifth for major and root-flat3-fifth for minor; no pads",
+    "interplay": "Locks with the machine clap and the synth-bass octaves; leaves the lead and synth hook clear",
+    "fake_signs": [
+      "Long choir pads over a machine groove",
+      "A live room sound with reverb",
+      "Voices on the downbeats instead of the offbeats",
+      "Full four-part harmony",
+      "A slow attack on a clipped vowel"
+    ],
+    "references": [
+      {
+        "artist": "D-Train",
+        "title": "You're the One for Me",
+        "why": "Group vowels clipped onto the offbeats of a machine groove"
+      },
+      {
+        "artist": "The Gap Band",
+        "title": "Outstanding",
+        "why": "Backing voices that answer the synth hook without filling the bar"
+      },
+      {
+        "artist": "Evelyn \"Champagne\" King",
+        "title": "I'm in Love",
+        "why": "Dry backing vowels against a dancefloor pulse"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rickey Vincent, Funk: The Music, the People, and the Rhythm of the One, 1996",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup"
+      },
+      {
+        "source": "No dedicated boogie vocal method found; idiom details synthesized from boogie production practice",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Sammy Nestico, The Complete Arranger, 1993",
+        "url": "",
+        "supports": "harmony, register"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  }
+]

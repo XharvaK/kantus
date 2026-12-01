@@ -1,0 +1,907 @@
+[
+  {
+    "id": "Rock/Bass/classic-rock",
+    "genre": "Rock",
+    "instrument": "Bass",
+    "style": "classic-rock",
+    "app_id": "rockFinger",
+    "also_called": [
+      "seventies-rock-bass",
+      "fingerstyle-rock"
+    ],
+    "era_region": "US and UK, about 1965-1979",
+    "tempo_bpm": [
+      100,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none on straight cuts; a light shuffle on blues-based songs",
+    "setup": "Fender Precision or Jazz Bass with roundwound strings, played with fingers, tone rolled back slightly, through a valve amp at the edge of breakup",
+    "skeleton": "Root on beat 1, fifth on beat 2, root on beat 3 and a fifth or octave on beat 4, played as straight 8ths under the kick; the line stays below MIDI 43 and leaves the riff's syncopations to the guitar.",
+    "figure_length_bars": 2,
+    "repetition": "The same 1-bar cell repeats under the riff, with a 2-bar variant only at the end of a 4-bar phrase",
+    "variation": "Replaces the beat-4 root with an octave or a fifth, adds a chromatic approach on the last 8th, or drops to a dead note before the chorus",
+    "phrase_ends": "Bar 4 walks 5 to b7 in its last two 8ths; bar 8 climbs 5, 6, b7, A into the chorus root",
+    "sections": {
+      "intro": "Holds the root under the riff or rests while the guitar plays alone",
+      "verse": "Root-fifth 8ths locked to the kick, no notes above the twelfth fret, wide space between phrases",
+      "pre_chorus": "Walks up stepwise, often 5, 6, b7, into a beat-4 stop",
+      "chorus": "Adds octaves and a busier beat-4 figure, still locked to the kick",
+      "bridge": "Holds long roots or pedals one note while the organ takes the harmony",
+      "breakdown": "Drops out or plays whole notes, then a 2-beat pickup back in",
+      "solo": "Keeps the verse figure with a walking fill every 4 bars",
+      "outro": "Vamps the root-fifth cell and either fades or ends on the tonic"
+    },
+    "dynamics": "Beat-1 root 8, offbeat 8ths 5-6, beat-3 root 7, octave pops 7, approach notes 4-5",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Roots, fifths and octaves under triads and power chords, with a chromatic approach to the next root at phrase ends; mixolydian b7 on blues-based vamps",
+    "interplay": "Locks to the kick on 1 and 3 and to the 'and' of 3 push; leaves the midrange to the guitar riff and the vocal",
+    "fake_signs": [
+      "Sustained whole notes under a kick that moves",
+      "Busy upper-register fills in a verse written for root-fifth 8ths",
+      "Every note the same length, with no gap before the snare",
+      "No octave or fifth motion between verse and chorus",
+      "Following the guitar riff note for note in the same octave"
+    ],
+    "references": [
+      {
+        "artist": "Led Zeppelin",
+        "title": "Rock and Roll",
+        "why": "Walking root-fifth octave line under a straight rock groove"
+      },
+      {
+        "artist": "Free",
+        "title": "All Right Now",
+        "why": "Sparse verse roots that open into octave motion in the chorus"
+      },
+      {
+        "artist": "Creedence Clearwater Revival",
+        "title": "Proud Mary",
+        "why": "Root-fifth 8ths locked to a plain 1-and-3 kick"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Hal Leonard Bass Method Complete Edition, 1998",
+        "url": "",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Toni Bechtold et al., The Lucerne Groove Library, Behavior Research Methods, 2026",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "repetition, interplay"
+      },
+      {
+        "source": "No dedicated classic-rock bass method found beyond general rock chapters; section detail drawn from recordings",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "low",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Rock/Bass/hard-rock",
+    "genre": "Rock",
+    "instrument": "Bass",
+    "style": "hard-rock",
+    "app_id": null,
+    "also_called": [
+      "heavy-rock-bass",
+      "riff-bass"
+    ],
+    "era_region": "UK and US, about 1969-1985",
+    "tempo_bpm": [
+      110,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (squared-off 8ths)",
+    "setup": "Precision Bass or a humbucker bass with a pick or fingers, fresh roundwounds, overdrive from the amp, tone bright enough to cut under the guitar",
+    "skeleton": "The bass doubles the guitar riff's root movement in 8ths, hitting the same accents as the kick; under sustained chords it pedals the root with a b7 or fifth, and it never plays a different rhythm from the riff.",
+    "figure_length_bars": 2,
+    "repetition": "Strict doubling of the riff for as long as the riff lasts, usually 4 or 8 bars",
+    "variation": "Adds an octave at the riff's peak, a chromatic approach into the next chord, or a dead note where the guitar mutes",
+    "phrase_ends": "Bar 4 ends on the riff's last accent with a chromatic approach; bar 8 climbs 5, 6, b7, A into the chorus",
+    "sections": {
+      "intro": "Doubles the riff alone or with the kit, no fills",
+      "verse": "Riff-locked 8ths with the root on each kick accent",
+      "pre_chorus": "Climbs stepwise, then cuts on beat 4",
+      "chorus": "Doubles the chorus riff, adds octaves at phrase ends",
+      "bridge": "Holds a pedal root or drops out for the clean section",
+      "breakdown": "Plays only the riff's first note per bar, or rests",
+      "solo": "Pedals the root under the solo with a fill every 4 bars",
+      "outro": "Riff repeat into a unison stop"
+    },
+    "dynamics": "Every riff note 8-9, ghost dead notes 3, approach notes 5, no light 8ths",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Roots and fifths with b7 colour under mixolydian riffs; octave doubling at section peaks; chromatic approach into each new chord",
+    "interplay": "Shares the riff's accent map with the kick and guitar; leaves the top of the arrangement to the vocal",
+    "fake_signs": [
+      "Playing a different rhythm from the guitar riff",
+      "A clean, thin tone under a distorted guitar",
+      "Fills in every bar instead of at the riff's seams",
+      "Sustained notes where the riff needs 8th attack",
+      "No octave lift in the chorus"
+    ],
+    "references": [
+      {
+        "artist": "AC/DC",
+        "title": "Back in Black",
+        "why": "Riff-doubling 8ths with a locked kick"
+      },
+      {
+        "artist": "Guns N' Roses",
+        "title": "Welcome to the Jungle",
+        "why": "Verse restraint into an octave-heavy chorus"
+      },
+      {
+        "artist": "Deep Purple",
+        "title": "Highway Star",
+        "why": "Fast riff doubling with a driving 8th pulse"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Hal Leonard Bass Method Complete Edition, 1998",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Toni Bechtold et al., The Lucerne Groove Library, Behavior Research Methods, 2026",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "interplay, repetition"
+      },
+      {
+        "source": "No dedicated hard-rock bass method found; the section shape is drawn from recordings and general rock practice",
+        "url": "",
+        "supports": "sections, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "low",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Rock/Bass/garage-rock",
+    "genre": "Rock",
+    "instrument": "Bass",
+    "style": "garage-rock",
+    "app_id": null,
+    "also_called": [
+      "garage-punk-bass",
+      "sixties-garage-bass"
+    ],
+    "era_region": "US and UK, 1963-1968 and revived from 2001",
+    "tempo_bpm": [
+      110,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (loose 8ths, slightly ahead of the kit)",
+    "setup": "Flatwound or old roundwound strings on a short-scale or Precision bass, fingers, tone half closed, small valve combo",
+    "skeleton": "Root on 1 and 3, fifth on 2, root again on 4, played as plain 8ths or quarter notes behind a simple backbeat; there is no melodic fill, only the chord roots with an occasional fifth.",
+    "figure_length_bars": 2,
+    "repetition": "One cell for the whole song, with the last bar of a section changing one note",
+    "variation": "Moves the beat-2 fifth to beat 4, adds a dead note on the 'and' of 4, or drops to the root an octave down",
+    "phrase_ends": "Bar 4 ends on a dead note or a single root; bar 8 walks b7 to A into the chorus",
+    "sections": {
+      "intro": "Roots only, or rests while the guitar plays",
+      "verse": "Root-fifth quarter or 8th notes, no fills",
+      "pre_chorus": "Usually absent; a 2-bar climb when present",
+      "chorus": "Roots with an octave on the last beat",
+      "bridge": "Holds the root or drops out",
+      "breakdown": "Rests, then a 2-beat pickup",
+      "solo": "The verse cell, unchanged",
+      "outro": "Riff repeat into a stop"
+    },
+    "dynamics": "Every note 7-8, dead notes 3, no ghost clutter",
+    "register": "MIDI 28..52 (E1 to E3; middle C = 60 = C3)",
+    "harmony": "Roots and fifths only, with a b7 on the last bar of a section; no extensions",
+    "interplay": "Thumps with the kick on 1 and 3; leaves the midrange entirely to the guitar and vocal",
+    "fake_signs": [
+      "A busy melodic bass under a two-chord garage riff",
+      "Bright modern roundwounds and a scooped midrange",
+      "Playing through the section changes without a single dead note",
+      "Fills that pull focus from the vocal",
+      "Quantized 16th-note runs"
+    ],
+    "references": [
+      {
+        "artist": "The Kinks",
+        "title": "You Really Got Me",
+        "why": "Root-fifth bass under a two-chord riff"
+      },
+      {
+        "artist": "The Sonics",
+        "title": "Have Love Will Travel",
+        "why": "Plain roots and a loose, live feel"
+      },
+      {
+        "artist": "The Strokes",
+        "title": "Last Nite",
+        "why": "Dry picked 8ths locked to a simple kit"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Hal Leonard Bass Method Complete Edition, 1998",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Toni Bechtold et al., The Lucerne Groove Library, Behavior Research Methods, 2026",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated garage-rock bass method found; section and variation detail drawn from 1960s singles",
+        "url": "",
+        "supports": "sections, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Rock/Bass/punk",
+    "genre": "Rock",
+    "instrument": "Bass",
+    "style": "punk",
+    "app_id": null,
+    "also_called": [
+      "first-wave-punk-bass",
+      "hardcore-bass"
+    ],
+    "era_region": "US and UK, 1976-present",
+    "tempo_bpm": [
+      160,
+      200
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (strictly straight 8ths)",
+    "setup": "Precision Bass with a pick, fresh roundwounds, tone wide open, amp just breaking up",
+    "skeleton": "Straight 8th roots with the fifth or octave on the last 8th of each bar, locked to a 1-and-3 kick; the line is almost entirely root, with no rests and no sustained notes.",
+    "figure_length_bars": 2,
+    "repetition": "The same 8th-note root pattern for the entire verse, varied only in the last bar before a section",
+    "variation": "Adds a fifth or octave on the last 8th, a chromatic approach into the chorus, or a dead note on the 'and' of 4",
+    "phrase_ends": "Bar 4 ends with a fifth on the last 8th; bar 8 climbs 5, 6, b7, A into the chorus",
+    "sections": {
+      "intro": "Roots with the riff, no fills",
+      "verse": "Straight 8th roots on 1 and 3 with a fifth at the bar end",
+      "pre_chorus": "Walks up in 8ths, then a beat-4 stop",
+      "chorus": "Roots with octaves on the last 8th, still 8ths throughout",
+      "bridge": "Holds the root or drops out for 2 bars",
+      "breakdown": "Rests, then a 2-beat pickup",
+      "solo": "Verse pattern with no extra fills",
+      "outro": "Roots into a unison stop"
+    },
+    "dynamics": "Every note 8, no ghosts, no dynamic dip between sections",
+    "register": "MIDI 28..52 (E1 to E3; middle C = 60 = C3)",
+    "harmony": "Roots, fifths and octaves only; no extensions, no chromatic passing tones except at section seams",
+    "interplay": "Locks to the kick on 1 and 3 and drives the 8th pulse with the hats; leaves the top to the guitar and vocal",
+    "fake_signs": [
+      "Sustained notes or half-time feel",
+      "Melodic fills in the verse",
+      "A clean, soft tone that disappears under the guitars",
+      "Swing in the 8ths",
+      "Dropping out at the chorus"
+    ],
+    "references": [
+      {
+        "artist": "Ramones",
+        "title": "Blitzkrieg Bop",
+        "why": "Unbroken 8th roots at speed"
+      },
+      {
+        "artist": "Sex Pistols",
+        "title": "Anarchy in the U.K.",
+        "why": "Picked 8ths locked to a hard backbeat"
+      },
+      {
+        "artist": "Bad Religion",
+        "title": "American Jesus",
+        "why": "Fast root-8th drive with a fifth at the seam"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Hal Leonard Bass Method Complete Edition, 1998",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Toni Bechtold et al., The Lucerne Groove Library, Behavior Research Methods, 2026",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "interplay, repetition"
+      },
+      {
+        "source": "No dedicated punk bass method found; section behaviour drawn from recordings",
+        "url": "",
+        "supports": "sections, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Rock/Bass/pop-punk",
+    "genre": "Rock",
+    "instrument": "Bass",
+    "style": "pop-punk",
+    "app_id": null,
+    "also_called": [
+      "skate-punk-bass",
+      "melodic-punk-bass"
+    ],
+    "era_region": "US, 1994-present",
+    "tempo_bpm": [
+      150,
+      190
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (click-tight 8ths)",
+    "setup": "Precision or Jazz Bass with a pick, bright roundwounds, compressed and slightly overdriven, midrange forward",
+    "skeleton": "Straight 8th roots with octave pops on the 'and' of 2 and the last 8th of the bar, locked to a 1-and-3 kick; the line is busier than punk but still root-based, and it doubles the guitar's palm-muted pulse.",
+    "figure_length_bars": 2,
+    "repetition": "A 2-bar cell repeats through the verse, with an octave lift in the chorus",
+    "variation": "Adds an octave on the 'and' of 2, a fifth on beat 4, or a chromatic approach into the chorus",
+    "phrase_ends": "Bar 4 walks 5, 6 in its last beat; bar 8 climbs 5, 6, b7, A into the chorus",
+    "sections": {
+      "intro": "Roots or rests under the guitar hook",
+      "verse": "8th roots with octave pops, locked to the kick",
+      "pre_chorus": "Climbs stepwise, then a beat-4 stop",
+      "chorus": "8th roots with octaves on every 'and' of 2 and 4",
+      "bridge": "Holds a root or drops out for the clean part",
+      "breakdown": "Rests, then a 2-beat pickup",
+      "solo": "Verse cell with an octave at the seam",
+      "outro": "Roots into a stop"
+    },
+    "dynamics": "Roots 8, octaves 8, approach notes 5, no ghost clutter",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Roots, fifths and octaves under power chords; occasional b7 and chromatic approach at seams",
+    "interplay": "Doubles the guitar's 8th pulse and locks to the kick; leaves room for the vocal hook",
+    "fake_signs": [
+      "Only downbeats at 170 BPM",
+      "A dull, mid-scooped tone that vanishes under the guitars",
+      "No octave lift in the chorus",
+      "Sustained notes where the style needs 8th attack",
+      "Fills that break the palm-muted pulse"
+    ],
+    "references": [
+      {
+        "artist": "blink-182",
+        "title": "All the Small Things",
+        "why": "Picked 8ths with octave lifts into the chorus"
+      },
+      {
+        "artist": "Green Day",
+        "title": "Basket Case",
+        "why": "Fast root-8th drive with a walking seam fill"
+      },
+      {
+        "artist": "Sum 41",
+        "title": "Fat Lip",
+        "why": "Section-switching 8th roots with a hard stop"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Hal Leonard Bass Method Complete Edition, 1998",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Toni Bechtold et al., The Lucerne Groove Library, Behavior Research Methods, 2026",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "interplay, repetition"
+      },
+      {
+        "source": "No dedicated pop-punk bass method found; section shape drawn from recordings and general rock practice",
+        "url": "",
+        "supports": "sections, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "low",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Rock/Bass/grunge",
+    "genre": "Rock",
+    "instrument": "Bass",
+    "style": "grunge",
+    "app_id": null,
+    "also_called": [
+      "seattle-bass",
+      "nineties-alt-bass"
+    ],
+    "era_region": "US Pacific Northwest, 1988-1996",
+    "tempo_bpm": [
+      90,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (loose 8ths, behind the beat)",
+    "setup": "Precision Bass or a short-scale bass, often tuned down a whole step or to drop D, flat or dead roundwounds, fingers, dark tone with fuzz available for the loud sections",
+    "skeleton": "Roots follow the guitar riff rather than the kick, held long in the quiet verse and played as 8ths in the chorus; the line sits low, uses b3 and b7 under minor riffs, and avoids fills.",
+    "figure_length_bars": 2,
+    "repetition": "The riff's root pattern repeats for a whole section; verse and chorus use the same notes at different lengths and volumes",
+    "variation": "Lengthens a note, adds a dead note before the backbeat, or drops an octave at the chorus entry",
+    "phrase_ends": "Bar 4 holds the root through the bar; bar 8 plays b7 to A into the chorus",
+    "sections": {
+      "intro": "Holds the root or rests under a clean guitar",
+      "verse": "Long roots with b3 colour, behind the beat",
+      "pre_chorus": "Climbs stepwise and doubles the snare build",
+      "chorus": "8th roots with a fuzz tone, locked to the guitar",
+      "bridge": "Pedals one note or drops out",
+      "breakdown": "Rests, then a single low root",
+      "solo": "Pedals the root under the noise lead",
+      "outro": "Holds the root and lets it ring or stops dead"
+    },
+    "dynamics": "Verse notes 5-6, chorus 8-9, dead notes 3, no light ghost notes",
+    "register": "MIDI 28..50 (E1 to D3; middle C = 60 = C3)",
+    "harmony": "Roots, b3, 5 and b7 under minor and mixolydian riffs; no extensions, no melodic passing tones",
+    "interplay": "Follows the guitar riff and leaves the kick to the drums; the long verse notes leave room for the vocal",
+    "fake_signs": [
+      "Bright, clean bass under a distorted guitar",
+      "Busy melodic fills in a quiet verse",
+      "Identical note lengths in verse and chorus",
+      "Playing on top of the vocal instead of under it",
+      "No low tuning or dark tone"
+    ],
+    "references": [
+      {
+        "artist": "Nirvana",
+        "title": "Smells Like Teen Spirit",
+        "why": "Riff-following roots with a quiet-to-loud length change"
+      },
+      {
+        "artist": "Pearl Jam",
+        "title": "Even Flow",
+        "why": "Loose, behind-the-beat roots under a busy guitar"
+      },
+      {
+        "artist": "Alice in Chains",
+        "title": "Man in the Box",
+        "why": "Dark, sustained roots in the verse and a heavier chorus"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Hal Leonard Bass Method Complete Edition, 1998",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Toni Bechtold et al., The Lucerne Groove Library, Behavior Research Methods, 2026",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "interplay"
+      },
+      {
+        "source": "No dedicated grunge bass method found; section and variation detail drawn from recordings",
+        "url": "",
+        "supports": "sections, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Rock/Bass/alt-indie-rock",
+    "genre": "Rock",
+    "instrument": "Bass",
+    "style": "alt-indie-rock",
+    "app_id": "indiePick",
+    "also_called": [
+      "indie-rock-bass",
+      "college-rock-bass",
+      "picked-alt-bass"
+    ],
+    "era_region": "US and UK, 1983-present",
+    "tempo_bpm": [
+      110,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (even 8ths, slight push in the chorus)",
+    "setup": "Jazz Bass or a bright humbucker bass with a pick, roundwounds, tone open, light compression and a clean amp",
+    "skeleton": "A picked 8th-note line that moves between root, fifth and octave, adding a chromatic approach at the end of each 2-bar phrase; the bass carries a counter-melody under the vocal rather than only marking roots.",
+    "figure_length_bars": 2,
+    "repetition": "A 2-bar melodic cell repeats through the verse, with a new cell for the chorus",
+    "variation": "Swaps the fifth for an octave, adds a chromatic approach, or rests for a beat before the chorus",
+    "phrase_ends": "Bar 4 approaches the next root from a semitone below; bar 8 climbs 5, 6, b7, A into the chorus",
+    "sections": {
+      "intro": "States the hook alone or with the guitar",
+      "verse": "Picked 8ths moving root, fifth, octave, with space for the vocal",
+      "pre_chorus": "Climbs stepwise, then a 1-beat stop",
+      "chorus": "Octave pops and a busier 8th line",
+      "bridge": "Sparse, often bass and vocal, drums out",
+      "breakdown": "Holds a root or plays a 2-note pedal",
+      "solo": "Repeats the verse cell with an octave lift",
+      "outro": "Returns to the intro hook or ends on a stop"
+    },
+    "dynamics": "Verse 6-7, chorus 8, approach notes 5, dead notes 4",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Roots, fifths, octaves and 3rds under major and minor chords, with chromatic approaches and occasional 6 or 9 colour",
+    "interplay": "Moves around the kick rather than doubling it; the line answers the vocal and leaves the guitar's midrange alone",
+    "fake_signs": [
+      "Whole notes under a moving kick",
+      "No chromatic approach at phrase ends",
+      "A dull tone that cannot be heard under the guitar",
+      "The same cell in verse and chorus",
+      "Fills that collide with the vocal"
+    ],
+    "references": [
+      {
+        "artist": "R.E.M.",
+        "title": "The One I Love",
+        "why": "Melodic picked 8ths under a dry backbeat"
+      },
+      {
+        "artist": "Pixies",
+        "title": "Debaser",
+        "why": "Counter-melody bass that carries the hook"
+      },
+      {
+        "artist": "The Cure",
+        "title": "A Forest",
+        "why": "Even 8th pulse with a driving picked tone"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Hal Leonard Bass Method Complete Edition, 1998",
+        "url": "",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Toni Bechtold et al., The Lucerne Groove Library, Behavior Research Methods, 2026",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "repetition, interplay"
+      },
+      {
+        "source": "Michael Azerrad, Our Band Could Be Your Life, 2001",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Rock/Bass/halftime-rock",
+    "genre": "Rock",
+    "instrument": "Bass",
+    "style": "halftime-rock",
+    "app_id": null,
+    "also_called": [
+      "half-time-rock-bass",
+      "heavy-halftime-bass"
+    ],
+    "era_region": "US and UK, 1971-present",
+    "tempo_bpm": [
+      70,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none (straight, heavily behind the beat)",
+    "setup": "Precision Bass or a down-tuned bass, flatwounds or dead roundwounds, fingers, fuzz available for the peak sections",
+    "skeleton": "Long roots on 1 and the 'and' of 2, held through beat 3 under the snare, with a fifth or octave only at the end of a 4-bar phrase; the line leaves beat 4 empty and lets the riff fill the space.",
+    "figure_length_bars": 2,
+    "repetition": "One held-note cell for 8 or 16 bars while guitars layer above it",
+    "variation": "Adds an octave on the last beat of a 4-bar phrase, a dead note before the snare, or a chromatic drop into the chorus",
+    "phrase_ends": "Bar 4 holds the root; bar 8 drops b7 to A into the next section",
+    "sections": {
+      "intro": "Root drone under the riff",
+      "verse": "Long roots on 1 and the 'and' of 2",
+      "pre_chorus": "Climbs in whole notes, then a bar of space",
+      "chorus": "Heavier root with an octave at the phrase end",
+      "bridge": "One pedal note, no movement",
+      "breakdown": "Rests or holds a single low note",
+      "solo": "Pedals the root",
+      "outro": "Holds the tonic and lets it ring"
+    },
+    "dynamics": "Roots 7-8, octaves 8, dead notes 3, no busy 8ths",
+    "register": "MIDI 28..50 (E1 to D3; middle C = 60 = C3)",
+    "harmony": "Roots and fifths, with b7 colour at phrase ends; no extensions",
+    "interplay": "Hits 1 and the 'and' of 2 with the kick, then stays out of beat 3 so the snare and riff can speak",
+    "fake_signs": [
+      "8th-note roots filling the space",
+      "Playing on beat 4, which the style leaves open",
+      "A thin tone that cannot carry the low end alone",
+      "No dynamic change between quiet and peak sections",
+      "Melodic fills under the riff"
+    ],
+    "references": [
+      {
+        "artist": "Led Zeppelin",
+        "title": "When the Levee Breaks",
+        "why": "Long held roots under a huge half-time backbeat"
+      },
+      {
+        "artist": "Queens of the Stone Age",
+        "title": "No One Knows",
+        "why": "Root pedal with octave lifts at the seams"
+      },
+      {
+        "artist": "Soundgarden",
+        "title": "Fell on Black Days",
+        "why": "Sparse, dark roots under a slow groove"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Hal Leonard Bass Method Complete Edition, 1998",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Toni Bechtold et al., The Lucerne Groove Library, Behavior Research Methods, 2026",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "interplay, repetition"
+      },
+      {
+        "source": "No dedicated half-time rock bass method found; section detail drawn from recordings",
+        "url": "",
+        "supports": "sections, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Rock/Bass/southern-rock",
+    "genre": "Rock",
+    "instrument": "Bass",
+    "style": "southern-rock",
+    "app_id": null,
+    "also_called": [
+      "southern-boogie-bass",
+      "swamp-bass"
+    ],
+    "era_region": "US South, 1969-1979",
+    "tempo_bpm": [
+      80,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light shuffle in the 8ths, long eighth around 58-62 percent on boogie cuts",
+    "setup": "Precision Bass with flatwounds, fingers, tone warm and round, valve amp",
+    "skeleton": "A boogie walk under each chord: root, fifth, sixth and b7 in 8ths, with the root returning on beat 1; the line moves continuously but stays below MIDI 50 and never plays the melody.",
+    "figure_length_bars": 2,
+    "repetition": "The boogie figure repeats per chord, so it transposes with the progression rather than looping one bar",
+    "variation": "Changes the order of the walk, adds a chromatic approach into the next chord, or drops to a whole note at the chorus",
+    "phrase_ends": "Bar 4 walks 5, 6, b7, A into the next chord; bar 8 does the same an octave lower",
+    "sections": {
+      "intro": "Roots or the boogie walk alone under the guitar",
+      "verse": "Boogie walk under each chord, locked to the kick",
+      "pre_chorus": "Walks up stepwise, then holds",
+      "chorus": "Simplifies to roots and octaves for width",
+      "bridge": "Whole notes under the organ break",
+      "breakdown": "Rests, then a 2-beat pickup",
+      "solo": "Boogie walk under the guitar solo, with a fill at each 4-bar seam",
+      "outro": "Vamps the walk and fades or ends on the tonic"
+    },
+    "dynamics": "Walk notes 6-7, beat-1 root 8, approach notes 5, no ghosts",
+    "register": "MIDI 28..50 (E1 to D3; middle C = 60 = C3)",
+    "harmony": "Root, 5, 6 and b7 under major and dominant chords; chromatic approach at chord changes; no extensions",
+    "interplay": "Locks to the kick on 1 and 3 while the second guitar and organ fill the holes; the walk leaves the vocal's midrange clear",
+    "fake_signs": [
+      "Straight root-8ths where the style wants a boogie walk",
+      "A walk that ignores the chord change",
+      "Busy upper-register fills",
+      "A thin tone with no low-end weight",
+      "The same figure in verse and chorus"
+    ],
+    "references": [
+      {
+        "artist": "Lynyrd Skynyrd",
+        "title": "Sweet Home Alabama",
+        "why": "Boogie walk under a plain backbeat"
+      },
+      {
+        "artist": "The Allman Brothers Band",
+        "title": "Ramblin' Man",
+        "why": "Melodic boogie bass under twin guitars and organ"
+      },
+      {
+        "artist": "ZZ Top",
+        "title": "La Grange",
+        "why": "Shuffle-boogie root motion with a dry tone"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Building Walking Bass Lines, 1995",
+        "url": "",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Toni Bechtold et al., The Lucerne Groove Library, Behavior Research Methods, 2026",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "interplay, repetition"
+      },
+      {
+        "source": "No dedicated southern-rock bass method found; section detail drawn from recordings",
+        "url": "",
+        "supports": "sections, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "low",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Rock/Bass/post-rock",
+    "genre": "Rock",
+    "instrument": "Bass",
+    "style": "post-rock",
+    "app_id": null,
+    "also_called": [
+      "instrumental-rock-bass",
+      "crescendo-bass"
+    ],
+    "era_region": "US, UK and Canada, 1991-present",
+    "tempo_bpm": [
+      80,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      },
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (even, long notes)",
+    "setup": "Precision Bass or a baritone bass, roundwounds, fingers or a pick, clean amp with a fuzz pedal for the peaks",
+    "skeleton": "A single held root or a two-note pedal (root and fifth) repeated for 8 or 16 bars; the note lengths grow shorter as the arrangement builds, and the bass adds an octave only at the peak.",
+    "figure_length_bars": 2,
+    "repetition": "Extremely strict: the same figure returns at several dynamic levels, and the build is made by guitar layers and drum density",
+    "variation": "Shortens the held note, adds an octave at the peak, or drops to a dead note before a re-entry",
+    "phrase_ends": "Bar 4 stays plain; bar 8 or the last bar of a 16-bar build adds an octave and a chromatic lift into the peak",
+    "sections": {
+      "intro": "Rests or holds one root under the clean guitar",
+      "verse": "Held root and fifth, no movement",
+      "pre_chorus": "Repeats the root in half notes as the drums enter",
+      "chorus": "8th roots with an octave at the phrase end",
+      "bridge": "One pedal note or silence",
+      "breakdown": "Rests while the guitar or piano plays alone",
+      "solo": "Pedals the root under the layered lead",
+      "outro": "Returns to the held root and decays"
+    },
+    "dynamics": "Quiet 3-4, build 5-6, peak 8-9, no ghosts",
+    "register": "MIDI 28..50 (E1 to D3; middle C = 60 = C3)",
+    "harmony": "Roots and fifths, with an octave at the peak; modal vamps and pedals rather than functional chord motion",
+    "interplay": "Locks to the kick in the build and peak; leaves the whole midrange to the layered guitars",
+    "fake_signs": [
+      "Busy melodic bass under a drone",
+      "A build made only by turning up",
+      "New notes in every bar instead of a pedal",
+      "Fills during the quiet section",
+      "A peak that arrives without the 8-bar ramp"
+    ],
+    "references": [
+      {
+        "artist": "Explosions in the Sky",
+        "title": "Your Hand in Mine",
+        "why": "Held root that grows into an 8th-note peak"
+      },
+      {
+        "artist": "Mogwai",
+        "title": "Take Me Somewhere Nice",
+        "why": "Sparse pedal bass under a slow crescendo"
+      },
+      {
+        "artist": "Godspeed You! Black Emperor",
+        "title": "Storm",
+        "why": "Repeating root figure that gains weight over many bars"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated post-rock bass method found; the idiom is drawn from recordings and general rock practice",
+        "url": "",
+        "supports": "skeleton, sections, variation, harmony"
+      },
+      {
+        "source": "Toni Bechtold et al., The Lucerne Groove Library, Behavior Research Methods, 2026",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "repetition"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "interplay, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low"
+    }
+  }
+]

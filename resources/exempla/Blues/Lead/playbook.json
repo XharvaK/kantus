@@ -1,0 +1,589 @@
+[
+  {
+    "id": "Blues/Lead/chicago-shuffle",
+    "genre": "Blues",
+    "instrument": "Lead",
+    "style": "chicago-shuffle",
+    "app_id": null,
+    "also_called": [
+      "chicago-lead",
+      "harp-lead",
+      "west-side-lead"
+    ],
+    "era_region": "US (Chicago), about 1948-1965",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "shuffle",
+    "swing": "heavy triplet shuffle, long eighth about 62-66%",
+    "setup": "Amplified harmonica or a clean electric guitar into a small amp; the lead is treated like a singer, with hand vibrato or a wide finger vibrato and a percussive attack on the first note.",
+    "skeleton": "A call phrase that starts on the tonic, bends into the flat third on the middle triplet of beat 2, passes through the fourth and holds the fifth on beat 3, then answers with a flat seventh on the swung eighth of beat 4. Rests sit where the voice would breathe.",
+    "figure_length_bars": 1,
+    "repetition": "The call phrase repeats at the end of each vocal line, but the answer note changes; the lead never plays through the whole verse.",
+    "variation": "Moves the answer from the flat seventh to the sixth, bends the flat third from a half step below, or repeats the phrase an octave down for one chorus.",
+    "phrase_ends": "Bar 4: the answer falls to the fifth. Bar 8: a four-note descent from the flat seventh to the tonic, with the last note held.",
+    "sections": {
+      "intro": "A solo call over the I chord, with the band entering on the last bar.",
+      "verse": "One call and one answer per vocal line, the middle of the bar left empty.",
+      "pre_chorus": "Last two bars: a repeated flat third and a held fifth into the chorus.",
+      "chorus": "The same phrases an octave higher, with more vibrato and a longer final note.",
+      "bridge": "Stop-time: one held note on beat 1, then silence.",
+      "breakdown": "Tacet, or a single long tonic under the voice.",
+      "solo": "The lead takes 12 or 24 bars, building from single notes to bends and fast triplets.",
+      "outro": "A repeated call over the turnaround, then a final tonic on beat 1."
+    },
+    "dynamics": "Opening note 7-8, the answer 6; bends swell rather than accent and the rests are as deliberate as the notes.",
+    "register": "MIDI 55..84 (G3 to C6; middle C = 60 = C3)",
+    "harmony": "Minor pentatonic with the flat fifth as a passing tone and the major third used as a bend target; the flat seventh and sixth are the resting tones over the dominant chords.",
+    "interplay": "Answers the voice and leaves the first beat of each line to the singer; the lead and the guitar never play the same answer at the same time.",
+    "fake_signs": [
+      "A continuous line with no rests for the voice",
+      "Straight eighth-note phrasing with no triplet swing",
+      "Every phrase starting on the tonic",
+      "No bend into the flat third",
+      "A clean classical tone with no amp grit"
+    ],
+    "references": [
+      {
+        "artist": "Little Walter",
+        "title": "Juke",
+        "why": "The harp lead as a singer, with bends and space"
+      },
+      {
+        "artist": "Muddy Waters",
+        "title": "Hoochie Coochie Man",
+        "why": "Short slide-guitar answers around a stop-time vocal"
+      },
+      {
+        "artist": "Otis Rush",
+        "title": "I Can't Quit You Baby",
+        "why": "Slow bends and a minor-tinged call"
+      },
+      {
+        "artist": "Sonny Boy Williamson II",
+        "title": "Eyesight to the Blind",
+        "why": "A harp line that answers the voice in short phrases"
+      }
+    ],
+    "sources": [
+      {
+        "source": "John Ganapes, Blues You Can Use (Hal Leonard)",
+        "url": "",
+        "supports": "skeleton, variation, harmony"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book (Sher Music), 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Robert Palmer, Deep Blues, 1981",
+        "url": "",
+        "supports": "era_region, sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Blues/Lead/texas-shuffle",
+    "genre": "Blues",
+    "instrument": "Lead",
+    "style": "texas-shuffle",
+    "app_id": null,
+    "also_called": [
+      "texas-lead",
+      "t-bone-lead",
+      "single-string-blues"
+    ],
+    "era_region": "US (Texas and California), about 1945-1960",
+    "tempo_bpm": [
+      100,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "shuffle",
+    "swing": "flowing triplet shuffle, long eighth about 58-62%",
+    "setup": "Clean single-string electric guitar, neck pickup, light strings and a soft pick attack; a little reverb and no distortion. The line is legato and the left hand controls the vibrato.",
+    "skeleton": "A single-string line that starts on the major third, touches the sixth on the swung eighth of beat 2, and descends through the fifth and fourth to the second and tonic; the phrase is legato, with a few notes per beat and a clean attack.",
+    "figure_length_bars": 1,
+    "repetition": "The phrase repeats with a new ending every two bars; the guitar and the voice trade the same call.",
+    "variation": "Adds the flat third as a passing blue note on the swung eighth of beat 1, lifts the beat 3 note from the fourth to the fifth, or answers an octave higher.",
+    "phrase_ends": "Bar 4: the descent stops on the sixth. Bar 8: a chromatic run from the sixth to the tonic, with the last note held.",
+    "sections": {
+      "intro": "A clean single-string phrase over bass and drums, stated twice.",
+      "verse": "One phrase at the end of each vocal line, with the middle of the bar empty.",
+      "pre_chorus": "Last two bars: a sixth-based climb and a chromatic approach into the V.",
+      "chorus": "The same phrases with a fuller tone and a longer final note.",
+      "bridge": "A stop-time chorus or a cadenza over a sustained chord.",
+      "breakdown": "Tacet, or a single held note under the voice.",
+      "solo": "The lead takes 12 or 24 bars, mixing single-string lines with chordal punctuation.",
+      "outro": "A phrase over the turnaround, then a final tonic with the band."
+    },
+    "dynamics": "Phrases 6-7, the last note of a phrase 8; the line stays light and never overpowers the walking bass.",
+    "register": "MIDI 55..86 (G3 to D6; middle C = 60 = C3)",
+    "harmony": "Major and minor pentatonic with the sixth as the resting tone and the flat third as a passing blue note; dominant seventh arpeggios at cadences.",
+    "interplay": "Trades phrases with the voice and leaves the quarter-note walk audible; the lead answers after the vocal line, never during it.",
+    "fake_signs": [
+      "A heavy Chicago backbeat behind a light Texas line",
+      "Every phrase played in one pentatonic box",
+      "No sixth or ninth color",
+      "A distorted tone with no clean edge",
+      "No chromatic approach into the IV or V"
+    ],
+    "references": [
+      {
+        "artist": "T-Bone Walker",
+        "title": "Stormy Monday",
+        "why": "Clean single-string phrasing with jazz-tinged passing notes"
+      },
+      {
+        "artist": "Lowell Fulson",
+        "title": "Reconsider Baby",
+        "why": "A sparse lead that leaves the vocal its space"
+      },
+      {
+        "artist": "Freddie King",
+        "title": "Hide Away",
+        "why": "An instrumental lead built from short repeated phrases"
+      },
+      {
+        "artist": "Lightnin' Hopkins",
+        "title": "Shotgun Blues",
+        "why": "Loose solo phrasing with long rests"
+      }
+    ],
+    "sources": [
+      {
+        "source": "John Ganapes, Blues You Can Use (Hal Leonard)",
+        "url": "",
+        "supports": "skeleton, variation, harmony"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book (Sher Music), 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Robert Palmer, Deep Blues, 1981",
+        "url": "",
+        "supports": "era_region, sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Blues/Lead/slow-blues",
+    "genre": "Blues",
+    "instrument": "Lead",
+    "style": "slow-blues",
+    "app_id": null,
+    "also_called": [
+      "slow-blues-lead",
+      "ballad-lead",
+      "12-8-lead"
+    ],
+    "era_region": "US, 1940s to present",
+    "tempo_bpm": [
+      50,
+      70
+    ],
+    "meters": [
+      {
+        "meter": "12/8",
+        "grouping": "3+3+3+3"
+      }
+    ],
+    "feel": "shuffle",
+    "swing": "12/8 triplet feel, all three eighths played",
+    "setup": "A guitar with heavy strings and a wide, slow vibrato, or a tenor sax with a breathy subtone; the sound is a voice, not a lick machine, and the room is warm.",
+    "skeleton": "The major third is held for a beat, the flat third answers on the second eighth of beat 2, and the fourth lands on beat 3 and rings; the phrase ends on the tonic after a slow bend. Two or three notes carry the whole bar.",
+    "figure_length_bars": 1,
+    "repetition": "The shape returns every bar, but the notes bend differently each pass; the lead follows the vocal rather than repeating a fixed lick.",
+    "variation": "Moves the opening note from the third to the fifth, adds the second on the second eighth of beat 4, or holds one note for a whole bar with vibrato.",
+    "phrase_ends": "Bar 4: the phrase ends on the flat third. Bar 8: a slow descent from the fifth to the tonic, with the last note held and faded.",
+    "sections": {
+      "intro": "A rubato phrase over the I chord, with one long bend and no rhythm-section lock.",
+      "verse": "One short phrase at the end of each vocal line, with the rest of the bar empty.",
+      "pre_chorus": "Last two bars: a held fifth and a slow bend into the chorus.",
+      "chorus": "The same phrases an octave higher and with more vibrato, answering the vocal hook.",
+      "bridge": "Stop-time: one long note on beat 1, then silence for the voice.",
+      "breakdown": "Tacet, or a single held tonic.",
+      "solo": "The lead builds across 12 or 24 bars, starting with long notes and ending with fast triplet runs.",
+      "outro": "A slow V-IV-I cadence, then a final tonic with a wide vibrato."
+    },
+    "dynamics": "Long notes 6-8 with a slow swell; the fast passages stay soft and the silence before a phrase is part of the shape.",
+    "register": "MIDI 53..84 (F3 to C6; middle C = 60 = C3)",
+    "harmony": "Minor and major pentatonic mixed; the flat third bends to the major third, the sixth is the resting tone, and the flat fifth is a passing blue note.",
+    "interplay": "Leaves the middle of the bar to the voice and the organ; answers only when the vocal line has finished and never doubles the piano pad.",
+    "fake_signs": [
+      "A phrase in every bar with no silence",
+      "Straight eighth-note runs in a 55 BPM ballad",
+      "No bend or vibrato on the long notes",
+      "A lead that starts at full intensity",
+      "A thin tone with no sustain"
+    ],
+    "references": [
+      {
+        "artist": "B.B. King",
+        "title": "Sweet Little Angel",
+        "why": "Long bends and vocal-like vibrato over a slow 12/8"
+      },
+      {
+        "artist": "Etta James",
+        "title": "I'd Rather Go Blind",
+        "why": "A ballad lead that answers the voice in short phrases"
+      },
+      {
+        "artist": "Albert King",
+        "title": "As the Years Go Passing By",
+        "why": "Wide string bends and a sparse, singing line"
+      },
+      {
+        "artist": "Ray Charles",
+        "title": "Drown in My Own Tears",
+        "why": "Gospel-tinged slow blues with a vocal-like lead"
+      }
+    ],
+    "sources": [
+      {
+        "source": "John Ganapes, Blues You Can Use (Hal Leonard)",
+        "url": "",
+        "supports": "skeleton, variation, harmony"
+      },
+      {
+        "source": "Jerry Coker, Improvising Jazz (Prentice-Hall), 1964",
+        "url": "",
+        "supports": "skeleton, phrase_ends, dynamics"
+      },
+      {
+        "source": "Robert Palmer, Deep Blues, 1981",
+        "url": "",
+        "supports": "era_region, sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Blues/Lead/jump-blues",
+    "genre": "Blues",
+    "instrument": "Lead",
+    "style": "jump-blues",
+    "app_id": null,
+    "also_called": [
+      "jump-lead",
+      "sax-lead",
+      "shout-lead"
+    ],
+    "era_region": "US, about 1945-1956",
+    "tempo_bpm": [
+      130,
+      180
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "shuffle",
+    "swing": "fast triplet shuffle, long eighth about 60-64%",
+    "setup": "Alto or tenor sax with a bright, hard reed, or a clean guitar doubling the horn line; short tonguing, a fast slide into the first note and no vibrato on the fast passages.",
+    "skeleton": "An arpeggio up the tonic triad in beat 1, a flat-seventh-fifth-third descent in beat 3 and a root at the bar line; every phrase is two bars long and leaves the second bar to the vocal shout.",
+    "figure_length_bars": 2,
+    "repetition": "The riff repeats for the whole head; the lead only changes at the shout chorus.",
+    "variation": "Lifts the top of the opening arpeggio to the sixth, moves the bar-line note to the ninth, or trades the riff with the piano boogie.",
+    "phrase_ends": "Bar 4: the descent stops on the third for a vocal shout. Bar 8: a four-note climb into the shout chorus.",
+    "sections": {
+      "intro": "The riff alone over the rhythm section, with a drum pickup into the vocal.",
+      "verse": "The two-bar riff at the end of each vocal line, with the section tacet in between.",
+      "pre_chorus": "Last two bars: a stop-time hit and a rising figure into the chorus.",
+      "chorus": "The shout chorus: the riff an octave up, harmonised by the section, with a harder attack.",
+      "bridge": "A stop-time break or a bass solo, with the lead tacet.",
+      "breakdown": "One held note on beat 1, then silence.",
+      "solo": "The lead takes 12 or 24 bars over the riff, mixing arpeggios with fast repeated notes.",
+      "outro": "The riff repeated, then a final tonic on beat 1 with the band."
+    },
+    "dynamics": "Even 7-8 with a hard attack, the last note of a phrase cut short; no swell and no long release.",
+    "register": "MIDI 53..86 (F3 to D6; middle C = 60 = C3)",
+    "harmony": "Major and minor pentatonic with the sixth and ninth as color tones; the flat seventh is the shout note and the flat third is a passing tone.",
+    "interplay": "Locks with the horn riff and the piano boogie; leaves the vocal shout its bar and never plays through the whole chorus.",
+    "fake_signs": [
+      "A slow, legato line in a fast jump arrangement",
+      "No arpeggio in the opening phrase",
+      "A held note where the style needs a cut",
+      "No shout-chorus lift",
+      "A lead that plays through the vocal shout"
+    ],
+    "references": [
+      {
+        "artist": "Louis Jordan",
+        "title": "Choo Choo Ch'Boogie",
+        "why": "A sax riff built from arpeggios and repeated notes"
+      },
+      {
+        "artist": "Big Joe Turner",
+        "title": "Shake, Rattle and Roll",
+        "why": "A fast shuffle lead that answers the shout"
+      },
+      {
+        "artist": "Wynonie Harris",
+        "title": "Good Rockin' Tonight",
+        "why": "Short horn-like phrases with a hard cut"
+      },
+      {
+        "artist": "Jimmy Witherspoon",
+        "title": "Ain't Nobody's Business",
+        "why": "A small-group lead that trades with the voice"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Larry Teal, The Art of Saxophone Playing (Summy-Birchard), 1963",
+        "url": "",
+        "supports": "skeleton, dynamics, setup"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book (Sher Music), 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Mark Harrison, Blues Piano (Hal Leonard), 2003",
+        "url": "",
+        "supports": "interplay, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Blues/Lead/blues-rock",
+    "genre": "Blues",
+    "instrument": "Lead",
+    "style": "blues-rock",
+    "app_id": null,
+    "also_called": [
+      "heavy-blues-lead",
+      "british-blues-lead",
+      "power-blues-lead"
+    ],
+    "era_region": "UK and US, 1965 to present",
+    "tempo_bpm": [
+      100,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none on the straight version; the shuffle version keeps the same lines with a triplet feel",
+    "setup": "Overdriven electric guitar with a wah or a heavy vibrato, or a distorted harmonica; the line is built for speed and volume and the amp is part of the sound.",
+    "skeleton": "A minor-pentatonic riff that starts on the tonic, moves to the flat third on the 'and' of 2, holds the fourth and lands on the fifth on the 'and' of 4; the phrase repeats with a new ending on each pass.",
+    "figure_length_bars": 1,
+    "repetition": "The riff repeats for a whole verse; the lead saves the fast runs for the solo and the last chorus.",
+    "variation": "Adds the flat third on the 'and' of 1, adds the fifth on the 'and' of 3, or moves the whole phrase up an octave for the chorus.",
+    "phrase_ends": "Bar 4: the phrase stops on the fourth. Bar 8: a three-note climb from the fifth to the octave, with the last note held.",
+    "sections": {
+      "intro": "The riff alone or doubled by the rhythm guitar, with the band entering after two bars.",
+      "verse": "Short answers between vocal lines, the riff left to the rhythm guitar.",
+      "pre_chorus": "Last two bars: a held note and a fast pickup into the chorus.",
+      "chorus": "The riff an octave up, with a wider vibrato and a louder amp.",
+      "bridge": "Half-time held notes or a stop-time break.",
+      "breakdown": "Tacet under the organ, or one long note.",
+      "solo": "The lead takes 12 or 24 bars, building from long notes to fast pentatonic runs.",
+      "outro": "A final unison riff, a held note, or a live-style crash ending."
+    },
+    "dynamics": "Attacks 8-9, the fast runs 6-7; the lead builds across the solo instead of starting at full intensity.",
+    "register": "MIDI 52..88 (E3 to E6; middle C = 60 = C3)",
+    "harmony": "Minor pentatonic with the flat fifth as a passing tone and the major third as a bend target; no modal playing and no jazz extensions.",
+    "interplay": "Locks with the riff and the kick, leaves the vocal midrange open, and answers the organ only at phrase ends.",
+    "fake_signs": [
+      "A clean tone with no overdrive",
+      "A different lick every bar with no repetition",
+      "No dynamic arc across a 24-bar solo",
+      "The lead playing through the vocal",
+      "A jazz vocabulary over a straight rock riff"
+    ],
+    "references": [
+      {
+        "artist": "Cream",
+        "title": "Crossroads",
+        "why": "A fast shuffle solo that builds across choruses"
+      },
+      {
+        "artist": "Stevie Ray Vaughan",
+        "title": "Pride and Joy",
+        "why": "A Texas shuffle lead with a heavy attack"
+      },
+      {
+        "artist": "Led Zeppelin",
+        "title": "Since I've Been Loving You",
+        "why": "Slow blues-rock phrasing with long bends"
+      },
+      {
+        "artist": "ZZ Top",
+        "title": "La Grange",
+        "why": "A riff-based solo that stays inside the groove"
+      }
+    ],
+    "sources": [
+      {
+        "source": "John Ganapes, Blues You Can Use (Hal Leonard)",
+        "url": "",
+        "supports": "skeleton, variation, harmony"
+      },
+      {
+        "source": "Jerry Coker, Improvising Jazz (Prentice-Hall), 1964",
+        "url": "",
+        "supports": "skeleton, phrase_ends"
+      },
+      {
+        "source": "Robert Palmer, Deep Blues, 1981",
+        "url": "",
+        "supports": "era_region, sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Blues/Lead/soul-blues",
+    "genre": "Blues",
+    "instrument": "Lead",
+    "style": "soul-blues",
+    "app_id": null,
+    "also_called": [
+      "memphis-lead",
+      "soul-lead",
+      "chitlin-circuit-lead"
+    ],
+    "era_region": "US (Memphis, Chicago), about 1965-1980",
+    "tempo_bpm": [
+      72,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths over a two-beat feel",
+    "setup": "Clean guitar or a soft tenor sax with a vocal-like vibrato and a warm midrange; the lead answers the singer rather than competing with the horn chart.",
+    "skeleton": "The sixth enters on the 'and' of 1, the fifth is held on beat 3 and the major third answers on the 'and' of 4; the phrase is short and sung, and the next bar is left to the voice.",
+    "figure_length_bars": 1,
+    "repetition": "The answer repeats at the end of each vocal line and stays out of the horn chart's way.",
+    "variation": "Adds the flat third on the 'and' of 2, lifts the last note from the third to the sixth, or drops out for a whole chorus.",
+    "phrase_ends": "Bar 4: the phrase ends on the major third. Bar 8: a two-note slide into the tonic under the horn cadence.",
+    "sections": {
+      "intro": "The horn riff carries the intro; the lead adds one answer on the last bar.",
+      "verse": "One short answer at the end of each line, with the middle of the bar empty.",
+      "pre_chorus": "Last two bars: a rising sixth and a stop before the chorus.",
+      "chorus": "A fuller phrase an octave higher, answering the vocal hook.",
+      "bridge": "A gospel-tinged held note under the organ swell.",
+      "breakdown": "Tacet, or one soft tonic.",
+      "solo": "The lead takes 12 bars over the verse groove, with the horns playing pads.",
+      "outro": "A short slide under the horn cadence, then a final tonic with the band."
+    },
+    "dynamics": "Soft 5-6, the last note of a phrase 7; the lead never rises above the vocal and the rests are deliberate.",
+    "register": "MIDI 55..84 (G3 to C6; middle C = 60 = C3)",
+    "harmony": "Major and minor pentatonic mixed, with the sixth and ninth as the resting tones and the major third as the soul color; the flat third is a passing note only.",
+    "interplay": "Leaves the midrange to the horns and the voice, answers after the vocal line, and never doubles the horn chart.",
+    "fake_signs": [
+      "A loud blues-rock lead over a soul vocal",
+      "The lead playing in the same register as the horns",
+      "A busy solo under the vocal hook",
+      "No space between the phrases",
+      "A dry tone with no warmth"
+    ],
+    "references": [
+      {
+        "artist": "Bobby Bland",
+        "title": "Ain't No Love in the Heart of the City",
+        "why": "A vocal-like lead answering a horn chart"
+      },
+      {
+        "artist": "Albert King",
+        "title": "Born Under a Bad Sign",
+        "why": "Short bent phrases over a deep backbeat"
+      },
+      {
+        "artist": "Little Milton",
+        "title": "We're Gonna Make It",
+        "why": "Chicago soul-blues with a clean, singing lead"
+      },
+      {
+        "artist": "Otis Clay",
+        "title": "Trying to Live My Life Without You",
+        "why": "A lead that trades with the horns and the voice"
+      }
+    ],
+    "sources": [
+      {
+        "source": "John Ganapes, Blues You Can Use (Hal Leonard)",
+        "url": "",
+        "supports": "skeleton, variation, harmony"
+      },
+      {
+        "source": "Rob Bowman, Soulsville, U.S.A.: The Story of Stax Records, 1997",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "Peter Guralnick, Sweet Soul Music, 1986",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "No dedicated soul-blues lead method found; the phrasing rests on the Stax and Chicago recordings cited",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  }
+]

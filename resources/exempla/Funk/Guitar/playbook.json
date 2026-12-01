@@ -1,0 +1,639 @@
+[
+  {
+    "id": "Funk/Guitar/70s-funk",
+    "genre": "Funk",
+    "instrument": "Guitar",
+    "style": "70s-funk",
+    "app_id": null,
+    "also_called": [
+      "chicken scratch",
+      "James Brown rhythm guitar"
+    ],
+    "era_region": "US, about 1968-1979",
+    "tempo_bpm": [
+      95,
+      115
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, with the scratching hand a little behind the grid on some records",
+    "setup": "Clean Stratocaster or Telecaster into a bright amp, bridge pickup and tone up, light strings and no pedals except a wah on some records; the fretting hand damps every scratch",
+    "skeleton": "The fretting hand holds a two-note root-flat7 shell and releases it for dead 16ths; the picking hand scratches 16ths with stabs on the 'and' of 1 and the 'and' of 3, and dead notes on the 'e' and 'a' of 2 and the 'e' and 'a' of 4. The One is usually dead, not a chord.",
+    "figure_length_bars": 1,
+    "repetition": "The one-bar scratch loops for 8 or 16 bars and is defined by what it leaves out, not by fills",
+    "variation": "Moves a stab from the 'and' of 1 to the 'a' of 1, opens the top note to a ninth, or drops a stab for the vocal; one change every 4 or 8 bars",
+    "phrase_ends": "Bar 4 ends on a single stab on the 'and' of 4; bar 8 climbs with two or three stabs into the horn or vocal entry",
+    "sections": {
+      "intro": "Dead scratch alone or with the drums, no chord until the vocal is about to enter",
+      "verse": "Two-note stabs on the offbeats, dead 16ths between, volume low",
+      "pre_chorus": "Repeats the stab figure without variation and drops out on the last beat",
+      "chorus": "More stabs, brighter tone, a third note added to the shell, dead scratches stay",
+      "bridge": "Single-note line or silence under the horn break",
+      "breakdown": "One stab per bar or no guitar at all",
+      "solo": "Comping becomes sparser, with short stabs on the 'and' of 2 and 4",
+      "outro": "Vamp and fade, or a final stab on the One with the band"
+    },
+    "dynamics": "Stabs 8-9, dead scratches 4-6, the One usually 5-6; no sustained chords",
+    "register": "MIDI 45..84",
+    "harmony": "Root and flat seventh as the shell, ninth or thirteenth on top; minor pentatonic for single-note answers; chord tones only, no full triads through the vocal",
+    "interplay": "Locks with the bass on the 'and' of 1 and the 'and' of 3, leaves the vocal midrange and the clavinet holes open, and answers the horn stabs only at phrase ends",
+    "fake_signs": [
+      "A full six-string barre chord on every offbeat",
+      "Scratches struck at the same velocity as stabs",
+      "Guitar playing through the vocal instead of leaving holes",
+      "Every 16th sounded, so the scratch loses its mute",
+      "Long sustained chords under the chant"
+    ],
+    "references": [
+      {
+        "artist": "James Brown",
+        "title": "Cold Sweat",
+        "why": "The scratch and the One in their clearest form"
+      },
+      {
+        "artist": "The Meters",
+        "title": "Cissy Strut",
+        "why": "Sparse two-note comping with almost nothing in the bar"
+      },
+      {
+        "artist": "Kool & the Gang",
+        "title": "Jungle Boogie",
+        "why": "Offbeat stabs under a chant, with dead scratches between"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ross Bolton, Funk Guitar: The Essential Guide, 2001",
+        "url": "",
+        "supports": "skeleton, variation, dynamics"
+      },
+      {
+        "source": "Allan Slutsky and Chuck Silverman, The Funkmasters: The Great James Brown Rhythm Sections 1960-1973, 1997",
+        "url": "",
+        "supports": "skeleton, phrase_ends, interplay"
+      },
+      {
+        "source": "GuitarSet (played acoustic guitar, hexaphonic pickup), covers Funk/Guitar",
+        "url": "https://zenodo.org/records/3371780",
+        "supports": "harmony, register"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Funk/Guitar/p-funk",
+    "genre": "Funk",
+    "instrument": "Guitar",
+    "style": "p-funk",
+    "app_id": null,
+    "also_called": [
+      "P-Funk rhythm guitar",
+      "wah funk guitar"
+    ],
+    "era_region": "US, about 1975-1983",
+    "tempo_bpm": [
+      92,
+      112
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the guitar sits behind the beat and lets the chord ring",
+    "setup": "Clean or lightly overdriven guitar with a wah and a long delay, neck or bridge pickup with the tone rolled back; the chord is left to ring instead of being damped",
+    "skeleton": "A root-flat7-ninth chord is held for two beats and left ringing; the second half of the bar has a handful of dead scratches and one thirteenth colour; the wah is parked in one position for the bar.",
+    "figure_length_bars": 1,
+    "repetition": "The one-bar shape repeats for 8 or 16 bars, with the spaces left for the chant",
+    "variation": "Moves the held chord from beat 1 to beat 3, opens the wah for one bar, or drops the scratches for the bridge",
+    "phrase_ends": "At bar 4 the guitar leaves the last beat to the vocal; at bar 8 one long chord rings into the next section",
+    "sections": {
+      "intro": "Wah chord alone or under the synth sweep",
+      "verse": "Held chord on beat 1, sparse scratches, no fills",
+      "pre_chorus": "One long chord through the stop",
+      "chorus": "Chords on the One and beat 3, wah open, scratches louder",
+      "bridge": "Single-note wah line or silence",
+      "breakdown": "One chord per bar, long ring",
+      "solo": "Comping drops to one chord per bar",
+      "outro": "Chord rings out and fades"
+    },
+    "dynamics": "Held chords 7-8, scratches 4-5, the last chord of a phrase 9",
+    "register": "MIDI 45..84",
+    "harmony": "Root, flat seventh and ninth with a thirteenth colour; minor and dominant shapes without the third so one voicing works over both chords; no triads in the midrange",
+    "interplay": "Leaves the middle of the bar to the bass and chant, doubles the clavinet only at phrase ends, and keeps the wah out of the vocal range",
+    "fake_signs": [
+      "Chicken-scratch 16ths through a laid-back P-Funk vamp",
+      "Short clipped chords when the style needs ring",
+      "Wah swept on every chord instead of parked",
+      "Guitar filling the chant's space",
+      "A bright thin tone with no low mids"
+    ],
+    "references": [
+      {
+        "artist": "Funkadelic",
+        "title": "One Nation Under a Groove",
+        "why": "A rhythm chord left to ring while the chant carries the bar"
+      },
+      {
+        "artist": "Parliament",
+        "title": "Give Up the Funk (Tear the Roof off the Sucker)",
+        "why": "Sparse guitar answers around a group chant"
+      },
+      {
+        "artist": "Bootsy Collins",
+        "title": "I'd Rather Be with You",
+        "why": "A guitar that stays out of the bass riff and answers only at the line ends"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rickey Vincent, Funk: The Music, the People, and the Rhythm of the One, 1996",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Ross Bolton, Funk Guitar: The Essential Guide, 2001",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "No dedicated P-Funk guitar method found; idiom details synthesized from the Parliament-Funkadelic recordings and general funk guitar practice",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Funk/Guitar/minneapolis-funk",
+    "genre": "Funk",
+    "instrument": "Guitar",
+    "style": "minneapolis-funk",
+    "app_id": null,
+    "also_called": [
+      "Minneapolis scratch guitar",
+      "LinnDrum guitar"
+    ],
+    "era_region": "US (Minneapolis), about 1982-1989",
+    "tempo_bpm": [
+      100,
+      118
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the machine grid is rigid and the guitar is gated against it",
+    "setup": "Bright, dry guitar through a solid-state amp or DI with light chorus and no reverb; clipped single-coil tone and a short gate",
+    "skeleton": "Dead 8th scratches with a root-flat7 stab on beat 3 and the 'and' of 4; every attack is short and gated, and the part stays out of the synth-brass range.",
+    "figure_length_bars": 1,
+    "repetition": "One bar locked to the machine for 8 bars, with no variation inside the verse",
+    "variation": "A stab on the 'a' of 1 and a dead scratch on the 'a' of 4, once every four bars",
+    "phrase_ends": "Bar 4 ends on a clipped stab; bar 8 plays three stabs and stops before the chorus downbeat",
+    "sections": {
+      "intro": "Scratch alone or with the machine",
+      "verse": "Clipped offbeat stabs, no ring",
+      "pre_chorus": "Drops out on beat 4",
+      "chorus": "Brighter stabs and an extra chord on the 'and' of 2",
+      "bridge": "Single-note guitar or silence",
+      "breakdown": "One stab per bar",
+      "solo": "Short phrases between vocal lines",
+      "outro": "Stab on the One and a hard stop"
+    },
+    "dynamics": "Stabs 7-8, dead scratches 4-5; no note longer than an 8th",
+    "register": "MIDI 45..84",
+    "harmony": "Root and flat seventh with a ninth on the brighter chorus stabs; major triads only when the chart is major; no full barre chords",
+    "interplay": "Locks with the machine clap and the synth-bass pop, and leaves the vocal and the synth hook clear",
+    "fake_signs": [
+      "Long ringing chords over a dry machine groove",
+      "A live room sound with reverb over a gated machine groove",
+      "Scratches softer than the machine",
+      "Guitar doubling the synth hook in the same octave",
+      "Every stab the same length"
+    ],
+    "references": [
+      {
+        "artist": "Prince",
+        "title": "1999",
+        "why": "Clipped guitar stabs against a machine pulse"
+      },
+      {
+        "artist": "The Time",
+        "title": "Jungle Love",
+        "why": "Dry offbeat scratch under a live Minneapolis band"
+      },
+      {
+        "artist": "Sheila E.",
+        "title": "The Glamorous Life",
+        "why": "Guitar stays out of the percussion and synth-brass hooks"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rickey Vincent, Funk: The Music, the People, and the Rhythm of the One, 1996",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup"
+      },
+      {
+        "source": "Ross Bolton, Funk Guitar: The Essential Guide, 2001",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "No dedicated Minneapolis guitar method found; idiom details synthesized from Minneapolis-sound recordings",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Funk/Guitar/funk-rock",
+    "genre": "Funk",
+    "instrument": "Guitar",
+    "style": "funk-rock",
+    "app_id": null,
+    "also_called": [
+      "rock-funk guitar",
+      "heavy funk riff guitar"
+    ],
+    "era_region": "US, about 1983-1995",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; hard rock backbeat with funk 16th pickups",
+    "setup": "Humbucker guitar through a medium-gain amp with a wah and a compressor; power chords and palm muting, no clean sparkle",
+    "skeleton": "Root-fifth power chords on the One, the 'and' of 2, beat 3 and the 'and' of 4; palm-muted dead notes fill the gaps and the second half of the bar is pushed harder.",
+    "figure_length_bars": 1,
+    "repetition": "The riff repeats for 4 or 8 bars and functions as the hook",
+    "variation": "Adds a chord on the 'a' of 1 or turns the 'e' of 3 into a dead scratch; the solo sections keep the same riff",
+    "phrase_ends": "Bar 4 ends with a muted chug; bar 8 ends with three power chords and an accent on the One",
+    "sections": {
+      "intro": "Riff alone, drums enter with a crash",
+      "verse": "Riff under the vocal, palm mutes tight",
+      "pre_chorus": "Riff drops to chugs on the One, then a stop",
+      "chorus": "Bigger chords, wah open, guitar doubles the bass riff",
+      "bridge": "Half-time chugs or a single-note line",
+      "breakdown": "Riff and bass only",
+      "solo": "Riff continues under the solo",
+      "outro": "Final unison chord with a ring-out"
+    },
+    "dynamics": "Power chords 8-9, palm mutes 4-5, the One 9",
+    "register": "MIDI 45..84",
+    "harmony": "Root and fifth only, with an occasional flat seventh or ninth on the chorus; minor pentatonic for single-note fills; no thirds in the rhythm part",
+    "interplay": "Locks with the bass on the riff and with the kick, and leaves the vocal and the snare backbeat clear",
+    "fake_signs": [
+      "Clean thin funk guitar under a heavy riff",
+      "Full triads instead of root-fifth power chords",
+      "No palm muting",
+      "Guitar and bass playing different riffs",
+      "A chord on every beat"
+    ],
+    "references": [
+      {
+        "artist": "Red Hot Chili Peppers",
+        "title": "Give It Away",
+        "why": "A riff that works as the hook and leaves the vocal space"
+      },
+      {
+        "artist": "Living Colour",
+        "title": "Cult of Personality",
+        "why": "Heavy power chords with funk timing and a hard backbeat"
+      },
+      {
+        "artist": "Extreme",
+        "title": "Get the Funk Out",
+        "why": "Fast funk-rock riffing with palm mutes and a wah"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ross Bolton, Funk Guitar: The Essential Guide, 2001",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Allan Slutsky and Chuck Silverman, The Funkmasters: The Great James Brown Rhythm Sections 1960-1973, 1997",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Rickey Vincent, Funk: The Music, the People, and the Rhythm of the One, 1996",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Funk/Guitar/go-go",
+    "genre": "Funk",
+    "instrument": "Guitar",
+    "style": "go-go",
+    "app_id": null,
+    "also_called": [
+      "Washington go-go guitar",
+      "cowbell-funk guitar"
+    ],
+    "era_region": "US (Washington, D.C.), about 1976-1995",
+    "tempo_bpm": [
+      90,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "swung 16ths, long-short about 60-66% on each beat",
+    "setup": "Clean Stratocaster through a bright amp with light wah or none; the guitar is a percussion instrument in this style and stays below the cowbell",
+    "skeleton": "Dead scratches fill the swung grid, with root-flat7 stabs on the first triplet of beat 2, the third triplet of beat 3 and the fifth triplet of beat 4; everything short.",
+    "figure_length_bars": 1,
+    "repetition": "One bar runs for the whole set; the guitar is part of the percussion, not a solo voice",
+    "variation": "A dead scratch on the 'a' of 1 or an extra stab on the fourth triplet of beat 4 every second bar",
+    "phrase_ends": "At 8-bar lines the guitar plays two stabs and a scratch and never stops the groove",
+    "sections": {
+      "intro": "Scratch with the percussion",
+      "verse": "Sparse stabs under the call-and-response",
+      "pre_chorus": "Stabs double the chant",
+      "chorus": "Brighter stabs on every swung offbeat",
+      "bridge": "Percussion break, guitar drops to one stab per bar",
+      "breakdown": "One stab per bar or silence",
+      "solo": "Comping continues under the horn or guitar solo",
+      "outro": "Vamp and fade or segue"
+    },
+    "dynamics": "Stabs 7-8, scratches 4-5; no accent above 8 so the cowbell stays the lead",
+    "register": "MIDI 45..84",
+    "harmony": "Root and flat seventh with a ninth on the chorus; minor pentatonic for single-note fills; no full chords",
+    "interplay": "Locks with the cowbell and the kick, and leaves the chant and the horn answers clear",
+    "fake_signs": [
+      "Straight 16th scratch instead of go-go swing",
+      "Long chords through the chant",
+      "Guitar louder than the cowbell",
+      "A fixed Latin pattern",
+      "Guitar stopping between songs"
+    ],
+    "references": [
+      {
+        "artist": "Chuck Brown & the Soul Searchers",
+        "title": "Bustin' Loose",
+        "why": "A guitar scratch that runs continuously under the chant"
+      },
+      {
+        "artist": "Trouble Funk",
+        "title": "Pump Me Up",
+        "why": "Short stabs against congas and cowbell"
+      },
+      {
+        "artist": "E.U.",
+        "title": "Da Butt",
+        "why": "Offbeat guitar answers in a call-and-response groove"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Kip Lornell and Charles C. Stephenson Jr., The Beat: Go-Go Music from Washington, D.C., 2009",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Ross Bolton, Funk Guitar: The Essential Guide, 2001",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Funk/Guitar/jazz-funk",
+    "genre": "Funk",
+    "instrument": "Guitar",
+    "style": "jazz-funk",
+    "app_id": null,
+    "also_called": [
+      "fusion comping guitar",
+      "Rhodes-funk guitar"
+    ],
+    "era_region": "US, about 1971-1982",
+    "tempo_bpm": [
+      95,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; light 16ths with a softer attack than 70s funk",
+    "setup": "Clean guitar, neck pickup, light chorus or none; a hollow-body or Stratocaster with the tone warm and round",
+    "skeleton": "A three-note minor-seventh shell on beat 1 held into beat 2, a ninth colour on the 'and' of 2, the shell again on beat 3 held into beat 4; the comping leaves the soloist's middle register open.",
+    "figure_length_bars": 1,
+    "repetition": "The one-bar comp repeats over the vamp; the voicings change with the chord but the rhythm stays sparse",
+    "variation": "Adds a third-flat7 dyad on the 'a' of 2, or moves the beat-3 chord to the 'and' of 3",
+    "phrase_ends": "At bar 4 the guitar leaves the last beat open; at bar 8 a single ninth chord rings into the solo",
+    "sections": {
+      "intro": "One shell per bar under the Rhodes",
+      "verse": "Sparse comping with ninth colours",
+      "pre_chorus": "A chord on the stop, then silence",
+      "chorus": "Fuller shells and a little more syncopation",
+      "bridge": "New key, same sparse rhythm",
+      "breakdown": "One chord per bar or tacet",
+      "solo": "Comping drops to beats 1 and 3 only",
+      "outro": "Final chord rings out"
+    },
+    "dynamics": "Shells 5-7, the ninth colour 5, no accent above 7",
+    "register": "MIDI 45..84",
+    "harmony": "Minor sevenths, ninths and thirteenths; root-third-flat7 shells; dorian and mixolydian; no plain triads",
+    "interplay": "Locks with the ride and the bass, leaves the Rhodes and the soloist's register open, and never doubles the head",
+    "fake_signs": [
+      "Plain triads instead of seventh and ninth voicings",
+      "Busy 16th comping under a solo",
+      "Guitar in the same register as the Rhodes",
+      "Every chord sustained through the bar",
+      "A hard rock attack"
+    ],
+    "references": [
+      {
+        "artist": "The Crusaders",
+        "title": "Put It Where You Want It",
+        "why": "Sparse seventh-chord comping with a clean, round tone"
+      },
+      {
+        "artist": "Herbie Hancock",
+        "title": "Chameleon",
+        "why": "Room for the synth lead and the Rhodes over a long vamp"
+      },
+      {
+        "artist": "Steely Dan",
+        "title": "Peg",
+        "why": "Clean jazz-funk comping that sits inside the arrangement"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Jody Fisher, Beginning Jazz Guitar (Alfred)",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Rickey Vincent, Funk: The Music, the People, and the Rhythm of the One, 1996",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Funk/Guitar/boogie",
+    "genre": "Funk",
+    "instrument": "Guitar",
+    "style": "boogie",
+    "app_id": null,
+    "also_called": [
+      "electro-funk guitar",
+      "boogie scrub guitar"
+    ],
+    "era_region": "US, about 1980-1985",
+    "tempo_bpm": [
+      108,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; machine-tight offbeat scrubs",
+    "setup": "Bright clean guitar through a chorus and a short delay, or a DI with an amp sim; clipped single-coil scrubs",
+    "skeleton": "Three-note root-flat7-ninth scrubs on the 'and' of every beat, clipped short, with no scratch between them so the synth stabs own the downbeats.",
+    "figure_length_bars": 1,
+    "repetition": "One bar locked to the machine for 8 or 16 bars",
+    "variation": "A dead scratch on the 'a' of 1 and a doubled stab on the 'a' of 4 every fourth bar",
+    "phrase_ends": "Bar 4 ends with a scrub on the 'and' of 4; bar 8 adds a thirteenth scrub and stops on the One",
+    "sections": {
+      "intro": "Scrubs with the machine and bass",
+      "verse": "Offbeat scrubs, very dry",
+      "pre_chorus": "Drops out for the build",
+      "chorus": "More scrubs and a brighter tone",
+      "bridge": "One scrub per bar or tacet",
+      "breakdown": "Handclaps and vocal, guitar out",
+      "solo": "Sparse scrubs under the synth",
+      "outro": "Scrubs continue into the edit and stop on the One"
+    },
+    "dynamics": "Scrubs 6-7, dead scratch 4; no long notes",
+    "register": "MIDI 45..84",
+    "harmony": "Root, flat seventh and ninth, with an occasional fifth-ninth; minor and dominant shapes without the third; no triads",
+    "interplay": "Locks with the machine clap and the synth-bass octaves, and leaves the vocal and synth hook clear",
+    "fake_signs": [
+      "Long ringing chords over a machine groove",
+      "A live room sound with reverb on a dry machine edit",
+      "Guitar on the downbeats instead of the offbeats",
+      "Full barre chords",
+      "Scrubs at the same velocity as the synth stabs"
+    ],
+    "references": [
+      {
+        "artist": "D-Train",
+        "title": "You're the One for Me",
+        "why": "Clipped offbeat scrubs over a machine groove"
+      },
+      {
+        "artist": "The Gap Band",
+        "title": "Outstanding",
+        "why": "Guitar answers the synth hook without filling the bar"
+      },
+      {
+        "artist": "Evelyn \"Champagne\" King",
+        "title": "I'm in Love",
+        "why": "Dry guitar scrubs against a dancefloor pulse"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rickey Vincent, Funk: The Music, the People, and the Rhythm of the One, 1996",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup"
+      },
+      {
+        "source": "No dedicated boogie guitar method found; idiom details synthesized from boogie production practice",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  }
+]

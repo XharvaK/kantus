@@ -1,0 +1,745 @@
+[
+ {
+  "id": "Celtic/Strings/reel",
+  "genre": "Celtic",
+  "instrument": "Strings",
+  "style": "reel",
+  "app_id": null,
+  "also_called": [
+   "string-band-reel",
+   "fiddle-section-reel"
+  ],
+  "era_region": "Ireland and the Irish diaspora, 18th century to present",
+  "tempo_bpm": [
+   96,
+   120
+  ],
+  "meters": [
+   {
+    "meter": "2/2",
+    "grouping": "8+8"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; the lilt is in the tune's rolls and the section's bowing, not in a triplet grid",
+  "setup": "A small section of two violins, viola and cello, or three fiddles and cello, played with light bow pressure and almost no vibrato. The cello is miked close; the upper strings sit behind the lead fiddle.",
+  "skeleton": "The section bows a four-note add9 voicing at the start of the first half-note pulse (step 1) and holds it for eight 16ths; the cello and second violin re-bow on the second pulse with a root-fifth-octave (step 9). No upper-string 8th-note surface.",
+  "figure_length_bars": 1,
+  "repetition": "The two-bow cell repeats under the whole A part; the voicing changes with the harmony, but the re-bow points stay on the two pulses.",
+  "variation": "Bar 3 changes the first bow to a plain cluster without the ninth and the second bow to the add9; bar 7 swaps them back with a third-ninth colour.",
+  "phrase_ends": "Bar 4: a short root-fifth-octave, a third-ninth chord and a final add9 in its last group. Bar 8: four short bows across the second half, a swell into the repeat.",
+  "sections": {
+   "intro": "Tacet, or a cello drone on the tonic while the melody states the first phrase.",
+   "verse": "A part: two long bows for 8 bars, with the add9 on the first pulse and the plain root-fifth-octave on the second.",
+   "pre_chorus": "No pre-chorus; the last two bars of the A part hold the two bows and leave the phrase-end roll to the melody.",
+   "chorus": "B part: the same two-bow frame with a fuller voicing and a brighter second bow.",
+   "bridge": "Third part or next reel: keep the two-bow frame, change the voicing with the chord plan.",
+   "breakdown": "Slow air or song: tacet, or one sustained tonic-fifth per bar.",
+   "solo": "Second pass: add the third-ninth colour and the second-half run.",
+   "outro": "Final bar: a tonic add9 bowed once and held through the last note."
+  },
+  "dynamics": "The first bow sits at 5, the second at 5, and the short bows in bars 4 and 8 rise to 6-7; the section never accents above the lead fiddle.",
+  "register": "MIDI 40..84 (cello to violin working range; middle C = 60 = C3)",
+  "harmony": "Open fifth, octave and add9 clusters, with the chord's own third only in the inner voice. The ninth is colour, not a jazz extension; no fixed minor third and no seventh.",
+  "interplay": "Locks with the melody's two half-note pulses and with the bodhran's dum; leaves the offbeat 8ths and the ornamented surface to the lead fiddle, and never doubles the lead in the same octave.",
+  "fake_signs": [
+   "A full string-section vibrato on a dance tune",
+   "A pad that never re-bows at the half bar",
+   "A chord on every 8th under the reel",
+   "A section doubling the fiddle note for note in the same octave",
+   "A Hollywood crescendo at every phrase end"
+  ],
+  "references": [
+   {
+    "artist": "Michael Coleman",
+    "title": "The Morning Dew",
+    "why": "Sligo reel phrasing and the pulse an accompanist follows"
+   },
+   {
+    "artist": "The Bothy Band",
+    "title": "The Bucks of Oranmore",
+    "why": "A band's pulse under a long reel line"
+   },
+   {
+    "artist": "Altan",
+    "title": "The Shaskeen Reel",
+    "why": "A modern band's drive without a backbeat"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Matt Cranitch, The Irish Fiddle Book, 1988",
+    "url": "",
+    "supports": "skeleton, variation, phrase_ends"
+   },
+   {
+    "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+    "url": "",
+    "supports": "harmony, register"
+   },
+   {
+    "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+    "url": "",
+    "supports": "sections, era_region"
+   },
+   {
+    "source": "No dedicated Celtic string-section method found; section voicing is adapted from fiddle practice and general orchestration",
+    "url": "",
+    "supports": "interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Celtic/Strings/jig",
+  "genre": "Celtic",
+  "instrument": "Strings",
+  "style": "jig",
+  "app_id": null,
+  "also_called": [
+   "string-band-jig",
+   "fiddle-section-jig"
+  ],
+  "era_region": "Ireland and the Irish diaspora, 17th century to present",
+  "tempo_bpm": [
+   116,
+   138
+  ],
+  "meters": [
+   {
+    "meter": "6/8",
+    "grouping": "6+6"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; the lift is in the 3+3 grouping",
+  "setup": "Three fiddles and a cello, or two violins, viola and cello, with short light bows and no vibrato. The cello plays the lower root; the fiddles share the chord and stay out of the lead's octave.",
+  "skeleton": "Two bowed chords for the two 6/8 pulses: root-fifth-octave at step 1 held through the first pulse, a third chord at step 7 held through the second. The bow changes on the pulse, not on every 8th.",
+  "figure_length_bars": 1,
+  "repetition": "The two-pulse bow repeats for the whole part; the voicing changes with the harmony, but the bow points stay on steps 1 and 7.",
+  "variation": "Bar 3 swaps the two chords, putting the third chord on the first pulse; bar 7 opens the second pulse to a ninth chord.",
+  "phrase_ends": "Bar 4: two shorter bows inside the second pulse, a third chord and a ninth. Bar 8: four short bows across the second pulse into a root-fifth landing.",
+  "sections": {
+   "intro": "Tacet, or a cello root on step 1 while the melody states the first phrase; the upper strings enter on the second pulse.",
+   "verse": "A part: two bowed pulse chords for 8 bars, with the second pulse lighter.",
+   "pre_chorus": "No pre-chorus; the last two bars of the A part hold the two bows and leave the last 8th to the melody.",
+   "chorus": "B part: the same two-pulse frame with a brighter second chord and more bow pressure.",
+   "bridge": "Third part or next jig: keep the two bows, change the voicing with the chord plan.",
+   "breakdown": "Slow air or song: tacet, or one sustained root-fifth per bar with no second-pulse bow.",
+   "solo": "Second pass: add the swapped chords and the second-pulse run.",
+   "outro": "Final bar: a tonic root-fifth bowed once and held through the last pulse."
+  },
+  "dynamics": "The first bow sits at 6, the second at 5, and the short bows in bars 4 and 8 rise to 6; the section stays under the lead fiddle and never accents the inner 8ths.",
+  "register": "MIDI 40..84 (cello to violin working range; middle C = 60 = C3)",
+  "harmony": "Triads with the chord's own third and fifth, plus a ninth on the varied second pulse. No sevenths and no fixed minor third; the cello takes the root, the fiddles the third and fifth.",
+  "interplay": "Locks with the melody's two pulses and the bodhran's dum; leaves the last 8th of each phrase and the ornamented 8ths to the lead fiddle.",
+  "fake_signs": [
+   "Playing 6/8 as 3/4",
+   "A pad that holds through both pulses without a re-bow",
+   "A chord on every 8th of the 6/8",
+   "A cello line that walks through the changes",
+   "Filling the last 8th of the phrase"
+  ],
+  "references": [
+   {
+    "artist": "The Bothy Band",
+    "title": "The Kesh Jig",
+    "why": "The dum te tek pulse at session speed"
+   },
+   {
+    "artist": "The Chieftains",
+    "title": "The Frost Is All Over",
+    "why": "Pipes and fiddle over a light jig pulse"
+   },
+   {
+    "artist": "Traditional",
+    "title": "The Lark in the Morning",
+    "why": "A standard jig for hearing the 3+3 grouping"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Matt Cranitch, The Irish Fiddle Book, 1988",
+    "url": "",
+    "supports": "skeleton, variation, phrase_ends"
+   },
+   {
+    "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+    "url": "",
+    "supports": "harmony, register"
+   },
+   {
+    "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+    "url": "",
+    "supports": "sections, era_region"
+   },
+   {
+    "source": "No dedicated Celtic string-section method found; section voicing is adapted from fiddle practice and general orchestration",
+    "url": "",
+    "supports": "interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Celtic/Strings/slip-jig",
+  "genre": "Celtic",
+  "instrument": "Strings",
+  "style": "slip-jig",
+  "app_id": null,
+  "also_called": [
+   "string-band-slip-jig",
+   "nine-eight-strings"
+  ],
+  "era_region": "Ireland, 18th century to present",
+  "tempo_bpm": [
+   108,
+   126
+  ],
+  "meters": [
+   {
+    "meter": "9/8",
+    "grouping": "6+6+6"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; the long three-pulse line carries the lift",
+  "setup": "Two violins, viola and cello with long, even bows and no vibrato. The cello holds the root through two pulses; the upper strings add the fifth and ninth and change colour at the third pulse.",
+  "skeleton": "One long bow across the first two pulses (step 1, held for twelve 16ths) and a shorter re-bow for the third pulse (step 13). The section breathes in three-pulse units, not in 3/4 bars.",
+  "figure_length_bars": 1,
+  "repetition": "The long bow and third-pulse re-bow repeat for the whole part; only the voicing changes with the harmony.",
+  "variation": "Bar 3 changes the long bow from an add9 cluster to a plain cluster and gives the add9 to the third pulse; bar 7 reverses the colour.",
+  "phrase_ends": "Bar 4: the third pulse becomes a short root-fifth-octave and a third-ninth chord. Bar 8: the second and third pulses are re-bowed separately, two swells into the repeat.",
+  "sections": {
+   "intro": "Tacet, or a cello root on step 1 while the melody states the first phrase; the section enters on the second pulse.",
+   "verse": "A part: one long bow over two pulses and a re-bow on the third, for 8 bars.",
+   "pre_chorus": "No pre-chorus; the last two bars of the A part hold the long bow and leave the third pulse to the melody.",
+   "chorus": "B part: the same frame with a brighter third-pulse chord and more bow pressure.",
+   "bridge": "Third part is rare; a new slip jig keeps the frame and changes the voicing.",
+   "breakdown": "Slow air or song: tacet, or one sustained root-fifth held across the three pulses.",
+   "solo": "Second pass: add the third-pulse run and the colour swap.",
+   "outro": "Final bar: a tonic root-fifth bowed once and held across the last pulse."
+  },
+  "dynamics": "The long bow sits at 5, the third-pulse bow at 4, and the short bows in bars 4 and 8 rise to 6; the section never accents the third pulse above the melody's cadence.",
+  "register": "MIDI 40..84 (cello to violin working range; middle C = 60 = C3)",
+  "harmony": "Open fifth, octave and add9 clusters over a cello root. The third appears only in the smaller third chord; no fixed minor third and no seventh.",
+  "interplay": "Locks with the melody's first and third pulses and the bodhran's dum; leaves the middle of the phrase and the third-pulse cadence to the lead fiddle.",
+  "fake_signs": [
+   "Accenting every three steps like a waltz",
+   "A re-bow on every pulse",
+   "A chord on every 8th of the 9/8, breaking the long line",
+   "A bass line that changes note every beat",
+   "Filling the third-pulse cadence"
+  ],
+  "references": [
+   {
+    "artist": "The Bothy Band",
+    "title": "The Butterfly",
+    "why": "The three-pulse lilt and the long melodic line"
+   },
+   {
+    "artist": "Traditional",
+    "title": "The Drops of Brandy",
+    "why": "A slip jig with a clear third-pulse cadence"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Matt Cranitch, The Irish Fiddle Book, 1988",
+    "url": "",
+    "supports": "skeleton, variation, phrase_ends"
+   },
+   {
+    "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+    "url": "",
+    "supports": "harmony, register"
+   },
+   {
+    "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+    "url": "",
+    "supports": "sections, era_region"
+   },
+   {
+    "source": "No dedicated Celtic string-section method found; section voicing is adapted from fiddle practice and general orchestration",
+    "url": "",
+    "supports": "interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Celtic/Strings/slide",
+  "genre": "Celtic",
+  "instrument": "Strings",
+  "style": "slide",
+  "app_id": null,
+  "also_called": [
+   "string-band-slide",
+   "single-jig-strings"
+  ],
+  "era_region": "Sliabh Luachra, County Kerry and County Cork, 19th century to present",
+  "tempo_bpm": [
+   128,
+   148
+  ],
+  "meters": [
+   {
+    "meter": "12/8",
+    "grouping": "3+3+3+3"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; the tune leans forward by phrase, not by swing",
+  "setup": "Two fiddles, viola and cello with short martele bows and a dry, close sound. The cello takes the root on the beat; the upper strings play the short chord on the second 8th.",
+  "skeleton": "A short bowed chord on each of the four beats (steps 1, 4, 7 and 10), each held for two of the beat's three 8ths, with the third 8th silent. The section marks the beat and stays out of the fast melody.",
+  "figure_length_bars": 1,
+  "repetition": "The four short bows repeat for 8 bars; the voicing changes with the harmony, but the silent third 8th stays.",
+  "variation": "Bar 3 opens beat 2's chord to a third-ninth voicing; bar 7 inverts beat 4's chord to fifth-octave-root.",
+  "phrase_ends": "Bar 4: the last beat becomes a root-fifth-octave, a ninth chord and a third chord. Bar 8: eight 8th-note bows across beats 3 and 4, a light run into the next tune.",
+  "sections": {
+   "intro": "Tacet, or a cello root on beat 1 while the melody starts; the first short bow waits for beat 2.",
+   "verse": "A part: four short bows per bar for 8 bars, with the third 8th of each beat silent.",
+   "pre_chorus": "No pre-chorus; the last two bars of the A part leave beat 4 to the melody.",
+   "chorus": "B part: the same four bows with a brighter beat 3 and a little more ring.",
+   "bridge": "Third part or next slide: keep the four-beat frame and change the voicing.",
+   "breakdown": "Slow air or song: tacet, or one short root-fifth on beat 1 per bar.",
+   "solo": "Second pass: add the ninth chord and the beats 3-4 run.",
+   "outro": "Final bar: a root-fifth on beat 1 and a short chord on beat 2, then silence before the next tune."
+  },
+  "dynamics": "The beat bows sit at 6, the offbeat chord at 5, and the short bows in bars 4 and 8 rise to 6; the last two beats lean without getting louder.",
+  "register": "MIDI 40..84 (cello to violin working range; middle C = 60 = C3)",
+  "harmony": "Plain triads with the chord's own third and fifth, plus one ninth chord on the varied beat. No sevenths and no fixed minor third.",
+  "interplay": "Locks with the melody's four beats and the bodhran's dum; leaves the third 8th of every beat and the phrase-end roll to the lead fiddle.",
+  "fake_signs": [
+   "A jig-speed bow",
+   "A long pad that drags beat 4",
+   "A chord on every 8th at slide speed",
+   "A cello line with a backbeat",
+   "Filling the phrase-end beat"
+  ],
+  "references": [
+   {
+    "artist": "Denis Murphy and Julia Clifford",
+    "title": "The Star above the Garter",
+    "why": "Sliabh Luachra slide phrasing at speed"
+   },
+   {
+    "artist": "The Chieftains",
+    "title": "The Star above the Garter",
+    "why": "A band arrangement of the same slide"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Matt Cranitch, The Irish Fiddle Book, 1988",
+    "url": "",
+    "supports": "skeleton, variation, phrase_ends"
+   },
+   {
+    "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+    "url": "",
+    "supports": "harmony, register"
+   },
+   {
+    "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+    "url": "",
+    "supports": "sections, era_region"
+   },
+   {
+    "source": "No dedicated Celtic string-section method found; section voicing is adapted from fiddle practice and general orchestration",
+    "url": "",
+    "supports": "interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Celtic/Strings/hornpipe",
+  "genre": "Celtic",
+  "instrument": "Strings",
+  "style": "hornpipe",
+  "app_id": null,
+  "also_called": [
+   "string-band-hornpipe",
+   "swung-hornpipe-strings"
+  ],
+  "era_region": "Ireland and Britain, 18th century to present",
+  "tempo_bpm": [
+   80,
+   100
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "6+6+6+6"
+   }
+  ],
+  "feel": "swing",
+  "swing": "swung 8ths, long-short about 2:1, written on the 16th-triplet grid",
+  "setup": "Two violins, viola and cello, warm bows and light vibrato only on the long notes. The section bows the long-short pairs together; the cello takes the root on beats 1 and 3.",
+  "skeleton": "The section bows the hornpipe's long-short pair: four triplet steps on the beat (steps 1, 7, 13 and 19) and two on the offbeat (steps 5, 11, 17 and 23). The bow speed carries the swing; no 16th-note tremolo.",
+  "figure_length_bars": 1,
+  "repetition": "The long-short pair repeats for the whole part; the voicing changes with the harmony, but the bow lengths do not.",
+  "variation": "Bar 3 drops the ninth from the beat-2 answer; bar 7 opens the last answer to a third-ninth chord.",
+  "phrase_ends": "Bar 4: the last two beats become six short bows. Bar 8: a rising run across beats 3 and 4 and a root-fifth landing.",
+  "sections": {
+   "intro": "Tacet, or a cello root on step 1 while the melody states the first phrase; the section enters on the first swung offbeat.",
+   "verse": "A part: the swung long-short bows, with the long note on beats 1 and 3.",
+   "pre_chorus": "No pre-chorus; the last two bars of the A part mark only the two long notes.",
+   "chorus": "B part: the same pairs with a brighter answer and a little more bow pressure.",
+   "bridge": "Third part or next hornpipe: keep the swing, change the voicing, and leave the first bar unfilled.",
+   "breakdown": "Slow air or song: tacet, or one long root-fifth per bar with no swung answer.",
+   "solo": "Second pass: add the ninth answer and the beats 3-4 run.",
+   "outro": "Final bar: a tonic root-fifth bowed once and held through the last long note."
+  },
+  "dynamics": "The long bow sits at 7, the short answer at 5, and the second and fourth beats stay lighter. The short note is never accented above the long one.",
+  "register": "MIDI 40..84 (cello to violin working range; middle C = 60 = C3)",
+  "harmony": "Triads and shells with the chord's own third, plus a ninth on the last answer. No sevenths and no fixed minor third.",
+  "interplay": "Locks with the melody's swung pairs and the bodhran's offbeat; leaves the long note to ring and the rolled phrase-end beat to the lead fiddle.",
+  "fake_signs": [
+   "Straight 8ths",
+   "A reel-style 16th run",
+   "A pad that ignores the snap",
+   "A chord on every triplet",
+   "Filling the rolled phrase-end beat"
+  ],
+  "references": [
+   {
+    "artist": "The Chieftains",
+    "title": "The Blackbird",
+    "why": "A set dance hornpipe with a deliberate lilt"
+   },
+   {
+    "artist": "Traditional",
+    "title": "The Boys of Bluehill",
+    "why": "A standard hornpipe for hearing the long-short pairs"
+   },
+   {
+    "artist": "Traditional",
+    "title": "The Harvest Home",
+    "why": "A hornpipe whose phrase ends leave room for the roll"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Matt Cranitch, The Irish Fiddle Book, 1988",
+    "url": "",
+    "supports": "skeleton, variation, phrase_ends"
+   },
+   {
+    "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+    "url": "",
+    "supports": "harmony, register"
+   },
+   {
+    "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+    "url": "",
+    "supports": "sections, era_region"
+   },
+   {
+    "source": "No dedicated Celtic string-section method found; section voicing is adapted from fiddle practice and general orchestration",
+    "url": "",
+    "supports": "interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Celtic/Strings/polka",
+  "genre": "Celtic",
+  "instrument": "Strings",
+  "style": "polka",
+  "app_id": null,
+  "also_called": [
+   "string-band-polka",
+   "two-four-strings"
+  ],
+  "era_region": "Sliabh Luachra and the Irish midlands, 19th century to present",
+  "tempo_bpm": [
+   118,
+   138
+  ],
+  "meters": [
+   {
+    "meter": "2/4",
+    "grouping": "4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; the bounce is in the second beat",
+  "setup": "Fiddle, viola and cello, or two fiddles and cello, with short bows and a dry sound. The cello plays the root on the beat and the upper strings answer with a short chord.",
+  "skeleton": "A two-beat bow: root-fifth-octave on beat 1 (steps 1 to 2), a short third chord on the 'and' (step 3), the same pair on beat 2. The last 16th of each beat is silent, so the section bounces with the tune.",
+  "figure_length_bars": 1,
+  "repetition": "The two-beat cell repeats for 8 bars; the voicing changes with the harmony, but the short offbeat and the silence stay.",
+  "variation": "Bar 3 opens the first offbeat to a third-ninth chord; bar 7 inverts the second offbeat to fifth-octave-root.",
+  "phrase_ends": "Bar 4: a short chord on step 6 and a root on step 7. Bar 8: four short bows across beat 2, a lift into the next polka.",
+  "sections": {
+   "intro": "Tacet, or a cello root on beat 1 while the melody starts; the section joins on the second bar.",
+   "verse": "A part: the two-beat grip and offbeat for 8 bars, with the second beat pushing.",
+   "pre_chorus": "No pre-chorus; the last two bars of the A part leave the phrase-end breath to the melody.",
+   "chorus": "B part: the same cell with a brighter offbeat and a stronger beat 2.",
+   "bridge": "Third part or next polka: keep the two-beat frame and change the voicing.",
+   "breakdown": "Slow air or song: tacet, or one root-fifth on beat 1 and a ghost chord on beat 2.",
+   "solo": "Second pass: add the ninth chord and the beat-2 run, with the second beat pushing.",
+   "outro": "Final bar: a root-fifth on beat 1 and a short chord on beat 2, then a single dum."
+  },
+  "dynamics": "The beat-1 grip sits at 6, the offbeat at 5, and the beat-2 grip at 6-7; the offbeat never becomes a backbeat.",
+  "register": "MIDI 40..84 (cello to violin working range; middle C = 60 = C3)",
+  "harmony": "Plain triads: root-fifth on the beat and root-third-fifth off the beat, with no seventh. The third is the chord's own third.",
+  "interplay": "Locks with the melody's two beats and the bodhran's dum; leaves the 'and' of each beat and the phrase-end breath to the lead fiddle.",
+  "fake_signs": [
+   "Both beats equally heavy, so the second beat stops pushing",
+   "A chord on every 16th",
+   "A long pad that swallows beat 2",
+   "A cello backbeat",
+   "Filling the phrase-end breath"
+  ],
+  "references": [
+   {
+    "artist": "Denis Murphy and Julia Clifford",
+    "title": "The Ballydesmond Polkas",
+    "why": "Sliabh Luachra polka lift and phrasing"
+   },
+   {
+    "artist": "Traditional",
+    "title": "Maggie in the Woods",
+    "why": "A session polka with a clear two-beat bounce"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Matt Cranitch, The Irish Fiddle Book, 1988",
+    "url": "",
+    "supports": "skeleton, variation, phrase_ends"
+   },
+   {
+    "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+    "url": "",
+    "supports": "harmony, register"
+   },
+   {
+    "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+    "url": "",
+    "supports": "sections, era_region"
+   },
+   {
+    "source": "No dedicated Celtic string-section method found; section voicing is adapted from fiddle practice and general orchestration",
+    "url": "",
+    "supports": "interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Celtic/Strings/strathspey",
+  "genre": "Celtic",
+  "instrument": "Strings",
+  "style": "strathspey",
+  "app_id": null,
+  "also_called": [
+   "string-band-strathspey",
+   "scotch-snap-strings"
+  ],
+  "era_region": "Scotland, particularly the north-east, 18th century to present",
+  "tempo_bpm": [
+   108,
+   128
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none in the 8ths; the Scotch snap is a short-long 16th figure on the beat",
+  "setup": "Two fiddles, viola and cello with crisp, short bows on the snap and a broad bow on the long note. The cello plays the root on beats 1 and 3; the upper strings carry the snapped chord.",
+  "skeleton": "The Scotch snap in the section: a short third chord on beats 2 and 4 (steps 5 and 13), then a long root-fifth-octave on the next 16th (steps 6 and 14). Beats 1 and 3 are broad root-fifth-octave holds.",
+  "figure_length_bars": 1,
+  "repetition": "The snap cell repeats for 8 bars; the voicing changes with the harmony, but the short-long bow shape does not.",
+  "variation": "Bar 3 adds the ninth to the first snapped long note; bar 7 changes the second snapped long note to a third-ninth cluster.",
+  "phrase_ends": "Bar 4: the last beat becomes a broken chord run that keeps the short-long shape. Bar 8: a descending run across steps 9 to 16 and a root-fifth landing.",
+  "sections": {
+   "intro": "Tacet, or a cello root on beat 1 while the melody states the first phrase.",
+   "verse": "A part: the snap cell for 8 bars, with broad bows on 1 and 3 and snaps on 2 and 4.",
+   "pre_chorus": "No pre-chorus; the last two bars before the B part mark only the dums and the snaps.",
+   "chorus": "B part: the same cell with a sharper snap and a brighter long note.",
+   "bridge": "Third part or the reel that follows: keep the snap until the reel starts, then drop it.",
+   "breakdown": "Slow air or song: tacet, or one broad root-fifth per bar with no snap.",
+   "solo": "Second pass: add the ninth long note and the beat-4 run.",
+   "outro": "Final bar: a root-fifth on beat 1 and a snapped chord on beat 2, then silence."
+  },
+  "dynamics": "The broad bow sits at 6, the snapped short chord at 6-7, and the long note at 5; the short note carries the snap and the long note is never accented above it.",
+  "register": "MIDI 40..84 (cello to violin working range; middle C = 60 = C3)",
+  "harmony": "Shells and add9 clusters with the chord's own third. The snap colours the long note, not the short one; no fixed minor third and no seventh.",
+  "interplay": "Locks with the melody's snaps on beats 2 and 4 and with the bodhran's snap; leaves the reel-style 8th surface out and never fills the snapped beat.",
+  "fake_signs": [
+   "Snaps played long-short",
+   "A reel bow with no snap",
+   "A pad that never re-bows on the snap",
+   "A cello line that misses the snap",
+   "Filling the snapped beat"
+  ],
+  "references": [
+   {
+    "artist": "James Scott Skinner",
+    "title": "The Devil in the Kitchen",
+    "why": "The strathspey snap and its dance lift"
+   },
+   {
+    "artist": "James Scott Skinner",
+    "title": "The Laird of Drumblair",
+    "why": "A classic strathspey with clear snapped beats"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Alastair J. Hardie, The Caledonian Companion, 1992",
+    "url": "",
+    "supports": "skeleton, sections, phrase_ends"
+   },
+   {
+    "source": "J. Murray Neil, The Scots Fiddle, 1999",
+    "url": "",
+    "supports": "sections, variation"
+   },
+   {
+    "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+    "url": "",
+    "supports": "harmony, register"
+   },
+   {
+    "source": "No dedicated Celtic string-section method found; section voicing is adapted from fiddle practice and general orchestration",
+    "url": "",
+    "supports": "interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Celtic/Strings/march",
+  "genre": "Celtic",
+  "instrument": "Strings",
+  "style": "march",
+  "app_id": null,
+  "also_called": [
+   "string-band-march",
+   "two-four-march-strings"
+  ],
+  "era_region": "Ireland and Scotland, 18th century to present",
+  "tempo_bpm": [
+   88,
+   108
+  ],
+  "meters": [
+   {
+    "meter": "2/4",
+    "grouping": "4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; the pulse is steady and the second beat is lighter",
+  "setup": "Three fiddles, viola and cello with broad, warm bows and light vibrato. The section is arranged behind pipes, flute or accordion, and the cello takes the root on the beat.",
+  "skeleton": "A broad march bow: the four-note add9 cluster held for three 16ths on beat 1 (steps 1 to 3), a short third chord at step 4, the cluster on beat 2 (steps 5 to 6) and a short answer at step 7. The first beat is heavier; the second is a lift.",
+  "figure_length_bars": 1,
+  "repetition": "The two-beat cell repeats for 8 bars; the voicing changes with the harmony and the rhythm does not.",
+  "variation": "Bar 3 opens the step-4 chord to a third-ninth voicing; bar 7 moves the step-7 answer to a root-fifth-octave on step 8.",
+  "phrase_ends": "Bar 4: a short chord on step 8 instead of the rest. Bar 8: four short bows across beat 2 and a root-fifth landing.",
+  "sections": {
+   "intro": "Tacet, or a cello root on beat 1 while the pipes or flute state the first phrase.",
+   "verse": "A part: the broad grip and step-4 chord, with the second beat lighter.",
+   "pre_chorus": "No pre-chorus; the last two bars of the A part mark the two beats and leave the 16th pickup.",
+   "chorus": "B part: the same cell with a fuller chord on beat 2 and a little more ring.",
+   "bridge": "Third part or next march: keep the two-beat frame and change the voicing.",
+   "breakdown": "Slow air or song: tacet, or one broad root-fifth per bar, allowed to ring.",
+   "solo": "Second pass: add the ninth chord and the beat-2 run, with the first beat broader.",
+   "outro": "Final bar: a root-fifth on the tonic, held through the last beat."
+  },
+  "dynamics": "The beat-1 cluster sits at 6, the step-4 chord at 5, and the beat-2 cluster at 6; the second beat is a lift and the step-7 answer stays light.",
+  "register": "MIDI 40..84 (cello to violin working range; middle C = 60 = C3)",
+  "harmony": "Broad triads and four-note add9 clusters, with the chord's own third. No sevenths and no fixed minor third.",
+  "interplay": "Locks with the melody's two beats and the bodhran's dum; leaves the 16th pickup to the pipes or flute and never fills it.",
+  "fake_signs": [
+   "Both beats equally heavy, so the march loses its lift",
+   "A swing that turns the march into a hornpipe",
+   "A pad that never re-bows on beat 2",
+   "A cello line that swallows beat 2",
+   "Filling the 16th pickup"
+  ],
+  "references": [
+   {
+    "artist": "Traditional",
+    "title": "Scotland the Brave",
+    "why": "A march pulse and a clear second-beat lift"
+   },
+   {
+    "artist": "The Chieftains",
+    "title": "The Minstrel Boy",
+    "why": "A march set with pipes and a steady section"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Matt Cranitch, The Irish Fiddle Book, 1988",
+    "url": "",
+    "supports": "skeleton, variation, phrase_ends"
+   },
+   {
+    "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+    "url": "",
+    "supports": "harmony, register"
+   },
+   {
+    "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+    "url": "",
+    "supports": "sections, era_region"
+   },
+   {
+    "source": "No dedicated Celtic string-section method found; section voicing is adapted from fiddle practice and general orchestration",
+    "url": "",
+    "supports": "interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ }
+]

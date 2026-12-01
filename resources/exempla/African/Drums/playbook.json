@@ -1,0 +1,830 @@
+[
+  {
+    "id": "African/Drums/afrobeat",
+    "genre": "African",
+    "instrument": "Drums",
+    "style": "afrobeat",
+    "app_id": "afrobeat",
+    "also_called": [
+      "afro-beat",
+      "Fela afrobeat",
+      "Afro-funk"
+    ],
+    "era_region": "Nigeria and Ghana, about 1968-1979; revived worldwide since the late 1990s",
+    "tempo_bpm": [
+      100,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the 16th grid stays straight while a 12/8 bell cross-rhythm runs underneath it",
+    "setup": "Four-piece kit tuned open: 20 or 22 inch kick, snare with light rim and ghost work, 14 inch hats, one crash and a ride. Shekere, congas and an iron bell carry the timeline; the kit is one voice in that conversation.",
+    "skeleton": "Kick on the One, the 'and' of 2 and the 'and' of 3; light snare on 2 and 4; two ghosted snare pickups; 8th-note hats that flow rather than march. Nothing lands on every beat, and the kit answers the bell instead of restating it.",
+    "figure_length_bars": 2,
+    "repetition": "A short cell repeats for many bars while the percussion, horns and vocal change around it",
+    "variation": "Moves the second kick between the 'and' and the 'a' of 2, opens the last hat of the phrase, or drops the hats for a bar and lets the shekere carry the 16ths",
+    "phrase_ends": "A one-beat snare pickup at bar 4; a two-beat snare and tom descent at bar 8; long vamps usually end on a band hit rather than a drum fill",
+    "sections": {
+      "intro": "Percussion and bass vamp for 4 or 8 bars; the kit enters with a two-beat pickup or not at all",
+      "verse": "The anchor cell under the vocal, hats low, ghosts soft, no crash",
+      "pre_chorus": "A short horn call answered by a two-beat kit fill, then straight back to the vamp",
+      "chorus": "Horn riff answers the vocal; snare harder, open hat at the phrase end, kick busier but still off the grid",
+      "bridge": "Organ or tenor solo over the same vamp; the kit stays put and marks the phrase ends",
+      "breakdown": "Percussion feature; the kit drops to kick and bell while the congas and shekere solo",
+      "solo": "Kit holds the vamp under a long solo, adding one open hat or ghost per pass",
+      "outro": "Vamp fades, or the band stops together on a final hit"
+    },
+    "dynamics": "Backbeat 6 to 7, ghosts 2 to 3, hats 4 to 6; the accent map follows the bell, not the bar line",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks with the bass on the One and on the 'and' of 3, leaves the 16th middle to shekere and congas, and answers horn stabs rather than filling over them",
+    "fake_signs": [
+      "Four-on-the-floor kick under an afrobeat vamp",
+      "Hats at one velocity on every 16th, with no bell accent",
+      "Snare on 2 and 4 with no ghost notes and no rim",
+      "Bass and kick hitting every beat together",
+      "A fill every four bars instead of a long, patient vamp",
+      "A crash on every section change"
+    ],
+    "references": [
+      {
+        "artist": "Fela Kuti",
+        "title": "Zombie",
+        "why": "The kit answers the bell while the horns and bass argue over a two-chord vamp"
+      },
+      {
+        "artist": "Fela Kuti",
+        "title": "Water No Get Enemy",
+        "why": "A slow afrobeat vamp where the groove barely changes for minutes"
+      },
+      {
+        "artist": "Tony Allen",
+        "title": "No Accommodation for Lagos",
+        "why": "Allen's own kit placement against the percussion, with the snare off the grid"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Tony Allen with Michael E. Veal, Tony Allen: An Autobiography of the Master Drummer of Afrobeat, 2013",
+        "url": "",
+        "supports": "skeleton, variation, interplay"
+      },
+      {
+        "source": "Royal Hartigan, West African Rhythms for Drumset, 1995",
+        "url": "",
+        "supports": "skeleton, phrase_ends"
+      },
+      {
+        "source": "John Miller Chernoff, African Rhythm and African Sensibility, 1979",
+        "url": "",
+        "supports": "interplay, repetition, dynamics"
+      },
+      {
+        "source": "Michael E. Veal, Fela: The Life and Times of an African Musical Icon, 2000",
+        "url": "",
+        "supports": "era_region, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "African/Drums/afrobeats",
+    "genre": "African",
+    "instrument": "Drums",
+    "style": "afrobeats",
+    "app_id": null,
+    "also_called": [
+      "afrobeats",
+      "Nigerian pop",
+      "Afropop"
+    ],
+    "era_region": "Nigeria, Ghana and the diaspora, 2010 to present",
+    "tempo_bpm": [
+      95,
+      115
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a light 16th push, no triplet swing",
+    "setup": "Programmed or hybrid kit: deep short kick, tight clap on beat 3, rim or snare ghost, 16th shaker or closed hat, little or no crash. The low end is shared with a sub bass or log-drum style synth.",
+    "skeleton": "A three-note kick cell (the One, a 16th before beat 2 or 3, and beat 3) under a single clap on beat 3, a ghosted pickup before the One, and a continuous 16th shaker. The snare is not on 2 and 4, and the clap on 3 is the anchor.",
+    "figure_length_bars": 2,
+    "repetition": "One 2-bar cell carries a whole verse or chorus; the arrangement changes, the groove does not",
+    "variation": "Displaces the third kick by a 16th, adds a rim answer on the 'a' of 3, or drops the shaker for one bar before the chorus",
+    "phrase_ends": "A one-beat snare or rim pickup at bar 4; a filtered drop, a two-beat clap roll or a shaker stop at bar 8",
+    "sections": {
+      "intro": "Hook first: the kick cell and shaker for 4 bars, often with the clap muted",
+      "verse": "Sparse cell, clap on 3, shaker low, no crash",
+      "pre_chorus": "Kick drops out or doubles, shaker thickens, one bar of filtered silence before the chorus",
+      "chorus": "Full cell with the clap loud, shaker bright, rim answers, occasional open hat",
+      "bridge": "Beat drops to half-time or to voice and pad for 4 to 8 bars",
+      "breakdown": "Kick and clap out, shaker and vocal only",
+      "solo": "Instrumental hook over the same cell with extra rim answers",
+      "outro": "Cell thins to kick and shaker, then a stop on the One"
+    },
+    "dynamics": "Clap 8 to 9, kick 8 to 9, shaker 3 to 5 with a downbeat accent, ghosts 2 to 3",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and sub bass share the cell, the clap leaves the vocal space, and the shaker owns the top; nothing plays a Western backbeat",
+    "fake_signs": [
+      "Snare on 2 and 4, which turns afrobeats into pop",
+      "Four-on-the-floor kick",
+      "A busy 16th bass under a groove that only needs three notes",
+      "No shaker, so the top of the beat disappears",
+      "A crash on every section change",
+      "A full drum fill at bar 8 instead of a drop or a clap roll"
+    ],
+    "references": [
+      {
+        "artist": "Burna Boy",
+        "title": "Ye",
+        "why": "A three-note kick cell and a single clap on 3 under a full vocal"
+      },
+      {
+        "artist": "Davido",
+        "title": "Fall",
+        "why": "The shaker-led top and the displaced third kick"
+      },
+      {
+        "artist": "Wizkid",
+        "title": "Ojuelegba",
+        "why": "A sparse cell with almost nothing in the middle of the bar"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+        "url": "",
+        "supports": "era_region"
+      },
+      {
+        "source": "John Seabrook, The Song Machine: Inside the Hit Factory, 2015",
+        "url": "",
+        "supports": "sections, repetition"
+      },
+      {
+        "source": "No dedicated drum transcription or method for 2010s Afrobeats found; the figure rests on released recordings and production practice",
+        "url": "",
+        "supports": "skeleton, variation, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "African/Drums/highlife",
+    "genre": "African",
+    "instrument": "Drums",
+    "style": "highlife",
+    "app_id": null,
+    "also_called": [
+      "dance-band highlife",
+      "palm-wine highlife",
+      "concert-party highlife"
+    ],
+    "era_region": "Ghana, 1920s onward; Nigeria from the 1930s",
+    "tempo_bpm": [
+      104,
+      124
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      },
+      {
+        "meter": "12/8",
+        "grouping": "3+3+3+3"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none in dance-band highlife on 4/4; the older palm-wine style lilts toward 12/8 and is felt in triplets",
+    "setup": "Small kit with a light snare, 14 inch hats, one tom and a cowbell or agogo; congas and claves complete the percussion. Guitar and horns carry the melody, so the kit stays out of the midrange.",
+    "skeleton": "Kick on 1 and 3 with a lift on the 'and' of 4, soft snare on 2 and 4, 8th-note hats, an open hat at the end of each half bar, and one ghosted snare on the 'and' of 1 in the variation. The kit states the pulse plainly and lets the guitar arpeggio and the bell talk.",
+    "figure_length_bars": 2,
+    "repetition": "The same 2-bar frame for a whole verse; the guitar mainline is what changes",
+    "variation": "Adds a ghost on the 'and' of 1, a kick on the 'and' of 3, or an open hat on the 'a' of 2",
+    "phrase_ends": "A one-beat snare and tom pickup at bar 4; a two-beat boom-chick with a crash at bar 8",
+    "sections": {
+      "intro": "Bell and guitar mainline for 4 bars; the kit enters on the repeat",
+      "verse": "Plain pulse, soft snare, hats low, no crash",
+      "pre_chorus": "A two-bar horn call, kit marks the last beat",
+      "chorus": "Horn section answers the vocal, snare harder, open hat at the half bar",
+      "bridge": "Guitar or horn solo over the same vamp; the kit adds one ghost per pass",
+      "breakdown": "Bell and voices, kit out",
+      "solo": "Kit keeps the plain frame under the solo",
+      "outro": "Vamp thins to bell and guitar, then a final band hit or fade"
+    },
+    "dynamics": "Snare 5 to 6, kick 7 to 8, hats 4 to 5 with a slight lift at the half bar, ghosts 2",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and bass mark 1 and 3 together, the snare leaves the guitar arpeggio alone, and the bell is never doubled by the hats",
+    "fake_signs": [
+      "A heavy rock backbeat under a light guitar mainline",
+      "16th hats when the guitar is already playing 16ths",
+      "No open hat at the half bar, so the 12/8 lilt disappears",
+      "A crash on every phrase",
+      "Fills that cover the horn call"
+    ],
+    "references": [
+      {
+        "artist": "E.T. Mensah",
+        "title": "All for You",
+        "why": "The plain dance-band pulse under a full horn section"
+      },
+      {
+        "artist": "Prince Nico Mbarga",
+        "title": "Sweet Mother",
+        "why": "A slow highlife where the kit barely moves and the guitar carries everything"
+      },
+      {
+        "artist": "Osibisa",
+        "title": "Sunshine Day",
+        "why": "Highlife horns and percussion over a rock-sized kit"
+      }
+    ],
+    "sources": [
+      {
+        "source": "John Collins, Highlife Time, 1994",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "J.H. Kwabena Nketia, The Music of Africa, 1974",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+        "url": "",
+        "supports": "era_region, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "African/Drums/juju",
+    "genre": "African",
+    "instrument": "Drums",
+    "style": "juju",
+    "app_id": null,
+    "also_called": [
+      "juju music",
+      "Yoruba juju"
+    ],
+    "era_region": "Nigeria (Yoruba), 1930s onward; peak 1970s and 1980s",
+    "tempo_bpm": [
+      104,
+      124
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a light 16th shekere flow, no swing",
+    "setup": "A light kit or none at all: kick, rim, 16th shekere, congas, and the dundun talking drum as the lead voice. Three interlocking guitars, bass and pedal steel fill the arrangement.",
+    "skeleton": "Kick on 1 and the 'e' of 3, rim clicks on 2 and 4, continuous 16th shekere. The kit keeps a small, even frame so the talking drum's speech and the guitar interlock stay in front.",
+    "figure_length_bars": 2,
+    "repetition": "The frame repeats for long stretches; the talking drum and guitars are what vary",
+    "variation": "Doubles the beat-3 kick, adds a rim on the 'and' of 4, or leaves the second half of the bar to the talking drum",
+    "phrase_ends": "A rim and tom pickup in the last beat of bar 4; a two-beat answer to the talking drum at bar 8",
+    "sections": {
+      "intro": "Shekere and interlocking guitars, talking drum calls, no kit",
+      "verse": "Vocal over the guitar interlock, kit minimal",
+      "pre_chorus": "Talking drum answers the vocal line, kit marks the phrase",
+      "chorus": "Full band, talking drum in the gaps, rim louder",
+      "bridge": "Talking drum feature with kit and shekere only",
+      "breakdown": "Voices and shekere, kit out",
+      "solo": "Guitar or pedal steel solo over the same frame",
+      "outro": "Vamp thins, talking drum says goodbye, final hit"
+    },
+    "dynamics": "Rim 4 to 5, kick 6, shekere 3 with a downbeat accent; the kit never rises above the talking drum",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "The kit frames the talking drum rather than answering it note for note; kick and bass mark the One, guitars interlock above",
+    "fake_signs": [
+      "A loud snare backbeat that covers the talking drum",
+      "Busy tom fills in a style built on interlocking guitars",
+      "Sixteenth hats doubling the shekere",
+      "A crash at every section",
+      "Treating juju as highlife with a different guitar part"
+    ],
+    "references": [
+      {
+        "artist": "King Sunny Ade",
+        "title": "Synchro System",
+        "why": "The talking drum lead over a light kit and interlocking guitars"
+      },
+      {
+        "artist": "King Sunny Ade",
+        "title": "Ja Funmi",
+        "why": "A long vamp where the kit holds one frame and the guitars do the changing"
+      },
+      {
+        "artist": "Ebenezer Obey",
+        "title": "Aimasiko",
+        "why": "A gentler juju where the kit is almost absent"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Christopher Alan Waterman, Juju: A Social History and Ethnography of an African Popular Music, 1990",
+        "url": "",
+        "supports": "sections, interplay, era_region"
+      },
+      {
+        "source": "J.H. Kwabena Nketia, The Music of Africa, 1974",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "No dedicated kit method for juju found; the drum figure rests on Waterman's description of the interlock and on released recordings",
+        "url": "",
+        "supports": "skeleton, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "African/Drums/soukous",
+    "genre": "African",
+    "instrument": "Drums",
+    "style": "soukous",
+    "app_id": null,
+    "also_called": [
+      "Congolese rumba",
+      "sebene",
+      "kwassa kwassa"
+    ],
+    "era_region": "Congo (Kinshasa and Brazzaville), 1960s to 1990s",
+    "tempo_bpm": [
+      118,
+      138
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a hard backbeat",
+    "setup": "Tight kit with a hard snare, 16th hats, two toms and one crash. The sebene guitar leads; the kit is the engine under it.",
+    "skeleton": "Kick on 1 and 3 with pushes on the 'and' of 2 and 4, hard snare on 2 and 4, continuous 16th hats, and an open hat on the 'a' of 4. The kit drives the sebene without filling across it.",
+    "figure_length_bars": 2,
+    "repetition": "The same driving frame for the whole sebene, often several minutes",
+    "variation": "Adds a kick on the 'e' of 3, a snare pickup on the 'a' of 4, or a tom accent at the phrase end",
+    "phrase_ends": "A one-beat snare pickup at bar 4; a three-tom descent across beat 4 at bar 8 into a crash",
+    "sections": {
+      "intro": "Rumba groove and guitar theme, kit enters on the repeat",
+      "verse": "Vocal over the rumba, kit lighter than in the sebene",
+      "pre_chorus": "A two-bar guitar or horn break, kit marks the last beat",
+      "chorus": "Sebene starts: hard snare, 16th hats, open hat at the phrase end",
+      "bridge": "Guitar solo over the sebene, kit unchanged",
+      "breakdown": "Kit drops to kick and hats while the guitars interlock",
+      "solo": "Sebene vamp with the kit adding one tom accent per pass",
+      "outro": "Sebene vamp thins, then a stop on the One"
+    },
+    "dynamics": "Snare 8 to 9, kick 8, hats 5 to 6 with a lift at the open hat, toms 7",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and bass lock on 1 and 3, the snare leaves the guitar ostinato alone, and the open hat marks the phrase for the dancers",
+    "fake_signs": [
+      "A soft pop backbeat under a sebene guitar",
+      "Hats on 8ths when the guitar is playing 16ths",
+      "Fills across the sebene instead of at the phrase end",
+      "No push on the 'and' of 2 and 4",
+      "A half-time feel in a dance style built on forward drive"
+    ],
+    "references": [
+      {
+        "artist": "Franco and le TPOK Jazz",
+        "title": "Mario",
+        "why": "A long rumba that turns into a sebene without the kit changing its frame"
+      },
+      {
+        "artist": "Kanda Bongo Man",
+        "title": "Kwasa Kwasa",
+        "why": "The open hat and hard snare that mark the dance step"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Gary Stewart, Rumba on the River: A History of the Popular Music of the Two Congos, 2000",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "Bob W. White, Rumba Rules: The Politics of Dance Music in Mobutu's Zaire, 2008",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated drum method for soukous found; the kit figure rests on the sebene recordings and on the histories above",
+        "url": "",
+        "supports": "skeleton, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "high",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "African/Drums/mbalax",
+    "genre": "African",
+    "instrument": "Drums",
+    "style": "mbalax",
+    "app_id": null,
+    "also_called": [
+      "Senegalese mbalax",
+      "mbalax"
+    ],
+    "era_region": "Senegal, 1970s onward",
+    "tempo_bpm": [
+      112,
+      128
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none on the kit; the sabar phrasing inside the bar is what gives the lift",
+    "setup": "Rock-sized kit with a tight snare and 8th hats, plus sabar, tama and congas. The kit is the frame; the sabar family is the lead.",
+    "skeleton": "Kick on 1, 2 and 3, snare on 2 and 4, 8th-note hats, and one mid-tom answer on the 'and' of 3 that mirrors a sabar open stroke. The kit holds a steady, almost rock pulse and leaves the syncopation to the sabar and tama.",
+    "figure_length_bars": 2,
+    "repetition": "A steady frame for a whole section; the sabar changes, the kit does not",
+    "variation": "Moves the fourth kick from the 'and' to the 'a' of 4, or adds a tom answer on the 'e' of 3",
+    "phrase_ends": "A one-beat snare and tom pickup at bar 4; a tom run across beat 4 at bar 8 that answers the sabar",
+    "sections": {
+      "intro": "Sabar and tama alone, kit enters with the vocal",
+      "verse": "Steady kit pulse under the vocal, sabar in the gaps",
+      "pre_chorus": "Sabar and tama build, kit marks the last beat",
+      "chorus": "Full band, sabar answers the vocal, snare harder",
+      "bridge": "Tama feature, kit down to kick and hats",
+      "breakdown": "Sabar only, kit out",
+      "solo": "Sabar solo over the kit frame",
+      "outro": "Vamp thins to sabar and voice, final hit"
+    },
+    "dynamics": "Snare 6 to 7, kick 7 to 8, hats 4 to 5, tom answers 5; the kit never competes with the sabar",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick holds the floor with the bass, the snare keeps the dance step, and the mid-tom answers the sabar without copying its language",
+    "fake_signs": [
+      "A busy kit trying to play the sabar part",
+      "Four-on-the-floor kick in a style built on a three-kick pulse",
+      "No space for the tama",
+      "A rock fill at every phrase end",
+      "Hats on 16ths when the sabar already owns the 16ths"
+    ],
+    "references": [
+      {
+        "artist": "Youssou N'Dour",
+        "title": "Immigrés",
+        "why": "A kit frame holding steady under a full sabar conversation"
+      },
+      {
+        "artist": "Youssou N'Dour",
+        "title": "Set",
+        "why": "The dance-step snare and the tom answers to the sabar"
+      },
+      {
+        "artist": "Étoile de Dakar",
+        "title": "Thiely",
+        "why": "A leaner mbalax where the kit and tama trade short phrases"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Royal Hartigan, West African Rhythms for Drumset, 1995",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "No dedicated English-language drum method for mbalax found; the kit role rests on recordings and on the West African timeline literature",
+        "url": "",
+        "supports": "skeleton, variation, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "African/Drums/amapiano",
+    "genre": "African",
+    "instrument": "Drums",
+    "style": "amapiano",
+    "app_id": null,
+    "also_called": [
+      "amapiano",
+      "piano",
+      "yanos"
+    ],
+    "era_region": "South Africa (Gauteng), 2010s to present",
+    "tempo_bpm": [
+      110,
+      115
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a straight 16th shaker and a laid-back kick placement",
+    "setup": "Deep short kick, rimshot or clap, continuous 16th shaker, little else. The log drum, pads and piano carry the harmony; the kit is deliberately empty in the middle of the bar.",
+    "skeleton": "Kick on 1 and 3, rimshot on 2 and 4, continuous 16th shaker, and long spaces between them. The kit gives the log drum the middle of the bar and never fills it.",
+    "figure_length_bars": 2,
+    "repetition": "The same sparse cell for minutes; the log drum and chords are the moving parts",
+    "variation": "Adds a late kick on the 'a' of 4, a rim on the 'a' of 3, or drops the shaker for one bar before a drop",
+    "phrase_ends": "A rim answer in the last beat of bar 4; a one-bar shaker stop or filtered drop at bar 8",
+    "sections": {
+      "intro": "Log drum and shaker for 8 bars, kick muted",
+      "verse": "Sparse cell, rim on 2 and 4, shaker low",
+      "pre_chorus": "Shaker thickens, kick drops out, one bar of filtered silence",
+      "chorus": "Full cell with the kick deep and the shaker bright, log drum busier",
+      "bridge": "Beat drops to pads and voice",
+      "breakdown": "Kick and shaker only, or nothing",
+      "solo": "Log drum or piano solo over the cell",
+      "outro": "Cell thins to shaker, stop on the One"
+    },
+    "dynamics": "Kick 9, rim 7, shaker 4 with a downbeat accent; the dynamic interest comes from what is removed, not added",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and log drum share the low end, the rim leaves the vocal and chords alone, and the shaker is the only constant",
+    "fake_signs": [
+      "A busy house beat with open hats on every offbeat",
+      "A clap on 2 and 4 plus a snare, crowding the rim",
+      "Fills at every phrase end",
+      "A crash on the drop",
+      "No log drum, so the kit has nothing to leave space for"
+    ],
+    "references": [
+      {
+        "artist": "Kabza De Small and DJ Maphorisa",
+        "title": "eMcimbini",
+        "why": "A sparse kit with the log drum owning the middle of the bar"
+      },
+      {
+        "artist": "MFR Souls",
+        "title": "Love You Tonight",
+        "why": "The rim-and-shaker frame under a full chord loop"
+      },
+      {
+        "artist": "Kabza De Small",
+        "title": "Sponono",
+        "why": "A near-empty kit that still moves the dancefloor"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, dynamics"
+      },
+      {
+        "source": "No dedicated drum transcription or method for amapiano found; the figure rests on released recordings and on South African production practice",
+        "url": "",
+        "supports": "skeleton, variation, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "African/Drums/ethio-jazz",
+    "genre": "African",
+    "instrument": "Drums",
+    "style": "ethio-jazz",
+    "app_id": null,
+    "also_called": [
+      "Ethiopian jazz",
+      "Ethio-groove",
+      "chik chika"
+    ],
+    "era_region": "Ethiopia (Addis Ababa), 1960s and 1970s; revived since 2005",
+    "tempo_bpm": [
+      84,
+      112
+    ],
+    "meters": [
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a 6/8 lilt on a 12-step 16th grid, not a triplet shuffle",
+    "setup": "Small jazz kit played light: ride cymbal, snare with brushes or light sticks, hi-hat foot, small kick. Piano, organ, vibraphone and horns carry the modal harmony.",
+    "skeleton": "6/8 on a 12-step grid: kick on both dotted-quarter beats, snare on the 4th 16th of each group, ride on every 8th, hi-hat foot on the 3rd 8th. The lilt comes from the ride and the horn line.",
+    "figure_length_bars": 2,
+    "repetition": "The 6/8 frame repeats under long modal vamps",
+    "variation": "Adds a kick under the snare, softens the last ride stroke, or drops the hi-hat foot for a bar",
+    "phrase_ends": "A snare on the last 16th of the second group at bar 4; a high-to-low tom run across the second group at bar 8",
+    "sections": {
+      "intro": "Piano, organ or vibraphone vamp for 4 to 8 bars, ride enters",
+      "verse": "Light 6/8 under the vocal, brushes or light sticks",
+      "pre_chorus": "Horns build, kit adds the hi-hat foot and a snare on the 5th 16th",
+      "chorus": "Horns state the head, ride bell louder, snare firmer",
+      "bridge": "Organ or vibes solo over the vamp, kit stays light",
+      "breakdown": "Kit drops out, hand drums and bass",
+      "solo": "Kit keeps the 6/8 under a long horn or piano solo",
+      "outro": "Vamp thins, ride alone, stop on the tonic"
+    },
+    "dynamics": "Ride 5 to 6 with a lift on the first 8th, snare 4 to 5, kick 6; the kit stays under the horns",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick and bass mark the two dotted-quarter beats, ride marks every 8th, and the snare leaves the 3rd and 5th 16ths to the melody",
+    "fake_signs": [
+      "A 4/4 rock beat under a 6/8 head",
+      "A triplet shuffle instead of the 6+6 lilt",
+      "A loud backbeat on 2 and 4",
+      "Fills every four bars in a modal vamp",
+      "No hi-hat foot, so the second group loses its weight"
+    ],
+    "references": [
+      {
+        "artist": "Mulatu Astatke",
+        "title": "Yègellé Tezeta",
+        "why": "The 6/8 lilt under a modal piano and horn head"
+      },
+      {
+        "artist": "Mulatu Astatke",
+        "title": "Yekermo Sew",
+        "why": "A slow 6/8 where the ride carries the whole groove"
+      },
+      {
+        "artist": "Hailu Mergia",
+        "title": "Tche Belew",
+        "why": "Organ-led ethio-jazz with a light kit and a walking bass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Francis Falceto, Éthiopiques series liner notes, Buda Musique, 1994-2013",
+        "url": "",
+        "supports": "era_region, sections, skeleton"
+      },
+      {
+        "source": "Royal Hartigan, West African Rhythms for Drumset, 1995",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "No dedicated drum method for ethio-jazz found; the kit figure rests on the recordings and on the 6/8 timeline literature",
+        "url": "",
+        "supports": "skeleton, variation, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "African/Drums/gnawa",
+    "genre": "African",
+    "instrument": "Drums",
+    "style": "gnawa",
+    "app_id": null,
+    "also_called": [
+      "Gnawa",
+      "gnaoua",
+      "Moroccan gnawa"
+    ],
+    "era_region": "Morocco, with Sahelian roots; documented since the 19th century",
+    "tempo_bpm": [
+      92,
+      128
+    ],
+    "meters": [
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a repeating 6/8 cycle that rises in density rather than in tempo",
+    "setup": "A kit translation of the guembri and qraqeb: kick as the low dum, snare as the tek strokes, closed hats as the iron castanets. In a trance setting the kit is optional; when present it stays under the guembri.",
+    "skeleton": "6/8 on a 12-step grid: kick on both dotted-quarter beats, snare on the 3rd and 5th 16th of each group, hats on the even 16ths. The cycle repeats for a long time and thickens rather than speeds up.",
+    "figure_length_bars": 2,
+    "repetition": "One cycle for many minutes, with density added at section changes",
+    "variation": "Adds a second low dum on the 3rd 16th of the second group, or doubles the tek strokes at the end of a cycle",
+    "phrase_ends": "The cycle does not fill; it turns. A single extra dum or a thicker tek group marks the change",
+    "sections": {
+      "intro": "Guembri call alone, qraqeb enters",
+      "verse": "Qraqeb pattern and vocal response, kit light",
+      "pre_chorus": "Density rises, tek strokes double",
+      "chorus": "Full trance pattern, guembri and qraqeb at full voice",
+      "bridge": "Guembri solo over the cycle",
+      "breakdown": "Voices and qraqeb only",
+      "solo": "Guembri and qraqeb trade, kit optional",
+      "outro": "Cycle slows and stops on the dum"
+    },
+    "dynamics": "Kick 8, snare 6, hats 4; the build is in how many strokes, not how loud",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Kick doubles the guembri's low dum, snare doubles the tek, and the hats carry the qraqeb; nothing plays between the strokes",
+    "fake_signs": [
+      "A 4/4 rock beat under a gnawa riff",
+      "A drum fill at every phrase, when the cycle should just turn",
+      "A tempo rise instead of a density rise",
+      "Hats on every 16th, which erases the qraqeb pattern",
+      "A loud snare backbeat on 2 and 4"
+    ],
+    "references": [
+      {
+        "artist": "Maleem Mahmoud Ghania with Pharoah Sanders",
+        "title": "The Trance of Seven Colors",
+        "why": "The guembri and qraqeb cycle at full trance density"
+      },
+      {
+        "artist": "Hamid El Kasri",
+        "title": "Gnawa tradition (live repertoire)",
+        "why": "A modern master's qraqeb and vocal call-and-response"
+      },
+      {
+        "artist": "Randy Weston",
+        "title": "Blue Moses",
+        "why": "A jazz pianist's translation of the gnawa cycle, useful for how the 6/8 sits under horns"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Randy Weston with Willard Jenkins, African Rhythms: The Autobiography of Randy Weston, 2010",
+        "url": "",
+        "supports": "interplay, sections"
+      },
+      {
+        "source": "Royal Hartigan, West African Rhythms for Drumset, 1995",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "No dedicated drum method for gnawa found; the kit translation rests on the guembri and qraqeb recordings above",
+        "url": "",
+        "supports": "skeleton, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low"
+    }
+  }
+]

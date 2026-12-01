@@ -1,0 +1,823 @@
+[
+  {
+    "id": "African/Keys/afrobeat",
+    "genre": "African",
+    "instrument": "Keys",
+    "style": "afrobeat",
+    "app_id": "rhythmicChords",
+    "also_called": [
+      "afro-beat keys",
+      "Fela Rhodes",
+      "Afro-funk comping"
+    ],
+    "era_region": "Nigeria and Ghana, about 1968-1979; revived worldwide since the late 1990s",
+    "tempo_bpm": [
+      100,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the comp is straight against a 12/8 percussion layer",
+    "setup": "Fender Rhodes or Hohner Clavinet through a clean amp, with a bright, short envelope; Hammond organ on some sessions. No pads and no long sustains.",
+    "skeleton": "Left hand drops an open fifth on the One and beat 3; right hand answers with short triads on the 'a' of 1, the 'and' of 2, the 'a' of 3 and the 'and' of 4. Stabs, never pads, and every gap is left for the horns.",
+    "figure_length_bars": 2,
+    "repetition": "The same 2-bar comp for long stretches; the horns and organ solo are what change",
+    "variation": "Opens a stab to a first inversion or a sus4, drops one stab to leave the vocal a bar, or answers a horn riff with a two-note figure",
+    "phrase_ends": "A first inversion, a sus4 and a rising top note in the last two beats of bar 4; a four-stab climb at bar 8",
+    "sections": {
+      "intro": "Rhodes fifths alone or with the bass vamp for 4 bars",
+      "verse": "Sparse stabs under the vocal, left hand on 1 and 3 only",
+      "pre_chorus": "A short horn-call answer, then a rest",
+      "chorus": "Full comp with left-hand octaves, stabs on the offbeats, higher velocity",
+      "bridge": "Holds the fifths under an organ or sax solo",
+      "breakdown": "Drops out or holds one fifth while the percussion features",
+      "solo": "Keeps the comp, adds one sus4 per pass",
+      "outro": "Comp thins to fifths, final stab with the band"
+    },
+    "dynamics": "Left hand 5 to 6, right-hand stabs 5 to 6, chorus 7 to 8; the comp stays under the horns",
+    "register": "MIDI 40..84 (E2 to C6; middle C = 60 = C3)",
+    "harmony": "Open fifths in the left hand; close triads, first inversions and sus4 in the right; minor pentatonic colour with a flat seventh, no dense jazz extensions",
+    "interplay": "Leaves the midrange to the horns and the vocal, locks its stabs with the snare and kick, and never doubles the bass line",
+    "fake_signs": [
+      "A sustained pad instead of short stabs",
+      "Block chords on every beat",
+      "Dense root-position triads in the low midrange",
+      "No sus4 or inversion, so every stab is identical",
+      "A comp that plays through the vocal's phrase"
+    ],
+    "references": [
+      {
+        "artist": "Fela Kuti",
+        "title": "Water No Get Enemy",
+        "why": "Rhodes stabs answering the horns over a long vamp"
+      },
+      {
+        "artist": "Fela Kuti",
+        "title": "Zombie",
+        "why": "A clavinet-and-organ comp that stays out of the horn riff"
+      },
+      {
+        "artist": "Tony Allen",
+        "title": "No Accommodation for Lagos",
+        "why": "A small-group setting where the keys answer the kit, not the bass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Michael E. Veal, Fela: The Life and Times of an African Musical Icon, 2000",
+        "url": "",
+        "supports": "era_region, sections, skeleton"
+      },
+      {
+        "source": "John Miller Chernoff, African Rhythm and African Sensibility, 1979",
+        "url": "",
+        "supports": "interplay, dynamics"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "No dedicated afrobeat keyboard method found; the comp rests on the recordings and on the Fela literature above",
+        "url": "",
+        "supports": "skeleton, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "high",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "African/Keys/afrobeats",
+    "genre": "African",
+    "instrument": "Keys",
+    "style": "afrobeats",
+    "app_id": null,
+    "also_called": [
+      "afrobeats keys",
+      "Afropop Rhodes",
+      "Nigerian pop keys"
+    ],
+    "era_region": "Nigeria, Ghana and the diaspora, 2010 to present",
+    "tempo_bpm": [
+      95,
+      115
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a straight grid with a laid-back attack",
+    "setup": "Warm Rhodes or a soft FM electric piano, plus a plucked synth or marimba layer; heavy chorus, low-pass filter, short release. A pad may sit underneath at very low level.",
+    "skeleton": "Left hand holds an open fifth across the bar; right hand drops a close triad on the 'and' of 1 and the 'and' of 3. Two stabs per bar, both out of the vocal's way.",
+    "figure_length_bars": 2,
+    "repetition": "The same two stabs for a whole section, with the pad held underneath",
+    "variation": "Opens the first stab to a first inversion, the second to a sus4, or adds a pluck on the 'a' of 4",
+    "phrase_ends": "A sus4 and a first inversion in the last two beats of bar 4; a single high pluck at bar 8",
+    "sections": {
+      "intro": "Rhodes chords or a plucked hook alone for 4 to 8 bars",
+      "verse": "Two stabs and a low pad",
+      "pre_chorus": "Pad opens, stabs thin, one bar of filtered silence",
+      "chorus": "Fuller voicings, a third stab on the 'a' of 4, brighter filter",
+      "bridge": "Pad only, or keys out",
+      "breakdown": "One held chord under the vocal",
+      "solo": "The plucked hook over the two stabs",
+      "outro": "Stabs thin to the pad, stop on the One"
+    },
+    "dynamics": "Stabs 5 to 6, chorus 7, pad 3; the keys never compete with the vocal",
+    "register": "MIDI 40..84 (E2 to C6; middle C = 60 = C3)",
+    "harmony": "Open fifths, close triads, first inversions, sus4 and add9; two-chord loops in a minor key; no dense jazz voicings",
+    "interplay": "Leaves the low end to the bass and log drum, the middle to the vocal, and the top to the shaker and guitar plucks",
+    "fake_signs": [
+      "A wall of sustained pads instead of two short stabs",
+      "A chord on every beat",
+      "Root-position triads in the low midrange",
+      "No sus4 or add9 colour",
+      "Keys that double the vocal melody"
+    ],
+    "references": [
+      {
+        "artist": "Burna Boy",
+        "title": "Ye",
+        "why": "A Rhodes pad and two stabs under a full vocal"
+      },
+      {
+        "artist": "Wizkid",
+        "title": "Ojuelegba",
+        "why": "A single plucked figure and long chords"
+      },
+      {
+        "artist": "Davido",
+        "title": "Fall",
+        "why": "The bright pluck layer over a soft electric piano"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+        "url": "",
+        "supports": "era_region"
+      },
+      {
+        "source": "No dedicated keyboard method or transcription for 2010s Afrobeats found; the comp rests on released recordings and production practice",
+        "url": "",
+        "supports": "skeleton, variation, harmony"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony, register"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "African/Keys/highlife",
+    "genre": "African",
+    "instrument": "Keys",
+    "style": "highlife",
+    "app_id": null,
+    "also_called": [
+      "highlife keys",
+      "palm-wine keys",
+      "dance-band highlife keys"
+    ],
+    "era_region": "Ghana, 1920s onward; Nigeria from the 1930s",
+    "tempo_bpm": [
+      104,
+      124
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      },
+      {
+        "meter": "12/8",
+        "grouping": "3+3+3+3"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none on 4/4; the older palm-wine style is felt in 12/8 triplets",
+    "setup": "Bright upright piano or a clean electric piano, with organ doubling the horn stabs in a dance band. The keys either double the guitar mainline or answer the horns.",
+    "skeleton": "The palm-wine arpeggio moved to keys: right hand plays root, third, fifth, octave, fifth, third, root, fifth in 8ths; left hand holds an open fifth. One note at a time in the right hand.",
+    "figure_length_bars": 2,
+    "repetition": "The arpeggio repeats for a whole verse while the chords change under it",
+    "variation": "Turns the octave into a sixth, the last fifth into a third, or adds a flat seventh at the phrase end",
+    "phrase_ends": "Fifth, sixth, flat seventh and octave in the last two beats of bar 4; a return to the root arpeggio at bar 8",
+    "sections": {
+      "intro": "Arpeggio alone or with the guitar for 4 bars",
+      "verse": "Arpeggio under the vocal, left hand soft",
+      "pre_chorus": "A two-bar horn answer, keys hold the fifth",
+      "chorus": "Arpeggio louder, organ doubling the horn stabs",
+      "bridge": "Holds the fifth under a guitar or horn solo",
+      "breakdown": "Arpeggio alone, or keys out",
+      "solo": "Keeps the arpeggio under the solo",
+      "outro": "Arpeggio thins to root and fifth, final hit"
+    },
+    "dynamics": "Arpeggio 4 to 6, left hand 5, chorus 6 to 7; the top note of each group is the loudest",
+    "register": "MIDI 40..86 (E2 to D6; middle C = 60 = C3)",
+    "harmony": "Triad arpeggio (root, third, fifth, octave) with a sixth and occasional flat seventh; major keys dominate; minor highlife uses the same shape on the minor root",
+    "interplay": "Doubles the guitar mainline or answers it, leaves the bass to the root-fifth box, and never plays on top of the horn stabs",
+    "fake_signs": [
+      "Block chords instead of a rolling arpeggio",
+      "Both hands in the same octave",
+      "A jazz voicing with a major seventh in a plain highlife",
+      "No sixth or flat seventh at the phrase end",
+      "An arpeggio that stops when the vocal enters"
+    ],
+    "references": [
+      {
+        "artist": "E.T. Mensah",
+        "title": "All for You",
+        "why": "The guitar mainline doubled by piano and horns"
+      },
+      {
+        "artist": "Prince Nico Mbarga",
+        "title": "Sweet Mother",
+        "why": "A slow highlife arpeggio under a long vocal"
+      },
+      {
+        "artist": "Osibisa",
+        "title": "Sunshine Day",
+        "why": "Organ and piano doubling a horn-heavy highlife"
+      }
+    ],
+    "sources": [
+      {
+        "source": "John Collins, Highlife Time, 1994",
+        "url": "",
+        "supports": "skeleton, sections, harmony"
+      },
+      {
+        "source": "J.H. Kwabena Nketia, The Music of Africa, 1974",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "register, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "African/Keys/juju",
+    "genre": "African",
+    "instrument": "Keys",
+    "style": "juju",
+    "app_id": null,
+    "also_called": [
+      "juju keys",
+      "Yoruba juju keys"
+    ],
+    "era_region": "Nigeria (Yoruba), 1930s onward; peak 1970s and 1980s",
+    "tempo_bpm": [
+      104,
+      124
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a light 16th flow",
+    "setup": "Soft electric piano or organ, low level, short decay; often absent. When present the keys double one strand of the guitar interlock and never lead.",
+    "skeleton": "A quiet ostinato that doubles one guitar strand: right hand plays root, fifth, third, fifth in 8ths, one note at a time; left hand holds an open fifth on 1 and 3.",
+    "figure_length_bars": 2,
+    "repetition": "The ostinato repeats for a whole section; the talking drum and guitars vary",
+    "variation": "Lifts the second fifth to the octave, turns the last fifth into a sixth, or rests for a bar while the talking drum speaks",
+    "phrase_ends": "Fourth, fifth, flat seventh and chromatic approach in the last two beats of bar 4; a root and octave answer at bar 8",
+    "sections": {
+      "intro": "Keys out; shekere and guitars set the interlock",
+      "verse": "Soft ostinato under the vocal",
+      "pre_chorus": "Holds the fifth, then rests",
+      "chorus": "Ostinato louder, still one note at a time",
+      "bridge": "Holds the fifth under the talking drum feature",
+      "breakdown": "Keys out",
+      "solo": "Ostinato under the guitar solo",
+      "outro": "Ostinato thins, final hit"
+    },
+    "dynamics": "4 to 5 throughout, 6 in the chorus; the keys sit under the talking drum",
+    "register": "MIDI 43..86 (G2 to D6; middle C = 60 = C3)",
+    "harmony": "Root, fifth, third, sixth and octave; major triads, with the minor used sparingly; no extended chords",
+    "interplay": "Doubles one guitar strand rather than adding a new line, leaves the middle to the talking drum, and never fills the gaps the drum needs",
+    "fake_signs": [
+      "A loud comp that covers the talking drum",
+      "Block chords instead of a single-note ostinato",
+      "A jazz voicing in a plain juju",
+      "Keys that play the vocal melody",
+      "A pad with a long sustain"
+    ],
+    "references": [
+      {
+        "artist": "King Sunny Ade",
+        "title": "Synchro System",
+        "why": "Guitar interlock with a soft keyboard shadow"
+      },
+      {
+        "artist": "King Sunny Ade",
+        "title": "Ja Funmi",
+        "why": "A long vamp where the keys stay minimal"
+      },
+      {
+        "artist": "Ebenezer Obey",
+        "title": "Aimasiko",
+        "why": "A gentle juju with organ under the guitars"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Christopher Alan Waterman, Juju: A Social History and Ethnography of an African Popular Music, 1990",
+        "url": "",
+        "supports": "sections, interplay, harmony"
+      },
+      {
+        "source": "No dedicated juju keyboard method found; the ostinato is a keyboard reading of the guitar interlock described by Waterman",
+        "url": "",
+        "supports": "skeleton, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "African/Keys/soukous",
+    "genre": "African",
+    "instrument": "Keys",
+    "style": "soukous",
+    "app_id": null,
+    "also_called": [
+      "soukous keys",
+      "Congolese rumba keys",
+      "sebene keys"
+    ],
+    "era_region": "Congo (Kinshasa and Brazzaville), 1960s to 1990s",
+    "tempo_bpm": [
+      118,
+      138
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a hard attack",
+    "setup": "Bright electric piano or a synth-brass patch, clipped envelope, high register; the keys answer the sebene guitars with short offbeat stabs",
+    "skeleton": "Held root and fifth in the left hand; right-hand triads on the 'and' of every beat. A bright, clipped comp that stays out of the sebene guitars' way.",
+    "figure_length_bars": 2,
+    "repetition": "The same offbeat comp through the whole sebene",
+    "variation": "Opens a stab to a first inversion or a sus4, or moves the last stab to the beat for a push",
+    "phrase_ends": "A first inversion and a sus4 on the beat in the last two beats of bar 4; a four-stab climb at bar 8",
+    "sections": {
+      "intro": "Keys out or holding a fifth under the guitar theme",
+      "verse": "Sparse offbeat stabs under the vocal",
+      "pre_chorus": "A two-bar climb, then a rest",
+      "chorus": "Full offbeat comp, brighter and louder",
+      "bridge": "Holds the fifth under the guitar solo",
+      "breakdown": "Keys out",
+      "solo": "Offbeat comp under the solo",
+      "outro": "Comp thins, final stab"
+    },
+    "dynamics": "Stabs 6 to 7, left hand 5, chorus 7 to 8; the attack is hard and short",
+    "register": "MIDI 43..88 (G2 to E6; middle C = 60 = C3)",
+    "harmony": "Triads, first inversions and sus4; major and minor rumba; the third is in the right hand, the fifth in the left",
+    "interplay": "Answers the sebene guitars on the offbeats, leaves the 16ths to them, and locks with the snare backbeat",
+    "fake_signs": [
+      "A pad instead of clipped stabs",
+      "Stabs on the beat, colliding with the guitars",
+      "Low, muddy triads",
+      "No first inversion or sus4",
+      "A comp that plays through the guitar solo"
+    ],
+    "references": [
+      {
+        "artist": "Franco and le TPOK Jazz",
+        "title": "Mario",
+        "why": "Keyboard and guitar answering each other through a long sebene"
+      },
+      {
+        "artist": "Kanda Bongo Man",
+        "title": "Kwasa Kwasa",
+        "why": "Bright offbeat stabs over a fast sebene"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Gary Stewart, Rumba on the River: A History of the Popular Music of the Two Congos, 2000",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "Bob W. White, Rumba Rules: The Politics of Dance Music in Mobutu's Zaire, 2008",
+        "url": "",
+        "supports": "interplay, sections"
+      },
+      {
+        "source": "No dedicated soukous keyboard method found; the comp rests on the sebene recordings and on the histories above",
+        "url": "",
+        "supports": "skeleton, variation, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "high",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "African/Keys/mbalax",
+    "genre": "African",
+    "instrument": "Keys",
+    "style": "mbalax",
+    "app_id": null,
+    "also_called": [
+      "mbalax keys",
+      "Senegalese mbalax keys"
+    ],
+    "era_region": "Senegal, 1970s onward",
+    "tempo_bpm": [
+      112,
+      128
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the lift comes from sabar phrasing, not from the keys",
+    "setup": "Organ or a clean piano through a small amp, short decay; often absent in the classic line-ups, present in the bigger bands as a harmonic pad and stab layer",
+    "skeleton": "Held root and fifth in the left hand; three short right-hand triads on the 'a' of 1, the 'and' of 2 and the 'a' of 3. All short, all out of the sabar's way.",
+    "figure_length_bars": 2,
+    "repetition": "The same three stabs for a whole section",
+    "variation": "Opens the middle stab to a first inversion, the third to a sus4, or drops the third stab",
+    "phrase_ends": "Stabs on the beat through beats 3 and 4, with a first inversion and a sus4 at bar 4; a four-stab climb at bar 8",
+    "sections": {
+      "intro": "Keys out; sabar and tama set the cycle",
+      "verse": "Three soft stabs under the vocal",
+      "pre_chorus": "Holds the fifth, then rests",
+      "chorus": "Full stabs, slightly louder, still short",
+      "bridge": "Holds one chord under the tama feature",
+      "breakdown": "Keys out",
+      "solo": "Stabs under the sabar solo",
+      "outro": "Stabs thin, final hit"
+    },
+    "dynamics": "5 to 6, chorus 7; the keys are a colour, not a rhythm section voice",
+    "register": "MIDI 40..84 (E2 to C6; middle C = 60 = C3)",
+    "harmony": "Open fifths plus close triads, first inversion and sus4; minor modes with a flat seventh; no jazz extensions",
+    "interplay": "Leaves the 16th syncopation to the sabar and the bass, marks only the offbeats the vocal leaves open",
+    "fake_signs": [
+      "A busy comp that competes with the sabar",
+      "Long pads in a percussion-led style",
+      "Stabs on every beat",
+      "A jazz voicing",
+      "Keys that double the bass line"
+    ],
+    "references": [
+      {
+        "artist": "Youssou N'Dour",
+        "title": "Immigrés",
+        "why": "Organ stabs sitting behind a full sabar conversation"
+      },
+      {
+        "artist": "Youssou N'Dour",
+        "title": "Set",
+        "why": "Short keyboard answers to the vocal"
+      },
+      {
+        "artist": "Étoile de Dakar",
+        "title": "Thiely",
+        "why": "A leaner mbalax with minimal keys"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "No dedicated mbalax keyboard method or transcription found; the comp rests on released recordings",
+        "url": "",
+        "supports": "skeleton, variation, harmony"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "register, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "African/Keys/amapiano",
+    "genre": "African",
+    "instrument": "Keys",
+    "style": "amapiano",
+    "app_id": null,
+    "also_called": [
+      "amapiano keys",
+      "amapiano Rhodes",
+      "piano stabs"
+    ],
+    "era_region": "South Africa (Gauteng), 2010s to present",
+    "tempo_bpm": [
+      110,
+      115
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a straight grid with a laid-back attack",
+    "setup": "Warm Rhodes or a soft digital piano with chorus, plus a wide pad at low level; clipped envelope, long release. The chords are extended and the comp is sparse.",
+    "skeleton": "Left hand holds root and flat seventh as a shell; right hand drops a root-fifth-ninth cluster on the 'and' of 1 and the 'and' of 3, plus a third-based cluster on the 'a' of 4. Wide, jazzy and very sparse.",
+    "figure_length_bars": 2,
+    "repetition": "The same two or three clusters for a whole section; the log drum and vocal carry the movement",
+    "variation": "Turns the first cluster into a sus voicing, widens the last to four notes, or adds a cluster on the 'a' of 4",
+    "phrase_ends": "A sus cluster, a four-note cluster and a final quartal stab in the last two beats of bar 4; the same with a higher top note at bar 8",
+    "sections": {
+      "intro": "Rhodes or pad alone for 8 bars, filtered",
+      "verse": "Two clusters and a low pad",
+      "pre_chorus": "Clusters thin, filter closes, one bar of silence",
+      "chorus": "Fuller clusters, brighter filter, a third stab",
+      "bridge": "Pad only, or keys out",
+      "breakdown": "One held chord under the vocal",
+      "solo": "The clusters under a log-drum or piano solo",
+      "outro": "Clusters thin to the pad, stop on the One"
+    },
+    "dynamics": "Clusters 5 to 6, chorus 7, pad 3; the top note of each cluster is the loudest",
+    "register": "MIDI 36..84 (C2 to C6; middle C = 60 = C3)",
+    "harmony": "Shells (root and flat seventh), quartal clusters (root, fifth, ninth), sus clusters and four-note stacks; minor modes with a major seventh colour; no root-position triads",
+    "interplay": "Leaves the low end to the log drum, the middle to the vocal, and the top to the shaker; the clusters answer the kick, not the bass",
+    "fake_signs": [
+      "Plain triads instead of extended clusters",
+      "A chord on every beat",
+      "Clusters in the low midrange, fighting the log drum",
+      "A pad with no gaps",
+      "Keys that play the vocal melody"
+    ],
+    "references": [
+      {
+        "artist": "Kabza De Small and DJ Maphorisa",
+        "title": "eMcimbini",
+        "why": "Wide Rhodes clusters over a three-note log drum"
+      },
+      {
+        "artist": "MFR Souls",
+        "title": "Love You Tonight",
+        "why": "A soft pad and sparse stabs under a full vocal"
+      },
+      {
+        "artist": "Kabza De Small",
+        "title": "Sponono",
+        "why": "A two-chord loop with a very sparse comp"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated amapiano keyboard method or transcription found; the comp rests on released recordings and on South African production practice",
+        "url": "",
+        "supports": "skeleton, variation"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "African/Keys/ethio-jazz",
+    "genre": "African",
+    "instrument": "Keys",
+    "style": "ethio-jazz",
+    "app_id": null,
+    "also_called": [
+      "Ethiopian jazz keys",
+      "Ethio-groove keys",
+      "tezeta piano"
+    ],
+    "era_region": "Ethiopia (Addis Ababa), 1960s and 1970s; revived since 2005",
+    "tempo_bpm": [
+      84,
+      112
+    ],
+    "meters": [
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a 6/8 lilt on a 12-step grid, not a triplet shuffle",
+    "setup": "Piano, Hammond organ or vibraphone, warm and round, with a little room; the keys state the mode and stay out of the horns' register",
+    "skeleton": "A modal 6/8 vamp: left hand holds root and flat seventh on both dotted-quarter beats, right hand answers with a quartal cluster on the 3rd 16th of each group. No fills.",
+    "figure_length_bars": 2,
+    "repetition": "One vamp for a long modal section",
+    "variation": "Turns the first cluster into a sus voicing, widens the second to four notes, or adds a cluster at the end of the second group",
+    "phrase_ends": "A sus cluster, a four-note cluster and a closing quartal stab in the second group of bar 4; the same an octave higher at bar 8",
+    "sections": {
+      "intro": "Solo piano or vibraphone vamp for 4 to 8 bars",
+      "verse": "The vamp under the vocal, very soft",
+      "pre_chorus": "Horns build, keys hold",
+      "chorus": "The vamp louder, right hand an octave higher",
+      "bridge": "Organ or vibes solo over the vamp",
+      "breakdown": "Keys out, hand drums and bass",
+      "solo": "Vamp under a long horn solo",
+      "outro": "Vamp thins to the shell, stop on the tonic"
+    },
+    "dynamics": "Shell 5 to 6, clusters 5 to 6, chorus 7; the keys stay under the horns",
+    "register": "MIDI 36..84 (C2 to C6; middle C = 60 = C3)",
+    "harmony": "Quartal voicings, shells (root and flat seventh), and modal colour from the tezeta scale; no functional ii-V-I and no chromatic reharmonisation",
+    "interplay": "States the mode under the horn head, leaves the 3rd and 5th 16ths to the melody, and never doubles the bass ostinato",
+    "fake_signs": [
+      "A ii-V-I cadence in a modal vamp",
+      "Dense root-position triads",
+      "A 4/4 comp under a 6/8 head",
+      "A busy right hand that covers the horns",
+      "A piano solo that ignores the 6+6 grouping"
+    ],
+    "references": [
+      {
+        "artist": "Mulatu Astatke",
+        "title": "Yègellé Tezeta",
+        "why": "A modal 6/8 piano vamp under a horn head"
+      },
+      {
+        "artist": "Hailu Mergia",
+        "title": "Tche Belew",
+        "why": "Organ-led ethio-jazz with a repeating vamp"
+      },
+      {
+        "artist": "Mulatu Astatke",
+        "title": "Yekermo Sew",
+        "why": "A slow 6/8 where the keys hold the mode"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Francis Falceto, Éthiopiques series liner notes, Buda Musique, 1994-2013",
+        "url": "",
+        "supports": "era_region, sections, harmony"
+      },
+      {
+        "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "register, harmony"
+      },
+      {
+        "source": "No dedicated ethio-jazz keyboard method found; the vamp rests on the recordings and on the liner notes above",
+        "url": "",
+        "supports": "skeleton, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "African/Keys/gnawa",
+    "genre": "African",
+    "instrument": "Keys",
+    "style": "gnawa",
+    "app_id": null,
+    "also_called": [
+      "Gnawa keys",
+      "gnaoua keys",
+      "gnawa piano"
+    ],
+    "era_region": "Morocco, with Sahelian roots; documented since the 19th century",
+    "tempo_bpm": [
+      92,
+      128
+    ],
+    "meters": [
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a repeating 6/8 cycle that thickens rather than speeds up",
+    "setup": "Piano or organ with a dark, short tone, or a synth drone in a fusion setting; the keys hold a drone and play one modal riff, nothing more",
+    "skeleton": "A drone and a modal riff: left hand holds root and fifth on both dotted-quarter beats, right hand plays root, fifth, flat seventh, then root, fourth, fifth, one note at a time. Hypnotic and unvaried.",
+    "figure_length_bars": 2,
+    "repetition": "One cycle for many minutes, with density added at section changes",
+    "variation": "Turns the flat seventh into a sixth, the fourth into a third, or adds one extra root in the second group",
+    "phrase_ends": "A fourth, fifth and chromatic approach in the second group of bar 4; the cycle then repeats rather than resolving",
+    "sections": {
+      "intro": "Drone alone, or keys out",
+      "verse": "Drone and riff under the vocal response",
+      "pre_chorus": "Riff thickens, one extra root",
+      "chorus": "Full riff, drone louder",
+      "bridge": "Drone under a guembri or qraqeb feature",
+      "breakdown": "Keys out",
+      "solo": "Riff under a long guembri solo",
+      "outro": "Riff thins to the drone, stop on the root"
+    },
+    "dynamics": "Drone 5, riff 5 to 6, chorus 7; the build is in repetition, not accents",
+    "register": "MIDI 36..84 (C2 to C6; middle C = 60 = C3)",
+    "harmony": "Open fifth drone plus a modal riff on root, fourth, fifth, flat seventh and octave; one chord for long stretches, no cadence",
+    "interplay": "Holds the drone under the guembri, answers the qraqeb tek strokes with the riff, and never plays between the cycle's notes",
+    "fake_signs": [
+      "A 4/4 comp under a 6/8 cycle",
+      "A chord change every bar",
+      "A busy right hand that covers the vocal",
+      "A bright, sustained pad",
+      "A tempo rise instead of a density rise"
+    ],
+    "references": [
+      {
+        "artist": "Maleem Mahmoud Ghania with Pharoah Sanders",
+        "title": "The Trance of Seven Colors",
+        "why": "A long gnawa cycle with a sustained harmonic bed"
+      },
+      {
+        "artist": "Hamid El Kasri",
+        "title": "Gnawa tradition (live repertoire)",
+        "why": "A modern master's call-and-response over the cycle"
+      },
+      {
+        "artist": "Randy Weston",
+        "title": "Blue Moses",
+        "why": "A jazz piano translation of the gnawa drone and riff"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Randy Weston with Willard Jenkins, African Rhythms: The Autobiography of Randy Weston, 2010",
+        "url": "",
+        "supports": "interplay, sections, harmony"
+      },
+      {
+        "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+        "url": "",
+        "supports": "era_region"
+      },
+      {
+        "source": "No dedicated gnawa keyboard method found; the drone and riff are a keyboard reading of the guembri and qraqeb recordings above",
+        "url": "",
+        "supports": "skeleton, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  }
+]

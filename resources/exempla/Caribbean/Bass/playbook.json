@@ -1,0 +1,952 @@
+[
+  {
+    "id": "Caribbean/Bass/ska",
+    "genre": "Caribbean",
+    "instrument": "Bass",
+    "style": "ska",
+    "app_id": null,
+    "also_called": [
+      "first-wave ska bass",
+      "walking ska",
+      "2-tone bass"
+    ],
+    "era_region": "Jamaica, 1962-1967; UK 2-tone revival 1979-1983",
+    "tempo_bpm": [
+      140,
+      180
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the walk is even, the lift comes from the offbeat chord)",
+    "setup": "Precision-style bass with flatwound strings, fingers, tone rolled back, played near the bridge for a short decay. In 2-tone the same bass is often played with a pick and a brighter tone.",
+    "skeleton": "Quarter-note walk: root on beat 1, fifth on beat 2, root on beat 3, b7 on beat 4, with 8th-note passing notes on the 'and' of 3 and a chromatic approach at the end of the bar. The line locks to the kick on 1 and 3 only and leaves the offbeat 8ths to the skank.",
+    "figure_length_bars": 1,
+    "repetition": "Strict over 2 or 4 bars: the same walk with the same approach into each chord.",
+    "variation": "Moves the 8th note on the 'and' of 3 to b7 or 6 and changes the approach note; one to three steps. It does not add 16ths.",
+    "phrase_ends": "A chromatic approach in the last beat of bar 4, and a 5-6-b7-A climb in bar 8 into the chorus.",
+    "sections": {
+      "intro": "The walk alone, or with the guitar skank; the drums enter on the second half.",
+      "verse": "Root-fifth walk in quarters, one 8th on the 'and' of 3, one approach.",
+      "pre_chorus": "The last two bars climb 5-6-b7 and the approach note moves up a step.",
+      "chorus": "8th-note walk with octave pops, higher register, busier approach.",
+      "bridge": "Horn or organ solo over the verse walk; the bass stays in quarters.",
+      "breakdown": "Bass and drums only for two bars, no skank.",
+      "solo": "The walk continues under the solo, with one fill at the end of each 4 bars.",
+      "outro": "Riff repeated, then a unison stop on beat 1."
+    },
+    "dynamics": "Even: root 7-8, passing notes 5-6, approach 6-7. The walk does not accent the offbeat; the skank does.",
+    "register": "MIDI 28..52 (octave pops to 55 in choruses)",
+    "harmony": "Chord tones on the beats: R, 5, R, b7. The passing 8ths use 5, b7, 6 and a chromatic A into the next root. No extensions, no slapping.",
+    "interplay": "Locks with the kick on 1 and 3 and with the horn stabs at phrase ends. Leaves the offbeat 8ths to the guitar and keys and the beat-2 and beat-4 space to the snare.",
+    "fake_signs": [
+      "A root-only quarter-note line with no fifth or approach, so the walk has no direction.",
+      "16th-note funk fills that break the even walk.",
+      "Slapping and popping, which belong to later styles.",
+      "A sustained sub note under the skank instead of a moving line.",
+      "The bass and the skank landing on the same offbeat."
+    ],
+    "references": [
+      {
+        "artist": "The Skatalites",
+        "title": "Guns of Navarone",
+        "why": "a walking bass under a horn riff at speed"
+      },
+      {
+        "artist": "Toots and the Maytals",
+        "title": "54-46 Was My Number",
+        "why": "root-fifth walk with a chromatic approach"
+      },
+      {
+        "artist": "The Wailers",
+        "title": "Simmer Down",
+        "why": "early ska bass with a short, dry tone"
+      },
+      {
+        "artist": "The Specials",
+        "title": "A Message to You Rudy",
+        "why": "2-tone revival walk with a pick"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Reggae Bass (Hal Leonard, Bass Builders), 1998, early and modern ska chapters",
+        "url": "",
+        "supports": "skeleton, variation, harmony"
+      },
+      {
+        "source": "Heather Augustyn, Ska: An Oral History, 2010",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Lloyd Bradley, Bass Culture: When Reggae Was King, 2000",
+        "url": "",
+        "supports": "interplay, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Caribbean/Bass/rocksteady",
+    "genre": "Caribbean",
+    "instrument": "Bass",
+    "style": "rocksteady",
+    "app_id": null,
+    "also_called": [
+      "rock steady bass",
+      "slow ska bass",
+      "early reggae bass"
+    ],
+    "era_region": "Jamaica, 1966-1969",
+    "tempo_bpm": [
+      80,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, played slightly behind the beat)",
+    "setup": "Precision or Jazz bass, flatwounds, fingers, tone down, strong low-mid. The bass is the loudest instrument after the vocal.",
+    "skeleton": "Long root on beat 1, fifth answer on the 'and' of 2, root on beat 3, b7 to 6 descent in beat 4. The line is melodic and leaves the vocal's first beat alone; the rests between notes are part of the hook.",
+    "figure_length_bars": 1,
+    "repetition": "Strict over 2 or 4 bars with one melodic answer per bar; the phrase is repeated under the verse.",
+    "variation": "Moves the answer note to 6 or 3, extends the root, or changes the descent to 5; one to three steps.",
+    "phrase_ends": "A b7-6-A descent in the last beat of bar 4 and a 5-6-b7-A climb in bar 8.",
+    "sections": {
+      "intro": "Bass and guitar skank alone for 4 bars.",
+      "verse": "Long root, answer on the 'and' of 2, root on 3, descent in beat 4.",
+      "pre_chorus": "The last two bars hold the root longer and climb at the end.",
+      "chorus": "Higher register, more 8th notes, the answer moves up a third.",
+      "bridge": "Organ or trombone solo; the bass keeps the verse line.",
+      "breakdown": "Bass and cross-stick only for two bars.",
+      "solo": "The bass plays the vocal melody for four bars.",
+      "outro": "Fade on the chorus, or a stop on beat 1."
+    },
+    "dynamics": "Root 8-9, answers 6-7, approach 6-7. The root is long and loud; the answers are softer and shorter.",
+    "register": "MIDI 28..52 (octave pops to 55 in choruses)",
+    "harmony": "Chord tones on the beats: R, 5, R, b7. The descent uses b7, 6, 5 and a chromatic A. Seventh colour comes from the b7, never from a major 7.",
+    "interplay": "Locks with the kick on 1 and 3 and leaves 2 and 4 to the skank. The bass answers the vocal in the gaps, so it must not fill the first beat of a sung phrase.",
+    "fake_signs": [
+      "A steady 8th-note pulse with no rests, which is ska at the wrong tempo.",
+      "Root-only lines with no fifth or descent.",
+      "A bright slap tone over a soft vocal.",
+      "The bass playing through the vocal's first beat.",
+      "A 16th-note fill at the end of every bar."
+    ],
+    "references": [
+      {
+        "artist": "Alton Ellis",
+        "title": "Rock Steady",
+        "why": "a melodic bass under a soul vocal"
+      },
+      {
+        "artist": "The Paragons",
+        "title": "The Tide Is High",
+        "why": "long roots and a fifth answer"
+      },
+      {
+        "artist": "Desmond Dekker",
+        "title": "007 (Shanty Town)",
+        "why": "a descending bass hook"
+      },
+      {
+        "artist": "Bob Andy",
+        "title": "I've Got to Go Back Home",
+        "why": "slow rocksteady with a singing bass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Reggae Bass (Hal Leonard, Bass Builders), 1998, rock steady chapter",
+        "url": "",
+        "supports": "skeleton, variation, harmony"
+      },
+      {
+        "source": "Lloyd Bradley, Bass Culture: When Reggae Was King, 2000",
+        "url": "",
+        "supports": "interplay, sections"
+      },
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae (3rd ed.), 2004",
+        "url": "",
+        "supports": "era_region, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Caribbean/Bass/reggae-one-drop",
+    "genre": "Caribbean",
+    "instrument": "Bass",
+    "style": "reggae-one-drop",
+    "app_id": "reggaeOneDrop",
+    "also_called": [
+      "one drop bass",
+      "roots reggae bass",
+      "one-drop"
+    ],
+    "era_region": "Jamaica, 1968-1985",
+    "tempo_bpm": [
+      65,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, heavy and laid back; the bass sits behind the beat)",
+    "setup": "Precision or Jazz bass, flatwounds, fingers, tone rolled off, played with a heavy right hand and muted with the left. The low end is the hook, so the note is long and round.",
+    "skeleton": "Beat 1 is empty. A pickup root on the 'and' of 2 arrives with beat 3, where the kick and cross-stick land; the root holds on 3, the fifth answers on the 'a' of 3, and the octave lands on beat 4. The hook sits between 3 and 4 and the silence on 1 is deliberate.",
+    "figure_length_bars": 1,
+    "repetition": "Very strict: the same hook for a whole verse; the arrangement changes around it.",
+    "variation": "Slides b7 into the fifth, adds a 6 on the 'e' of 4, or starts the pickup on 5 instead of the root; one to three steps.",
+    "phrase_ends": "A 8-6-5 turn in the last beat of bar 4; a 8-b7-6-5-A climb in bar 8 into the chorus.",
+    "sections": {
+      "intro": "Bass and drums alone, beat 1 empty, no skank.",
+      "verse": "Pickup on the 'and' of 2, root on 3, fifth on the 'a' of 3, octave on 4.",
+      "pre_chorus": "The last two bars climb to the octave and hold it.",
+      "chorus": "Octave pickup, louder root on 3, an extra fifth, root answer on 4.",
+      "bridge": "Dub section: long roots, no fifth, the mix adds the echo.",
+      "breakdown": "Bass drops out for two bars, then returns with the pickup alone.",
+      "solo": "Melodica or horn solo over the hook; the bass adds one 6 per phrase.",
+      "outro": "Stop on beat 3, or a fade over the dub with the delay tail."
+    },
+    "dynamics": "Root 8-9, pickup 6-7, fifth 6-7, octave 7-8. The note on 3 is the loudest; the pickup is softer.",
+    "register": "MIDI 28..52 (octave pops to 55 in choruses)",
+    "harmony": "Chord tones: R on 3, 5 on the 'a' of 3, 8 on 4. b7 and 6 are passing colour, never the main note. No thirds in the hook, because the chart moves between major and minor chords.",
+    "interplay": "The kick and cross-stick on 3 and the bass root are one event. The bass leaves beat 1 to the vocal and the skank leaves the low end to the bass; the bubble fills the offbeat 8ths above.",
+    "fake_signs": [
+      "A root on beat 1, which fills the hole the style is built on.",
+      "A continuous 8th-note line with no rests.",
+      "A short staccato root on 3 instead of a held note.",
+      "A major third in the hook under a minor chord.",
+      "A fill at the end of every 4 bars."
+    ],
+    "references": [
+      {
+        "artist": "Bob Marley and the Wailers",
+        "title": "Stir It Up",
+        "why": "an empty beat 1 and a hook between 3 and 4"
+      },
+      {
+        "artist": "The Abyssinians",
+        "title": "Satta Massagana",
+        "why": "a long root on 3 with a vocal answer"
+      },
+      {
+        "artist": "Burning Spear",
+        "title": "Marcus Garvey",
+        "why": "a sparse root-fifth hook"
+      },
+      {
+        "artist": "The Wailers",
+        "title": "Small Axe",
+        "why": "early one-drop bass with a chromatic pickup"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Reggae Bass (Hal Leonard, Bass Builders), 1998, roots reggae chapter",
+        "url": "",
+        "supports": "skeleton, variation, harmony, interplay"
+      },
+      {
+        "source": "MDB Drums (Southall, Wu, Lerch, Hockman, 2017)",
+        "url": "",
+        "supports": "interplay, era_region"
+      },
+      {
+        "source": "Lloyd Bradley, Bass Culture: When Reggae Was King, 2000",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae (3rd ed.), 2004",
+        "url": "",
+        "supports": "era_region, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Caribbean/Bass/rockers",
+    "genre": "Caribbean",
+    "instrument": "Bass",
+    "style": "rockers",
+    "app_id": null,
+    "also_called": [
+      "rockers bass",
+      "Channel One bass",
+      "heavy roots bass"
+    ],
+    "era_region": "Jamaica, 1975-1982",
+    "tempo_bpm": [
+      72,
+      88
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, heavy and forward)",
+    "setup": "Precision bass, flatwounds or half-rounds, fingers, tone slightly open, compressed. The low end is bigger and more even than a one-drop.",
+    "skeleton": "Root on beat 1 and beat 3, 8th-note pushes between them, fifth on beat 2, octave on the 'and' of 3, b7 on the 'a' of 4. Denser than a one-drop and locked to a kick that also plays beat 1, so the bass can no longer leave 1 empty.",
+    "figure_length_bars": 2,
+    "repetition": "Strict over 4 bars, with a new descent at the end of each 4-bar phrase.",
+    "variation": "Doubles the fifth on the 'and' of 2, moves the last note to 6, or adds an octave on the 'e' of 3; one to three steps.",
+    "phrase_ends": "A 8-b7-6-A descent in the last two beats of bar 8, and a shorter 8-b7-6 turn in bar 4.",
+    "sections": {
+      "intro": "Drums and bass, the guitar skank entering in the second half.",
+      "verse": "Root on 1 and 3, pushes between, fifth on 2, octave on the 'and' of 3.",
+      "pre_chorus": "The last two bars climb to the octave and hold it.",
+      "chorus": "Busier 8ths, octave on every beat pair, descent at the end of the phrase.",
+      "bridge": "DJ or horn section over the same line; the bass adds a 6.",
+      "breakdown": "Bass and kick only for two bars.",
+      "solo": "Horn solo over the verse line; one fill at the end.",
+      "outro": "Stop on the beat-3 drop with a crash, or a long fade."
+    },
+    "dynamics": "Root 9, pushes 7, fifth 7, octave 7-8. Even and heavy, with the octave slightly louder.",
+    "register": "MIDI 28..52 (octave pops to 55 in choruses)",
+    "harmony": "Chord tones R, 5, 8 with b7 and 6 as passing notes. The line stays in the low octave and only pops to 8 at the end of a phrase.",
+    "interplay": "Locks with the kick on 1 and 3 and with the tom answers at phrase ends. Leaves 2 and 4 to the skank and the midrange to the bubble.",
+    "fake_signs": [
+      "The one-drop hook left unchanged under a rockers kick.",
+      "A busy 16th-note line that fights the vocal.",
+      "No octave movement, so the phrase has no lift.",
+      "A thin tone with no low-mid, which loses the Channel One weight.",
+      "A different line in every bar, so there is no hook."
+    ],
+    "references": [
+      {
+        "artist": "Johnny Clarke",
+        "title": "None Shall Escape the Judgement",
+        "why": "a rockers bass with 8th-note pushes"
+      },
+      {
+        "artist": "Augustus Pablo",
+        "title": "King Tubby Meets Rockers Uptown",
+        "why": "a heavy root-fifth line under a melodica"
+      },
+      {
+        "artist": "Jacob Miller",
+        "title": "Tenement Yard",
+        "why": "a busy rockers bass under a vocal"
+      },
+      {
+        "artist": "The Mighty Diamonds",
+        "title": "Right Time",
+        "why": "Channel One bass with an octave lift"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Reggae Bass (Hal Leonard, Bass Builders), 1998, roots reggae chapter",
+        "url": "",
+        "supports": "skeleton, variation, harmony"
+      },
+      {
+        "source": "Lloyd Bradley, Bass Culture: When Reggae Was King, 2000",
+        "url": "",
+        "supports": "interplay, sections"
+      },
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae (3rd ed.), 2004",
+        "url": "",
+        "supports": "era_region, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Caribbean/Bass/steppers",
+    "genre": "Caribbean",
+    "instrument": "Bass",
+    "style": "steppers",
+    "app_id": null,
+    "also_called": [
+      "steppers bass",
+      "four-on-the-floor reggae bass",
+      "disco reggae bass"
+    ],
+    "era_region": "Jamaica, 1976-1985",
+    "tempo_bpm": [
+      70,
+      85
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths over a four-on-the-floor kick)",
+    "setup": "Precision bass, flatwounds, fingers, compressed and even. The tone is round and the level is constant because the part is a pulse.",
+    "skeleton": "Root-octave pairs on every beat, marking the four-on-the-floor; fifth and b7 close the bar; 8th-note passes between the pairs when the chorus needs lift. The bass marks the same four positions as the kick, so the pocket is the pulse itself.",
+    "figure_length_bars": 1,
+    "repetition": "Very strict: the four-on-the-floor pairing loops for a whole section.",
+    "variation": "Moves the octave to the root on the 'and' of 2, changes the last b7 to 6, or adds a 5 on the 'a' of 3; one to three steps.",
+    "phrase_ends": "A 5-b7-6-A turnaround in the last two beats of bar 8.",
+    "sections": {
+      "intro": "Kick and bass alone for 4 bars.",
+      "verse": "Root-octave on every beat, fifth and b7 at the end.",
+      "pre_chorus": "The last two bars add 8th-note passes and climb.",
+      "chorus": "Octave on every beat, a fifth on the 'a' of 3, descent at the end.",
+      "bridge": "Dub section with the kick and bass only.",
+      "breakdown": "Bass and kick, no skank, for two bars.",
+      "solo": "Horn or synth solo over the four-on-the-floor; the bass stays even.",
+      "outro": "Fade over the four-on-the-floor, or a stop on beat 3."
+    },
+    "dynamics": "Root 9, octave 7-8, fifth 6-7. The pulse is even; the last two notes of the bar are softer.",
+    "register": "MIDI 28..52 (octave pops to 55 in choruses)",
+    "harmony": "Root and octave on the beats, fifth and b7 at the end. No thirds; the harmony is carried by the skank and the horns.",
+    "interplay": "Locks with the kick on all four beats, which is the definition of the style. The cross-stick keeps the reggae backbeat above, and the skank stays on 2 and 4.",
+    "fake_signs": [
+      "Root-only quarters with no octave, so the pulse is dull.",
+      "A one-drop hook under a four-on-the-floor kick.",
+      "Uneven velocity between the four beats.",
+      "16th-note fills that break the pulse.",
+      "A bass that plays only on 1 and 3, leaving the kick exposed."
+    ],
+    "references": [
+      {
+        "artist": "Bob Marley and the Wailers",
+        "title": "Exodus",
+        "why": "a four-on-the-floor bass pulse"
+      },
+      {
+        "artist": "Burning Spear",
+        "title": "Slavery Days",
+        "why": "a root-octave steppers line"
+      },
+      {
+        "artist": "Steel Pulse",
+        "title": "Handsworth Revolution",
+        "why": "UK steppers with a heavy pulse"
+      },
+      {
+        "artist": "Black Uhuru",
+        "title": "Guess Who's Coming to Dinner",
+        "why": "Sly and Robbie steppers with a deep bass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Reggae Bass (Hal Leonard, Bass Builders), 1998, roots reggae chapter",
+        "url": "",
+        "supports": "skeleton, variation, harmony"
+      },
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae (3rd ed.), 2004",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Lloyd Bradley, Bass Culture: When Reggae Was King, 2000",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Caribbean/Bass/dub",
+    "genre": "Caribbean",
+    "instrument": "Bass",
+    "style": "dub",
+    "app_id": null,
+    "also_called": [
+      "dub bass",
+      "version bass",
+      "roots dub"
+    ],
+    "era_region": "Jamaica, 1972-1985",
+    "tempo_bpm": [
+      60,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, extremely sparse; the silence is the feel)",
+    "setup": "Precision bass, flatwounds, fingers, tone very low, heavy compression. The note is long enough to hear the room and the delay tail.",
+    "skeleton": "Two notes in the bar: a root held over beat 1 and a fifth held over beat 3, with the rest left empty. The bass states the harmony once and lets the delay carry it; the line must leave holes wide enough for the engineer to drop parts in and out.",
+    "figure_length_bars": 2,
+    "repetition": "Extremely strict: the same two notes for a whole section; the mix provides the variation.",
+    "variation": "Falls to b7 on the second note, adds a short 4 on the 'a' of 4, or holds the root through beat 2; one to three steps.",
+    "phrase_ends": "A short fifth and a b7 to A in the last two beats of bar 8.",
+    "sections": {
+      "intro": "Bass and drums, no skank, delay on the rim.",
+      "verse": "Root on 1, fifth on 3, long holds, no passing notes.",
+      "pre_chorus": "The mix removes the bass for two bars; the delay tail continues.",
+      "chorus": "The root returns with a horn fragment and a crash.",
+      "bridge": "Dub section: the bass plays one note per bar and the echo does the rest.",
+      "breakdown": "Bass out, delay only.",
+      "solo": "Melodica fragment over a long root.",
+      "outro": "Delay tail, no final chord."
+    },
+    "dynamics": "Root 9, fifth 7, any extra note 5-6. Every note is long and loud enough to survive a delay throw.",
+    "register": "MIDI 28..52 (octave pops to 55 in choruses)",
+    "harmony": "Root and fifth only, with b7 and 4 as rare colour. No thirds; the chord quality is left to the skank and the horns.",
+    "interplay": "Locks with the drums as one voice. The bass and the kit are the only constants, so they must not fill the holes the mix needs; the skank and horns appear as fragments.",
+    "fake_signs": [
+      "Continuous 8th-note bass with no rests.",
+      "A busy line with reverb added on top, which is not dub.",
+      "Short staccato notes that leave no tail.",
+      "A different note every bar, so the echo has nothing to repeat.",
+      "A bass fill at every section end."
+    ],
+    "references": [
+      {
+        "artist": "Augustus Pablo",
+        "title": "King Tubby Meets Rockers Uptown",
+        "why": "a two-note bass under a melodica and delay"
+      },
+      {
+        "artist": "The Upsetters",
+        "title": "Super Ape",
+        "why": "long roots with parts removed"
+      },
+      {
+        "artist": "King Tubby",
+        "title": "Dub From the Roots",
+        "why": "a one-drop bass with extreme delay"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Reggae Bass (Hal Leonard, Bass Builders), 1998, dub chapter",
+        "url": "",
+        "supports": "skeleton, variation, harmony"
+      },
+      {
+        "source": "Michael E. Veal, Dub: Soundscapes and Shattered Songs in Jamaican Reggae, 2007",
+        "url": "",
+        "supports": "sections, interplay, era_region"
+      },
+      {
+        "source": "Lloyd Bradley, Bass Culture: When Reggae Was King, 2000",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Caribbean/Bass/dancehall",
+    "genre": "Caribbean",
+    "instrument": "Bass",
+    "style": "dancehall",
+    "app_id": null,
+    "also_called": [
+      "ragga bass",
+      "digital dancehall bass",
+      "bashment bass"
+    ],
+    "era_region": "Jamaica, 1985-present",
+    "tempo_bpm": [
+      95,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (quantised 16ths; the grid is the point)",
+    "setup": "Synth bass or a heavily processed electric bass, short decay, sub-heavy, often doubled by a sine sub. Every note is short and the dead notes are audible.",
+    "skeleton": "A short repeating figure: root on 1 and 3, dead notes on the 'e' of 1 and 3, a dead-note pickup into 4 and a fifth on the 'a' of 3. Quantised, low and repetitive; the riddim is the hook, so the line does not develop.",
+    "figure_length_bars": 1,
+    "repetition": "Loop-based: one bar for a whole section, with variation by muting the bass or changing the sub.",
+    "variation": "Moves the pickup to the fifth, pops the last note to the octave, or adds a dead note on the 'a' of 2; one to three steps.",
+    "phrase_ends": "No melodic fill: a one-note drop or a dead-note run in bar 4, and a mute rather than a fill in bar 8.",
+    "sections": {
+      "intro": "Riddim alone for 4 to 8 bars, often with a vocal tag.",
+      "verse": "Root on 1 and 3, dead notes, fifth on the 'a' of 3.",
+      "pre_chorus": "The bass drops out for two bars and returns with the pickup.",
+      "chorus": "A second layer an octave up, louder sub, crash on bar 1.",
+      "bridge": "A different riddim or a half-time version.",
+      "breakdown": "Bass out except one sub note per bar.",
+      "solo": "DJ section over the loop; the bass does not change.",
+      "outro": "Sudden stop or a one-bar delay tail."
+    },
+    "dynamics": "Root 9, dead notes 3-4, fifth 7, octave 7. Dead notes are much softer than the roots; the contrast is the groove.",
+    "register": "MIDI 28..52 (octave pops to 55 in choruses)",
+    "harmony": "Root, fifth and octave only, with dead notes for percussion. No thirds, no walking, no chromatic approach longer than one note.",
+    "interplay": "Locks with the kick on 1 and 3 and with the synth stab on the offbeats. The bass owns the sub, so the keys and synth stay out of the low register.",
+    "fake_signs": [
+      "A roots reggae hook with long notes.",
+      "An acoustic bass with room sound over a digital riddim.",
+      "No dead notes, so the figure sounds like a root exercise.",
+      "A different line every bar instead of a loop.",
+      "A bass fill at the end of the section."
+    ],
+    "references": [
+      {
+        "artist": "Wayne Smith",
+        "title": "Under Me Sleng Teng",
+        "why": "the digital bass figure that defines the era"
+      },
+      {
+        "artist": "Barrington Levy",
+        "title": "Here I Come",
+        "why": "a short repeating bass under a dancehall vocal"
+      },
+      {
+        "artist": "Chaka Demus and Pliers",
+        "title": "Murder She Wrote",
+        "why": "a looped riddim bass with dead notes"
+      },
+      {
+        "artist": "Sean Paul",
+        "title": "Get Busy",
+        "why": "2000s dancehall with a sub-heavy loop"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Reggae Bass (Hal Leonard, Bass Builders), 1998, dance hall chapter",
+        "url": "",
+        "supports": "skeleton, variation, harmony"
+      },
+      {
+        "source": "Norman C. Stolzoff, Wake the Town and Tell the People: Dancehall Culture in Jamaica, 2000",
+        "url": "",
+        "supports": "era_region, sections, interplay"
+      },
+      {
+        "source": "Steve Barrow and Peter Dalton, The Rough Guide to Reggae (3rd ed.), 2004",
+        "url": "",
+        "supports": "era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Caribbean/Bass/soca",
+    "genre": "Caribbean",
+    "instrument": "Bass",
+    "style": "soca",
+    "app_id": null,
+    "also_called": [
+      "sokah bass",
+      "Trinidad soca bass",
+      "power soca bass"
+    ],
+    "era_region": "Trinidad and Tobago, 1970s-present",
+    "tempo_bpm": [
+      150,
+      165
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths with a driving four-on-the-floor)",
+    "setup": "Jazz or Precision bass, roundwounds, fingers or pick, bright and compressed. The line is busy and the tone cuts through the horns and the iron.",
+    "skeleton": "Root on beat 1 and the 'and' of 1, fifth on beat 2, root on the 'and' of 2, root on beat 3, octave on the 'and' of 3, fifth on beat 4 and a chromatic approach into the next bar. Driving and even, locked to the four-on-the-floor kick.",
+    "figure_length_bars": 1,
+    "repetition": "Strict over 2 or 4 bars; the chorus adds octaves rather than new notes.",
+    "variation": "Doubles the fifth on the 'and' of 2, pops to the octave on beat 4, or changes the approach; one to three steps.",
+    "phrase_ends": "An 8-b7-6-A run in the last two beats of bar 8.",
+    "sections": {
+      "intro": "Riddim and iron for 4 to 8 bars.",
+      "verse": "Driving 8ths, root and fifth, octave on the 'and' of 3.",
+      "pre_chorus": "The last two bars climb to the octave and hold.",
+      "chorus": "Octave on every 'and', a fifth on beat 4, crash on bar 1.",
+      "bridge": "A repeated one-bar tag or a call-and-response break.",
+      "breakdown": "Bass and kick only for two bars.",
+      "solo": "Horn or synth solo over the verse line.",
+      "outro": "Hard unison stop on beat 1, or a repeated tag."
+    },
+    "dynamics": "Root 9, 8th notes 7, octave 8, approach 7. Even and forward; the chorus lifts by an octave, not by more notes.",
+    "register": "MIDI 28..52 (octave pops to 55 in choruses)",
+    "harmony": "Root, fifth and octave with b7 and 6 as passing notes. No thirds; the harmony is left to the horns and the keys.",
+    "interplay": "Locks with the kick on all four beats and with the snare's offbeat push. Leaves the high end to the iron and the midrange to the horns.",
+    "fake_signs": [
+      "Kick on 1 and 3 with long roots, which is calypso.",
+      "A one-drop hook at soca tempo.",
+      "A slow tempo under a Carnival chorus.",
+      "No octave movement, so the chorus does not lift.",
+      "A bass fill at every 4 bars."
+    ],
+    "references": [
+      {
+        "artist": "Arrow",
+        "title": "Hot Hot Hot",
+        "why": "a driving soca bass under a horn riff"
+      },
+      {
+        "artist": "Alison Hinds",
+        "title": "Roll It Gal",
+        "why": "power soca with an octave chorus"
+      },
+      {
+        "artist": "Kevin Lyttle",
+        "title": "Turn Me On",
+        "why": "a slower soca with a busy bass"
+      },
+      {
+        "artist": "Bunji Garlin",
+        "title": "Differentology",
+        "why": "modern soca with a sub-heavy drive"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated soca bass method found; the line rests on the soca recordings cited and on the Caribbean chapters of Friedland",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Peter Manuel with Michael Largey, Caribbean Currents: Caribbean Music from Rumba to Reggae (3rd ed.), 2016",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "Mick Berry and Jason Gianni, The Drummer's Bible (2nd ed.), 2012, soca chapter",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Bass/calypso",
+    "genre": "Caribbean",
+    "instrument": "Bass",
+    "style": "calypso",
+    "app_id": null,
+    "also_called": [
+      "kaiso bass",
+      "Trinidad calypso bass",
+      "road march bass"
+    ],
+    "era_region": "Trinidad and Tobago, 1930s-present",
+    "tempo_bpm": [
+      110,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths with a relaxed two-beat lilt)",
+    "setup": "Double bass or a warm electric bass with flatwounds, fingers, tone down. The line is a relaxed walk, not a pulse.",
+    "skeleton": "Root on beat 1, fifth on the 'a' of 1, a soft root on the 'and' of 2, fifth held across beat 3, root and a chromatic approach in beat 4. The walk is relaxed and the notes are longer than in soca.",
+    "figure_length_bars": 1,
+    "repetition": "Strict over 2 or 4 bars with one answer per bar.",
+    "variation": "Moves the pickup to the third, pops the last approach to the octave, or holds the fifth longer; one to three steps.",
+    "phrase_ends": "A 5-b7-A walk in the last two beats of bar 8.",
+    "sections": {
+      "intro": "Iron and bass for 4 bars, then the kit.",
+      "verse": "Relaxed root-fifth walk, long notes, one approach.",
+      "pre_chorus": "The last two bars climb and hold the octave.",
+      "chorus": "Higher register, more 8ths, a third in the answer.",
+      "bridge": "Steel pan or horn solo over the verse walk.",
+      "breakdown": "Bass and iron only for two bars.",
+      "solo": "Pan solo; the bass keeps the walk.",
+      "outro": "Tag on the last line, then a unison stop on beat 1."
+    },
+    "dynamics": "Root 8, fifth 6, approach 6-7. Relaxed and even, with a softer second half of the bar.",
+    "register": "MIDI 28..52 (octave pops to 55 in choruses)",
+    "harmony": "Root, fifth and octave with 3, b7 and 6 as passing notes. The third is used in the answer, not on the beat.",
+    "interplay": "Locks with the kick on 1 and 3 and with the comp on 2 and 4. Leaves the high end to the iron and the shaker.",
+    "fake_signs": [
+      "Soca's driving 8ths at calypso tempo.",
+      "Root-only quarters with no walk.",
+      "A 16th-note funk line under a lyric.",
+      "A heavy rock tone.",
+      "A fill at the end of every bar."
+    ],
+    "references": [
+      {
+        "artist": "Mighty Sparrow",
+        "title": "Jean and Dinah",
+        "why": "a relaxed calypso walk"
+      },
+      {
+        "artist": "Lord Kitchener",
+        "title": "Sugar Bum Bum",
+        "why": "road-march calypso with a two-beat bass"
+      },
+      {
+        "artist": "Harry Belafonte",
+        "title": "Day-O (The Banana Boat Song)",
+        "why": "a calypso-influenced bass under a lyric"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated calypso bass method found; the walk rests on the calypso recordings cited and on the Caribbean chapters of Friedland",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Donald R. Hill, Calypso Calaloo: Early Carnival Music in Trinidad, 1993",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "Peter Manuel with Michael Largey, Caribbean Currents: Caribbean Music from Rumba to Reggae (3rd ed.), 2016",
+        "url": "",
+        "supports": "sections, era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Caribbean/Bass/zouk",
+    "genre": "Caribbean",
+    "instrument": "Bass",
+    "style": "zouk",
+    "app_id": null,
+    "also_called": [
+      "zouk beton bass",
+      "Carnival zouk bass",
+      "Antillean zouk bass"
+    ],
+    "era_region": "Guadeloupe and Martinique, 1980s-present",
+    "tempo_bpm": [
+      130,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths; the ti-bwa grid supplies the lift)",
+    "setup": "Synth bass or a bright electric bass with roundwounds, compressed and sub-heavy. The bass is the lead voice, so the tone is wide and the notes are short.",
+    "skeleton": "Fast 8th-note line: root on beat 1, octave on the 'a' of 1, root on beat 2, octave on the 'a' of 2, fifth on beat 3, octave on the 'a' of 3, and a chromatic approach in beat 4. The line never stops moving and the octave pops are the hook.",
+    "figure_length_bars": 1,
+    "repetition": "Strict over 2 or 4 bars; the chorus doubles the octaves.",
+    "variation": "Drops the first octave to the fifth, turns the second into b7, or changes the approach; one to three steps.",
+    "phrase_ends": "An 8-b7-6-A climb in the last two beats of bar 8.",
+    "sections": {
+      "intro": "Synth pad and ti-bwa for 4 to 8 bars.",
+      "verse": "Fast 8ths, octave pops on 1 and 2, fifth on 3.",
+      "pre_chorus": "The last two bars climb to the octave and hold.",
+      "chorus": "Octave on every beat pair, a b7 pass, crash on bar 1.",
+      "bridge": "Synth or guitar solo over the verse line.",
+      "breakdown": "Bass and ti-bwa only for two bars.",
+      "solo": "Solo over the verse; the bass adds a 6.",
+      "outro": "Fade over the chorus, or a unison stop on beat 1."
+    },
+    "dynamics": "Root 9, octave 7-8, fifth 7, approach 6-7. Even and busy, with the octaves slightly louder.",
+    "register": "MIDI 28..52 (octave pops to 55 in choruses)",
+    "harmony": "Root, fifth and octave with b7 and 6 as passing notes. No thirds on the beat; the pads carry the chord quality.",
+    "interplay": "Locks with the kick on 1 and 3 and answers the toms at phrase ends. The ti-bwa is the timeline, so the bass stays off that pattern and the pads own the midrange.",
+    "fake_signs": [
+      "Long roots with no octave movement.",
+      "A reggae one-drop line under zouk harmony.",
+      "No 16th-note layer above, so the bass sounds fast but the groove does not.",
+      "A dull tone with no sub, so the Carnival drive is lost.",
+      "A different line every bar instead of a hook."
+    ],
+    "references": [
+      {
+        "artist": "Kassav'",
+        "title": "Zouk la se sel medikaman nou ni",
+        "why": "a fast zouk bass with octave pops"
+      },
+      {
+        "artist": "Zouk Machine",
+        "title": "Maldon",
+        "why": "Carnival zouk with a busy bass"
+      },
+      {
+        "artist": "Jocelyne Beroard",
+        "title": "Siwo",
+        "why": "zouk with a wide synth bass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated zouk bass method found; the role rests on Guilbault's analysis and on the zouk recordings cited",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Jocelyne Guilbault, Zouk: World Music in the West Indies, 1993",
+        "url": "",
+        "supports": "sections, interplay, era_region"
+      },
+      {
+        "source": "Peter Manuel with Michael Largey, Caribbean Currents: Caribbean Music from Rumba to Reggae (3rd ed.), 2016",
+        "url": "",
+        "supports": "era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  }
+]

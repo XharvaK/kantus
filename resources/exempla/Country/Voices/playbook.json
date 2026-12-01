@@ -1,0 +1,522 @@
+[
+ {
+  "id": "Country/Voices/country-two-beat",
+  "genre": "Country",
+  "instrument": "Voices",
+  "style": "country-two-beat",
+  "app_id": null,
+  "also_called": ["close harmony", "ooh answer", "Hank-era backing"],
+  "era_region": "US South and Nashville, about 1947-1965",
+  "tempo_bpm": [90, 130],
+  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+  "feel": "straight",
+  "swing": "none; the harmony sits a shade behind the lead",
+  "setup": "One close harmony voice, mixed just behind the lead with the same room sound and no plate; a ribbon or dynamic microphone, no tuning, the breath left in",
+  "skeleton": "One harmony voice above the lead, entering on beat 3 with an open 'ooh' and holding through beat 4. It sings only where the lead has finished a line, so the lyric is never doubled and the words stay the lead's.",
+  "figure_length_bars": 1,
+  "repetition": "The same third-fifth answer returns at the end of every vocal line, transposed with the chord; it is a signature, not a counter-melody",
+  "variation": "The second note rises to the sixth, or the entry moves a beat later so the answer becomes shorter",
+  "phrase_ends": "Bar 4 gets the 3-5 answer; bar 8 sings 3-5-6 and holds the sixth through the bar line",
+  "sections": {
+   "intro": "No harmony, lead alone",
+   "verse": "One voice, two beats at the end of each line",
+   "pre_chorus": "The harmony lengthens to a full bar",
+   "chorus": "A third voice joins, still only at the line ends",
+   "bridge": "One voice holds a long tonic under the lead",
+   "breakdown": "No harmony",
+   "solo": "The harmony answers the fiddle or steel instead of the lead",
+   "outro": "The last answer repeated, then a single held tonic"
+  },
+  "dynamics": "Answers at 4-5, chorus at 5-6; the entry is soft and the release is on the bar line, never a fade",
+  "register": "MIDI 48..79 (alto and tenor, below the lead in the verse)",
+  "harmony": "A third above the lead with a fifth below at the cadence; no seconds, no stacks, and the sixth only at a phrase end",
+  "interplay": "The voice enters where the lead's phrase ends and stops before the next line; it leaves the melody and the words to the lead and never sings under the fiddle fill",
+  "fake_signs": [
+   "Backing vocals singing the same words as the lead",
+   "Harmony in the same octave as the lead, masking it",
+   "Hard tuning on an 'ooh' that should sound like a room",
+   "Harmony on every beat instead of at the line ends",
+   "A four-part stack where the style wants one voice"
+  ],
+  "references": [
+   {"artist": "Hank Williams", "title": "Hey Good Lookin'", "why": "Close harmony at the end of the lines only"},
+   {"artist": "Buck Owens", "title": "Act Naturally", "why": "Sparse backing that leaves the lead exposed"},
+   {"artist": "George Jones", "title": "White Lightning", "why": "Fast two-beat with a short harmony tag"},
+   {"artist": "Loretta Lynn", "title": "You Ain't Woman Enough", "why": "One harmony voice behind a woman's lead"}
+  ],
+  "sources": [
+   {"source": "Anne Peckham, The Contemporary Singer, Berklee Press, 2000", "url": "", "supports": "skeleton, register"},
+   {"source": "Bill C. Malone, Country Music, U.S.A., revised ed., 2002", "url": "", "supports": "sections"},
+   {"source": "No dedicated country harmony-vocal method found; the part-writing is drawn from recordings and marked medium, so interplay is low", "url": "", "supports": "interplay (low only)"}
+  ],
+  "confidence": {"skeleton": "medium", "sections": "medium", "harmony": "medium", "interplay": "low"}
+ },
+ {
+  "id": "Country/Voices/train-beat",
+  "genre": "Country",
+  "instrument": "Voices",
+  "style": "train-beat",
+  "app_id": null,
+  "also_called": ["hum drone", "train-beat backing", "closed-mouth harmony"],
+  "era_region": "US, about 1955-1975, country touring bands",
+  "tempo_bpm": [120, 160],
+  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+  "feel": "straight",
+  "swing": "none; the hum is even and sits under the roll",
+  "setup": "Two or three voices on a closed-mouth hum, close-miked, no reverb beyond the room; the lowest voice carries the fifth and the upper voices stay below the lead",
+  "skeleton": "A low closed-mouth hum on the fifth, one breath for the whole bar. The train-beat backing is a drone colour, not a sung harmony, and it stays under the snare roll and under the lead.",
+  "figure_length_bars": 1,
+  "repetition": "The hum repeats for the whole verse and changes only with the chord; it is a pad, not a phrase",
+  "variation": "The hum starts on the third in a minor verse, or the bow change moves a beat later with the fiddle",
+  "phrase_ends": "Bar 4 keeps the drone; bar 8 moves the hum up to the sixth for two beats and holds into the chorus",
+  "sections": {
+   "intro": "No voices until the first verse",
+   "verse": "A closed hum on the fifth, one breath a bar",
+   "pre_chorus": "The hum rises to the third and holds",
+   "chorus": "The hum opens to a vowel and a fifth above the lead",
+   "bridge": "Voices tacet",
+   "breakdown": "One voice holds the tonic",
+   "solo": "Hum returns under the last four bars",
+   "outro": "The hum stops with the roll and holds the last chord"
+  },
+  "dynamics": "4 in the verse, 5 in the chorus; the hum never accents a beat and never rises above the lead",
+  "register": "MIDI 48..79 (low alto and tenor hum)",
+  "harmony": "A fifth under the lead with the third doubling; no words, no seconds and no stack beyond three voices",
+  "interplay": "The hum follows the chord and the fiddle's long bows, stays out of the snare's 16ths, and stops whenever the lead sings a full line",
+  "fake_signs": [
+   "A sung word under the lead instead of a closed hum",
+   "The drone changing note on every beat",
+   "Voices louder than the snare roll",
+   "A bright, tuned vocal pad where the style wants a room hum",
+   "Four parts where the style wants two"
+  ],
+  "references": [
+   {"artist": "Johnny Cash", "title": "Folsom Prison Blues", "why": "Low vocal colour under the train roll"},
+   {"artist": "Johnny Cash", "title": "Big River", "why": "A hum that stays under the lead"},
+   {"artist": "George Strait", "title": "High Tone Woman", "why": "Modern train beat with a sparse backing"},
+   {"artist": "Charlie Daniels", "title": "The Devil Went Down to Georgia", "why": "Backing that leaves the roll and the fiddle in front"}
+  ],
+  "sources": [
+   {"source": "Anne Peckham, The Contemporary Singer, Berklee Press, 2000", "url": "", "supports": "skeleton, register"},
+   {"source": "Bill C. Malone, Country Music, U.S.A., revised ed., 2002", "url": "", "supports": "sections"},
+   {"source": "No dedicated country harmony-vocal method found; the drone is a session convention and interplay is low", "url": "", "supports": "interplay (low only)"}
+  ],
+  "confidence": {"skeleton": "medium", "sections": "medium", "harmony": "medium", "interplay": "low"}
+ },
+ {
+  "id": "Country/Voices/honky-tonk",
+  "genre": "Country",
+  "instrument": "Voices",
+  "style": "honky-tonk",
+  "app_id": null,
+  "also_called": ["shuffle trio", "barroom harmony", "two-beat trio"],
+  "era_region": "US, Texas and Nashville, about 1950-1970",
+  "tempo_bpm": [100, 140],
+  "meters": [{"meter": "4/4", "grouping": "6+6+6+6"}],
+  "feel": "shuffle",
+  "swing": "long eighth about 62-66% of the beat, on the 16th-triplet grid",
+  "setup": "Three voices close-miked with the same room and no plate; the trio is tuned to the piano, and the top voice is the melody of the answer rather than a doubled lead",
+  "skeleton": "A three-part 'ooh' trio answering at the end of the line: the chord on beat 3 and the first inversion on beat 4, both held. The top voice carries the answer's tune and the bottom voice stays under the lead.",
+  "figure_length_bars": 2,
+  "repetition": "The trio answers every second line, with the fiddle or steel taking the alternate pair",
+  "variation": "The beat-4 chord becomes a sixth-octave-third voicing, or the trio holds the last chord through the bar line",
+  "phrase_ends": "Bar 4 gets the tonic-first-inversion answer; bar 8 sings a sixth-octave-third voicing and holds it into the next verse",
+  "sections": {
+   "intro": "No trio, piano and fiddle only",
+   "verse": "A two-beat answer at the end of each couplet",
+   "pre_chorus": "The trio lengthens and the steel doubles the top voice",
+   "chorus": "The trio sings on every line end, louder",
+   "bridge": "One voice holds a long tonic",
+   "breakdown": "Trio tacet",
+   "solo": "The trio answers the fiddle solo",
+   "outro": "The last answer repeated, then a held tonic trio"
+  },
+  "dynamics": "Answers at 5, chorus 6; the entry is on the beat and the release is clean, with the top voice slightly louder than the two below",
+  "register": "MIDI 48..79 (alto, tenor and baritone)",
+  "harmony": "Root, third and fifth, with the first inversion at the cadence and a sixth-octave-third colour at the phrase end; no seconds",
+  "interplay": "The trio enters where the lead line ends and stops before the next; it leaves the shuffle to the piano and the fills to the fiddle and steel",
+  "fake_signs": [
+   "A trio singing through the verse instead of at the line ends",
+   "All three voices on the same note, so the harmony disappears",
+   "A tuned, widened stack where the style wants a room sound",
+   "Straight 8ths under a shuffle lead",
+   "The trio louder than the lead at the cadence"
+  ],
+  "references": [
+   {"artist": "Ray Price", "title": "Crazy Arms", "why": "Trio answers at the end of the line over a shuffle"},
+   {"artist": "Hank Williams", "title": "Your Cheatin' Heart", "why": "Sparse harmony that leaves the lead alone"},
+   {"artist": "Lefty Frizzell", "title": "If You've Got the Money I've Got the Time", "why": "Fast shuffle with a short trio tag"},
+   {"artist": "Webb Pierce", "title": "There Stands the Glass", "why": "Slow honky-tonk with a close three-part answer"}
+  ],
+  "sources": [
+   {"source": "Anne Peckham, The Contemporary Singer, Berklee Press, 2000", "url": "", "supports": "skeleton, register"},
+   {"source": "Bill C. Malone, Country Music, U.S.A., revised ed., 2002", "url": "", "supports": "sections"},
+   {"source": "No dedicated country trio-singing method found; the part-writing follows the records, so harmony is medium and interplay low", "url": "", "supports": "interplay (low only)"}
+  ],
+  "confidence": {"skeleton": "medium", "sections": "medium", "harmony": "medium", "interplay": "low"}
+ },
+ {
+  "id": "Country/Voices/western-swing",
+  "genre": "Country",
+  "instrument": "Voices",
+  "style": "western-swing",
+  "app_id": null,
+  "also_called": ["swing trio", "Texas Playboys harmony", "close-harmony trio"],
+  "era_region": "US Southwest, about 1935-1955",
+  "tempo_bpm": [128, 168],
+  "meters": [{"meter": "4/4", "grouping": "6+6+6+6"}],
+  "feel": "swing",
+  "swing": "long eighth about 60-66% of the beat, on the 16th-triplet grid",
+  "setup": "Three close voices, dry and mid-forward, tuned to the fiddle section; the top voice sings the lead of the answer and the two below are written, not improvised",
+  "skeleton": "The close-harmony trio sings on the swung eighth of every beat, the same offbeat pushes as the horns: root-third-fifth, then a first inversion, then a sixth-octave-third. Short vowels, cut off with the section.",
+  "figure_length_bars": 1,
+  "repetition": "The offbeat pushes repeat under the head; the trio changes interval with the chord but not rhythm",
+  "variation": "One push drops from the sixth voicing to the first inversion, or the last push opens to a ninth on a shout chorus",
+  "phrase_ends": "Bar 4 ends on the first inversion; bar 8 sings a flat-seventh-ninth trio and lands on a first inversion for the next chorus",
+  "sections": {
+   "intro": "A written horn or fiddle riff, no voices",
+   "verse": "Offbeat pushes under the head",
+   "pre_chorus": "The trio moves to every beat",
+   "chorus": "The same pushes, louder, with the top voice doubled by the fiddle",
+   "bridge": "One voice holds a long note",
+   "breakdown": "Trio tacet for four bars",
+   "solo": "The trio returns on the last four bars of the solo",
+   "outro": "The head repeated, then a held tonic trio with a final section kick"
+  },
+  "dynamics": "Pushes at 5-6, chorus 6-7; the offbeat is softer than the beat and every cut-off is together with the horns",
+  "register": "MIDI 48..81 (alto, tenor and baritone)",
+  "harmony": "Written thirds and sixths, with a first inversion at the cadence and a ninth only on a shout; no unisons and no seconds",
+  "interplay": "The trio locks with the piano's offbeat shells and the fiddle section, and leaves the downbeat to the bass and drums; it stops where the horns take a written figure",
+  "fake_signs": [
+   "Straight 8ths under a swung trio",
+   "A solo voice where the style wants a written three-part section",
+   "Vowels held long instead of cut with the horns",
+   "Every push on the same interval, with no voice-leading",
+   "A wide vibrato that blurs the swing"
+  ],
+  "references": [
+   {"artist": "Bob Wills and His Texas Playboys", "title": "Take Me Back to Tulsa", "why": "Close-harmony trio on the offbeat pushes"},
+   {"artist": "Bob Wills and His Texas Playboys", "title": "San Antonio Rose", "why": "Written trio under the head"},
+   {"artist": "Asleep at the Wheel", "title": "The Letter That Johnny Walker Read", "why": "Modern western-swing trio with the same short cut-offs"},
+   {"artist": "Spade Cooley", "title": "Shame on You", "why": "Dance-band trio behind a lead"}
+  ],
+  "sources": [
+   {"source": "Anne Peckham, The Contemporary Singer, Berklee Press, 2000", "url": "", "supports": "skeleton, register"},
+   {"source": "Bill C. Malone, Country Music, U.S.A., revised ed., 2002", "url": "", "supports": "sections"},
+   {"source": "No dedicated western-swing vocal-method found; the trio writing follows the records, so harmony is medium and interplay low", "url": "", "supports": "interplay (low only)"}
+  ],
+  "confidence": {"skeleton": "medium", "sections": "medium", "harmony": "medium", "interplay": "low"}
+ },
+ {
+  "id": "Country/Voices/bluegrass",
+  "genre": "Country",
+  "instrument": "Voices",
+  "style": "bluegrass",
+  "app_id": null,
+  "also_called": ["high lonesome quartet", "four-part gospel", "bluegrass trio"],
+  "era_region": "US Appalachia and the Southeast, about 1945 to present",
+  "tempo_bpm": [120, 170],
+  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+  "feel": "straight",
+  "swing": "none; the drive comes from the bass and mandolin",
+  "setup": "Three or four voices around one microphone, no tuning, no reverb beyond the room; the lead is the highest voice and the baritone sits a third below, the classic high-lonesome stack",
+  "skeleton": "The four-part quartet on the chorus: root, third, fifth and octave, a new attack on beat 1 and beat 3, held through the bar. The top voice is the melody, the bottom voice is the baritone, and every part sings the same syllable.",
+  "figure_length_bars": 2,
+  "repetition": "The quartet repeats the chorus harmony every chorus, with the same voicing; the verse is usually solo or a duo",
+  "variation": "The beat-3 chord opens to an add9, or the last chorus adds a second attack and a higher ninth on the tag",
+  "phrase_ends": "Bar 4 holds the quartet through the bar line; bar 8 adds a tag attack and a higher ninth, the gospel-leaning end of a bluegrass chorus",
+  "sections": {
+   "intro": "No voices, a banjo or fiddle figure",
+   "verse": "Solo lead, or lead with one baritone",
+   "pre_chorus": "The trio enters on the last line",
+   "chorus": "Full quartet, top voice on the melody",
+   "bridge": "Duet only",
+   "breakdown": "Voices tacet while an instrument breaks",
+   "solo": "Quartet returns on the last four bars",
+   "outro": "Tag on the last line, then a final quartet chord"
+  },
+  "dynamics": "Verse 5, chorus 6-7; the top voice is the loudest and the baritone is almost inaudible, which is what makes the stack read as one sound",
+  "register": "MIDI 48..81 (tenor lead, alto, baritone and bass)",
+  "harmony": "Root, third, fifth and octave with an add9 as the only colour; the baritone crosses below the lead, and no part doubles the lead's exact note",
+  "interplay": "The quartet sings the chorus together, and the instruments leave the vocal register; the lead sings alone or with one voice in the verse, so the chorus lift is a real change",
+  "fake_signs": [
+   "A quartet on the verse as well as the chorus, so the chorus has nowhere to go",
+   "All four voices in the same octave",
+   "A tuned stack with no room sound",
+   "The baritone singing above the lead",
+   "A drum kit playing a full backbeat under the quartet"
+  ],
+  "references": [
+   {"artist": "Bill Monroe", "title": "Blue Moon of Kentucky", "why": "High-lonesome trio and quartet on the chorus"},
+   {"artist": "Flatt and Scruggs", "title": "Foggy Mountain Breakdown", "why": "Instrumental breaks with the quartet waiting"},
+   {"artist": "The Stanley Brothers", "title": "Rank Stranger", "why": "Slow quartet harmony with the baritone below the lead"},
+   {"artist": "Alison Krauss and Union Station", "title": "The Lucky One", "why": "Modern bluegrass quartet with a clean tag"}
+  ],
+  "sources": [
+   {"source": "Anne Peckham, The Contemporary Singer, Berklee Press, 2000", "url": "", "supports": "skeleton, register"},
+   {"source": "Neil V. Rosenberg, Bluegrass: A History, University of Illinois Press, 1985", "url": "", "supports": "sections, harmony"},
+   {"source": "No dedicated bluegrass vocal-arranging method found; the quartet voicing follows the records, so interplay is low", "url": "", "supports": "interplay (low only)"}
+  ],
+  "confidence": {"skeleton": "medium", "sections": "medium", "harmony": "medium", "interplay": "low"}
+ },
+ {
+  "id": "Country/Voices/outlaw-country",
+  "genre": "Country",
+  "instrument": "Voices",
+  "style": "outlaw-country",
+  "app_id": null,
+  "also_called": ["single harmony", "low outlaw harmony", "sparse backing vocal"],
+  "era_region": "US, Austin and Nashville, about 1968-1985",
+  "tempo_bpm": [90, 130],
+  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+  "feel": "straight",
+  "swing": "none; the harmony sits slightly behind the lead",
+  "setup": "One low harmony voice, close and dry, no plate and no widening; the same microphone and room as the lead, so the two sound like one performance",
+  "skeleton": "One low harmony voice on the third, entering on beat 3 and holding to the bar line. No stack and no answer on every line; the outlaw sound is a single voice and a lot of space.",
+  "figure_length_bars": 1,
+  "repetition": "The single voice returns on the last line of a verse, not on every line",
+  "variation": "The harmony moves to the second in a minor verse, or the entry moves a beat later so only half the bar is covered",
+  "phrase_ends": "Bar 4 keeps the third; bar 8 sings 3-5-6 and holds the sixth, the only place the harmony moves",
+  "sections": {
+   "intro": "No harmony, lead alone",
+   "verse": "One voice on the last line of each verse",
+   "pre_chorus": "One long held third",
+   "chorus": "A second voice joins on the last line only",
+   "bridge": "No harmony",
+   "breakdown": "No voices",
+   "solo": "The harmony answers the guitar instead of the lead",
+   "outro": "The last line doubled, then the lead alone"
+  },
+  "dynamics": "4 in the verse, 5 in the chorus; the harmony is quieter than the lead and never takes the top note",
+  "register": "MIDI 48..76 (low alto or baritone, below the lead)",
+  "harmony": "A third below the lead, with a second for a minor verse and a sixth only at the phrase end; no stacks and no octave doubling",
+  "interplay": "The voice follows the last line of the lyric and leaves the rest to the lead; it never sings under the Telecaster fill or the steel answer",
+  "fake_signs": [
+   "A full stack on every chorus where the style wants one voice",
+   "Harmony above the lead, taking the melody",
+   "A tuned, widened vocal where the style wants a dry room",
+   "Harmony on every line, leaving no space",
+   "A bright pop vocal tone in an outlaw arrangement"
+  ],
+  "references": [
+   {"artist": "Waylon Jennings", "title": "Are You Sure Hank Done It This Way", "why": "One low harmony on the last line"},
+   {"artist": "Merle Haggard", "title": "Mama Tried", "why": "Sparse backing that leaves the lead alone"},
+   {"artist": "Willie Nelson", "title": "Blue Eyes Crying in the Rain", "why": "No harmony until the last verse"},
+   {"artist": "Kris Kristofferson", "title": "Me and Bobby McGee", "why": "Plain lead with a single voice behind"}
+  ],
+  "sources": [
+   {"source": "Anne Peckham, The Contemporary Singer, Berklee Press, 2000", "url": "", "supports": "skeleton, register"},
+   {"source": "Bill C. Malone, Country Music, U.S.A., revised ed., 2002", "url": "", "supports": "sections"},
+   {"source": "No dedicated outlaw-country vocal method found; the single-voice role follows the records, so interplay is low", "url": "", "supports": "interplay (low only)"}
+  ],
+  "confidence": {"skeleton": "medium", "sections": "medium", "harmony": "medium", "interplay": "low"}
+ },
+ {
+  "id": "Country/Voices/modern-country",
+  "genre": "Country",
+  "instrument": "Voices",
+  "style": "modern-country",
+  "app_id": null,
+  "also_called": ["stacked oh pad", "arena-country backing", "tuned vocal stack"],
+  "era_region": "US, Nashville, about 2005 to present",
+  "tempo_bpm": [90, 130],
+  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+  "feel": "straight",
+  "swing": "none; the stack is tuned and aligned to the grid",
+  "setup": "Six to eight doubled voices on an 'oh' or 'ah', tuned and aligned, low-passed and panned wide behind the lead; one vowel per stack and no words",
+  "skeleton": "A stacked 'oh' pad on 8th notes, four parts on an add9 cluster, the top voice doubled an octave up in the mix. It is a texture behind the lead and never sings a word.",
+  "figure_length_bars": 1,
+  "repetition": "The 8th-note stack repeats through the verse; the chord changes but the rhythm and the vowel do not",
+  "variation": "One 8th pulse moves to a first inversion, or the chorus doubles the stack and adds the octave",
+  "phrase_ends": "Bar 4 holds the stack through the bar line; bar 8 moves to a fifth-octave-third-ninth voicing and back, handing the chorus a brighter shape",
+  "sections": {
+   "intro": "No stack, the hook or loop alone",
+   "verse": "Low 8th-note 'oh' stack, wide",
+   "pre_chorus": "The stack drops out for two bars",
+   "chorus": "Full stack, octave doubled, louder",
+   "bridge": "One voice holds a note, the rest out",
+   "breakdown": "Stack tacet",
+   "solo": "Stack returns under the last four bars",
+   "outro": "The final stack held and faded"
+  },
+  "dynamics": "Verse 5-6, chorus 7-8; the attacks are even and the lift comes from density and octave doubling rather than accents",
+  "register": "MIDI 52..84 (alto and tenor stack, with an octave double on top)",
+  "harmony": "Add9 clusters with the third and ninth on top, root and fifth below; no sevenths in the verse, and the suspended shape is saved for the pre-chorus",
+  "interplay": "The stack sits behind the lead and doubles the pad rather than the melody; it drops out where the pre-chorus needs air and returns on the chorus downbeat",
+  "fake_signs": [
+   "The stack singing the lead's words, so the lyric doubles",
+   "A dry, untuned stack in a mix that wants width",
+   "The stack as loud as the lead in the verse",
+   "No drop before the chorus, so the lift disappears",
+   "One voice pretending to be a stack"
+  ],
+  "references": [
+   {"artist": "Keith Urban", "title": "Somebody Like You", "why": "Wide 'oh' stack behind a bright chorus"},
+   {"artist": "Shania Twain", "title": "Any Man of Mine", "why": "Stacked backing that lifts without covering the lead"},
+   {"artist": "Florida Georgia Line", "title": "Cruise", "why": "Tuned 8th-note vocal pad over a programmed pocket"},
+   {"artist": "Chris Stapleton", "title": "Tennessee Whiskey", "why": "Sparse backing where the lead stays exposed"}
+  ],
+  "sources": [
+   {"source": "Anne Peckham, The Contemporary Singer, Berklee Press, 2000", "url": "", "supports": "skeleton, register"},
+   {"source": "Bill C. Malone, Country Music, U.S.A., revised ed., 2002", "url": "", "supports": "sections"},
+   {"source": "No dedicated method for modern country vocal stacking found; the doubled-pad practice is production writing, so interplay is low", "url": "", "supports": "interplay (low only)"}
+  ],
+  "confidence": {"skeleton": "medium", "sections": "medium", "harmony": "medium", "interplay": "low"}
+ },
+ {
+  "id": "Country/Voices/americana",
+  "genre": "Country",
+  "instrument": "Voices",
+  "style": "americana",
+  "app_id": null,
+  "also_called": ["parallel harmony", "songwriter harmony", "roots backing vocal"],
+  "era_region": "US, about 1995 to present",
+  "tempo_bpm": [80, 120],
+  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+  "feel": "straight",
+  "swing": "light, long 16th about 55-60% in places, felt rather than grid-swung",
+  "setup": "One harmony voice, room microphone, no tuning and no plate; the same room as the lead, with the breath and the slight pitch drift left in",
+  "skeleton": "One harmony voice in parallel motion above the lead: third, fifth and sixth, one note per beat, soft and slightly behind. It doubles the melody's shape rather than answering it.",
+  "figure_length_bars": 2,
+  "repetition": "The parallel harmony follows the lead through the chorus and drops out in the verse",
+  "variation": "The last note stays on the fifth instead of rising to the sixth, or one note is dropped so the line thins",
+  "phrase_ends": "Bar 4 holds the third through the bar line; bar 8 walks 5-6-b7 to the root, quietly, under the last line",
+  "sections": {
+   "intro": "No harmony, one instrument and the lead",
+   "verse": "Lead alone, or one voice on the last line",
+   "pre_chorus": "One long held third",
+   "chorus": "Parallel harmony through the whole chorus",
+   "bridge": "No harmony, or a single held note",
+   "breakdown": "No voices",
+   "solo": "Harmony answers the steel or fiddle",
+   "outro": "The last line doubled, then the lead alone"
+  },
+  "dynamics": "4 in the verse, 5 in the chorus; the harmony is mixed just under the lead and never takes the top note",
+  "register": "MIDI 48..79 (alto or tenor, below the lead)",
+  "harmony": "A third below the lead with a fifth and sixth in parallel motion; a second only as a passing note, no stacks",
+  "interplay": "The harmony follows the lead's phrases and leaves the verse to the solo voice; it never sings under the steel answer or the guitar fill",
+  "fake_signs": [
+   "A tuned, widened harmony on an intimate arrangement",
+   "Harmony through the verse as well as the chorus",
+   "A stack of four voices where the style wants one",
+   "The harmony above the lead, taking the melody",
+   "Every line harmonised, leaving no space"
+  ],
+  "references": [
+   {"artist": "Jason Isbell", "title": "Cover Me Up", "why": "One harmony voice on the last chorus"},
+   {"artist": "The Avett Brothers", "title": "I and Love and You", "why": "Parallel harmony that stays under the lead"},
+   {"artist": "Brandi Carlile", "title": "The Story", "why": "A single voice lifting the final chorus"},
+   {"artist": "Wilco", "title": "California Stars", "why": "Plain roots harmony with no stack"}
+  ],
+  "sources": [
+   {"source": "Anne Peckham, The Contemporary Singer, Berklee Press, 2000", "url": "", "supports": "skeleton, register"},
+   {"source": "Bill C. Malone, Country Music, U.S.A., revised ed., 2002", "url": "", "supports": "sections"},
+   {"source": "No dedicated americana harmony-vocal method found; the parallel voice follows the records, so interplay is low", "url": "", "supports": "interplay (low only)"}
+  ],
+  "confidence": {"skeleton": "medium", "sections": "medium", "harmony": "medium", "interplay": "low"}
+ },
+ {
+  "id": "Country/Voices/folk-rock",
+  "genre": "Country",
+  "instrument": "Voices",
+  "style": "folk-rock",
+  "app_id": null,
+  "also_called": ["three-part chorus", "folk-rock harmony", "jangly backing vocals"],
+  "era_region": "US West Coast and London, about 1964-1975",
+  "tempo_bpm": [95, 135],
+  "meters": [{"meter": "4/4", "grouping": "4+4+4+4"}],
+  "feel": "straight",
+  "swing": "none; straight quarter-note attacks",
+  "setup": "Three voices, close-miked, a little plate reverb, tuned by ear rather than to a grid; the top voice doubles the lead an octave up and the other two fill the third and fifth",
+  "skeleton": "A three-part harmony on quarter-note attacks, one chord per beat, with the top voice on the melody. It is a chorus sound: three voices, plain vowels, no vibrato, mixed just behind the lead.",
+  "figure_length_bars": 2,
+  "repetition": "The trio sings the chorus in block harmony; the verse stays solo or duo",
+  "variation": "The last chord becomes a first inversion, or the trio adds an octave on the final line",
+  "phrase_ends": "Bar 4 holds the tonic through the bar line; bar 8 moves to the first inversion and a fifth-octave-third voicing for the lift",
+  "sections": {
+   "intro": "No voices, the 12-string figure alone",
+   "verse": "Lead alone, or one voice on the last line",
+   "pre_chorus": "The trio enters on the last two bars",
+   "chorus": "Full three-part block harmony",
+   "bridge": "Duet only",
+   "breakdown": "No voices",
+   "solo": "Trio returns on the last four bars",
+   "outro": "The chorus repeated with a tag, then a held triad"
+  },
+  "dynamics": "Verse 4-5, chorus 6-7; the attacks are even and the top voice is the loudest, with the two below balanced under it",
+  "register": "MIDI 48..81 (alto, tenor and a top voice on the melody)",
+  "harmony": "Root, third and fifth in block harmony, with the first inversion at the cadence; no added ninths and no seconds",
+  "interplay": "The trio sings where the lead sings and leaves the verse to the solo voice; it stays behind the 12-string and the organ and never covers the lead's last line",
+  "fake_signs": [
+   "A trio on the verse as well as the chorus",
+   "All three voices on the same note",
+   "A tuned, widened stack where the style wants a room blend",
+   "No top voice on the melody, so the harmony floats",
+   "Heavy compression on a folk-rock chorus"
+  ],
+  "references": [
+   {"artist": "The Byrds", "title": "Mr. Tambourine Man", "why": "Three-part chorus harmony over a 12-string"},
+   {"artist": "The Band", "title": "The Weight", "why": "Plain harmony that stays under the lead"},
+   {"artist": "Crosby, Stills and Nash", "title": "Suite: Judy Blue Eyes", "why": "Block harmony that builds across sections"},
+   {"artist": "Linda Ronstadt and the Stone Poneys", "title": "Different Drum", "why": "Light folk-rock trio on the chorus"}
+  ],
+  "sources": [
+   {"source": "Anne Peckham, The Contemporary Singer, Berklee Press, 2000", "url": "", "supports": "skeleton, register"},
+   {"source": "Bill C. Malone, Country Music, U.S.A., revised ed., 2002", "url": "", "supports": "sections"},
+   {"source": "No dedicated folk-rock vocal-arranging method found; the block trio follows the records, so interplay is low", "url": "", "supports": "interplay (low only)"}
+  ],
+  "confidence": {"skeleton": "medium", "sections": "medium", "harmony": "medium", "interplay": "low"}
+ },
+ {
+  "id": "Country/Voices/country-ballad",
+  "genre": "Country",
+  "instrument": "Voices",
+  "style": "country-ballad",
+  "app_id": null,
+  "also_called": ["Nashville ballad harmony", "waltz trio", "slow country backing"],
+  "era_region": "US, Nashville, about 1957 to present",
+  "tempo_bpm": [60, 80],
+  "meters": [{"meter": "3/4", "grouping": "4+4+4"}],
+  "feel": "straight",
+  "swing": "none; the waltz is straight with a gentle rubato",
+  "setup": "Three voices, close and warm, with a little plate and no tuning; the top voice stays below the lead's last chorus and the bottom voice is almost a whisper",
+  "skeleton": "In 3/4 the trio enters on beat 1 with root, third and fifth, re-voices to a first inversion on beat 2 and holds through beat 3 and the bar line. The harmony is a warm pad under the lead, and the top voice stays below the lead's last chorus.",
+  "figure_length_bars": 2,
+  "repetition": "The held trio repeats bar for bar; the voice leading is the only movement",
+  "variation": "Beat 3 moves to a fifth-octave-third voicing, or the final chorus adds the octave above the lead",
+  "phrase_ends": "Bar 4 holds the trio through the bar line; bar 8 turns to a fifth-octave-third voicing and opens the final chorus",
+  "sections": {
+   "intro": "No voices, piano or steel alone",
+   "verse": "Lead alone",
+   "pre_chorus": "One voice enters on the last line",
+   "chorus": "Full trio, low and warm",
+   "bridge": "One voice holds a long tonic",
+   "breakdown": "No voices",
+   "solo": "Trio returns on the last four bars",
+   "outro": "The last line doubled, then a held tonic trio fading"
+  },
+  "dynamics": "Verse 4, chorus 5-6, with a long crescendo across the final chorus; the trio never attacks and every entry is a swell",
+  "register": "MIDI 48..79 (alto, tenor and baritone, below the lead)",
+  "harmony": "Root, third and fifth with the first inversion at the cadence; no sevenths in the verse, and the octave is saved for the final chorus",
+  "interplay": "The trio sits under the lead and above the piano's left hand; it stops when the steel answers and returns on the last chorus, leaving the low end to the bass",
+  "fake_signs": [
+   "A loud trio in the first verse",
+   "Harmony on every beat instead of one held chord a bar",
+   "No dynamic growth between the first and last chorus",
+   "A tuned, widened stack where the style wants a room",
+   "The trio above the lead, covering the melody"
+  ],
+  "references": [
+   {"artist": "Patsy Cline", "title": "Crazy", "why": "Sparse harmony under a slow ballad lead"},
+   {"artist": "Tammy Wynette", "title": "Stand by Your Man", "why": "Trio that grows across the last chorus"},
+   {"artist": "George Jones", "title": "He Stopped Loving Her Today", "why": "Harmony held back until the last verse"},
+   {"artist": "Anne Murray", "title": "Could I Have This Dance", "why": "Country waltz with a simple held trio"}
+  ],
+  "sources": [
+   {"source": "Anne Peckham, The Contemporary Singer, Berklee Press, 2000", "url": "", "supports": "skeleton, register"},
+   {"source": "Bill C. Malone, Country Music, U.S.A., revised ed., 2002", "url": "", "supports": "sections"},
+   {"source": "No dedicated country ballad vocal-arranging method found; the held trio follows the records, so interplay is low", "url": "", "supports": "interplay (low only)"}
+  ],
+  "confidence": {"skeleton": "medium", "sections": "medium", "harmony": "medium", "interplay": "low"}
+ }
+]

@@ -1,0 +1,596 @@
+[
+  {
+    "id": "Gospel/Synth/traditional-gospel",
+    "genre": "Gospel",
+    "instrument": "Synth",
+    "style": "traditional-gospel",
+    "app_id": null,
+    "also_called": [
+      "gospel string pad",
+      "church pad",
+      "choir pad"
+    ],
+    "era_region": "US, 1970s to present",
+    "tempo_bpm": [
+      60,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none in 4/4; the 12/8 variant is a sustained pad (see gospel-shuffle)",
+    "setup": "Analog string machine or a warm poly pad (Juno, Prophet, Solina), slow attack, long release, low-pass filter; no lead and no arpeggio",
+    "skeleton": "One triad per bar on the downbeat, held for the bar; a re-attack on beat 3 when the chord changes; the last 2 beats of a phrase swell to a fourth chord.",
+    "figure_length_bars": 1,
+    "repetition": "One pad note per bar for the whole verse; the chorus doubles the attack on beat 3",
+    "variation": "The beat-1 voicing opens to a ninth or a dominant cluster, the beat-3 re-attack appears, or the last 2 beats move to a fourth chord",
+    "phrase_ends": "A swell to a fourth chord in the last 2 beats of bar 8; the final bar holds the tonic and fades with the organ",
+    "sections": {
+      "intro": "Pad alone under the organ swell",
+      "verse": "One triad per bar, low in the mix",
+      "pre_chorus": "Ninth colour on the beat-3 re-attack",
+      "chorus": "Wider voicing, doubled by the choir, slightly louder",
+      "bridge": "Holds the tonic under the organ",
+      "breakdown": "Pad alone, no movement",
+      "solo": "Stays out of the organ solo",
+      "outro": "Fades with the organ on the tonic"
+    },
+    "dynamics": "Pad 3-4 in the verse, 5-6 in the chorus; long attack and release; no accents",
+    "register": "MIDI 45..88 (A2 to E6; middle C = 60 = C3)",
+    "harmony": "Triads with an added 9 or a dominant 7, voiced wide around the organ; the pad doubles the choir's harmony, it does not invent one",
+    "interplay": "Doubles the organ or the choir; stays below the vocal; leaves the midrange to the piano and Rhodes",
+    "fake_signs": [
+      "A bright EDM saw or supersaw in a church arrangement",
+      "Arpeggios or rhythmic gating",
+      "A pad voiced in the lead vocal's range",
+      "Movement on every beat",
+      "No release, so chords pile up"
+    ],
+    "references": [
+      {
+        "artist": "Mahalia Jackson",
+        "title": "Move On Up a Little Higher",
+        "why": "Organ-led traditional texture with a pad-like bed"
+      },
+      {
+        "artist": "Rev. James Cleveland",
+        "title": "Peace Be Still",
+        "why": "Choir and organ with a sustaining bed"
+      },
+      {
+        "artist": "Aretha Franklin",
+        "title": "Amazing Grace",
+        "why": "Live church texture"
+      },
+      {
+        "artist": "The Staple Singers",
+        "title": "Uncloudy Day",
+        "why": "Sparse traditional arrangement"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer: A Comprehensive Guide to Understanding, Programming, Playing, and Recording the Ultimate Electronic Music Instrument, 2014",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "skeleton, sections, register"
+      },
+      {
+        "source": "Mark Harrison, Gospel Keyboard Styles, 2002",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated gospel synth method or dataset found; the gospel doubling role is drawn from recordings and the sources above",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "Gospel/Synth/quartet",
+    "genre": "Gospel",
+    "instrument": "Synth",
+    "style": "quartet",
+    "app_id": null,
+    "also_called": [
+      "quartet pad",
+      "quartet strings"
+    ],
+    "era_region": "US, 1940s to 1970s",
+    "tempo_bpm": [
+      76,
+      118
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "A soft string pad, if any; most quartet recordings have no synth at all, so the part is optional and low in the mix",
+    "skeleton": "One triad per bar on the downbeat, held; a re-attack on beat 3 only when the chord changes; nothing in the last bar but the tonic.",
+    "figure_length_bars": 1,
+    "repetition": "One note per bar, and only on the choruses; the verses are usually left to the voices and guitar",
+    "variation": "The beat-1 voicing opens to a ninth, or the pad drops out for the a cappella section",
+    "phrase_ends": "A held tonic in the last bar; no swell and no fill",
+    "sections": {
+      "intro": "Usually silent",
+      "verse": "Silent, or one quiet triad per bar",
+      "pre_chorus": "Silent",
+      "chorus": "One triad per bar under the voices",
+      "bridge": "Drops out for the a cappella line",
+      "breakdown": "Silent",
+      "solo": "Silent",
+      "outro": "Holds the tonic and fades"
+    },
+    "dynamics": "Pad 3 in the chorus, nothing in the verse; no accents",
+    "register": "MIDI 45..88 (A2 to E6; middle C = 60 = C3)",
+    "harmony": "Triads only, no extensions, because the voices carry the colour",
+    "interplay": "Stays under the four voices and out of the lead's range; the guitar and bass own the rhythm",
+    "fake_signs": [
+      "A synth pad on a 1950s quartet recording",
+      "A bright lead line",
+      "Movement on every beat",
+      "A pad in the same range as the tenor",
+      "A big synth ending"
+    ],
+    "references": [
+      {
+        "artist": "The Soul Stirrers",
+        "title": "Touch the Hem of His Garment",
+        "why": "Voices and guitar, no pad"
+      },
+      {
+        "artist": "Paul Simon with the Dixie Hummingbirds",
+        "title": "Loves Me Like a Rock",
+        "why": "Sparse backing behind a quartet"
+      },
+      {
+        "artist": "The Mighty Clouds of Joy",
+        "title": "Mighty High",
+        "why": "Later quartet with a fuller arrangement"
+      },
+      {
+        "artist": "The Golden Gate Quartet",
+        "title": "Rock My Soul",
+        "why": "A cappella-leaning quartet"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "skeleton, sections, register"
+      },
+      {
+        "source": "No dedicated quartet synth method found; the pad is optional and absent on most quartet recordings",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Mark Harrison, Gospel Keyboard Styles, 2002",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "Gospel/Synth/contemporary-gospel",
+    "genre": "Gospel",
+    "instrument": "Synth",
+    "style": "contemporary-gospel",
+    "app_id": null,
+    "also_called": [
+      "modern gospel pad",
+      "gospel strings",
+      "Rhodes pad"
+    ],
+    "era_region": "US, 1990s to present",
+    "tempo_bpm": [
+      70,
+      108
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Warm poly pad or string layer under the Rhodes and organ; slow attack, wide stereo, low-pass; no lead and no gated rhythm",
+    "skeleton": "A triad on 1 and a ninth colour on 3, both held; the beat-1 voicing opens to a dominant cluster in the chorus; the last 2 beats of bar 8 move to a fourth chord and a V7 stack.",
+    "figure_length_bars": 2,
+    "repetition": "A 2-bar pad cycle for the verse; the chorus opens the voicing and adds the beat-3 colour",
+    "variation": "The beat-1 pad opens to a four-note cluster, the beat-3 colour moves to a 13th, or the last 2 beats move to a fourth chord",
+    "phrase_ends": "A fourth chord and a V7 stack in the last 2 beats of bar 8; the vamp holds the tonic cluster",
+    "sections": {
+      "intro": "Pad under the Rhodes hook",
+      "verse": "Triad on 1, ninth on 3, low",
+      "pre_chorus": "Opens to a 13th and rises in level",
+      "chorus": "Four-note cluster on 1, wide stereo",
+      "bridge": "Half-time pad for 4 bars",
+      "breakdown": "Pad alone under the choir pause",
+      "solo": "Stays out of the organ solo",
+      "outro": "Holds the tonic cluster and fades"
+    },
+    "dynamics": "Pad 4-5 in the verse, 6-7 in the chorus; slow attack; no accents",
+    "register": "MIDI 45..88 (A2 to E6; middle C = 60 = C3)",
+    "harmony": "Triads plus 9 and 13, dominant clusters in the chorus; doubles the Rhodes and the choir, does not replace them",
+    "interplay": "Fills the space above the bass and below the vocal; the organ and Rhodes keep the rhythm, the pad holds",
+    "fake_signs": [
+      "A supersaw lead in a gospel chorus",
+      "A pad with a gated 16th rhythm",
+      "A voicing that collides with the lead vocal",
+      "Movement on every beat",
+      "No low-pass, so the pad sounds like a pop drop"
+    ],
+    "references": [
+      {
+        "artist": "Kirk Franklin",
+        "title": "Stomp",
+        "why": "Wide pad under a modern gospel chorus"
+      },
+      {
+        "artist": "Hezekiah Walker",
+        "title": "Every Praise",
+        "why": "Bright gospel chorus with a string bed"
+      },
+      {
+        "artist": "Donnie McClurkin",
+        "title": "Stand",
+        "why": "Slow contemporary gospel pad"
+      },
+      {
+        "artist": "Fred Hammond",
+        "title": "No Weapon",
+        "why": "Strings and choir under a lead"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer: A Comprehensive Guide to Understanding, Programming, Playing, and Recording the Ultimate Electronic Music Instrument, 2014",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "skeleton, sections, register"
+      },
+      {
+        "source": "Mark Harrison, Gospel Keyboard Styles, 2002",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated gospel synth method or dataset found; the gospel doubling role is drawn from recordings and the sources above",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "Gospel/Synth/praise-break",
+    "genre": "Gospel",
+    "instrument": "Synth",
+    "style": "praise-break",
+    "app_id": null,
+    "also_called": [
+      "shout synth",
+      "praise break brass",
+      "synth shout"
+    ],
+    "era_region": "US black church, 1980s to present",
+    "tempo_bpm": [
+      130,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Bright brass-synth or a hard poly stab doubling the organ; fast attack, short release, no pad wash",
+    "skeleton": "Stabs on 1, the 'a' of 1, 3 and the 'a' of 3, plus a pickup on the 'and' of 4; the stab is a triad or a ninth, and it answers the organ's run.",
+    "figure_length_bars": 2,
+    "repetition": "A 2-bar stab pattern repeated through the shout; the last 2 bars climb",
+    "variation": "The second stab becomes a fourth chord, the last pickup becomes a V7 stack, or the whole pattern moves up a step at the key lift",
+    "phrase_ends": "A climb through a fourth chord and a V7 stack in the last 2 beats of every 4-bar phrase; the final stab lands on the tonic",
+    "sections": {
+      "intro": "Silent until the first shout chord",
+      "verse": "Stabs on the organ's accents",
+      "pre_chorus": "Silent for the stop",
+      "chorus": "Stabs an octave higher",
+      "bridge": "Key lift, same stabs up a step",
+      "breakdown": "Silent while the drums play",
+      "solo": "Answers the organ in 1-bar phrases",
+      "outro": "Final stab on beat 1"
+    },
+    "dynamics": "Stabs 8-9, short and even; no soft notes",
+    "register": "MIDI 45..88 (A2 to E6; middle C = 60 = C3)",
+    "harmony": "Triads and dominant stacks with a flat 7 and 9; the stab follows the organ's lick, not the bar's chord",
+    "interplay": "Doubles the organ's accents and leaves the run to the organ; the bass and drums own the low end",
+    "fake_signs": [
+      "A slow pad instead of a stab",
+      "Stabs on every 16th",
+      "A supersaw lead",
+      "No key lift and no stop",
+      "A long release that smears the shout"
+    ],
+    "references": [
+      {
+        "artist": "Hezekiah Walker",
+        "title": "Every Praise",
+        "why": "Fast praise with keyboard stabs"
+      },
+      {
+        "artist": "Israel & New Breed",
+        "title": "Again I Say Rejoice",
+        "why": "Live shout with band hits"
+      },
+      {
+        "artist": "Kirk Franklin",
+        "title": "Stomp",
+        "why": "Hard syncopated stabs"
+      },
+      {
+        "artist": "Kurt Carr",
+        "title": "God Great God",
+        "why": "Organ and synth shout"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer: A Comprehensive Guide to Understanding, Programming, Playing, and Recording the Ultimate Electronic Music Instrument, 2014",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "skeleton, sections, register"
+      },
+      {
+        "source": "Mark Harrison, Gospel Keyboard Styles, 2002",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated gospel synth method or dataset found; the gospel doubling role is drawn from recordings and the sources above",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "Gospel/Synth/gospel-shuffle",
+    "genre": "Gospel",
+    "instrument": "Synth",
+    "style": "gospel-shuffle",
+    "app_id": null,
+    "also_called": [
+      "12/8 pad",
+      "rocking gospel pad"
+    ],
+    "era_region": "US, 1970s to present",
+    "tempo_bpm": [
+      84,
+      116
+    ],
+    "meters": [
+      {
+        "meter": "12/8",
+        "grouping": "3+3+3+3"
+      }
+    ],
+    "feel": "shuffle",
+    "swing": "full triplet shuffle; the pad holds across the triplets rather than playing them",
+    "setup": "Warm analog pad, slow attack and long release; no rhythmic gating, because the piano and ride carry the triplet",
+    "skeleton": "A triad on beat 1 and a ninth colour on beat 3, both held across their triplets; the last 2 beats of a phrase move to a fourth chord and a V7 stack.",
+    "figure_length_bars": 1,
+    "repetition": "One pad cycle per bar for the whole song; the chorus opens the voicing",
+    "variation": "The beat-1 voicing opens to a four-note cluster, the beat-3 colour moves to a 13th, or the last 2 beats move to a fourth chord",
+    "phrase_ends": "A fourth chord and a V7 stack in the last 2 beats of bar 8; the tag holds the tonic",
+    "sections": {
+      "intro": "Pad under the ride",
+      "verse": "Triad on 1, ninth on 3, held",
+      "pre_chorus": "Opens to a 13th",
+      "chorus": "Four-note cluster, wider stereo",
+      "bridge": "Holds the tonic under the organ",
+      "breakdown": "Pad alone under the choir pause",
+      "solo": "Stays out of the piano solo",
+      "outro": "Holds the tonic and fades"
+    },
+    "dynamics": "Pad 4 in the verse, 5-6 in the chorus; no accents on the triplets",
+    "register": "MIDI 45..88 (A2 to E6; middle C = 60 = C3)",
+    "harmony": "Triads plus 9 and 13; the pad follows the piano's harmony and does not add its own",
+    "interplay": "Holds what the piano releases; stays below the vocal; leaves the triplet grid to the piano, bass and ride",
+    "fake_signs": [
+      "A gated 16th pad over a 12/8 shuffle",
+      "A pad that plays the triplet rhythm",
+      "A bright lead",
+      "A voicing in the vocal's range",
+      "No release, so the triplets smear"
+    ],
+    "references": [
+      {
+        "artist": "Mahalia Jackson",
+        "title": "Precious Lord, Take My Hand",
+        "why": "Slow triplet texture"
+      },
+      {
+        "artist": "The Swan Silvertones",
+        "title": "Mary Don't You Weep",
+        "why": "Rocking 12/8 backing"
+      },
+      {
+        "artist": "Rev. James Cleveland",
+        "title": "Peace Be Still",
+        "why": "Sustained bed under a choir"
+      },
+      {
+        "artist": "Aretha Franklin",
+        "title": "Amazing Grace",
+        "why": "Live triplet feel"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer: A Comprehensive Guide to Understanding, Programming, Playing, and Recording the Ultimate Electronic Music Instrument, 2014",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "skeleton, sections, register"
+      },
+      {
+        "source": "Mark Harrison, Gospel Keyboard Styles, 2002",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated gospel synth method or dataset found; the gospel doubling role is drawn from recordings and the sources above",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "Gospel/Synth/worship",
+    "genre": "Gospel",
+    "instrument": "Synth",
+    "style": "worship",
+    "app_id": null,
+    "also_called": [
+      "ambient pad",
+      "worship pad",
+      "congregational pad"
+    ],
+    "era_region": "Global church, 1990s to present",
+    "tempo_bpm": [
+      60,
+      76
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the 6/8 variant is compound",
+    "setup": "Analog or wavetable pad with a long attack and a very long release, low-passed, wide stereo; reverb; no lead",
+    "skeleton": "One wide triad on the downbeat of each bar, held to the bar line; a ninth colour on beat 3 when the chorus opens; the last beat of bar 8 swells to a fourth chord.",
+    "figure_length_bars": 1,
+    "repetition": "One pad note per bar for the whole song; the pad may be the only instrument in the first verse",
+    "variation": "The beat-1 voicing opens wider, the beat-3 ninth appears, or the last beat of bar 8 moves to a fourth chord",
+    "phrase_ends": "A fourth-chord swell in the last beat of bar 8 into the bridge; the final bar holds the tonic and fades",
+    "sections": {
+      "intro": "Pad alone, no piano",
+      "verse": "One triad per bar, very low",
+      "pre_chorus": "Ninth colour on beat 3",
+      "chorus": "Wider voicing, slightly louder",
+      "bridge": "Full width, octave doubling for 8 bars",
+      "breakdown": "Pad alone or silence",
+      "solo": "Nothing under the congregation",
+      "outro": "Holds the tonic, long fade"
+    },
+    "dynamics": "Pad 3-4 in the verse, 5-6 in the bridge; long attack and release; no accents",
+    "register": "MIDI 45..88 (A2 to E6; middle C = 60 = C3)",
+    "harmony": "Triads with an added 9, wide spacing, no dense clusters; the pad doubles the piano's sustained notes",
+    "interplay": "Follows the piano and the congregation; leaves the middle register to the vocal; swells between lines, never under them",
+    "fake_signs": [
+      "A rhythmic pad with a gated 16th pulse",
+      "A bright lead or arpeggio",
+      "A pad that changes voicing every beat",
+      "A short release that leaves gaps",
+      "A pad in the lead vocal's range"
+    ],
+    "references": [
+      {
+        "artist": "Hillsong Worship",
+        "title": "What a Beautiful Name",
+        "why": "Slow pad swell into a wide bridge"
+      },
+      {
+        "artist": "Bethel Music",
+        "title": "Goodness of God",
+        "why": "Ambient pad under a congregational chorus"
+      },
+      {
+        "artist": "Chris Tomlin",
+        "title": "How Great Is Our God",
+        "why": "Simple pad and piano"
+      },
+      {
+        "artist": "Tim Hughes",
+        "title": "Here I Am to Worship",
+        "why": "Devotional verse with pad alone"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer: A Comprehensive Guide to Understanding, Programming, Playing, and Recording the Ultimate Electronic Music Instrument, 2014",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "skeleton, sections, register"
+      },
+      {
+        "source": "No dedicated gospel synth method or dataset found; the gospel doubling role is drawn from recordings and the sources above",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "low"
+    }
+  }
+]

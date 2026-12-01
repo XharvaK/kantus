@@ -1,0 +1,722 @@
+[
+  {
+    "id": "Cinematic/Drums/trailer-hybrid",
+    "genre": "Cinematic",
+    "instrument": "Drums",
+    "style": "trailer-hybrid",
+    "app_id": null,
+    "also_called": [
+      "trailer-percussion",
+      "hybrid-trailer-drums"
+    ],
+    "era_region": "US and Europe, about 2000-present",
+    "tempo_bpm": [
+      90,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16th grid; many cues feel half-time at 70-80 while the ticks run at double speed)",
+    "setup": "Hybrid kit: tight acoustic kick and deep snare plus sampled taiko-like low toms, anvil or metal hits, a sub boom on the downbeat and a short 16th tick (shaker or rim). One drummer playing a kit with a sample pad, or a programmed hybrid layer doubling the kit.",
+    "skeleton": "Kick lands on beat 1 and beat 3 with the sub boom on the downbeat; snare or clap marks beat 3 for a half-time feel; a soft 16th tick on the 'a' of each beat holds the grid; a low tom pickup falls on the 'and' of 4; the bar before the braam clears its last beat, then kick, crash and low tom land together on beat 1.",
+    "figure_length_bars": 2,
+    "repetition": "The groove repeats unchanged for 4 or 8 bars. The cue builds by adding layers (tick, then low drum, then metal, then full kit), not by making the pattern busier.",
+    "variation": "One or two low-tom or metal accents move per 8-bar block to match a picture cut; the tick, the kick and the beat-3 backbeat stay fixed.",
+    "phrase_ends": "Bar 4 ends with a one-beat low-tom pickup into the next 4-bar block. Bar 8 clears the last beat entirely and lands on a single low hit with a crash or metal accent under the braam.",
+    "sections": {
+      "intro": "Tacet or tick only: a soft 16th shaker or rim with no low end, entering on beat 1 without a count",
+      "verse": "Half-time frame: kick on 1 and 3, snare or clap on 3, tick on the 'a' of each beat, one low-tom pickup at the end of the 4-bar block",
+      "pre_chorus": "Low percussion doubles to 8ths and the tick moves to 16ths; the last bar clears its final beat before the hit",
+      "chorus": "Full hybrid kit: kick on every quarter, low tom doubling the ostinato accents, metal or anvil on the cut points, crash only on the first bar of the section",
+      "bridge": "Percussion drops to the tick and one low drum; the kit re-enters on the last bar with a 16th tom run",
+      "breakdown": "Everything stops except a single low hit or a reversed swell; no hats, no snare",
+      "solo": "Percussion feature: 16th low-tom and metal hits over the same half-time kick, accents on picture cuts",
+      "outro": "Tick and low drum only, then one final hit on beat 1 with a long tail; no fill on the last bar"
+    },
+    "dynamics": "Downbeat 8-9, beat-3 backbeat 7-8, tick 2-3, low tom 6-7, metal accents 7-9. The braam bar is the loudest event in the cue and the tick drops out underneath it.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks to the sub or low-string pedal on beat 1 and to the braam cluster. Leaves the midrange to strings and pads, and stops the tick under every big hit so the low end reads.",
+    "fake_signs": [
+      "Full percussion density from bar 1, so the build has no headroom",
+      "Ticks and pulses running straight through the braam instead of clearing for it",
+      "A crash on every 4-bar line, which turns the one big hit into wallpaper",
+      "Kick and sub landing a 16th apart, which thins the low end at the exact moment the cue needs weight",
+      "A pop backbeat on 2 and 4 under a half-time trailer figure"
+    ],
+    "references": [
+      {
+        "artist": "Hans Zimmer",
+        "title": "Dream Is Collapsing",
+        "why": "Half-time hybrid percussion with ticking 16ths and a clear braam entry"
+      },
+      {
+        "artist": "Zack Hemsey",
+        "title": "Mind Heist",
+        "why": "Additive layer build where the pattern stays fixed and density rises"
+      },
+      {
+        "artist": "Two Steps from Hell",
+        "title": "Heart of Courage",
+        "why": "Trailer-style low percussion and metal accents on the cut points"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Fred Karlin and Rayburn Wright, On the Track: A Guide to Contemporary Film Scoring (2nd ed.), 2004",
+        "url": "",
+        "supports": "sections, phrase_ends, dynamics"
+      },
+      {
+        "source": "Bobby Owsinski, The Mixing Engineer's Handbook (4th ed.), 2017",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "No dedicated Cinematic trailer-hybrid drum method or real-player dataset found; the figure is reconstructed from scoring practice and hybrid percussion programming",
+        "url": "",
+        "supports": "skeleton, repetition, variation, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Cinematic/Drums/epic-ostinato",
+    "genre": "Cinematic",
+    "instrument": "Drums",
+    "style": "epic-ostinato",
+    "app_id": null,
+    "also_called": [
+      "ostinato-percussion",
+      "epic-drums"
+    ],
+    "era_region": "US and Europe, about 1990-present",
+    "tempo_bpm": [
+      100,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 8th or 16th grid locked to the string ostinato)",
+    "setup": "Low-heavy kit: 24 inch kick or taiko-like bass drum, deep floor toms, a tight snare used sparingly, and a soft shaker. Sticks on the low drums, no cymbals except a crash on a section start.",
+    "skeleton": "Kick or low drum on every quarter, doubling the ostinato's downbeat; floor tom on the 'and' of each beat so the drums answer the cell; snare on 2 and 4 only when the cue wants a backbeat; shaker 16ths hold the grid; fills are 16th floor-tom runs in the last beat of an 8-bar block.",
+    "figure_length_bars": 2,
+    "repetition": "Strict. The drum cell repeats for 8 or 16 bars while layers enter above it; the drums carry the ostinato's accent, so changing them breaks the hook.",
+    "variation": "Accents shift by one 8th, or a floor tom is added on the last 16th of the bar, at the boundary between layer blocks only.",
+    "phrase_ends": "Bar 4 adds a floor-tom pickup in its last beat; bar 8 doubles the last two beats with snare and tom, then lands on the downbeat with the full section.",
+    "sections": {
+      "intro": "Tacet, or a single low drum on beat 1 with the string cell alone",
+      "verse": "Kick on every quarter, floor tom on the 'and' of each beat, shaker 16ths; no snare",
+      "pre_chorus": "Snare enters on 2 and 4; floor tom moves to 8ths; a 16th tom run closes the last bar",
+      "chorus": "Full low-heavy pattern with snare backbeat, crash on the first bar only, and the floor tom doubling the string accents",
+      "bridge": "Percussion drops to kick and shaker for 4 bars, then returns with the tom run",
+      "breakdown": "One low drum on beat 1 each bar, nothing else, under the exposed cell",
+      "solo": "Percussion feature over the same cell: 16th floor-tom patterns and displaced accents",
+      "outro": "Layers leave one at a time; the drums stop on a single low hit and let the cell finish alone"
+    },
+    "dynamics": "Low drums 7-8, snare 7-8, shaker 2-3. Accents fall with the cell, not on a separate backbeat; the last hit of a block is the loudest.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Doubles the low-string or synth ostinato accent for accent and leaves the upper register clear for the melody. The drums and the low strings share one accent map, so a drum accent that is not in the cell sounds wrong.",
+    "fake_signs": [
+      "A pop 2-and-4 backbeat running under a 16th string ostinato",
+      "Drum accents that do not match the cell, so the two layers fight",
+      "The drum pattern changing every bar while the strings repeat",
+      "All toms tuned high, leaving no weight under the low strings",
+      "A fill at every 4-bar line instead of only at layer boundaries"
+    ],
+    "references": [
+      {
+        "artist": "Hans Zimmer",
+        "title": "Time",
+        "why": "Low percussion doubling a repeating string cell while layers enter"
+      },
+      {
+        "artist": "Hans Zimmer",
+        "title": "Like a Dog Chasing Cars",
+        "why": "Heavy low drum pulse under an ostinato, no busy fills"
+      },
+      {
+        "artist": "Two Steps from Hell",
+        "title": "Heart of Courage",
+        "why": "Additive epic build with drums locked to the string accents"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Samuel Adler, The Study of Orchestration (4th ed.), 2016",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Fred Karlin and Rayburn Wright, On the Track: A Guide to Contemporary Film Scoring (2nd ed.), 2004",
+        "url": "",
+        "supports": "sections, phrase_ends"
+      },
+      {
+        "source": "No dedicated Cinematic epic-ostinato drum method or real-player dataset found; the figure is reconstructed from orchestral ostinato practice",
+        "url": "",
+        "supports": "repetition, variation, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Cinematic/Drums/emotional-piano",
+    "genre": "Cinematic",
+    "instrument": "Drums",
+    "style": "emotional-piano",
+    "app_id": null,
+    "also_called": [
+      "piano-cue-drums",
+      "sparse-score-kit"
+    ],
+    "era_region": "US and Europe, about 1980-present",
+    "tempo_bpm": [
+      60,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight grid, played with rubato)",
+    "setup": "Soft kit or brushes: felt-beater kick, side stick, brushes on snare, light ride or closed hat. Many cues use no kit at all, and the percussion here is optional support for the piano.",
+    "skeleton": "Felt kick on 1 and 3 at low velocity, side stick on 2 and 4, brushed 8th hats or ride; no ghost notes and no fills except a one-beat soft snare and tom lead-in at the end of an 8-bar block. The kit enters after the theme has been stated, often at bar 9.",
+    "figure_length_bars": 2,
+    "repetition": "Very steady and quiet; the pattern can repeat for the whole cue without variation because the piano supplies the movement.",
+    "variation": "A soft kick is added on the 'and' of 3, or the side stick is replaced by a brush swirl, at a section boundary.",
+    "phrase_ends": "A one-beat lead-in on soft snare and mid tom at bar 8, or silence for the last two beats while the piano fills the gap.",
+    "sections": {
+      "intro": "Tacet; the piano states the theme alone",
+      "verse": "Felt kick on 1 and 3, side stick on 2 and 4, brushed 8ths; no crash",
+      "pre_chorus": "Kick moves to 1 and the 'and' of 2; brushes open slightly; a two-beat tom lead-in closes the section",
+      "chorus": "Soft snare instead of side stick, steady 8th ride, fuller kick; still no crash and no 16ths",
+      "bridge": "Kit drops out for 4 bars, returns with side stick and a single low tom",
+      "breakdown": "Silence under solo piano",
+      "solo": "Brushed chorus pattern at low velocity, no fills",
+      "outro": "Kit stops two bars before the final chord; the piano rings alone"
+    },
+    "dynamics": "Soft throughout: 3-5 on the kick and snare, 2-3 on brushes, with the loudest moment at the string entry rather than at a fill.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Follows the piano's left hand rather than a bass: the kick lands with the low octave, the side stick fills the space between piano chords, and the kit drops out wherever the piano is exposed.",
+    "fake_signs": [
+      "A rock backbeat with loud snare under an intimate piano theme",
+      "Crash cymbals on every section, which makes the cue sound like a pop song",
+      "16th-note hats or busy fills competing with the piano's right hand",
+      "The kit entering in bar 1 before the theme has been heard",
+      "Uniform velocity that ignores the piano's dynamic shape"
+    ],
+    "references": [
+      {
+        "artist": "Thomas Newman",
+        "title": "Any Other Name",
+        "why": "Sparse kit and brushes entering late under a piano theme"
+      },
+      {
+        "artist": "Michael Nyman",
+        "title": "The Heart Asks Pleasure First",
+        "why": "Piano carries the cue with almost no percussion"
+      },
+      {
+        "artist": "Yann Tiersen",
+        "title": "Comptine d'un autre ete",
+        "why": "Piano-only texture that shows how little the kit should add"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Fred Karlin and Rayburn Wright, On the Track: A Guide to Contemporary Film Scoring (2nd ed.), 2004",
+        "url": "",
+        "supports": "sections, dynamics"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio (2nd ed.), 2018",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "No dedicated Cinematic emotional-piano drum method or real-player dataset found; the figure is reconstructed from sparse scoring practice",
+        "url": "",
+        "supports": "skeleton, repetition, variation, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Cinematic/Drums/suspense-pulse",
+    "genre": "Cinematic",
+    "instrument": "Drums",
+    "style": "suspense-pulse",
+    "app_id": null,
+    "also_called": [
+      "tension-pulse",
+      "thriller-pulse"
+    ],
+    "era_region": "US and Europe, about 1970-present",
+    "tempo_bpm": [
+      70,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (metronomic straight grid; the pulse is the point)",
+    "setup": "Minimal kit or programmed pulse: rim or side stick, closed hat tick, a deep soft kick, and a metal tick or anvil. Often only one or two of these sound; the kit is a clock, not a groove.",
+    "skeleton": "Deep soft kick on beat 1 only, rim or side stick on beat 3, closed hat 8ths at low velocity. The pulse stays metronomic for 8 or 16 bars; the only fill is a rise of 16th rims in the last beat before a stop, and the bar before the stop is silent.",
+    "figure_length_bars": 2,
+    "repetition": "Rigid. The pulse repeats without variation for as long as the scene holds; velocity may creep up by one level over 16 bars.",
+    "variation": "The pulse doubles to 16ths, or the rim moves from beat 3 to the 'and' of 3, at a harmony change. Nothing else changes.",
+    "phrase_ends": "The pulse stops rather than fills: one or two bars of silence, or a single rim hit on beat 4 that is left to ring.",
+    "sections": {
+      "intro": "Tacet under a drone; the first sound is a single low hit or a metal tick",
+      "verse": "Kick on beat 1, rim on beat 3, closed hat 8ths at 2-4 velocity",
+      "pre_chorus": "Pulse doubles to 16ths and rises one velocity level; the last bar clears on beat 4",
+      "chorus": "Full pulse with rim on 2 and 4, low kick every bar, metal tick on the offbeats; no crash",
+      "bridge": "Pulse drops to hat only, or stops for 2 bars",
+      "breakdown": "Silence, or a single sustained low hit",
+      "solo": "Percussion feature built from the same pulse: rim and metal ticks moving against each other",
+      "outro": "Pulse stops on a rim hit or a low kick, no fill"
+    },
+    "dynamics": "Narrow: 2-4 on the hat or tick, 5-6 on the rim, 6-7 on the kick. The loudest event is the stop, not a hit.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks to the pulsing low synth or muted piano note; the rim leaves the high held tone clear, and everything stops together so the silence reads as an event.",
+    "fake_signs": [
+      "The pulse changing rhythm or velocity every bar, which turns a clock into a groove",
+      "A drum fill or crash at the stop, which releases the tension",
+      "A backbeat snare on 2 and 4, which makes the cue feel like a song",
+      "Reverb on the tick, which smears the metronomic edge",
+      "Ghost notes and 16th detail that add motion the scene does not have"
+    ],
+    "references": [
+      {
+        "artist": "Bernard Herrmann",
+        "title": "Prelude (Psycho)",
+        "why": "Relentless rhythmic drive that stays fixed while the harmony tightens"
+      },
+      {
+        "artist": "Trent Reznor and Atticus Ross",
+        "title": "Hand Covers Bruise",
+        "why": "Minimal pulse and texture rather than a drum groove"
+      },
+      {
+        "artist": "Clint Mansell",
+        "title": "Lux Aeterna",
+        "why": "A repeating pulse that builds by density and velocity, not by new figures"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Fred Karlin and Rayburn Wright, On the Track: A Guide to Contemporary Film Scoring (2nd ed.), 2004",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Michel Chion, Audio-Vision: Sound on Screen, 1994",
+        "url": "",
+        "supports": "dynamics, interplay"
+      },
+      {
+        "source": "No dedicated Cinematic suspense-pulse drum method or real-player dataset found; the figure is reconstructed from thriller scoring practice",
+        "url": "",
+        "supports": "repetition, variation, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Cinematic/Drums/action-percussion",
+    "genre": "Cinematic",
+    "instrument": "Drums",
+    "style": "action-percussion",
+    "app_id": null,
+    "also_called": [
+      "action-drums",
+      "chase-percussion"
+    ],
+    "era_region": "US and Europe, about 1995-present",
+    "tempo_bpm": [
+      120,
+      170
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16th grid, hard and close)",
+    "setup": "Large hybrid kit: double kick, deep snare, taiko-like floor toms, metal anvil and china. Played hard and close-miked, with short room ambience so the cuts stay sharp.",
+    "skeleton": "Kick on 1 and the 'a' of 2, second kick on the 'and' of 3; snare on 2 and 4 with 16th ghost pickups; 16th hats or ride; the accent map is displaced by an 8th every 4 bars to follow picture cuts; fills are 16th tom runs and unison hits with the low strings.",
+    "figure_length_bars": 2,
+    "repetition": "The 2-bar cell repeats, but its accents move to the edit: a cut point gets a unison hit, and the pattern continues around it.",
+    "variation": "Accents displace by an 8th or a 16th, a ghost snare is added, or the last 16th of the bar becomes a tom, at each 4-bar cut.",
+    "phrase_ends": "Bar 4 ends with a 16th tom run in its last beat; bar 8 ends with a unison hit and one beat of silence before the next sequence.",
+    "sections": {
+      "intro": "One low hit and a 16th tick; no harmony, no backbeat",
+      "verse": "Kick cell with snare on 2 and 4, 16th hats, accents on the cut points",
+      "pre_chorus": "Hats double, toms enter on the 'and' of 4, last bar clears for the hit",
+      "chorus": "Full kit with double kick, china on section starts, tom accents on every cut",
+      "bridge": "Break: one hit or one held low note, then the cell returns displaced by an 8th",
+      "breakdown": "Silence except a metal tick and a single low hit",
+      "solo": "Percussion feature: tom and metal hits trading 16ths over the kick cell",
+      "outro": "Final accent on the cut, no ring, snare and hats stop first"
+    },
+    "dynamics": "Hard and even: kick 8-9, snare 8-9, toms 7-9, metal 8-9, ghosts 3-4. The accent on the cut is louder than the groove around it; there is no soft verse.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Shares one accent map with low strings and bass; a hit that lands alone is deliberate. Leaves the midrange to brass stabs and stops dead on the cut rather than filling across it.",
+    "fake_signs": [
+      "A steady 4-bar loop that never moves its accents to the picture",
+      "All hits at one velocity, so the cut points do not read",
+      "Long reverb tails on every hit, blurring the cuts the cue is built on",
+      "A rock or funk fill in place of a unison hit",
+      "Hats and cymbals washing over the low percussion"
+    ],
+    "references": [
+      {
+        "artist": "Hans Zimmer",
+        "title": "Molossus",
+        "why": "Low percussion and strings sharing one accent map"
+      },
+      {
+        "artist": "Junkie XL",
+        "title": "Brothers in Arms",
+        "why": "Hard hybrid percussion with accents on picture cuts"
+      },
+      {
+        "artist": "Steve Jablonsky",
+        "title": "Arrival to Earth",
+        "why": "Tom and metal accents building under a full ensemble"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Fred Karlin and Rayburn Wright, On the Track: A Guide to Contemporary Film Scoring (2nd ed.), 2004",
+        "url": "",
+        "supports": "skeleton, sections, phrase_ends"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer (2nd ed.), 2017",
+        "url": "",
+        "supports": "setup, interplay"
+      },
+      {
+        "source": "No dedicated Cinematic action-percussion drum method or real-player dataset found; the figure is reconstructed from action scoring practice",
+        "url": "",
+        "supports": "repetition, variation, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Cinematic/Drums/fantasy-orchestral",
+    "genre": "Cinematic",
+    "instrument": "Drums",
+    "style": "fantasy-orchestral",
+    "app_id": null,
+    "also_called": [
+      "waltz-score-drums",
+      "orchestral-colour-kit"
+    ],
+    "era_region": "US and Europe, about 1930-present",
+    "tempo_bpm": [
+      90,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 3/4 waltz; the lilt comes from the accent pattern, not from swing)",
+    "setup": "Orchestral colour on a kit: soft timpani or bass drum on beat 1, low tom on beats 2 and 3, light snare or brushes, suspended cymbal and triangle. No backbeat and no hi-hat unless the waltz is a dance scene.",
+    "skeleton": "Bass drum or timpani on beat 1, low tom or a pizzicato-like rim on beats 2 and 3, closed hat or shaker on the 8ths. The figure holds for 8 or 16 bars; the fill is a timpani or tom roll in the last bar and a cymbal swell into the return.",
+    "figure_length_bars": 2,
+    "repetition": "Steady for a full 8 or 16-bar waltz section; the interest comes from the melody and the inner strings, not from the drums.",
+    "variation": "A soft side stick or a triangle is added on beat 3, or the low tom moves to the 'and' of 2, at the B section.",
+    "phrase_ends": "Bar 8 has a timpani or tom roll in its last bar with a cymbal swell; bar 4 has only a soft low tom on beat 3.",
+    "sections": {
+      "intro": "Tacet or a single timpani note on beat 1 under the harp",
+      "verse": "Bass drum on beat 1, low tom on beats 2 and 3, shaker 8ths",
+      "pre_chorus": "Timpani roll in the last bar, cymbal swell into the theme",
+      "chorus": "Full colour: timpani on 1, low tom on 2 and 3, light cymbal on phrase ends, triangle on the last beat",
+      "bridge": "Thinner: side stick on beat 3 only, no cymbal",
+      "breakdown": "Tacet under the solo wind or harp",
+      "solo": "Light waltz colour with brushes and triangle, no rolls",
+      "outro": "Timpani roll and a final downbeat with the full chord, then silence"
+    },
+    "dynamics": "Soft to medium: timpani 6-7, low tom 4-5, shaker 2-3, cymbal swell 5-6. Accents fall on beat 1 of each bar; beats 2 and 3 stay light.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Frames the waltz bass (root on 1, fifth on 2 and 3) without playing a backbeat. Leaves beats 2 and 3 to the inner strings and harp, and stays out of the melody's octave.",
+    "fake_signs": [
+      "A pop backbeat on beats 2 and 3 instead of the light waltz frame",
+      "Heavy cymbal wash on every bar of a light 3/4",
+      "A rock tom fill at the end of every 8 bars",
+      "Hi-hat 16ths in a period waltz",
+      "Equal accents on all three beats, which flattens the lilt"
+    ],
+    "references": [
+      {
+        "artist": "Howard Shore",
+        "title": "The Shire",
+        "why": "Light 3/4 colour with harp and soft percussion"
+      },
+      {
+        "artist": "John Williams",
+        "title": "Hedwig's Theme",
+        "why": "Celesta and waltz accompaniment with restrained percussion"
+      },
+      {
+        "artist": "Joe Hisaishi",
+        "title": "The Path of the Wind",
+        "why": "Waltz-like travel cue with light orchestral colour"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Samuel Adler, The Study of Orchestration (4th ed.), 2016",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Ertugrul Sevsay, The Cambridge Guide to Orchestration, 2013",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated Cinematic fantasy-orchestral drum method or real-player dataset found; the figure is reconstructed from orchestral waltz practice",
+        "url": "",
+        "supports": "repetition, variation, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Cinematic/Drums/ambient-score",
+    "genre": "Cinematic",
+    "instrument": "Drums",
+    "style": "ambient-score",
+    "app_id": null,
+    "also_called": [
+      "drone-score-drums",
+      "textural-percussion"
+    ],
+    "era_region": "US and Europe, about 1975-present",
+    "tempo_bpm": [
+      50,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (slow straight grid, often no countable pulse)",
+    "setup": "Almost none: a deep soft kick, a frame drum or low tom, a shaker, or a sampled pulse. No snare backbeat and no hats unless the cue needs a clock.",
+    "skeleton": "One soft kick on beat 1, a low tom on beat 3, and a ghost shaker on the offbeats. The figure can hold for 8 or 16 bars without a fill; the only change is a single hit at the section edge, and half the bars may be silent.",
+    "figure_length_bars": 2,
+    "repetition": "Static. Repetition is the texture; any change should be one event every 8 bars.",
+    "variation": "A single low tom or shaker hit is added or removed at a texture change; the pulse does not otherwise develop.",
+    "phrase_ends": "No fill. The last bar either continues or drops to silence, and the next texture enters on a hit or a fade.",
+    "sections": {
+      "intro": "Tacet under the drone",
+      "verse": "Soft kick on 1, low tom on 3, ghost shaker offbeats",
+      "pre_chorus": "Shaker fades in, kick doubles to 1 and 3",
+      "chorus": "One low hit per bar and a shaker; no backbeat",
+      "bridge": "Percussion drops out entirely for 4 or 8 bars",
+      "breakdown": "Silence, or a single frame drum hit",
+      "solo": "Percussion is the texture: a slow frame drum or a sampled pulse with long decay",
+      "outro": "Last hit on beat 1, then nothing but the reverb"
+    },
+    "dynamics": "Very soft: 2-4 throughout, with one accent at a texture change. There is no crescendo in the drums; the pad or mix supplies it.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Sits under the pad and the drone and never marks a chord change. It leaves the whole midrange to sustained material and uses silence as part of the arrangement.",
+    "fake_signs": [
+      "A clear groove or backbeat, which turns the cue into a song",
+      "A fill every 8 bars, which breaks the stillness",
+      "Short, dry hits with no release or reverb tail",
+      "Percussion playing through a texture change instead of stopping before it",
+      "Uniform soft velocity with no single accent at the section edge"
+    ],
+    "references": [
+      {
+        "artist": "Brian Eno",
+        "title": "1/1 (Music for Airports)",
+        "why": "Sparse events inside a static texture"
+      },
+      {
+        "artist": "Vangelis",
+        "title": "Blade Runner Blues",
+        "why": "Slow pad and isolated low hits with long decay"
+      },
+      {
+        "artist": "Hans Zimmer",
+        "title": "Cornfield Chase",
+        "why": "Minimal pulse under sustained harmony"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Brian Eno, liner notes to Ambient 1: Music for Airports, 1978",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "David Toop, Ocean of Sound, 1995",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated Cinematic ambient-score drum method or real-player dataset found; the figure is reconstructed from ambient practice",
+        "url": "",
+        "supports": "repetition, variation, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Cinematic/Drums/western-score",
+    "genre": "Cinematic",
+    "instrument": "Drums",
+    "style": "western-score",
+    "app_id": null,
+    "also_called": [
+      "western-lope",
+      "frontier-score-drums"
+    ],
+    "era_region": "US, about 1939-present",
+    "tempo_bpm": [
+      80,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (6/8 lope: heavy first dotted quarter, light second, pickup leaning into the next bar)",
+    "setup": "Sparse period kit: bass drum or timpani on the heavy beat, rim or snare on the light beat, a low tom for the lope, whip or anvil for accents. No hi-hat and no modern cymbal work.",
+    "skeleton": "In 6/8, bass drum on the first dotted quarter, rim on the second and third 8ths of each group, low tom on the last 16th of each group. The pickup leans across the bar line; the fill is a snare and tom run in the second group and a whip accent on the landing.",
+    "figure_length_bars": 2,
+    "repetition": "The lope repeats for 8 or 16 bars, with one accent moved per 8-bar block to follow the melody.",
+    "variation": "The rim moves to the fourth 8th, or the low tom drops out for a bar, at the B section; the heavy beat never moves.",
+    "phrase_ends": "Bar 4 ends with a low tom pickup in its second group; bar 8 ends with a snare and tom run and a whip accent on the downbeat.",
+    "sections": {
+      "intro": "Tacet under the solo guitar, harmonica or trumpet",
+      "verse": "Bass drum on the heavy beat, rim on the light 8ths, low tom on the last 16th of each group",
+      "pre_chorus": "Low tom doubles to 8ths, rim moves to the fourth 8th, whip accent at the end",
+      "chorus": "Full lope with timpani, snare and whip; no cymbal wash",
+      "bridge": "Minor or modal B section with the lope intact and the melody out for 4 bars",
+      "breakdown": "Bass drum and rim only, no low tom",
+      "solo": "Lope under a solo, with whip accents on phrase ends",
+      "outro": "Two-bar tag repeated, ending on a downbeat hit with the full chord"
+    },
+    "dynamics": "Heavy beat 7-8, light 8ths 4-5, low tom 5-6, whip 8-9. The limp between the two dotted quarters is the style; flattening it removes the western feel.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Shares the lope with the bass and low strings: the bass drum lands with the bass root, the rim answers with the upper strings, and the low tom fills the last 16th so the next bar leans in.",
+    "fake_signs": [
+      "A straight 4/4 rock beat under a 6/8 lope",
+      "Equal weight on both dotted-quarter beats",
+      "A modern kit with hats, backbeat snare and crash",
+      "The pickup played on the beat instead of leaning across the bar line",
+      "Busy 16th fills that break the lope"
+    ],
+    "references": [
+      {
+        "artist": "Ennio Morricone",
+        "title": "The Good, the Bad and the Ugly (Main Title)",
+        "why": "Sparse percussion and a lope that carries the melody"
+      },
+      {
+        "artist": "Elmer Bernstein",
+        "title": "The Magnificent Seven",
+        "why": "March-like western pulse with rim and bass drum"
+      },
+      {
+        "artist": "Jerome Moross",
+        "title": "The Big Country",
+        "why": "Wide 6/8 lope with open intervals and light percussion"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Kathryn Kalinak, Film Music: A Very Short Introduction, 2010",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Mervyn Cooke, A History of Film Music, 2008",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "No dedicated Cinematic western-score drum method or real-player dataset found; the figure is reconstructed from period scoring practice",
+        "url": "",
+        "supports": "repetition, variation, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  }
+]

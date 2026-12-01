@@ -1,0 +1,582 @@
+[
+  {
+    "id": "Gospel/Bass/traditional-gospel",
+    "genre": "Gospel",
+    "instrument": "Bass",
+    "style": "traditional-gospel",
+    "app_id": "gospel",
+    "also_called": [
+      "church gospel",
+      "sanctuary bass",
+      "walking gospel bass"
+    ],
+    "era_region": "US, 1930s to present",
+    "tempo_bpm": [
+      60,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none in 4/4; the 12/8 variant is a triplet walk (see gospel-shuffle)",
+    "setup": "P-bass or J-bass with flatwounds and fingers, tone rolled back; upright bass on older recordings; notes ring into the next beat",
+    "skeleton": "Quarter-note walk: root on 1, fifth on 2, root or third on 3, chromatic approach to the next chord on 4; the line follows each bar's chord and lands with the kick on 1 and 3.",
+    "figure_length_bars": 1,
+    "repetition": "The same walking shape for a whole verse; the pitches change with the chords, the rhythm does not",
+    "variation": "Beat 2 moves to the third, beat 3 to the octave, or beat 4 to the flat seventh before the approach; the chorus adds 8th-note motion",
+    "phrase_ends": "Bar 4 turns its last beat into a 5-A pickup; bar 8 walks 5-6-b7-A into the chorus; the vamp ends on the root with a held note",
+    "sections": {
+      "intro": "Roots and fifths under the organ, no walk",
+      "verse": "Quarter-note walk, root on 1, fifth on 2",
+      "pre_chorus": "Walk-up in the last bar, chromatic approach on beat 4",
+      "chorus": "8th-note motion with an octave pop on the 'and' of 1 and a ghost note on the 'e' of 4",
+      "bridge": "Half notes or a pedal, then a walk back to the new key",
+      "breakdown": "Root pedal under the choir pause, no fills",
+      "solo": "Keeps walking under the organ solo and answers with a fill every 4 bars",
+      "outro": "Amen cadence, IV to I, then the tonic held"
+    },
+    "dynamics": "Beats 1 and 3 at 8, beats 2 and 4 at 6-7, ghosts at 3-4; the chorus adds 1 to every note",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Chord tones on beats 1 and 3, passing tones on 2 and 4, chromatic approach (A) into the next root; the chart uses 1-6-2-5 motion and a IV chord in bar 6",
+    "interplay": "Locks with the kick on 1 and 3; leaves beat 4 to the drummer's fill and the choir's breath; follows the organ's pedal note when the organ takes the low end",
+    "fake_signs": [
+      "Roots only on the downbeat with no walk and no approach",
+      "16th-note pops in a slow devotional verse",
+      "Playing in the piano's register instead of the bass's",
+      "Dead-flat quantised quarter notes with no ring",
+      "Ignoring the chord change in bar 6 and pedalling the tonic"
+    ],
+    "references": [
+      {
+        "artist": "Mahalia Jackson",
+        "title": "Move On Up a Little Higher",
+        "why": "Slow walk under a devotional vocal"
+      },
+      {
+        "artist": "Rev. James Cleveland",
+        "title": "Peace Be Still",
+        "why": "Organ and bass sharing the low end"
+      },
+      {
+        "artist": "Aretha Franklin",
+        "title": "Amazing Grace",
+        "why": "Live walking line under a choir"
+      },
+      {
+        "artist": "The Staple Singers",
+        "title": "Uncloudy Day",
+        "why": "Sparse root-fifth traditional bass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Andrew Gouché, Andrew Gouché Bass Method: Grooves From The Soul, 2018",
+        "url": "",
+        "supports": "skeleton, variation, phrase_ends, interplay"
+      },
+      {
+        "source": "Ed Friedland, Building Walking Bass Lines, Hal Leonard, 1995",
+        "url": "",
+        "supports": "harmony, skeleton"
+      },
+      {
+        "source": "Mark Harrison, Gospel Keyboard Styles, 2002",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
+        "url": "",
+        "supports": "sections, era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Gospel/Bass/quartet",
+    "genre": "Gospel",
+    "instrument": "Bass",
+    "style": "quartet",
+    "app_id": null,
+    "also_called": [
+      "gospel quartet bass",
+      "two-beat gospel bass"
+    ],
+    "era_region": "US, 1940s to 1970s",
+    "tempo_bpm": [
+      76,
+      118
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none, or a light triplet undercurrent; the 12/8 rocking variant is gospel-shuffle",
+    "setup": "Upright or a flatwound electric with the tone down; the bass singer often carries the low root, so the instrument stays simple",
+    "skeleton": "Two-beat feel: root on 1, fifth on 3, a soft fifth or chromatic pickup on the last 'and' of the bar; no 16th notes.",
+    "figure_length_bars": 1,
+    "repetition": "The same two-beat cell for the whole song; the bass singer doubles the root",
+    "variation": "Adds a fifth on beat 2, a chromatic approach on the last 'and', or a walk-up in the last bar of a chorus",
+    "phrase_ends": "A walk-up 5-6-b7-A in the last bar of a section; the tag ends on a root and a unison hit",
+    "sections": {
+      "intro": "Roots only, under the guitar figure",
+      "verse": "Root on 1, fifth on 3, pickup on the last 'and'",
+      "pre_chorus": "Walk-up in the last bar",
+      "chorus": "Same two-beat with a louder fifth",
+      "bridge": "Pedal on the tonic or drop out for the a cappella line",
+      "breakdown": "A cappella, bass out",
+      "solo": "Keeps the two-beat under the guitar break",
+      "outro": "Tag, walk-up, final unison root"
+    },
+    "dynamics": "Root 8, fifth 6-7, pickup 5; no ghosts",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Root and fifth only, with a chromatic approach at the section end; no extensions, because the voices carry the colour",
+    "interplay": "Locks with the kick on 1 and 3 and with the bass singer; leaves 2 and 4 to the snare and the claps",
+    "fake_signs": [
+      "Walking 8th notes under a 1950s quartet",
+      "Extensions and passing chords that clash with the four voices",
+      "Playing on top of the bass singer",
+      "No walk-up at the section change",
+      "A modern bright bass tone"
+    ],
+    "references": [
+      {
+        "artist": "The Soul Stirrers",
+        "title": "Touch the Hem of His Garment",
+        "why": "Simple root-fifth under a lead voice"
+      },
+      {
+        "artist": "Paul Simon with the Dixie Hummingbirds",
+        "title": "Loves Me Like a Rock",
+        "why": "Two-beat bass with hand claps"
+      },
+      {
+        "artist": "The Mighty Clouds of Joy",
+        "title": "Mighty High",
+        "why": "Later quartet with a driving bass"
+      },
+      {
+        "artist": "The Golden Gate Quartet",
+        "title": "Rock My Soul",
+        "why": "Upright two-beat feel"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated quartet bass method or dataset found; the two-beat detail is drawn from quartet recordings and the histories below",
+        "url": "",
+        "supports": "skeleton, variation"
+      },
+      {
+        "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "Mark Harrison, Gospel Keyboard Styles, 2002",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Gospel/Bass/contemporary-gospel",
+    "genre": "Gospel",
+    "instrument": "Bass",
+    "style": "contemporary-gospel",
+    "app_id": null,
+    "also_called": [
+      "modern gospel bass",
+      "urban gospel bass",
+      "thump and pluck"
+    ],
+    "era_region": "US, 1990s to present",
+    "tempo_bpm": [
+      70,
+      108
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the pocket sits behind the click",
+    "setup": "Five-string or down-tuned four-string with roundwounds, active preamp, fingers and thumb; compression and a little drive",
+    "skeleton": "Root on 1, octave on the 'a' of 1, ghost on the 'and' of 2, root push on the 'a' of 2, fifth on 3, octave on the 'e' of 4, ghost on the last 16th; the line locks to the kick's 16th map.",
+    "figure_length_bars": 2,
+    "repetition": "A 2-bar cell repeated through the verse; the chorus doubles the octave pops but keeps the ghost notes",
+    "variation": "Fills the ghost with a fifth, drops the last octave to the flat seventh, or adds a slide into beat 3; fills stay in the last beat of bar 4 and the last 2 beats of bar 8",
+    "phrase_ends": "A 1-beat fill in bar 4 (5-6-b7-A); a 2-beat climb in bar 8; the vamp ends on a root with a unison stop",
+    "sections": {
+      "intro": "Root and octave under the Rhodes hook",
+      "verse": "Syncopated cell with ghosts, no overplaying",
+      "pre_chorus": "Climbs stepwise and adds 8th notes",
+      "chorus": "Octave pops on the 'e' of 1 and the 'and' of 3, harder attack",
+      "bridge": "Half notes under the pad, then a fill back",
+      "breakdown": "Root pedal under the choir pause",
+      "solo": "Keeps the pocket and answers the organ with a 1-bar fill",
+      "outro": "Vamp, tag, unison stop"
+    },
+    "dynamics": "Downbeats 9, octaves 7, ghosts 3-4; the chorus adds 1",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Chord tones on the strong beats, 9ths and 6ths as colour, flat seventh as a passing tone; the chart is 1-6-2-5 with a IV in bar 6",
+    "interplay": "Kick and bass share the 16th map; the bass leaves the kick's downbeat alone; the keys stay out of the low midrange",
+    "fake_signs": [
+      "Root-only playing with no octave, ghost or slide",
+      "Ghost notes played as real notes at full velocity",
+      "A bright slapping line in a slow devotional section",
+      "No lock with the kick's 16th pushes",
+      "Filling under the lead vocal"
+    ],
+    "references": [
+      {
+        "artist": "Kirk Franklin",
+        "title": "Stomp",
+        "why": "Busy 16th bass under a modern gospel choir"
+      },
+      {
+        "artist": "Hezekiah Walker",
+        "title": "Every Praise",
+        "why": "Up-tempo gospel with octave pops"
+      },
+      {
+        "artist": "Donnie McClurkin",
+        "title": "Stand",
+        "why": "Slow contemporary gospel with ghost notes"
+      },
+      {
+        "artist": "Fred Hammond",
+        "title": "No Weapon",
+        "why": "Bass and kick locked under the choir"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Andrew Gouché, Andrew Gouché Bass Method: Grooves From The Soul, 2018",
+        "url": "",
+        "supports": "skeleton, variation, phrase_ends, interplay"
+      },
+      {
+        "source": "Mark Harrison, Gospel Keyboard Styles, 2002",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
+        "url": "",
+        "supports": "sections, era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Gospel/Bass/praise-break",
+    "genre": "Gospel",
+    "instrument": "Bass",
+    "style": "praise-break",
+    "app_id": null,
+    "also_called": [
+      "shout bass",
+      "praise break bass"
+    ],
+    "era_region": "US black church, 1970s to present",
+    "tempo_bpm": [
+      130,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the triplet feel belongs to the organ",
+    "setup": "Four or five-string with roundwounds, fingers or thumb; bright and compressed so the line cuts through the organ",
+    "skeleton": "Driving 8ths: root, root, fifth, root, octave, root, fifth, chromatic approach; the octave on beat 3 is the lift and the last 8th pushes into the next bar.",
+    "figure_length_bars": 2,
+    "repetition": "A 2-bar shout line repeated 4 times, with a stop or a key lift every 8 bars",
+    "variation": "Moves the fifth to the third, the last approach to the flat seventh, or adds a 16th-note run in the last beat; the final 2 bars climb",
+    "phrase_ends": "A 1-bar climb 8-5-6-b7 at the end of every 4-bar phrase; the final bar lands on the root with the band",
+    "sections": {
+      "intro": "Root and octave under the organ gliss",
+      "verse": "The shout line at full energy",
+      "pre_chorus": "Stop on beat 1, then re-enter",
+      "chorus": "Octave pops and a walking climb",
+      "bridge": "Key lift, same line up a step",
+      "breakdown": "Root pedal or silence while the drums play",
+      "solo": "Doubles the organ lick or walks under it",
+      "outro": "Final unison root on beat 1"
+    },
+    "dynamics": "Everything 8-9 on the downbeats, 7 on the 8ths; no ghosts, because the line is the hook",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Root, fifth and octave on the strong beats, chromatic approach into every section; the line follows the organ's shout lick",
+    "interplay": "Doubles the organ's lick or locks with the kick; the drums answer the bass; the band stops and starts together",
+    "fake_signs": [
+      "Playing 8ths at 110 BPM",
+      "Roots only, with no octave or chromatic climb",
+      "Ghost notes and laid-back phrasing in a shout",
+      "No stop-time and no key lift",
+      "A dull tone that disappears under the organ"
+    ],
+    "references": [
+      {
+        "artist": "Hezekiah Walker",
+        "title": "Every Praise",
+        "why": "Fast praise with a driving bass"
+      },
+      {
+        "artist": "Israel & New Breed",
+        "title": "Again I Say Rejoice",
+        "why": "Live shout with band stops"
+      },
+      {
+        "artist": "Kirk Franklin",
+        "title": "Stomp",
+        "why": "Syncopated fast gospel bass"
+      },
+      {
+        "artist": "Kurt Carr",
+        "title": "God Great God",
+        "why": "Organ-led shout with a climbing bass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Andrew Gouché, This Is Shout Bass, Scott's Bass Lessons, 2018",
+        "url": "https://scottsbasslessons.com/blog/this-is-shout-bass-with-the-godfather-of-gospel",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Andrew Gouché, Andrew Gouché Bass Method: Grooves From The Soul, 2018",
+        "url": "",
+        "supports": "skeleton, variation, phrase_ends, interplay"
+      },
+      {
+        "source": "Mark Harrison, Gospel Keyboard Styles, 2002",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Gospel/Bass/gospel-shuffle",
+    "genre": "Gospel",
+    "instrument": "Bass",
+    "style": "gospel-shuffle",
+    "app_id": null,
+    "also_called": [
+      "12/8 gospel bass",
+      "rocking gospel bass",
+      "triplet gospel bass"
+    ],
+    "era_region": "US, 1940s to present",
+    "tempo_bpm": [
+      84,
+      116
+    ],
+    "meters": [
+      {
+        "meter": "12/8",
+        "grouping": "3+3+3+3"
+      }
+    ],
+    "feel": "shuffle",
+    "swing": "full triplet shuffle; each note sits on a triplet, not on a straight 8th",
+    "setup": "Flatwound electric or upright, tone down, fingers; the note rings through its triplet",
+    "skeleton": "12/8 walk: root on beat 1, fifth on beat 2, root or octave on beat 3, chromatic approach on beat 4; each note is held across its triplet.",
+    "figure_length_bars": 1,
+    "repetition": "The same triplet walk for the whole song; the pitches follow the chords",
+    "variation": "Beat 3 jumps to the octave, beat 4 becomes the sixth, or the last triplet adds a chromatic approach",
+    "phrase_ends": "A triplet walk 8-6-A in the last 2 beats of bar 4 and bar 8; the tag ends on the root",
+    "sections": {
+      "intro": "Root and fifth under the ride",
+      "verse": "Triplet walk, root on 1",
+      "pre_chorus": "Walk-up in the last bar with a triplet pickup",
+      "chorus": "Octave on beat 3 and a sixth on beat 4",
+      "bridge": "Pedal on the tonic, then a walk back",
+      "breakdown": "Root pedal under the choir pause",
+      "solo": "Keeps the triplet walk under the piano solo",
+      "outro": "Amen cadence with the ride still going"
+    },
+    "dynamics": "Beats 1 and 3 at 8, beats 2 and 4 at 6-7, the last triplet at 5",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Root, fifth, octave and sixth, with a chromatic approach on beat 4; no 16th notes, because the grid is triplets",
+    "interplay": "The bass and ride share the triplet grid; the piano comps on the second and third triplets; the bass leaves the third triplet to the piano",
+    "fake_signs": [
+      "Straight 8ths under a 12/8 ride",
+      "16th-note runs that break the triplet grid",
+      "Root on every beat with no walk",
+      "No approach note at the section change",
+      "A bright slap tone in a devotional 12/8"
+    ],
+    "references": [
+      {
+        "artist": "Mahalia Jackson",
+        "title": "Precious Lord, Take My Hand",
+        "why": "Slow triplet walk"
+      },
+      {
+        "artist": "The Swan Silvertones",
+        "title": "Mary Don't You Weep",
+        "why": "Rocking 12/8 with a walking bass"
+      },
+      {
+        "artist": "Rev. James Cleveland",
+        "title": "Peace Be Still",
+        "why": "Slow 12/8 with organ and bass"
+      },
+      {
+        "artist": "Aretha Franklin",
+        "title": "Amazing Grace",
+        "why": "Live triplet feel"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Andrew Gouché, Andrew Gouché Bass Method: Grooves From The Soul, 2018",
+        "url": "",
+        "supports": "skeleton, variation, phrase_ends, interplay"
+      },
+      {
+        "source": "Mark Harrison, Gospel Keyboard Styles, 2002",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
+        "url": "",
+        "supports": "sections, era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Gospel/Bass/worship",
+    "genre": "Gospel",
+    "instrument": "Bass",
+    "style": "worship",
+    "app_id": null,
+    "also_called": [
+      "praise and worship bass",
+      "congregational bass"
+    ],
+    "era_region": "Global church, 1990s to present",
+    "tempo_bpm": [
+      60,
+      76
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the 6/8 variant is compound, not swung",
+    "setup": "Four-string with flatwounds or a soft roundwound tone, fingers, tone down; a DI and no effects",
+    "skeleton": "Whole notes: root on 1 held to beat 3, fifth on 3 held to the bar line; no 8th notes and no fills until the bridge.",
+    "figure_length_bars": 1,
+    "repetition": "One root-fifth cell for the whole song; the bass may sit out the first verse",
+    "variation": "The fifth on beat 3 becomes the root, or a soft fifth appears on beat 4; the bridge adds 8th notes",
+    "phrase_ends": "A quiet fifth and approach in the last 2 beats of bar 8 into the bridge; the final bar holds the tonic",
+    "sections": {
+      "intro": "Root only, under the piano",
+      "verse": "Whole notes, root and fifth",
+      "pre_chorus": "Half notes, no fills",
+      "chorus": "Root and fifth, slightly louder",
+      "bridge": "8th notes for 8 bars, then back to whole notes",
+      "breakdown": "Root pedal or silence",
+      "solo": "Nothing under the congregation",
+      "outro": "Tonic held, no fill"
+    },
+    "dynamics": "Root 6, fifth 5, no ghosts; the bridge adds 1",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Root and fifth only; no extensions, because the pad and piano carry the colour",
+    "interplay": "Follows the kick and the piano; leaves the vocal range open; never fills under the congregation",
+    "fake_signs": [
+      "8th-note motion in the first verse",
+      "Fills at every 4-bar line",
+      "A bright active tone",
+      "Playing over the piano's left hand",
+      "A big fill into the last chorus"
+    ],
+    "references": [
+      {
+        "artist": "Hillsong Worship",
+        "title": "What a Beautiful Name",
+        "why": "Whole-note bass under a slow build"
+      },
+      {
+        "artist": "Bethel Music",
+        "title": "Goodness of God",
+        "why": "Sparse verse and a wide bridge"
+      },
+      {
+        "artist": "Chris Tomlin",
+        "title": "How Great Is Our God",
+        "why": "Simple root-fifth congregational bass"
+      },
+      {
+        "artist": "Tim Hughes",
+        "title": "Here I Am to Worship",
+        "why": "Devotional verse with no kit"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated worship bass method or dataset found; the whole-note approach is drawn from congregational recordings",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Mark Harrison, Gospel Keyboard Styles, 2002",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Anthony Heilbut, The Gospel Sound: Good News and Bad Times, 1971",
+        "url": "",
+        "supports": "sections, era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium"
+    }
+  }
+]

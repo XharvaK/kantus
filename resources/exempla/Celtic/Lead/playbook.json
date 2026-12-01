@@ -1,0 +1,705 @@
+[
+ {
+  "id": "Celtic/Lead/reel",
+  "genre": "Celtic",
+  "instrument": "Lead",
+  "style": "reel",
+  "app_id": null,
+  "also_called": [
+   "fiddle-reel",
+   "flute-reel"
+  ],
+  "era_region": "Ireland and the Irish diaspora, 18th century to present",
+  "tempo_bpm": [
+   96,
+   120
+  ],
+  "meters": [
+   {
+    "meter": "2/2",
+    "grouping": "8+8"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; the lilt is in the bowing, cuts and rolls, not in a triplet grid",
+  "setup": "Fiddle with a light bow and almost no vibrato, or a wooden flute with a hard, clear tone. The tune sits in first position; the player keeps the bow close to the string so the 8th-note stream is even.",
+  "skeleton": "An 8th-note stream in D with a four-note turn at the cadence (steps 13 to 16: 5, 6, 5, R). The first half of the bar answers the second, and the last note is held into the next bar.",
+  "figure_length_bars": 1,
+  "repetition": "The one-bar phrase repeats with the tune; the player changes the cadence at the 4-bar and 8-bar joins but keeps the 8th-note surface.",
+  "variation": "Bar 3 raises step 5 and step 11; bar 7 raises step 3 to 8 and step 9 to 3, so the second half answers higher.",
+  "phrase_ends": "Bar 4: the cadence turn moves up a step, 6-5 on steps 15 and 16. Bar 8: a descending turn 6-5-3-2 across steps 13 to 16.",
+  "sections": {
+   "intro": "Tacet, or the first phrase unaccompanied; the accompaniment usually enters on the repeat.",
+   "verse": "A part: the 8th-note stream for 8 bars, with a roll at bar 4 and a longer turn at bar 8.",
+   "pre_chorus": "No pre-chorus; the last two bars of the A part leave the phrase-end roll to the lead.",
+   "chorus": "B part: the tune rises, often to the dominant or the relative minor; keep the 8th-note surface and brighten the tone.",
+   "bridge": "Third part or next reel: new tune, same pulse, and no fill in the first bar.",
+   "breakdown": "Slow air or song: the lead drops out or plays a single long note per bar.",
+   "solo": "Second pass: add the cuts and rolls held back on the first pass.",
+   "outro": "Final bar: the tonic held, or a roll into the next reel."
+  },
+  "dynamics": "The 8th-note stream sits at 5-6, the cadence turn rises to 7, and the long final note is 7-8. The accent is on the first note of each 4-bar phrase, not on every beat.",
+  "register": "MIDI 55..88 (fiddle and flute working range; middle C = 60 = C3)",
+  "harmony": "D major/Ionian, with the leading tone 7 (C sharp) and the ninth 9 (E) as a peak. The figures use R, 2, 3, 5, 6 and 8; no fixed minor third, and a b7 (C natural) is saved for a Mixolydian tune, not this chart.",
+  "interplay": "Locks with the bodhran's two pulses and the guitar's offbeat; leaves the low register to the accompaniment and keeps the rolls in the upper part of the phrase.",
+  "fake_signs": [
+   "A rock backbeat under the melody",
+   "Every 8th at the same volume",
+   "A roll on every beat of the reel, so the line loses its shape",
+   "A jazz bend or vibrato on a dance tune",
+   "Filling the phrase-end breath with an extra note"
+  ],
+  "references": [
+   {
+    "artist": "Michael Coleman",
+    "title": "The Morning Dew",
+    "why": "Sligo reel phrasing and the shape of the 8th-note line"
+   },
+   {
+    "artist": "The Bothy Band",
+    "title": "The Bucks of Oranmore",
+    "why": "A band reel with the melody on top"
+   },
+   {
+    "artist": "Altan",
+    "title": "The Shaskeen Reel",
+    "why": "A modern fiddle line with clear rolls and turns"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Matt Cranitch, The Irish Fiddle Book, 1988",
+    "url": "",
+    "supports": "skeleton, variation, phrase_ends"
+   },
+   {
+    "source": "Geraldine Cotter, Traditional Irish Tin Whistle Tutor, 1983",
+    "url": "",
+    "supports": "skeleton, harmony, variation"
+   },
+   {
+    "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+    "url": "",
+    "supports": "sections, interplay, era_region"
+   }
+  ],
+  "confidence": {
+   "skeleton": "high",
+   "sections": "medium",
+   "harmony": "high",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Celtic/Lead/jig",
+  "genre": "Celtic",
+  "instrument": "Lead",
+  "style": "jig",
+  "app_id": null,
+  "also_called": [
+   "fiddle-jig",
+   "whistle-jig"
+  ],
+  "era_region": "Ireland and the Irish diaspora, 17th century to present",
+  "tempo_bpm": [
+   116,
+   138
+  ],
+  "meters": [
+   {
+    "meter": "6/8",
+    "grouping": "6+6"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; the lift is in the 3+3 grouping",
+  "setup": "Fiddle with short bow strokes, or a tin whistle with a light tongue and clear ornaments. The player keeps the six 8ths grouped 3+3 and puts the roll on the pulse, not on every note.",
+  "skeleton": "An 8th on each of the six 8ths (steps 1, 3, 5, 7, 9 and 11), with a 16th neighbor at steps 4 and 8 as the roll. The first pulse rises 5-6-3; the second answers 2-3-5-6.",
+  "figure_length_bars": 1,
+  "repetition": "The two-pulse phrase repeats for the whole part; the player varies the roll at the 4-bar join and keeps the second pulse lighter.",
+  "variation": "Bar 3 drops the middle of the first pulse from 3 to 2; bar 7 drops the final note from 6 to 5.",
+  "phrase_ends": "Bar 4: a short roll in the second pulse. Bar 8: four 16ths 5-6-5-3 into the repeat.",
+  "sections": {
+   "intro": "Tacet, or the first phrase unaccompanied; the bodhran enters on the repeat.",
+   "verse": "A part: the six-8th line for 8 bars, with a roll at bar 4 and a longer one at bar 8.",
+   "pre_chorus": "No pre-chorus; the last two bars of the A part leave the phrase-end 8th to the lead.",
+   "chorus": "B part: the tune moves to the dominant or the relative minor; keep the 3+3 grouping and lift the register.",
+   "bridge": "Third part or next jig: new tune, same pulse, no fill in the first bar.",
+   "breakdown": "Slow air or song: the lead drops out, or plays the first pulse only.",
+   "solo": "Second pass: add the roll at step 4 and the second-pulse turn.",
+   "outro": "Final bar: the tonic held, or a roll into the next jig."
+  },
+  "dynamics": "The first pulse sits at 6, the second at 5, and the roll at 4-5; the first note of each pulse is the only accent, and the last 8th of the phrase is left free.",
+  "register": "MIDI 55..88 (fiddle and flute working range; middle C = 60 = C3)",
+  "harmony": "D major/Ionian, with 7 (C sharp) and 9 (E) as colour. The line uses R, 2, 3, 5, 6 and 8; no fixed minor third and no seventh chord tone.",
+  "interplay": "Locks with the bodhran's two pulses and the guitar's dum-cha; leaves the last 8th of the phrase to breathe and keeps the rolls above the accompaniment.",
+  "fake_signs": [
+   "Playing 6/8 as 3/4",
+   "A backbeat on the second and fourth 8ths",
+   "A roll on every 8th of the 6/8",
+   "A long note through the phrase-end 8th",
+   "A chordal double stop on every pulse"
+  ],
+  "references": [
+   {
+    "artist": "The Bothy Band",
+    "title": "The Kesh Jig",
+    "why": "The dum te tek pulse at session speed"
+   },
+   {
+    "artist": "The Chieftains",
+    "title": "The Frost Is All Over",
+    "why": "Pipes and fiddle over a light jig pulse"
+   },
+   {
+    "artist": "Traditional",
+    "title": "The Lark in the Morning",
+    "why": "A standard jig for hearing the 3+3 grouping"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Matt Cranitch, The Irish Fiddle Book, 1988",
+    "url": "",
+    "supports": "skeleton, variation, phrase_ends"
+   },
+   {
+    "source": "Geraldine Cotter, Traditional Irish Tin Whistle Tutor, 1983",
+    "url": "",
+    "supports": "skeleton, harmony, variation"
+   },
+   {
+    "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+    "url": "",
+    "supports": "sections, interplay, era_region"
+   }
+  ],
+  "confidence": {
+   "skeleton": "high",
+   "sections": "medium",
+   "harmony": "high",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Celtic/Lead/slip-jig",
+  "genre": "Celtic",
+  "instrument": "Lead",
+  "style": "slip-jig",
+  "app_id": null,
+  "also_called": [
+   "flute-slip-jig",
+   "fiddle-slip-jig"
+  ],
+  "era_region": "Ireland, 18th century to present",
+  "tempo_bpm": [
+   108,
+   126
+  ],
+  "meters": [
+   {
+    "meter": "9/8",
+    "grouping": "6+6+6"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; the long three-pulse line carries the lift",
+  "setup": "Wooden flute or fiddle, with long phrases and a light roll on the second pulse. The flute player uses circular breathing where possible; the fiddler keeps the bow moving across the three pulses.",
+  "skeleton": "A nine-note line across the three pulses: each 8th position gets a note (steps 1, 3, 5, 7, 9, 11, 13, 15 and 17), and the melody peaks on 8 at step 5. The third pulse sinks to 2 and climbs back to 5.",
+  "figure_length_bars": 1,
+  "repetition": "The three-pulse phrase repeats for the whole part; the player varies the peak and the third-pulse cadence, not the 8th-note surface.",
+  "variation": "Bar 3 raises the peak from 8 to 9 and drops step 15 from 3 to 2; bar 7 keeps the peak and opens the third pulse.",
+  "phrase_ends": "Bar 4: a short roll in the third pulse. Bar 8: six 16ths 2-3-5-6-5-3 across steps 13 to 18.",
+  "sections": {
+   "intro": "Tacet, or the melody alone for the first phrase.",
+   "verse": "A part: the nine-note line for 8 bars, with the peak on the second pulse.",
+   "pre_chorus": "No pre-chorus; the last two bars of the A part leave the third-pulse cadence to the lead.",
+   "chorus": "B part: the tune steps higher or moves to the relative mode; keep the long line and the peak.",
+   "bridge": "Third part is rare; a new slip jig keeps the pulse and changes the mode.",
+   "breakdown": "Slow air or song: the lead drops out, or holds one note across the three pulses.",
+   "solo": "Second pass: add the roll on the second pulse and the six-note cadence.",
+   "outro": "Final bar: the tonic held over a single dum."
+  },
+  "dynamics": "The line sits at 5-6, the peak at 8-9, and the third-pulse cadence at 2-5. The long phrase is shaped as one arch, not three equal accents.",
+  "register": "MIDI 55..88 (fiddle and flute working range; middle C = 60 = C3)",
+  "harmony": "D major/Ionian with 7 (C sharp) and 9 (E) as the peak. The line uses R, 2, 3, 5, 6 and 8; no fixed minor third and no seventh chord tone.",
+  "interplay": "Locks with the bodhran's first and third pulses and the bass root; leaves the middle of the phrase to the melody and does not fill the third-pulse cadence.",
+  "fake_signs": [
+   "Accenting every three steps like a waltz",
+   "A roll on every pulse",
+   "A backbeat under the line",
+   "A short clipped phrase with no long line",
+   "Filling the third-pulse cadence"
+  ],
+  "references": [
+   {
+    "artist": "The Bothy Band",
+    "title": "The Butterfly",
+    "why": "The three-pulse lilt and the long melodic line"
+   },
+   {
+    "artist": "Traditional",
+    "title": "The Drops of Brandy",
+    "why": "A slip jig with a clear third-pulse cadence"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Matt Cranitch, The Irish Fiddle Book, 1988",
+    "url": "",
+    "supports": "skeleton, variation, phrase_ends"
+   },
+   {
+    "source": "Geraldine Cotter, Traditional Irish Tin Whistle Tutor, 1983",
+    "url": "",
+    "supports": "skeleton, harmony, variation"
+   },
+   {
+    "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+    "url": "",
+    "supports": "sections, interplay, era_region"
+   }
+  ],
+  "confidence": {
+   "skeleton": "high",
+   "sections": "medium",
+   "harmony": "high",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Celtic/Lead/slide",
+  "genre": "Celtic",
+  "instrument": "Lead",
+  "style": "slide",
+  "app_id": null,
+  "also_called": [
+   "fiddle-slide",
+   "accordion-slide"
+  ],
+  "era_region": "Sliabh Luachra, County Kerry and County Cork, 19th century to present",
+  "tempo_bpm": [
+   128,
+   148
+  ],
+  "meters": [
+   {
+    "meter": "12/8",
+    "grouping": "3+3+3+3"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; the tune leans forward by phrase, not by swing",
+  "setup": "Fiddle with a light, fast bow, or a two-row button accordion. The player keeps the 8ths separate and does not ornament every beat; the lift comes from the phrase, not from a heavy accent.",
+  "skeleton": "On the 8th grid each step is an 8th, so the line is a running twelve-note phrase: 5-6-5-3 over the first two beats, 2-3-5-6 over the next, then 5-3-2-R.",
+  "figure_length_bars": 1,
+  "repetition": "The four-beat phrase repeats for 8 bars; the player varies the low notes in beats 2 and 4 and keeps the run continuous.",
+  "variation": "Bar 3 raises the two low 2s to 3; bar 7 turns the fourth beat around with 5-6-5-3.",
+  "phrase_ends": "Bar 4: a short roll in beat 4. Bar 8: a rising cadence 5-6-5-3 across beats 3 and 4.",
+  "sections": {
+   "intro": "Tacet, or the first phrase unaccompanied, with the second beat entering late.",
+   "verse": "A part: the running 8th line for 8 bars, with a roll at bar 4 and a longer one at bar 8.",
+   "pre_chorus": "No pre-chorus; the last two bars of the A part leave beat 4 to the lead.",
+   "chorus": "B part: the tune moves to the dominant or the relative mode; keep the fast 8ths and the light tone.",
+   "bridge": "Third part or next slide: new tune or a polka, same pulse.",
+   "breakdown": "Slow air or song: the lead drops out, or plays one short phrase per bar.",
+   "solo": "Second pass: add the rolls and the rising cadence, with the fourth beat lighter.",
+   "outro": "Final bar: the tonic held, or a roll into the next tune."
+  },
+  "dynamics": "The run sits at 5-6, the low notes at 2-3, and the cadence rises to 6. The accent is on the first note of each 4-bar phrase, not on every beat.",
+  "register": "MIDI 55..88 (fiddle and flute working range; middle C = 60 = C3)",
+  "harmony": "D major/Ionian, with 7 (C sharp) as the leading tone and 9 (E) as an upper neighbour. The line uses R, 2, 3, 5 and 6; no fixed minor third and no seventh chord tone.",
+  "interplay": "Locks with the bodhran's four beats and the guitar's offbeat; leaves the third 8th of each beat empty and keeps the run above the accompaniment.",
+  "fake_signs": [
+   "A jig-speed line with heavy accents",
+   "A roll on every beat at slide speed, which clogs the run",
+   "A backbeat under the slide's running 8ths",
+   "A long note that drags beat 4",
+   "Filling the phrase-end beat"
+  ],
+  "references": [
+   {
+    "artist": "Denis Murphy and Julia Clifford",
+    "title": "The Star above the Garter",
+    "why": "Sliabh Luachra slide phrasing at speed"
+   },
+   {
+    "artist": "The Chieftains",
+    "title": "The Star above the Garter",
+    "why": "A band arrangement of the same slide"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Matt Cranitch, The Irish Fiddle Book, 1988",
+    "url": "",
+    "supports": "skeleton, variation, phrase_ends"
+   },
+   {
+    "source": "Geraldine Cotter, Traditional Irish Tin Whistle Tutor, 1983",
+    "url": "",
+    "supports": "skeleton, harmony"
+   },
+   {
+    "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+    "url": "",
+    "supports": "sections, interplay, era_region"
+   }
+  ],
+  "confidence": {
+   "skeleton": "high",
+   "sections": "medium",
+   "harmony": "high",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Celtic/Lead/hornpipe",
+  "genre": "Celtic",
+  "instrument": "Lead",
+  "style": "hornpipe",
+  "app_id": null,
+  "also_called": [
+   "fiddle-hornpipe",
+   "swung-hornpipe-lead"
+  ],
+  "era_region": "Ireland and Britain, 18th century to present",
+  "tempo_bpm": [
+   80,
+   100
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "6+6+6+6"
+   }
+  ],
+  "feel": "swing",
+  "swing": "swung 8ths, long-short about 2:1, written on the 16th-triplet grid",
+  "setup": "Fiddle with a long, deliberate bow and a light roll on the long notes. The player writes the long-short pairs into the bowing, not into a shuffled 16th grid.",
+  "skeleton": "Four long-short pairs on the triplet grid: a note held for four triplet steps on each beat (steps 1, 7, 13 and 19) and a two-step answer off the beat (steps 5, 11, 17 and 23).",
+  "figure_length_bars": 1,
+  "repetition": "The long-short phrase repeats for the whole part; the player varies the answer notes and the rolls, not the pair lengths.",
+  "variation": "Bar 3 drops the answer on beat 1 from 6 to 5 and the answer on beat 3 from 3 to 2; bar 7 opens beat 3 into a six-note roll.",
+  "phrase_ends": "Bar 4: a four-stroke roll in beat 4. Bar 8: a six-note roll across beat 3 and a long 5 on beat 4.",
+  "sections": {
+   "intro": "Tacet, or the first phrase unaccompanied; hornpipes often start with the melody alone.",
+   "verse": "A part: the long-short pairs for 8 bars, with a roll at bar 4 and a longer one at bar 8.",
+   "pre_chorus": "No pre-chorus; the last two bars of the A part leave the rolled beat to the lead.",
+   "chorus": "B part: the tune moves to the dominant or the relative minor; keep the swing and the long notes.",
+   "bridge": "Third part or next hornpipe: new tune, same swing, no fill in the first bar.",
+   "breakdown": "Slow air or song: the lead drops out, or plays one long note on beats 1 and 3.",
+   "solo": "Second pass: add the rolls on the long notes and the six-note turn.",
+   "outro": "Final bar: the tonic held, or a roll into the next hornpipe."
+  },
+  "dynamics": "The long note sits at 6-7, the short answer at 5, and the rolls at 5-6. The long note is the accent; the short note is never played heavier.",
+  "register": "MIDI 55..88 (fiddle and flute working range; middle C = 60 = C3)",
+  "harmony": "D major/Ionian with 7 (C sharp) and 9 (E) as colour. The line uses R, 2, 3, 5, 6 and 8; no fixed minor third and no seventh chord tone.",
+  "interplay": "Locks with the bodhran's swung offbeat and the guitar's long-short pair; leaves the rolled phrase-end beat to the lead and keeps the short answers light.",
+  "fake_signs": [
+   "Straight 8ths",
+   "A reel-style 16th run at hornpipe tempo",
+   "A roll on every long note",
+   "A backbeat under the swung hornpipe",
+   "Filling the rolled phrase-end beat"
+  ],
+  "references": [
+   {
+    "artist": "The Chieftains",
+    "title": "The Blackbird",
+    "why": "A set dance hornpipe with a deliberate lilt"
+   },
+   {
+    "artist": "Traditional",
+    "title": "The Boys of Bluehill",
+    "why": "A standard hornpipe for hearing the long-short pairs"
+   },
+   {
+    "artist": "Traditional",
+    "title": "The Harvest Home",
+    "why": "A hornpipe whose phrase ends leave room for the roll"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Matt Cranitch, The Irish Fiddle Book, 1988",
+    "url": "",
+    "supports": "skeleton, variation, phrase_ends"
+   },
+   {
+    "source": "Geraldine Cotter, Traditional Irish Tin Whistle Tutor, 1983",
+    "url": "",
+    "supports": "skeleton, harmony"
+   },
+   {
+    "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+    "url": "",
+    "supports": "sections, interplay, era_region"
+   }
+  ],
+  "confidence": {
+   "skeleton": "high",
+   "sections": "medium",
+   "harmony": "high",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Celtic/Lead/polka",
+  "genre": "Celtic",
+  "instrument": "Lead",
+  "style": "polka",
+  "app_id": null,
+  "also_called": [
+   "fiddle-polka",
+   "accordion-polka"
+  ],
+  "era_region": "Sliabh Luachra and the Irish midlands, 19th century to present",
+  "tempo_bpm": [
+   118,
+   138
+  ],
+  "meters": [
+   {
+    "meter": "2/4",
+    "grouping": "4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; the bounce is in the second beat",
+  "setup": "Fiddle with a short, light bow, or a two-row button accordion. The player keeps the 8ths separate and ornaments the phrase ends, not every beat.",
+  "skeleton": "A two-beat line: 5-6-5-3 across beat 1, then 2-3-5-R across beat 2. Every note is an 8th, and the last note of the bar is the breath before the next bar.",
+  "figure_length_bars": 1,
+  "repetition": "The two-beat phrase repeats for 8 bars; the player varies the middle notes and the phrase-end breath.",
+  "variation": "Bar 3 raises the middle of beat 1 from 5 to 6 and the middle of beat 2 from 3 to 5; bar 7 turns beat 2 around with 5-6-5-3.",
+  "phrase_ends": "Bar 4: a short roll in beat 2. Bar 8: a rising figure 5-6-5-3 into the repeat.",
+  "sections": {
+   "intro": "Tacet, or the first phrase unaccompanied; the lead enters on beat 2.",
+   "verse": "A part: the two-beat line for 8 bars, with a roll at bar 4 and a longer one at bar 8.",
+   "pre_chorus": "No pre-chorus; the last two bars of the A part leave the phrase-end breath to the lead.",
+   "chorus": "B part: the tune moves to the dominant or the relative mode; keep the two-beat frame.",
+   "bridge": "Third part or next polka: new tune or a slide, same pulse.",
+   "breakdown": "Slow air or song: the lead drops out, or plays one note on each beat.",
+   "solo": "Second pass: add the rolls and the rising cadence, with the second beat pushing.",
+   "outro": "Final bar: the tonic held, or a roll into the next polka."
+  },
+  "dynamics": "The line sits at 5-6, the low notes at 2-3, and the cadence rises to 5. The second beat pushes but is not accented above the first.",
+  "register": "MIDI 55..88 (fiddle and flute working range; middle C = 60 = C3)",
+  "harmony": "D major/Ionian with 7 (C sharp) and 9 (E) as colour. The line uses R, 2, 3, 5 and 6; no fixed minor third and no seventh chord tone.",
+  "interplay": "Locks with the bodhran's two beats and the guitar's offbeat; leaves the phrase-end breath to the lead and does not fill the 'and' of each beat.",
+  "fake_signs": [
+   "Both beats equally heavy, so the second beat stops pushing",
+   "A roll on every 8th of the two-beat bar",
+   "A backbeat under the two-beat polka",
+   "A long note that swallows beat 2",
+   "Filling the phrase-end breath with a roll"
+  ],
+  "references": [
+   {
+    "artist": "Denis Murphy and Julia Clifford",
+    "title": "The Ballydesmond Polkas",
+    "why": "Sliabh Luachra polka lift and phrasing"
+   },
+   {
+    "artist": "Traditional",
+    "title": "Maggie in the Woods",
+    "why": "A session polka with a clear two-beat bounce"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Geraldine Cotter, Traditional Irish Tin Whistle Tutor, 1983",
+    "url": "",
+    "supports": "skeleton, harmony, variation"
+   },
+   {
+    "source": "Matt Cranitch, The Irish Fiddle Book, 1988",
+    "url": "",
+    "supports": "skeleton, phrase_ends"
+   },
+   {
+    "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+    "url": "",
+    "supports": "sections, interplay, era_region"
+   }
+  ],
+  "confidence": {
+   "skeleton": "high",
+   "sections": "medium",
+   "harmony": "high",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Celtic/Lead/strathspey",
+  "genre": "Celtic",
+  "instrument": "Lead",
+  "style": "strathspey",
+  "app_id": null,
+  "also_called": [
+   "scottish-fiddle-strathspey",
+   "scotch-snap-lead"
+  ],
+  "era_region": "Scotland, particularly the north-east, 18th century to present",
+  "tempo_bpm": [
+   108,
+   128
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none in the 8ths; the Scotch snap is a short-long 16th figure on the beat",
+  "setup": "Scottish fiddle with a crisp, short bow on the snap and a broad bow on the long note. The player uses the ring finger and bow pressure to make the snap speak, not a triplet shuffle.",
+  "skeleton": "The Scotch snap is the cell: a short note on beats 2 and 4 (steps 5 and 13), then a long note on the next 16th (steps 6 and 14), with broad holds on beats 1 and 3. The snap is short-long.",
+  "figure_length_bars": 1,
+  "repetition": "The snap phrase repeats for 8 bars; the player varies the long notes and the beat-4 turn, not the short-long shape.",
+  "variation": "Bar 3 raises the first snapped long note from 5 to 6 and drops the second from 3 to 2; bar 7 turns beats 3 and 4 into a broken run 6-5-6-8-6-5-3-2.",
+  "phrase_ends": "Bar 4: a short roll in beat 4. Bar 8: a descending run across steps 9 to 16 and a long tonic.",
+  "sections": {
+   "intro": "Tacet, or the melody alone for the first phrase; the accompaniment enters on the repeat.",
+   "verse": "A part: the snap cell for 8 bars, with broad notes on 1 and 3 and snaps on 2 and 4.",
+   "pre_chorus": "No pre-chorus; the last two bars before the B part leave the snapped beat to the lead.",
+   "chorus": "B part: the tune moves to the dominant or the relative minor; keep the snap and the broad first beat.",
+   "bridge": "Third part or the reel that follows: keep the snap until the reel starts, then drop it.",
+   "breakdown": "Slow air or song: the lead drops out, or plays one snapped note per bar.",
+   "solo": "Second pass: add the rolls on the long notes and the beat-4 run.",
+   "outro": "Final bar: a snapped beat and a long tonic, then silence."
+  },
+  "dynamics": "The broad note sits at 5, the short snap at 6-7, and the run at 5-8. The short note carries the snap; the long note is not played heavier.",
+  "register": "MIDI 55..88 (fiddle and flute working range; middle C = 60 = C3)",
+  "harmony": "D major/Ionian, with 7 (C sharp) and 9 (E) as colour. The line uses R, 2, 3, 5, 6 and 8; the snap is a rhythm, not a scale tone, and no fixed minor third or seventh chord tone is used.",
+  "interplay": "Locks with the bodhran's snap on beats 2 and 4 and the guitar's short-long chord; leaves the reel-style 8th surface out and never fills the snapped beat.",
+  "fake_signs": [
+   "Snaps played long-short",
+   "A reel line with no snap",
+   "A roll on every beat, which buries the snap",
+   "A backbeat under the snapped strathspey",
+   "Filling the snapped beat"
+  ],
+  "references": [
+   {
+    "artist": "James Scott Skinner",
+    "title": "The Devil in the Kitchen",
+    "why": "The strathspey snap and its dance lift"
+   },
+   {
+    "artist": "James Scott Skinner",
+    "title": "The Laird of Drumblair",
+    "why": "A classic strathspey with clear snapped beats"
+   }
+  ],
+  "sources": [
+   {
+    "source": "J. Murray Neil, The Scots Fiddle, 1999",
+    "url": "",
+    "supports": "skeleton, harmony, variation"
+   },
+   {
+    "source": "Alastair J. Hardie, The Caledonian Companion, 1992",
+    "url": "",
+    "supports": "sections, phrase_ends"
+   },
+   {
+    "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+    "url": "",
+    "supports": "interplay, era_region"
+   }
+  ],
+  "confidence": {
+   "skeleton": "high",
+   "sections": "medium",
+   "harmony": "high",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "Celtic/Lead/march",
+  "genre": "Celtic",
+  "instrument": "Lead",
+  "style": "march",
+  "app_id": null,
+  "also_called": [
+   "pipe-march",
+   "flute-march"
+  ],
+  "era_region": "Ireland and Scotland, 18th century to present",
+  "tempo_bpm": [
+   88,
+   108
+  ],
+  "meters": [
+   {
+    "meter": "2/4",
+    "grouping": "4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; the pulse is steady and the second beat is lighter",
+  "setup": "Irish or Scottish pipes, wooden flute, or accordion, with a strong first beat and a clear attack. The player leaves the 16th pickup to the repeat and does not ornament the second beat.",
+  "skeleton": "A dotted march phrase: 5 held for three 16ths on beat 1, a 16th 6 at step 4, 5 held for two 16ths on beat 2, then 3 and a rest. The first beat is heavier; the second is a lift.",
+  "figure_length_bars": 1,
+  "repetition": "The two-beat phrase repeats for 8 bars; the player varies the pickup and the phrase-end note, not the dotted first beat.",
+  "variation": "Bar 3 drops the 16th at step 4 from 6 to 5 and step 7 from 3 to 2; bar 7 turns beat 1 into a four-note pickup 5-6-5-3.",
+  "phrase_ends": "Bar 4: a short roll in beat 2. Bar 8: a broad cadence 6-5 on beats 2 and 3, then the tonic.",
+  "sections": {
+   "intro": "Tacet, or a pipe or drum roll before the first phrase.",
+   "verse": "A part: the dotted march phrase for 8 bars, with a roll at bar 4 and a longer one at bar 8.",
+   "pre_chorus": "No pre-chorus; the last two bars of the A part leave the 16th pickup to the lead.",
+   "chorus": "B part: the tune moves to the dominant or the relative mode; keep the strong first beat.",
+   "bridge": "Third part or next march: new tune, same pulse.",
+   "breakdown": "Slow air or song: the lead drops out, or plays one long note per bar with no pickup.",
+   "solo": "Second pass: add the rolls and the beat-1 pickup.",
+   "outro": "Final bar: the tonic held, or a roll into the last note."
+  },
+  "dynamics": "The first beat sits at 6-7, the 16th at 5, and the second beat at 5-6. The first beat is the accent; the second is a lift and the pickup stays light.",
+  "register": "MIDI 55..88 (fiddle and flute working range; middle C = 60 = C3)",
+  "harmony": "D major/Ionian with 7 (C sharp) and 9 (E) as colour. The line uses R, 3, 5 and 6; no fixed minor third and no seventh chord tone.",
+  "interplay": "Locks with the bodhran's strong beat 1 and the guitar's broad grip; leaves the 16th pickup to the lead and does not fill it.",
+  "fake_signs": [
+   "Both beats equally heavy, so the march loses its lift",
+   "A swing that turns the march into a hornpipe",
+   "A roll on every beat, which turns the march into a reel",
+   "A backbeat under the march",
+   "Filling the 16th pickup"
+  ],
+  "references": [
+   {
+    "artist": "Traditional",
+    "title": "Scotland the Brave",
+    "why": "A march pulse and a clear second-beat lift"
+   },
+   {
+    "artist": "The Chieftains",
+    "title": "The Minstrel Boy",
+    "why": "A march set with pipes and a steady pulse"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Geraldine Cotter, Traditional Irish Tin Whistle Tutor, 1983",
+    "url": "",
+    "supports": "skeleton, harmony, variation"
+   },
+   {
+    "source": "Matt Cranitch, The Irish Fiddle Book, 1988",
+    "url": "",
+    "supports": "skeleton, phrase_ends"
+   },
+   {
+    "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+    "url": "",
+    "supports": "sections, interplay, era_region"
+   }
+  ],
+  "confidence": {
+   "skeleton": "high",
+   "sections": "medium",
+   "harmony": "high",
+   "interplay": "medium"
+  }
+ }
+]

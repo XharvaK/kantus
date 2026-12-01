@@ -1,0 +1,649 @@
+[
+  {
+    "id": "Funk/Lead/70s-funk",
+    "genre": "Funk",
+    "instrument": "Lead",
+    "style": "70s-funk",
+    "app_id": null,
+    "also_called": [
+      "funk lead line",
+      "clavinet lead"
+    ],
+    "era_region": "US, about 1968-1979",
+    "tempo_bpm": [
+      95,
+      115
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with short vocal-like phrases",
+    "setup": "Clavinet, organ or a bright synth lead, often doubled by a wah guitar; mono line, short phrases and no vibrato",
+    "skeleton": "A short vocal-like phrase in E dorian: root, flat third, fourth, flat third, a held root, then a flat seventh and a root; every phrase ends with a rest so the vocal can answer.",
+    "figure_length_bars": 1,
+    "repetition": "The phrase repeats with the vamp and is answered by the vocal or horns; it is not developed into a solo in the verse",
+    "variation": "Repeats the flat third as an echo, moves the last note from the flat seventh to the fifth, or drops the second half of the phrase",
+    "phrase_ends": "Bar 4 ends on a held root; bar 8 climbs through the flat third, fourth, fifth and flat seventh into the chorus",
+    "sections": {
+      "intro": "One short phrase on the One, then silence",
+      "verse": "Answers the vocal between lines, never over it",
+      "pre_chorus": "One held note through the stop",
+      "chorus": "Brighter register, the hook doubled by the horns",
+      "bridge": "Solo line over the vamp, more notes but the same rests",
+      "breakdown": "One note per bar",
+      "solo": "Longer phrases over the verse vamp, still leaving the One",
+      "outro": "Final phrase and ring-out"
+    },
+    "dynamics": "The first note of each phrase 8-9, inner notes 6-7, and a rest between every phrase",
+    "register": "MIDI 52..84",
+    "harmony": "E dorian: root, second, flat third, fourth, fifth and flat seventh, with ninth and thirteenth as passing colours over A13; no major third over the minor vamp",
+    "interplay": "Answers the vocal and the horn stabs, leaves the One to the bass and drums, and never plays through the singer",
+    "fake_signs": [
+      "A continuous 16th solo through the verse",
+      "Major thirds over the E minor vamp",
+      "Every phrase the same length and volume",
+      "No rests between the short phrases",
+      "A smooth legato line with no short articulations"
+    ],
+    "references": [
+      {
+        "artist": "Stevie Wonder",
+        "title": "Superstition",
+        "why": "A short clavinet hook that leaves the vocal and drums their space"
+      },
+      {
+        "artist": "Herbie Hancock",
+        "title": "Chameleon",
+        "why": "A long synth lead built from short cells and rests"
+      },
+      {
+        "artist": "The Meters",
+        "title": "Cissy Strut",
+        "why": "An organ lead that answers the groove instead of running over it"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Allan Slutsky and Chuck Silverman, The Funkmasters: The Great James Brown Rhythm Sections 1960-1973, 1997",
+        "url": "",
+        "supports": "skeleton, phrase_ends, interplay"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Rickey Vincent, Funk: The Music, the People, and the Rhythm of the One, 1996",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Funk/Lead/p-funk",
+    "genre": "Funk",
+    "instrument": "Lead",
+    "style": "p-funk",
+    "app_id": null,
+    "also_called": [
+      "P-Funk synth lead",
+      "wah lead"
+    ],
+    "era_region": "US, about 1975-1983",
+    "tempo_bpm": [
+      92,
+      112
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the line sits behind the beat and slides between notes",
+    "setup": "Synth lead or wah guitar through a long delay and a parked wah; mono, legato, with slides between notes",
+    "skeleton": "A long root held for two beats, a flat-third answer on the 'and' of 2, then a fourth on beat 4; the line is legato and the rests carry the space.",
+    "figure_length_bars": 1,
+    "repetition": "The phrase repeats over the vamp and is treated as a colour, not a solo",
+    "variation": "Restates the root on beat 2, answers with a flat seventh on the 'and' of 4, or opens the wah for one bar",
+    "phrase_ends": "Bar 4 holds the last note; bar 8 descends through the fourth, flat third, fifth and flat seventh",
+    "sections": {
+      "intro": "One long note under the synth sweep",
+      "verse": "Sparse answers to the chant",
+      "pre_chorus": "One held note through the stop",
+      "chorus": "Brighter synth lead doubles the chant",
+      "bridge": "Long wah solo line",
+      "breakdown": "One note per bar",
+      "solo": "Long legato phrases over the vamp",
+      "outro": "Final note rings out"
+    },
+    "dynamics": "Long notes 7-8, answers 6, no accent above 8",
+    "register": "MIDI 52..84",
+    "harmony": "E dorian with a flat seventh and ninth; the fourth as an appoggiatura; no major third over the minor vamp",
+    "interplay": "Leaves the chant and the bass riff alone and answers only at line ends",
+    "fake_signs": [
+      "A busy 16th solo over a laid-back vamp",
+      "Short clipped notes when the style needs slides",
+      "No delay or tail",
+      "Major thirds over the dorian vamp",
+      "A line that fills every bar"
+    ],
+    "references": [
+      {
+        "artist": "Parliament",
+        "title": "Flash Light",
+        "why": "A long synth lead that trades with the chant"
+      },
+      {
+        "artist": "Funkadelic",
+        "title": "Maggot Brain",
+        "why": "A guitar lead built from long notes, bends and space"
+      },
+      {
+        "artist": "Funkadelic",
+        "title": "One Nation Under a Groove",
+        "why": "A sparse lead answer around a laid-back groove"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rickey Vincent, Funk: The Music, the People, and the Rhythm of the One, 1996",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated P-Funk lead method found; idiom details synthesized from the Parliament-Funkadelic recordings",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Funk/Lead/minneapolis-funk",
+    "genre": "Funk",
+    "instrument": "Lead",
+    "style": "minneapolis-funk",
+    "app_id": null,
+    "also_called": [
+      "Minneapolis synth hook",
+      "machine-gated lead"
+    ],
+    "era_region": "US (Minneapolis), about 1982-1989",
+    "tempo_bpm": [
+      100,
+      118
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the machine grid is rigid and every note is clipped to it",
+    "setup": "Bright synth lead or a gated guitar, mono, short decay and light chorus, with no reverb",
+    "skeleton": "A staccato hook on repeated roots, with a flat third on the 'and' of 2, a fourth on beat 3 and a flat third on the 'and' of 3; every note clipped before the machine hit.",
+    "figure_length_bars": 1,
+    "repetition": "One bar repeated for 8 bars, with the hook treated as a riff",
+    "variation": "Drops to a flat third on the 'a' of 3 and returns to the root on the 'a' of 4 every fourth bar",
+    "phrase_ends": "Bar 4 ends on a clipped root; bar 8 plays a flat third, fourth, fifth and flat third before the final root",
+    "sections": {
+      "intro": "Hook alone with the machine",
+      "verse": "Short answers between vocal lines",
+      "pre_chorus": "One rising note, then silence",
+      "chorus": "Higher octave, hook doubled by synth-brass",
+      "bridge": "Short written line or silence",
+      "breakdown": "One note per bar",
+      "solo": "Short phrases at 8-bar lines",
+      "outro": "Final root and hard stop"
+    },
+    "dynamics": "Hook 7-8, all notes equal length; no accent above 8",
+    "register": "MIDI 52..84",
+    "harmony": "Minor pentatonic with a flat third and flat seventh; a ninth on the chorus; no major third over the minor vamp",
+    "interplay": "Locks with the synth-bass pop and the machine clap; leaves the vocal and guitar scratch clear",
+    "fake_signs": [
+      "Long legato notes over a clipped machine groove",
+      "A live room sound with reverb over a clipped synth",
+      "A busy solo through the clipped verse",
+      "Major thirds over the minor-key machine vamp",
+      "The hook changing every bar of the machine pattern"
+    ],
+    "references": [
+      {
+        "artist": "Prince",
+        "title": "1999",
+        "why": "A clipped synth hook against a machine pulse"
+      },
+      {
+        "artist": "The Time",
+        "title": "Jungle Love",
+        "why": "Short lead answers inside a live Minneapolis band"
+      },
+      {
+        "artist": "Sheila E.",
+        "title": "The Glamorous Life",
+        "why": "A synth lead that trades with the percussion"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rickey Vincent, Funk: The Music, the People, and the Rhythm of the One, 1996",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup"
+      },
+      {
+        "source": "No dedicated Minneapolis lead method found; idiom details synthesized from Minneapolis-sound recordings",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Funk/Lead/funk-rock",
+    "genre": "Funk",
+    "instrument": "Lead",
+    "style": "funk-rock",
+    "app_id": null,
+    "also_called": [
+      "funk-rock solo",
+      "heavy funk lead"
+    ],
+    "era_region": "US, about 1983-1995",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; hard rock backbeat with funk timing",
+    "setup": "Overdriven guitar or a distorted synth lead, mono, wide vibrato on long notes, wah and a short delay",
+    "skeleton": "A minor-pentatonic riff: root, flat third, fourth, fifth and back down through the flat third to the root, one note on every 8th with no rests inside the phrase.",
+    "figure_length_bars": 1,
+    "repetition": "The riff repeats with the guitar and functions as the hook; the solo uses the same scale",
+    "variation": "Climbs to the fifth on the 'a' of 2 and drops to the flat seventh on the 'and' of 4, or bends the flat third into the fourth",
+    "phrase_ends": "Bar 4 ends on a muted root; bar 8 plays a flat third, fourth, fifth and flat seventh into the final chorus",
+    "sections": {
+      "intro": "Riff alone with the guitar",
+      "verse": "Riff under the vocal, no fills",
+      "pre_chorus": "One rising bend and a stop",
+      "chorus": "Higher octave, doubled by the rhythm guitar",
+      "bridge": "Half-time line or tacet",
+      "breakdown": "One note per bar",
+      "solo": "Long phrases over the riff, with bends on the flat third",
+      "outro": "Final unison note"
+    },
+    "dynamics": "Riff 8-9, bends 9, no soft notes inside the phrase",
+    "register": "MIDI 52..84",
+    "harmony": "Minor pentatonic with a flat fifth as a passing blue note and a flat seventh over the riff; no major third over the minor vamp",
+    "interplay": "Locks with the guitar riff and the kick; leaves the vocal and the snare clear",
+    "fake_signs": [
+      "A clean jazz line over a heavy riff",
+      "No bends or vibrato",
+      "A continuous 16th run through the verse",
+      "Major thirds over the pentatonic riff",
+      "The lead doubling the vocal melody"
+    ],
+    "references": [
+      {
+        "artist": "Living Colour",
+        "title": "Cult of Personality",
+        "why": "A hard lead that uses the riff's own scale and bends"
+      },
+      {
+        "artist": "Extreme",
+        "title": "Get the Funk Out",
+        "why": "Fast funk-rock phrasing with wide vibrato"
+      },
+      {
+        "artist": "Faith No More",
+        "title": "Epic",
+        "why": "A lead that answers the riff without filling the bar"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Allan Slutsky and Chuck Silverman, The Funkmasters: The Great James Brown Rhythm Sections 1960-1973, 1997",
+        "url": "",
+        "supports": "skeleton, phrase_ends"
+      },
+      {
+        "source": "Rickey Vincent, Funk: The Music, the People, and the Rhythm of the One, 1996",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Funk/Lead/go-go",
+    "genre": "Funk",
+    "instrument": "Lead",
+    "style": "go-go",
+    "app_id": null,
+    "also_called": [
+      "go-go lead",
+      "chant-guitar lead"
+    ],
+    "era_region": "US (Washington, D.C.), about 1976-1995",
+    "tempo_bpm": [
+      90,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "swung 16ths, long-short about 60-66% on each beat",
+    "setup": "Bright synth lead or clean guitar with a wah, mono and short-phrased; the line trades with the chant and the horns",
+    "skeleton": "Root on the One, flat third on the fourth triplet of beat 1, fourth and flat third across beat 2, a root on beat 3 and a flat seventh on beat 4; short phrases with the chant in between.",
+    "figure_length_bars": 1,
+    "repetition": "The hook repeats for the whole set and changes only at chant lines",
+    "variation": "A flat third fills the fourth triplet of beat 3 and the fifth answers on the fourth triplet of beat 4 every second bar",
+    "phrase_ends": "At 8-bar lines the line plays a flat third, fourth, fifth, flat seventh and root and lands on the One",
+    "sections": {
+      "intro": "Hook with the percussion",
+      "verse": "Answers between the chant lines",
+      "pre_chorus": "The line doubles the chant rhythm",
+      "chorus": "Higher octave, hook doubled by the horns",
+      "bridge": "Percussion break, one note per bar",
+      "breakdown": "One note per bar",
+      "solo": "Long phrases over the vamp",
+      "outro": "Tag and segue"
+    },
+    "dynamics": "Hook 7-8, answers 6; no long notes",
+    "register": "MIDI 52..84",
+    "harmony": "E dorian and minor pentatonic, with flat seventh and ninth as passing tones; no major third over the minor vamp",
+    "interplay": "Locks with the cowbell and the chant; leaves the congas and the vocal clear",
+    "fake_signs": [
+      "Straight 16th lines instead of go-go swing",
+      "A busy solo through the chant",
+      "Long pads under the line",
+      "Major thirds over the minor vamp",
+      "The hook changing every bar of the set"
+    ],
+    "references": [
+      {
+        "artist": "Chuck Brown & the Soul Searchers",
+        "title": "Bustin' Loose",
+        "why": "A guitar lead that trades with the chant over a long vamp"
+      },
+      {
+        "artist": "Trouble Funk",
+        "title": "Pump Me Up",
+        "why": "Short lead answers inside a percussion groove"
+      },
+      {
+        "artist": "E.U.",
+        "title": "Da Butt",
+        "why": "A hook that answers the call-and-response"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Kip Lornell and Charles C. Stephenson Jr., The Beat: Go-Go Music from Washington, D.C., 2009",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated go-go lead method found; idiom details synthesized from the go-go band tradition",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Funk/Lead/jazz-funk",
+    "genre": "Funk",
+    "instrument": "Lead",
+    "style": "jazz-funk",
+    "app_id": null,
+    "also_called": [
+      "fusion lead",
+      "Rhodes-funk lead"
+    ],
+    "era_region": "US, about 1971-1982",
+    "tempo_bpm": [
+      95,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; light 16ths with a softer attack than 70s funk",
+    "setup": "Rhodes, synth lead or clean guitar, mono and legato with a soft attack, a little chorus and room",
+    "skeleton": "A continuous 8th line through root, second, flat third, fourth, fifth, flat seventh and sixth, soft and even, leaving the downbeats light so the Rhodes can comp.",
+    "figure_length_bars": 1,
+    "repetition": "The line repeats over the vamp and develops in the solo, but the first statement stays close to the head",
+    "variation": "Passes through the flat third on the 'a' of 1 and the fourth on the 'a' of 3, or descends through the flat seventh and sixth at the phrase end",
+    "phrase_ends": "Bar 4 holds the last note; bar 8 descends through the flat seventh, sixth, fifth, fourth and flat third into the solo",
+    "sections": {
+      "intro": "One short phrase over the Rhodes vamp",
+      "verse": "The written head, soft and even",
+      "pre_chorus": "A held note through the harmonic stop",
+      "chorus": "Fuller line, doubled by the synth or horns",
+      "bridge": "New key, written line",
+      "breakdown": "One note per bar",
+      "solo": "Longer 16th phrases over the vamp, still leaving the One",
+      "outro": "Final phrase and ring-out"
+    },
+    "dynamics": "Line 5-6, phrase peaks 7, no accent above 7",
+    "register": "MIDI 52..84",
+    "harmony": "E dorian with ninths, elevenths and thirteenths, and chromatic approaches on the 'a' of beats; no major third over the minor vamp",
+    "interplay": "Locks with the Rhodes and the bass; leaves the comping register open and never doubles the head in the same octave",
+    "fake_signs": [
+      "A pentatonic rock solo over a jazz-funk vamp",
+      "Every note accented equally",
+      "No rests between the 8th-note phrases",
+      "Plain triads in the comping",
+      "A hard-edged distorted tone"
+    ],
+    "references": [
+      {
+        "artist": "Herbie Hancock",
+        "title": "Chameleon",
+        "why": "A synth lead built from short cells over a long vamp"
+      },
+      {
+        "artist": "Herbie Hancock",
+        "title": "Actual Proof",
+        "why": "A busy fusion head that still leaves the One clear"
+      },
+      {
+        "artist": "Weather Report",
+        "title": "Birdland",
+        "why": "A written lead line with a light, even attack"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Jerry Bergonzi, Inside Improvisation Series (Advance Music)",
+        "url": "",
+        "supports": "skeleton, phrase_ends"
+      },
+      {
+        "source": "Rickey Vincent, Funk: The Music, the People, and the Rhythm of the One, 1996",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Funk/Lead/boogie",
+    "genre": "Funk",
+    "instrument": "Lead",
+    "style": "boogie",
+    "app_id": null,
+    "also_called": [
+      "boogie synth hook",
+      "electro-funk lead"
+    ],
+    "era_region": "US, about 1980-1985",
+    "tempo_bpm": [
+      108,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; machine-tight clipped notes",
+    "setup": "Bright synth lead or a clean guitar through chorus and delay, mono and clipped, with octave jumps and short repeated notes",
+    "skeleton": "Root and octave on beats 1 and 2, flat seventh and octave on beats 3 and 4, every note clipped and repeated with the machine.",
+    "figure_length_bars": 1,
+    "repetition": "One bar locked to the machine for 8 or 16 bars",
+    "variation": "Adds a short upper answer on the 'e' of 2 and the 'e' of 4 every fourth bar",
+    "phrase_ends": "Bar 4 ends on a clipped octave; bar 8 repeats the root, octave, flat seventh and octave and stops on the One",
+    "sections": {
+      "intro": "Hook with the machine and bass",
+      "verse": "Short hook under the vocal",
+      "pre_chorus": "Drops out for the build",
+      "chorus": "Higher octave, doubled by synth-brass",
+      "bridge": "One note per bar or tacet",
+      "breakdown": "Handclaps and vocal, lead out",
+      "solo": "Sparse phrases under the synth",
+      "outro": "Final note and edit"
+    },
+    "dynamics": "Hook 7-8, all short; no note longer than an 8th",
+    "register": "MIDI 52..84",
+    "harmony": "Minor pentatonic with a flat seventh and the octave, plus a ninth on the chorus; no major third over the minor vamp",
+    "interplay": "Locks with the machine clap and the synth-bass octaves; leaves the vocal and synth hook clear",
+    "fake_signs": [
+      "Long legato notes over a machine groove",
+      "A live room sound with reverb on a dry edit",
+      "A busy solo through the offbeat verse",
+      "Major thirds over the boogie minor vamp",
+      "The hook changing every bar of the 12-inch mix"
+    ],
+    "references": [
+      {
+        "artist": "D-Train",
+        "title": "You're the One for Me",
+        "why": "A clipped octave hook over a machine groove"
+      },
+      {
+        "artist": "The Gap Band",
+        "title": "Outstanding",
+        "why": "A short synth hook that trades with the vocal"
+      },
+      {
+        "artist": "Evelyn \"Champagne\" King",
+        "title": "I'm in Love",
+        "why": "A lead answer that stays inside the dancefloor arrangement"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rickey Vincent, Funk: The Music, the People, and the Rhythm of the One, 1996",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup"
+      },
+      {
+        "source": "No dedicated boogie lead method found; idiom details synthesized from boogie production practice",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  }
+]

@@ -1,0 +1,778 @@
+[
+  {
+    "id": "Soul-RnB/Voices/motown",
+    "genre": "Soul-RnB",
+    "instrument": "Voices",
+    "style": "motown",
+    "app_id": null,
+    "also_called": [
+      "detroit-soul",
+      "hitsville-sound",
+      "motown-sound"
+    ],
+    "era_region": "Detroit, US, about 1961-1972",
+    "tempo_bpm": [
+      110,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the 16ths are even, and the lift comes from the tambourine and the bass, not from a shuffle",
+    "setup": "A three-part backing group, two women and a man or three women, close-miked with a bright top and almost no reverb; the group is part of the rhythm section.",
+    "skeleton": "A three-part 'ooh' answer on the 'and' of 2 and the 'and' of 4, each held for two 16ths and cut before the lead returns. The vowels are narrow and the cut-off is sharp and unanimous.",
+    "figure_length_bars": 2,
+    "repetition": "The same two answers repeat under the verse, with identical vowels and cut-offs.",
+    "variation": "The top voice rises to the ninth, or one answer is dropped while the lead ad-libs.",
+    "phrase_ends": "A short three-part 'ooh' on the last beat of bar 4; a rising answer into the next chorus in bar 8.",
+    "sections": {
+      "intro": "The group answers the hook once, no lead",
+      "verse": "Two short 'ooh' answers per bar, low in the mix",
+      "pre_chorus": "The group holds a chord while the lead climbs",
+      "chorus": "Fuller three-part answers, higher and brighter",
+      "bridge": "The group takes the lead line for four bars",
+      "breakdown": "Group and lead alone, handclaps on the backbeat",
+      "solo": "The group answers the lead ad-libs with short phrases",
+      "outro": "Repeated 'ooh' answers under the lead, fading"
+    },
+    "dynamics": "Even, bright attack with a hard cut-off; the group is mixed level with the tambourine and under the lead.",
+    "register": "MIDI 48..79 (alto from C3, soprano to G5)",
+    "harmony": "Three-part close harmony in thirds and sixths, root and fifth in the bottom voice; no wide spacing and no blue notes over the major chords.",
+    "interplay": "Answers the lead in the gaps, locks with the tambourine and handclaps, and never sings through the lead line.",
+    "fake_signs": [
+      "A wide, reverbed choir",
+      "Four-part block harmony",
+      "The group singing the lead melody",
+      "Vowels that never change",
+      "A soft attack with no cut-off"
+    ],
+    "references": [
+      {
+        "artist": "The Supremes",
+        "title": "You Can't Hurry Love",
+        "why": "A three-part 'ooh' answer cutting between lead lines"
+      },
+      {
+        "artist": "The Four Tops",
+        "title": "Reach Out I'll Be There",
+        "why": "A male group answering the lead in short bursts"
+      },
+      {
+        "artist": "Marvin Gaye",
+        "title": "I Heard It Through the Grapevine",
+        "why": "Backing voices low under a minor lead"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Nelson George, Where Did Our Love Go: The Rise and Fall of the Motown Sound, 1985",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Allan Slutsky, Standing in the Shadows of Motown, 1989",
+        "url": "",
+        "supports": "interplay, arrangement, skeleton"
+      },
+      {
+        "source": "No dedicated Motown backing-vocal method found; the parts follow the era's records",
+        "url": "",
+        "supports": "phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Soul-RnB/Voices/stax-southern-soul",
+    "genre": "Soul-RnB",
+    "instrument": "Voices",
+    "style": "stax-southern-soul",
+    "app_id": null,
+    "also_called": [
+      "memphis-soul",
+      "stax-soul",
+      "southern-soul"
+    ],
+    "era_region": "Memphis, US, about 1961-1975",
+    "tempo_bpm": [
+      70,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the backbeat sits behind the beat and the hats stay short and dry",
+    "setup": "A male backing group of three or four, recorded dry and close with no reverb; the voices are shouted more than sung and the group cuts off together.",
+    "skeleton": "A three-part shout on beat 2 and beat 4, short and hard, with the group cutting off together. The vowels are open and the attack is before the beat.",
+    "figure_length_bars": 2,
+    "repetition": "The same two shouts repeat through the verse; the group is a percussion instrument.",
+    "variation": "One shout is dropped for a bar, or the group moves to the fifth at the end of the phrase.",
+    "phrase_ends": "A single hard shout on the 'a' of 4 in bar 4; a two-note answer that lands on the next downbeat in bar 8.",
+    "sections": {
+      "intro": "One group shout with the horn riff",
+      "verse": "Two shouts per bar on 2 and 4",
+      "pre_chorus": "The group holds a note while the band builds",
+      "chorus": "A third above the tenor, more shouts",
+      "bridge": "The group tacet under the organ solo",
+      "breakdown": "Group and handclaps alone, then the band re-enters",
+      "solo": "The group answers the lead with short phrases",
+      "outro": "The shout repeats with the riff and ends cold"
+    },
+    "dynamics": "Hard, dry attack with a sharp cut-off and almost no vibrato; the group is mixed level with the snare.",
+    "register": "MIDI 45..77",
+    "harmony": "Unison shouts and two-part harmony in thirds or sixths; dominant sevenths at cadences; no dense jazz harmony.",
+    "interplay": "Locks with the snare and the horn riff, answers the lead, and leaves the low end to bass and organ.",
+    "fake_signs": [
+      "A smooth, reverbed choir",
+      "Four-part jazz harmony",
+      "The group singing through the lead",
+      "A shout with no cut-off",
+      "Vibrato on every note"
+    ],
+    "references": [
+      {
+        "artist": "Sam & Dave",
+        "title": "Soul Man",
+        "why": "Hard male shouts on the backbeat"
+      },
+      {
+        "artist": "Otis Redding",
+        "title": "Respect",
+        "why": "A short group answer after each lead line"
+      },
+      {
+        "artist": "Wilson Pickett",
+        "title": "In the Midnight Hour",
+        "why": "Backing shouts that cut off with the band"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rob Bowman, Soulsville, U.S.A.: The Story of Stax Records, 1997",
+        "url": "",
+        "supports": "sections, era_region, interplay, skeleton"
+      },
+      {
+        "source": "Peter Guralnick, Sweet Soul Music, 1986",
+        "url": "",
+        "supports": "sections, repetition"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "No dedicated Stax backing-vocal method found; the parts follow the era's records",
+        "url": "",
+        "supports": "phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Soul-RnB/Voices/philly-soul",
+    "genre": "Soul-RnB",
+    "instrument": "Voices",
+    "style": "philly-soul",
+    "app_id": null,
+    "also_called": [
+      "tsop",
+      "philadelphia-soul",
+      "mfsb-sound"
+    ],
+    "era_region": "Philadelphia, US, about 1969-1979",
+    "tempo_bpm": [
+      100,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light 16th-note shuffle, long 16th about 55-58%; the surface is smooth and the underneath is busy",
+    "setup": "A four- to eight-voice backing group, recorded in a warm room with a soft attack and a little plate; the group is a choir behind the lead, not a trio.",
+    "skeleton": "A four-part 'ah' chord on beat 1 held across the bar, wide and soft, sitting behind the lead. The top voice steps up at the end of the phrase while the lower voices hold.",
+    "figure_length_bars": 2,
+    "repetition": "A two-bar 'ah' phrase repeats over the verse; the top voice moves and the lower voices stay.",
+    "variation": "The top voice rises to the ninth or the eleventh, one voice drops out, and the chorus adds an octave double above.",
+    "phrase_ends": "A soft swell on the last beat of bar 4; a held chord that resolves into the chorus in bar 8.",
+    "sections": {
+      "intro": "A group 'ah' with the string chord bed",
+      "verse": "A four-part pad behind the lead, top voice moving",
+      "pre_chorus": "The group climbs with the strings",
+      "chorus": "Fuller voicing, an octave double, a counterline above the lead",
+      "bridge": "The group holds long notes, fewer voices",
+      "breakdown": "Group and lead alone, then a snare roll",
+      "solo": "The group answers a sax solo with short phrases",
+      "outro": "A sustained final chord, or a fade over the vamp"
+    },
+    "dynamics": "Soft, blended attack with a slow swell; the group is wide in the image and mixed under the lead.",
+    "register": "MIDI 50..81",
+    "harmony": "Four-part seventh and ninth voicings in close harmony, with the third often in an inner voice; elevenths as passing colour.",
+    "interplay": "Shares the chord bed with the strings, answers the lead softly, and leaves the low end to the bass.",
+    "fake_signs": [
+      "A three-part trio where the era needs a choir",
+      "Thin two-part harmony",
+      "A dry close-miked group",
+      "The group louder than the lead",
+      "Every chord attacked together on beat 1"
+    ],
+    "references": [
+      {
+        "artist": "The O'Jays",
+        "title": "Love Train",
+        "why": "A full group 'ah' behind the lead"
+      },
+      {
+        "artist": "Harold Melvin & the Blue Notes",
+        "title": "If You Don't Know Me by Now",
+        "why": "A soft four-part pad under the verse"
+      },
+      {
+        "artist": "The Stylistics",
+        "title": "You Make Me Feel Brand New",
+        "why": "High group harmony above the falsetto"
+      }
+    ],
+    "sources": [
+      {
+        "source": "John A. Jackson, A House on Fire: The Rise and Fall of Philadelphia Soul, 2004",
+        "url": "",
+        "supports": "sections, era_region, interplay, skeleton"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Ted Pease and Ken Pullig, Modern Jazz Voicings, 2001",
+        "url": "",
+        "supports": "voicings"
+      },
+      {
+        "source": "No dedicated Philly backing-vocal method found; the parts follow the era's records",
+        "url": "",
+        "supports": "phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Soul-RnB/Voices/soul-ballad",
+    "genre": "Soul-RnB",
+    "instrument": "Voices",
+    "style": "soul-ballad",
+    "app_id": null,
+    "also_called": [
+      "slow-soul",
+      "deep-soul",
+      "ballad-soul"
+    ],
+    "era_region": "US, about 1961-present",
+    "tempo_bpm": [
+      58,
+      76
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; slow 8ths felt behind the beat, with rubato allowed at section ends",
+    "setup": "Two or three backing voices, recorded soft and close with a breathy tone and a long reverb tail; the group enters only when the lead needs support.",
+    "skeleton": "One three-part 'ooh' swell on beat 1 held for the bar, breathy and quiet, entering only after the lead line. The group breathes with the strings and never attacks on the same beat as the lead.",
+    "figure_length_bars": 2,
+    "repetition": "The same swell repeats through the verse with no rhythmic change.",
+    "variation": "The top voice moves to the ninth or the sixth, or the group rests for a bar.",
+    "phrase_ends": "A held ninth on the last beat of bar 4; a slow rise into the final chorus in bar 8.",
+    "sections": {
+      "intro": "One backing voice under the piano",
+      "verse": "One swell per bar, very low in the mix",
+      "pre_chorus": "The group rises by step with the bass",
+      "chorus": "Fuller voicing and a countermelody above the lead",
+      "bridge": "The group drops out for four bars",
+      "breakdown": "One held note under the lead",
+      "solo": "A written obbligato under the lead ad-libs",
+      "outro": "A sustained final chord that decays with the piano"
+    },
+    "dynamics": "Soft attack, long release and a slow crescendo through each note; the group never sounds like a shout.",
+    "register": "MIDI 45..79",
+    "harmony": "Close three-part voicings with the third on top, ninths and sixths as colour; no clusters and no blue notes over the major chords.",
+    "interplay": "Follows the lead phrasing, breathes with the strings, and leaves the first beat of each phrase to the piano.",
+    "fake_signs": [
+      "A hard shout in a ballad",
+      "A group louder than the lead",
+      "A dry close sound with no tail",
+      "Every phrase starting together on beat 1",
+      "A four-part block chord under the lead"
+    ],
+    "references": [
+      {
+        "artist": "Percy Sledge",
+        "title": "When a Man Loves a Woman",
+        "why": "Backing voices entering only at the chorus"
+      },
+      {
+        "artist": "Etta James",
+        "title": "At Last",
+        "why": "A close three-part answer under the final chorus"
+      },
+      {
+        "artist": "Whitney Houston",
+        "title": "Saving All My Love for You",
+        "why": "A breathy group swell behind the lead"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Peter Guralnick, Sweet Soul Music, 1986",
+        "url": "",
+        "supports": "sections, era_region, skeleton"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+        "url": "",
+        "supports": "harmony, dynamics"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "sections (ballad arc)"
+      },
+      {
+        "source": "No dedicated soul-ballad backing-vocal method found; the parts follow the era's records",
+        "url": "",
+        "supports": "phrase_ends, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Soul-RnB/Voices/new-jack-swing",
+    "genre": "Soul-RnB",
+    "instrument": "Voices",
+    "style": "new-jack-swing",
+    "app_id": null,
+    "also_called": [
+      "njs",
+      "swingbeat",
+      "new-jack"
+    ],
+    "era_region": "New York and Minneapolis, US, about 1987-1995",
+    "tempo_bpm": [
+      95,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "hard 16th-note swing close to 2:1, written on a triplet grid (24 steps per bar)",
+    "setup": "A stacked three- or four-part group printed through a sampler, short attack, bright top and a gated tail; the voices are part of the loop.",
+    "skeleton": "Stacked three-part 'oh' stabs on the swung offbeat of beats 1, 2 and 4, short and bright. The group doubles the brass stab or answers the lead in the gaps.",
+    "figure_length_bars": 2,
+    "repetition": "The two-bar stab pattern loops with the drum machine.",
+    "variation": "One stab moves a triplet later, or the last triplet group is left empty for the drop.",
+    "phrase_ends": "A single group stab in the last triplet group of bar 4; a two-stab push in bar 8.",
+    "sections": {
+      "intro": "One group stab under the vocal catchphrase",
+      "verse": "Sparse stabs, low in the mix",
+      "pre_chorus": "A filtered two-bar build",
+      "chorus": "Fuller stack, higher voicing, doubled with the brass",
+      "bridge": "No group under the rap",
+      "breakdown": "One-bar stop, then the stab returns",
+      "solo": "The loop continues under a rap or talkbox",
+      "outro": "Stab loop and a cold stop"
+    },
+    "dynamics": "Hard, short attack with a bright velocity; every stab is the same length and the gaps are exact.",
+    "register": "MIDI 48..81",
+    "harmony": "Root, fifth and ninth stacks; no major thirds on the minor bars and no jazz substitutions.",
+    "interplay": "Locks with the swung kick and the brass stab, answers the lead, and stays out of the bass and drum loop.",
+    "fake_signs": [
+      "Straight 16th stabs on a swung track",
+      "A long sustained choir pad",
+      "Dense jazz harmony",
+      "A live room sound with no gate",
+      "The group doubling the lead hook"
+    ],
+    "references": [
+      {
+        "artist": "Bobby Brown",
+        "title": "My Prerogative",
+        "why": "Stacked group 'oh' stabs on the swung offbeats"
+      },
+      {
+        "artist": "Bell Biv DeVoe",
+        "title": "Poison",
+        "why": "A group chant answering the lead"
+      },
+      {
+        "artist": "Guy",
+        "title": "Groove Me",
+        "why": "Layered vocal stabs inside the swingbeat"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "sections, fake_signs"
+      },
+      {
+        "source": "Zoro, The Commandments of R&B Drumming, 1998",
+        "url": "",
+        "supports": "interplay (swing pocket), skeleton"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "No dedicated new-jack-swing vocal-arranging method found; the stabs follow the era's records",
+        "url": "",
+        "supports": "phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Soul-RnB/Voices/90s-rnb",
+    "genre": "Soul-RnB",
+    "instrument": "Voices",
+    "style": "90s-rnb",
+    "app_id": null,
+    "also_called": [
+      "90s-r-and-b",
+      "hip-hop-soul",
+      "swingbeat-ballad"
+    ],
+    "era_region": "US, about 1991-2001",
+    "tempo_bpm": [
+      80,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light, long 16th about 52-55%; the programmed hats keep a small lilt while the kick stays square",
+    "setup": "A three- or four-part group stacked in a DAW, compressed and chorused with a soft top; often the same voice multiplied rather than a live group.",
+    "skeleton": "A four-part stacked chord from beat 1 with a second attack on beat 4, both sustained under the lead. The group moves as a block and the top voice carries the melody.",
+    "figure_length_bars": 2,
+    "repetition": "The one-bar stack repeats through the verse and is treated as a loop.",
+    "variation": "The top voice moves to the ninth or the eleventh, or the group is filtered out for a bar.",
+    "phrase_ends": "A short swell on the last beat of bar 4; a held chord that resolves into the chorus in bar 8.",
+    "sections": {
+      "intro": "A filtered group pad under the lead ad-lib",
+      "verse": "One stacked chord per bar, low in the mix",
+      "pre_chorus": "The stack climbs with the bass slide",
+      "chorus": "A wider voicing and a second attack on beat 4",
+      "bridge": "The group drops out for the rap or half-time section",
+      "breakdown": "One held chord, then silence",
+      "solo": "The pad continues under a lead ad-lib",
+      "outro": "The stack repeats and fades"
+    },
+    "dynamics": "Even, compressed attack with no real crescendo; the group sits at one level and lets the lead move.",
+    "register": "MIDI 48..81",
+    "harmony": "Minor 9, major 9 and dominant 9 stacks, often without the fifth; no clusters and no altered dominants.",
+    "interplay": "Locks with the Rhodes and the programmed kick, follows the lead, and leaves the low end to the sub bass.",
+    "fake_signs": [
+      "A live, dynamic group with a wide image",
+      "Improvised runs",
+      "A jazz chord where the era needs a simple stack",
+      "A stack that sits above the lead",
+      "A long reverb tail"
+    ],
+    "references": [
+      {
+        "artist": "TLC",
+        "title": "Creep",
+        "why": "A stacked four-part chord under the lead"
+      },
+      {
+        "artist": "SWV",
+        "title": "Weak",
+        "why": "Close group harmony with a second attack on beat 4"
+      },
+      {
+        "artist": "Mary J. Blige",
+        "title": "Real Love",
+        "why": "A short group answer over the loop"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Zoro, The Commandments of R&B Drumming, 1998",
+        "url": "",
+        "supports": "interplay (programmed pocket), skeleton, sections"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "No dedicated 1990s R&B vocal-arranging method found; the stacks follow the era's records",
+        "url": "",
+        "supports": "phrase_ends, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Soul-RnB/Voices/neo-soul",
+    "genre": "Soul-RnB",
+    "instrument": "Voices",
+    "style": "neo-soul",
+    "app_id": null,
+    "also_called": [
+      "neosoul",
+      "soulquarian-soul",
+      "underground-soul"
+    ],
+    "era_region": "US, about 1995-2010",
+    "tempo_bpm": [
+      70,
+      95
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none notated; everything lands late and loose, and the snare drags",
+    "setup": "A close three-part group, recorded loose with a soft attack and a slightly flat top; often the lead doubled a third below rather than a full choir.",
+    "skeleton": "A close three-part chord entering late on the second 16th, then the 'and' of 2 and beat 4, each held just behind the beat. The top voice slides and the group breathes with the Rhodes.",
+    "figure_length_bars": 2,
+    "repetition": "A two-bar phrase repeats with the same shape; the timing of the attack is what changes.",
+    "variation": "The top voice moves to the thirteenth, or the second attack is delayed by a 16th.",
+    "phrase_ends": "A soft fall-off on the 'a' of 4 in bar 4; a single held chord left to decay in bar 8.",
+    "sections": {
+      "intro": "One low group note with the Rhodes loop",
+      "verse": "Sustained chords behind the lead, late attacks",
+      "pre_chorus": "A two-bar rise with the bass, no new figure",
+      "chorus": "A fuller voicing and a written counterline",
+      "bridge": "Relative minor, the group holds long notes",
+      "breakdown": "Group and lead only",
+      "solo": "A written obbligato under a Rhodes or lead solo",
+      "outro": "A held chord that fades with the loop"
+    },
+    "dynamics": "Soft attack with a slow swell and a late placement; the group never accents the downbeat hard.",
+    "register": "MIDI 45..79",
+    "harmony": "Close three- and four-part eleventh and thirteenth voicings with the third often omitted; chromatic inner voices.",
+    "interplay": "Shares the late pocket with the drums and bass, answers the lead with long notes, and leaves the middle register to the Rhodes.",
+    "fake_signs": [
+      "Perfectly quantized stacks",
+      "Clean triads with no 9th or 13th",
+      "A bright, close-miked choir",
+      "Every attack on the downbeat",
+      "The group singing a pop fanfare"
+    ],
+    "references": [
+      {
+        "artist": "D'Angelo",
+        "title": "Brown Sugar",
+        "why": "Close three-part harmonies entering late"
+      },
+      {
+        "artist": "Erykah Badu",
+        "title": "On & On",
+        "why": "A soft group answer behind the lead"
+      },
+      {
+        "artist": "Jill Scott",
+        "title": "A Long Walk",
+        "why": "Layered voices holding a chord behind the vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Zoro, The Commandments of R&B Drumming, 1998",
+        "url": "",
+        "supports": "interplay (late pocket), sections"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony (extended voicings)"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "No dedicated neo-soul vocal-arranging method found; the parts follow the era's records",
+        "url": "",
+        "supports": "skeleton, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Soul-RnB/Voices/contemporary-rnb",
+    "genre": "Soul-RnB",
+    "instrument": "Voices",
+    "style": "contemporary-rnb",
+    "app_id": null,
+    "also_called": [
+      "alt-rnb",
+      "modern-rnb",
+      "atmospheric-rnb"
+    ],
+    "era_region": "US and Canada, about 2010-present",
+    "tempo_bpm": [
+      65,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none; the backbeat is a clap or a rim and the grid is straight",
+    "setup": "A single harmony voice or a narrow three-part stack, recorded close with a long reverb and a low-pass; the voice is a texture, not a choir.",
+    "skeleton": "One airy three-part chord on beat 1 held for the bar, with a second soft attack on the 'and' of 3. The group sits behind the lead and most of the bar is space.",
+    "figure_length_bars": 2,
+    "repetition": "The same chord repeats for eight bars, often under a filter.",
+    "variation": "The top voice moves a third, or the second attack is dropped.",
+    "phrase_ends": "A single decaying chord at the end of bar 8; nothing at bar 4.",
+    "sections": {
+      "intro": "One harmony note over the pad",
+      "verse": "A single sustained chord per bar",
+      "pre_chorus": "Often none; one rising note into the chorus",
+      "chorus": "A wider voicing and a second layer",
+      "bridge": "The group drops out entirely",
+      "breakdown": "One voice under the lead",
+      "solo": "A short filtered line with long rests",
+      "outro": "One chord left to decay, or a single low note"
+    },
+    "dynamics": "Almost no attack, a slow swell and a long decay; the group is mixed below the lead and never accents.",
+    "register": "MIDI 50..81",
+    "harmony": "Open fifths, add9 and sus voicings; no thirds in the low register and no more than three notes at once.",
+    "interplay": "Follows the lead and the pad, avoids the clap, and leaves the midrange empty.",
+    "fake_signs": [
+      "A full choir singing a melody",
+      "Bright staccato attacks",
+      "A close-miked stack with no space",
+      "A harmony layer louder than the voice",
+      "A busy counterline"
+    ],
+    "references": [
+      {
+        "artist": "Frank Ocean",
+        "title": "Thinkin Bout You",
+        "why": "A single airy harmony layer under the lead"
+      },
+      {
+        "artist": "The Weeknd",
+        "title": "Earned It",
+        "why": "Stacked voices with a long tail"
+      },
+      {
+        "artist": "Daniel Caesar",
+        "title": "Best Part",
+        "why": "A soft duet harmony in the chorus"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Bobby Owsinski, The Mixing Engineer's Handbook, 2017",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "setup, register"
+      },
+      {
+        "source": "No dedicated contemporary R&B vocal-arranging method found; the textures follow the era's records",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  }
+]

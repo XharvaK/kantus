@@ -1,0 +1,782 @@
+[
+ {
+  "id": "African/Guitar/afrobeat",
+  "genre": "African",
+  "instrument": "Guitar",
+  "style": "afrobeat",
+  "app_id": null,
+  "also_called": [
+   "afrobeat scratch guitar",
+   "afro-beat rhythm guitar"
+  ],
+  "era_region": "Nigeria and Ghana, late 1960s to present",
+  "tempo_bpm": [
+   100,
+   120
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight 16ths, the syncopation is in the bell and the horns",
+  "setup": "A clean single-coil electric on the bridge pickup, light compression and the tone rolled back; half-round strings and the palm resting on the bridge to choke every dead note.",
+  "skeleton": "The right hand keeps a continuous 16th scratch. Dead notes fill twelve positions; the root sits on the 'and' of 1 and the 'and' of 3, and the fifth on the 'and' of 2 and the 'and' of 4. The fretting hand holds a root-fifth shape and lifts for every dead note.",
+  "figure_length_bars": 2,
+  "repetition": "The scratch repeats for the whole vamp; the guitar is a pitched percussion layer, not a riff.",
+  "variation": "Two chord tones change per eight bars, the fifth on the 'and' of 2 rising to the octave and the last fifth dropping to the third.",
+  "phrase_ends": "The last bar before a horn entry leaves the 'a' of 4 dead, so the horn has a clean gap to start from.",
+  "sections": {
+   "intro": "Dead-note scratch alone, no chord tones",
+   "verse": "Scratch under the vocal, chord tones soft",
+   "pre_chorus": "Chord tones harder, the 'a' of 2 opened",
+   "chorus": "Deeper scratch, accents on the horn riff",
+   "bridge": "Out for the organ solo",
+   "breakdown": "Dead notes only, very low",
+   "solo": "Scratch under the sax",
+   "outro": "Scratch thins to the One"
+  },
+  "dynamics": "Dead notes at 2-3, chord tones at 5-6, never above the horns.",
+  "register": "MIDI 50..76",
+  "harmony": "Root and fifth in the verse; the third joins on the 'and' of 3 only when the chord is major. No extensions in the scratch.",
+  "interplay": "Locks with the shaker's 16ths and leaves the offbeat bell strokes to the percussion; the horn riffs sit above it.",
+  "fake_signs": [
+   "Full chords where the part is a single-note scratch",
+   "No dead notes, so every 16th rings",
+   "The scratch at one velocity",
+   "A riff that follows the vocal melody"
+  ],
+  "references": [
+   {
+    "artist": "Fela Kuti",
+    "title": "Zombie",
+    "why": "Scratch guitar under the horn riff"
+   },
+   {
+    "artist": "Fela Kuti",
+    "title": "Water No Get Enemy",
+    "why": "Guitar inside a long vamp"
+   },
+   {
+    "artist": "Tony Allen",
+    "title": "No Accommodation for Lagos",
+    "why": "Guitar answering the bell"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Michael E. Veal, Fela: The Life and Times of an African Musical Icon, 2000",
+    "url": "",
+    "supports": "skeleton, sections"
+   },
+   {
+    "source": "John Miller Chernoff, African Rhythm and African Sensibility, 1979",
+    "url": "",
+    "supports": "interplay, dynamics"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "African/Guitar/afrobeats",
+  "genre": "African",
+  "instrument": "Guitar",
+  "style": "afrobeats",
+  "app_id": null,
+  "also_called": [
+   "afrobeats pluck",
+   "lagos guitar hook"
+  ],
+  "era_region": "Lagos and Accra, 2010s to present",
+  "tempo_bpm": [
+   95,
+   115
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight 16ths with a light push",
+  "setup": "A clean electric or a nylon-string with a chorus pedal, filtered and short; the plucks are close and dry, mixed under the vocal.",
+  "skeleton": "Two short plucks answer the vocal: a close triad on the 'and' of 1 and another on the 'and' of 3, each left to ring for one beat. The guitar never plays a continuous rhythm.",
+  "figure_length_bars": 1,
+  "repetition": "The two plucks loop under the verse; the guitar is a colour between vocal phrases, not a rhythm part.",
+  "variation": "One pluck changes shape per four bars, usually the second opening to a first inversion, and the first pluck is left out when the vocal fills the gap.",
+  "phrase_ends": "The last bar of a section adds a third pluck on the 'e' of 4 and leaves the 'a' of 4 silent.",
+  "sections": {
+   "intro": "Filtered pluck alone",
+   "verse": "Two plucks under the vocal",
+   "pre_chorus": "Plucks double with the shaker",
+   "chorus": "Brighter plucks, first inversion",
+   "bridge": "Out, or one long chord",
+   "breakdown": "One pluck per bar",
+   "solo": "Plucks under the instrumental hook",
+   "outro": "Plucks thin, stop on the One"
+  },
+  "dynamics": "Plucks at 5-6, the answer at 4; nothing above the vocal.",
+  "register": "MIDI 50..76",
+  "harmony": "Close triads and first inversions; the sus4 replaces the third rather than adding to it.",
+  "interplay": "Answers the vocal in the gaps and stays out of the kick cell; the shaker owns the 16ths.",
+  "fake_signs": [
+   "A continuous 16th strum under the vocal",
+   "Six-string chords where the record has three-note shapes",
+   "The same pluck shape every bar",
+   "Reverb wash on a dry, close part"
+  ],
+  "references": [
+   {
+    "artist": "Burna Boy",
+    "title": "Ye",
+    "why": "Plucked answer under the vocal"
+   },
+   {
+    "artist": "Davido",
+    "title": "Fall",
+    "why": "Short guitar hook between phrases"
+   },
+   {
+    "artist": "Wizkid",
+    "title": "Ojuelegba",
+    "why": "Sparse guitar colour in a dense mix"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+    "url": "",
+    "supports": "era_region"
+   },
+   {
+    "source": "No dedicated afrobeats guitar method or transcription found; the plucks are read from released recordings and production practice",
+    "url": "",
+    "supports": "skeleton, sections, harmony, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "low",
+   "harmony": "low",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "African/Guitar/highlife",
+  "genre": "African",
+  "instrument": "Guitar",
+  "style": "highlife",
+  "app_id": null,
+  "also_called": [
+   "highlife mainline",
+   "palm-wine guitar"
+  ],
+  "era_region": "Ghana, 1920s to 1990s",
+  "tempo_bpm": [
+   104,
+   124
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none on 4/4; the older 12/8 highlife lilts in triplets, but this card is the straight dance-band reading",
+  "setup": "A clean electric with a bright, thin tone, or a nylon-string for the palm-wine reading; light strings, a small amp and no reverb.",
+  "skeleton": "The mainline is a rolling 16th arpeggio: root, fifth, octave, fifth, third, fifth, octave, sixth in the first half, repeated with the root on beat 3. One note at a time, the thumb on the lower strings and the fingers on the top two.",
+  "figure_length_bars": 2,
+  "repetition": "The mainline repeats for the whole song; it is the identity of the style and the vocal is written over it.",
+  "variation": "The last two 16ths of the bar change every four bars, the sixth falling to the fifth or rising to the octave, and the third appears only in the second half.",
+  "phrase_ends": "The last two beats of an eight-bar phrase walk down sixth, fifth, third, root and stop on the One.",
+  "sections": {
+   "intro": "Mainline alone, no kit",
+   "verse": "Mainline under the vocal",
+   "pre_chorus": "Mainline doubles, third added",
+   "chorus": "Mainline under the horn section",
+   "bridge": "Mainline alone under the guitar solo",
+   "breakdown": "Mainline with bell only",
+   "solo": "Mainline under the horn solo",
+   "outro": "Mainline thins to the root"
+  },
+  "dynamics": "The mainline sits at 4-6, the octave and sixth at 5; the thumb notes never accent.",
+  "register": "MIDI 50..76",
+  "harmony": "Root, third, fifth, sixth and octave, all chord-relative; no sevenths in the mainline. The sixth is the colour tone.",
+  "interplay": "The mainline is the grid the bell marks and the bass locks to; the horns answer it, and the kit stays plain underneath.",
+  "fake_signs": [
+   "Block chords instead of a rolling arpeggio",
+   "A rock backbeat under the mainline",
+   "The same eight notes with no turn at the phrase end",
+   "A jazz voicing in a plain highlife"
+  ],
+  "references": [
+   {
+    "artist": "E.T. Mensah",
+    "title": "All for You",
+    "why": "Mainline under the dance-band vocal"
+   },
+   {
+    "artist": "Prince Nico Mbarga",
+    "title": "Sweet Mother",
+    "why": "Rolling arpeggio through a long form"
+   },
+   {
+    "artist": "Osibisa",
+    "title": "Sunshine Day",
+    "why": "Highlife guitar in a later band"
+   }
+  ],
+  "sources": [
+   {
+    "source": "John Collins, Highlife Time, 1994",
+    "url": "",
+    "supports": "skeleton, sections, harmony, interplay"
+   },
+   {
+    "source": "J.H. Kwabena Nketia, The Music of Africa, 1974",
+    "url": "",
+    "supports": "interplay"
+   },
+   {
+    "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+    "url": "",
+    "supports": "era_region"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "African/Guitar/juju",
+  "genre": "African",
+  "instrument": "Guitar",
+  "style": "juju",
+  "app_id": null,
+  "also_called": [
+   "juju interlock guitar",
+   "kissa guitar"
+  ],
+  "era_region": "Nigeria, 1960s to 1980s",
+  "tempo_bpm": [
+   104,
+   124
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight 16ths with a light shekere flow",
+  "setup": "A clean electric with a thin, bright tone and a short delay; two or three guitars share the interlock, each in its own register.",
+  "skeleton": "One strand of the interlock: root on beat 1 and beat 3, fifth on the 'and' of 1 and the 'and' of 3, third on the 'e' of 2 and the 'e' of 4. The rests are left for the other guitars and the talking drum.",
+  "figure_length_bars": 2,
+  "repetition": "The strand repeats for minutes, but never alone: the interlock is the composition and each guitar keeps its own holes.",
+  "variation": "The third on the 'e' of 2 rises to the octave every four bars, and the last fifth becomes a sixth when the talking drum takes a phrase.",
+  "phrase_ends": "The last bar of a phrase answers the drum with a sixth and a chromatic approach, then the strand restarts on the One.",
+  "sections": {
+   "intro": "One guitar and shekere, drum calls",
+   "verse": "Two guitars interlock under the vocal",
+   "pre_chorus": "The strand thins, drum answers",
+   "chorus": "Full interlock, pedal steel above",
+   "bridge": "Talking-drum feature, guitars in the gaps",
+   "breakdown": "One guitar and voices",
+   "solo": "Strand under the pedal-steel solo",
+   "outro": "Strand thins, final hit"
+  },
+  "dynamics": "The strand sits at 4-5, the octave at 5, the approach note at 6; never loud enough to mask the drum.",
+  "register": "MIDI 50..76",
+  "harmony": "Root, third, fifth, sixth and octave; the chromatic approach is the only out-of-key note and it resolves on the next downbeat.",
+  "interplay": "Each guitar leaves the other's steps empty; the talking drum speaks in the largest hole, and the bass holds a root-fifth frame below.",
+  "fake_signs": [
+   "One guitar playing the whole interlock",
+   "A loud snare backbeat over the drum",
+   "Busy tom fills in a guitar-interlock style",
+   "16th hats doubling the shekere"
+  ],
+  "references": [
+   {
+    "artist": "King Sunny Ade",
+    "title": "Synchro System",
+    "why": "Guitar interlock under the talking drum"
+   },
+   {
+    "artist": "King Sunny Ade",
+    "title": "Ja Funmi",
+    "why": "Two strands sharing one bar"
+   },
+   {
+    "artist": "Ebenezer Obey",
+    "title": "Aimasiko",
+    "why": "Sparser interlock with a vocal group"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Christopher Alan Waterman, Juju: A Social History and Ethnography of an African Popular Music, 1990",
+    "url": "",
+    "supports": "skeleton, sections, harmony, interplay"
+   },
+   {
+    "source": "J.H. Kwabena Nketia, The Music of Africa, 1974",
+    "url": "",
+    "supports": "interplay"
+   },
+   {
+    "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+    "url": "",
+    "supports": "era_region"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "African/Guitar/soukous",
+  "genre": "African",
+  "instrument": "Guitar",
+  "style": "soukous",
+  "app_id": null,
+  "also_called": [
+   "sebene guitar",
+   "congolese lead guitar"
+  ],
+  "era_region": "Congo, 1970s to 1990s",
+  "tempo_bpm": [
+   118,
+   138
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight 16ths with a hard forward drive",
+  "setup": "A bright electric with a clean, slightly compressed tone and a short delay; the sebene guitars are thin, fast and separated in register.",
+  "skeleton": "A 16th-note strand that alternates fifth and octave on the top strings while the third and fifth answer below. One note at a time, even and fast, with the accents on the first and third 16th of each beat.",
+  "figure_length_bars": 2,
+  "repetition": "The sebene strand repeats for 32 bars or more; the interlock with the second guitar is what changes, not the shape.",
+  "variation": "The octave on the 'a' of 1 and the 'a' of 3 drops to the sixth every four bars, and the second guitar takes the other steps.",
+  "phrase_ends": "The last bar of a sebene phrase climbs through the fifth and octave to a last octave on the 'a' of 4, then everything lands on the One.",
+  "sections": {
+   "intro": "Rumba theme, guitar clean",
+   "verse": "Light strand under the vocal",
+   "pre_chorus": "Strand doubles into the break",
+   "chorus": "Sebene, full 16th strand",
+   "bridge": "Second guitar solo, strand in the gaps",
+   "breakdown": "One strand and hats",
+   "solo": "Strand under the lead guitar",
+   "outro": "Strand thins, stop on the One"
+  },
+  "dynamics": "The strand sits at 5-6, the octave accents at 6, and the low answers at 4 so the top line stays clear.",
+  "register": "MIDI 50..76",
+  "harmony": "Root, third, fifth, sixth and octave; the flat seventh is available in the rumba half but kept out of the sebene strand.",
+  "interplay": "The two guitars split the 16ths between them; the bass repeats a cell below and the kit drives without filling.",
+  "fake_signs": [
+   "A soft pop backbeat under the sebene",
+   "Hats on 8ths when the guitar plays 16ths",
+   "One guitar playing both strands",
+   "A half-time feel in a forward-driving style"
+  ],
+  "references": [
+   {
+    "artist": "Franco and le TPOK Jazz",
+    "title": "Mario",
+    "why": "Sebene interlock behind the vocal"
+   },
+   {
+    "artist": "Kanda Bongo Man",
+    "title": "Kwasa Kwasa",
+    "why": "Fast strand over a repeating bass cell"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Gary Stewart, Rumba on the River: A History of the Popular Music of the Two Congos, 2000",
+    "url": "",
+    "supports": "skeleton, sections"
+   },
+   {
+    "source": "Bob W. White, Rumba Rules: The Politics of Dance Music in Mobutu's Zaire, 2008",
+    "url": "",
+    "supports": "interplay"
+   },
+   {
+    "source": "Graeme Ewens, Congo Colossus: The Life and Legacy of Franco and OK Jazz, 1994",
+    "url": "",
+    "supports": "era_region"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "African/Guitar/mbalax",
+  "genre": "African",
+  "instrument": "Guitar",
+  "style": "mbalax",
+  "app_id": null,
+  "also_called": [
+   "mbalax comp",
+   "dakar rhythm guitar"
+  ],
+  "era_region": "Senegal, 1970s to present",
+  "tempo_bpm": [
+   112,
+   128
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight 16ths with sabar phrasing implying 12/8",
+  "setup": "A clean electric with a bright, clipped tone and a noise gate; the chords are short and damped so the sabar stays audible.",
+  "skeleton": "Four clipped offbeat triads on the 'and' of each beat, damped between, over a clean amp. The guitar doubles the keys' stabs and leaves every 16th between them to the sabar.",
+  "figure_length_bars": 1,
+  "repetition": "The four stabs repeat for the verse; the guitar is a frame for the sabar, not a counter-melody.",
+  "variation": "The second stab opens to a first inversion and the fourth to a sus4 every four bars, and one stab is dropped when the tama takes a phrase.",
+  "phrase_ends": "The last bar of a chorus moves the stabs onto the beat for beats 3 and 4 and ends on a sus4.",
+  "sections": {
+   "intro": "One stab per bar, filtered",
+   "verse": "Four offbeat stabs under the vocal",
+   "pre_chorus": "Stabs double with the keys",
+   "chorus": "Full stabs, first inversion",
+   "bridge": "Out for the tama feature",
+   "breakdown": "One stab and shaker",
+   "solo": "Stabs under the sax",
+   "outro": "Stabs thin, final hit"
+  },
+  "dynamics": "Stabs at 5-6, the sus4 at 6, the first inversion at 5; the guitar never accents the sabar's strokes.",
+  "register": "MIDI 50..76",
+  "harmony": "Close triads, first inversions and sus4 shapes; no sevenths, because the modal harmony is carried by the keys.",
+  "interplay": "Doubles the keys' offbeats and stays off the sabar's 16ths; the bass is busy underneath and the tama answers the vocal.",
+  "fake_signs": [
+   "The guitar playing the sabar part",
+   "A continuous strum under the vocal",
+   "Four identical stabs with no inversion",
+   "A rock backbeat under the sabar"
+  ],
+  "references": [
+   {
+    "artist": "Youssou N'Dour",
+    "title": "Immigres",
+    "why": "Offbeat guitar under the sabar"
+   },
+   {
+    "artist": "Youssou N'Dour",
+    "title": "Set",
+    "why": "Short stabs in the chorus"
+   },
+   {
+    "artist": "Etoile de Dakar",
+    "title": "Thiely",
+    "why": "Early mbalax guitar frame"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+    "url": "",
+    "supports": "sections, era_region"
+   },
+   {
+    "source": "No dedicated mbalax guitar method in English; the offbeat comp is read from recordings and from the genre literature",
+    "url": "",
+    "supports": "skeleton, harmony, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "harmony": "low",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "African/Guitar/amapiano",
+  "genre": "African",
+  "instrument": "Guitar",
+  "style": "amapiano",
+  "app_id": null,
+  "also_called": [
+   "amapiano pluck",
+   "log-drum guitar"
+  ],
+  "era_region": "South Africa, 2016 to present",
+  "tempo_bpm": [
+   110,
+   115
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight 16ths, laid back",
+  "setup": "A clean electric or a plucked synth patch through a low-pass filter and chorus; short, soft and mixed under the pads.",
+  "skeleton": "Four sparse plucks, one at the 'a' of each beat, falling from the octave to the fifth to the third to the root. The guitar is optional in the style; when it appears it is a clean line under the pads, never a strum.",
+  "figure_length_bars": 1,
+  "repetition": "The four-note descent loops for the whole section and is often filtered out entirely.",
+  "variation": "The second pluck becomes a sixth and the last a fifth every four bars, so the descent ends open instead of closed.",
+  "phrase_ends": "The last bar before a drop holds the third through the 'e' of 4 and adds a fifth, then the guitar drops out.",
+  "sections": {
+   "intro": "Filtered pluck, one note per bar",
+   "verse": "Four plucks under the vocal",
+   "pre_chorus": "Plucks filter open with the shaker",
+   "chorus": "Full plucks, brighter filter",
+   "bridge": "Out, pads only",
+   "breakdown": "One pluck and shaker",
+   "solo": "Plucks under the log-drum solo",
+   "outro": "Plucks thin, stop"
+  },
+  "dynamics": "Plucks at 4-5, the octave at 5; never above the pads or the vocal.",
+  "register": "MIDI 50..76",
+  "harmony": "Root, third, fifth, sixth and octave; no sevenths, because the extended harmony belongs to the Rhodes and pads.",
+  "interplay": "Sits in the gaps between the log-drum cell and the vocal; the shaker is the only constant.",
+  "fake_signs": [
+   "A strummed acoustic under a log-drum track",
+   "Plucks on every 16th",
+   "A busy counter-melody against the vocal",
+   "A bright, unfiltered guitar in the intro"
+  ],
+  "references": [
+   {
+    "artist": "Kabza De Small and DJ Maphorisa",
+    "title": "eMcimbini",
+    "why": "Plucked line under the log drum"
+   },
+   {
+    "artist": "MFR Souls",
+    "title": "Love You Tonight",
+    "why": "Sparse guitar colour in the drop"
+   },
+   {
+    "artist": "Kabza De Small",
+    "title": "Sponono",
+    "why": "Filtered pluck against the pads"
+   }
+  ],
+  "sources": [
+   {
+    "source": "No dedicated amapiano guitar method or transcription found; the plucks are read from released recordings and South African production practice",
+    "url": "",
+    "supports": "skeleton, harmony, interplay"
+   },
+   {
+    "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+    "url": "",
+    "supports": "sections, dynamics"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "low",
+   "harmony": "low",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "African/Guitar/ethio-jazz",
+  "genre": "African",
+  "instrument": "Guitar",
+  "style": "ethio-jazz",
+  "app_id": null,
+  "also_called": [
+   "ethiopian jazz guitar",
+   "tezeta guitar"
+  ],
+  "era_region": "Ethiopia, 1960s to present",
+  "tempo_bpm": [
+   84,
+   112
+  ],
+  "meters": [
+   {
+    "meter": "6/8",
+    "grouping": "6+6"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; a genuine 6/8 on a 12-step grid, not a triplet shuffle",
+  "setup": "A clean electric with a warm, round tone and a little room; the guitar comps under the horns and never takes the head.",
+  "skeleton": "A modal 6/8 arpeggio on the 8ths: root, fifth, octave, flat seventh, fifth, root. The flat seventh is the tezeta colour, and the line leaves the second half of each group to the horns.",
+  "figure_length_bars": 2,
+  "repetition": "The arpeggio repeats under the head and the solos; the harmony is static, so the guitar marks the cycle rather than the changes.",
+  "variation": "The octave in the first group becomes the third every four bars, and the last root becomes the fifth when the organ takes a solo.",
+  "phrase_ends": "The last bar of the head turns inside the second group with root, flat seventh, fifth, third, root, the cadence the horns answer.",
+  "sections": {
+   "intro": "One arpeggio under the piano vamp",
+   "verse": "Arpeggio under the vocal",
+   "pre_chorus": "Arpeggio adds the third",
+   "chorus": "Arpeggio under the horn head",
+   "bridge": "Out for the organ solo",
+   "breakdown": "Arpeggio and hand drums",
+   "solo": "Arpeggio under the sax",
+   "outro": "Arpeggio thins, stop on the tonic"
+  },
+  "dynamics": "The arpeggio sits at 4-5, the flat seventh at 5, and the root at 4; it never covers the horns.",
+  "register": "MIDI 50..76",
+  "harmony": "Minor modal: root, third, fifth, flat seventh and octave. The flat seventh is diatonic to the mode and is not a dominant seventh.",
+  "interplay": "Marks the 6/8 cycle under the horn head and leaves the two dotted quarters to the bass and kebero.",
+  "fake_signs": [
+   "A 4/4 comp under a 6/8 head",
+   "A chord change every bar in a modal style",
+   "A bright, busy guitar under the horns",
+   "A major third in a minor-mode head"
+  ],
+  "references": [
+   {
+    "artist": "Mulatu Astatke",
+    "title": "Yegelle Tezeta",
+    "why": "Guitar under the vibraphone vamp"
+   },
+   {
+    "artist": "Mulatu Astatke",
+    "title": "Yekermo Sew",
+    "why": "Modal comp under the horn head"
+   },
+   {
+    "artist": "Hailu Mergia",
+    "title": "Tche Belew",
+    "why": "Guitar in a later ethio-jazz group"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Francis Falceto, Ethiopiques series liner notes, Buda Musique, 1994-2013",
+    "url": "",
+    "supports": "sections, harmony"
+   },
+   {
+    "source": "No dedicated ethio-jazz guitar method found; the comp is read from the recordings and the liner notes",
+    "url": "",
+    "supports": "skeleton, interplay"
+   },
+   {
+    "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+    "url": "",
+    "supports": "era_region"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "harmony": "low",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "African/Guitar/gnawa",
+  "genre": "African",
+  "instrument": "Guitar",
+  "style": "gnawa",
+  "app_id": null,
+  "also_called": [
+   "gnawa guembri guitar",
+   "fusion gnawa guitar"
+  ],
+  "era_region": "Morocco, 1960s fusion scene to present",
+  "tempo_bpm": [
+   92,
+   128
+  ],
+  "meters": [
+   {
+    "meter": "6/8",
+    "grouping": "6+6"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; a 6/8 cycle on a 12-step grid that thickens but never swings",
+  "setup": "A low-tuned electric or a guitar through an octave pedal, dry and dark, taking the guembri's register; no chorus, no reverb.",
+  "skeleton": "The guitar takes the guembri's low ostinato: root held across the first group, fifth on the 4th 16th, root on the second group, then flat seventh, fourth and fifth. Low, dry and unvaried.",
+  "figure_length_bars": 2,
+  "repetition": "The ostinato repeats for the whole cycle; the guitar is a drone with a riff on top, not a solo instrument.",
+  "variation": "The first fifth becomes a fourth and the flat seventh becomes a fifth every four cycles, and the guitar drops out for one cycle under the voices.",
+  "phrase_ends": "The cycle does not cadence; the last bar slows and stops on the root with the low drum.",
+  "sections": {
+   "intro": "Ostinato alone, no iron",
+   "verse": "Ostinato under the vocal response",
+   "pre_chorus": "Ostinato thickens with the iron",
+   "chorus": "Full trance layer",
+   "bridge": "Ostinato under the guembri solo",
+   "breakdown": "Out, voices and iron",
+   "solo": "Ostinato under the sax",
+   "outro": "Ostinato slows, stops on the root"
+  },
+  "dynamics": "The ostinato sits at 4-5, the root at 5, the flat seventh at 4; it never rises above the voices.",
+  "register": "MIDI 50..76",
+  "harmony": "Minor modal: root, fourth, fifth, flat seventh. The flat seventh is the mode's own seventh, not a dominant colour.",
+  "interplay": "Doubles the guembri's dum on the two dotted quarters and leaves the iron's pattern untouched above it.",
+  "fake_signs": [
+   "A 4/4 rock riff under the iron",
+   "A chord change every bar in a one-chord cycle",
+   "A bright, chorused guitar in a dry gnawa mix",
+   "A solo that fills every 16th"
+  ],
+  "references": [
+   {
+    "artist": "Maleem Mahmoud Ghania with Pharoah Sanders",
+    "title": "The Trance of Seven Colors",
+    "why": "Guembri line under the sax"
+   },
+   {
+    "artist": "Randy Weston",
+    "title": "Blue Moses",
+    "why": "Gnawa ostinato inside a jazz group"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Randy Weston with Willard Jenkins, African Rhythms: The Autobiography of Randy Weston, 2010",
+    "url": "",
+    "supports": "sections, interplay"
+   },
+   {
+    "source": "No dedicated gnawa guitar method found; the ostinato is a guitar reading of the guembri",
+    "url": "",
+    "supports": "skeleton, harmony, interplay"
+   },
+   {
+    "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+    "url": "",
+    "supports": "era_region"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "low",
+   "harmony": "low",
+   "interplay": "low"
+  }
+ }
+]

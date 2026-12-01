@@ -1,0 +1,1238 @@
+[
+  {
+    "id": "Jazz/Horns/swing",
+    "genre": "Jazz",
+    "instrument": "Horns",
+    "style": "swing",
+    "app_id": null,
+    "also_called": [
+      "section stabs",
+      "horn punches",
+      "swing section"
+    ],
+    "era_region": "US, 1935 to present",
+    "tempo_bpm": [
+      120,
+      260
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60-66%; the section plays stabs, so the swing is in the rhythm section",
+    "setup": "Three to five brass and reeds: trumpet, tenor and trombone as the core, straight mutes for tight stabs and open tone for the shout; the section balances to the lead trumpet",
+    "skeleton": "The section plays four short stabs a bar, on beats 2 and 4 and on their swung 'ands', each two triplet steps long, then rests. The lead player sets the length with the breath and the whole section cuts off together.",
+    "figure_length_bars": 1,
+    "repetition": "The four-stab figure repeats behind the melody; the same shape is transposed to each chord and the section never fills the singer's phrase",
+    "variation": "The last stab of an 8-bar phrase opens to a ninth, and the section drops to two stabs a bar under a quiet solo",
+    "phrase_ends": "The last two beats of a phrase turn with a sustained pad on beat 3, a ninth stab on beat 4 and a final stab on the swung 'and' of 4",
+    "sections": {
+      "intro": "A written figure in the last two bars, or four bars of pads",
+      "verse": "Four stabs a bar behind the head, straight mutes, velocity 5 to 6",
+      "pre_chorus": "Not used; the last two bars of the bridge push with pads",
+      "chorus": "Shout: eight stabs a bar, open tone, the whole section at 8",
+      "bridge": "Sustained pads, one per chord",
+      "breakdown": "The section lays out or holds one quiet pad",
+      "solo": "Two stabs a bar behind the soloist, or nothing at all",
+      "outro": "Final hit on beat 1 with a fall, then a ring-out"
+    },
+    "dynamics": "Stabs at 5 to 6 in the head and 7 to 8 in the shout; the played notes are short, so the accent is in the attack and the cut-off",
+    "register": "MIDI 46..74 (Bb2 to D5; middle C = 60 = C3)",
+    "harmony": "Root, fifth and flat seventh in the low brass, with the ninth added at phrase ends; the third is left to the lead and the piano so the same shape sits on minor and dominant bars",
+    "interplay": "The section answers the piano's offbeat comping and leaves the beat-1 downbeat to the bass; the stabs land on the same swung offbeats as the piano but an octave higher",
+    "fake_signs": [
+      "Stabs held for a full beat instead of cut short",
+      "Every stab with the same length and accent",
+      "The section playing through the singer's phrase endings",
+      "Full four-part chords below middle C, muddying the bass"
+    ],
+    "references": [
+      {
+        "artist": "Count Basie Orchestra",
+        "title": "April in Paris",
+        "why": "short section stabs behind a head"
+      },
+      {
+        "artist": "Duke Ellington",
+        "title": "Take the A Train",
+        "why": "the section answering the piano"
+      },
+      {
+        "artist": "Benny Goodman",
+        "title": "Sing, Sing, Sing",
+        "why": "a written figure that builds into a shout"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Sammy Nestico, The Complete Arranger",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Weimar Jazz Database (WJazzD), Pfleiderer et al., 2017",
+        "url": "https://jazzomat.hfm-weimar.de/download/download.html",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Horns/bebop",
+    "genre": "Jazz",
+    "instrument": "Horns",
+    "style": "bebop",
+    "app_id": null,
+    "also_called": [
+      "front-line punches",
+      "bop horn answers"
+    ],
+    "era_region": "US, 1945 to 1960",
+    "tempo_bpm": [
+      200,
+      300
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60%, nearly even at the fastest tempos",
+    "setup": "Trumpet and alto or tenor as the front line, muted or open; the punches are short and the amp-free balance lets the section cut through the rhythm section",
+    "skeleton": "The front line plays the head in unison, then answers with one- or two-note punches on the swung offbeats: a flat-third-and-seventh stab on the 'and' of 1, a root-and-flat-third answer on the 'and' of 2 and a final punch on the 'and' of 4.",
+    "figure_length_bars": 1,
+    "repetition": "The punches repeat with the head; between them the section rests, and it never doubles the soloist's line",
+    "variation": "The last punch opens to a ninth and is released a triplet later; in some choruses the section drops the first punch",
+    "phrase_ends": "The last bar of the head takes a flat-third stab on beat 3, a flat-fifth passing stab and a ninth stab on the swung 'and' of 4",
+    "sections": {
+      "intro": "A two- or four-bar unison figure, or the last ii-V of the head",
+      "verse": "Head in unison, punches on the swung offbeats",
+      "pre_chorus": "Not used; the last bar of the head sets up the first solo",
+      "chorus": "Solo: the section lays out, then answers the last four bars",
+      "bridge": "Unison line through the bridge, no harmony",
+      "breakdown": "The section out",
+      "solo": "Trades 4s with the soloist, punches only",
+      "outro": "Tag with a chromatic punch and a clipped final chord"
+    },
+    "dynamics": "Punches at 6 to 7, the head at 5; the section stays out of the drummer's bombs",
+    "register": "MIDI 48..76 (C3 to E5; middle C = 60 = C3)",
+    "harmony": "Unison head with two-note punches: flat third and flat seventh, root and flat third, and a flat fifth added on the passing chord; altered dominants take a flat ninth on top",
+    "interplay": "The punches fill the gaps between the drummer's snare bombs and the piano's offbeats, and leave the bass's quarters untouched",
+    "fake_signs": [
+      "The section doubling the solo line",
+      "Punches on every downbeat",
+      "Full triads in the low register",
+      "Long held chords under a bebop head"
+    ],
+    "references": [
+      {
+        "artist": "Charlie Parker",
+        "title": "Confirmation",
+        "why": "front-line punches after a unison head"
+      },
+      {
+        "artist": "Dizzy Gillespie",
+        "title": "Salt Peanuts",
+        "why": "short brass answers at a fast tempo"
+      },
+      {
+        "artist": "Bud Powell",
+        "title": "Tempus Fugit",
+        "why": "horn punches locking with the piano"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Sammy Nestico, The Complete Arranger",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Charlie Parker Aligned Digital Omnibook, Riley and Dixon, 2024",
+        "url": "https://zenodo.org/records/14628467",
+        "supports": "harmony, variation"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Horns/two-feel",
+    "genre": "Jazz",
+    "instrument": "Horns",
+    "style": "two-feel",
+    "app_id": null,
+    "also_called": [
+      "sustained section pads",
+      "two-beat horns"
+    ],
+    "era_region": "US, 1935 to present",
+    "tempo_bpm": [
+      100,
+      220
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 62%, but the section plays halves",
+    "setup": "Three horns with cup or straight mutes and a soft blend; the pads are written in the middle register and the section breathes together",
+    "skeleton": "Two three-note pads a bar, one on beat 1 and one on beat 3, each held for the whole half bar; the section swells into the second pad and releases together.",
+    "figure_length_bars": 1,
+    "repetition": "The two pads repeat through the head; the chord changes but the rhythm and the swell do not",
+    "variation": "The second pad adds the ninth, and in the last phrase the section holds one pad for a whole bar",
+    "phrase_ends": "The last two beats of the head move to a pad on beat 3 and a ninth pad on beat 4 that swells into the next section",
+    "sections": {
+      "intro": "Four bars of pads under a piano statement",
+      "verse": "Two pads a bar, held and swelled, at velocity 4",
+      "pre_chorus": "Not used; the last bar of the head holds one pad",
+      "chorus": "Solo: the section drops to one pad per bar",
+      "bridge": "One pad per chord, no swell",
+      "breakdown": "The section out",
+      "solo": "One pad per bar behind the soloist",
+      "outro": "A final pad held with the piano's chord"
+    },
+    "dynamics": "Pads at 4 with a swell to 6 on beat 3; the section never accents an attack",
+    "register": "MIDI 46..74 (Bb2 to D5; middle C = 60 = C3)",
+    "harmony": "Root, fifth and flat seventh pads with the ninth on the second pad; the third stays with the lead and the piano",
+    "interplay": "The pads sit above the bass's half notes and under the piano's right hand; the swell follows the piano's comping, not the drums",
+    "fake_signs": [
+      "Pads chopped short",
+      "A crescendo on every pad",
+      "The section louder than the piano",
+      "Four-part chords below middle C"
+    ],
+    "references": [
+      {
+        "artist": "Count Basie Orchestra",
+        "title": "Lester Leaps In",
+        "why": "sustained section pads over a two-beat bass"
+      },
+      {
+        "artist": "Oscar Peterson Trio",
+        "title": "C Jam Blues",
+        "why": "horns swelling with the piano"
+      },
+      {
+        "artist": "Ray Brown Trio",
+        "title": "Blue Monk",
+        "why": "a two-feel with quiet section colour"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Sammy Nestico, The Complete Arranger",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Weimar Jazz Database (WJazzD), Pfleiderer et al., 2017",
+        "url": "https://jazzomat.hfm-weimar.de/download/download.html",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Horns/ballad-brushes",
+    "genre": "Jazz",
+    "instrument": "Horns",
+    "style": "ballad-brushes",
+    "app_id": null,
+    "also_called": [
+      "ballad pads",
+      "slow section"
+    ],
+    "era_region": "US, 1940 to present",
+    "tempo_bpm": [
+      50,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "slow swing, long eighth about 60-66%, but the section holds whole notes",
+    "setup": "Flugelhorn or cup-muted trumpet with tenor and trombone; the dynamic is a whisper and the section blends to the flugelhorn",
+    "skeleton": "One four-note cluster a bar, held for the whole bar, with the lead controlling the release. The section breathes as one and the lower voices move by a step under a sustained top note.",
+    "figure_length_bars": 1,
+    "repetition": "One cluster per bar, unchanged for the whole ballad; the section is a pad under the voice or the horn soloist",
+    "variation": "The bar divides into two clusters in the bridge, the second entering on beat 3",
+    "phrase_ends": "The last two bars ring a suspended fourth cluster under the piano's cadence, then the section releases with the final chord",
+    "sections": {
+      "intro": "The section out; solo piano or bass",
+      "verse": "One held cluster per bar at velocity 3",
+      "pre_chorus": "Not used; the last bar of the head swells slightly",
+      "chorus": "Solo: one cluster per two bars, or the section out",
+      "bridge": "Two clusters a bar, the second on beat 3",
+      "breakdown": "One cluster held for four bars",
+      "solo": "The section out for the solo",
+      "outro": "The final chord held with the piano and released together"
+    },
+    "dynamics": "3 throughout with a swell to 4 at the bridge; never above the singer",
+    "register": "MIDI 46..72 (Bb2 to C5; middle C = 60 = C3)",
+    "harmony": "Four-note clusters with the ninth and thirteenth on top and no root in the bass; the third moves only with the chord quality",
+    "interplay": "The section sustains what the piano arpeggiates and stays out of the voice's octave; the release follows the piano's final chord",
+    "fake_signs": [
+      "Horns with a hard attack on a ballad",
+      "The section getting louder in the last chorus",
+      "Clusters voiced in the singer's octave",
+      "Short choppy pads"
+    ],
+    "references": [
+      {
+        "artist": "Miles Davis",
+        "title": "Blue in Green",
+        "why": "sustained colour under a slow melody"
+      },
+      {
+        "artist": "Ben Webster",
+        "title": "My Funny Valentine",
+        "why": "section pads below the tenor"
+      },
+      {
+        "artist": "Bill Evans",
+        "title": "Waltz for Debby",
+        "why": "a soft written pad with the piano"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Sammy Nestico, The Complete Arranger",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Weimar Jazz Database (WJazzD), Pfleiderer et al., 2017",
+        "url": "https://jazzomat.hfm-weimar.de/download/download.html",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Horns/jazz-waltz",
+    "genre": "Jazz",
+    "instrument": "Horns",
+    "style": "jazz-waltz",
+    "app_id": null,
+    "also_called": [
+      "3/4 pads",
+      "waltz section"
+    ],
+    "era_region": "US, 1955 to present",
+    "tempo_bpm": [
+      120,
+      200
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60-66% on an 18-step triplet bar",
+    "setup": "Three horns with a soft blend, straight mutes optional; the pads are written around the middle register and the section marks beat 2 with a small swell",
+    "skeleton": "A three-note pad on beat 1, a minor-coloured pad on beat 2 and the same shape on beat 3, each held for a full beat with a small swell on beat 2.",
+    "figure_length_bars": 1,
+    "repetition": "The three pads repeat; the chord changes and the swell stays on beat 2",
+    "variation": "The beat-2 pad adds the ninth, and in the last phrase the section holds beat 3 into the next bar",
+    "phrase_ends": "The last bar of the waltz phrase holds the beat-3 pad and adds a short ninth stab on the last triplet",
+    "sections": {
+      "intro": "Four bars of pads, no melody",
+      "verse": "Pad on 1, swell on 2, pad on 3",
+      "pre_chorus": "Not used; the last bar of the head adds the ninth stab",
+      "chorus": "Solo: one pad per bar",
+      "bridge": "One pad per chord, held",
+      "breakdown": "The section out",
+      "solo": "Pads on 1 and 3 only",
+      "outro": "A final pad on beat 1 with the piano"
+    },
+    "dynamics": "4 on beat 1, 6 on beat 2 and 4 on beat 3; the lilt is the swell, not the volume",
+    "register": "MIDI 48..74 (C3 to D5; middle C = 60 = C3)",
+    "harmony": "Root, fifth and flat seventh pads with the ninth on beat 2 and a minor third where the chord is minor",
+    "interplay": "The beat-2 swell lands with the bass's third and the ride's beat 2; the section leaves beat 1 to the bass",
+    "fake_signs": [
+      "A 4/4 pad squeezed into 3/4",
+      "Equal weight on all three beats",
+      "No swell on beat 2",
+      "Pads held across the bar line"
+    ],
+    "references": [
+      {
+        "artist": "Bill Evans",
+        "title": "Waltz for Debby",
+        "why": "3/4 pads with the swell on beat 2"
+      },
+      {
+        "artist": "John Coltrane",
+        "title": "Afro Blue",
+        "why": "a waltz with a sustained section"
+      },
+      {
+        "artist": "Dave Brubeck",
+        "title": "Kathy's Waltz",
+        "why": "a written waltz figure for horns"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Sammy Nestico, The Complete Arranger",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Weimar Jazz Database (WJazzD), Pfleiderer et al., 2017",
+        "url": "https://jazzomat.hfm-weimar.de/download/download.html",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Horns/hard-bop",
+    "genre": "Jazz",
+    "instrument": "Horns",
+    "style": "hard-bop",
+    "app_id": null,
+    "also_called": [
+      "soul-jazz riffs",
+      "backbeat section"
+    ],
+    "era_region": "US, 1955 to 1968",
+    "tempo_bpm": [
+      130,
+      260
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60-64% with a hard backbeat",
+    "setup": "Trumpet and tenor with a third horn for the shout; open tone, no mutes, and a bluesy blend that sits under the piano's clusters",
+    "skeleton": "A bluesy three-note riff on the backbeat of 2 and 4, each two triplet steps long, with the flat third and flat seventh doubled in the section; the riff answers the piano's clusters.",
+    "figure_length_bars": 2,
+    "repetition": "The two-bar riff repeats through the head and the shout; the section never varies it while the soloist plays",
+    "variation": "The last riff of a phrase adds the ninth, and the shout doubles the riff an octave up in the trumpets",
+    "phrase_ends": "The last bar of the 12-bar blues adds a three-note stack on beat 3, a wider stack on 4 and a short punch on the last triplet",
+    "sections": {
+      "intro": "The riff alone for four bars",
+      "verse": "Backbeat riffs on 2 and 4, velocity 7",
+      "pre_chorus": "Not used; the last bar of the head doubles the riff",
+      "chorus": "Shout: the riff on every beat with the piano",
+      "bridge": "One held stack per bar",
+      "breakdown": "The section out under the organ",
+      "solo": "The section answers the soloist's last two bars",
+      "outro": "Riff tag with a final stack on beat 1"
+    },
+    "dynamics": "Riffs at 7 with the flat seventh loudest; the shout goes to 8 and the head stays at 6",
+    "register": "MIDI 46..76 (Bb2 to E5; middle C = 60 = C3)",
+    "harmony": "Blues stacks of root, flat third, fourth and flat seventh, with the ninth added at phrase ends; passing chords use the flat fifth",
+    "interplay": "The riffs land with the snare backbeat and leave the piano's offbeat clusters alone; the bass's quarters are never doubled",
+    "fake_signs": [
+      "Bebop punches with no backbeat",
+      "The section playing through the piano's clusters",
+      "No blues inflection in the harmony",
+      "The same dynamic in head and shout"
+    ],
+    "references": [
+      {
+        "artist": "Art Blakey and The Jazz Messengers",
+        "title": "Moanin'",
+        "why": "a backbeat riff under a bluesy head"
+      },
+      {
+        "artist": "Horace Silver",
+        "title": "Song for My Father",
+        "why": "the section answering the piano's clusters"
+      },
+      {
+        "artist": "Lee Morgan",
+        "title": "The Sidewinder",
+        "why": "a riff that locks with the backbeat"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Sammy Nestico, The Complete Arranger",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Weimar Jazz Database (WJazzD), Pfleiderer et al., 2017",
+        "url": "https://jazzomat.hfm-weimar.de/download/download.html",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Horns/modal",
+    "genre": "Jazz",
+    "instrument": "Horns",
+    "style": "modal",
+    "app_id": null,
+    "also_called": [
+      "quartal section",
+      "modal pads"
+    ],
+    "era_region": "US, 1960 to present",
+    "tempo_bpm": [
+      100,
+      200
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "light swing, long eighth about 55-58%, with a triplet ride",
+    "setup": "Three or four horns with a dark blend, no mutes; the voicings are quartal and the pads are written high enough to leave the piano's middle register free",
+    "skeleton": "One quartal cluster held for the whole bar, built from fourths with the ninth on top; the section moves in parallel with the mode and never plays a cadence.",
+    "figure_length_bars": 2,
+    "repetition": "The pad repeats for as long as the solo lasts; the top voice moves with the mode and the rhythm never changes",
+    "variation": "The pad adds the ninth at the top, and every fourth bar the whole cluster moves up a step",
+    "phrase_ends": "No fill; the last bar holds one cluster and lets it ring into the next solo chorus",
+    "sections": {
+      "intro": "A pad or the section out for the vamp",
+      "verse": "One held quartal cluster per bar",
+      "pre_chorus": "Not used; the last bar before the solo adds the ninth",
+      "chorus": "Solo: one cluster per two bars, or the section out",
+      "bridge": "The cluster moves up a step with the mode",
+      "breakdown": "One cluster held for four bars",
+      "solo": "The section out",
+      "outro": "One cluster under the final cymbal"
+    },
+    "dynamics": "4 throughout with the top voice slightly louder; no accent on the attack",
+    "register": "MIDI 48..77 (C3 to F5; middle C = 60 = C3)",
+    "harmony": "Quartal clusters of fourth, flat seventh and root with the ninth on top; a suspended fourth shape for the major mode and no functional ii-V",
+    "interplay": "The section plays above the piano's quartal chords and leaves the bass pedal alone; it marks the vamp's changes, not the soloist's phrases",
+    "fake_signs": [
+      "Functional ii-V harmony over a static vamp",
+      "A major third in a minor mode",
+      "A fixed pad with no change of top voice",
+      "The section filling the soloist's rests"
+    ],
+    "references": [
+      {
+        "artist": "Miles Davis",
+        "title": "So What",
+        "why": "quartal section voicings over a static form"
+      },
+      {
+        "artist": "John Coltrane",
+        "title": "Impressions",
+        "why": "a modal pad under a long solo"
+      },
+      {
+        "artist": "McCoy Tyner",
+        "title": "Passion Dance",
+        "why": "quartal harmony with the piano"
+      },
+      {
+        "artist": "Herbie Hancock",
+        "title": "Maiden Voyage",
+        "why": "sus harmony with no cadence"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Sammy Nestico, The Complete Arranger",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Weimar Jazz Database (WJazzD), Pfleiderer et al., 2017",
+        "url": "https://jazzomat.hfm-weimar.de/download/download.html",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Horns/straight-eighth",
+    "genre": "Jazz",
+    "instrument": "Horns",
+    "style": "straight-eighth",
+    "app_id": null,
+    "also_called": [
+      "even-eighth section",
+      "sus pads"
+    ],
+    "era_region": "US, 1965 to present",
+    "tempo_bpm": [
+      100,
+      220
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; even 8ths and 16ths",
+    "setup": "Three horns with a clean blend and no mutes; the section plays written fourths and fifths and holds each pad for the full beat",
+    "skeleton": "Even quarter-note pads, one per beat, each held for the full beat with no swing and no accent; the written voicings are fourths and fifths with the ninth added on the last beat.",
+    "figure_length_bars": 1,
+    "repetition": "The four pads repeat; the harmony moves with the sus chords and the rhythm stays even",
+    "variation": "The beat-4 pad adds the ninth, and every second bar the beat-3 pad drops the seventh",
+    "phrase_ends": "The last bar of the section splits beat 3 and adds a ninth cluster on the 'and' of 4",
+    "sections": {
+      "intro": "A written vamp in pads for four bars",
+      "verse": "Four even pads, one per beat",
+      "pre_chorus": "Not used; the last bar of the head adds the ninth",
+      "chorus": "Solo: one pad per half bar",
+      "bridge": "Stop-time: only the written hits",
+      "breakdown": "The section out",
+      "solo": "Pads on 1 and 3",
+      "outro": "A final cluster on beat 1, left ringing"
+    },
+    "dynamics": "4 on every beat with no accent; the evenness is the point",
+    "register": "MIDI 50..77 (D3 to F5; middle C = 60 = C3)",
+    "harmony": "Sus and quartal clusters of root, fifth, flat seventh and ninth; the third appears only where the chart writes a major chord",
+    "interplay": "The section doubles the keyboard's even pulse an octave up and leaves the snare's backbeat alone",
+    "fake_signs": [
+      "Swing eighths under a straight-eighth head",
+      "Uneven accents on the quarter pads",
+      "Bebop voicings over sus harmony",
+      "Pads only on 1 and 3"
+    ],
+    "references": [
+      {
+        "artist": "Herbie Hancock",
+        "title": "Maiden Voyage",
+        "why": "sus section pads over an even pulse"
+      },
+      {
+        "artist": "Wayne Shorter",
+        "title": "Speak No Evil",
+        "why": "a written straight-eighth figure"
+      },
+      {
+        "artist": "Joe Henderson",
+        "title": "Inner Urge",
+        "why": "even pads at a fast tempo"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Sammy Nestico, The Complete Arranger",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Weimar Jazz Database (WJazzD), Pfleiderer et al., 2017",
+        "url": "https://jazzomat.hfm-weimar.de/download/download.html",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Horns/new-orleans-second-line",
+    "genre": "Jazz",
+    "instrument": "Horns",
+    "style": "new-orleans-second-line",
+    "app_id": null,
+    "also_called": [
+      "brass-band riffs",
+      "parade horns"
+    ],
+    "era_region": "New Orleans, US, 1950 to present",
+    "tempo_bpm": [
+      90,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; even 16ths with a march pulse",
+    "setup": "Trumpet, tenor and trombone, or a full brass-band front line; open tone with a wide vibrato and no mutes, balanced so the trombone can growl",
+    "skeleton": "A brass-band riff in the first half of the bar, answered by the upper voices on the offbeats, with the last note held into the next downbeat; the section plays call and response with the soloist.",
+    "figure_length_bars": 2,
+    "repetition": "The riff repeats through the parade tune; the answer changes every second bar but the call stays",
+    "variation": "The last answer gains the flat seventh, and the shout moves the riff up a step",
+    "phrase_ends": "The last bar of the phrase repeats the riff a step higher and holds the final note into the drum roll",
+    "sections": {
+      "intro": "A horn riff or a drum cadence for four bars",
+      "verse": "The riff and answer under the melody",
+      "pre_chorus": "Not used; the last bar of the head repeats the riff",
+      "chorus": "Collective improvisation: the front line plays riffs around the soloist",
+      "bridge": "A stop-time break with only the hits",
+      "breakdown": "The section out for the drum break",
+      "solo": "Riffs behind the soloist, no harmony pads",
+      "outro": "A final riff and a tonic hit with the drum roll"
+    },
+    "dynamics": "Riffs at 7, answers at 6, the shout at 8; the trombone is the loudest voice",
+    "register": "MIDI 46..74 (Bb2 to D5; middle C = 60 = C3)",
+    "harmony": "Blues harmony with flat thirds and flat sevenths, major thirds on the parade tunes that are major, and no jazz extensions beyond the sixth",
+    "interplay": "The section answers the snare's rudiments and the congas' slaps, and leaves the bass drum's downbeat clear",
+    "fake_signs": [
+      "Jazz voicings instead of blues riffs",
+      "The section playing pads through the parade",
+      "No call and response with the soloist",
+      "Even accents on every note"
+    ],
+    "references": [
+      {
+        "artist": "Rebirth Brass Band",
+        "title": "Do Whatcha Wanna",
+        "why": "brass-band riffs and answers"
+      },
+      {
+        "artist": "Preservation Hall Jazz Band",
+        "title": "When the Saints Go Marching In",
+        "why": "the traditional front-line call"
+      },
+      {
+        "artist": "The Meters",
+        "title": "Cissy Strut",
+        "why": "a second-line groove with horn punches"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Sammy Nestico, The Complete Arranger",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Weimar Jazz Database (WJazzD), Pfleiderer et al., 2017",
+        "url": "https://jazzomat.hfm-weimar.de/download/download.html",
+        "supports": "skeleton, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Horns/gypsy-jazz",
+    "genre": "Jazz",
+    "instrument": "Horns",
+    "style": "gypsy-jazz",
+    "app_id": null,
+    "also_called": [
+      "guest horn",
+      "muted obligato"
+    ],
+    "era_region": "France and Belgium, 1930 to present",
+    "tempo_bpm": [
+      140,
+      280
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60-66%; la pompe and the violin carry the time",
+    "setup": "A single muted cornet, clarinet or tenor as a guest; the horn doubles the violin on the head or plays a short obligato and then lays out, because the idiom's core line-up is guitar, bass and violin",
+    "skeleton": "A short flat-third-and-fifth obligato on beat 2, a root-fifth on beat 3 and a held third below the violin on beat 4; the horn never plays la pompe's rhythm and never takes a full chorus.",
+    "figure_length_bars": 2,
+    "repetition": "The obligato repeats under the head; the horn drops out for the solos and returns for the out head",
+    "variation": "The held beat-4 chord adds the flat seventh, and in the last bar the horn doubles the violin an octave down",
+    "phrase_ends": "The last two beats hold a third below the violin and add the flat seventh under the final chord",
+    "sections": {
+      "intro": "The horn out; guitar cadenza",
+      "verse": "The horn doubles the head or plays the obligato",
+      "pre_chorus": "Not used",
+      "chorus": "The horn out for the guitar and violin solos",
+      "bridge": "The horn holds one note under the key change",
+      "breakdown": "The horn out",
+      "solo": "The horn out",
+      "outro": "The horn doubles the last chord and releases with the guitar"
+    },
+    "dynamics": "4 to 5, always under the violin; the horn is a colour, not a lead",
+    "register": "MIDI 55..79 (G3 to G5; middle C = 60 = C3)",
+    "harmony": "Thirds and fifths under the violin, with the flat seventh on the dominant; no rootless jazz voicings",
+    "interplay": "The horn follows the violin's phrasing and stays out of la pompe's beat, so the guitar's chop is never masked",
+    "fake_signs": [
+      "A horn section playing la pompe's rhythm",
+      "Full jazz voicings over a manouche groove",
+      "A horn solo chorus in a guitar idiom",
+      "The horn louder than the violin"
+    ],
+    "references": [
+      {
+        "artist": "Django Reinhardt",
+        "title": "Minor Swing",
+        "why": "a guest horn doubling the head"
+      },
+      {
+        "artist": "Stephane Grappelli",
+        "title": "Djangology",
+        "why": "violin and a muted guest"
+      },
+      {
+        "artist": "Django Reinhardt",
+        "title": "Nuages",
+        "why": "a slow piece where the horn holds a third"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated horn method for gypsy jazz found; the horn is a guest in a guitar idiom, so every field is low",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Jazz/Horns/big-band",
+    "genre": "Jazz",
+    "instrument": "Horns",
+    "style": "big-band",
+    "app_id": null,
+    "also_called": [
+      "thirteen-piece section",
+      "written ensemble"
+    ],
+    "era_region": "US, 1935 to present",
+    "tempo_bpm": [
+      100,
+      260
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60-66% at every tempo",
+    "setup": "Four trumpets, four trombones and five saxes, with the lead trumpet on top and the bass trombone on the bottom; mutes are written in and the section balances to the lead",
+    "skeleton": "A written four- or five-part figure: a stack on beat 1, the same on beat 2, a push on beat 3 and a final hit on beat 4, all short and cut together, with the lead trumpet setting the length.",
+    "figure_length_bars": 2,
+    "repetition": "The figure repeats for the whole chart as written; the section reads the dynamics and never adds fills of its own",
+    "variation": "The last stack of a phrase adds the ninth, and the shout doubles the lead an octave up with the trombones on the bottom",
+    "phrase_ends": "The last two beats of a written figure add the push on beat 3, a low stack on the second triplet of beat 3 and the final high stack on the swung 'and' of 4, then a fall or a shake",
+    "sections": {
+      "intro": "A written ensemble figure with a drum set-up in the last bar",
+      "verse": "Full ensemble or soli, the figure at velocity 7",
+      "pre_chorus": "Not used; the last two bars of the head add the push",
+      "chorus": "Shout: the figure at 8 to 9 with the brass open",
+      "bridge": "Saxes alone, or a written soli",
+      "breakdown": "The section out for the soloist",
+      "solo": "The band drops to 4 under the solo and swells back",
+      "outro": "A final written hit with a fall, the last chord held"
+    },
+    "dynamics": "Head at 7, shout at 9, soli at 5; the cut-off is as important as the attack",
+    "register": "MIDI 48..82 (C3 to Bb5; middle C = 60 = C3)",
+    "harmony": "Four- and five-part close voicings with the ninth and thirteenth on top, the lead doubled an octave up in the shout, and the bass trombone on the root",
+    "interplay": "The section marks the written figures with the drummer's set-ups and the bass's quarters, and leaves the piano's comping register free",
+    "fake_signs": [
+      "No dynamic difference between head and shout",
+      "Stabs that are not cut together",
+      "The lead buried under the inner parts",
+      "Mutes written but not played"
+    ],
+    "references": [
+      {
+        "artist": "Count Basie Orchestra",
+        "title": "Corner Pocket",
+        "why": "a written ensemble figure with a set-up"
+      },
+      {
+        "artist": "Duke Ellington",
+        "title": "Cotton Tail",
+        "why": "a sax soli and a shout"
+      },
+      {
+        "artist": "Thad Jones and Mel Lewis",
+        "title": "Us",
+        "why": "modern section writing with tight cut-offs"
+      },
+      {
+        "artist": "Buddy Rich",
+        "title": "Mercy, Mercy, Mercy",
+        "why": "a shout at full volume"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Sammy Nestico, The Complete Arranger",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Weimar Jazz Database (WJazzD), Pfleiderer et al., 2017",
+        "url": "https://jazzomat.hfm-weimar.de/download/download.html",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "harmony": "high",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Horns/jazz-fusion-4-4",
+    "genre": "Jazz",
+    "instrument": "Horns",
+    "style": "jazz-fusion-4-4",
+    "app_id": null,
+    "also_called": [
+      "fusion horn stabs",
+      "electric section"
+    ],
+    "era_region": "US, 1970 to present",
+    "tempo_bpm": [
+      90,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths",
+    "setup": "Trumpet, tenor and trombone with a tight blend, often doubled by synth; the stabs are short and gated with the kick and the clavinet",
+    "skeleton": "Four gated stabs a bar, on 1, the 'a' of 1, 3 and the 'a' of 3, each held two 16ths, built from root, fifth, flat seventh and ninth and locked to the kick.",
+    "figure_length_bars": 1,
+    "repetition": "The four stabs repeat for the whole vamp; the section is a rhythmic layer with the synth, not a melody",
+    "variation": "The last stab adds the flat third, and every fourth bar the beat-3 stab moves to the 'and' of 3",
+    "phrase_ends": "The last bar of the 4- or 8-bar vamp adds a stab on the 'and' of 3, a stab on beat 4 and a held ninth chord on the 'and' of 4",
+    "sections": {
+      "intro": "The vamp without horns, the stabs enter at bar 5",
+      "verse": "Four gated stabs a bar at velocity 6",
+      "pre_chorus": "Not used; the last bar of the vamp adds the flat third",
+      "chorus": "Solo: the horns hold one stab per bar, or lay out",
+      "bridge": "Half-time: one stub per bar",
+      "breakdown": "The section out",
+      "solo": "The section answers the soloist's last two bars",
+      "outro": "A final gated stab with the kick, or a fade"
+    },
+    "dynamics": "Stabs at 6 to 7, all short; the gate is what makes the section sit",
+    "register": "MIDI 50..79 (D3 to G5; middle C = 60 = C3)",
+    "harmony": "Root, fifth, flat seventh and ninth stacks with the flat third added on the last stab; no thirds in the low register",
+    "interplay": "The stabs lock with the kick and the clavinet, and the section leaves the 16th hats and the bass line alone",
+    "fake_signs": [
+      "A big-band stab pattern over a funk vamp",
+      "Horns holding long pads under the groove",
+      "No gate on the stabs",
+      "The section louder than the synth lead"
+    ],
+    "references": [
+      {
+        "artist": "Herbie Hancock",
+        "title": "Chameleon",
+        "why": "a long vamp with gated horn stabs"
+      },
+      {
+        "artist": "The Brecker Brothers",
+        "title": "Some Skunk Funk",
+        "why": "tight fusion stabs doubling a synth"
+      },
+      {
+        "artist": "Weather Report",
+        "title": "Birdland",
+        "why": "a written horn figure over a vamp"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Sammy Nestico, The Complete Arranger",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "Weimar Jazz Database (WJazzD), Pfleiderer et al., 2017",
+        "url": "https://jazzomat.hfm-weimar.de/download/download.html",
+        "supports": "skeleton, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Horns/jazz-fusion-7-4",
+    "genre": "Jazz",
+    "instrument": "Horns",
+    "style": "jazz-fusion-7-4",
+    "app_id": null,
+    "also_called": [
+      "7/4 horn hits",
+      "4+3 section"
+    ],
+    "era_region": "US and UK, 1970 to present",
+    "tempo_bpm": [
+      80,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "7/4",
+        "grouping": "16+12"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths in a 4+3 bar",
+    "setup": "Trumpet, tenor and trombone, often with a synth doubling the lead; the hits are written to the 4+3 grouping and the section counts the bar together",
+    "skeleton": "Hits at the top of each group and inside the first group, held for the group; the section counts 4+3 and never accents a phantom eighth beat.",
+    "figure_length_bars": 1,
+    "repetition": "The two group hits repeat through the solo; only the tag inside the last three beats varies",
+    "variation": "The chord inside the first group adds the eleventh, and the tag hit is delayed a 16th",
+    "phrase_ends": "The last three beats take the turnaround: a stab on the boundary, a second inside the tag and a held chord at the end",
+    "sections": {
+      "intro": "The riff without horns for four bars",
+      "verse": "Group hits at the top of each group",
+      "pre_chorus": "Not used; the last bar of the head delays the tag",
+      "chorus": "Solo: the horns hold one hit per bar",
+      "bridge": "The 4/4 section gets one chord per bar",
+      "breakdown": "The section out",
+      "solo": "The section answers the last bar of each solo",
+      "outro": "A final group-boundary hit"
+    },
+    "dynamics": "Hits at 7, the tag at 6; the group boundary is the loudest point",
+    "register": "MIDI 48..77 (C3 to F5; middle C = 60 = C3)",
+    "harmony": "Root, fifth, flat seventh and ninth stacks with the eleventh on the tag; the same voicing on both groups so the grouping reads",
+    "interplay": "The hits mark 4+3 with the kick and the bass riff and leave the inside of the groups to the keys",
+    "fake_signs": [
+      "The section phrasing 7 as 3+4",
+      "Horns on every beat of the group",
+      "A 4/4 figure with a beat dropped",
+      "The tag played as loud as the group starts"
+    ],
+    "references": [
+      {
+        "artist": "Mahavishnu Orchestra",
+        "title": "The Dance of Maya",
+        "why": "a 7/4 riff with the group boundary marked"
+      },
+      {
+        "artist": "Dave Brubeck Quartet",
+        "title": "Unsquare Dance",
+        "why": "7/8, the eighth-note cousin of the grouping"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Sammy Nestico, The Complete Arranger",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "No dedicated 7/4 fusion horn method found; the grouping map and the recordings are the support",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Jazz/Horns/jazz-fusion-11-4",
+    "genre": "Jazz",
+    "instrument": "Horns",
+    "style": "jazz-fusion-11-4",
+    "app_id": null,
+    "also_called": [
+      "11/4 horn hits",
+      "3+3+3+2 section"
+    ],
+    "era_region": "US, 1970 to present",
+    "tempo_bpm": [
+      70,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "11/4",
+        "grouping": "12+12+12+8"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths in a 3+3+3+2 bar",
+    "setup": "Trumpet, tenor and trombone with a synth doubling the lead; the hits mark the three groups and the tag, and the section counts 3+3+3+2 together",
+    "skeleton": "Hits on the three 3-beat group starts and a long held chord through the final 2-beat tag; the section marks 3+3+3+2 and never adds a fourth group start.",
+    "figure_length_bars": 1,
+    "repetition": "The three group hits and the tag repeat; the tag is the only part that varies",
+    "variation": "The third group chord adds the eleventh and the tag chord is held a beat longer",
+    "phrase_ends": "The final two beats are the tag: a held chord that points at the next group start",
+    "sections": {
+      "intro": "The ostinato without horns for four bars",
+      "verse": "Hits on the three group starts, a held tag chord",
+      "pre_chorus": "Not used; the last bar widens the tag chord",
+      "chorus": "Solo: one hit per bar",
+      "bridge": "A 4/4 or 7/4 section with one chord per bar",
+      "breakdown": "The section out",
+      "solo": "The section answers the last bar of each solo",
+      "outro": "A final tag chord with the band"
+    },
+    "dynamics": "Group hits at 7, the tag at 8; the three starts are the loudest points",
+    "register": "MIDI 48..77 (C3 to F5; middle C = 60 = C3)",
+    "harmony": "Root, fifth, flat seventh and ninth stacks with the eleventh on the third group; the tag holds the same voicing",
+    "interplay": "The section marks 3+3+3+2 with the kick and the bass ostinato and leaves the inside of the groups to the keys",
+    "fake_signs": [
+      "The section counting 11 as 4+4+3",
+      "Horns on every beat, erasing the three starts",
+      "The tag played as a group start",
+      "No dynamic difference between the groups and the tag"
+    ],
+    "references": [
+      {
+        "artist": "Don Ellis Orchestra",
+        "title": "Bulgarian Bulge",
+        "why": "11/8, the eighth-note cousin of this additive meter"
+      },
+      {
+        "artist": "Mahavishnu Orchestra",
+        "title": "The Dance of Maya",
+        "why": "the odd-meter fusion language"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Sammy Nestico, The Complete Arranger",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "No dedicated 11/4 fusion horn method found; the grouping map and the recordings are the support",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  }
+]

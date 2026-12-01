@@ -1,0 +1,1205 @@
+[
+  {
+    "id": "Jazz/Bass/swing",
+    "genre": "Jazz",
+    "instrument": "Bass",
+    "style": "swing",
+    "app_id": "uprightJazz",
+    "also_called": [
+      "walking bass",
+      "four-four swing bass"
+    ],
+    "era_region": "US, 1935 to present",
+    "tempo_bpm": [
+      120,
+      260
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60-66%; the bass itself plays even quarters",
+    "setup": "Upright bass with gut or hybrid strings, pizzicato with the side of the index finger, a pickup into a clean amp; action high enough for a strong fundamental",
+    "skeleton": "Quarter notes throughout. Root on beat 1, third or seventh on beat 2, fifth on beat 3, chromatic approach to the next chord on beat 4. Beat 1 lands with the ride accent and the feathered bass drum; beats 2 and 4 carry the passing motion.",
+    "figure_length_bars": 1,
+    "repetition": "The grammar repeats but each bar is a new line; the same cell is rarely played twice.",
+    "variation": "The third and seventh swap places, the fifth becomes an octave or a scale fragment, and the beat-4 approach changes with the next chord.",
+    "phrase_ends": "Bar 4 ends with a two-note chromatic pickup in beat 4; bar 8 runs a longer chromatic or arpeggiated line across beats 3 and 4 into the next section.",
+    "sections": {
+      "intro": "Root pedal or rubato quarter notes under a piano intro",
+      "verse": "Walking quarters with a clear beat-1 root",
+      "pre_chorus": "Not used; the last 2 bars of a section push with a chromatic approach",
+      "chorus": "Solo chorus: the walk continues with more motion and an occasional triplet fill",
+      "bridge": "Two-feel or a pedal for contrast",
+      "breakdown": "Lays out, or holds a root",
+      "solo": "Walks under the soloist and answers phrase endings",
+      "outro": "Final root as a whole note, then silence"
+    },
+    "dynamics": "Beat 1 at 7 to 8, beat 3 at 6 to 7, beats 2 and 4 at 5 to 6, approach notes softest.",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Chord tones on 1 and 3; passing tones and chromatic approaches on 2 and 4; dorian colour on minor chords, mixolydian on dominants; the root is not repeated on every beat.",
+    "interplay": "Locks with the ride pulse and the feathered bass drum; leaves the piano's comping register free; pushes the soloist into the next phrase with a chromatic approach.",
+    "fake_signs": [
+      "Root-fifth on every chord with no third, seventh or approach",
+      "Every bar starts on the root in the same octave",
+      "No chromatic motion into chord changes",
+      "Notes held through the bar instead of a walking quarter pulse",
+      "Approach notes land on beat 1 instead of beat 4"
+    ],
+    "references": [
+      {
+        "artist": "Oscar Peterson Trio",
+        "title": "Night Train",
+        "why": "Ray Brown's walking line under a trio"
+      },
+      {
+        "artist": "Miles Davis",
+        "title": "So What",
+        "why": "Paul Chambers switching between pedal and walking"
+      },
+      {
+        "artist": "Sonny Rollins",
+        "title": "Tenor Madness",
+        "why": "Blues walking with chromatic approaches"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Building Walking Bass Lines, 1995",
+        "url": "",
+        "supports": "skeleton, sections, interplay, harmony, phrase_ends"
+      },
+      {
+        "source": "Rufus Reid, The Evolving Bassist, 1974",
+        "url": "",
+        "supports": "setup, dynamics, register"
+      },
+      {
+        "source": "FiloBass jazz bassline corpus, 2023",
+        "url": "https://zenodo.org/records/10069709",
+        "supports": "harmony, variation, repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Jazz/Bass/bebop",
+    "genre": "Jazz",
+    "instrument": "Bass",
+    "style": "bebop",
+    "app_id": null,
+    "also_called": [
+      "bop bass",
+      "fast walking"
+    ],
+    "era_region": "US, 1945 to 1960",
+    "tempo_bpm": [
+      200,
+      300
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60%, nearly even at 300 BPM; bass plays quarters",
+    "setup": "Upright bass, low action, fast pizzicato, slight amplification; the line must speak at speed",
+    "skeleton": "Quarter notes. Root or third on beat 1, seventh or fifth on beat 2, an arpeggio tone on beat 3, chromatic approach on beat 4. The line outlines the chord change on beat 1 and uses the beat before to set it up.",
+    "figure_length_bars": 1,
+    "repetition": "Each bar is new; the same harmonic shape returns only at the same point in the form.",
+    "variation": "Arpeggio direction flips, the seventh replaces the fifth, and the approach becomes a two-note chromatic run at fast tempos.",
+    "phrase_ends": "Bar 4 gets a short chromatic push on beat 4; bar 8 gets a four-note run across beats 3 and 4, often a scale fragment into the next chord.",
+    "sections": {
+      "intro": "Two-feel or a drum set-up with a root pedal",
+      "verse": "Head in two-feel, then walking for the solos",
+      "pre_chorus": "Not used; the last bar of the head sets up the first solo",
+      "chorus": "Solo: walking at full speed, arpeggios on 1 and 3",
+      "bridge": "Two-feel for contrast",
+      "breakdown": "Lays out for a drum trade",
+      "solo": "Walks under fast eighth-note lines, keeps the quarters even",
+      "outro": "Tag with a chromatic climb to the final root"
+    },
+    "dynamics": "Beat 1 at 7 to 9, beat 3 at 6 to 8, passing notes at 4 to 6.",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Arpeggios on strong beats, chromatic approaches on weak beats; bebop scales and enclosures; the seventh is favoured over the fifth on dominants.",
+    "interplay": "Locks with the ride and the bass-drum bombs; leaves the piano's rootless comping room; answers the horn line's phrase ends with a chromatic push.",
+    "fake_signs": [
+      "Scale runs in order instead of chord tones and approaches",
+      "Root on every beat",
+      "Tempo drags because the quarters are uneven",
+      "No seventh or chromatic note anywhere",
+      "Two-feel and walking sound identical"
+    ],
+    "references": [
+      {
+        "artist": "Charlie Parker",
+        "title": "Confirmation",
+        "why": "Fast walking under a bebop head"
+      },
+      {
+        "artist": "Bud Powell",
+        "title": "Tempus Fugit",
+        "why": "Bass and piano locking on fast changes"
+      },
+      {
+        "artist": "Dizzy Gillespie",
+        "title": "Salt Peanuts",
+        "why": "Two-feel to walking switch"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Building Walking Bass Lines, 1995",
+        "url": "",
+        "supports": "skeleton, harmony, phrase_ends"
+      },
+      {
+        "source": "FiloBass jazz bassline corpus, 2023",
+        "url": "https://zenodo.org/records/10069709",
+        "supports": "harmony, variation"
+      },
+      {
+        "source": "Ray Brown Aligned Basslines, 2025",
+        "url": "https://huggingface.co/datasets/xavriley/RayBrownAlignedBasslines",
+        "supports": "sections, interplay, dynamics, timing"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Jazz/Bass/two-feel",
+    "genre": "Jazz",
+    "instrument": "Bass",
+    "style": "two-feel",
+    "app_id": "jazzTwoFeel",
+    "also_called": [
+      "two-beat bass",
+      "half-note bass"
+    ],
+    "era_region": "US, 1935 to present",
+    "tempo_bpm": [
+      100,
+      220
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 62%; the bass plays half notes",
+    "setup": "Upright bass with a warm, round sound, played near the fingerboard for a soft attack",
+    "skeleton": "Root on beat 1 held for two beats, fifth or third on beat 3 held, and a chromatic approach in beat 4. The half-note pulse leaves a wide pocket and marks the chord once per half bar.",
+    "figure_length_bars": 1,
+    "repetition": "The half-note pattern repeats steadily; the approach note changes with the chord.",
+    "variation": "The beat-3 note becomes the third or seventh, the approach becomes a two-note run, and an octave root lifts the second half of the bar.",
+    "phrase_ends": "Bar 4 gets a single chromatic approach in beat 4; bar 8 walks in half notes then adds a two-note pickup into the next section.",
+    "sections": {
+      "intro": "Half-note pedal under a piano intro",
+      "verse": "Two-feel throughout the head",
+      "pre_chorus": "Not used; the last 2 bars add a chromatic push",
+      "chorus": "Often switches to walking for the solo",
+      "bridge": "Back to two-feel for contrast",
+      "breakdown": "Holds a root",
+      "solo": "Two-feel under a ballad or a long-note solo",
+      "outro": "Final two-beat tonic and a ring-out"
+    },
+    "dynamics": "Beat 1 at 7 to 8, beat 3 at 6 to 7, approach at 5.",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Root and fifth as the frame, third or seventh for colour, chromatic approach into the next chord; no walking density.",
+    "interplay": "The half notes leave room for the piano and drums; the drummer marks 2 and 4; the bass locks with the bass-drum feathering and the ride pulse.",
+    "fake_signs": [
+      "Half notes with no approach, so changes arrive by teleport",
+      "Walking density in a two-feel arrangement",
+      "Every bar the same root-fifth shape",
+      "Notes clipped short instead of ringing for two beats"
+    ],
+    "references": [
+      {
+        "artist": "Count Basie Orchestra",
+        "title": "Lester Leaps In",
+        "why": "Two-beat bass under a riff head"
+      },
+      {
+        "artist": "Oscar Peterson Trio",
+        "title": "C Jam Blues",
+        "why": "Two-feel that switches to walking"
+      },
+      {
+        "artist": "Ray Brown Trio",
+        "title": "Blue Monk",
+        "why": "Half-note pulse with chromatic approaches"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Building Walking Bass Lines, 1995",
+        "url": "",
+        "supports": "skeleton, harmony, phrase_ends"
+      },
+      {
+        "source": "Ray Brown Aligned Basslines, 2025",
+        "url": "https://huggingface.co/datasets/xavriley/RayBrownAlignedBasslines",
+        "supports": "sections, interplay, dynamics, timing"
+      },
+      {
+        "source": "Steve Gilmore Aligned Basslines, 2025",
+        "url": "https://huggingface.co/datasets/xavriley/SteveGilmoreAlignedBasslines",
+        "supports": "variation, repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Jazz/Bass/ballad-brushes",
+    "genre": "Jazz",
+    "instrument": "Bass",
+    "style": "ballad-brushes",
+    "app_id": null,
+    "also_called": [
+      "ballad bass",
+      "slow swing bass"
+    ],
+    "era_region": "US, 1940 to present",
+    "tempo_bpm": [
+      50,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "slow swing, long eighth about 64%; the bass plays long notes",
+    "setup": "Upright bass, soft pizzicato near the fingerboard, no click; the note must ring for a whole bar",
+    "skeleton": "Whole-note root under the first bar, half-note root and fifth in the next, and a chromatic approach in the last beat before a change. The bass is a harmonic floor, not a motor.",
+    "figure_length_bars": 2,
+    "repetition": "The long notes repeat for 2 or 4 bars; the line moves only when the harmony moves.",
+    "variation": "The fifth arrives on beat 3, the root moves up an octave, and the approach becomes a slow two-note descent.",
+    "phrase_ends": "Bar 4 gets one chromatic approach in beat 4; bar 8 gets a half-note walk into the next section, never a fast run.",
+    "sections": {
+      "intro": "Root pedal under a rubato piano intro",
+      "verse": "Whole and half notes under the melody",
+      "pre_chorus": "Not used; the last 2 bars add a single approach",
+      "chorus": "Solo: the bass may walk slowly, but stays sparse",
+      "bridge": "Pedal or long notes",
+      "breakdown": "Lays out",
+      "solo": "Long notes under the soloist",
+      "outro": "Final root held, then silence"
+    },
+    "dynamics": "Every note 4 to 6; no accent above 6.",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Root, fifth and third in long values; chromatic approach only in the last beat; no scale runs.",
+    "interplay": "The brush sweep is the time; the bass holds the harmony and leaves the piano's upper register free; the drummer and bass never crowd the voice.",
+    "fake_signs": [
+      "Busy walking at 60 BPM",
+      "Every note clipped short",
+      "Root on every beat with no long values",
+      "No approach into chord changes"
+    ],
+    "references": [
+      {
+        "artist": "Miles Davis",
+        "title": "Blue in Green",
+        "why": "Long bass notes under brushes"
+      },
+      {
+        "artist": "Ben Webster",
+        "title": "My Funny Valentine",
+        "why": "Sparse ballad bass"
+      },
+      {
+        "artist": "Bill Evans",
+        "title": "Waltz for Debby",
+        "why": "Bass holding long values"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rufus Reid, The Evolving Bassist, 1974",
+        "url": "",
+        "supports": "skeleton, dynamics, register"
+      },
+      {
+        "source": "Ray Brown Aligned Basslines, 2025",
+        "url": "https://huggingface.co/datasets/xavriley/RayBrownAlignedBasslines",
+        "supports": "interplay, timing, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "high",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Bass/jazz-waltz",
+    "genre": "Jazz",
+    "instrument": "Bass",
+    "style": "jazz-waltz",
+    "app_id": null,
+    "also_called": [
+      "three-four walking",
+      "waltz bass"
+    ],
+    "era_region": "US, 1955 to present",
+    "tempo_bpm": [
+      120,
+      200
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60-66% in 3/4",
+    "setup": "Upright bass, standard jazz setup, clear attack for three beats per bar",
+    "skeleton": "Root on beat 1, third or fifth on beat 2, chromatic approach on beat 3. Three quarter notes per bar, the third one leading into the next downbeat.",
+    "figure_length_bars": 1,
+    "repetition": "The three-beat shape repeats; note choice changes with the chord.",
+    "variation": "The beat-2 note becomes the seventh, the beat-3 approach becomes a two-note run, and an octave root lifts the bar.",
+    "phrase_ends": "Bar 4 gets a short chromatic push on beat 3; bar 8 walks through beats 2 and 3 into the next section.",
+    "sections": {
+      "intro": "Root pedal for 4 bars",
+      "verse": "Walking in three under the head",
+      "pre_chorus": "Not used",
+      "chorus": "Solo: the three-beat walk continues, more motion",
+      "bridge": "Two-feel in three for contrast",
+      "breakdown": "Holds a root",
+      "solo": "Walks under the soloist",
+      "outro": "Final beat-1 root"
+    },
+    "dynamics": "Beat 1 at 7, beat 2 at 6, beat 3 at 5.",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Chord tone on 1, chord tone or seventh on 2, chromatic approach on 3; dorian and mixolydian colour.",
+    "interplay": "The three-beat walk locks with the waltz ride and the hi-hat foot on 2 and 3; leaves the piano's comp on 2 clear.",
+    "fake_signs": [
+      "The same three-note shape every bar",
+      "Root on 1 and 2",
+      "No approach on beat 3",
+      "4/4 walking squeezed into 3/4"
+    ],
+    "references": [
+      {
+        "artist": "Bill Evans",
+        "title": "Waltz for Debby",
+        "why": "Walking bass in 3/4"
+      },
+      {
+        "artist": "John Coltrane",
+        "title": "Afro Blue",
+        "why": "3/4 bass pulse"
+      },
+      {
+        "artist": "Dave Brubeck",
+        "title": "Kathy's Waltz",
+        "why": "Light waltz bass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Building Walking Bass Lines, 1995",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Jazz Trio Database bass onsets, 2024",
+        "url": "https://github.com/HuwCheston/Jazz-Trio-Database",
+        "supports": "repetition, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Jazz/Bass/hard-bop",
+    "genre": "Jazz",
+    "instrument": "Bass",
+    "style": "hard-bop",
+    "app_id": null,
+    "also_called": [
+      "soul-jazz bass",
+      "bluesy walking"
+    ],
+    "era_region": "US, 1955 to 1968",
+    "tempo_bpm": [
+      130,
+      260
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60-64% with a backbeat above",
+    "setup": "Upright bass with a fat, slightly amplified sound; the line must cut through a loud band",
+    "skeleton": "Quarter notes. Root on 1, minor third or fourth on 2, flat seventh on 3, chromatic approach on 4. The line leans on the blues and locks with the snare backbeat on 2 and 4.",
+    "figure_length_bars": 1,
+    "repetition": "Each bar is new, but the blues grammar repeats across the form.",
+    "variation": "The flat seventh and fourth swap, the approach becomes a two-note run, and the line climbs an octave for the shout chorus.",
+    "phrase_ends": "Bar 4 gets a bluesy flat-fifth or flat-seventh push in beat 4; bar 8 runs a chromatic climb into the next section.",
+    "sections": {
+      "intro": "Riff or blues pedal for 4 bars",
+      "verse": "Walking under the head with a strong beat 1",
+      "pre_chorus": "Not used; the last 2 bars push",
+      "chorus": "Shout: more motion and a higher register",
+      "bridge": "Two-feel or a pedal",
+      "breakdown": "Lays out for a drum trade",
+      "solo": "Walks under a bluesy solo, occasional double stops",
+      "outro": "Riff tag and a final root"
+    },
+    "dynamics": "Beat 1 at 8, beat 3 at 7, beats 2 and 4 at 5 to 6.",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Blues scale and mixolydian colour; flat third, fourth and flat seventh as passing tones; chromatic approach on beat 4.",
+    "interplay": "Locks with the kick on beat 1 and the snare backbeat on 2 and 4; the piano comps with weight; the bass leaves the horn riffs clear.",
+    "fake_signs": [
+      "Bebop lines with no blues inflection",
+      "No lock with the backbeat",
+      "Every bar starts on the root",
+      "No dynamic lift in the shout chorus"
+    ],
+    "references": [
+      {
+        "artist": "Art Blakey and The Jazz Messengers",
+        "title": "Moanin'",
+        "why": "Bluesy walking under a hard-bop head"
+      },
+      {
+        "artist": "Horace Silver",
+        "title": "Song for My Father",
+        "why": "Bass riff and walking line"
+      },
+      {
+        "artist": "Lee Morgan",
+        "title": "The Sidewinder",
+        "why": "Laid-back hard-bop bass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Building Walking Bass Lines, 1995",
+        "url": "",
+        "supports": "skeleton, sections, interplay, harmony"
+      },
+      {
+        "source": "FiloBass jazz bassline corpus, 2023",
+        "url": "https://zenodo.org/records/10069709",
+        "supports": "harmony, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Jazz/Bass/modal",
+    "genre": "Jazz",
+    "instrument": "Bass",
+    "style": "modal",
+    "app_id": null,
+    "also_called": [
+      "modal bass",
+      "vamp bass",
+      "pedal bass"
+    ],
+    "era_region": "US, 1958 to 1975",
+    "tempo_bpm": [
+      100,
+      200
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "light swing about 58-64%",
+    "setup": "Upright bass, warm sound, low action for long pedals",
+    "skeleton": "Either a pedal on the root with occasional fifth and flat seventh, or a modal walk that uses root, second, fourth and fifth and avoids the third. Beat 1 is the root; the line circles the mode rather than resolving.",
+    "figure_length_bars": 2,
+    "repetition": "The vamp repeats for 8 or 16 bars; the bass varies the cell every 2 or 4 bars.",
+    "variation": "The pedal moves to the fifth, the flat seventh replaces the fourth, and the cell climbs an octave for the solo.",
+    "phrase_ends": "Bar 4 gets a short fourth-to-fifth push; bar 8 gets a two-beat climb into the next mode.",
+    "sections": {
+      "intro": "Root pedal for 4 to 8 bars",
+      "verse": "Vamp under the head",
+      "pre_chorus": "Not used",
+      "chorus": "Solo: the pedal continues or becomes a modal walk",
+      "bridge": "A shift to a related mode",
+      "breakdown": "Pedal only",
+      "solo": "Circles the mode, avoids functional cadences",
+      "outro": "Final pedal and silence"
+    },
+    "dynamics": "Beat 1 at 7, other beats 5 to 6; the pedal stays even.",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Dorian or mixolydian; second, fourth and flat seventh as colour; the third is used sparingly so the mode stays open.",
+    "interplay": "The pedal anchors the vamp; the piano's quartal voicings sit above; the drummer's cross-rhythms work against the bass's steady pulse.",
+    "fake_signs": [
+      "Functional ii-V walking over a static mode",
+      "Major third on a minor modal chord",
+      "The pedal changes every bar",
+      "No variation across 16 bars"
+    ],
+    "references": [
+      {
+        "artist": "Miles Davis",
+        "title": "So What",
+        "why": "Pedal bass and modal walk"
+      },
+      {
+        "artist": "John Coltrane",
+        "title": "Impressions",
+        "why": "Modal vamp bass"
+      },
+      {
+        "artist": "Herbie Hancock",
+        "title": "Maiden Voyage",
+        "why": "Sus vamp with a pedal bass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Building Walking Bass Lines, 1995",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "FiloBass jazz bassline corpus, 2023",
+        "url": "https://zenodo.org/records/10069709",
+        "supports": "variation, repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Jazz/Bass/straight-eighth",
+    "genre": "Jazz",
+    "instrument": "Bass",
+    "style": "straight-eighth",
+    "app_id": null,
+    "also_called": [
+      "even-eighth bass",
+      "ECM bass"
+    ],
+    "era_region": "US and Europe, 1965 to present",
+    "tempo_bpm": [
+      100,
+      220
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; even eighths and quarters",
+    "setup": "Upright bass, clear modern sound, moderate action",
+    "skeleton": "Quarter-note walk with even eighths available for fills. Root on 1, third or seventh on 2, fifth on 3, approach on 4. The line is straighter and less triplet-based than swing; syncopated eighth figures can replace the walk for a bar.",
+    "figure_length_bars": 2,
+    "repetition": "The walk repeats its shape across 4 or 8 bars; the rhythm stays even.",
+    "variation": "An eighth-note push on the 'and' of 2, a two-note approach on beat 4, an octave on beat 3.",
+    "phrase_ends": "Bar 4 gets a two-note eighth pickup; bar 8 gets a four-note run across beats 3 and 4.",
+    "sections": {
+      "intro": "Pedal or a written vamp",
+      "verse": "Even-quarter walk under the head",
+      "pre_chorus": "The last 2 bars build with eighth notes",
+      "chorus": "Solo: the walk continues, occasional syncopated figures",
+      "bridge": "A written stop-time or metric shift",
+      "breakdown": "Holds a pedal",
+      "solo": "Walks with even eighths under the soloist",
+      "outro": "Written hit or a vamp fade"
+    },
+    "dynamics": "Beat 1 at 7, beat 3 at 6, offbeats at 4 to 5.",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Chord tones on strong beats, diatonic passing tones, fewer chromatic approaches than bebop; sus and quartal colour on modal tunes.",
+    "interplay": "Locks with the even ride and the light backbeat; leaves the piano's quartal comping space; follows written hits.",
+    "fake_signs": [
+      "Swung eighths in a straight-eighth tune",
+      "Rock root-fifth instead of a walk",
+      "No written-hit awareness",
+      "Every bar identical"
+    ],
+    "references": [
+      {
+        "artist": "Herbie Hancock",
+        "title": "Maiden Voyage",
+        "why": "Even-eighth bass under sus harmony"
+      },
+      {
+        "artist": "Wayne Shorter",
+        "title": "Speak No Evil",
+        "why": "Straight-eighth walking"
+      },
+      {
+        "artist": "Joe Henderson",
+        "title": "Inner Urge",
+        "why": "Fast even eighths"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Building Walking Bass Lines, 1995",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Jazz Trio Database bass onsets, 2024",
+        "url": "https://github.com/HuwCheston/Jazz-Trio-Database",
+        "supports": "repetition, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Bass/new-orleans-second-line",
+    "genre": "Jazz",
+    "instrument": "Bass",
+    "style": "new-orleans-second-line",
+    "app_id": null,
+    "also_called": [
+      "second-line bass",
+      "brass-band bass"
+    ],
+    "era_region": "New Orleans, US, 1900 to present",
+    "tempo_bpm": [
+      90,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; march 16th feel",
+    "setup": "Upright or electric bass with a round, percussive attack; in a brass band the tuba or sousaphone takes the role",
+    "skeleton": "Root on beat 1 held through beat 2, fifth on beat 3, chromatic approach and flat seventh pickup on the 'and' of 4. The line has a march bounce: beat 2 is lighter than beat 1, and the pickup pushes into the next bar.",
+    "figure_length_bars": 2,
+    "repetition": "The two-beat pattern repeats; the pickup changes with the chord.",
+    "variation": "An eighth-note second on beat 2, a flat seventh on the 'and' of 3, an octave root on beat 3.",
+    "phrase_ends": "Bar 4 gets a flat-seventh pickup; bar 8 gets a four-note march run into the next section.",
+    "sections": {
+      "intro": "Tuba or bass pedal under a drum cadence",
+      "verse": "Two-beat march bass under the head",
+      "pre_chorus": "Not used; a drum break takes its place",
+      "chorus": "Full band with a busier pickup",
+      "bridge": "Stop-time or a bass break",
+      "breakdown": "Bass and drums only",
+      "solo": "Two-beat under the soloist",
+      "outro": "Final tonic and a drum roll"
+    },
+    "dynamics": "Beat 1 at 8, beat 3 at 6, pickups at 5 to 6.",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Root and fifth frame, second and flat seventh for the march colour, chromatic approach into the next chord.",
+    "interplay": "Locks with the bass drum on 1 and 3; the snare cadence fills the space above; the piano vamps stride or boogie.",
+    "fake_signs": [
+      "Rock root-fifth with no march lilt",
+      "No pickup at the end of the bar",
+      "Even 8th-note rock pulse",
+      "Too much chromatic bebop in a parade tune"
+    ],
+    "references": [
+      {
+        "artist": "The Meters",
+        "title": "Cissy Strut",
+        "why": "New Orleans bass and drum dialogue"
+      },
+      {
+        "artist": "Rebirth Brass Band",
+        "title": "Do Whatcha Wanna",
+        "why": "Second-line two-beat bass"
+      },
+      {
+        "artist": "Preservation Hall Jazz Band",
+        "title": "When the Saints Go Marching In",
+        "why": "Traditional march bass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Building Walking Bass Lines, 1995",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Stanton Moore, Groove Alchemy, 2010",
+        "url": "",
+        "supports": "interplay, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "high",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Bass/gypsy-jazz",
+    "genre": "Jazz",
+    "instrument": "Bass",
+    "style": "gypsy-jazz",
+    "app_id": null,
+    "also_called": [
+      "jazz manouche bass",
+      "hot club bass"
+    ],
+    "era_region": "France and Europe, 1930 to present",
+    "tempo_bpm": [
+      140,
+      280
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 62-66%",
+    "setup": "Upright bass with a percussive attack, often amplified; the sound must cut through acoustic guitars",
+    "skeleton": "Root on beat 1 for two beats, fifth or octave root on beat 3 for two beats, chromatic approach in beat 4. The two-feel is strict and dance-like; the bass drives the tempo for the guitars.",
+    "figure_length_bars": 1,
+    "repetition": "The two-beat pattern repeats for the whole tune; only the approach changes.",
+    "variation": "An octave root on beat 3, a third instead of the fifth, a two-note chromatic approach in beat 4.",
+    "phrase_ends": "Bar 4 gets a chromatic approach in beat 4; bar 8 adds a two-note pickup into the next section.",
+    "sections": {
+      "intro": "Four bars of two-feel under a guitar cadenza",
+      "verse": "Two-feel under the melody",
+      "pre_chorus": "Not used",
+      "chorus": "Solo: the same two-feel, slightly more motion",
+      "bridge": "A minor or key-change section",
+      "breakdown": "Bass and guitar only",
+      "solo": "Two-feel under the violin or guitar",
+      "outro": "Final tonic and a guitar flourish"
+    },
+    "dynamics": "Beat 1 at 8, beat 3 at 7, approach at 5 to 6.",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Root and fifth frame; major third on dominant chords; chromatic approach into the next chord; no bebop density.",
+    "interplay": "The bass and la pompe guitar lock on 1 and 3; the violin floats above; the bass sets the tempo and never crowds the soloist.",
+    "fake_signs": [
+      "Bebop walking density",
+      "Sustained notes with no two-beat pulse",
+      "No chromatic approach",
+      "Tempo drifts because the bass is not driving"
+    ],
+    "references": [
+      {
+        "artist": "Django Reinhardt",
+        "title": "Minor Swing",
+        "why": "Driving two-feel under la pompe"
+      },
+      {
+        "artist": "Django Reinhardt",
+        "title": "Nuages",
+        "why": "Slow two-feel and chromatic approach"
+      },
+      {
+        "artist": "The Rosenberg Trio",
+        "title": "Caravan",
+        "why": "Modern gypsy-jazz bass pulse"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Building Walking Bass Lines, 1995",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Michael Dregni, Django: The Life and Music of a Gypsy Legend, 2004",
+        "url": "",
+        "supports": "era_region, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Bass/big-band",
+    "genre": "Jazz",
+    "instrument": "Bass",
+    "style": "big-band",
+    "app_id": null,
+    "also_called": [
+      "orchestra bass",
+      "swing band bass"
+    ],
+    "era_region": "US, 1935 to present",
+    "tempo_bpm": [
+      100,
+      260
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60-66%",
+    "setup": "Upright bass, strong amplification, a sound that reads through a loud horn section",
+    "skeleton": "Walking quarters: root on 1, third or seventh on 2, fifth on 3, chromatic approach on 4. The line locks with the drummer's kick on written accents and keeps the quarter pulse steady under the ensemble.",
+    "figure_length_bars": 1,
+    "repetition": "Each bar is new; the same harmonic cell returns at the same point in the chart.",
+    "variation": "The line simplifies under dense horn writing, adds chromatic motion in solo choruses, and climbs for shout choruses.",
+    "phrase_ends": "Bar 4 gets a short chromatic push in beat 4; bar 8 follows the written ensemble figure with a chromatic climb.",
+    "sections": {
+      "intro": "Written figure with a root pedal",
+      "verse": "Head or soli with a steady walk",
+      "pre_chorus": "The last 2 bars follow the written build",
+      "chorus": "Shout: more motion, higher register, lock with the kick",
+      "bridge": "Solo chorus, lighter walk",
+      "breakdown": "Band out, bass pedals",
+      "solo": "Walks under the soloist, follows the chart",
+      "outro": "Final written hit, then a root"
+    },
+    "dynamics": "Beat 1 at 8, beat 3 at 7, passing notes at 5 to 6; simplify under dense writing.",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Chord tones on 1 and 3, chromatic approaches on 2 and 4; follow the written chord quality, including half-diminished and altered dominants.",
+    "interplay": "Locks with the kick on the chart accents; the piano comps sparsely; the bass is the harmonic floor under the sections.",
+    "fake_signs": [
+      "Busy lines that fight the horn writing",
+      "No lock with the written kicks",
+      "Same dynamic in solo and shout choruses",
+      "Wrong chord quality on half-diminished bars"
+    ],
+    "references": [
+      {
+        "artist": "Count Basie Orchestra",
+        "title": "Corner Pocket",
+        "why": "Bass locking with a riff chart"
+      },
+      {
+        "artist": "Thad Jones and Mel Lewis",
+        "title": "Us",
+        "why": "Modern big-band bass under dense writing"
+      },
+      {
+        "artist": "Duke Ellington",
+        "title": "Cotton Tail",
+        "why": "Walking under a shout chorus"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Building Walking Bass Lines, 1995",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Sammy Nestico, The Complete Arranger, 1993",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Jazz/Bass/jazz-fusion-4-4",
+    "genre": "Jazz",
+    "instrument": "Bass",
+    "style": "jazz-fusion-4-4",
+    "app_id": null,
+    "also_called": [
+      "fusion bass",
+      "electric jazz bass"
+    ],
+    "era_region": "US and UK, 1969 to 1985",
+    "tempo_bpm": [
+      90,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths",
+    "setup": "Electric bass, roundwounds, active or passive, fingers with occasional slaps and slides; a clean amp with compression",
+    "skeleton": "Root on 1 with a 16th push on the 'a' of 1, fifth on the 'and' of 2, flat seventh on the 'and' of 3, chromatic approach on the 'a' of 4. The line locks with the syncopated kick and plays short, percussive notes.",
+    "figure_length_bars": 2,
+    "repetition": "The 2-bar vamp repeats for 4 or 8 bars.",
+    "variation": "Octave pops, a slide into beat 1, a 16th-note run at the end of the phrase, a muted ghost on the 'e' of 2.",
+    "phrase_ends": "Bar 4 gets a two-note 16th pickup; bar 8 gets a slide or a four-note run into the next section.",
+    "sections": {
+      "intro": "Vamp with drums for 4 bars",
+      "verse": "Syncopated line under the head",
+      "pre_chorus": "The last 2 bars build with 16th notes",
+      "chorus": "Solo: more octaves and slides, busier kick lock",
+      "bridge": "Half-time or odd-meter section",
+      "breakdown": "Bass and drums only",
+      "solo": "Plays the vamp with fills",
+      "outro": "Written hit or a fade"
+    },
+    "dynamics": "Beat 1 at 8, syncopated notes at 6 to 7, ghosts at 2 to 3.",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Root, fifth, flat seventh and ninth; chromatic approach on the last 16th; dorian and mixolydian colour.",
+    "interplay": "Lock with the kick's 16th syncopations; leave the Rhodes midrange free; drive the vamp without crowding the soloist.",
+    "fake_signs": [
+      "Root-fifth rock bass with no syncopation",
+      "Long sustained notes in a 16th-note vamp",
+      "No octave or slide vocabulary",
+      "The same line under every section"
+    ],
+    "references": [
+      {
+        "artist": "Herbie Hancock",
+        "title": "Chameleon",
+        "why": "Syncopated fusion bass under a 16th vamp"
+      },
+      {
+        "artist": "Weather Report",
+        "title": "Birdland",
+        "why": "Melodic fusion bass line"
+      },
+      {
+        "artist": "The Brecker Brothers",
+        "title": "Some Skunk Funk",
+        "why": "Fast fusion bass and kick lock"
+      }
+    ],
+    "sources": [
+      {
+        "source": "John Patitucci, John Patitucci Electric Bass, 1996",
+        "url": "",
+        "supports": "skeleton, harmony, dynamics"
+      },
+      {
+        "source": "Rick Latham, Advanced Funk Studies, 1980",
+        "url": "",
+        "supports": "variation, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Bass/jazz-fusion-7-4",
+    "genre": "Jazz",
+    "instrument": "Bass",
+    "style": "jazz-fusion-7-4",
+    "app_id": null,
+    "also_called": [
+      "seven-four fusion bass",
+      "odd-meter fusion bass"
+    ],
+    "era_region": "US, 1970 to 1980",
+    "tempo_bpm": [
+      80,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "7/4",
+        "grouping": "16+12"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths",
+    "setup": "Electric bass, roundwounds, fingers, clean compression",
+    "skeleton": "The bar is 4+3. Root on beat 1, fifth on beat 3, root on beat 5, flat seventh on the 'and' of 6, chromatic approach in the last beat. The riff marks the 4-group first and turns the 3-group.",
+    "figure_length_bars": 2,
+    "repetition": "The 2-bar riff repeats; the turn at the end of the 3-group varies.",
+    "variation": "The fifth becomes the ninth, the flat seventh moves to the 'a' of 6, the approach becomes a two-note run.",
+    "phrase_ends": "Bar 4 gets a short 16th turn in the 3-group; bar 8 gets a four-note run across the tag.",
+    "sections": {
+      "intro": "Bass riff states the 7/4 for 4 bars",
+      "verse": "Riff under the head",
+      "pre_chorus": "The last 2 bars build through the 3-group",
+      "chorus": "Solo: the riff continues with octaves",
+      "bridge": "A 4/4 or half-time section",
+      "breakdown": "Bass and drums only",
+      "solo": "Keeps the 4+3 and adds fills in the tag",
+      "outro": "Final group-boundary hit"
+    },
+    "dynamics": "Group starts at 8, inside notes at 6, tag at 5.",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Root, fifth, ninth and flat seventh; the line marks the group boundary rather than running scales.",
+    "interplay": "Locks with the kick on the 4+3 boundary; the keys comp on the group starts; the drummer's tag fill must leave the bass riff clear.",
+    "fake_signs": [
+      "A 4/4 riff with three beats added at the end",
+      "No marking of the 4+3 boundary",
+      "Scale runs that ignore the grouping",
+      "The riff resets at the bar line"
+    ],
+    "references": [
+      {
+        "artist": "Mahavishnu Orchestra",
+        "title": "The Dance of Maya",
+        "why": "7/4 riff with a 4+3 grouping"
+      },
+      {
+        "artist": "Dave Brubeck Quartet",
+        "title": "Unsquare Dance",
+        "why": "7/8 odd-meter language"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated 7/4 fusion bass method found; the grouping map and recordings are the support",
+        "url": "",
+        "supports": "skeleton, sections, interplay, harmony"
+      },
+      {
+        "source": "John Patitucci, John Patitucci Electric Bass, 1996",
+        "url": "",
+        "supports": "setup, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "Jazz/Bass/jazz-fusion-11-4",
+    "genre": "Jazz",
+    "instrument": "Bass",
+    "style": "jazz-fusion-11-4",
+    "app_id": null,
+    "also_called": [
+      "eleven-four fusion bass",
+      "additive fusion bass"
+    ],
+    "era_region": "US and Europe, 1970 to present",
+    "tempo_bpm": [
+      70,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "11/4",
+        "grouping": "12+12+12+8"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths",
+    "setup": "Electric bass, roundwounds, fingers, clean compression",
+    "skeleton": "The bar is 3+3+3+2. Root on beat 1, fifth on beat 4, root on beat 7, flat seventh on beat 10, chromatic approach in the final 2-beat tag. The riff marks the three long groups and turns the tag.",
+    "figure_length_bars": 2,
+    "repetition": "The 2-bar riff repeats; the tag carries the variation.",
+    "variation": "The fifth becomes the ninth, the flat seventh moves into the tag, the approach becomes a two-note run.",
+    "phrase_ends": "Bar 4 gets a short tag fill; bar 8 gets a four-note run across the tag.",
+    "sections": {
+      "intro": "Bass ostinato for 4 bars",
+      "verse": "Riff under the head",
+      "pre_chorus": "The last 2 bars build through the tag",
+      "chorus": "Solo: the ostinato continues with octaves",
+      "bridge": "A 4/4 or 7/4 section",
+      "breakdown": "Bass and drums only",
+      "solo": "Keeps the 3+3+3+2 and fills the tag",
+      "outro": "Final tag hit"
+    },
+    "dynamics": "Group starts at 8, inside notes at 6, tag at 5.",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Root, fifth, ninth and flat seventh; the line marks the 3-beat groups and the tag.",
+    "interplay": "Locks with the kick on each group start; the keys comp on the group starts; the drummer fills only the tag.",
+    "fake_signs": [
+      "The bar played as 4+4+3",
+      "A 4/4 riff with three beats added",
+      "No marking of the tag",
+      "Scale runs that ignore the grouping"
+    ],
+    "references": [
+      {
+        "artist": "Don Ellis Orchestra",
+        "title": "Bulgarian Bulge",
+        "why": "11/8 additive jazz language"
+      },
+      {
+        "artist": "Mahavishnu Orchestra",
+        "title": "The Dance of Maya",
+        "why": "Odd-meter fusion vocabulary"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated 11/4 fusion bass method found; the grouping map and recordings are the support",
+        "url": "",
+        "supports": "skeleton, sections, interplay, harmony"
+      },
+      {
+        "source": "John Patitucci, John Patitucci Electric Bass, 1996",
+        "url": "",
+        "supports": "setup, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low",
+      "harmony": "low"
+    }
+  }
+]

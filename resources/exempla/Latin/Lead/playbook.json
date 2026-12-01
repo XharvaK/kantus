@@ -1,0 +1,963 @@
+[
+  {
+    "id": "Latin/Lead/salsa",
+    "genre": "Latin",
+    "instrument": "Lead",
+    "style": "salsa",
+    "app_id": null,
+    "also_called": [
+      "coro melody",
+      "montuno lead"
+    ],
+    "era_region": "Cuba and New York, about 1960 to the present",
+    "tempo_bpm": [
+      160,
+      220
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, the line is barred to the clave",
+    "setup": "Trumpet, flute or lead voice, close and bright; the lead states the coro and leaves the montuno to the piano",
+    "skeleton": "A short coro melody in A minor pentatonic: a pickup on the 'e' of 1, answers on beats 2, 3 and 4, and beat 1 left to the voice and the piano. The line is barred to the 2-3 clave, so its accents move with the direction.",
+    "figure_length_bars": 1,
+    "repetition": "The one-bar phrase repeats under the coro; the lead changes the words and the ending, not the shape.",
+    "variation": "The last note climbs to the octave, the line moves to the ninth at the coro, or the lead drops out for a bar and lets the coro answer alone.",
+    "phrase_ends": "The last bar of a phrase turns around on the octave and lands on the root on the 'and' of 4; the lead never sings through the coro's answer.",
+    "sections": {
+      "intro": "The lead states the coro alone, 4 to 8 bars",
+      "verse": "The lead sings the verse and leaves beat 1 to the piano",
+      "pre_chorus": "A pickup on the 'and' of 4 into the coro",
+      "chorus": "Coro: the lead trades with the coro",
+      "bridge": "Mambo: the lead plays short riffs with the brass",
+      "breakdown": "The lead alone over the clave",
+      "solo": "The lead solos over the montuno",
+      "outro": "A final phrase and a unison corte"
+    },
+    "dynamics": "Verse 5 to 6, coro 7 to 8; the lead is the loudest melody and the accents fall with the clave.",
+    "register": "MIDI 55..84 (G3 to C6; middle C = 60 = C3)",
+    "harmony": "A minor pentatonic with the ninth and fourth as colour; the lead avoids the minor third over E7 and keeps the phrase inside one octave in the verse.",
+    "interplay": "Trades with the coro and the brass; leaves the montuno to the piano and the low register to the bass.",
+    "fake_signs": [
+      "A line that ignores the clave direction",
+      "The lead singing through the coro's answer",
+      "A scale run on every chord change",
+      "The same phrase in verse and coro with no register lift",
+      "A wide vibrato on every coro note"
+    ],
+    "references": [
+      {
+        "artist": "Celia Cruz with La Sonora Matancera",
+        "title": "Yerbero Moderno",
+        "why": "A coro lead that leaves space for the answer"
+      },
+      {
+        "artist": "Tito Puente",
+        "title": "El Cayuco",
+        "why": "A short riff that locks with the bell"
+      },
+      {
+        "artist": "Eddie Palmieri",
+        "title": "Vamonos Pa'l Monte",
+        "why": "The lead opening up in the mambo"
+      },
+      {
+        "artist": "Ruben Blades and Willie Colon",
+        "title": "Pedro Navaja",
+        "why": "A conversational lead over a long coro"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Latin/Lead/son-montuno",
+    "genre": "Latin",
+    "instrument": "Lead",
+    "style": "son-montuno",
+    "app_id": null,
+    "also_called": [
+      "son lead",
+      "tres melody"
+    ],
+    "era_region": "Cuba, about 1920 to 1960, revived from the 1990s",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a relaxed feel",
+    "setup": "Trumpet or lead voice, soft and close; the lead states the verse and leaves the montuno to the coro",
+    "skeleton": "A sparse descending phrase: a held root, a fifth, a minor third and a fifth, one note per beat, with the rests left for the voice and the tres. The lead stays in the middle register and never fills the bar.",
+    "figure_length_bars": 1,
+    "repetition": "The phrase repeats with the chord changes; the lead drops out for the montuno and returns at the mambo.",
+    "variation": "The last note drops from the fifth to the second, or the lead holds the root for a whole bar at the coda.",
+    "phrase_ends": "The last bar of the verse ends on the root held through the 'a' of 4; the montuno is left to the coro.",
+    "sections": {
+      "intro": "The lead states the verse alone, 4 bars",
+      "verse": "The lead sings over the tres, sparse",
+      "pre_chorus": "A pickup on the 'and' of 4 into the montuno",
+      "chorus": "Montuno: the coro takes over, the lead out",
+      "bridge": "Mambo: the lead plays a short riff with the brass",
+      "breakdown": "The lead alone over the tres",
+      "solo": "The lead trades with the tres",
+      "outro": "The coro repeats, then a soft final note"
+    },
+    "dynamics": "Verse 3 to 5, montuno 0, mambo 5 to 6; the lead is always under the voice and leaves the guajeo to the tres.",
+    "register": "MIDI 55..84 (G3 to C6; middle C = 60 = C3)",
+    "harmony": "A minor scale with the minor third and sixth as colour; the lead avoids the major third and keeps the phrase inside a sixth in the verse.",
+    "interplay": "Trades with the tres and the coro; leaves the guajeo to the guitar and the low register to the bass.",
+    "fake_signs": [
+      "Salsa density in the verse",
+      "A scale run through every verse",
+      "The lead playing through the montuno",
+      "The same phrase in verse and mambo",
+      "A bright, loud trumpet in the verse"
+    ],
+    "references": [
+      {
+        "artist": "Compay Segundo",
+        "title": "Chan Chan",
+        "why": "A sparse lead over a tres guajeo"
+      },
+      {
+        "artist": "Beny More",
+        "title": "Bonito y Sabroso",
+        "why": "The lead handing the montuno to the coro"
+      },
+      {
+        "artist": "Buena Vista Social Club",
+        "title": "El Cuarto de Tula",
+        "why": "A conversational lead in a long coro"
+      },
+      {
+        "artist": "Arsenio Rodriguez",
+        "title": "La Vida es un Sueno",
+        "why": "The lead trading with the tres"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Latin/Lead/cha-cha-cha",
+    "genre": "Latin",
+    "instrument": "Lead",
+    "style": "cha-cha-cha",
+    "app_id": null,
+    "also_called": [
+      "flute lead",
+      "charanga melody"
+    ],
+    "era_region": "Cuba, about 1950 to 1970, still current",
+    "tempo_bpm": [
+      110,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a light bounce",
+    "setup": "Flute or violin, bright and close; the lead states the melody and the three-note cell",
+    "skeleton": "An ornamented flute line: a pickup on the 'e' of 1, a turn on beat 2, a run up to the octave on beat 3 and the three-note cell at the end of the bar. The line stays light and leaves the comp to the piano and the guiro.",
+    "figure_length_bars": 1,
+    "repetition": "The phrase repeats with the chord changes; the lead and the violins alternate the melody every eight bars.",
+    "variation": "The last answer moves from the minor third to the second, or the lead takes the cell an octave up at the coro.",
+    "phrase_ends": "The last bar of the coro leaves beat 4 to the cell; the lead stops on the final 'a' of 4 and the band lands on beat 1.",
+    "sections": {
+      "intro": "Flute alone, 4 to 8 bars",
+      "verse": "The lead states the verse over the guajira",
+      "pre_chorus": "A pickup on the 'and' of 4 into the flute solo",
+      "chorus": "Coro: the lead trades the cell with the violins",
+      "bridge": "Instrumental: the lead solos over the full groove",
+      "breakdown": "The lead alone over the guiro",
+      "solo": "The lead trades with the piano",
+      "outro": "The cell repeats, then a short light corte"
+    },
+    "dynamics": "Verse 4 to 5, coro 6 to 7; the lead is bright but never louder than the voice and the guiro stays under it.",
+    "register": "MIDI 60..88 (C4 to E6; middle C = 60 = C3)",
+    "harmony": "A minor scale with the minor third, sixth and ninth as colour; the lead avoids the major third in the verse and keeps the ornaments on the weak beats.",
+    "interplay": "Trades with the violins and the piano; leaves the comp and the guiro alone.",
+    "fake_signs": [
+      "Salsa density at cha-cha tempo",
+      "The cell played on every beat",
+      "A scale run in every bar of the verse",
+      "The lead at full volume under the sung verse",
+      "A wide vibrato on every flute note"
+    ],
+    "references": [
+      {
+        "artist": "Enrique Jorrin",
+        "title": "La Enganadora",
+        "why": "The cell in the flute and violins"
+      },
+      {
+        "artist": "Tito Puente",
+        "title": "Oye Como Va",
+        "why": "A flute lead around the guajira"
+      },
+      {
+        "artist": "Richard Egues y la Orquesta Aragon",
+        "title": "El Bodeguero",
+        "why": "Charanga flute over a light bed"
+      },
+      {
+        "artist": "Santana",
+        "title": "Oye Como Va",
+        "why": "A rock arrangement that keeps the cell"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Latin/Lead/mambo",
+    "genre": "Latin",
+    "instrument": "Lead",
+    "style": "mambo",
+    "app_id": null,
+    "also_called": [
+      "mambo trumpet",
+      "lead riff"
+    ],
+    "era_region": "Cuba and New York, about 1948 to 1965",
+    "tempo_bpm": [
+      170,
+      210
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, hard-driving",
+    "setup": "Trumpet lead, open and bright; the lead states the riff and the section answers",
+    "skeleton": "A riff: root, fifth and minor third across beat 1, a fourth and fifth in the middle, an octave on beat 3 and a flat seventh on beat 4 that falls back to the root. The lead is short, rhythmic and cut off before the brass answer.",
+    "figure_length_bars": 1,
+    "repetition": "The riff repeats for the whole theme; the lead changes the last note and the register at the coro.",
+    "variation": "The last note rises from the root to the fifth, or the lead takes the riff an octave up in the mambo.",
+    "phrase_ends": "The last bar of the mambo section ends on the root and the lead cuts with the band on the corte.",
+    "sections": {
+      "intro": "Bell and brass riff, the lead out",
+      "verse": "Theme: the lead states the riff over the band",
+      "pre_chorus": "A pickup on the 'and' of 4",
+      "chorus": "Coro: the lead trades with the coro and the brass",
+      "bridge": "Mambo: the lead solos over the bell and tumbao",
+      "breakdown": "The lead alone over the bell",
+      "solo": "The lead trades with the timbales",
+      "outro": "A final riff and a hard corte"
+    },
+    "dynamics": "Theme 7 to 8, mambo 8 to 9; the lead is the loudest line and every phrase is short enough for the brass to answer.",
+    "register": "MIDI 58..86 (Bb3 to D6; middle C = 60 = C3)",
+    "harmony": "A minor scale with the flat seventh and ninth as colour; the lead avoids the minor third over the major chords of the coro and keeps the riff inside an octave.",
+    "interplay": "Trades with the coro and the brass; leaves the bell and the timbales to the percussion.",
+    "fake_signs": [
+      "A long lyrical line over the mambo",
+      "The lead playing through the brass riff",
+      "A scale run through every brass gap",
+      "The same riff in theme and mambo with no register lift",
+      "A wide vibrato on every trumpet note"
+    ],
+    "references": [
+      {
+        "artist": "Perez Prado",
+        "title": "Mambo No. 5",
+        "why": "A short trumpet riff over a bell"
+      },
+      {
+        "artist": "Tito Rodriguez",
+        "title": "Mama Guela",
+        "why": "The lead trading with a live coro"
+      },
+      {
+        "artist": "Machito and his Afro-Cubans",
+        "title": "Tanga",
+        "why": "A riff over a repeating vamp"
+      },
+      {
+        "artist": "Tito Puente",
+        "title": "Ran Kan Kan",
+        "why": "The lead trading with the timbales"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Latin/Lead/bolero",
+    "genre": "Latin",
+    "instrument": "Lead",
+    "style": "bolero",
+    "app_id": null,
+    "also_called": [
+      "bolero lead",
+      "voice-like line"
+    ],
+    "era_region": "Cuba and Mexico, about 1930 to 1960, still sung",
+    "tempo_bpm": [
+      60,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a triplet subdivision felt as 12/8 over 4/4, no swing",
+    "setup": "Lead voice or a muted trumpet, close and soft; the lead is a song line, not an instrumental solo",
+    "skeleton": "A voice-like line: one long note per two beats on the triplet grid, root, minor third, fifth and octave, each held to the end of its half-bar with no ornament. The lead leaves the arpeggio to the guitar and never fills the rests.",
+    "figure_length_bars": 1,
+    "repetition": "The phrase repeats with the harmony; the lead changes the last note at the bridge and the coda.",
+    "variation": "The last note opens from the octave to the ninth, or the lead drops to the root and holds it through the coda.",
+    "phrase_ends": "The last bar of a verse thins to one held note; the coda holds the tonic through the last bar and lets it fade.",
+    "sections": {
+      "intro": "The lead alone, 4 bars, often rubato in the first bar",
+      "verse": "The lead sings over the arpeggio",
+      "pre_chorus": "The lead holds a long note through the pre-chorus",
+      "chorus": "The lead doubles the final verse, no ornament",
+      "bridge": "The lead opens to the ninth at the bridge",
+      "breakdown": "The lead alone over the guitar arpeggio",
+      "solo": "The lead trades with the guitar",
+      "outro": "The final note held and faded"
+    },
+    "dynamics": "2 to 4 throughout; the lead is the loudest voice and the rests are as important as the notes.",
+    "register": "MIDI 55..84 (G3 to C6; middle C = 60 = C3)",
+    "harmony": "A minor scale with the minor third and ninth as colour; the lead avoids the major third and keeps the phrase inside a sixth.",
+    "interplay": "Follows the guitar arpeggio and the bass; leaves the fills to the guitar and never sings across a barline without a breath.",
+    "fake_signs": [
+      "A backbeat or any drum build",
+      "A scale run in the coda",
+      "The lead filling every rest",
+      "A fast vibrato on the long notes",
+      "A belt that turns the bolero into a pop ballad"
+    ],
+    "references": [
+      {
+        "artist": "Ibrahim Ferrer",
+        "title": "Dos Gardenias",
+        "why": "A long-note lead over a guitar arpeggio"
+      },
+      {
+        "artist": "Omara Portuondo",
+        "title": "Veinte Anos",
+        "why": "A voice-like line with no ornament"
+      },
+      {
+        "artist": "Trio Los Panchos",
+        "title": "Besame Mucho",
+        "why": "The lead trading with close harmony"
+      },
+      {
+        "artist": "Trio Los Panchos",
+        "title": "Solamente Una Vez",
+        "why": "The final note held at the coda"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "skeleton, sections, harmony"
+      },
+      {
+        "source": "No dedicated bolero lead method found; the phrasing rests on the recordings listed and on Mauleon's ballad chapter",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Latin/Lead/cumbia",
+    "genre": "Latin",
+    "instrument": "Lead",
+    "style": "cumbia",
+    "app_id": null,
+    "also_called": [
+      "accordion lead",
+      "cumbia melody"
+    ],
+    "era_region": "Colombia, about 1950 to the present",
+    "tempo_bpm": [
+      85,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a lazy two-beat bounce",
+    "setup": "Accordion or organ, bright and close; the lead states the riff and answers the voice",
+    "skeleton": "An accordion or organ riff: root, fifth and minor third over the two beats, with a fourth and fifth answering on beat 2 and a short rest before the next bar. The lead doubles the vocal at the chorus and leaves the comp to the guitar.",
+    "figure_length_bars": 1,
+    "repetition": "The riff repeats under the verse; the lead changes the last note and the register at the montuno.",
+    "variation": "The fourth on beat 2 becomes the fifth, or the lead takes the riff an octave up at the chorus.",
+    "phrase_ends": "The last bar of the coro stops on beat 1 with the band; the lead holds the final note and lets it ring.",
+    "sections": {
+      "intro": "Guacharaca and bass riff, the lead out",
+      "verse": "The lead states the accordion riff",
+      "pre_chorus": "A pickup on the 'and' of 2",
+      "chorus": "Chorus: the lead doubles the vocal",
+      "bridge": "Interlude or montuno: the lead solos over the riff",
+      "breakdown": "The lead alone over the guacharaca",
+      "solo": "The lead trades with the accordion",
+      "outro": "The riff repeats twice and stops on beat 1"
+    },
+    "dynamics": "Verse 4 to 5, chorus 6 to 7; the lead is under the voice in the verse and on top at the montuno.",
+    "register": "MIDI 55..84 (G3 to C6; middle C = 60 = C3)",
+    "harmony": "A minor scale with the minor third and sixth as colour; the lead avoids the major third in the verse and keeps the riff inside an octave.",
+    "interplay": "Answers the voice and doubles the organ; leaves the two-beat bass and the guacharaca alone.",
+    "fake_signs": [
+      "Clave and cascara in a cumbia",
+      "A salsa-style line over the two-beat bass",
+      "A scale run over the two-beat bass",
+      "The lead covering the voice in the verse",
+      "A wide vibrato on every accordion note"
+    ],
+    "references": [
+      {
+        "artist": "Los Angeles Azules",
+        "title": "Como Te Voy a Olvidar",
+        "why": "An accordion lead under a sung coro"
+      },
+      {
+        "artist": "Celso Pina",
+        "title": "Cumbia Sobre el Rio",
+        "why": "The lead trading with the guitar"
+      },
+      {
+        "artist": "Los Mirlos",
+        "title": "La Danza de los Mirlos",
+        "why": "A guitar-led cumbia with a bright lead"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated cumbia lead method found; the accordion line rests on the recordings listed and on Colombian band practice",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Latin/Lead/merengue",
+    "genre": "Latin",
+    "instrument": "Lead",
+    "style": "merengue",
+    "app_id": null,
+    "also_called": [
+      "sax lead",
+      "merengue melody"
+    ],
+    "era_region": "Dominican Republic, about 1960 to the present",
+    "tempo_bpm": [
+      130,
+      170
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, fast and even",
+    "setup": "Alto or tenor sax, bright and close; the lead states the riff and trades with the brass",
+    "skeleton": "A sax riff: four short notes on the 8th grid, root, fifth, minor third and fourth, all clipped so the tambora stays audible. The lead answers the jaleo and never plays a long line over the guira.",
+    "figure_length_bars": 1,
+    "repetition": "The riff repeats through the verse; the lead changes the last note and the octave at the jaleo.",
+    "variation": "The last note rises from the fourth to the fifth, or the lead takes the riff an octave up at the jaleo.",
+    "phrase_ends": "The last bar of the jaleo stops on beat 1 after a tambora roll; the lead holds the final note and cuts with the band.",
+    "sections": {
+      "intro": "Tambora and guira with a brass riff, the lead out",
+      "verse": "The lead states the sax riff",
+      "pre_chorus": "A pickup into the chorus",
+      "chorus": "Chorus: the lead doubles the brass",
+      "bridge": "Jaleo: the lead trades with the coro",
+      "breakdown": "The lead alone over the tambora",
+      "solo": "The lead solos over the vamp",
+      "outro": "A riff and a stop on beat 1"
+    },
+    "dynamics": "Verse 5 to 6, chorus 7 to 8, jaleo 8 to 9; the lead is short and even and never covers the guira.",
+    "register": "MIDI 58..84 (Bb3 to C6; middle C = 60 = C3)",
+    "harmony": "A minor scale with the minor third and sixth as colour; the lead avoids the major third in the verse and keeps the riff inside a sixth.",
+    "interplay": "Trades with the coro and the brass; leaves beat 1 to the tambora hand and the guira.",
+    "fake_signs": [
+      "A 4/4 rock melody at half the tempo feel",
+      "A long lyrical line over the jaleo",
+      "A scale run in every jaleo",
+      "The lead playing through the coro at full volume",
+      "A wide vibrato on every sax note"
+    ],
+    "references": [
+      {
+        "artist": "Juan Luis Guerra",
+        "title": "La Bilirrubina",
+        "why": "A short sax riff over a fast tambora"
+      },
+      {
+        "artist": "Wilfrido Vargas",
+        "title": "El Baile del Perrito",
+        "why": "The lead trading with the jaleo"
+      },
+      {
+        "artist": "Johnny Ventura",
+        "title": "Patacon Pisao",
+        "why": "A bright lead under the brass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated merengue lead method found; the sax line rests on the recordings listed and on Dominican brass practice",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Latin/Lead/bachata",
+    "genre": "Latin",
+    "instrument": "Lead",
+    "style": "bachata",
+    "app_id": null,
+    "also_called": [
+      "requinto",
+      "bachata lead"
+    ],
+    "era_region": "Dominican Republic, about 1960 to the present",
+    "tempo_bpm": [
+      120,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a relaxed lilt",
+    "setup": "Requinto guitar, nylon strings, close and bright; the lead plays arpeggios and fills around the voice",
+    "skeleton": "An arpeggiated melody around the voice: root, minor third, fifth, sixth, fifth and minor third through beat 3, then an octave and fifth on beat 4, all single notes with a light tremolo. The requinto leaves the rhythm to the segunda.",
+    "figure_length_bars": 1,
+    "repetition": "The phrase repeats through the derecho; the lead opens up at the majao and takes the solo at the mambo.",
+    "variation": "The octave on beat 4 becomes the ninth, or the lead doubles the voice in unison at the final chorus.",
+    "phrase_ends": "The last bar of the mambo ends with a short requinto tag on beat 4 and the band stops on beat 1.",
+    "sections": {
+      "intro": "Requinto melody over guira and bass, 4 to 8 bars",
+      "verse": "Derecho: the requinto answers the voice at the end of each line",
+      "pre_chorus": "A pickup into the majao",
+      "chorus": "Majao: the requinto doubles the hook",
+      "bridge": "Mambo: the requinto solos over the merengue figure",
+      "breakdown": "The requinto alone over the guira",
+      "solo": "The requinto trades with the voice",
+      "outro": "A requinto tag and a stop on beat 1"
+    },
+    "dynamics": "Derecho 4 to 5, majao 6 to 7, mambo 7 to 8; the requinto is the loudest guitar voice but stays under the lead vocal.",
+    "register": "MIDI 60..88 (C4 to E6; middle C = 60 = C3)",
+    "harmony": "A minor scale with the minor third, sixth and ninth as colour; the requinto avoids the major third over the major chords and keeps the arpeggios inside an octave.",
+    "interplay": "Answers the voice and leaves the rhythm to the segunda; locks with the guira and the bongos.",
+    "fake_signs": [
+      "A rock melody over the derecho",
+      "The requinto playing rhythm instead of melody",
+      "A scale run over the requinto arpeggio",
+      "The requinto doubling the voice note for note",
+      "A wide vibrato on every requinto note"
+    ],
+    "references": [
+      {
+        "artist": "Aventura",
+        "title": "Obsesion",
+        "why": "A requinto answering a close lead"
+      },
+      {
+        "artist": "Romeo Santos",
+        "title": "Propuesta Indecente",
+        "why": "A requinto melody under the voice"
+      },
+      {
+        "artist": "Juan Luis Guerra",
+        "title": "Burbujas de Amor",
+        "why": "A soft requinto entering late"
+      }
+    ],
+    "sources": [
+      {
+        "source": "iASO Records, Bachata Breakdown",
+        "url": "https://www.iasorecords.com/release/bachata-breakdown-en-vivo",
+        "supports": "skeleton, sections, harmony, interplay"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Latin/Lead/reggaeton",
+    "genre": "Latin",
+    "instrument": "Lead",
+    "style": "reggaeton",
+    "app_id": null,
+    "also_called": [
+      "synth hook",
+      "lead"
+    ],
+    "era_region": "Puerto Rico and Colombia, about 2004 to the present",
+    "tempo_bpm": [
+      85,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, machine-fixed",
+    "setup": "A synth lead or a heavily processed voice, short and compressed; the hook doubles the dembow snare, not the kick",
+    "skeleton": "A repeated synth hook: a root on beat 1 and the 'and' of 1, a minor third on beat 2, a fourth and fifth in the middle and a fall back through the minor third to the root. The hook is a rhythm line and drops out for the verse.",
+    "figure_length_bars": 1,
+    "repetition": "The hook repeats under the dembow; the lead changes one note before the chorus.",
+    "variation": "The last note rises from the root to the fifth, or the hook moves an octave up for the final chorus.",
+    "phrase_ends": "The last bar before the chorus leaves the lead silent on beat 4; the chorus returns with the hook on the crash.",
+    "sections": {
+      "intro": "Filtered hook, the lead out",
+      "verse": "Verse: no lead, the vocal carries the track",
+      "pre_chorus": "Pre-chorus: the hook drops out",
+      "chorus": "Chorus: the hook doubles the dembow snare",
+      "bridge": "Bridge: one held note, then the drop",
+      "breakdown": "The lead out entirely",
+      "solo": "The hook under the vocal",
+      "outro": "The hook filters out with the dembow"
+    },
+    "dynamics": "Verse 0, chorus 5 to 6; the hook is short and never masks the vocal or the dembow snare.",
+    "register": "MIDI 57..84 (A3 to C6; middle C = 60 = C3)",
+    "harmony": "A minor scale with the minor third and flat seventh as colour; the hook stays above the sub and below the vocal's top line.",
+    "interplay": "Doubles the dembow snare rather than the kick; leaves the low end to the 808 and the hook to the synth.",
+    "fake_signs": [
+      "A live salsa line over the dembow",
+      "The lead on the kick",
+      "A long lyrical line over the verse",
+      "The hook playing through the verse",
+      "A wide vibrato on the synth hook"
+    ],
+    "references": [
+      {
+        "artist": "Daddy Yankee",
+        "title": "Gasolina",
+        "why": "A short synth hook over a fixed dembow"
+      },
+      {
+        "artist": "Don Omar",
+        "title": "Dale Don Dale",
+        "why": "The hook as a rhythm line"
+      },
+      {
+        "artist": "J Balvin and Willy William",
+        "title": "Mi Gente",
+        "why": "A hook that lifts only in the chorus"
+      },
+      {
+        "artist": "Bad Bunny",
+        "title": "Titi Me Pregunto",
+        "why": "A sparse hook under a busy vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated reggaeton lead method found; the synth hook rests on the recordings listed and on production practice",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Latin/Lead/tango",
+    "genre": "Latin",
+    "instrument": "Lead",
+    "style": "tango",
+    "app_id": null,
+    "also_called": [
+      "bandoneon lead",
+      "tango melody"
+    ],
+    "era_region": "Argentina and Uruguay, about 1920 to the present",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with no swing",
+    "setup": "Bandoneon or violin lead, dry and close; the lead states the marcato line and the chan-chan",
+    "skeleton": "A marcato line: a held root on beat 1, a minor third, fifth and sixth across the bar, a fourth on the 'and' of 3 and a minor third that falls back to the root at the chan-chan. The lead is short-breathed and every phrase ends with the chan-chan.",
+    "figure_length_bars": 1,
+    "repetition": "The phrase repeats with the harmony; the lead changes the sixth to the flat seventh in the B section.",
+    "variation": "The sixth becomes the flat seventh, or the lead holds the root through the final chan-chan.",
+    "phrase_ends": "Every 8-bar phrase ends with the chan-chan on beat 4 and the 'and' of 4; the coda repeats it twice and stops on beat 1.",
+    "sections": {
+      "intro": "Marcato alone, 4 bars",
+      "verse": "A section: the lead states the melody",
+      "pre_chorus": "The lead holds a long note into the B section",
+      "chorus": "B section: fuller line, higher register",
+      "bridge": "Return to A with the lead louder",
+      "breakdown": "The bandoneon alone over the marcato",
+      "solo": "The lead trades the chan-chan with the violins",
+      "outro": "The coda ends on the chan-chan and a final beat-1 hit"
+    },
+    "dynamics": "A section 5 to 6, B section 7 to 8; the accents on 1 and 3 are strong and the chan-chan is the loudest lead gesture.",
+    "register": "MIDI 55..84 (G3 to C6; middle C = 60 = C3)",
+    "harmony": "A minor scale with the minor third and sixth as colour; the lead avoids the major third in the loud marcato and keeps the phrase inside a sixth.",
+    "interplay": "Locks with the bandoneon and the violin marcato; leaves the accompaniment to the piano and the bass.",
+    "fake_signs": [
+      "A drum backbeat on 2 and 4",
+      "Marcato played evenly with no accent on 1 and 3",
+      "No chan-chan at phrase ends",
+      "A wide vibrato on every bandoneon note",
+      "Swing or shuffle in the 16ths"
+    ],
+    "references": [
+      {
+        "artist": "Carlos Gardel",
+        "title": "Por Una Cabeza",
+        "why": "The marcato line and the chan-chan"
+      },
+      {
+        "artist": "Juan D'Arienzo",
+        "title": "La Cumparsita",
+        "why": "A hard marcato with the chan-chan at every phrase end"
+      },
+      {
+        "artist": "Astor Piazzolla",
+        "title": "Libertango",
+        "why": "A modern bandoneon line over a tight marcato"
+      },
+      {
+        "artist": "Gotan Project",
+        "title": "Santa Maria (del Buen Ayre)",
+        "why": "A dry bandoneon layer under electronics"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated tango lead method found; the bandoneon line rests on the recordings listed and on tango orchestration practice",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Latin/Lead/latin-pop",
+    "genre": "Latin",
+    "instrument": "Lead",
+    "style": "latin-pop",
+    "app_id": null,
+    "also_called": [
+      "vocal hook",
+      "lead"
+    ],
+    "era_region": "Global, about 1999 to the present",
+    "tempo_bpm": [
+      100,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, no swing",
+    "setup": "Lead vocal or a synth lead doubling it, close and bright; the hook is the identity of the track",
+    "skeleton": "A vocal hook: root, fifth, fourth, fifth and flat seventh in the first half, then the octave and fifth in the second and back through the fourth to the root, all stepwise and easy to sing. The hook repeats in the chorus and leaves the verse to the lower register.",
+    "figure_length_bars": 1,
+    "repetition": "The hook repeats through the chorus; the lead changes the last note and the octave at the final chorus.",
+    "variation": "The flat seventh becomes the sixth, or the hook moves an octave up for the final chorus.",
+    "phrase_ends": "The last bar of the chorus holds the root through the 'a' of 4; the outro filters the hook out with the shaker.",
+    "sections": {
+      "intro": "Hook over shaker, 4 bars",
+      "verse": "Verse: a lower, sparser version of the hook",
+      "pre_chorus": "Pre-chorus: the hook drops out and the percussion builds",
+      "chorus": "Chorus: the full hook, doubled by the synth",
+      "bridge": "Bridge: voice and guitar only",
+      "breakdown": "The lead out, the shaker alone",
+      "solo": "The hook under the synth lead",
+      "outro": "The hook repeats and filters out, or a clean stop"
+    },
+    "dynamics": "Verse 4 to 5, chorus 7 to 8; the hook is the loudest line and sits above the guitar but under the top synth.",
+    "register": "MIDI 55..84 (G3 to C6; middle C = 60 = C3)",
+    "harmony": "A minor scale with the flat seventh and ninth as colour; the hook avoids the major third in the verse and keeps the range inside an octave so it is easy to sing.",
+    "interplay": "Doubles the synth hook and the guitar; leaves the low end to the bass and 808.",
+    "fake_signs": [
+      "A generic pop melody with no Latin rhythmic accent",
+      "The hook repeating unchanged in the verse",
+      "Dembow, cumbia and bachata melodies stacked",
+      "The lead louder than the vocal",
+      "A vibrato wide enough to blur the hook"
+    ],
+    "references": [
+      {
+        "artist": "Luis Fonsi and Daddy Yankee",
+        "title": "Despacito",
+        "why": "A singable hook over a light shaker"
+      },
+      {
+        "artist": "Karol G",
+        "title": "Provenza",
+        "why": "A hook that never crowds the voice"
+      },
+      {
+        "artist": "Ricky Martin",
+        "title": "Livin' la Vida Loca",
+        "why": "A pop hook with a Latin accent"
+      },
+      {
+        "artist": "Shakira",
+        "title": "La Tortura",
+        "why": "A dry lead over a close vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Latin pop lead method found; the vocal hook rests on general pop production practice and on the recordings listed",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  }
+]

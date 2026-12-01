@@ -1,0 +1,967 @@
+[
+  {
+    "id": "Latin/Percussion/salsa",
+    "genre": "Latin",
+    "instrument": "Percussion",
+    "style": "salsa",
+    "app_id": null,
+    "also_called": [
+      "salsa percussion",
+      "clave y tumbao"
+    ],
+    "era_region": "Cuba and New York, about 1960 to the present",
+    "tempo_bpm": [
+      160,
+      220
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a light triplet lilt in the congas, no shuffle",
+    "setup": "Clave sticks, quinto and two congas, bongos, a bongo bell, timbales with a metal cascara shell, maracas and a guiro",
+    "skeleton": "Clave states 2-3: beats 2 and 3 in the first bar, then beat 1, the 'and' of 2 and beat 4 in the second. Congas answer with open tones on beat 4 and the 'and' of 4, slaps on 2 and 3, closed tones between. Bongos run martillo with the low drum on the beat and the high on the offbeat; the timbale plays cascara on the shell; the guiro scrapes 8ths and the maracas fill 16ths.",
+    "figure_length_bars": 2,
+    "repetition": "Clave and cascara are two-bar figures and repeat unchanged for a whole section; the congas repeat the one-bar tumbao under them.",
+    "variation": "The conga may add a slap on the 'a' of 1 or open the beat-4 conga louder; the bongo martillo closes with a double high stroke every four bars.",
+    "phrase_ends": "At the end of an 8-bar phrase the congas take the last beat as a fill and the bongos answer with a martillo close; the clave never turns around early.",
+    "sections": {
+      "intro": "Clave and guiro alone, 4 to 8 bars, the congas resting",
+      "verse": "Cascara on the shell, conga tumbao quiet, bongos martillo, no bell",
+      "pre_chorus": "The conga opens on beat 4 and the timbale moves from cascara to the bell",
+      "chorus": "Mambo bell on, congas busier, bongos martillo, maracas forward",
+      "bridge": "Mambo: bell and timbales trade two-bar breaks under the brass",
+      "breakdown": "Clave and congas only while the piano states the montuno",
+      "solo": "Conga and timbal solos over the bell and the bass tumbao",
+      "outro": "A corte on the last clave side, then a single open conga"
+    },
+    "dynamics": "Verse 4 to 6, coro 7 to 8; the clave stays at a steady 5 to 6 and is never louder than the lead voice; the open conga tones are the strongest strokes.",
+    "register": "n/a",
+    "harmony": "No fixed pitch; the conga open is tuned above the bass and below the vocal, the bongos sit an octave higher, and the timbale shell is dry and unpitched.",
+    "interplay": "Clave is the reference and is not doubled; congas lock with the bass tumbao on beat 4 and the 'and' of 4; bongos fill the 8th-note space; the bell takes over from the cascara when the coro arrives.",
+    "fake_signs": [
+      "Clave looped as a one-bar figure, so its direction never alternates",
+      "Congas playing a rock backbeat on 2 and 4",
+      "Cascara and mambo bell running in the same section",
+      "Guiro scraping even 16ths with no long-short shape",
+      "Bongos holding a fixed 8th-note pattern with no martillo close"
+    ],
+    "references": [
+      {
+        "artist": "Celia Cruz with La Sonora Matancera",
+        "title": "Yerbero Moderno",
+        "why": "The clave and the conga tumbao under a son-derived vocal"
+      },
+      {
+        "artist": "Tito Puente",
+        "title": "El Cayuco",
+        "why": "The bell and timbale cascara trading the timekeeping role"
+      },
+      {
+        "artist": "Eddie Palmieri",
+        "title": "Vamonos Pa'l Monte",
+        "why": "Congas and bongos opening up without losing the clave"
+      },
+      {
+        "artist": "Ruben Blades and Willie Colon",
+        "title": "Pedro Navaja",
+        "why": "A quiet cascara verse and a bell-led coro"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Frank Malabe and Bob Weiner, Afro-Cuban Rhythms for Drumset, 1990",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Ed Uribe, The Essence of Afro-Cuban Percussion and Drum Set, 1996",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Latin/Percussion/son-montuno",
+    "genre": "Latin",
+    "instrument": "Percussion",
+    "style": "son-montuno",
+    "app_id": null,
+    "also_called": [
+      "son",
+      "son cubano percussion"
+    ],
+    "era_region": "Cuba, about 1920 to 1960, revived from the 1990s",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a relaxed, slightly behind-the-beat conga feel",
+    "setup": "Clave, bongos, maracas or guiro, and congas that stay out until the montuno; a small dry room and no bell",
+    "skeleton": "Clave 2-3: beats 2 and 3, then beat 1, the 'and' of 2 and beat 4. Bongos run the martillo with the low drum on the beat and the high on the offbeat. Maracas play 8ths. Congas enter at the montuno with open tones on the ponche and beat 4 and a slap on 3; beat 1 is left to the bass and the voice.",
+    "figure_length_bars": 2,
+    "repetition": "The martillo and the clave repeat for the whole verse; the congas are one bar and enter only when the montuno opens.",
+    "variation": "The bongos close the martillo with two high strokes at the end of a phrase; the congas add a muted tone on the 'a' of 1.",
+    "phrase_ends": "The last bar of a coro drops the martillo to a single high stroke on beat 4 and the congas answer with an open tone; the clave continues without a turnaround.",
+    "sections": {
+      "intro": "Clave and bongos alone, 4 bars, no congas",
+      "verse": "Voice over martillo, conga silent, maracas soft",
+      "pre_chorus": "Maracas move forward and the congas tune up",
+      "chorus": "Montuno: congas enter on the ponche, coro answers, bass tumbao anchors",
+      "bridge": "Mambo: brass enters, bongos and congas tighten for 8 bars",
+      "breakdown": "Clave and bongos only, the maracas out",
+      "solo": "Bongo solo over clave and bass",
+      "outro": "The coro repeats, then a corte on the last side of the clave"
+    },
+    "dynamics": "Verse 3 to 5, montuno 6 to 7; the bongo high never louder than the voice; the conga open is the strongest stroke and the maracas stay under it.",
+    "register": "n/a",
+    "harmony": "No fixed pitch; the bongos are tuned a fourth apart with the high drum above the vocal, and the conga open sits between the bass and the voice.",
+    "interplay": "Locks with the bass tumbao on the ponche and beat 4; leaves beat 1 to the bass and the voice; the tres or guitar carries the guajeo while the congas stay out of the verse.",
+    "fake_signs": [
+      "Salsa bell and cascara at son tempo",
+      "Congas playing from bar 1 of the verse",
+      "Bongos replaced by a fixed 16th shaker",
+      "Clave direction changing at the montuno",
+      "Maracas accenting every beat like a tambourine"
+    ],
+    "references": [
+      {
+        "artist": "Compay Segundo",
+        "title": "Chan Chan",
+        "why": "The guajeo and martillo at a true son tempo"
+      },
+      {
+        "artist": "Beny More",
+        "title": "Bonito y Sabroso",
+        "why": "Congas entering only at the montuno"
+      },
+      {
+        "artist": "Buena Vista Social Club",
+        "title": "El Cuarto de Tula",
+        "why": "A long coro over a light percussion layer"
+      },
+      {
+        "artist": "Arsenio Rodriguez",
+        "title": "La Vida es un Sueno",
+        "why": "The tres and bongo martillo interlock"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Frank Malabe and Bob Weiner, Afro-Cuban Rhythms for Drumset, 1990",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Ed Uribe, The Essence of Afro-Cuban Percussion and Drum Set, 1996",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Latin/Percussion/cha-cha-cha",
+    "genre": "Latin",
+    "instrument": "Percussion",
+    "style": "cha-cha-cha",
+    "app_id": null,
+    "also_called": [
+      "cha-cha",
+      "guajira percussion"
+    ],
+    "era_region": "Cuba, about 1950 to 1970, still current",
+    "tempo_bpm": [
+      110,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a light bounce and no shuffle",
+    "setup": "Clave, guiro, congas, bongos and timbales; the guiro is the loudest percussion voice and the kit stays light",
+    "skeleton": "Clave 2-3 under a guiro that scrapes long-short-short on every beat. Congas play a light tumbao with opens on the ponche and beat 4 and slaps on 2 and the 'and' of 3. Bongos keep martillo and the timbale adds a dry shell stroke on the offbeats. Beat 1 stays open for the bass and the flute.",
+    "figure_length_bars": 1,
+    "repetition": "The guiro figure repeats bar by bar for the whole piece; the congas and bongos keep the same cell under it.",
+    "variation": "The guiro shortens its last scrape before the coro; the congas add a muted tone on the 'a' of 4.",
+    "phrase_ends": "The last bar of the coro leaves beat 4 to the three-note cha-cha-cha cell and the percussion thins to guiro and clave.",
+    "sections": {
+      "intro": "Guiro and piano, 4 to 8 bars, no congas",
+      "verse": "Light cascara, congas soft, bongos martillo, no bell",
+      "pre_chorus": "Guiro forward and the conga ponche opens",
+      "chorus": "Coro: the three-note cell answers the voice, bass pushes on the 'and' of 4",
+      "bridge": "Instrumental: flute or violin over the full groove, piano busier",
+      "breakdown": "Clave and guiro only",
+      "solo": "Flute or violin solo over the light tumbao",
+      "outro": "The cell repeats, then a short light corte"
+    },
+    "dynamics": "Verse 3 to 5, coro 6 to 7; the guiro long stroke is the accent, the short returns are ghosts, and no percussion voice is louder than the flute or voice.",
+    "register": "n/a",
+    "harmony": "No fixed pitch; the congas are tuned above the bass, the bongos a fourth apart, and the timbale shell is dry and unpitched.",
+    "interplay": "The guiro is the timekeeper and never stops; the congas share the ponche with the bass; the bongos leave the beat-4 cell to the flute and the coro.",
+    "fake_signs": [
+      "Salsa bell and cascara density at cha-cha tempo",
+      "Guiro played as even 16ths with no long-short shape",
+      "Congas playing a full salsa tumbao through the verse",
+      "Clave omitted so the three-note cell has no reference",
+      "Bongos playing a backbeat"
+    ],
+    "references": [
+      {
+        "artist": "Enrique Jorrin",
+        "title": "La Enganadora",
+        "why": "The three-note cell crossing the barline"
+      },
+      {
+        "artist": "Tito Puente",
+        "title": "Oye Como Va",
+        "why": "The guiro and piano comp under a flute line"
+      },
+      {
+        "artist": "Richard Egues y la Orquesta Aragon",
+        "title": "El Bodeguero",
+        "why": "Charanga flute over a light percussion bed"
+      },
+      {
+        "artist": "Santana",
+        "title": "Oye Como Va",
+        "why": "A rock arrangement that keeps the cha-cha cell intact"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Frank Malabe and Bob Weiner, Afro-Cuban Rhythms for Drumset, 1990",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Ed Uribe, The Essence of Afro-Cuban Percussion and Drum Set, 1996",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Latin/Percussion/mambo",
+    "genre": "Latin",
+    "instrument": "Percussion",
+    "style": "mambo",
+    "app_id": null,
+    "also_called": [
+      "mambo bell",
+      "big-band mambo"
+    ],
+    "era_region": "Cuba and New York, about 1948 to 1965",
+    "tempo_bpm": [
+      170,
+      210
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, hard-driving, no shuffle",
+    "setup": "Clave, congas, bongos, timbales with a mambo bell (cencerro), a cowbell and a guiro; the bell is the lead voice",
+    "skeleton": "Clave 2-3. The cencerro runs continuous 8ths with accents on beats 1 and 3 and a crescendo into the 'a' of 4. Congas open on the ponche and beat 4 and slap on 2 and 3. Bongos keep martillo and the timbale doubles the shell accents and takes the fills.",
+    "figure_length_bars": 2,
+    "repetition": "The bell repeats one bar for the whole mambo, the congas repeat the tumbao, and the timbales change every 8 bars.",
+    "variation": "The bell adds a pickup on the 'a' of 4 at the end of each 4-bar group; the congas add a slap on the 'e' of 3.",
+    "phrase_ends": "The last bar of the mambo section breaks the bell for a timbale fill and the band lands on beat 1.",
+    "sections": {
+      "intro": "Bell and brass riff, 4 to 8 bars",
+      "verse": "Theme: bell, congas, bongos and timbale under the brass",
+      "pre_chorus": "The bell opens and the congas move to the ponche",
+      "chorus": "Coro: voice over the vamp, brass answers, bell continues",
+      "bridge": "Mambo: open solos over the bell and tumbao",
+      "breakdown": "Bell and clave only, two bars",
+      "solo": "Timbale and conga solos trade over the bell",
+      "outro": "A hard corte after a final timbale fill"
+    },
+    "dynamics": "Theme 6 to 8, mambo 8 to 9; the bell carries the phrase shape with a crescendo into each four-note group, and the conga open is the loudest drum stroke.",
+    "register": "n/a",
+    "harmony": "No fixed pitch; the conga open sits above the bass, the bongos a fourth apart, and the cencerro is a dry metal bell with no definite pitch.",
+    "interplay": "Bell and bass drum accent the same two positions in each bar; congas and timbales share the solo space; the bell never runs with the cascara in the same section.",
+    "fake_signs": [
+      "Bell looped with no crescendo or phrase shape",
+      "Congas and bell both accenting every 8th",
+      "Cascara and mambo bell in the same section",
+      "Bongos playing martillo under the full brass",
+      "Clave direction changing between mambo and coro"
+    ],
+    "references": [
+      {
+        "artist": "Perez Prado",
+        "title": "Mambo No. 5",
+        "why": "A bell-led riff with a tight brass answer"
+      },
+      {
+        "artist": "Tito Rodriguez",
+        "title": "Mama Guela",
+        "why": "The mambo bell driving a live big band"
+      },
+      {
+        "artist": "Machito and his Afro-Cubans",
+        "title": "Tanga",
+        "why": "Congas and timbales sharing the solo space"
+      },
+      {
+        "artist": "Tito Puente",
+        "title": "Ran Kan Kan",
+        "why": "A timbale-led mambo with the bell on top"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Tito Puente and Jim Payne, Drumming with the Mambo King, 2000",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Ed Uribe, The Essence of Afro-Cuban Percussion and Drum Set, 1996",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Latin/Percussion/bolero",
+    "genre": "Latin",
+    "instrument": "Percussion",
+    "style": "bolero",
+    "app_id": null,
+    "also_called": [
+      "bolero cubano",
+      "bolero son"
+    ],
+    "era_region": "Cuba, about 1930 to 1960, still sung",
+    "tempo_bpm": [
+      60,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a triplet subdivision felt as 12/8 over 4/4, no swing and no backbeat",
+    "setup": "Clave, bongos, maracas and a soft guiro; brushes on a snare only in a modern arrangement",
+    "skeleton": "On the 24-step triplet grid the clave states 2-3 softly, the bongos mark each beat with the low drum and answer with the high on the second triplet, and the maracas run even triplets at a whisper. The guiro scrapes one long stroke per beat. Nothing builds and nothing is louder than the voice.",
+    "figure_length_bars": 1,
+    "repetition": "The triplet pulse never changes; the bongo answer repeats with the same two strokes per beat.",
+    "variation": "The bongos drop the high answer on beat 3 and put a single high stroke on the last triplet of bar 4; the maracas swell into the bridge.",
+    "phrase_ends": "The last bar of a verse thins to clave and one bongo stroke on beat 1; the coda lets the triplet pulse slow under the voice.",
+    "sections": {
+      "intro": "Guitar or piano triplet arpeggio with one soft bongo stroke, 4 bars",
+      "verse": "Voice over the arpeggio, bongos and maracas at a whisper",
+      "pre_chorus": "Maracas swell slightly and the bongos add the high answer",
+      "chorus": "Strings or a counter-melody, percussion unchanged",
+      "bridge": "Harmonic lift, one bongo roll into the bridge",
+      "breakdown": "Clave and maracas only",
+      "solo": "A soft bongo answer under the instrumental",
+      "outro": "The arpeggio slows or holds, final tonic chord"
+    },
+    "dynamics": "2 to 4 throughout; the maracas are the quietest lane, the bongo low the strongest, and no accent lands on 2 and 4 like a backbeat.",
+    "register": "n/a",
+    "harmony": "No fixed pitch; the bongos are tuned a fourth apart and the conga, when used, sits under the voice; the maracas and guiro are unpitched.",
+    "interplay": "The percussion follows the voice and the guitar arpeggio; the bongos leave the beat to the bass and never fill across a sung line.",
+    "fake_signs": [
+      "A backbeat or any drum build",
+      "Straight 16ths instead of triplets in the arpeggio",
+      "Maracas accenting every beat",
+      "Bongos playing a martillo at full volume",
+      "Percussion louder than the vocal"
+    ],
+    "references": [
+      {
+        "artist": "Ibrahim Ferrer",
+        "title": "Dos Gardenias",
+        "why": "A whisper-quiet bongo and maraca bed"
+      },
+      {
+        "artist": "Omara Portuondo",
+        "title": "Veinte Anos",
+        "why": "The triplet pulse under a close vocal"
+      },
+      {
+        "artist": "Trio Los Panchos",
+        "title": "Besame Mucho",
+        "why": "Bolero phrasing with almost no percussion"
+      },
+      {
+        "artist": "Trio Los Panchos",
+        "title": "Solamente Una Vez",
+        "why": "The guitar arpeggio carrying the time"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rebecca Mauleon, The Salsa Guidebook for Piano and Ensemble, 1993",
+        "url": "",
+        "supports": "skeleton, sections"
+      },
+      {
+        "source": "No dedicated bolero percussion method found; the bongo and maraca parts rest on the recordings listed and on Mauleon's ballad chapter",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Latin/Percussion/cumbia",
+    "genre": "Latin",
+    "instrument": "Percussion",
+    "style": "cumbia",
+    "app_id": null,
+    "also_called": [
+      "cumbia sonidera",
+      "guacharaca y tambor"
+    ],
+    "era_region": "Colombia, about 1950 to the present",
+    "tempo_bpm": [
+      85,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a lazy two-beat bounce",
+    "setup": "Guacharaca (guiro), llamador, tambor alegre and a tambora; no clave, no cascara and no bell",
+    "skeleton": "In 2/4 the guacharaca runs continuous 16ths with a long stroke on each beat, the llamador marks the second beat off the beat, and the tambor alegre opens on both beats and slaps at the end of each beat. The bass pumps root to fifth under it; there is no clave.",
+    "figure_length_bars": 1,
+    "repetition": "The guacharaca and llamador are fixed; the tambor alegre repeats a two-bar answer and only improvises at the montuno.",
+    "variation": "The tambor alegre replaces the beat-1 open with a slap and adds a muted stroke before beat 2; the guacharaca accents the first stroke of the bar.",
+    "phrase_ends": "The last bar of the coro drops the tambor alegre to a single open on beat 1 and the guacharaca continues through the stop.",
+    "sections": {
+      "intro": "Guacharaca and bass riff, 4 to 8 bars",
+      "verse": "Voice over the pum-pa bass, llamador on the offbeat, light tambor",
+      "pre_chorus": "Guacharaca forward, tambor adds a slap",
+      "chorus": "Chorus: fuller organ or accordion, tambor busier, kick firmer",
+      "bridge": "Interlude or montuno: the riff repeats and the percussion opens",
+      "breakdown": "Guacharaca and llamador only",
+      "solo": "Tambor alegre solo over the riff",
+      "outro": "The riff repeats twice and stops on beat 1"
+    },
+    "dynamics": "Verse 4 to 6, chorus 6 to 7; the guacharaca is the steady middle, the tambor alegre the loudest, and the llamador is felt rather than heard.",
+    "register": "n/a",
+    "harmony": "No fixed pitch; the tambor alegre is tuned above the bass, the llamador is a dry high drum, and the guacharaca is unpitched.",
+    "interplay": "The llamador and bass share the offbeat; the tambor alegre answers the vocal and leaves the sung line alone; the guacharaca never stops.",
+    "fake_signs": [
+      "Clave and cascara in a cumbia",
+      "Guacharaca as straight 8ths with no long-short scrape",
+      "Llamador on the beat instead of the offbeat",
+      "Tambor alegre playing a fixed rock beat",
+      "Bass on every beat under a two-beat feel"
+    ],
+    "references": [
+      {
+        "artist": "Los Angeles Azules",
+        "title": "Como Te Voy a Olvidar",
+        "why": "The guacharaca and pum-pa bass under a sung coro"
+      },
+      {
+        "artist": "Celso Pina",
+        "title": "Cumbia Sobre el Rio",
+        "why": "Accordion answers over a two-beat percussion bed"
+      },
+      {
+        "artist": "Los Mirlos",
+        "title": "La Danza de los Mirlos",
+        "why": "A guitar-led cumbia with the tambor alegre improvising"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated cumbia percussion method found; the card rests on the recordings listed and on Colombian coastal practice",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Latin/Percussion/merengue",
+    "genre": "Latin",
+    "instrument": "Percussion",
+    "style": "merengue",
+    "app_id": null,
+    "also_called": [
+      "merengue tipico",
+      "tambora y guira"
+    ],
+    "era_region": "Dominican Republic, about 1960 to the present",
+    "tempo_bpm": [
+      130,
+      170
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, fast and even",
+    "setup": "Tambora with hand and stick, guira, and a small conga for the jaleo; no clave and no cascara",
+    "skeleton": "In 2/4 the guira scrapes long on each beat with two short returns. The tambora hand marks beat 1 and the 'a' of 2; the stick fills the 'a' of 1, beat 2, the 'and' of 2 and the 'a' of 2. The bass bounces root to fifth on the beats and the guira never stops.",
+    "figure_length_bars": 1,
+    "repetition": "The guira is a fixed bar; the tambora pattern repeats unchanged for the whole verse.",
+    "variation": "The tambora doubles the stick stroke before the chorus; the guira shortens its return strokes in the jaleo.",
+    "phrase_ends": "The last bar of the jaleo ends with a tambora roll on the 'a' of 2 and a unison stop on beat 1.",
+    "sections": {
+      "intro": "Tambora and guira with a brass riff, 4 to 8 bars",
+      "verse": "Voice over the two-feel bass and a light tambora",
+      "pre_chorus": "Guira forward, tambora stick busier",
+      "chorus": "Chorus: fuller brass, tambora busier, guira forward",
+      "bridge": "Jaleo: call and response, percussion opens, band vamps",
+      "breakdown": "Guira and tambora hand only",
+      "solo": "Tambora solo over the vamp",
+      "outro": "A riff and a stop on beat 1 after a tambora roll"
+    },
+    "dynamics": "Verse 5 to 6, chorus 7 to 8, jaleo 8 to 9; the guira stays constant, the tambora accents beat 1 and the 'a' of 2, and the stick strokes sit under the brass.",
+    "register": "n/a",
+    "harmony": "No fixed pitch; the tambora is a two-headed drum with the hand on the low head and the stick on the high head; the guira is unpitched.",
+    "interplay": "The tambora hand and the bass lock on beat 1; the stick answers the guira; the guira is the timekeeper and never rests.",
+    "fake_signs": [
+      "A 4/4 rock or pop groove at half the tempo feel",
+      "Guira dropping out or resting",
+      "Tambora reduced to a kick and snare with no stick pattern",
+      "Stick pattern missing the 'a' of 1",
+      "Tempo under 120, which reads as bachata or cumbia"
+    ],
+    "references": [
+      {
+        "artist": "Juan Luis Guerra",
+        "title": "La Bilirrubina",
+        "why": "A fast tambora and guira with a brass riff"
+      },
+      {
+        "artist": "Wilfrido Vargas",
+        "title": "El Baile del Perrito",
+        "why": "The jaleo call and response over a full percussion section"
+      },
+      {
+        "artist": "Johnny Ventura",
+        "title": "Patacon Pisao",
+        "why": "The tambora stick pattern driving the chorus"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated merengue percussion method found; the card rests on the recordings listed and on Dominican tambora practice",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Latin/Percussion/bachata",
+    "genre": "Latin",
+    "instrument": "Percussion",
+    "style": "bachata",
+    "app_id": null,
+    "also_called": [
+      "bachata dominicana",
+      "derecho y majao"
+    ],
+    "era_region": "Dominican Republic, about 1960 to the present",
+    "tempo_bpm": [
+      120,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a relaxed lilt, no swing",
+    "setup": "Guira, bongos and a small tambora; the guira is the timekeeper and the tambora stays out of the derecho",
+    "skeleton": "In derecho the guira runs even 8ths and the bongos mark 1 and 3 high with a low on 2 and an accent on 4. In the majao the guira lengthens its scrape onto the four beats and the bongos move to all four beats with a high answer on the 'and' of 3. The bass keeps the bolero rhythm under both.",
+    "figure_length_bars": 1,
+    "repetition": "The derecho guira is a fixed 8th-note grid and the bongo figure repeats until the majao.",
+    "variation": "The bongos add a high stroke on the 'and' of 2 and the 'a' of 4 at the majao; the guira lengthens the scrape on beat 4 into the chorus.",
+    "phrase_ends": "The last bar of the mambo ends with a bongo fill on the last beat and a guira stop on beat 1.",
+    "sections": {
+      "intro": "Requinto over guira and bass, 4 to 8 bars",
+      "verse": "Derecho: voice, guira 8ths, bongos on 1, 3 and a low 4",
+      "pre_chorus": "Guira lengthens and the bongos add the high answer",
+      "chorus": "Majao: bongos on all four beats, guira longer scrapes, fuller kit",
+      "bridge": "Mambo: merengue-derived figures, guira plays the merengue pattern",
+      "breakdown": "Guira and bass only under the voice",
+      "solo": "Requinto solo over the majao",
+      "outro": "A requinto tag and a stop on beat 1"
+    },
+    "dynamics": "Derecho 3 to 5, majao 6 to 7; the guira is continuous and the bongo low accent on 4 is the strongest percussion stroke.",
+    "register": "n/a",
+    "harmony": "No fixed pitch; the bongos are tuned a fourth apart, the tambora low head sits under the voice, and the guira is unpitched.",
+    "interplay": "The guira and bass lock on the 8th grid; the bongos leave the sung line alone; the tambora enters only in the majao and the mambo.",
+    "fake_signs": [
+      "A rock backbeat and straight 8th hats instead of the guira and bongo grid",
+      "Guira absent in the verse",
+      "Bongos on every beat in derecho",
+      "The same pattern in derecho and majao, so the chorus does not lift",
+      "Tambora playing a merengue pattern in the verse"
+    ],
+    "references": [
+      {
+        "artist": "Aventura",
+        "title": "Obsesion",
+        "why": "A dry derecho that opens into a majao chorus"
+      },
+      {
+        "artist": "Romeo Santos",
+        "title": "Propuesta Indecente",
+        "why": "Guira and bongos framing a close vocal"
+      },
+      {
+        "artist": "Juan Luis Guerra",
+        "title": "Burbujas de Amor",
+        "why": "A soft bachata with the tambora entering late"
+      }
+    ],
+    "sources": [
+      {
+        "source": "iASO Records, Bachata Breakdown",
+        "url": "https://www.iasorecords.com/release/bachata-breakdown-en-vivo",
+        "supports": "skeleton, sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Latin/Percussion/reggaeton",
+    "genre": "Latin",
+    "instrument": "Percussion",
+    "style": "reggaeton",
+    "app_id": null,
+    "also_called": [
+      "dembow",
+      "perreo"
+    ],
+    "era_region": "Puerto Rico and Colombia, about 2004 to the present",
+    "tempo_bpm": [
+      85,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, machine-fixed",
+    "setup": "Percussion layer only: shaker, timbal or palito and congas; the dembow itself is the drum machine and is never moved",
+    "skeleton": "The shaker runs 8ths, the timbal doubles the dembow snare positions on the 'a' of 1, the 'and' of 2, the 'a' of 3 and the 'and' of 4, and the congas answer the kick on 2 and 4. There is no clave and no cascara; the percussion is a layer over a fixed dembow.",
+    "figure_length_bars": 1,
+    "repetition": "The percussion layer repeats the same bar under the dembow; nothing moves until the pre-chorus drop.",
+    "variation": "The timbal adds a pickup on the 'a' of 4 before the chorus; the congas double the kick on the 'and' of 3.",
+    "phrase_ends": "The last bar before the chorus drops the shaker and leaves one timbal stroke on beat 4; the chorus returns on the crash.",
+    "sections": {
+      "intro": "Shaker and filtered hook, 4 bars, dembow fixed",
+      "verse": "Verse: shaker 8ths, timbal on the dembow positions, congas low",
+      "pre_chorus": "Pre-chorus: the dembow drops or the kick leaves for four bars",
+      "chorus": "Chorus: shaker forward, timbal fills, congas on the kick",
+      "bridge": "Bridge: half-time or a cappella, then the drop",
+      "breakdown": "Shaker alone under the vocal",
+      "solo": "Timbal and conga answers over the dembow",
+      "outro": "The dembow continues to a stop or a filter-out"
+    },
+    "dynamics": "Verse 3 to 5, chorus 6 to 7; the shaker is the steadiest lane, the timbal the loudest, and the congas stay under the 808.",
+    "register": "n/a",
+    "harmony": "No fixed pitch; the congas are tuned above the sub, the timbal is dry and unpitched, and the shaker is unpitched.",
+    "interplay": "The timbal doubles the dembow snare rather than moving it; the congas follow the kick; the shaker fills the 8th space and never accents a backbeat.",
+    "fake_signs": [
+      "Live congas playing a salsa tumbao",
+      "Shaker accenting every 16th equally",
+      "Timbal moving the dembow snare",
+      "Percussion busier than the vocal",
+      "Clave or cascara in a reggaeton"
+    ],
+    "references": [
+      {
+        "artist": "Daddy Yankee",
+        "title": "Gasolina",
+        "why": "A fixed dembow with a sparse percussion layer"
+      },
+      {
+        "artist": "Don Omar",
+        "title": "Dale Don Dale",
+        "why": "Timbal and shaker answers around the dembow"
+      },
+      {
+        "artist": "J Balvin and Willy William",
+        "title": "Mi Gente",
+        "why": "A percussion layer that lifts only in the chorus"
+      },
+      {
+        "artist": "Bad Bunny",
+        "title": "Titi Me Pregunto",
+        "why": "A dembow that stays fixed under a busy vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated reggaeton percussion method found; the card rests on the fixed dembow as described in production practice and on the recordings listed",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Latin/Percussion/tango",
+    "genre": "Latin",
+    "instrument": "Percussion",
+    "style": "tango",
+    "app_id": null,
+    "also_called": [
+      "tango argentino",
+      "marcato y chan-chan"
+    ],
+    "era_region": "Argentina and Uruguay, about 1920 to the present",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with no swing or shuffle",
+    "setup": "Cowbell, shaker and a muted conga; the percussion is an arrangement layer, not an orquesta tipica section",
+    "skeleton": "The cowbell marks the marcato on beats 1 and 3 and the chan-chan on beat 4 and the 'and' of 4; the shaker runs soft 8ths and the muted conga adds a dry stroke on 2 and the 'a' of 3. There is no backbeat and no build.",
+    "figure_length_bars": 1,
+    "repetition": "The marcato repeats every bar and the shaker never accents; the chan-chan is saved for phrase ends.",
+    "variation": "The cowbell adds the chan-chan on the 'and' of 4 in the last bar of a phrase; the conga mutes beat 2 in the B section.",
+    "phrase_ends": "Every 8-bar phrase ends with the chan-chan on beat 4 and the 'and' of 4; the coda repeats it twice.",
+    "sections": {
+      "intro": "Marcato on cowbell alone, 4 bars",
+      "verse": "A section: marcato under the bandoneon melody",
+      "pre_chorus": "The conga adds a dry offbeat and the shaker thins",
+      "chorus": "B section: fuller marcato, strings and bandoneon",
+      "bridge": "Return to A with the cowbell louder",
+      "breakdown": "Shaker and conga only",
+      "solo": "Cowbell trades the chan-chan with the bandoneon",
+      "outro": "The coda ends on the chan-chan and a final beat-1 hit"
+    },
+    "dynamics": "A section 4 to 6, B section 6 to 7; the marcato accents 1 and 3 and the chan-chan is the loudest percussion gesture.",
+    "register": "n/a",
+    "harmony": "No fixed pitch; the cowbell is dry and unpitched, the conga is muted to a dead stroke, and the shaker stays under the bandoneon.",
+    "interplay": "The cowbell follows the bandoneon's marcato rather than a drum pattern; the conga and shaker leave the melody and the bass alone.",
+    "fake_signs": [
+      "A drum backbeat on 2 and 4",
+      "Marcato played evenly with no accent on 1 and 3",
+      "No chan-chan at phrase ends",
+      "Swing or shuffle in the 16ths",
+      "Shaker louder than the bandoneon"
+    ],
+    "references": [
+      {
+        "artist": "Carlos Gardel",
+        "title": "Por Una Cabeza",
+        "why": "The marcato and chan-chan under a sung melody"
+      },
+      {
+        "artist": "Juan D'Arienzo",
+        "title": "La Cumparsita",
+        "why": "A hard marcato with the chan-chan at every phrase end"
+      },
+      {
+        "artist": "Astor Piazzolla",
+        "title": "Libertango",
+        "why": "A modern arrangement where percussion is a colour"
+      },
+      {
+        "artist": "Gotan Project",
+        "title": "Santa Maria (del Buen Ayre)",
+        "why": "A electronic tango with a dry marcato layer"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated tango percussion method found; the card rests on the marcato and chan-chan as described in tango orchestration practice",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Latin/Percussion/latin-pop",
+    "genre": "Latin",
+    "instrument": "Percussion",
+    "style": "latin-pop",
+    "app_id": null,
+    "also_called": [
+      "latin pop percussion",
+      "pop latino"
+    ],
+    "era_region": "Global, about 1999 to the present",
+    "tempo_bpm": [
+      100,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, no swing",
+    "setup": "Shaker, timbal, guiro, congas and cowbell as production layers over a pop kit; the percussion is mixed under the vocal",
+    "skeleton": "The shaker runs 16ths, the guiro answers on 8ths, the timbal marks the dembow-like accents, the congas hit 2 and 4 and the cowbell sits on 1 and 3. The layer stays under the vocal in the verse and opens only in the chorus.",
+    "figure_length_bars": 1,
+    "repetition": "The shaker and guiro loop through the verse; the congas and cowbell enter only in the chorus.",
+    "variation": "The timbal adds a fill on the last beat before the chorus; the congas double the kick on the 'and' of 3.",
+    "phrase_ends": "The last bar of the chorus drops to shaker and one cowbell on beat 1; the outro filters the shaker out.",
+    "sections": {
+      "intro": "Hook over shaker, 4 bars",
+      "verse": "Verse: stripped pop groove, shaker 16ths, congas out",
+      "pre_chorus": "Pre-chorus: percussion builds, kick doubles, one-bar drop",
+      "chorus": "Chorus: shaker and timbal forward, congas and cowbell in",
+      "bridge": "Bridge: drop to voice and guitar, then a four-bar build",
+      "breakdown": "Shaker and guiro only",
+      "solo": "Percussion answers the hook",
+      "outro": "The hook repeats and filters out, or a clean stop"
+    },
+    "dynamics": "Verse 3 to 4, chorus 6 to 7; the shaker sits under the vocal in the verse and the congas and cowbell lift only the chorus.",
+    "register": "n/a",
+    "harmony": "No fixed pitch; the congas are tuned above the bass, the timbal is dry, and the shaker and guiro are unpitched.",
+    "interplay": "The percussion is a layer, not the identity; it locks with the pop kick and leaves the vocal and the guitar hook alone.",
+    "fake_signs": [
+      "A generic four-on-the-floor with a Latin shaker and no rhythmic identity",
+      "Dembow, cumbia and bachata layers stacked at once",
+      "Percussion louder than the vocal in the verse",
+      "No density change between verse and chorus",
+      "Cowbell playing every 8th"
+    ],
+    "references": [
+      {
+        "artist": "Luis Fonsi and Daddy Yankee",
+        "title": "Despacito",
+        "why": "A light shaker bed under the verse and a fuller chorus"
+      },
+      {
+        "artist": "Karol G",
+        "title": "Provenza",
+        "why": "A pop percussion layer that never crowds the vocal"
+      },
+      {
+        "artist": "Ricky Martin",
+        "title": "Livin' la Vida Loca",
+        "why": "Congas and cowbell lifting a pop chorus"
+      },
+      {
+        "artist": "Shakira",
+        "title": "La Tortura",
+        "why": "A dry shaker and timbal layer under a close voice"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Latin pop percussion method found; the card rests on general pop production practice and on the recordings listed",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low"
+    }
+  }
+]

@@ -1,0 +1,644 @@
+[
+  {
+    "id": "Funk/Keys/70s-funk",
+    "genre": "Funk",
+    "instrument": "Keys",
+    "style": "70s-funk",
+    "app_id": "funkClav",
+    "also_called": [
+      "clavinet funk",
+      "clav funk"
+    ],
+    "era_region": "US, about 1968-1979",
+    "tempo_bpm": [
+      95,
+      115
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light, long 16th about 55-58% on some recordings; figures stay straight",
+    "setup": "Clavinet D6 through a wah or clean amp, bright and percussive; Rhodes Mk I as the second colour; left hand low, right hand in the middle",
+    "skeleton": "Clavinet: left hand plays a low root-fifth on the One and beat 3; right hand stabs a three-note root-flat7-ninth cluster on the One, the 'and' of 1, the 'and' of 2, the 'and' of 3 and the 'e' of 4, with short decay and wide gaps.",
+    "figure_length_bars": 1,
+    "repetition": "The same 1-bar stab pattern for 8 or 16 bars, with fills at section lines",
+    "variation": "Moves a stab to the 'a' of 2, changes the top note of the cluster, or drops a stab to leave a hole for the vocal",
+    "phrase_ends": "A 1-beat cluster climb at bar 4; a 2-beat chromatic stab figure at bar 8",
+    "sections": {
+      "intro": "Clavinet scratch or a single stab on the One, no full chords.",
+      "verse": "Short root-flat7-ninth stabs on the One, the 'and' of 1, the 'and' of 2, the 'and' of 3 and the 'e' of 4.",
+      "pre_chorus": "Holds a cluster for 2 beats, then climbs in the last beat.",
+      "chorus": "Brighter clusters, more stabs, left-hand octaves, still short.",
+      "bridge": "Organ pad or a clavinet break with drums and bass.",
+      "breakdown": "One stab per bar or silence under the vocal.",
+      "solo": "Comping behind the solo, sparser than the verse.",
+      "outro": "Vamps and fades, or a final cluster on the One."
+    },
+    "dynamics": "Clusters 8-9, inner stabs 6-7, left hand 6-8; short decay and no pads",
+    "register": "MIDI 36..90",
+    "harmony": "Root, flat seventh, ninth and fifth; minor pentatonic and dorian colour; clusters rather than full triads",
+    "interplay": "Locks with the kick and the guitar scratch; leaves the vocal midrange open; answers the horn stabs",
+    "fake_signs": [
+      "Full sustained chords through the vocal",
+      "A soft pad instead of a percussive clavinet",
+      "Every stab the same length and volume",
+      "Voicings that sit in the vocal range",
+      "No left-hand anchor on the One"
+    ],
+    "references": [
+      {
+        "artist": "James Brown",
+        "title": "Cold Sweat",
+        "why": "The One, the ghost-note snare and the horn answers in their clearest form"
+      },
+      {
+        "artist": "The Meters",
+        "title": "Cissy Strut",
+        "why": "A two-bar organ-and-drums pocket with almost nothing in it"
+      },
+      {
+        "artist": "Kool & the Gang",
+        "title": "Jungle Boogie",
+        "why": "Chant chorus over a clipped 16th bass and a tight backbeat"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "skeleton, harmony, sections"
+      },
+      {
+        "source": "John Novello, The Contemporary Keyboardist",
+        "url": "",
+        "supports": "skeleton, dynamics, harmony"
+      },
+      {
+        "source": "Allan Slutsky and Chuck Silverman, The Funkmasters: The Great James Brown Rhythm Sections 1960-1973",
+        "url": "",
+        "supports": "skeleton, phrase_ends, interplay"
+      },
+      {
+        "source": "CONLON (ASF-4 and HP-10)",
+        "url": "https://paolo-f.github.io/CONLON/datasets.html",
+        "supports": "harmony, voicing shapes"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Funk/Keys/p-funk",
+    "genre": "Funk",
+    "instrument": "Keys",
+    "style": "p-funk",
+    "app_id": null,
+    "also_called": [
+      "Parliament keys",
+      "Bernie Worrell style"
+    ],
+    "era_region": "US, about 1975-1983",
+    "tempo_bpm": [
+      92,
+      112
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the backbeat sits slightly behind the grid",
+    "setup": "Hammond organ or Clavinet through a Leslie or wah, plus a Minimoog or ARP for leads; long sustain and room",
+    "skeleton": "Organ or clavinet: left hand holds root and flat seventh as a two-note shell for a full bar; right hand holds a root-flat7-ninth cluster for beats 1-2, then answers on the 'e' and 'a' of 4.",
+    "figure_length_bars": 1,
+    "repetition": "A 1- or 2-bar pattern repeated for long stretches, with the top voicing as the main change",
+    "variation": "Holds the cluster longer, adds a flat ninth, or drops the beat-4 stab for the chant",
+    "phrase_ends": "A 1-bar cluster answer at the 8-bar line; a short organ fill at bar 4",
+    "sections": {
+      "intro": "A held organ or synth chord under the chant.",
+      "verse": "Left-hand root-flat7 shell held for the bar; right-hand cluster on beats 1-2 and short answers on the 'e' and 'a' of 4.",
+      "pre_chorus": "Holds the cluster and adds a brighter voicing on beat 4.",
+      "chorus": "Louder clusters, more movement, synth or organ lead on top.",
+      "bridge": "A synth sweep or a two-chord vamp for the breakdown.",
+      "breakdown": "One held chord or silence under the chant.",
+      "solo": "Sparse comping, long chords, no clutter.",
+      "outro": "Holds the final chord and fades."
+    },
+    "dynamics": "Long chords 6-8, short answers 5-6, left hand 6-7; the organ sustain is the body of the part",
+    "register": "MIDI 36..90",
+    "harmony": "Root, flat seventh, ninth, third; minor pentatonic and dorian; open fifths in the left hand",
+    "interplay": "Locks with the bass on the One; leaves the chant and horns their space; doubles the synth lead only at phrase ends",
+    "fake_signs": [
+      "A busy clavinet line instead of long organ chords",
+      "No low-mid weight in the left hand",
+      "Every chord short and clipped",
+      "A thin digital pad instead of organ or clavinet",
+      "No space for the chant"
+    ],
+    "references": [
+      {
+        "artist": "Parliament",
+        "title": "Give Up the Funk (Tear the Roof off the Sucker)",
+        "why": "Group chant over a heavy, spaced-out backbeat"
+      },
+      {
+        "artist": "Funkadelic",
+        "title": "One Nation Under a Groove",
+        "why": "Long vamp, simple bass and a laid-back snare"
+      },
+      {
+        "artist": "Bootsy Collins",
+        "title": "I'd Rather Be with You",
+        "why": "Round bass, wide space and a slow, fat pocket"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rickey Vincent, Funk: The Music, the People, and the Rhythm of the One, 1996",
+        "url": "",
+        "supports": "era_region, sections, references"
+      },
+      {
+        "source": "John Novello, The Contemporary Keyboardist",
+        "url": "",
+        "supports": "skeleton, dynamics, harmony"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "skeleton, harmony, sections"
+      },
+      {
+        "source": "No dedicated P-Funk keyboard method found; the idiom is described from adjacent funk, rock and jazz methods and from the recordings listed",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Funk/Keys/minneapolis-funk",
+    "genre": "Funk",
+    "instrument": "Keys",
+    "style": "minneapolis-funk",
+    "app_id": null,
+    "also_called": [
+      "Prince keys",
+      "Minneapolis synth"
+    ],
+    "era_region": "Minneapolis, US, about 1981-1989",
+    "tempo_bpm": [
+      100,
+      118
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; clipped machine-tight stabs",
+    "setup": "Clavinet, Oberheim OB-X or Prophet poly synth, bright and dry; short envelope, no reverb",
+    "skeleton": "Staccato clavinet or synth: left hand octave on the One and beat 3; right hand clips a three-note triad on the One, the 'and' of 1, the 'and' of 2, the 'e' of 3 and beat 4, all short and dry.",
+    "figure_length_bars": 1,
+    "repetition": "A 1-bar stab pattern for 8 bars, with fills at section lines",
+    "variation": "Moves a stab to the 'a' of 3, changes the inversion, or adds a higher triad on beat 4",
+    "phrase_ends": "A 1-beat triad climb at bar 4; a 2-beat synth-brass answer at bar 8",
+    "sections": {
+      "intro": "A clipped synth or clavinet stab on the One.",
+      "verse": "Left-hand octave on 1 and 3; right-hand triads on the One, the 'and' of 1, the 'and' of 2, the 'e' of 3 and beat 4.",
+      "pre_chorus": "Repeats the stab and climbs in the last 2 beats.",
+      "chorus": "Brighter triads on every offbeat, left-hand octaves, short and dry.",
+      "bridge": "A two-chord synth pad or a clavinet break.",
+      "breakdown": "One stab per bar under the vocal.",
+      "solo": "Sparse stabs behind the guitar or synth.",
+      "outro": "Repeats the stab and edits out."
+    },
+    "dynamics": "Triads 8-9, octaves 7-8; every note clipped, no sustain",
+    "register": "MIDI 36..90",
+    "harmony": "Root, third, fifth; add9 or sus4 colour; simple triads in the upper register",
+    "interplay": "Locks with the machine kick and clap; leaves the vocal range open; answers the guitar scratch",
+    "fake_signs": [
+      "A sustained pad instead of clipped stabs",
+      "A warm room sound instead of a dry machine sound",
+      "Full chords in the low register",
+      "No left-hand octave anchor",
+      "Every stab on the downbeat"
+    ],
+    "references": [
+      {
+        "artist": "Prince",
+        "title": "1999",
+        "why": "Machine grid, clipped snare and synth stabs"
+      },
+      {
+        "artist": "The Time",
+        "title": "Jungle Love",
+        "why": "Live kit over a hard Minneapolis groove"
+      },
+      {
+        "artist": "Prince",
+        "title": "Let's Work",
+        "why": "Dry, syncopated funk with a dominant One"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rickey Vincent, Funk: The Music, the People, and the Rhythm of the One, 1996",
+        "url": "",
+        "supports": "era_region, sections, references"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "No dedicated Minneapolis-sound keyboard method found; the idiom is described from adjacent funk, rock and jazz methods and from the recordings listed",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Funk/Keys/funk-rock",
+    "genre": "Funk",
+    "instrument": "Keys",
+    "style": "funk-rock",
+    "app_id": null,
+    "also_called": [
+      "rock organ funk",
+      "funk rock keys"
+    ],
+    "era_region": "US and UK, about 1985-present",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a hard attack",
+    "setup": "Hammond organ through a dirty Leslie, or clavinet through a wah; power chords and short stabs",
+    "skeleton": "Organ or clavinet power stabs: left hand root-fifth on the One and beat 3; right hand triad on the One, beat 2, the 'and' of 2, beat 3 and the 'and' of 4, with the guitar riff filling the gaps.",
+    "figure_length_bars": 1,
+    "repetition": "A 1-bar stab pattern for 8 bars, with a pad under the chorus",
+    "variation": "Adds a stab on the 'and' of 2, doubles the guitar riff, or holds the last chord longer",
+    "phrase_ends": "A 1-beat triad climb at bar 4; a 2-beat organ fill at bar 8",
+    "sections": {
+      "intro": "Organ or clavinet power stab on the One with the riff.",
+      "verse": "Left-hand root-fifth on 1 and 3; right-hand triads on the One, beat 2, the 'and' of 2, beat 3 and the 'and' of 4.",
+      "pre_chorus": "Holds the triad and adds a snare-like stab on beat 4.",
+      "chorus": "Bigger voicings, more stabs, organ pad under the guitar.",
+      "bridge": "A sustained organ chord or a stop-time stab.",
+      "breakdown": "One power chord per bar with the riff.",
+      "solo": "Comping behind the guitar, sparse.",
+      "outro": "Final stab with the band and a ring-out."
+    },
+    "dynamics": "Triads 8-9, left hand 7-8; organ sustain under the riff, short stabs on top",
+    "register": "MIDI 36..90",
+    "harmony": "Root, third, fifth, flat seventh; power-chord outlines; minor pentatonic",
+    "interplay": "Locks with the guitar riff and kick; leaves the vocal midrange to the guitar; fills only at section lines",
+    "fake_signs": [
+      "A thin digital pad instead of organ or clavinet",
+      "Full chords through the riff",
+      "No left-hand power chord",
+      "A busy comp that fights the guitar",
+      "No difference between verse and chorus"
+    ],
+    "references": [
+      {
+        "artist": "Red Hot Chili Peppers",
+        "title": "Give It Away",
+        "why": "Distorted bass riff locked to a hard backbeat"
+      },
+      {
+        "artist": "Living Colour",
+        "title": "Cult of Personality",
+        "why": "Funk ghosts inside a rock kit and a riff-led arrangement"
+      },
+      {
+        "artist": "Extreme",
+        "title": "Get the Funk Out",
+        "why": "Slap bass and a rock chorus built on a funk pocket"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "skeleton, harmony, sections"
+      },
+      {
+        "source": "John Novello, The Contemporary Keyboardist",
+        "url": "",
+        "supports": "skeleton, dynamics, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Funk/Keys/go-go",
+    "genre": "Funk",
+    "instrument": "Keys",
+    "style": "go-go",
+    "app_id": null,
+    "also_called": [
+      "DC go-go keys",
+      "go-go organ"
+    ],
+    "era_region": "Washington, D.C., about 1976-present",
+    "tempo_bpm": [
+      92,
+      108
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "16th-note swing, long-short about 60-66%",
+    "setup": "Hammond organ or clavinet through a wah, bright and short; synth brass as a second layer",
+    "skeleton": "Short organ or clavinet stabs: left hand root-flat7 shell on the One and beat 3; right hand root-flat7-ninth clusters on the swung offbeats of beats 1, 2, 3 and 4.",
+    "figure_length_bars": 1,
+    "repetition": "A 1-bar stab pattern for long stretches, with horn-like answers at 4-bar lines",
+    "variation": "Adds a stab on the swung 'a' of 2, changes the top note, or drops a stab for the chant",
+    "phrase_ends": "A 1-bar cluster answer at bar 4; a 2-beat horn-like figure at bar 8",
+    "sections": {
+      "intro": "A short organ stab with the percussion.",
+      "verse": "Left-hand root-flat7 shell on 1 and 3; right-hand clusters on the swung offbeats of beats 1, 2, 3 and 4.",
+      "pre_chorus": "Repeats the stab and adds a brighter cluster on beat 4.",
+      "chorus": "More stabs, brighter voicings, call-and-response with the horns.",
+      "bridge": "A held chord or a two-chord vamp under the percussion.",
+      "breakdown": "One stab per bar with the chant.",
+      "solo": "Sparse comping behind the horn or guitar.",
+      "outro": "Repeats the stab and segues or fades."
+    },
+    "dynamics": "Clusters 8-9, left hand 6-7; short, bright and percussive",
+    "register": "MIDI 36..90",
+    "harmony": "Root, flat seventh, ninth, third; minor pentatonic; simple clusters",
+    "interplay": "Locks with the kick and percussion; leaves the chant space; answers the horns",
+    "fake_signs": [
+      "A sustained pad instead of stabs",
+      "Straight 16ths against a swung kit",
+      "Full chords in the vocal range",
+      "No left-hand anchor",
+      "A busy comp that fights the percussion"
+    ],
+    "references": [
+      {
+        "artist": "Trouble Funk",
+        "title": "Pump Me Up",
+        "why": "Percussion-heavy go-go pocket with a chant hook"
+      },
+      {
+        "artist": "E.U.",
+        "title": "Da Butt",
+        "why": "Swung 16ths, congas and a loose backbeat"
+      },
+      {
+        "artist": "Chuck Brown & the Soul Searchers",
+        "title": "Bustin' Loose",
+        "why": "The original go-go groove and call-and-response"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Kip Lornell and Charles C. Stephenson Jr., The Beat: Go-Go Music from Washington, D.C., 2009",
+        "url": "",
+        "supports": "era_region, sections, references"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "skeleton, harmony, sections"
+      },
+      {
+        "source": "No dedicated go-go keyboard method found; the idiom is described from adjacent funk, rock and jazz methods and from the recordings listed",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Funk/Keys/jazz-funk",
+    "genre": "Funk",
+    "instrument": "Keys",
+    "style": "jazz-funk",
+    "app_id": "rhodesGroove",
+    "also_called": [
+      "Rhodes funk",
+      "fusion keys"
+    ],
+    "era_region": "US, about 1970-1980",
+    "tempo_bpm": [
+      95,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths with a light, syncopated touch",
+    "setup": "Fender Rhodes Mk I through a chorus and a clean amp, plus a Prophet or ARP poly synth for pads; wah on the clavinet for colour",
+    "skeleton": "Rhodes: left hand root-flat7 shell on the One and beat 3; right hand four-note root-flat7-ninth-third voicings on the One, the 'and' of 1, the 'and' of 2, the 'and' of 3 and the 'e' of 4, with pedal and space.",
+    "figure_length_bars": 1,
+    "repetition": "A 1- or 2-bar comping pattern that follows the chord changes",
+    "variation": "Moves a voicing to the 'a' of 2, adds a 13th on top, or drops a stab to leave the soloist space",
+    "phrase_ends": "A 1-beat chord climb at bar 4; a 2-beat chromatic comp at bar 8",
+    "sections": {
+      "intro": "A Rhodes root-flat7 shell and a four-note cluster on the One.",
+      "verse": "Left-hand shell on 1 and 3; right-hand four-note clusters on the One, the 'and' of 1, the 'and' of 2, the 'and' of 3 and the 'e' of 4.",
+      "pre_chorus": "Holds the cluster and adds a chromatic inner line.",
+      "chorus": "Fuller voicings, more syncopation, pedal and space.",
+      "bridge": "A new key with a two-chord Rhodes vamp.",
+      "breakdown": "Rhodes and vocal only, or one chord per bar.",
+      "solo": "Comping behind the solo, sparse and syncopated.",
+      "outro": "Holds the final extended chord and fades."
+    },
+    "dynamics": "Voicings 6-8, left hand 6-7; even, round and sustained, with pedal",
+    "register": "MIDI 36..90",
+    "harmony": "Root, flat seventh, ninth, third, fifth; maj7, m9, 11 and 13 colour; guide-tone motion",
+    "interplay": "Locks with the bass on the One and follows its guide tones; leaves the soloist the middle register; the pad stays below the melody",
+    "fake_signs": [
+      "Plain triads instead of 7ths and 9ths",
+      "A continuous comp with no space",
+      "A thin digital piano instead of Rhodes",
+      "Voicings in the same register as the melody",
+      "No pedal or sustain"
+    ],
+    "references": [
+      {
+        "artist": "Herbie Hancock",
+        "title": "Chameleon",
+        "why": "A 16th funk vamp with jazz harmony and a synth lead"
+      },
+      {
+        "artist": "Herbie Hancock",
+        "title": "Actual Proof",
+        "why": "Busy jazz-funk drums under Rhodes and synth"
+      },
+      {
+        "artist": "Weather Report",
+        "title": "Birdland",
+        "why": "A composed head over a funk-rock-jazz pulse"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "skeleton, harmony, sections"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "John Novello, The Contemporary Keyboardist",
+        "url": "",
+        "supports": "skeleton, dynamics, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Funk/Keys/boogie",
+    "genre": "Funk",
+    "instrument": "Keys",
+    "style": "boogie",
+    "app_id": null,
+    "also_called": [
+      "electro-funk keys",
+      "80s boogie keys"
+    ],
+    "era_region": "US and UK, about 1980-1987",
+    "tempo_bpm": [
+      108,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; machine-tight offbeat stabs",
+    "setup": "Poly synth (Prophet, Juno, DX7) or clavinet, bright and dry; short envelope, chorus, no long reverb",
+    "skeleton": "Synth or clavinet: left hand octave on the One and beat 3; right hand triad stabs on every 8th, short and bright, answering the open hats.",
+    "figure_length_bars": 1,
+    "repetition": "A 1-bar stab pattern for 8 or 16 bars, with fills at section lines",
+    "variation": "Changes the inversion, adds a stab on the 'a' of 4, or moves to a higher triad in the chorus",
+    "phrase_ends": "A 1-beat triad climb at bar 4; a 2-beat synth-brass answer at bar 8",
+    "sections": {
+      "intro": "A synth chord hook on the offbeats with the machine.",
+      "verse": "Left-hand octave on 1 and 3; right-hand triads on every 8th, short and bright.",
+      "pre_chorus": "Repeats the stabs and climbs in the last 2 beats.",
+      "chorus": "Fuller triads, more offbeat stabs, synth-brass layer.",
+      "bridge": "A two-chord synth vamp under the solo.",
+      "breakdown": "One stab per bar with the claps.",
+      "solo": "Sparse stabs behind the synth or guitar.",
+      "outro": "Repeats the stab and edits out."
+    },
+    "dynamics": "Triads 8-9, octaves 7-8; clipped and even",
+    "register": "MIDI 36..90",
+    "harmony": "Root, third, fifth; add9 colour; simple triads in the upper register",
+    "interplay": "Locks with the open hats and claps; leaves the vocal range open; answers the bass octaves",
+    "fake_signs": [
+      "A sustained pad instead of offbeat stabs",
+      "A live room sound instead of a dry machine sound",
+      "Full chords in the low register",
+      "Stabs on the downbeat instead of the offbeats",
+      "A busy comp that fights the vocal"
+    ],
+    "references": [
+      {
+        "artist": "D-Train",
+        "title": "You're the One for Me",
+        "why": "Octave bass and offbeat synth chords at a dance tempo"
+      },
+      {
+        "artist": "Kashif",
+        "title": "I Just Gotta Have You (Lover Turn Me On)",
+        "why": "Machine-tight boogie with a light vocal"
+      },
+      {
+        "artist": "The Gap Band",
+        "title": "Outstanding",
+        "why": "Four-on-the-floor kick, claps and a chant hook"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "skeleton, harmony, sections"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Rickey Vincent, Funk: The Music, the People, and the Rhythm of the One, 1996",
+        "url": "",
+        "supports": "era_region, sections, references"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium",
+      "harmony": "medium"
+    }
+  }
+]

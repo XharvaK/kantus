@@ -1,0 +1,947 @@
+[
+  {
+    "id": "Pop/Lead/modern-pop",
+    "genre": "Pop",
+    "instrument": "Lead",
+    "style": "modern-pop",
+    "app_id": null,
+    "also_called": [
+      "pop-topline-lead",
+      "pluck-hook-lead"
+    ],
+    "era_region": "Global, 2012-present",
+    "tempo_bpm": [
+      90,
+      125
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight, played a few milliseconds behind the vocal",
+    "setup": "Plucked synth lead, soft electric-guitar lead or a doubled vocal topline, compressed and bright, with a short delay that stays under the dry signal",
+    "skeleton": "A vocal-like hook on 6 and R with a 5 on the 'e' of 4, resting on every other 16th so the line breathes. The phrase is two bars long, answers the vocal, and leaves the chorus downbeat to the drums.",
+    "figure_length_bars": 2,
+    "repetition": "The two-bar hook repeats through the verse; the lead answers the vocal rather than competing with it",
+    "variation": "One note changes at the end of each 4-bar phrase, usually the last note falling from 5 to 2",
+    "phrase_ends": "Phrases stop on rest rather than a fill, so the last vocal word finishes alone",
+    "sections": {
+      "intro": "Hook alone, filtered",
+      "verse": "Hook on the last 2 bars only",
+      "pre_chorus": "Hook climbs and thins to single long notes",
+      "chorus": "Hook doubled with a vocal topline, one octave up",
+      "bridge": "Lead out; one held note under the vocal",
+      "breakdown": "No lead",
+      "solo": "Hook becomes the lead for 8 bars",
+      "outro": "Hook repeats twice and stops"
+    },
+    "dynamics": "Verse 5-6, chorus 7; accents only on beat 1 of the phrase, everything else even",
+    "register": "MIDI 55..84 (above the vocal in the chorus; middle C = 60 = C3)",
+    "harmony": "C major with 6 and R as the anchor notes so the line works over both Am and F; 3 and 5 are added only where the chord is known",
+    "interplay": "Answers the vocal on the 'and' of 2 and the 'a' of 4; leaves the downbeat to the kick and the melody to the singer",
+    "fake_signs": [
+      "Lead playing through every vocal line instead of answering it",
+      "Hook quantised so hard that every note has the same length",
+      "Lead with a wide vibrato in a style that wants a straight tone",
+      "Chorus hook in the same octave as the verse, so the lift disappears"
+    ],
+    "references": [
+      {
+        "artist": "Dua Lipa",
+        "title": "Don't Start Now",
+        "why": "Short pluck hook answering a vocal"
+      },
+      {
+        "artist": "The Weeknd",
+        "title": "Blinding Lights",
+        "why": "Bright lead hook in a pop chorus"
+      },
+      {
+        "artist": "Harry Styles",
+        "title": "As It Was",
+        "why": "Sparse topline hook with rests"
+      },
+      {
+        "artist": "Taylor Swift",
+        "title": "Cruel Summer",
+        "why": "Hook doubling the vocal in the chorus"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "skeleton, register, sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "dynamics, interplay"
+      },
+      {
+        "source": "No dedicated method for pop topline writing found; the phrase shapes are drawn from arranging texts and marked medium",
+        "url": "",
+        "supports": ""
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Lead/80s-pop",
+    "genre": "Pop",
+    "instrument": "Lead",
+    "style": "80s-pop",
+    "app_id": null,
+    "also_called": [
+      "eighties-synth-lead",
+      "sax-like-pop-lead"
+    ],
+    "era_region": "UK and US, 1982-1989",
+    "tempo_bpm": [
+      105,
+      125
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; on the click, delay timed to the record",
+    "setup": "Bright analog lead or a sax-like patch, chorus and dotted-8th delay, wide and compressed; the long notes are held with even vibrato",
+    "skeleton": "A syncopated phrase on 5, 6 and the octave, hitting beat 1, the 'and' of 1, the 'e' of 2, beat 3, the 'and' of 3 and the 'e' of 4, with the last note left to ring into the delay.",
+    "figure_length_bars": 2,
+    "repetition": "The phrase repeats every 2 bars; the delay thickens it rather than changing it",
+    "variation": "The beat-4 note rises to 9 once every 4 bars, and the final chorus doubles the line an octave up",
+    "phrase_ends": "Phrases end on the octave, held with the delay tail running into the next section",
+    "sections": {
+      "intro": "Phrase alone with delay",
+      "verse": "Phrase on the last bar of the verse only",
+      "pre_chorus": "Phrase climbs to 9 and holds",
+      "chorus": "Phrase doubled octave up, wide",
+      "bridge": "Lead out, one long note",
+      "breakdown": "No lead",
+      "solo": "Lead takes a full 8-bar solo",
+      "outro": "Phrase repeats into the fade"
+    },
+    "dynamics": "Verse 5, chorus 7-8; the long note is always the loudest, the short notes step down",
+    "register": "MIDI 57..86 (bright high lead; middle C = 60 = C3)",
+    "harmony": "Major pentatonic on 5, 6 and 8 with 9 as the colour; 3 only over major chords",
+    "interplay": "Doubles the vocal hook at phrase ends and stays out of its way in the verse",
+    "fake_signs": [
+      "Lead with no delay in a drenched 80s mix",
+      "Every note the same length, so the phrase loses its swing",
+      "Vibrato starting immediately on a long note",
+      "Lead in the same octave as the vocal in the chorus"
+    ],
+    "references": [
+      {
+        "artist": "a-ha",
+        "title": "Take On Me",
+        "why": "High synth lead hook with a delay"
+      },
+      {
+        "artist": "Tears for Fears",
+        "title": "Everybody Wants to Rule the World",
+        "why": "Sparse lead answering a vocal"
+      },
+      {
+        "artist": "Whitney Houston",
+        "title": "I Wanna Dance with Somebody",
+        "why": "Bright lead hook in a pop chorus"
+      },
+      {
+        "artist": "Madonna",
+        "title": "Like a Prayer",
+        "why": "Lead answering the choir"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "skeleton, register"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, sections"
+      },
+      {
+        "source": "No dedicated method for 1980s pop lead playing found; the phrase shapes are drawn from recordings and marked medium",
+        "url": "",
+        "supports": ""
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Lead/dance-pop",
+    "genre": "Pop",
+    "instrument": "Lead",
+    "style": "dance-pop",
+    "app_id": null,
+    "also_called": [
+      "filtered-pluck-lead",
+      "club-hook"
+    ],
+    "era_region": "US and Europe, 1998-present",
+    "tempo_bpm": [
+      115,
+      128
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; strict grid, every note on the 16th",
+    "setup": "Plucked synth or marimba-style lead, filtered and short, high-passed, with a ping-pong delay that fills the offbeats",
+    "skeleton": "A filtered pluck hook on R and 5, hitting beat 1, the 'a' of 1, the 'and' of 2, beat 3 and the 'a' of 3, with rests in between so the hook reads as a bounce against the four-on-the-floor kick.",
+    "figure_length_bars": 2,
+    "repetition": "The 1-bar hook repeats for the whole section; the filter opens in the chorus rather than the notes changing",
+    "variation": "The 'and' of 3 answers on 6 once every 4 bars, and the last bar before the drop climbs to the octave",
+    "phrase_ends": "Phrases end on 5 on the 'and' of 4, cut before the drop",
+    "sections": {
+      "intro": "Hook alone, filtered low",
+      "verse": "Hook on beats 1 and 3 only",
+      "pre_chorus": "Hook climbs, filter opens, then stops for 2 beats",
+      "chorus": "Full hook with the octave answer",
+      "bridge": "Hook out, one long note",
+      "breakdown": "No lead under the vocal",
+      "solo": "Hook becomes the lead for 8 bars",
+      "outro": "Hook stops on the final downbeat"
+    },
+    "dynamics": "Hook at 6-7, even; the octave answer is the only accent above 7",
+    "register": "MIDI 55..82 (bright pluck above the kick; middle C = 60 = C3)",
+    "harmony": "Root and fifth only in the verse, with 8 and 6 in the chorus; no thirds, which are left to the vocal",
+    "interplay": "Locks with the offbeat hats and the bass octaves; never plays on the four-on-the-floor downbeat",
+    "fake_signs": [
+      "Lead sustaining through a four-on-the-floor chorus",
+      "Hook on the downbeat with the kick",
+      "No filter change between verse and chorus",
+      "Long reverb on a part that needs a short pluck"
+    ],
+    "references": [
+      {
+        "artist": "Kylie Minogue",
+        "title": "Can't Get You Out of My Head",
+        "why": "Filtered hook over a four-on-the-floor kick"
+      },
+      {
+        "artist": "Lady Gaga",
+        "title": "Bad Romance",
+        "why": "Short pluck hook in a club chorus"
+      },
+      {
+        "artist": "Katy Perry",
+        "title": "Teenage Dream",
+        "why": "Bright lead answer under a vocal"
+      },
+      {
+        "artist": "Robyn",
+        "title": "Dancing On My Own",
+        "why": "Sparse hook with offbeat answers"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "skeleton, dynamics, interplay"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "register, sections"
+      },
+      {
+        "source": "No dedicated method for club lead hooks found; the phrase shapes are drawn from production practice and marked medium",
+        "url": "",
+        "supports": ""
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Lead/synth-pop",
+    "genre": "Pop",
+    "instrument": "Lead",
+    "style": "synth-pop",
+    "app_id": null,
+    "also_called": [
+      "analog-lead-line",
+      "machine-melody"
+    ],
+    "era_region": "UK and Germany, 1980-1990 and 2006-present",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; sequenced feel, long even notes",
+    "setup": "Monophonic analog lead, one oscillator with a slow filter envelope, chorus and a long delay; no vibrato until the end of a note",
+    "skeleton": "A sustained analog line holding 5 for a beat and 6 for a beat, with a slow attack and no vibrato. The lead plays long notes against the 16th-note sequence, so the two never collide.",
+    "figure_length_bars": 2,
+    "repetition": "The two-note phrase repeats for whole sections; the filter and delay do the varying",
+    "variation": "The second half of the bar falls to 5 once every 4 bars, and the final chorus moves the whole line up an octave",
+    "phrase_ends": "Phrases end on a long 5 that releases into the delay, never on a short stab",
+    "sections": {
+      "intro": "Lead alone with the sequence",
+      "verse": "One long note per bar",
+      "pre_chorus": "Line moves to 6 and holds",
+      "chorus": "Line doubled octave up, filter open",
+      "bridge": "Lead out, sequence alone",
+      "breakdown": "No lead under the vocal",
+      "solo": "Lead takes 8 bars over the sequence",
+      "outro": "Final note left to release"
+    },
+    "dynamics": "Lead at 5-6 throughout; the level lifts only in the final chorus",
+    "register": "MIDI 50..79 (mid analog register; middle C = 60 = C3)",
+    "harmony": "5 and 6 with 3 as the resolution; the line stays on chord-neutral tones so it can hold across changes",
+    "interplay": "Plays against the 16th sequence and doubles the pad at phrase ends; leaves the vocal's octave clear",
+    "fake_signs": [
+      "Lead with fast vibrato on a machine line",
+      "Lead playing 16ths against a 16th sequence, cluttering both",
+      "Short staccato notes where the style wants long ones",
+      "Lead in the same register as the arpeggio"
+    ],
+    "references": [
+      {
+        "artist": "Depeche Mode",
+        "title": "Enjoy the Silence",
+        "why": "Long analog lead over a sequence"
+      },
+      {
+        "artist": "New Order",
+        "title": "Bizarre Love Triangle",
+        "why": "Sustained lead line in a synth arrangement"
+      },
+      {
+        "artist": "Pet Shop Boys",
+        "title": "West End Girls",
+        "why": "Sparse lead colour under a vocal"
+      },
+      {
+        "artist": "CHVRCHES",
+        "title": "The Mother We Share",
+        "why": "Modern synth lead hook"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, skeleton"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "register, sections"
+      },
+      {
+        "source": "No dedicated source for synth-pop lead playing found; the line shapes are drawn from recordings and marked medium",
+        "url": "",
+        "supports": ""
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Lead/indie-pop",
+    "genre": "Pop",
+    "instrument": "Lead",
+    "style": "indie-pop",
+    "app_id": null,
+    "also_called": [
+      "jangly-lead-hook",
+      "guitar-topline"
+    ],
+    "era_region": "US and UK, 2004-present",
+    "tempo_bpm": [
+      100,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; loose, slightly ahead of the kick",
+    "setup": "Clean single-coil guitar or a soft synth lead, bright and dry, short delay, played with a light pick attack",
+    "skeleton": "A jangly hook on 6, 5 and R, played on beat 1, the 'and' of 1, the 'and' of 2, the 'and' of 3 and the 'and' of 4 with a clean, dry attack. The hook answers the vocal and doubles the guitar riff rather than the melody.",
+    "figure_length_bars": 2,
+    "repetition": "The 1-bar hook repeats through the verse; the player varies the attack rather than the notes",
+    "variation": "The 'and' of 3 answers on 3 once every 4 bars, and the last phrase of a section climbs to 8",
+    "phrase_ends": "Phrases end on an open 5 that rings under the next vocal line",
+    "sections": {
+      "intro": "Hook alone with the guitar riff",
+      "verse": "Hook on the last 2 bars only",
+      "pre_chorus": "Hook climbs and thins",
+      "chorus": "Hook doubled with the guitar, brighter",
+      "bridge": "Lead out, one clean chord",
+      "breakdown": "No lead",
+      "solo": "Hook becomes the solo for 8 bars",
+      "outro": "Hook stops on the final chord"
+    },
+    "dynamics": "Verse 5, chorus 7; the pick attack is the accent, not the volume",
+    "register": "MIDI 55..84 (high clean register; middle C = 60 = C3)",
+    "harmony": "6, 5 and R with 3 as colour; no thirds stacked, because the keys already hold them",
+    "interplay": "Answers the vocal and doubles the guitar riff; leaves the low mid to the bass and keys",
+    "fake_signs": [
+      "Lead with heavy distortion in a clean indie mix",
+      "Hook playing the vocal melody note for note",
+      "Quantised lead with no pick noise",
+      "Lead filling every gap the vocal leaves"
+    ],
+    "references": [
+      {
+        "artist": "Phoenix",
+        "title": "1901",
+        "why": "Clean hook answering a vocal"
+      },
+      {
+        "artist": "Vampire Weekend",
+        "title": "A-Punk",
+        "why": "Dry lead doubling a guitar riff"
+      },
+      {
+        "artist": "Two Door Cinema Club",
+        "title": "What You Know",
+        "why": "Bright lead hook in a chorus"
+      },
+      {
+        "artist": "Alvvays",
+        "title": "Archie, Marry Me",
+        "why": "Clean lead above a dry kit"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "skeleton, register"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "dynamics, setup"
+      },
+      {
+        "source": "No dedicated method for indie pop lead playing found; the hook shapes are drawn from recordings and marked medium",
+        "url": "",
+        "supports": ""
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Lead/acoustic-pop",
+    "genre": "Pop",
+    "instrument": "Lead",
+    "style": "acoustic-pop",
+    "app_id": null,
+    "also_called": [
+      "whistled-lead",
+      "songwriter-topline"
+    ],
+    "era_region": "US and UK, 2000-present",
+    "tempo_bpm": [
+      80,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; free phrasing around the vocal",
+    "setup": "Whistle, hummed voice or a soft acoustic lead, close-miked, no tuning, with the breath left in",
+    "skeleton": "A soft sung hook holding R for a beat and 5 for a beat, with 6 as the only colour and rests between phrases. The line is simple enough to be whistled and never outgrows the vocal.",
+    "figure_length_bars": 2,
+    "repetition": "The phrase repeats, but the singer varies the length of each note by ear",
+    "variation": "One phrase in four starts on 5 instead of R, and the last phrase rises to the octave",
+    "phrase_ends": "Phrases end on a long 5 that fades under the vocal",
+    "sections": {
+      "intro": "Hook alone, no accompaniment",
+      "verse": "Hook on the last bar only",
+      "pre_chorus": "Hook rises to 6",
+      "chorus": "Hook doubled by the guitar",
+      "bridge": "Lead out",
+      "breakdown": "No lead",
+      "solo": "Hook takes the melody for 8 bars",
+      "outro": "Last note left to fade"
+    },
+    "dynamics": "Holds at 4-5 with a soft attack; the lead never rises above the vocal",
+    "register": "MIDI 52..79 (whistle and soft voice range; middle C = 60 = C3)",
+    "harmony": "R and 5 with 6 as colour; thirds left to the vocal",
+    "interplay": "Fills the gaps between vocal lines and doubles the guitar at phrase ends",
+    "fake_signs": [
+      "Lead with hard tuning in an intimate acoustic mix",
+      "Hook busier than the vocal",
+      "Lead louder than the guitar",
+      "No breath before a phrase"
+    ],
+    "references": [
+      {
+        "artist": "Ed Sheeran",
+        "title": "Thinking Out Loud",
+        "why": "Simple hook under a close vocal"
+      },
+      {
+        "artist": "Jason Mraz",
+        "title": "I'm Yours",
+        "why": "Light topline in a small arrangement"
+      },
+      {
+        "artist": "Vance Joy",
+        "title": "Riptide",
+        "why": "Hook that leaves space for the voice"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Anne Peckham, The Contemporary Singer, 2000",
+        "url": "",
+        "supports": "register, dynamics"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "setup, sections"
+      },
+      {
+        "source": "No dedicated source for acoustic pop lead playing found; the phrase shapes are drawn from recordings and marked medium",
+        "url": "",
+        "supports": "skeleton (medium only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Lead/power-ballad",
+    "genre": "Pop",
+    "instrument": "Lead",
+    "style": "power-ballad",
+    "app_id": null,
+    "also_called": [
+      "ballad-lead-line",
+      "stadium-guitar-lead"
+    ],
+    "era_region": "US and UK, 1984-present",
+    "tempo_bpm": [
+      65,
+      85
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; slow and sustained, wide vibrato",
+    "setup": "Sustained electric lead with a long delay and a big room, or a soaring voice-like synth; vibrato waits until the note has been held",
+    "skeleton": "A soaring line holding 5 for a full beat and 6 for a full beat, each note sustained with slow vibrato. The line is built for a big room, so it leaves long gaps between phrases.",
+    "figure_length_bars": 2,
+    "repetition": "The phrase repeats for the whole verse; the lift comes from the octave and the vibrato, not more notes",
+    "variation": "The second half drops to 3 under the verse lyric, and the final chorus doubles the line an octave up",
+    "phrase_ends": "Phrases end on a long 5 that bends up into the chorus",
+    "sections": {
+      "intro": "No lead, piano alone",
+      "verse": "One long note per bar",
+      "pre_chorus": "Line rises to 6 and holds",
+      "chorus": "Line doubled octave up, wide",
+      "bridge": "Lead takes the solo",
+      "breakdown": "No lead under the vocal",
+      "solo": "Lead takes 8 bars over the band",
+      "outro": "Final note held with vibrato"
+    },
+    "dynamics": "Verse 4, chorus 7-8; each note swells rather than attacking hard",
+    "register": "MIDI 48..79 (vocal-like lead register; middle C = 60 = C3)",
+    "harmony": "5 and 6 with 3 as the resolution; the line avoids the ninth, which the strings already hold",
+    "interplay": "Sits above the strings and under the vocal in the verse, then takes the top in the solo",
+    "fake_signs": [
+      "Lead with fast notes in a 70 BPM ballad",
+      "Vibrato starting on the attack of every note",
+      "Lead and vocal in the same octave through the verse",
+      "No bend into the chorus"
+    ],
+    "references": [
+      {
+        "artist": "Bon Jovi",
+        "title": "Always",
+        "why": "Sustained lead over a stadium ballad"
+      },
+      {
+        "artist": "Adele",
+        "title": "Set Fire to the Rain",
+        "why": "Vocal-like topline in a ballad build"
+      },
+      {
+        "artist": "Celine Dion",
+        "title": "It's All Coming Back to Me Now",
+        "why": "Long notes over a large arrangement"
+      },
+      {
+        "artist": "Extreme",
+        "title": "More Than Words",
+        "why": "Sparse lead lines in an acoustic ballad"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "skeleton, register, sections"
+      },
+      {
+        "source": "Bobby Owsinski, The Mixing Engineer's Handbook, 2017",
+        "url": "",
+        "supports": "dynamics"
+      },
+      {
+        "source": "No dedicated method for ballad lead playing found; the phrase shapes are drawn from recordings and marked medium",
+        "url": "",
+        "supports": ""
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Lead/k-pop",
+    "genre": "Pop",
+    "instrument": "Lead",
+    "style": "k-pop",
+    "app_id": null,
+    "also_called": [
+      "idol-topline-hook",
+      "kpop-lead-hook"
+    ],
+    "era_region": "South Korea, 2010-present",
+    "tempo_bpm": [
+      90,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; hard quantised, every note edited",
+    "setup": "Bright synth lead or a doubled vocal topline, compressed hard, with a short slap delay and a wide stereo image",
+    "skeleton": "A bright topline hook on R, 5 and 6, hitting beat 1, the 'and' of 1, the 'e' of 2, beat 3, the 'and' of 3 and the 'and' of 4, with a rest on the last 16th so the band's stop is heard.",
+    "figure_length_bars": 2,
+    "repetition": "The 1-bar hook is copied through the section; the arrangement changes around it",
+    "variation": "One bar in four answers on 3, and the 8-bar boundary adds a rising octave",
+    "phrase_ends": "Every 8 bars ends on a rest, timed with the band's stop",
+    "sections": {
+      "intro": "Hook alone on the motif",
+      "verse": "Hook on beats 1 and 3 only",
+      "pre_chorus": "Hook climbs and stops on beat 4",
+      "chorus": "Full hook doubled octave up",
+      "bridge": "Lead out for 4 bars",
+      "breakdown": "One note before the drop",
+      "solo": "Dance break: hook trades with the synth",
+      "outro": "Hard stop on beat 1"
+    },
+    "dynamics": "Hook at 7-8, short and even; the first note of the bar is the loudest",
+    "register": "MIDI 56..86 (bright high hook; middle C = 60 = C3)",
+    "harmony": "R, 5, 6 and 8, with 3 only over major chords; the hook avoids the ninth so it cuts through",
+    "interplay": "Locks with the claps and the band's stops; leaves the vocal's midrange open between phrases",
+    "fake_signs": [
+      "Hook sustaining through a dance break",
+      "One static loop with no 8-bar rise",
+      "Hook that ignores the band's choreographed stops",
+      "Lead buried under synths in the chorus"
+    ],
+    "references": [
+      {
+        "artist": "BTS",
+        "title": "Dynamite",
+        "why": "Bright hook locked to a pop arrangement"
+      },
+      {
+        "artist": "NewJeans",
+        "title": "Super Shy",
+        "why": "Sparse hook around a lead vocal"
+      },
+      {
+        "artist": "TWICE",
+        "title": "Fancy",
+        "why": "Short hook under a dance chorus"
+      },
+      {
+        "artist": "Red Velvet",
+        "title": "Psycho",
+        "why": "Hook entering where the arrangement lifts"
+      }
+    ],
+    "sources": [
+      {
+        "source": "John Seabrook, The Song Machine, 2015",
+        "url": "",
+        "supports": "sections, interplay (medium only)"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "register, skeleton"
+      },
+      {
+        "source": "No dedicated English-language method for K-pop lead writing found",
+        "url": "",
+        "supports": "sections, interplay (low only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Lead/j-pop",
+    "genre": "Pop",
+    "instrument": "Lead",
+    "style": "j-pop",
+    "app_id": null,
+    "also_called": [
+      "kayokyoku-lead",
+      "busy-pop-lead"
+    ],
+    "era_region": "Japan, 1995-present",
+    "tempo_bpm": [
+      120,
+      180
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; bright and slightly ahead of the beat",
+    "setup": "Bright synth lead or a doubled piano top line, compressed and tight, with a short delay and almost no reverb",
+    "skeleton": "A busy 16th hook running 5, 6, R, 5 on beat 1, 6 and 5 on beat 2, 8, 6, 5, R on beat 3 and 6 and 5 on beat 4. The line is dense but stays inside one octave.",
+    "figure_length_bars": 2,
+    "repetition": "The 1-bar hook repeats every 2 bars; the piano doubles it rather than answering",
+    "variation": "The 'and' of 3 takes 3 once every 4 bars, and the last bar of a section climbs to 9",
+    "phrase_ends": "Phrases end on an octave run in the last beat, cut with the band",
+    "sections": {
+      "intro": "Hook alone with the piano",
+      "verse": "Hook at low level, first two beats only",
+      "pre_chorus": "Full hook, brighter",
+      "chorus": "Hook doubled octave up",
+      "bridge": "Lead out, one held note",
+      "breakdown": "Single note under the piano",
+      "solo": "Hook takes 8 bars over the band",
+      "outro": "Hook lands on the final unison hit"
+    },
+    "dynamics": "Hook at 6-7 with an even attack; the top notes are the loudest and the inner 16ths step down",
+    "register": "MIDI 55..86 (bright high hook; middle C = 60 = C3)",
+    "harmony": "5, 6, 8 and R with 3 and 9 as colour; the line follows the chord changes every bar",
+    "interplay": "Doubles the piano's right hand and answers the vocal at every second phrase",
+    "fake_signs": [
+      "Slow sparse lead in a fast J-pop chorus",
+      "Hook that ignores the chord changes",
+      "Dull, dark tone beside a bright piano",
+      "No octave doubling in the final chorus"
+    ],
+    "references": [
+      {
+        "artist": "YOASOBI",
+        "title": "Yoru ni Kakeru",
+        "why": "Busy bright hook over a dense arrangement"
+      },
+      {
+        "artist": "Official HIGE DANdism",
+        "title": "Pretender",
+        "why": "Lead doubling a piano hook"
+      },
+      {
+        "artist": "Kenshi Yonezu",
+        "title": "Lemon",
+        "why": "Hook lifting the chorus"
+      },
+      {
+        "artist": "Perfume",
+        "title": "Polyrhythm",
+        "why": "Tight synth hook in an electronic mix"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "register, harmony"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "sections (medium only, arrangement context)"
+      },
+      {
+        "source": "No dedicated English-language method for J-pop lead writing found",
+        "url": "",
+        "supports": "sections, interplay (low only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Pop/Lead/city-pop",
+    "genre": "Pop",
+    "instrument": "Lead",
+    "style": "city-pop",
+    "app_id": null,
+    "also_called": [
+      "aor-sax-lead",
+      "tokyo-lead-line"
+    ],
+    "era_region": "Japan, 1978-1990",
+    "tempo_bpm": [
+      95,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none to very light; the line sits inside the studio pocket",
+    "setup": "Smooth sax-like lead or a clean electric lead, soft attack, a touch of chorus, recorded dry and panned against the Rhodes",
+    "skeleton": "A smooth hook on 6, 5 and R, played on beat 1, the 'and' of 1, the 'and' of 2, the 'and' of 3 and the 'and' of 4, with a soft attack and a slide into the long note. The line answers the Rhodes comping.",
+    "figure_length_bars": 2,
+    "repetition": "The 1-bar hook repeats for 8 bars; the player varies the slide and the vibrato",
+    "variation": "The 'and' of 4 takes 4 as a passing tone once every 2 bars, and the last phrase climbs to 9",
+    "phrase_ends": "Phrases end with a chromatic approach into the next chord's root",
+    "sections": {
+      "intro": "Hook under the Rhodes",
+      "verse": "Hook on the last 2 bars only",
+      "pre_chorus": "Hook climbs to 9",
+      "chorus": "Full hook, brighter tone",
+      "bridge": "Lead takes the solo",
+      "breakdown": "No lead",
+      "solo": "Lead takes 8 or 16 bars",
+      "outro": "Hook continues into the fade"
+    },
+    "dynamics": "Hook at 5-6, smooth and even; the slide and the vibrato carry the expression",
+    "register": "MIDI 54..84 (sax-like lead register; middle C = 60 = C3)",
+    "harmony": "6, 5, R and 4 with 9 as colour; the line follows the seventh chords rather than staying pentatonic",
+    "interplay": "Answers the Rhodes on the offbeats and doubles the vocal at phrase ends",
+    "fake_signs": [
+      "Lead with a hard attack in a smooth 80s mix",
+      "Hook that ignores the seventh chords",
+      "No slide or vibrato on long notes",
+      "Lead in the same register as the vocal"
+    ],
+    "references": [
+      {
+        "artist": "Tatsuro Yamashita",
+        "title": "Ride on Time",
+        "why": "Smooth lead over a boogie groove"
+      },
+      {
+        "artist": "Mariya Takeuchi",
+        "title": "Plastic Love",
+        "why": "Lead answering a Rhodes hook"
+      },
+      {
+        "artist": "Anri",
+        "title": "Remember Summer Days",
+        "why": "Bright lead in an 80s mix"
+      },
+      {
+        "artist": "Toshiki Kadomatsu",
+        "title": "If You...",
+        "why": "Lead over extended chords"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "register, harmony"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony (medium only, voicing context)"
+      },
+      {
+        "source": "No dedicated English-language method for city pop lead playing found",
+        "url": "",
+        "supports": "sections, interplay (low only)"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  }
+]

@@ -1,0 +1,778 @@
+[
+  {
+    "id": "Soul-RnB/Strings/motown",
+    "genre": "Soul-RnB",
+    "instrument": "Strings",
+    "style": "motown",
+    "app_id": null,
+    "also_called": [
+      "detroit-soul",
+      "hitsville-sound",
+      "motown-sound"
+    ],
+    "era_region": "Detroit, US, about 1961-1972",
+    "tempo_bpm": [
+      110,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the 16ths are even, and the lift comes from the tambourine and the bass, not from a shuffle",
+    "setup": "A small string section of six to ten players, close and bright, often doubled with a second pass; no heavy vibrato and no long reverb.",
+    "skeleton": "A three-note ninth chord entering on the 'and' of 1 and held to the bar line, sweetening the vocal without covering it. The top voice steps up at the end of the phrase while the lower voices hold.",
+    "figure_length_bars": 2,
+    "repetition": "The same one-bar chord repeats through the chorus; the strings are a colour and do not carry a rhythm.",
+    "variation": "The top voice moves to the eleventh, or the section rests for a bar while the vocal ad-libs.",
+    "phrase_ends": "A short rising figure on the last beat of bar 4; a held ninth that resolves into the next chorus in bar 8.",
+    "sections": {
+      "intro": "A short string sweep with the band hit",
+      "verse": "Tacet, or one low sustained note",
+      "pre_chorus": "A two-bar climb with the bass, entering late",
+      "chorus": "A sustained ninth chord with the top voice moving",
+      "bridge": "Long held notes under the organ",
+      "breakdown": "Strings drop out, then re-enter with the chorus",
+      "solo": "A written counterline under a sax solo",
+      "outro": "A held final chord with a slow fade"
+    },
+    "dynamics": "Even bowing with a soft attack; the section swells under the chorus and never accents above the vocal.",
+    "register": "MIDI 55..84 (violins from G3, cellos down to C3)",
+    "harmony": "Three-part ninth and sixth voicings, with the third in an inner voice; simple triads at cadences; no clusters.",
+    "interplay": "Sweetens the chorus with the horns, doubles the piano line at cadences, and stays out of the verse.",
+    "fake_signs": [
+      "A full string section through the whole song",
+      "Heavy vibrato and a long reverb",
+      "Low string clusters",
+      "Strings louder than the vocal",
+      "Every phrase attacked together on beat 1"
+    ],
+    "references": [
+      {
+        "artist": "The Supremes",
+        "title": "You Can't Hurry Love",
+        "why": "A bright string line sweetening the chorus"
+      },
+      {
+        "artist": "The Four Tops",
+        "title": "Reach Out I'll Be There",
+        "why": "Strings doubling the band hit and the vocal"
+      },
+      {
+        "artist": "Marvin Gaye",
+        "title": "I Heard It Through the Grapevine",
+        "why": "A low sustained string bed under a minor vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Nelson George, Where Did Our Love Go: The Rise and Fall of the Motown Sound, 1985",
+        "url": "",
+        "supports": "sections, era_region"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+        "url": "",
+        "supports": "harmony, register, bowing"
+      },
+      {
+        "source": "Allan Slutsky, Standing in the Shadows of Motown, 1989",
+        "url": "",
+        "supports": "interplay, arrangement, skeleton"
+      },
+      {
+        "source": "No dedicated Motown string method found; the writing follows the era's records",
+        "url": "",
+        "supports": "phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Soul-RnB/Strings/stax-southern-soul",
+    "genre": "Soul-RnB",
+    "instrument": "Strings",
+    "style": "stax-southern-soul",
+    "app_id": null,
+    "also_called": [
+      "memphis-soul",
+      "stax-soul",
+      "southern-soul"
+    ],
+    "era_region": "Memphis, US, about 1961-1975",
+    "tempo_bpm": [
+      70,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the backbeat sits behind the beat and the hats stay short and dry",
+    "setup": "A small string section used sparingly, recorded dry and close with no reverb; often only cellos and violas on a ballad.",
+    "skeleton": "A low three-note chord on beat 1 held for the whole bar, dry and close, more a bed than a line. The section enters only where the horns leave a gap.",
+    "figure_length_bars": 2,
+    "repetition": "The same low chord repeats for four or eight bars with no movement.",
+    "variation": "The top voice moves to the ninth, or the section drops out for a verse.",
+    "phrase_ends": "A held chord that decays on the bar line in bar 4; a slow rise into the last chorus in bar 8.",
+    "sections": {
+      "intro": "A single low string note under the guitar",
+      "verse": "Tacet in most verses",
+      "pre_chorus": "A two-bar swell with the organ",
+      "chorus": "A low sustained chord, no counterline",
+      "bridge": "Strings hold one note under the organ solo",
+      "breakdown": "Strings drop out",
+      "solo": "A short sustained pad under the guitar solo",
+      "outro": "A low chord left to decay"
+    },
+    "dynamics": "Soft, even bowing with no vibrato and no accent; the section sits under the horns and the vocal.",
+    "register": "MIDI 48..79",
+    "harmony": "Simple triads and open fifths in the low register; no extensions above the ninth and no clusters.",
+    "interplay": "Fills the gap the horns leave, follows the organ, and never doubles the vocal melody.",
+    "fake_signs": [
+      "A lush Philly-style string line",
+      "Bright, wide strings with long reverb",
+      "Strings playing through the verse",
+      "A full section on every chorus",
+      "Heavy vibrato"
+    ],
+    "references": [
+      {
+        "artist": "Otis Redding",
+        "title": "Respect",
+        "why": "Strings entering only at the chorus, low and dry"
+      },
+      {
+        "artist": "Wilson Pickett",
+        "title": "In the Midnight Hour",
+        "why": "A sparse string pad under the backbeat"
+      },
+      {
+        "artist": "Booker T. & the M.G.'s",
+        "title": "Green Onions",
+        "why": "Strings absent, which is the point of the arrangement"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Rob Bowman, Soulsville, U.S.A.: The Story of Stax Records, 1997",
+        "url": "",
+        "supports": "sections, era_region, skeleton"
+      },
+      {
+        "source": "Peter Guralnick, Sweet Soul Music, 1986",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+        "url": "",
+        "supports": "register, harmony"
+      },
+      {
+        "source": "No dedicated Stax string method found; the writing follows the era's records",
+        "url": "",
+        "supports": "phrase_ends, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Soul-RnB/Strings/philly-soul",
+    "genre": "Soul-RnB",
+    "instrument": "Strings",
+    "style": "philly-soul",
+    "app_id": null,
+    "also_called": [
+      "tsop",
+      "philadelphia-soul",
+      "mfsb-sound"
+    ],
+    "era_region": "Philadelphia, US, about 1969-1979",
+    "tempo_bpm": [
+      100,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light 16th-note shuffle, long 16th about 55-58%; the surface is smooth and the underneath is busy",
+    "setup": "A large section of violins, violas and cellos, recorded in a warm room with a soft attack and a little plate; often doubled with a harp and a second violin pass.",
+    "skeleton": "A four-note seventh-ninth-eleventh chord on beat 1 held across the bar in a wide voicing, with the top note left to bloom. The inner voices move by step while the outer voices hold.",
+    "figure_length_bars": 2,
+    "repetition": "A two-bar phrase repeats over the verse; the top voice moves and the lower voices stay.",
+    "variation": "The top voice rises to the thirteenth, one voice drops out, and the chorus adds an octave doubling above.",
+    "phrase_ends": "A harp-like arpeggio up the chord on the last beat of bar 4; a long held chord with a slow decay in bar 8.",
+    "sections": {
+      "intro": "A string sweep into the chord bed, no drums",
+      "verse": "Wide sustained chords with the top voice moving",
+      "pre_chorus": "The section climbs with the bass pedal",
+      "chorus": "Full section, octave doublings, a countermelody above the vocal",
+      "bridge": "Long held notes, fewer voices",
+      "breakdown": "Strings and vocal alone, then a snare roll",
+      "solo": "A written countermelody under a sax solo",
+      "outro": "A sustained final chord, or a fade over the vamp"
+    },
+    "dynamics": "Soft, blended attack with a slow swell; the section is mixed wide and sits under the lead vocal.",
+    "register": "MIDI 50..86 (violins to D6, cellos down to D3)",
+    "harmony": "Four-part seventh, ninth and eleventh voicings with wide spacing; the third often in an inner voice; no clusters.",
+    "interplay": "Shares the countermelody with the horns, doubles the Rhodes at cadences, and leaves the low end to the bass.",
+    "fake_signs": [
+      "Thin two-part string writing",
+      "A dry close-miked section",
+      "No top-voice movement",
+      "Strings playing a rhythmic stab",
+      "A small section where the era needs a large one"
+    ],
+    "references": [
+      {
+        "artist": "The O'Jays",
+        "title": "Love Train",
+        "why": "A lush string line riding over the disco groove"
+      },
+      {
+        "artist": "The Stylistics",
+        "title": "You Make Me Feel Brand New",
+        "why": "Wide, swooning string voicings behind the falsetto"
+      },
+      {
+        "artist": "Harold Melvin & the Blue Notes",
+        "title": "If You Don't Know Me by Now",
+        "why": "A slow string swell under the verse"
+      }
+    ],
+    "sources": [
+      {
+        "source": "John A. Jackson, A House on Fire: The Rise and Fall of Philadelphia Soul, 2004",
+        "url": "",
+        "supports": "sections, era_region, interplay, skeleton"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+        "url": "",
+        "supports": "harmony, register, bowing"
+      },
+      {
+        "source": "Ted Pease and Ken Pullig, Modern Jazz Voicings, 2001",
+        "url": "",
+        "supports": "voicings"
+      },
+      {
+        "source": "No dedicated Philly string method found; the writing follows the era's records",
+        "url": "",
+        "supports": "phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Soul-RnB/Strings/soul-ballad",
+    "genre": "Soul-RnB",
+    "instrument": "Strings",
+    "style": "soul-ballad",
+    "app_id": null,
+    "also_called": [
+      "slow-soul",
+      "deep-soul",
+      "ballad-soul"
+    ],
+    "era_region": "US, about 1961-present",
+    "tempo_bpm": [
+      58,
+      76
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; slow 8ths felt behind the beat, with rubato allowed at section ends",
+    "setup": "A small string section or a warm synth-string pad, recorded soft with a long release and a wide image; the strings are the top of the arrangement.",
+    "skeleton": "One three-note swell on beat 1 held for the bar, entering under the voice and rising in weight rather than in pitch. The next phrase starts after the vocal line, never with it.",
+    "figure_length_bars": 2,
+    "repetition": "The same swell repeats through the verse with no rhythmic change.",
+    "variation": "The top voice moves to the ninth or the sixth, or the section rests for a bar before the last chorus.",
+    "phrase_ends": "A held ninth on the last beat of bar 4; a slow rise into the final chorus in bar 8.",
+    "sections": {
+      "intro": "A soft string pad under the piano",
+      "verse": "One swell per bar, very low in the mix",
+      "pre_chorus": "The section rises by step with the bass",
+      "chorus": "Fuller voicing, a countermelody above the vocal",
+      "bridge": "Strings drop out for four bars",
+      "breakdown": "One held note under the voice",
+      "solo": "A written obbligato under the vocal ad-libs",
+      "outro": "A sustained final chord that decays with the piano"
+    },
+    "dynamics": "Slow bowing, soft attack and a long release; the section swells under the voice and never accents.",
+    "register": "MIDI 48..84",
+    "harmony": "Close three-part voicings with the third on top, ninths and sixths as colour; no clusters and no blue notes over the major chords.",
+    "interplay": "Follows the vocal phrasing, breathes with the horns, and leaves the first beat of each phrase to the piano.",
+    "fake_signs": [
+      "Staccato string stabs",
+      "A loud section over the voice",
+      "A dry, close sound with no tail",
+      "Every phrase starting together on beat 1",
+      "A busy countermelody in verse 1"
+    ],
+    "references": [
+      {
+        "artist": "Percy Sledge",
+        "title": "When a Man Loves a Woman",
+        "why": "Strings entering at the chorus and lifting the last verse"
+      },
+      {
+        "artist": "Etta James",
+        "title": "At Last",
+        "why": "A warm string pad under the final chorus"
+      },
+      {
+        "artist": "Whitney Houston",
+        "title": "Saving All My Love for You",
+        "why": "A long string swell into the last chorus"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Peter Guralnick, Sweet Soul Music, 1986",
+        "url": "",
+        "supports": "sections, era_region, skeleton"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+        "url": "",
+        "supports": "harmony, dynamics, register, bowing"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "sections (ballad arc)"
+      },
+      {
+        "source": "No dedicated soul-ballad string method found; the writing follows the era's records",
+        "url": "",
+        "supports": "phrase_ends, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Soul-RnB/Strings/new-jack-swing",
+    "genre": "Soul-RnB",
+    "instrument": "Strings",
+    "style": "new-jack-swing",
+    "app_id": null,
+    "also_called": [
+      "njs",
+      "swingbeat",
+      "new-jack"
+    ],
+    "era_region": "New York and Minneapolis, US, about 1987-1995",
+    "tempo_bpm": [
+      95,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "hard 16th-note swing close to 2:1, written on a triplet grid (24 steps per bar)",
+    "setup": "A synth-string patch with a short attack and a gated release, or a small live section printed through the same sampler; bright and narrow.",
+    "skeleton": "Short synth-string triads of root, fifth and ninth on the swung offbeat of beats 1, 2 and 4, cut short like the horn stabs. The strings double the brass or answer the vocal.",
+    "figure_length_bars": 2,
+    "repetition": "The two-bar stab pattern loops with the drum machine.",
+    "variation": "One stab moves a triplet later, or the last triplet group is left empty for the drop.",
+    "phrase_ends": "A single stab in the last triplet group of bar 4; a two-stab push in bar 8.",
+    "sections": {
+      "intro": "One stab under the vocal catchphrase",
+      "verse": "Sparse stabs, low in the mix",
+      "pre_chorus": "A filtered two-bar build",
+      "chorus": "Fuller stabs, higher voicings, doubled with brass",
+      "bridge": "No strings under the rap",
+      "breakdown": "One-bar stop, then the stab returns",
+      "solo": "The loop continues under a rap or talkbox",
+      "outro": "Stab loop and a cold stop"
+    },
+    "dynamics": "Hard, short attack with a bright velocity; every stab is the same length and the gaps are exact.",
+    "register": "MIDI 55..84",
+    "harmony": "Root, fifth and ninth triads; no major thirds on the minor bars and no jazz substitutions.",
+    "interplay": "Locks with the swung kick and the brass stabs, answers the vocal, and stays out of the bass and drum loop.",
+    "fake_signs": [
+      "Straight 16th stabs on a swung track",
+      "Long sustained string pads",
+      "Dense jazz voicings",
+      "A live room sound with no gate",
+      "Strings playing the bass line"
+    ],
+    "references": [
+      {
+        "artist": "Bobby Brown",
+        "title": "My Prerogative",
+        "why": "Synth strings stabbing with the brass"
+      },
+      {
+        "artist": "Bell Biv DeVoe",
+        "title": "Poison",
+        "why": "Short string hits on the swung offbeats"
+      },
+      {
+        "artist": "Guy",
+        "title": "Groove Me",
+        "why": "A filtered string pad under the loop"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, sections"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "sections, fake_signs"
+      },
+      {
+        "source": "Zoro, The Commandments of R&B Drumming, 1998",
+        "url": "",
+        "supports": "interplay (swing pocket), skeleton"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "No dedicated new-jack-swing string method found; the stabs follow the era's records",
+        "url": "",
+        "supports": "phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Soul-RnB/Strings/90s-rnb",
+    "genre": "Soul-RnB",
+    "instrument": "Strings",
+    "style": "90s-rnb",
+    "app_id": null,
+    "also_called": [
+      "90s-r-and-b",
+      "hip-hop-soul",
+      "swingbeat-ballad"
+    ],
+    "era_region": "US, about 1991-2001",
+    "tempo_bpm": [
+      80,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light, long 16th about 52-55%; the programmed hats keep a small lilt while the kick stays square",
+    "setup": "A synth-string pad or a small live section printed with compression, a soft attack and a narrow image; the strings sit under the Rhodes.",
+    "skeleton": "A sustained ninth chord from beat 1, with a second ninth-and-eleventh attack on beat 4 to lift the end of the bar. The pad holds through the vocal and moves only at the section change.",
+    "figure_length_bars": 2,
+    "repetition": "The one-bar pad repeats through the verse and is treated as a loop.",
+    "variation": "The top voice moves to the ninth or the eleventh, or the pad is filtered out for a bar.",
+    "phrase_ends": "A short swell on the last beat of bar 4; a held chord that resolves into the chorus in bar 8.",
+    "sections": {
+      "intro": "A filtered string pad under the drum loop",
+      "verse": "One sustained chord per bar, low in the mix",
+      "pre_chorus": "The pad climbs with the bass slide",
+      "chorus": "A wider voicing and a second attack on beat 4",
+      "bridge": "Strings drop out for the rap or half-time section",
+      "breakdown": "One held chord, then silence",
+      "solo": "The pad continues under a Rhodes or vocal solo",
+      "outro": "The pad repeats and fades"
+    },
+    "dynamics": "Even, compressed bowing with no real crescendo; the pad sits at one level and lets the arrangement move around it.",
+    "register": "MIDI 52..84",
+    "harmony": "Minor 9, major 9 and dominant 9 voicings, often without the fifth; no clusters and no altered dominants.",
+    "interplay": "Locks with the Rhodes and the programmed kick, follows the vocal, and leaves the low end to the sub bass.",
+    "fake_signs": [
+      "A live, dynamic section with a wide image",
+      "Improvised fills",
+      "Dense jazz harmony",
+      "A string pad that covers the lead",
+      "A long reverb tail"
+    ],
+    "references": [
+      {
+        "artist": "TLC",
+        "title": "Creep",
+        "why": "A synth-string pad under the programmed pocket"
+      },
+      {
+        "artist": "SWV",
+        "title": "Weak",
+        "why": "A warm string pad in the chorus"
+      },
+      {
+        "artist": "Aaliyah",
+        "title": "One in a Million",
+        "why": "A soft string texture under the vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Zoro, The Commandments of R&B Drumming, 1998",
+        "url": "",
+        "supports": "interplay (programmed pocket), skeleton, sections"
+      },
+      {
+        "source": "Mark Harrison, The Pop Piano Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+        "url": "",
+        "supports": "register, bowing"
+      },
+      {
+        "source": "No dedicated 1990s R&B string method found; the pads follow the era's records",
+        "url": "",
+        "supports": "phrase_ends, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Soul-RnB/Strings/neo-soul",
+    "genre": "Soul-RnB",
+    "instrument": "Strings",
+    "style": "neo-soul",
+    "app_id": null,
+    "also_called": [
+      "neosoul",
+      "soulquarian-soul",
+      "underground-soul"
+    ],
+    "era_region": "US, about 1995-2010",
+    "tempo_bpm": [
+      70,
+      95
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none notated; everything lands late and loose, and the snare drags",
+    "setup": "A small string section or a warm synth pad, recorded loose with a soft attack and a long natural tail; the section is often low-passed and slightly out of tune.",
+    "skeleton": "A four-note eleventh chord on beat 1, then a fifth-ninth-eleventh answer on beat 3, both sustained and loose. The top voice slides into the next chord instead of stepping cleanly.",
+    "figure_length_bars": 2,
+    "repetition": "A two-bar phrase repeats with the same shape; the timing of the attack is what changes.",
+    "variation": "The top voice moves to the thirteenth, or the second attack is delayed by a 16th.",
+    "phrase_ends": "A soft fall-off on the 'a' of 4 in bar 4; a single held chord left to decay in bar 8.",
+    "sections": {
+      "intro": "One low string note with the Rhodes loop",
+      "verse": "Sustained chords behind the voice, late attacks",
+      "pre_chorus": "A two-bar rise with the bass, no new figure",
+      "chorus": "A fuller voicing and a written counterline",
+      "bridge": "Relative minor, strings hold long notes",
+      "breakdown": "Strings and voice only",
+      "solo": "A written obbligato under a Rhodes or vocal solo",
+      "outro": "A held chord that fades with the loop"
+    },
+    "dynamics": "Soft attack with a slow swell and a late placement; the section never accents the downbeat hard.",
+    "register": "MIDI 48..81",
+    "harmony": "Four-part eleventh and thirteenth voicings with the third often omitted; chromatic inner voices and no blues licks over the major bars.",
+    "interplay": "Shares the late pocket with the drums and bass, answers the vocal with long notes, and leaves the middle register to the Rhodes.",
+    "fake_signs": [
+      "Perfectly quantized swells",
+      "Clean triads with no 9th or 13th",
+      "A bright, close-miked section",
+      "Every attack on the downbeat",
+      "Strings playing a pop fanfare"
+    ],
+    "references": [
+      {
+        "artist": "D'Angelo",
+        "title": "Brown Sugar",
+        "why": "A loose string pad with the top voice moving late"
+      },
+      {
+        "artist": "Erykah Badu",
+        "title": "On & On",
+        "why": "A long sustained string note under the loop"
+      },
+      {
+        "artist": "Maxwell",
+        "title": "Ascension (Don't Ever Wonder)",
+        "why": "A warm string bed entering at the chorus"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Zoro, The Commandments of R&B Drumming, 1998",
+        "url": "",
+        "supports": "interplay (late pocket), sections"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony (extended voicings)"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+        "url": "",
+        "supports": "register, bowing"
+      },
+      {
+        "source": "No dedicated neo-soul string method found; the writing follows the era's records",
+        "url": "",
+        "supports": "skeleton, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Soul-RnB/Strings/contemporary-rnb",
+    "genre": "Soul-RnB",
+    "instrument": "Strings",
+    "style": "contemporary-rnb",
+    "app_id": null,
+    "also_called": [
+      "alt-rnb",
+      "modern-rnb",
+      "atmospheric-rnb"
+    ],
+    "era_region": "US and Canada, about 2010-present",
+    "tempo_bpm": [
+      65,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none; the backbeat is a clap or a rim and the grid is straight",
+    "setup": "A distant string pad or a softly bowed cello, recorded with a long reverb and a heavy low-pass; the strings are atmosphere, not a section.",
+    "skeleton": "One four-note open chord on beat 1 held across the bar, with a second attack on the 'and' of 3 that barely moves. There is no counterline and no rhythmic figure.",
+    "figure_length_bars": 2,
+    "repetition": "The same chord repeats for eight bars, often under a filter.",
+    "variation": "The top voice moves a third, or the second attack is dropped.",
+    "phrase_ends": "A single decaying chord at the end of bar 8; nothing at bar 4.",
+    "sections": {
+      "intro": "One distant string note over the pad",
+      "verse": "A single sustained chord per bar",
+      "pre_chorus": "Often none; one rising note into the chorus",
+      "chorus": "A wider voicing, still soft",
+      "bridge": "The strings drop out entirely",
+      "breakdown": "One low note under the vocal",
+      "solo": "A short filtered line with long rests",
+      "outro": "One chord left to decay, or a single low hit"
+    },
+    "dynamics": "Almost no attack, a slow swell and a long decay; the pad is mixed below the vocal and never accents.",
+    "register": "MIDI 52..86",
+    "harmony": "Open fifths, add9 and sus voicings; no thirds in the low register and no more than four notes at once.",
+    "interplay": "Follows the vocal and the sub bass, avoids the clap, and leaves the midrange empty.",
+    "fake_signs": [
+      "A full string section playing a melody",
+      "Bright staccato attacks",
+      "A dry close sound with no tail",
+      "Strings louder than the voice",
+      "A busy counterline"
+    ],
+    "references": [
+      {
+        "artist": "Frank Ocean",
+        "title": "Thinkin Bout You",
+        "why": "A distant string pad under the vocal"
+      },
+      {
+        "artist": "The Weeknd",
+        "title": "Earned It",
+        "why": "A sustained string line with a long tail"
+      },
+      {
+        "artist": "Daniel Caesar",
+        "title": "Best Part",
+        "why": "A soft string swell under the chorus"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Bobby Owsinski, The Mixing Engineer's Handbook, 2017",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "setup, register"
+      },
+      {
+        "source": "No dedicated contemporary R&B string method found; the textures follow the era's records",
+        "url": "",
+        "supports": "skeleton, sections, harmony, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  }
+]

@@ -1,0 +1,735 @@
+[
+  {
+    "id": "Soul-RnB/Synth/motown",
+    "genre": "Soul-RnB",
+    "instrument": "Synth",
+    "style": "motown",
+    "app_id": null,
+    "also_called": [
+      "detroit-strings",
+      "motown-moog",
+      "hitsville-synth"
+    ],
+    "era_region": "Detroit, US, about 1968-1972",
+    "tempo_bpm": [
+      110,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Early Moog or ARP string synth, or a Solina-style string machine, through a warm amp; slow attack, wide vibrato, no digital brightness",
+    "skeleton": "A sustained triad pad that doubles the string section: one chord on beat 1, held for two beats, then the next chord on beat 3. The pad sits above the piano and below the vocal.",
+    "figure_length_bars": 2,
+    "repetition": "The pad follows the chord chart, one voicing per bar, with no rhythmic independence",
+    "variation": "The top note moves, a second inversion appears, or the pad rests for a bar",
+    "phrase_ends": "A single chord change in the last beat of bar 4; a sustained tonic in bar 8",
+    "sections": {
+      "intro": "Tacet or a single sustained chord under the band hit",
+      "verse": "Soft sustained triads, low in the mix",
+      "pre_chorus": "A stepwise climb with the strings",
+      "chorus": "Brighter, wider voicing, higher octave",
+      "bridge": "Sustained chord or tacet",
+      "breakdown": "Tacet behind the vocal",
+      "solo": "Holds the pad under the solo",
+      "outro": "Final chord with a slow release"
+    },
+    "dynamics": "Even, soft attacks; the pad swells rather than accents; never louder than the strings it doubles",
+    "register": "MIDI 48..84",
+    "harmony": "Simple triads in root position or first inversion, occasional add9; no clusters",
+    "interplay": "Doubles the string line, leaves the piano and vocal midrange clear, follows the bass roots",
+    "fake_signs": [
+      "A bright digital string preset with fast attack",
+      "The pad playing rhythm instead of sustained chords",
+      "Clusters or jazz extensions under a simple soul arrangement",
+      "The synth covering the vocal"
+    ],
+    "references": [
+      {
+        "artist": "The Supremes",
+        "title": "You Can't Hurry Love",
+        "why": "String synth sweetening over a four-on-the-floor groove"
+      },
+      {
+        "artist": "Marvin Gaye",
+        "title": "I Heard It Through the Grapevine",
+        "why": "Sustained top line under a dark vocal"
+      },
+      {
+        "artist": "The Temptations",
+        "title": "Ain't Too Proud to Beg",
+        "why": "Bright pad behind horns and piano"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, harmony"
+      },
+      {
+        "source": "No dedicated Motown synth method or dataset found; early Motown used synth sparingly and the part is reconstructed from the era's string writing",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Soul-RnB/Synth/stax-southern-soul",
+    "genre": "Soul-RnB",
+    "instrument": "Synth",
+    "style": "stax-southern-soul",
+    "app_id": null,
+    "also_called": [
+      "memphis-moog",
+      "shaft-moog",
+      "southern-soul-synth"
+    ],
+    "era_region": "Memphis, US, about 1969-1975",
+    "tempo_bpm": [
+      70,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Minimoog or ARP Odyssey lead, monophonic, portamento on, filter fairly open; slightly overdriven amp",
+    "skeleton": "A single-note Moog line that doubles the horn riff or takes the hook: one note per beat, long and vocal, with a slide into the phrase and a fall at the end.",
+    "figure_length_bars": 1,
+    "repetition": "The line repeats with the horn phrase; it is a lead, not a pad",
+    "variation": "One note moves to a blue note, the slide changes direction, or the line rests for a bar",
+    "phrase_ends": "A fall or a bend in the last beat of bar 4; a longer descending run in bar 8",
+    "sections": {
+      "intro": "States the riff alone or with guitar",
+      "verse": "Doubles the vocal or horn line sparsely",
+      "pre_chorus": "A two-bar climb",
+      "chorus": "Full lead line, brighter filter",
+      "bridge": "Solo feature",
+      "breakdown": "Tacet",
+      "solo": "Full solo over the pocket",
+      "outro": "Riff and a long fall"
+    },
+    "dynamics": "Even legato with a strong attack on the first note; bends and falls replace accents",
+    "register": "MIDI 48..84",
+    "harmony": "Single-note lines on chord tones and blue notes; no chords",
+    "interplay": "Doubles the horns, answers the vocal, leaves the organ and guitar to fill the middle",
+    "fake_signs": [
+      "A polyphonic pad where the style needs a mono lead",
+      "No portamento or bends",
+      "A thin, static filter",
+      "The line playing a chord progression instead of a melody"
+    ],
+    "references": [
+      {
+        "artist": "Isaac Hayes",
+        "title": "Theme from Shaft",
+        "why": "Moog lead and wah guitar over a dry Memphis pocket"
+      },
+      {
+        "artist": "Sam & Dave",
+        "title": "Soul Man",
+        "why": "Horn-line doubling with a vocal lead"
+      },
+      {
+        "artist": "Otis Redding",
+        "title": "Respect",
+        "why": "Short riff answers"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, harmony"
+      },
+      {
+        "source": "No dedicated Stax synth method or dataset found; the card reconstructs the Moog lead practice of the era's sessions",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "setup, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Soul-RnB/Synth/philly-soul",
+    "genre": "Soul-RnB",
+    "instrument": "Synth",
+    "style": "philly-soul",
+    "app_id": null,
+    "also_called": [
+      "philly-strings",
+      "solina-pad",
+      "tsop-synth"
+    ],
+    "era_region": "Philadelphia, US, about 1972-1979",
+    "tempo_bpm": [
+      100,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light 16th-note shuffle in the rhythm section; the pad stays sustained",
+    "setup": "ARP Solina or a string machine through a chorus, wide stereo, slow attack and release; layered under the real strings",
+    "skeleton": "A wide triad or first-inversion pad, one chord on beat 1 and beat 3, each held for a half-bar with a slow swell. The top voice doubles the string melody at cadences.",
+    "figure_length_bars": 1,
+    "repetition": "One sustained chord per bar, following the chart",
+    "variation": "The inversion changes, the top voice moves, or the pad drops out for a bar",
+    "phrase_ends": "A rising inversion in the last two beats of bar 4; a sustained tonic in bar 8",
+    "sections": {
+      "intro": "Strings and pad state the bed",
+      "verse": "Soft pad under the vocal",
+      "pre_chorus": "Pad climbs with the strings",
+      "chorus": "Wider, brighter, higher",
+      "bridge": "Sustained chord, strings feature",
+      "breakdown": "Tacet or one chord",
+      "solo": "Holds under the solo",
+      "outro": "Final chord with a long release"
+    },
+    "dynamics": "Slow swells, no percussive attack; the pad is felt more than heard",
+    "register": "MIDI 48..88",
+    "harmony": "Triads and first inversions, occasional 9th on top; smooth voice leading with the strings",
+    "interplay": "Doubles the string section, leaves the Rhodes and vocal clear, follows the bass",
+    "fake_signs": [
+      "A fast-attack digital string preset",
+      "The pad playing stabs",
+      "A narrow mono pad instead of a wide stereo bed",
+      "The pad louder than the real strings"
+    ],
+    "references": [
+      {
+        "artist": "The O'Jays",
+        "title": "Love Train",
+        "why": "Wide string bed over a rolling groove"
+      },
+      {
+        "artist": "The Stylistics",
+        "title": "You Make Me Feel Brand New",
+        "why": "Strings and pad sharing the countermelody"
+      },
+      {
+        "artist": "Billy Paul",
+        "title": "Me and Mrs. Jones",
+        "why": "Soft sustained pad under a jazz vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, harmony"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections, dynamics"
+      },
+      {
+        "source": "No dedicated Philly synth method or dataset found; the card reconstructs the string-machine practice of the era",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Soul-RnB/Synth/soul-ballad",
+    "genre": "Soul-RnB",
+    "instrument": "Synth",
+    "style": "soul-ballad",
+    "app_id": null,
+    "also_called": [
+      "ballad-pad",
+      "warm-pad",
+      "slow-soul-synth"
+    ],
+    "era_region": "US, about 1970-present",
+    "tempo_bpm": [
+      58,
+      76
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Warm analog pad or a soft string machine, slow attack, long release, low-pass filtered; sits under the piano and strings",
+    "skeleton": "One sustained triad per bar, entering on beat 1 and holding through beat 4; the pad changes only when the chord changes.",
+    "figure_length_bars": 2,
+    "repetition": "Extremely strict; the pad is a harmonic bed and nothing else",
+    "variation": "The top note moves, the pad opens slightly in the final chorus",
+    "phrase_ends": "A single chord change in the last beat of bar 4; a sustained tonic in bar 8",
+    "sections": {
+      "intro": "Tacet or one soft chord",
+      "verse": "Very low pad, or tacet",
+      "pre_chorus": "Pad enters and climbs",
+      "chorus": "Wider and slightly brighter",
+      "bridge": "Sustained chord, then a pause",
+      "breakdown": "Tacet",
+      "solo": "Holds under the solo",
+      "outro": "Final chord with a long decay"
+    },
+    "dynamics": "Soft, slow swells; the pad never attacks with the snare",
+    "register": "MIDI 48..84",
+    "harmony": "Triads, sus chords and add9; wide spacing, no clusters",
+    "interplay": "Supports the piano and strings, leaves the vocal centre open, follows the bass roots",
+    "fake_signs": [
+      "A bright pad with a fast attack",
+      "The pad playing rhythm with the drums",
+      "Dense clusters in an intimate ballad",
+      "The pad louder than the piano"
+    ],
+    "references": [
+      {
+        "artist": "Percy Sledge",
+        "title": "When a Man Loves a Woman",
+        "why": "Soft bed under a raw vocal"
+      },
+      {
+        "artist": "Whitney Houston",
+        "title": "Saving All My Love for You",
+        "why": "Pad swells into the final chorus"
+      },
+      {
+        "artist": "Etta James",
+        "title": "At Last",
+        "why": "Sustained strings and pad under a slow vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, harmony"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections, dynamics"
+      },
+      {
+        "source": "No dedicated soul-ballad synth method or dataset found; the card reconstructs the pad practice of the era",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Soul-RnB/Synth/new-jack-swing",
+    "genre": "Soul-RnB",
+    "instrument": "Synth",
+    "style": "new-jack-swing",
+    "app_id": null,
+    "also_called": [
+      "njs-bell",
+      "swingbeat-synth",
+      "fm-stab"
+    ],
+    "era_region": "New York and Minneapolis, US, about 1987-1995",
+    "tempo_bpm": [
+      95,
+      110
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "hard 16th-note swing close to 2:1, written on a triplet grid (24 steps per bar)",
+    "setup": "FM bell or a bright digital stab layered with a sampled orchestra hit; short decay, chorus, gated reverb optional",
+    "skeleton": "Short three-note stabs on the swung grid: one on beat 1, one on the 'and' of 2, one on beat 3 and one on the 'and' of 4. The bell doubles the top note. Everything is short and percussive.",
+    "figure_length_bars": 1,
+    "repetition": "Loop-based; the stab pattern repeats with the drum loop",
+    "variation": "A stab moves one triplet step, an inversion changes, or the last group is left empty",
+    "phrase_ends": "A short stab in the last triplet group of bar 4; a two-stab push in bar 8",
+    "sections": {
+      "intro": "A single stab loop under the vocal catchphrase",
+      "verse": "Sparse stabs, low register",
+      "pre_chorus": "A filtered build or a stop",
+      "chorus": "Fuller stabs, bell on top",
+      "bridge": "Rap section: one chord per bar",
+      "breakdown": "One-bar stop, then the stab returns",
+      "solo": "Loop under a rap or talkbox",
+      "outro": "Stab loop and a cold stop"
+    },
+    "dynamics": "Hard, short attacks; the gaps carry the groove",
+    "register": "MIDI 52..92",
+    "harmony": "Triads, add9 and sus; simple functions, no jazz substitution",
+    "interplay": "Locks with the swung kick and snare flam, answers the vocal, leaves the low end to bass and drums",
+    "fake_signs": [
+      "Straight 16th stabs on a swung track",
+      "Long sustained pads instead of short stabs",
+      "A dull, static bell with no decay",
+      "The synth playing the bass line"
+    ],
+    "references": [
+      {
+        "artist": "Bobby Brown",
+        "title": "My Prerogative",
+        "why": "Bright FM stabs over a swung loop"
+      },
+      {
+        "artist": "Bell Biv DeVoe",
+        "title": "Poison",
+        "why": "Percussive synth answers"
+      },
+      {
+        "artist": "Guy",
+        "title": "Groove Me",
+        "why": "Layered Teddy Riley stab sound"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, harmony"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, dynamics"
+      },
+      {
+        "source": "No dedicated new jack swing synth method or dataset found; the card reconstructs the era's FM stab practice",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Soul-RnB/Synth/90s-rnb",
+    "genre": "Soul-RnB",
+    "instrument": "Synth",
+    "style": "90s-rnb",
+    "app_id": null,
+    "also_called": [
+      "quiet-storm-pad",
+      "dx7-bell",
+      "hip-hop-soul-synth"
+    ],
+    "era_region": "US, about 1991-2000",
+    "tempo_bpm": [
+      80,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light, long 16th about 52-55%",
+    "setup": "DX7 bell or a warm analog pad, wide stereo, short chorus; filtered and soft, never bright",
+    "skeleton": "A sustained 7th or 9th chord pad on beat 1 and beat 3, or a bell doubling the hook in the chorus. The pad holds; the bell plays short answers.",
+    "figure_length_bars": 1,
+    "repetition": "One chord per bar for the pad; the bell repeats the hook",
+    "variation": "The top note moves, an inversion appears, or the pad filters open in the chorus",
+    "phrase_ends": "A chord change in the last beat of bar 4; a bell answer in bar 8",
+    "sections": {
+      "intro": "Filtered pad, four bars",
+      "verse": "Low pad under the Rhodes",
+      "pre_chorus": "Filter opens",
+      "chorus": "Bell doubles the hook",
+      "bridge": "One sustained chord",
+      "breakdown": "Tacet or a single pad note",
+      "solo": "Pad under vocal ad-libs",
+      "outro": "Loop and fade"
+    },
+    "dynamics": "Soft attacks, even sustain; the bell is short and bright but low in the mix",
+    "register": "MIDI 50..90",
+    "harmony": "Minor 7ths, major 7ths, 9ths; smooth voice leading",
+    "interplay": "Sits above the Rhodes and below the vocal, doubles the hook, leaves the bass clear",
+    "fake_signs": [
+      "A hard, bright digital pad",
+      "The pad playing stabs",
+      "Dense clusters under a smooth vocal",
+      "The bell louder than the lead vocal"
+    ],
+    "references": [
+      {
+        "artist": "TLC",
+        "title": "Creep",
+        "why": "Soft pad under a programmed pocket"
+      },
+      {
+        "artist": "SWV",
+        "title": "Weak",
+        "why": "Warm pad and bell under a layered vocal"
+      },
+      {
+        "artist": "Aaliyah",
+        "title": "One in a Million",
+        "why": "Sparse, filtered atmosphere"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, harmony"
+      },
+      {
+        "source": "Mark Harrison, Modern Pop Keyboard, 2016",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "No dedicated 90s R&B synth method or dataset found; the card reconstructs the era's pad and bell practice",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Soul-RnB/Synth/neo-soul",
+    "genre": "Soul-RnB",
+    "instrument": "Synth",
+    "style": "neo-soul",
+    "app_id": null,
+    "also_called": [
+      "neo-soul-pad",
+      "analog-pad",
+      "soulquarian-synth"
+    ],
+    "era_region": "US, about 1995-2010",
+    "tempo_bpm": [
+      70,
+      95
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light, long 16th about 52-56%",
+    "setup": "Warm analog poly pad or a filtered Rhodes layer, light chorus and tremolo, low-pass at about half; slightly detuned",
+    "skeleton": "A sustained cluster pad on beat 1 and beat 3, with 9ths and 13ths in the voicing. The pad holds and lets the Rhodes and bass move underneath.",
+    "figure_length_bars": 1,
+    "repetition": "One voicing per bar, following the chart; the pad is a colour, not a rhythm",
+    "variation": "The top voice moves, a 9th becomes a 13th, the pad drops out for a bar",
+    "phrase_ends": "A cluster change in the last beat of bar 4; a sustained dirty chord in bar 8",
+    "sections": {
+      "intro": "One soft cluster, four bars",
+      "verse": "Low pad under the Rhodes",
+      "pre_chorus": "Slight filter lift",
+      "chorus": "Wider, brighter voicing",
+      "bridge": "Sustained cluster",
+      "breakdown": "Tacet",
+      "solo": "Holds under the Rhodes solo",
+      "outro": "Final cluster and a long fade"
+    },
+    "dynamics": "Soft, slow swells; the pad is felt under the Rhodes rather than heard",
+    "register": "MIDI 48..88",
+    "harmony": "7#9, 13, 9 and sus clusters; dorian and mixolydian colour",
+    "interplay": "Leaves the Rhodes and vocal centre clear, follows the bass, never doubles the root",
+    "fake_signs": [
+      "A bright digital pad with no filter movement",
+      "The pad playing rhythm with the drums",
+      "Clean triads instead of 9th and 13th clusters",
+      "The pad covering the Rhodes"
+    ],
+    "references": [
+      {
+        "artist": "D'Angelo",
+        "title": "Brown Sugar",
+        "why": "Warm analog pad under dirty Rhodes"
+      },
+      {
+        "artist": "Erykah Badu",
+        "title": "On & On",
+        "why": "Soft sustained colour under a conversational vocal"
+      },
+      {
+        "artist": "Maxwell",
+        "title": "Ascension (Don't Ever Wonder)",
+        "why": "Lush pad and Rhodes blend"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, harmony"
+      },
+      {
+        "source": "Mark Harrison, Modern Pop Keyboard, 2016",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "No dedicated neo-soul synth method or dataset found; the card reconstructs the era's analog pad practice",
+        "url": "",
+        "supports": "skeleton, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "low",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Soul-RnB/Synth/contemporary-rnb",
+    "genre": "Soul-RnB",
+    "instrument": "Synth",
+    "style": "contemporary-rnb",
+    "app_id": null,
+    "also_called": [
+      "atmospheric-pad",
+      "alt-rnb-synth",
+      "wide-pad"
+    ],
+    "era_region": "Global, about 2010-present",
+    "tempo_bpm": [
+      65,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "half-time",
+    "swing": "none",
+    "setup": "Wide detuned pad or a filtered saw stack, heavy low-pass, long reverb and delay, slow attack; often the only harmonic element",
+    "skeleton": "One sustained add9 or sus cluster per bar, entering on beat 1 and holding through beat 4; the pad moves by filter, not by rhythm.",
+    "figure_length_bars": 2,
+    "repetition": "Strict loop; the arrangement changes through filtering and layering",
+    "variation": "The top note moves a step, the filter opens, a second layer enters in the chorus",
+    "phrase_ends": "A single cluster change in the last beat of bar 4; a filtered swell in bar 8",
+    "sections": {
+      "intro": "One filtered cluster, four bars",
+      "verse": "Low pad under the vocal",
+      "pre_chorus": "Filter lift",
+      "chorus": "Wider, brighter, a second layer",
+      "bridge": "One sustained cluster, no drums",
+      "breakdown": "Near silence",
+      "solo": "No solo",
+      "outro": "Filtered loop and fade"
+    },
+    "dynamics": "Low and even; the filter and reverb do the expressive work",
+    "register": "MIDI 48..90",
+    "harmony": "Add9, sus2, sus4 and quartal voicings; unresolved and static",
+    "interplay": "Fills the space above the sub, leaves the vocal centre open, follows the pad and keys",
+    "fake_signs": [
+      "A bright, dry pad with fast attack",
+      "The pad playing rhythmic stabs",
+      "Functional jazz voicings where the style needs static colour",
+      "Reverb that erases the vocal"
+    ],
+    "references": [
+      {
+        "artist": "Frank Ocean",
+        "title": "Thinkin Bout You",
+        "why": "Wide filtered pad under a close vocal"
+      },
+      {
+        "artist": "The Weeknd",
+        "title": "Earned It",
+        "why": "Sustained atmospheric bed with a sub"
+      },
+      {
+        "artist": "H.E.R.",
+        "title": "Focus",
+        "why": "Soft pad and guitar in a sparse mix"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated contemporary R&B synth method or dataset found; the card rests on production practice and the soul lineage",
+        "url": "",
+        "supports": "skeleton, sections, interplay"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, harmony"
+      },
+      {
+        "source": "Mike Senior, Mixing Secrets for the Small Studio, 2018",
+        "url": "",
+        "supports": "dynamics"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low",
+      "harmony": "medium"
+    }
+  }
+]

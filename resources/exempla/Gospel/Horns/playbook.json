@@ -1,0 +1,577 @@
+[
+ {
+  "id": "Gospel/Horns/traditional-gospel",
+  "genre": "Gospel",
+  "instrument": "Horns",
+  "style": "traditional-gospel",
+  "app_id": null,
+  "also_called": [
+   "church brass",
+   "sanctuary horn section"
+  ],
+  "era_region": "US, 1940s to present",
+  "tempo_bpm": [
+   60,
+   100
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none in the 4/4 reading; the section plays straight and lets the organ keep the triplet undercurrent",
+  "setup": "Three-piece section: trumpet, tenor sax and trombone, cup mute on trumpet and trombone, written in close triad, no vibrato; mixed under the choir",
+  "skeleton": "A written triad on beat 1 held through beat 2, a breath on beat 3, and a short 11-13-9 answer on the 'and' of 4. In the chorus the section answers twice a bar and opens to four voices.",
+  "figure_length_bars": 1,
+  "repetition": "The pad repeats every bar of a verse and changes only with the chord; the answer is the only moving part",
+  "variation": "The answer moves from 11-13-9 to 6-9-3 and back; the chorus adds a second answer and a higher trumpet line",
+  "phrase_ends": "Bars 4 and 8 answer twice in the last beat and cut on the 'a' of 4 so the organ walk-up is exposed; the amen cadence ends with the section on the tonic only",
+  "sections": {
+   "intro": "Section out; organ swell carries the intro",
+   "verse": "Held triad on 1 and 2, answer on the 'and' of 4, under the choir",
+   "pre_chorus": "The answer moves earlier and the triad opens to the ninth",
+   "chorus": "Two answers per bar, four-voice voicing, 2 levels louder",
+   "bridge": "Out for 4 bars on the key lift, returns on the new tonic",
+   "breakdown": "One long pad per bar, no answer",
+   "solo": "Short answers between the organ solo phrases",
+   "outro": "Amen cadence: IV then tonic, cut with the organ"
+  },
+  "dynamics": "Pads 4-5, answers 3-4, chorus 6-7; the section never exceeds the choir and the trumpet sits 1 level above the trombone",
+  "register": "MIDI 38..80 (D2 to G5; middle C = 60 = C3)",
+  "harmony": "Close triads with 9, 11 and 13 colour; thirds follow the chord quality; the tenor takes the third and the trombone the root when the chord is minor",
+  "interplay": "Locks with the organ's left hand on 1 and 3; answers after the choir's phrase, never during it; leaves the preacher's cue alone",
+  "fake_signs": [
+   "Block triads on every beat with no breath",
+   "The section louder than the choir",
+   "Major-third voicings over every minor chord",
+   "No cut-off, so the pad bleeds into the vocal",
+   "Trumpet vibrato in a church pad"
+  ],
+  "references": [
+   {
+    "artist": "Rev. James Cleveland",
+    "title": "Peace Be Still",
+    "why": "Brass answers under a large choir"
+   },
+   {
+    "artist": "Aretha Franklin",
+    "title": "Amazing Grace",
+    "why": "Live horn section in a church service"
+   },
+   {
+    "artist": "Mahalia Jackson",
+    "title": "Move On Up a Little Higher",
+    "why": "Horns used as colour, not as a lead"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+    "url": "",
+    "supports": "register, setup, dynamics"
+   },
+   {
+    "source": "Philip Farkas, The Art of Brass Playing, 1962",
+    "url": "",
+    "supports": "skeleton, dynamics"
+   },
+   {
+    "source": "Mark Levine, The Jazz Theory Book, 1995",
+    "url": "",
+    "supports": "harmony"
+   },
+   {
+    "source": "No dedicated gospel horn-section method found; placement and section behaviour are drawn from arranging texts and recordings",
+    "url": "",
+    "supports": "sections, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "low",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Gospel/Horns/quartet",
+  "genre": "Gospel",
+  "instrument": "Horns",
+  "style": "quartet",
+  "app_id": null,
+  "also_called": [
+   "quartet sax",
+   "two-horn answers"
+  ],
+  "era_region": "US, late 1940s to 1960s",
+  "tempo_bpm": [
+   76,
+   118
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; older quartet sides rock in 12/8, which is covered by the gospel-shuffle card",
+  "setup": "Two horns (trumpet and tenor) in open fifths, no mutes, close-miked; on older sides a single tenor carries the line and the trumpet is optional",
+  "skeleton": "Two short fifth answers on the 'and' of 2 and the 'and' of 4, each held for an 8th; no downbeat playing and no harmony under the lead voice.",
+  "figure_length_bars": 1,
+  "repetition": "The two answers repeat every bar of a verse; the section never adds a downbeat stab",
+  "variation": "The first answer moves to a third-and-fifth stop in the chorus; the second moves to a fourth-and-sixth stop at a tag",
+  "phrase_ends": "The last bar of a chorus holds the second answer through the bar line and cuts on beat 1 with the group; the final tag is unison with the bass",
+  "sections": {
+   "intro": "One fifth answer under the guitar intro",
+   "verse": "Two answers on the offbeats, no downbeat",
+   "pre_chorus": "The first answer moves to a double stop",
+   "chorus": "Both answers move, 1 level louder",
+   "bridge": "Out for the repeated line",
+   "breakdown": "Silent for the a cappella passage",
+   "solo": "Answers the lead voice in 2-bar gaps",
+   "outro": "Tag, then one unison fifth with the group"
+  },
+  "dynamics": "Answers at 4-5, never above the lead voice; the trumpet is 1 level above the tenor",
+  "register": "MIDI 45..76 (A2 to E5; middle C = 60 = C3)",
+  "harmony": "Open fifths and simple double stops; the third appears only in the chorus and follows the chord quality; no extended colour",
+  "interplay": "Locks with the guitar chop on 2 and 4; leaves the downbeat to the bass and the voices; stops for the a cappella section",
+  "fake_signs": [
+   "A full horn-section pad in a quartet arrangement",
+   "Horns playing on the downbeat",
+   "Major thirds over minor chords",
+   "Two horns in close triad instead of open fifths",
+   "A modern synth-brass doubling the answers"
+  ],
+  "references": [
+   {
+    "artist": "The Soul Stirrers",
+    "title": "Touch the Hem of His Garment",
+    "why": "Sparse horn answers under a vocal group"
+   },
+   {
+    "artist": "The Mighty Clouds of Joy",
+    "title": "Mighty High",
+    "why": "Quartet horn answers with a hard cut"
+   },
+   {
+    "artist": "The Golden Gate Quartet",
+    "title": "Rock My Soul",
+    "why": "Voices and light horn colour sharing the backbeat"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Philip Farkas, The Art of Brass Playing, 1962",
+    "url": "",
+    "supports": "skeleton, dynamics"
+   },
+   {
+    "source": "Mark Levine, The Jazz Theory Book, 1995",
+    "url": "",
+    "supports": "harmony"
+   },
+   {
+    "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+    "url": "",
+    "supports": "register, setup, dynamics"
+   },
+   {
+    "source": "No dedicated gospel horn-section method found; placement and section behaviour are drawn from arranging texts and recordings",
+    "url": "",
+    "supports": "sections, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "low",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Gospel/Horns/contemporary-gospel",
+  "genre": "Gospel",
+  "instrument": "Horns",
+  "style": "contemporary-gospel",
+  "app_id": null,
+  "also_called": [
+   "praise-team horns",
+   "church horn stabs"
+  ],
+  "era_region": "US, 1995 to present",
+  "tempo_bpm": [
+   72,
+   108
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight 16ths with the stabs cut short",
+  "setup": "Four-piece (two trumpets, tenor, trombone), straight mutes, tight stabs, synth brass doubling the lowest voice in the chorus",
+  "skeleton": "A triad on beat 1 held a beat, 4-6-9 on the 'and' of 2, the triad on beat 3 and the answer on the 'and' of 4; the chorus doubles to 8th-note stabs.",
+  "figure_length_bars": 1,
+  "repetition": "The pad and two answers repeat for 4 bars; the section changes only when the chord changes",
+  "variation": "The first answer opens to 6-9-3 in the pre-chorus; the second thins to 3-5-9 in the verse and the chorus adds a synth-brass octave",
+  "phrase_ends": "Bars 4 and 8 answer on the 'a' of 4 and cut before the choir pause; the section re-enters with the drums on the next downbeat",
+  "sections": {
+   "intro": "Out under the Rhodes hook, one soft pad on the last bar",
+   "verse": "Triad on 1 and 3, answers on the 'and' of 2 and 4",
+   "pre_chorus": "Answers open to 6-9-3 and the pad thins",
+   "chorus": "8th-note stabs, fuller voicing, synth brass doubling",
+   "bridge": "Out for 2 bars, returns with one sustained chord",
+   "breakdown": "Silent through the choir pause",
+   "solo": "Short stabs between the organ phrases",
+   "outro": "Final unison stab, then silence"
+  },
+  "dynamics": "Pads 4-5, answers 5-6, chorus 7; the section is level with the snare and below the lead vocal",
+  "register": "MIDI 46..79 (A#2 to G5; middle C = 60 = C3)",
+  "harmony": "Triads with 6, 9 and 11 colour; thirds follow the chord quality; dominant bars take b7 in the tenor or trombone",
+  "interplay": "Locks with the kick on 1 and the snare on 2 and 4; answers the vocal in the gaps; leaves the choir pause completely empty",
+  "fake_signs": [
+   "A pad that sustains through the vocal line",
+   "Every stab with the same voicing regardless of chord",
+   "No synth-brass doubling, so the chorus does not widen",
+   "Horns louder than the lead vocal",
+   "No breath before the stab"
+  ],
+  "references": [
+   {
+    "artist": "Kirk Franklin",
+    "title": "Stomp",
+    "why": "Tight horn stabs in a contemporary gospel mix"
+   },
+   {
+    "artist": "Hezekiah Walker",
+    "title": "Every Praise",
+    "why": "Praise-team horns answering a vocal"
+   },
+   {
+    "artist": "Fred Hammond",
+    "title": "No Weapon",
+    "why": "Section stabs that leave the choir pause open"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+    "url": "",
+    "supports": "register, setup, dynamics"
+   },
+   {
+    "source": "Philip Farkas, The Art of Brass Playing, 1962",
+    "url": "",
+    "supports": "skeleton, dynamics"
+   },
+   {
+    "source": "Mark Levine, The Jazz Theory Book, 1995",
+    "url": "",
+    "supports": "harmony"
+   },
+   {
+    "source": "No dedicated gospel horn-section method found; placement and section behaviour are drawn from arranging texts and recordings",
+    "url": "",
+    "supports": "sections, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "low",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Gospel/Horns/praise-break",
+  "genre": "Gospel",
+  "instrument": "Horns",
+  "style": "praise-break",
+  "app_id": null,
+  "also_called": [
+   "shout horns",
+   "praise-break brass"
+  ],
+  "era_region": "US, 1970s to present",
+  "tempo_bpm": [
+   130,
+   160
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; hard straight 16ths, every stab cut with the mute hand",
+  "setup": "Four to five horns, bright trumpets, no mutes, recorded hot; the section is the second lead voice after the organ",
+  "skeleton": "Short stabs on 1, the 'and' of 2, 3 and the 'and' of 4, with a flat-seventh answer on the 'a' of 4; every stab is cut so the organ lick speaks.",
+  "figure_length_bars": 1,
+  "repetition": "The four stabs repeat for 8 bars; the form of the break is in the band's stops, not in the horn pattern",
+  "variation": "Each 8-bar block adds one double-stop answer; after a stop the section re-enters alone on beat 1 with the organ",
+  "phrase_ends": "Every second bar ends with a 6-9 stop on the 'a' of 4; the stop before a key lift cuts the section on beat 1",
+  "sections": {
+   "intro": "One stab on beat 1, then the full pattern",
+   "verse": "Four stabs per bar at 7-8",
+   "pre_chorus": "Band stops on beat 1, horns continue alone",
+   "chorus": "Full pattern, double-stop answers every second bar",
+   "bridge": "Key lift: horns out for one bar, back on the new tonic",
+   "breakdown": "Horns alone with the drums",
+   "solo": "Trades 1-bar answers with the organ",
+   "outro": "Final unison stab, cut with the band"
+  },
+  "dynamics": "Stabs 7-9, answers 6, the section level with the organ and above the cowbell",
+  "register": "MIDI 48..82 (C3 to A#5; middle C = 60 = C3)",
+  "harmony": "Root, fifth and occasional third; answers use 6-9 and 5-b7; dominant bars take b7 and the third stays major only where the chord is major",
+  "interplay": "Locks with the organ's right hand and the band's stops; answers between the organ's phrases, never during them; leaves the bass walk alone",
+  "fake_signs": [
+   "A relaxed section at 110 BPM",
+   "Horns sustaining through the organ's shout lick",
+   "No cut-off, so the stabs smear",
+   "Section playing through the band's stop",
+   "Every stab on the downbeat only"
+  ],
+  "references": [
+   {
+    "artist": "Hezekiah Walker",
+    "title": "Every Praise",
+    "why": "Fast shout with a bright horn section"
+   },
+   {
+    "artist": "Israel & New Breed",
+    "title": "Again I Say Rejoice",
+    "why": "Praise-break brass trading with the organ"
+   },
+   {
+    "artist": "Kurt Carr",
+    "title": "God Great God",
+    "why": "Stop-time shout with horns locked to the cuts"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Philip Farkas, The Art of Brass Playing, 1962",
+    "url": "",
+    "supports": "skeleton, dynamics"
+   },
+   {
+    "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+    "url": "",
+    "supports": "register, setup, dynamics"
+   },
+   {
+    "source": "Mark Levine, The Jazz Theory Book, 1995",
+    "url": "",
+    "supports": "harmony"
+   },
+   {
+    "source": "No dedicated gospel horn-section method found; placement and section behaviour are drawn from arranging texts and recordings",
+    "url": "",
+    "supports": "sections, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "low",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Gospel/Horns/gospel-shuffle",
+  "genre": "Gospel",
+  "instrument": "Horns",
+  "style": "gospel-shuffle",
+  "app_id": null,
+  "also_called": [
+   "12/8 horn pad",
+   "rocking gospel brass"
+  ],
+  "era_region": "US, 1950s to present",
+  "tempo_bpm": [
+   84,
+   116
+  ],
+  "meters": [
+   {
+    "meter": "12/8",
+    "grouping": "3+3+3+3"
+   }
+  ],
+  "feel": "shuffle",
+  "swing": "full triplet shuffle; the pad lands on the beat and the answer on the second triplet",
+  "setup": "Three horns, cup mutes, written in triad, the trombone an octave below the trumpet; the section is recorded dry so the triplet answers stay clear",
+  "skeleton": "12/8: a triad on beat 1 held through the beat, an 11-13-9 answer on the second triplet of beat 2, the triad again on beat 3, and the answer on the second triplet of beat 4.",
+  "figure_length_bars": 1,
+  "repetition": "The pad and answers repeat for the whole song; only the last triplet of beat 4 changes into a chorus",
+  "variation": "The beat-2 answer opens to 6-9-3 in the chorus; the beat-4 answer becomes a 13-9-3 pickup every 4 bars",
+  "phrase_ends": "Bars 4 and 8 hold the last chord across the bar line and cut on beat 1 of the tag; the amen cadence ends with the section on the tonic",
+  "sections": {
+   "intro": "Section out; organ and ride carry the intro",
+   "verse": "Pad on 1 and 3, answers on the second triplet of 2 and 4",
+   "pre_chorus": "Beat-4 answer becomes a triplet pickup",
+   "chorus": "Fuller voicing, both answers, 1 level louder",
+   "bridge": "Drops to one sustained chord on the minor detour",
+   "breakdown": "Out, organ holds",
+   "solo": "Short triplet answers to the piano solo",
+   "outro": "Tag, then the last triplet left to the organ"
+  },
+  "dynamics": "Pads 4-5, answers 3-4, chorus 5-6; the third triplet is always softer than the beat",
+  "register": "MIDI 41..77 (F2 to F5; middle C = 60 = C3)",
+  "harmony": "Triads with 9, 11 and 13; thirds follow the chord quality; the trombone takes the root on minor chords so the third can sit in the tenor",
+  "interplay": "Locks with the ride and the piano's second-triplet comp; leaves the third triplet to the tambourine; stays under the choir",
+  "fake_signs": [
+   "Straight 8th pads in a 12/8 song",
+   "Answers on the beat instead of the second triplet",
+   "A 4/4 horn arrangement pasted over the shuffle",
+   "No difference between verse and chorus voicing",
+   "Horns sustaining through the choir's phrase"
+  ],
+  "references": [
+   {
+    "artist": "Mahalia Jackson",
+    "title": "Precious Lord, Take My Hand",
+    "why": "Slow 12/8 with horns as a soft pad"
+   },
+   {
+    "artist": "The Swan Silvertones",
+    "title": "Mary Don't You Weep",
+    "why": "Rocking shuffle with light horn colour"
+   },
+   {
+    "artist": "Rev. James Cleveland",
+    "title": "Peace Be Still",
+    "why": "12/8 church feel with brass under the choir"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+    "url": "",
+    "supports": "register, setup, dynamics"
+   },
+   {
+    "source": "Philip Farkas, The Art of Brass Playing, 1962",
+    "url": "",
+    "supports": "skeleton, dynamics"
+   },
+   {
+    "source": "Mark Levine, The Jazz Theory Book, 1995",
+    "url": "",
+    "supports": "harmony"
+   },
+   {
+    "source": "No dedicated gospel horn-section method found; placement and section behaviour are drawn from arranging texts and recordings",
+    "url": "",
+    "supports": "sections, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "low",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "Gospel/Horns/worship",
+  "genre": "Gospel",
+  "instrument": "Horns",
+  "style": "worship",
+  "app_id": null,
+  "also_called": [
+   "worship trumpet",
+   "congregational horn pad"
+  ],
+  "era_region": "Global, 1995 to present",
+  "tempo_bpm": [
+   60,
+   76
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   },
+   {
+    "meter": "6/8",
+    "grouping": "6+6"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; in 6/8 the line falls on beat 1 and beat 4 of the two groups",
+  "setup": "Solo trumpet, or two horns in unison, straight mute optional, volume low; the part is a pad, not a fanfare",
+  "skeleton": "One sustained note per half bar: the fifth on beat 1, the third on beat 3, both held to the bar line. In the chorus the line splits into two half notes a fifth apart.",
+  "figure_length_bars": 1,
+  "repetition": "The same two notes repeat for a whole verse; the chorus adds the upper octave but no new rhythm",
+  "variation": "The second note moves to the sixth in the bridge; the horn drops out for the last verse and returns on the final tag",
+  "phrase_ends": "Bars 4 and 8 hold the second note through the bar line and leave the last 16th to the pad; no crescendo at the join",
+  "sections": {
+   "intro": "One sustained fifth under the piano",
+   "verse": "Fifth on 1, third on 3, both held",
+   "pre_chorus": "The second note thins out",
+   "chorus": "Two half notes a fifth apart, 1 level louder",
+   "bridge": "Sixth added, two horns in unison widen",
+   "breakdown": "Horn out",
+   "solo": "No solo, only a sustained note under the piano line",
+   "outro": "Last note held with the pad, fading"
+  },
+  "dynamics": "2-3 in the verse and 4 in the chorus; the crescendo is made with air, never with a sharper attack",
+  "register": "MIDI 46..74 (A#2 to D5; middle C = 60 = C3)",
+  "harmony": "The fifth and third of each chord, with the sixth as the only colour; no extended stacks and no lead playing",
+  "interplay": "Breathes with the pad and the piano, never fills under the vocal; locks with the kick on 1 only; leaves the last verse to voice and piano",
+  "fake_signs": [
+   "A fanfare in the first verse",
+   "Horn filling the space after every vocal line",
+   "Bright stabs in a 68 BPM ballad",
+   "Vibrato wide enough to pull against the choir",
+   "A horn section where one trumpet would do"
+  ],
+  "references": [
+   {
+    "artist": "Hillsong Worship",
+    "title": "What a Beautiful Name",
+    "why": "Sustained horn colour under a slow build"
+   },
+   {
+    "artist": "Bethel Music",
+    "title": "Goodness of God",
+    "why": "Horn pad that stays below the vocal"
+   },
+   {
+    "artist": "Chris Tomlin",
+    "title": "How Great Is Our God",
+    "why": "Simple sustained line under a congregation"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Samuel Adler, The Study of Orchestration, 3rd ed., 2002",
+    "url": "",
+    "supports": "register, setup, dynamics"
+   },
+   {
+    "source": "Philip Farkas, The Art of Brass Playing, 1962",
+    "url": "",
+    "supports": "skeleton, dynamics"
+   },
+   {
+    "source": "No dedicated gospel horn-section method found; placement and section behaviour are drawn from arranging texts and recordings",
+    "url": "",
+    "supports": "sections, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "low",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ }
+]

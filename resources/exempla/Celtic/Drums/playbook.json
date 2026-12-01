@@ -1,0 +1,737 @@
+[
+  {
+    "id": "Celtic/Drums/reel",
+    "genre": "Celtic",
+    "instrument": "Drums",
+    "style": "reel",
+    "app_id": null,
+    "also_called": [
+      "reel-time",
+      "double-reel"
+    ],
+    "era_region": "Ireland and the Irish diaspora, 18th century to present",
+    "tempo_bpm": [
+      96,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "2/2",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the lilt is in the bowing and the rolls, not in a triplet grid",
+    "setup": "Bodhran, 14-18 inch frame, tuned skin and tipper; on a kit, a soft kick for the dum and a rimshot or high tom for the tek, with no backbeat snare",
+    "skeleton": "Dum on the two strong pulses (beat 1 and beat 3 in 4/4 terms), tek on every offbeat 8th, a ghost tek on beats 2 and 4, and a four-stroke roll in the last beat of a 4-bar phrase. The cell is one bar and repeats under the whole part.",
+    "figure_length_bars": 1,
+    "repetition": "One bar repeats unchanged for all 8 bars of a part; the bodhran marks the 4-bar phrase end and the 8-bar part end, nothing else.",
+    "variation": "Adds a dum pickup on the 'a' of 4 or a ghost tek on the 'e' of 4 in bars 3 and 7; the second time through the part may add the roll at bar 4.",
+    "phrase_ends": "Bar 4: a short tek roll or a breath on the last beat. Bar 8: a longer roll and a final dum into the repeat or the next tune.",
+    "sections": {
+      "intro": "Tacet, or a bare dum on beat 1 while the melody states the first phrase; the bodhran usually enters on the repeat.",
+      "verse": "The A part: the basic dum-tek cell, one pattern for 8 bars, with the phrase-end breath at bar 4.",
+      "pre_chorus": "No pre-chorus in tune form; the approach to the B part thins to the two strong pulses for the last two bars.",
+      "chorus": "The B part: the same cell with a brighter tek and a stronger second pulse, because the tune rises.",
+      "bridge": "A third part or a change of tune: keep the cell, or move to the new tune's pulse; no fill unless the part changes.",
+      "breakdown": "A slow air or a song: tacet, or a single dum per bar.",
+      "solo": "The tune's second or third time: add the rolls and ghost teks held back on the first pass.",
+      "outro": "The last bar: a final dum and, in a set, a roll into the next tune."
+    },
+    "dynamics": "Dum 7-9 on the two strong pulses, offbeat tek 4-6, ghost 2-3; the roll rises 5-6-7-8 into the phrase end.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks to the melody's strong pulses and the accordion or fiddle bow change; leaves the offbeat 8ths to the ornamentation and stops for the phrase-end breath.",
+    "fake_signs": [
+      "A rock backbeat with the snare on 2 and 4",
+      "The same velocity on every 8th, so the dum and tek flatten",
+      "A fill every 2 bars instead of at the 4-bar and 8-bar joins",
+      "Playing through the melody's phrase-end breath",
+      "A quantised roll that lands before the beat"
+    ],
+    "references": [
+      {
+        "artist": "Michael Coleman",
+        "title": "The Morning Dew",
+        "why": "Sligo reel phrasing and the pulse an accompanist follows"
+      },
+      {
+        "artist": "The Bothy Band",
+        "title": "The Bucks of Oranmore",
+        "why": "Bouzouki and bass locking to the two pulses"
+      },
+      {
+        "artist": "Altan",
+        "title": "The Shaskeen Reel",
+        "why": "A modern band's chord plan and bass placement"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Steafan Hannigan, The Bodhran Book, 1991",
+        "url": "",
+        "supports": "skeleton, dynamics, variation"
+      },
+      {
+        "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Breandan Breathnach, Folk Music and Dances of Ireland, 1971",
+        "url": "",
+        "supports": "phrase_ends, sections"
+      },
+      {
+        "source": "Matt Cranitch, The Irish Fiddle Book, 1988",
+        "url": "",
+        "supports": "variation, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Celtic/Drums/jig",
+    "genre": "Celtic",
+    "instrument": "Drums",
+    "style": "jig",
+    "app_id": null,
+    "also_called": [
+      "double-jig",
+      "jig-time"
+    ],
+    "era_region": "Ireland and the Irish diaspora, 18th century to present",
+    "tempo_bpm": [
+      116,
+      138
+    ],
+    "meters": [
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the lift is in the 3+3 grouping",
+    "setup": "Bodhran, 16-18 inch frame with a dry skin; on a kit, a soft kick for the dum and a high tom or rim for the tek",
+    "skeleton": "Dum on each dotted-quarter pulse, then teks on the 2nd and 3rd eighths of the pulse (dum te tek). The second pulse is lighter, and a ghost tek closes each pulse in the variation.",
+    "figure_length_bars": 1,
+    "repetition": "One bar repeats for the 8 bars of the part; the lift comes from the pulse accent, not from new notes.",
+    "variation": "Adds a ghost tek at the end of each pulse in bars 3 and 7; the second time through the part may add the 4-stroke roll at bar 4.",
+    "phrase_ends": "Bar 4: a short tek roll in the second pulse. Bar 8: a longer roll and a final dum into the repeat.",
+    "sections": {
+      "intro": "Tacet, or a bare dum on the first pulse while the melody states the first phrase.",
+      "verse": "The A part: dum te tek in each pulse for 8 bars, with a short roll at bar 4.",
+      "pre_chorus": "No pre-chorus; the two bars before the B part thin to the two dums.",
+      "chorus": "The B part: the same cell with a brighter tek and a stronger first pulse.",
+      "bridge": "A third part or the next jig: keep the pulse, change the chord plan.",
+      "breakdown": "A slow air or song: tacet.",
+      "solo": "Second time through: add the ghost tek at the end of each pulse.",
+      "outro": "A final dum on the tonic, or a roll into the next jig."
+    },
+    "dynamics": "Dum 8-9 on the first pulse and 6-7 on the second, teks 4-6, ghost 2-3.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks to the two pulses and the accordion's bellows change; the last 8th of each phrase belongs to the melody.",
+    "fake_signs": [
+      "Playing 6/8 as 3/4, with the accent only on 1 and 4",
+      "A backbeat on the 2nd and 4th 8ths",
+      "Even 8ths with no dum te tek grouping",
+      "A ghost tek on every pulse, which crowds the melody",
+      "A fill every bar instead of at the phrase joins"
+    ],
+    "references": [
+      {
+        "artist": "The Bothy Band",
+        "title": "The Kesh Jig",
+        "why": "The dum te tek pulse at session speed"
+      },
+      {
+        "artist": "The Chieftains",
+        "title": "The Frost Is All Over",
+        "why": "Pipes and fiddle over a light jig pulse"
+      },
+      {
+        "artist": "Traditional",
+        "title": "The Lark in the Morning",
+        "why": "A standard jig for hearing the 3+3 grouping"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Steafan Hannigan, The Bodhran Book, 1991",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Breandan Breathnach, Folk Music and Dances of Ireland, 1971",
+        "url": "",
+        "supports": "phrase_ends"
+      },
+      {
+        "source": "Tomas O Canainn, Traditional Music in Ireland, 1978",
+        "url": "",
+        "supports": "variation, repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Celtic/Drums/slip-jig",
+    "genre": "Celtic",
+    "instrument": "Drums",
+    "style": "slip-jig",
+    "app_id": null,
+    "also_called": [
+      "hop-jig",
+      "slip-jig-time"
+    ],
+    "era_region": "Ireland and the Irish diaspora, 18th century to present",
+    "tempo_bpm": [
+      108,
+      126
+    ],
+    "meters": [
+      {
+        "meter": "9/8",
+        "grouping": "6+6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the lift is in the 3+3+3 grouping",
+    "setup": "Bodhran, 16-18 inch frame with a light tipper; on a kit, a soft kick and a high tom, no snare backbeat",
+    "skeleton": "Three dotted-quarter pulses; each opens with a dum and closes with a tek and a ghost tek, so the 3+3+3 is clear. The middle pulse is the lightest.",
+    "figure_length_bars": 1,
+    "repetition": "One 3-pulse bar repeats for the 8 bars of the part; the middle pulse stays light so the long line is audible.",
+    "variation": "Adds a soft dum on the last 8th or a ghost tek at the end of the first pulse in bars 3 and 7.",
+    "phrase_ends": "Bar 4: a three-stroke tek roll in the third pulse. Bar 8: a longer roll and a dum on the last pulse.",
+    "sections": {
+      "intro": "Tacet, or the melody alone for the first phrase.",
+      "verse": "The A part: three pulses, each dum te tek, for 8 bars; the middle pulse is the lightest.",
+      "pre_chorus": "No pre-chorus; the last two bars of the A part keep the pulse and drop the ghost.",
+      "chorus": "The B part: the same three pulses, with a stronger third pulse and a brighter tek.",
+      "bridge": "A third part or a change to a jig: keep the 3-pulse lilt.",
+      "breakdown": "A slow air: tacet.",
+      "solo": "Second time: add the ghost tek on the third pulse.",
+      "outro": "A final dum on the tonic."
+    },
+    "dynamics": "Dum 8-9, 6, 7 across the three pulses, teks 4-6, ghost 2-3; the third pulse is the brightest.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Marks the first pulse and lets the second and third breathe; the melody owns the 8th surface.",
+    "fake_signs": [
+      "Accenting every 3 steps as a waltz",
+      "A backbeat or a chord on every pulse",
+      "Three equal dums with no tek or ghost, so the 9/8 becomes a march",
+      "Filling the third pulse where the melody has its cadence",
+      "A drum roll that starts before the phrase end"
+    ],
+    "references": [
+      {
+        "artist": "The Bothy Band",
+        "title": "The Butterfly",
+        "why": "The 3-pulse lilt and the long melodic line"
+      },
+      {
+        "artist": "Traditional",
+        "title": "The Drops of Brandy",
+        "why": "A slip jig with a clear three-pulse cadence"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Steafan Hannigan, The Bodhran Book, 1991",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Breandan Breathnach, Folk Music and Dances of Ireland, 1971",
+        "url": "",
+        "supports": "phrase_ends, sections"
+      },
+      {
+        "source": "Tomas O Canainn, Traditional Music in Ireland, 1978",
+        "url": "",
+        "supports": "variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Celtic/Drums/slide",
+    "genre": "Celtic",
+    "instrument": "Drums",
+    "style": "slide",
+    "app_id": null,
+    "also_called": [
+      "single-jig",
+      "sliabh-luachra-slide"
+    ],
+    "era_region": "Ireland and the Irish diaspora, 18th century to present",
+    "tempo_bpm": [
+      128,
+      148
+    ],
+    "meters": [
+      {
+        "meter": "12/8",
+        "grouping": "3+3+3+3"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the tune leans forward by phrase, not by swing",
+    "setup": "Small, bright bodhran, 14-16 inch, with a light tipper; on a kit, a soft kick and a rim",
+    "skeleton": "Four dotted-quarter beats, each played dum, ghost, tek (dum te te). The last two beats lean forward and the cell repeats for the 8 bars.",
+    "figure_length_bars": 1,
+    "repetition": "One four-beat bar repeats for the 8 bars of the part; the last two beats lean without adding notes.",
+    "variation": "Adds a dum on the last 8th and drops a ghost in the third beat in bars 3 and 7.",
+    "phrase_ends": "Bar 4: a short tek roll in the last beat. Bar 8: a longer roll and a final dum into the next slide.",
+    "sections": {
+      "intro": "Tacet, or a bare pulse under the first phrase.",
+      "verse": "The A part: dum, ghost, tek on each of the four beats for 8 bars.",
+      "pre_chorus": "No pre-chorus; the last two bars of the A part lean forward without adding notes.",
+      "chorus": "The B part: the same four beats, with a brighter tek on beats 3 and 4.",
+      "bridge": "The next slide or a polka in the set.",
+      "breakdown": "A slow air: tacet.",
+      "solo": "Second time: add the ghost tek on beats 2 and 4.",
+      "outro": "A final dum on the tonic, or straight into the next tune."
+    },
+    "dynamics": "Dum 8-9 on beat 1 and 6-7 on the others, teks 5-6, ghost 2-3.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Keeps the four-beat pulse under a fast melody; the last beat of a phrase is the melody's.",
+    "fake_signs": [
+      "Playing it at jig speed",
+      "A heavy backbeat or a chord on every 8th",
+      "Long sustained dums that drag the last two beats",
+      "Filling the phrase-end beat where the melody has its roll",
+      "A ghost on every beat, which blurs the four-beat pulse"
+    ],
+    "references": [
+      {
+        "artist": "Denis Murphy and Julia Clifford",
+        "title": "The Star above the Garter",
+        "why": "Sliabh Luachra slide phrasing at speed"
+      },
+      {
+        "artist": "The Chieftains",
+        "title": "The Star above the Garter",
+        "why": "A band arrangement of the same slide"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Steafan Hannigan, The Bodhran Book, 1991",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Breandan Breathnach, Folk Music and Dances of Ireland, 1971",
+        "url": "",
+        "supports": "phrase_ends, sections"
+      },
+      {
+        "source": "Matt Cranitch, The Irish Fiddle Book, 1988",
+        "url": "",
+        "supports": "variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Celtic/Drums/hornpipe",
+    "genre": "Celtic",
+    "instrument": "Drums",
+    "style": "hornpipe",
+    "app_id": null,
+    "also_called": [
+      "hornpipe-time",
+      "swung-reel"
+    ],
+    "era_region": "Ireland and the Irish diaspora, 18th century to present",
+    "tempo_bpm": [
+      80,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "swung 8ths, long-short about 2:1, written on the 16th-triplet grid",
+    "setup": "Bodhran with a tight, dry skin and a light tipper; on a kit, a soft kick and a cross-stick or rim for the swung tek",
+    "skeleton": "Dum on beats 1 and 3, a swung offbeat tek four triplet steps into each beat, and a ghost tek on the last triplet. The phrase-end roll is a four-stroke tek roll in beat 4.",
+    "figure_length_bars": 1,
+    "repetition": "One swung bar repeats for the 8 bars of the part; the roll at the phrase end is the only change.",
+    "variation": "Adds a dum on beat 4 or drops the ghost on the second offbeat in bars 3 and 7.",
+    "phrase_ends": "Bar 4: a four-stroke tek roll in beat 4. Bar 8: a longer roll and a final dum into the repeat.",
+    "sections": {
+      "intro": "Tacet, or a bare pulse; the melody states the swung first phrase.",
+      "verse": "The A part: dum on 1 and 3, swung offbeat tek, ghost on the last triplet, for 8 bars.",
+      "pre_chorus": "No pre-chorus; the two bars before the B part keep the swing and thin to the dums.",
+      "chorus": "The B part: the same swing with a stronger offbeat tek and a brighter ghost.",
+      "bridge": "A third part or the next hornpipe.",
+      "breakdown": "A slow air: tacet.",
+      "solo": "Second time: add the four-stroke roll at bar 4.",
+      "outro": "A final dum on the tonic, or a roll into the next tune."
+    },
+    "dynamics": "Dum 8-9, swung tek 4-6, ghost 2-3; the roll rises 5-6-7-8.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks to the swung offbeat and the melody's roll; the last beat of a phrase is the melody's.",
+    "fake_signs": [
+      "Straight 8ths, so the hornpipe loses its lilt",
+      "A backbeat or a chord on every 8th",
+      "A reel cell at hornpipe tempo, with the offbeat too early",
+      "Filling the rolled phrase-end beat",
+      "A ghost on every triplet, which clogs the swing"
+    ],
+    "references": [
+      {
+        "artist": "The Chieftains",
+        "title": "The Blackbird",
+        "why": "A set dance hornpipe with a deliberate swing"
+      },
+      {
+        "artist": "Traditional",
+        "title": "The Boys of Bluehill",
+        "why": "The standard hornpipe lilt"
+      },
+      {
+        "artist": "Traditional",
+        "title": "The Harvest Home",
+        "why": "The swung 8ths and the rolled phrase end"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Steafan Hannigan, The Bodhran Book, 1991",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Matt Cranitch, The Irish Fiddle Book, 1988",
+        "url": "",
+        "supports": "phrase_ends, variation"
+      },
+      {
+        "source": "Breandan Breathnach, Folk Music and Dances of Ireland, 1971",
+        "url": "",
+        "supports": "sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Celtic/Drums/polka",
+    "genre": "Celtic",
+    "instrument": "Drums",
+    "style": "polka",
+    "app_id": null,
+    "also_called": [
+      "sliabh-luachra-polka",
+      "two-four-polka"
+    ],
+    "era_region": "Ireland and the Irish diaspora, 18th century to present",
+    "tempo_bpm": [
+      118,
+      138
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the bounce is in the second beat",
+    "setup": "Small, bright bodhran with a short tipper; on a kit, a soft kick and a rimshot, no backbeat",
+    "skeleton": "Two beats: dum on 1, tek on the 'and', dum on 2, tek on the 'and'. Ghost teks fall on the 'e' of 1 and the 'a' of 2 in the variation.",
+    "figure_length_bars": 1,
+    "repetition": "One two-beat bar repeats for the 8 bars of the part; the second beat pushes, the first is heavier.",
+    "variation": "Adds ghost teks on the 'e' of 1 and the 'a' of 2 in bars 3 and 7.",
+    "phrase_ends": "Bar 4: a short tek roll in the second beat. Bar 8: a longer roll and a final dum into the next polka.",
+    "sections": {
+      "intro": "Tacet, or a bare dum on beat 1.",
+      "verse": "The A part: dum, tek, dum, tek for 8 bars; the second dum is lighter.",
+      "pre_chorus": "No pre-chorus; the last two bars push the second beat.",
+      "chorus": "The B part: the same cell with a stronger second beat and a ghost tek.",
+      "bridge": "The next polka or a slide in the set.",
+      "breakdown": "A slow air: tacet.",
+      "solo": "Second time: add the ghost teks on the 'e' of 1 and the 'a' of 2.",
+      "outro": "A final dum on the tonic, or straight into the next polka."
+    },
+    "dynamics": "Dum 8-9, second dum 6, teks 5-6, ghost 2-3.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks to the two beats and the accordion's bellows; the second beat pushes into the next bar.",
+    "fake_signs": [
+      "Playing it as a march, with both beats equally heavy",
+      "A backbeat or a chord on every 8th",
+      "Long dums that swallow the second beat",
+      "Filling the phrase-end beat where the melody has its breath",
+      "A ghost on every 16th, which blurs the two-beat bounce"
+    ],
+    "references": [
+      {
+        "artist": "Denis Murphy and Julia Clifford",
+        "title": "The Ballydesmond Polkas",
+        "why": "Sliabh Luachra polka sets"
+      },
+      {
+        "artist": "Traditional",
+        "title": "Maggie in the Woods",
+        "why": "The two-beat bounce and the second-beat push"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Steafan Hannigan, The Bodhran Book, 1991",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Breandan Breathnach, Folk Music and Dances of Ireland, 1971",
+        "url": "",
+        "supports": "phrase_ends"
+      },
+      {
+        "source": "Tomas O Canainn, Traditional Music in Ireland, 1978",
+        "url": "",
+        "supports": "variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Celtic/Drums/strathspey",
+    "genre": "Celtic",
+    "instrument": "Drums",
+    "style": "strathspey",
+    "app_id": null,
+    "also_called": [
+      "scotch-snap",
+      "strathspey-time"
+    ],
+    "era_region": "Scotland and the Scottish diaspora, 18th century to present",
+    "tempo_bpm": [
+      108,
+      128
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none in the 8ths; the Scotch snap is a short-long 16th figure on the beat",
+    "setup": "Bodhran or a Scottish dance-band snare; on a kit, a soft kick and a sharp cross-stick for the snap",
+    "skeleton": "Dum on beats 1 and 3, the Scotch snap on beats 2 and 4 (a sharp tek with a ghost release on the 16th after), and a light tick on the '&' of 1 and 3.",
+    "figure_length_bars": 1,
+    "repetition": "One bar repeats for the 8 bars of the part; the snap is the same every time and is never replaced by a fill.",
+    "variation": "Adds a light dum on the '&' of 2 and a ghost on the '&' of 4 in bars 3 and 7; the snap on 2 and 4 never changes.",
+    "phrase_ends": "Bar 4: a short tek roll in the last beat. Bar 8: a longer roll and a snapped final dum.",
+    "sections": {
+      "intro": "Tacet, or a bare dum on beat 1 while the melody states the snap.",
+      "verse": "The A part: dum, snap, ghost release, for 8 bars; the snap is on beats 2 and 4.",
+      "pre_chorus": "No pre-chorus; the two bars before the B part keep the snap and thin to the dums.",
+      "chorus": "The B part: the same snap with a stronger tek and a brighter ghost.",
+      "bridge": "A new part, or the reel that follows the strathspey.",
+      "breakdown": "A slow air: tacet.",
+      "solo": "Second time: add a ghost on the 'a' of 2 and 4.",
+      "outro": "A final snapped beat and a dum on the tonic."
+    },
+    "dynamics": "Dum 7-9, snap 7, ghost release 4, tick 3; the snap is the loudest note after the dum.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Shares the snap with the melody and the bass; the snap is an ensemble figure, not a drum fill.",
+    "fake_signs": [
+      "Playing the snaps as ordinary dotted 8ths, long-short",
+      "A backbeat or a chord on every 8th",
+      "A reel cell with no snap",
+      "Filling the snapped phrase-end beat",
+      "A ghost on every 16th, which hides the snap"
+    ],
+    "references": [
+      {
+        "artist": "James Scott Skinner",
+        "title": "The Devil in the Kitchen",
+        "why": "The Scotch snap and the dance lift"
+      },
+      {
+        "artist": "James Scott Skinner",
+        "title": "The Laird of Drumblair",
+        "why": "A strathspey melody with snaps on the strong beats"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated strathspey bodhran method found; the pattern is adapted from the Scottish dance-band snare and kit practice described by Neil and Hardie",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "J. Murray Neil, The Scots Fiddle, 1999",
+        "url": "",
+        "supports": "sections, phrase_ends"
+      },
+      {
+        "source": "Alastair J. Hardie, The Caledonian Companion, 1992",
+        "url": "",
+        "supports": "variation, dynamics"
+      },
+      {
+        "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+        "url": "",
+        "supports": "interplay, era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Celtic/Drums/march",
+    "genre": "Celtic",
+    "instrument": "Drums",
+    "style": "march",
+    "app_id": null,
+    "also_called": [
+      "two-four-march",
+      "irish-march"
+    ],
+    "era_region": "Ireland, Scotland and the diaspora, 18th century to present",
+    "tempo_bpm": [
+      88,
+      108
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Bodhran or field drum; on a kit, a soft kick and a tight snare for the teks",
+    "skeleton": "A strong dum on beat 1, a lighter dum on beat 2, teks on the 'and' of each beat, and a ghost pickup on the last 16th.",
+    "figure_length_bars": 1,
+    "repetition": "One two-beat bar repeats for the 8 bars of the part; the first dum is the strong one.",
+    "variation": "Adds a soft dum on the 'and' of 2 and a ghost before it in bars 3 and 7.",
+    "phrase_ends": "Bar 4: a short tek roll in the second beat. Bar 8: a longer roll and a final dum.",
+    "sections": {
+      "intro": "Tacet, or a pipe or drum roll into the first phrase.",
+      "verse": "The A part: dum, tek, dum, tek for 8 bars; the first dum is the strong one.",
+      "pre_chorus": "No pre-chorus; the last two bars keep the pulse and drop the ghost.",
+      "chorus": "The B part: the same cell with a stronger first dum and a brighter tek.",
+      "bridge": "A new part or the next march.",
+      "breakdown": "A slow air: tacet.",
+      "solo": "Second time: add the ghost pickup at the end of each 4-bar phrase.",
+      "outro": "A final dum on the tonic, with a last roll."
+    },
+    "dynamics": "First dum 8-9, second 6-7, teks 4-6, ghost 2-3.",
+    "register": "n/a",
+    "harmony": "n/a",
+    "interplay": "Locks to the two beats; the last 16th of a phrase is the melody's pickup.",
+    "fake_signs": [
+      "A backbeat or a chord on every 8th",
+      "Both beats equally heavy",
+      "Long dums that swallow the second beat",
+      "Filling the phrase-end 16th where the melody has its pickup",
+      "A ghost on every 16th, which blurs the march"
+    ],
+    "references": [
+      {
+        "artist": "Traditional",
+        "title": "Scotland the Brave",
+        "why": "The two-beat march pulse"
+      },
+      {
+        "artist": "The Chieftains",
+        "title": "The Minstrel Boy",
+        "why": "An Irish march with a steady first beat"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Steafan Hannigan, The Bodhran Book, 1991",
+        "url": "",
+        "supports": "skeleton, dynamics"
+      },
+      {
+        "source": "Fintan Vallely (ed.), The Companion to Irish Traditional Music, 1999",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Breandan Breathnach, Folk Music and Dances of Ireland, 1971",
+        "url": "",
+        "supports": "phrase_ends"
+      },
+      {
+        "source": "Tomas O Canainn, Traditional Music in Ireland, 1978",
+        "url": "",
+        "supports": "variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "medium"
+    }
+  }
+]

@@ -1,0 +1,1216 @@
+[
+  {
+    "id": "Jazz/Keys/swing",
+    "genre": "Jazz",
+    "instrument": "Keys",
+    "style": "swing",
+    "app_id": "jazzComp",
+    "also_called": [
+      "comping",
+      "shell voicings",
+      "jazz piano comping"
+    ],
+    "era_region": "US, 1935 to present",
+    "tempo_bpm": [
+      120,
+      260
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60-66%",
+    "setup": "Acoustic piano, or Rhodes for electric sessions; the left hand stays below middle C, the right hand in the middle register",
+    "skeleton": "Left hand plays a two- or three-note shell (root and seventh, or third and seventh) on beats 1 and 3. Right hand plays a rootless four-note cluster on the swung 'and' of 2 and the swung 'and' of 3. The Charleston placement, beat 1 and the swung 'and' of 2, is the basic alternative. The comp stays out of the soloist's middle register.",
+    "figure_length_bars": 1,
+    "repetition": "The placement repeats; the voicing changes with the chord and the soloist's phrase.",
+    "variation": "The right hand moves from the swung 'and' of 2 to the swung 'and' of 3, the left hand drops to one shell per bar, and an upper-structure triad is added for a shout.",
+    "phrase_ends": "Bar 4 gets a short right-hand answer in beat 4; bar 8 comps across beats 3 and 4 into the next section, often with a chromatic ii-V.",
+    "sections": {
+      "intro": "Solo piano rubato or four bars of shell voicings",
+      "verse": "Sparse comping behind the head, one cluster per half bar",
+      "pre_chorus": "Not used; the last 2 bars of the bridge push with a ii-V",
+      "chorus": "Solo: comping thins further, two or three stabs per bar",
+      "bridge": "Rootless voicings move to a new key centre",
+      "breakdown": "Piano lays out or holds a shell",
+      "solo": "The pianist takes a solo chorus, then returns to comping",
+      "outro": "Final chord with a rolled voicing and a ring-out"
+    },
+    "dynamics": "Left hand 5 to 6, right hand 4 to 6, accents on the swung offbeats; the comp stays under the soloist.",
+    "register": "MIDI 40..84 (E2 to C6; middle C = 60 = C3)",
+    "harmony": "Shell voicings (R+b7, 3+b7) in the left hand, rootless four-note clusters (b3+5+b7+9) in the right, with 13 and 9 as colour; voice leading moves by the smallest interval.",
+    "interplay": "Comping fills the gaps between the bass quarters and the ride accents; it leaves the soloist's middle register free and answers phrase endings rather than every beat.",
+    "fake_signs": [
+      "Comping on every beat and filling the soloist's phrases",
+      "Left hand playing full triads in the low register",
+      "Every chord in root position",
+      "No difference between head comping and solo comping",
+      "Right hand in the same octave as the horn"
+    ],
+    "references": [
+      {
+        "artist": "Bill Evans",
+        "title": "Waltz for Debby",
+        "why": "Rootless comping and voice leading"
+      },
+      {
+        "artist": "Count Basie Orchestra",
+        "title": "April in Paris",
+        "why": "Sparse piano comping behind a big band"
+      },
+      {
+        "artist": "Oscar Peterson Trio",
+        "title": "Night Train",
+        "why": "Shell voicings and driving comp"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "skeleton, sections, harmony, variation"
+      },
+      {
+        "source": "Dan Haerle, Jazz Piano Voicing Skills, Jamey Aebersold Jazz, 1994",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Jazz Trio Database piano MIDI, 2024",
+        "url": "https://github.com/HuwCheston/Jazz-Trio-Database",
+        "supports": "repetition, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Jazz/Keys/bebop",
+    "genre": "Jazz",
+    "instrument": "Keys",
+    "style": "bebop",
+    "app_id": null,
+    "also_called": [
+      "bop piano",
+      "Bud Powell style comping"
+    ],
+    "era_region": "US, 1945 to 1960",
+    "tempo_bpm": [
+      200,
+      300
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60%, nearly even at the fastest tempos",
+    "setup": "Acoustic piano with a bright, percussive attack; the comp must cut through a loud rhythm section",
+    "skeleton": "Left hand plays a rootless two-note shell on beat 1 and the swung 'and' of 2, short and detached. Right hand plays clipped clusters on beat 2 and the swung 'and' of 3, and answers the horn line rather than doubling it.",
+    "figure_length_bars": 1,
+    "repetition": "The placement repeats with the chord changes; the right hand varies every bar.",
+    "variation": "The right hand moves to the last triplet of 4, the left hand adds a tenth, and the comp drops out for a bar to let the soloist breathe.",
+    "phrase_ends": "Bar 4 gets a clipped right-hand answer in beat 4; bar 8 comps a ii-V across beats 3 and 4 into the next chorus.",
+    "sections": {
+      "intro": "Piano alone with a short ii-V, or four bars of shells",
+      "verse": "Head comping, short and rhythmic",
+      "pre_chorus": "Not used; the last bar of the head sets up the solo",
+      "chorus": "Solo: comping thins to one or two stabs per bar",
+      "bridge": "Rootless voicings move through the bridge changes",
+      "breakdown": "Piano lays out",
+      "solo": "The pianist solos in single lines, then returns to comping",
+      "outro": "Tag with a chromatic ii-V and a final chord"
+    },
+    "dynamics": "Right hand 5 to 7, left hand 4 to 5; accents on the offbeats, never on every beat.",
+    "register": "MIDI 40..84 (E2 to C6; middle C = 60 = C3)",
+    "harmony": "Rootless shells and four-note clusters; bebop scales, enclosures and chromatic ii-V; altered dominants with b9 and b13.",
+    "interplay": "The comp answers the horn's rhythm and stays out of the bass's quarter notes; it leaves the soloist's line clear and marks the form at 4- and 8-bar boundaries.",
+    "fake_signs": [
+      "Left hand doubling the bass line",
+      "Comping on every downbeat",
+      "Full triads in the low register",
+      "No chromatic ii-V at phrase ends"
+    ],
+    "references": [
+      {
+        "artist": "Bud Powell",
+        "title": "Tempus Fugit",
+        "why": "Clipped shells and right-hand answers"
+      },
+      {
+        "artist": "Charlie Parker",
+        "title": "Confirmation",
+        "why": "Piano comping under a bebop head"
+      },
+      {
+        "artist": "Thelonious Monk",
+        "title": "'Round Midnight",
+        "why": "Sparse, angular comping"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "skeleton, sections, harmony, variation"
+      },
+      {
+        "source": "Dan Haerle, Jazz Piano Voicing Skills, Jamey Aebersold Jazz, 1994",
+        "url": "",
+        "supports": "skeleton, interplay"
+      },
+      {
+        "source": "Weimar Jazz Database piano solos, 2017",
+        "url": "https://jazzomat.hfm-weimar.de/download/download.html",
+        "supports": "dynamics, repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Jazz/Keys/two-feel",
+    "genre": "Jazz",
+    "instrument": "Keys",
+    "style": "two-feel",
+    "app_id": null,
+    "also_called": [
+      "two-beat comping",
+      "sparse comping"
+    ],
+    "era_region": "US, 1935 to present",
+    "tempo_bpm": [
+      100,
+      220
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 62%",
+    "setup": "Acoustic piano, warm and round; the comp fills the space left by the bass half notes",
+    "skeleton": "Left hand holds a shell for the whole bar or half bar. Right hand comps one cluster on beat 3, or on beat 2 and the swung 'and' of 2. The piano becomes the rhythmic fill between the bass's half notes, so the comp is wider and more sustained than in full swing.",
+    "figure_length_bars": 1,
+    "repetition": "The placement repeats; the voicing changes with the chord.",
+    "variation": "The right hand moves to beat 2, the left hand adds a third, and a short fill answers the melody at the end of an 8-bar phrase.",
+    "phrase_ends": "Bar 4 gets a single right-hand push; bar 8 comps a two-beat turnaround into the next section.",
+    "sections": {
+      "intro": "Shells under a bass pedal",
+      "verse": "Sparse comping behind the head",
+      "pre_chorus": "Not used; the last 2 bars add a push",
+      "chorus": "Often switches to walking comping when the bass walks",
+      "bridge": "Back to sparse shells",
+      "breakdown": "Piano lays out",
+      "solo": "Comping stays sparse under long notes",
+      "outro": "Final shell and a ring-out"
+    },
+    "dynamics": "Left hand 5, right hand 4 to 5; no accent above 6.",
+    "register": "MIDI 40..84 (E2 to C6; middle C = 60 = C3)",
+    "harmony": "Shell voicings and rootless clusters; the fifth and ninth as colour; voice leading by step.",
+    "interplay": "The piano fills the space between the bass half notes; it locks with the drummer's 2 and 4 and leaves the melody's register open.",
+    "fake_signs": [
+      "Comping every beat in a two-feel",
+      "Dense walking-style comping",
+      "Long block chords that blur the changes",
+      "No response to the melody"
+    ],
+    "references": [
+      {
+        "artist": "Count Basie Orchestra",
+        "title": "Lester Leaps In",
+        "why": "Sparse two-beat piano"
+      },
+      {
+        "artist": "Oscar Peterson Trio",
+        "title": "C Jam Blues",
+        "why": "Two-feel comping that switches to walking"
+      },
+      {
+        "artist": "Ray Brown Trio",
+        "title": "Blue Monk",
+        "why": "Space and shell voicings"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Dan Haerle, Jazz Piano Voicing Skills, Jamey Aebersold Jazz, 1994",
+        "url": "",
+        "supports": "interplay, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "high",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Jazz/Keys/ballad-brushes",
+    "genre": "Jazz",
+    "instrument": "Keys",
+    "style": "ballad-brushes",
+    "app_id": null,
+    "also_called": [
+      "ballad piano",
+      "slow comping"
+    ],
+    "era_region": "US, 1940 to present",
+    "tempo_bpm": [
+      50,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "slow swing, long eighth about 64%",
+    "setup": "Acoustic piano with the sustain pedal; the sound is wide and singing, not percussive",
+    "skeleton": "Left hand plays an open fifth or a two-note shell held for the whole bar. Right hand plays a wide rootless cluster of four or five notes, held for a half bar, then moves to a second cluster for the second half. Arpeggios and rolled chords replace rhythmic comping; the harmony is stated once per half bar.",
+    "figure_length_bars": 2,
+    "repetition": "The voicings repeat for a bar or two; the harmony changes slowly.",
+    "variation": "The second half of the bar opens to an eleventh, an inner voice moves by step, and a single arpeggio fills the last beat.",
+    "phrase_ends": "Bar 4 gets a rolled chord in beat 4; bar 8 moves through a spread voicing into the next section, rubato if the band follows.",
+    "sections": {
+      "intro": "Solo piano rubato, 4 to 8 bars",
+      "verse": "Sustained comping under the melody",
+      "pre_chorus": "Not used; the last 2 bars broaden the voicings",
+      "chorus": "Solo: sustained chords and arpeggios",
+      "bridge": "A new key centre with wider voicings",
+      "breakdown": "Piano alone",
+      "solo": "The pianist solos with rubato and arpeggios",
+      "outro": "Final rolled chord and a long sustain"
+    },
+    "dynamics": "4 to 6, shaped by the melody; no percussive accents.",
+    "register": "MIDI 36..88 (C2 to E6; middle C = 60 = C3)",
+    "harmony": "Rootless five-note voicings with 9, 11 and 13; open fifths in the left hand; chromatic inner voices; sus chords for colour.",
+    "interplay": "The piano owns the harmony and the rubato; the bass holds long notes and the brushes sweep; the pianist follows the singer's or soloist's breath.",
+    "fake_signs": [
+      "Busy comping at 60 BPM",
+      "Every chord in root position with no colour",
+      "No sustain pedal",
+      "Arpeggios that ignore the melody"
+    ],
+    "references": [
+      {
+        "artist": "Miles Davis",
+        "title": "Blue in Green",
+        "why": "Sustained rootless comping"
+      },
+      {
+        "artist": "Bill Evans",
+        "title": "Waltz for Debby",
+        "why": "Wide voicings and rubato"
+      },
+      {
+        "artist": "Ben Webster",
+        "title": "My Funny Valentine",
+        "why": "Sparse ballad accompaniment"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "skeleton, harmony, variation"
+      },
+      {
+        "source": "PiJAMA solo jazz piano MIDI, 2023",
+        "url": "https://zenodo.org/records/8354955",
+        "supports": "dynamics, repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Jazz/Keys/jazz-waltz",
+    "genre": "Jazz",
+    "instrument": "Keys",
+    "style": "jazz-waltz",
+    "app_id": null,
+    "also_called": [
+      "three-four comping",
+      "waltz piano"
+    ],
+    "era_region": "US, 1955 to present",
+    "tempo_bpm": [
+      120,
+      200
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60-66% in 3/4",
+    "setup": "Acoustic piano, bright and clear, with light pedal",
+    "skeleton": "Left hand plays a shell on beat 1 and beat 2. Right hand plays a rootless cluster on beat 2 and beat 3, leaving beat 1 open for the bass root. The comp often flows as an arpeggio across the three beats rather than as separate stabs.",
+    "figure_length_bars": 1,
+    "repetition": "The 3-beat placement repeats; the voicing changes with the chord.",
+    "variation": "The right hand moves to the swung 'and' of 2, the left hand drops to one shell per bar, and an arpeggio fills beat 3.",
+    "phrase_ends": "Bar 4 gets a right-hand answer on beat 3; bar 8 comps across beats 2 and 3 into the next section.",
+    "sections": {
+      "intro": "Solo piano waltz figure for 4 bars",
+      "verse": "Light comping behind the head",
+      "pre_chorus": "Not used; the last 2 bars of the bridge push",
+      "chorus": "Solo: comping thins to one cluster per bar",
+      "bridge": "A new key centre, wider voicings",
+      "breakdown": "Piano lays out",
+      "solo": "The pianist solos in 3, then comps again",
+      "outro": "Final beat-1 chord"
+    },
+    "dynamics": "Left hand 5 to 6, right hand 4 to 5, accent on beat 2.",
+    "register": "MIDI 40..84 (E2 to C6; middle C = 60 = C3)",
+    "harmony": "Shells and rootless clusters; 9 and 11 as colour; the left hand avoids beat 1 root doubling with the bass.",
+    "interplay": "Beat 1 is left to the bass; the right hand comps on 2 and 3 with the waltz ride; the pianist follows the melody's breath.",
+    "fake_signs": [
+      "Comping on every beat in 3/4",
+      "A pop waltz oom-pah left hand",
+      "No swung 'and' of 2",
+      "Voicings in the bass's register"
+    ],
+    "references": [
+      {
+        "artist": "Bill Evans",
+        "title": "Waltz for Debby",
+        "why": "Flowing 3/4 comping"
+      },
+      {
+        "artist": "John Coltrane",
+        "title": "Afro Blue",
+        "why": "3/4 with a modal comp"
+      },
+      {
+        "artist": "Dave Brubeck",
+        "title": "Kathy's Waltz",
+        "why": "Light waltz piano"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Jazz Trio Database piano MIDI, 2024",
+        "url": "https://github.com/HuwCheston/Jazz-Trio-Database",
+        "supports": "repetition, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Jazz/Keys/hard-bop",
+    "genre": "Jazz",
+    "instrument": "Keys",
+    "style": "hard-bop",
+    "app_id": null,
+    "also_called": [
+      "soul-jazz piano",
+      "block chords",
+      "gospel jazz"
+    ],
+    "era_region": "US, 1955 to 1968",
+    "tempo_bpm": [
+      130,
+      260
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60-64% with a backbeat",
+    "setup": "Acoustic piano, or Hammond organ in the soul-jazz variant; a fat, percussive attack",
+    "skeleton": "Left hand plays a shell on beats 1 and 2. Right hand plays block-chord clusters on beats 1, 2 and 3, with a bluesy grace note and a strong backbeat feel. The comp is heavier and more rhythmic than bebop and often doubles the horn riff.",
+    "figure_length_bars": 1,
+    "repetition": "The block-chord placement repeats; the voicing changes with the chord and the riff.",
+    "variation": "A grace note on beat 2, an added sixth, a gospel-style tremolo, and a drop to one cluster per bar in the solo.",
+    "phrase_ends": "Bar 4 gets a bluesy right-hand answer in beat 4; bar 8 comps a riff with the horns into the next section.",
+    "sections": {
+      "intro": "Riff or block chords for 4 bars",
+      "verse": "Block-chord comping behind the head",
+      "pre_chorus": "Not used; the last 2 bars push with the riff",
+      "chorus": "Shout: heavier block chords and a higher register",
+      "bridge": "Solo: comping thins to sparse shells",
+      "breakdown": "Piano lays out or holds a shell",
+      "solo": "The pianist solos with bluesy lines, then comps",
+      "outro": "Riff tag and a final chord"
+    },
+    "dynamics": "Right hand 6 to 8, left hand 5 to 6, backbeat weight on 2 and 4.",
+    "register": "MIDI 40..84 (E2 to C6; middle C = 60 = C3)",
+    "harmony": "Block chords with 6, 9 and b7; blues scale and gospel grace notes; shells in the left hand; rootless clusters in the right.",
+    "interplay": "The comp doubles the horn riff and locks with the snare backbeat; the bass and kick carry the bottom; the pianist leaves room for the soloist.",
+    "fake_signs": [
+      "Bebop comping with no blues or gospel inflection",
+      "No backbeat weight",
+      "Thin two-note voicings in a shout",
+      "Comping on every beat"
+    ],
+    "references": [
+      {
+        "artist": "Horace Silver",
+        "title": "Song for My Father",
+        "why": "Bluesy block chords and riff comping"
+      },
+      {
+        "artist": "Art Blakey and The Jazz Messengers",
+        "title": "Moanin'",
+        "why": "Gospel-tinged comping"
+      },
+      {
+        "artist": "Lee Morgan",
+        "title": "The Sidewinder",
+        "why": "Laid-back hard-bop piano"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "skeleton, sections, harmony, variation"
+      },
+      {
+        "source": "Jazz Trio Database piano MIDI, 2024",
+        "url": "https://github.com/HuwCheston/Jazz-Trio-Database",
+        "supports": "dynamics, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Jazz/Keys/modal",
+    "genre": "Jazz",
+    "instrument": "Keys",
+    "style": "modal",
+    "app_id": null,
+    "also_called": [
+      "quartal comping",
+      "modal piano",
+      "McCoy Tyner style"
+    ],
+    "era_region": "US, 1958 to 1975",
+    "tempo_bpm": [
+      100,
+      200
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "light swing about 58-64%",
+    "setup": "Acoustic piano with a bright, open sound; the sustain pedal keeps the quartal stacks ringing",
+    "skeleton": "Left hand plays an open fifth or a single root pedal. Right hand plays quartal stacks built from the fourth, flat seventh and minor third, moving in parallel over the mode. Comping is sparse and colour-based, often one stack per bar or per half bar.",
+    "figure_length_bars": 2,
+    "repetition": "The vamp repeats for 8 or 16 bars; the pianist varies the stack every 2 or 4 bars.",
+    "variation": "The stack moves up a fourth, the top voice adds the ninth, and the left-hand pedal moves to the fifth.",
+    "phrase_ends": "Bar 4 gets a two-stack answer in beat 4; bar 8 moves through three quartal stacks into the next section.",
+    "sections": {
+      "intro": "Pedal and quartal stacks for 4 to 8 bars",
+      "verse": "Sparse comping under the head",
+      "pre_chorus": "Not used; the vamp is the form",
+      "chorus": "Solo: the pianist comps with wider stacks and more motion",
+      "bridge": "A shift to a related mode",
+      "breakdown": "Pedal only",
+      "solo": "The pianist solos in quartal shapes",
+      "outro": "Final stack and a ring-out"
+    },
+    "dynamics": "5 to 7, shaped over 8-bar blocks; no percussive accents.",
+    "register": "MIDI 40..84 (E2 to C6; middle C = 60 = C3)",
+    "harmony": "Quartal stacks (4+b7+b3, 4+b7+b3+5), sus chords, dorian and mixolydian modes; avoid functional ii-V motion.",
+    "interplay": "The piano's stacks sit above the bass pedal and leave the middle register open; the drummer's cross-rhythms work against the comp; the soloist has the foreground.",
+    "fake_signs": [
+      "Functional ii-V comping over a static vamp",
+      "Triads in root position with no quartal colour",
+      "Comping every beat",
+      "The same stack for 16 bars"
+    ],
+    "references": [
+      {
+        "artist": "McCoy Tyner",
+        "title": "Passion Dance",
+        "why": "Quartal comping and modal colour"
+      },
+      {
+        "artist": "Miles Davis",
+        "title": "So What",
+        "why": "Sparse modal piano"
+      },
+      {
+        "artist": "Herbie Hancock",
+        "title": "Maiden Voyage",
+        "why": "Sus voicings over a modal vamp"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "skeleton, harmony, variation"
+      },
+      {
+        "source": "George Russell, The Lydian Chromatic Concept of Tonal Organization, 1953",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Jazz Trio Database piano MIDI, 2024",
+        "url": "https://github.com/HuwCheston/Jazz-Trio-Database",
+        "supports": "repetition, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Jazz/Keys/straight-eighth",
+    "genre": "Jazz",
+    "instrument": "Keys",
+    "style": "straight-eighth",
+    "app_id": null,
+    "also_called": [
+      "ECM piano",
+      "even-eighth comping",
+      "contemporary jazz piano"
+    ],
+    "era_region": "US and Europe, 1965 to present",
+    "tempo_bpm": [
+      100,
+      220
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; even eighths",
+    "setup": "Acoustic piano or Rhodes, clear and even, with moderate pedal",
+    "skeleton": "Left hand holds a shell for two beats at a time. Right hand plays quartal or sus clusters in even eighth-note placement, often two per bar, with the top voice moving by step. The comp is more arranged and less conversational than swing.",
+    "figure_length_bars": 2,
+    "repetition": "The two-bar figure repeats; the voicing changes with the chord.",
+    "variation": "The second cluster opens to a sus colour, the left hand moves to the third, and an eighth-note arpeggio fills the last beat.",
+    "phrase_ends": "Bar 4 gets a two-note right-hand answer; bar 8 comps a written figure across beats 3 and 4.",
+    "sections": {
+      "intro": "Written vamp for 4 bars",
+      "verse": "Even-eighth comping under the head",
+      "pre_chorus": "The last 2 bars build with eighth notes",
+      "chorus": "Solo: comping thins, wider voicings",
+      "bridge": "A written stop-time or metric shift",
+      "breakdown": "Piano holds a sus chord",
+      "solo": "The pianist solos in even eighths",
+      "outro": "Written hit or a vamp fade"
+    },
+    "dynamics": "5 to 7, even, with accents on the written hits.",
+    "register": "MIDI 40..84 (E2 to C6; middle C = 60 = C3)",
+    "harmony": "Quartal stacks, sus chords, 9 and 11; modal colour; little chromatic motion.",
+    "interplay": "The comp follows the written vamp and leaves the middle register for the horn; the bass and ride are even; the piano marks the hits.",
+    "fake_signs": [
+      "Swung comping in a straight-eighth tune",
+      "Bebop rootless voicings over sus harmony",
+      "Comping every beat",
+      "No written-hit awareness"
+    ],
+    "references": [
+      {
+        "artist": "Herbie Hancock",
+        "title": "Maiden Voyage",
+        "why": "Sus voicings and even-eighth comping"
+      },
+      {
+        "artist": "Wayne Shorter",
+        "title": "Speak No Evil",
+        "why": "Quartal comping under a straight-eighth head"
+      },
+      {
+        "artist": "Joe Henderson",
+        "title": "Inner Urge",
+        "why": "Fast even-eighth comping"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Jazz Trio Database piano MIDI, 2024",
+        "url": "https://github.com/HuwCheston/Jazz-Trio-Database",
+        "supports": "repetition, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Jazz/Keys/new-orleans-second-line",
+    "genre": "Jazz",
+    "instrument": "Keys",
+    "style": "new-orleans-second-line",
+    "app_id": null,
+    "also_called": [
+      "second-line piano",
+      "stride piano",
+      "boogie piano"
+    ],
+    "era_region": "New Orleans, US, 1900 to present",
+    "tempo_bpm": [
+      90,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; march 16th feel",
+    "setup": "Acoustic piano, bright and percussive, or a honky-tonk upright",
+    "skeleton": "Left hand plays a boogie quarter pulse: root-fifth on every beat. Right hand plays short triads on the backbeat and beat 3, answering the snare cadence. The piano is a percussion instrument in this idiom.",
+    "figure_length_bars": 2,
+    "repetition": "The stride pattern repeats; the right-hand answers change every 2 bars.",
+    "variation": "A boogie bass walk on beat 2, a right-hand triplet, a stop-time bar, and a tremolo on the final chord.",
+    "phrase_ends": "Bar 4 gets a short right-hand answer in beat 4; bar 8 comps a march cadence with the drums into the next section.",
+    "sections": {
+      "intro": "Solo stride piano for 4 bars",
+      "verse": "Stride and offbeat triads behind the head",
+      "pre_chorus": "Not used; a drum break takes its place",
+      "chorus": "Full band with a heavier stride",
+      "bridge": "Stop-time or a piano break",
+      "breakdown": "Piano alone",
+      "solo": "The pianist solos with boogie and blues licks",
+      "outro": "Final cadence with a tremolo chord"
+    },
+    "dynamics": "Left hand 6 to 8, right hand 5 to 7, backbeat accents.",
+    "register": "MIDI 36..84 (C2 to C6; middle C = 60 = C3)",
+    "harmony": "Triads and sixth chords; blues scale; boogie bass patterns; dominant sevenths with b7.",
+    "interplay": "The piano locks with the bass drum on 1 and 3; the right hand answers the snare; it leaves the horn riffs clear.",
+    "fake_signs": [
+      "Jazz rootless comping in a parade tune",
+      "No stride or boogie left hand",
+      "Sustained chords with no percussion",
+      "No backbeat answers"
+    ],
+    "references": [
+      {
+        "artist": "Dr. John",
+        "title": "Right Place Wrong Time",
+        "why": "New Orleans piano and stride feel"
+      },
+      {
+        "artist": "The Meters",
+        "title": "Cissy Strut",
+        "why": "Piano and drums in a New Orleans pocket"
+      },
+      {
+        "artist": "Preservation Hall Jazz Band",
+        "title": "When the Saints Go Marching In",
+        "why": "Traditional parade piano"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Stanton Moore, Groove Alchemy, 2010",
+        "url": "",
+        "supports": "interplay, variation"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "interplay": "high",
+      "harmony": "medium"
+    }
+  },
+  {
+    "id": "Jazz/Keys/gypsy-jazz",
+    "genre": "Jazz",
+    "instrument": "Keys",
+    "style": "gypsy-jazz",
+    "app_id": null,
+    "also_called": [
+      "jazz manouche keys",
+      "accordion la pompe",
+      "musette comping"
+    ],
+    "era_region": "France and Europe, 1930 to present",
+    "tempo_bpm": [
+      140,
+      280
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 62-66%",
+    "setup": "Accordion or acoustic piano; in the classic hot-club lineup the comp is a rhythm guitar, so the keyboard role is an adaptation",
+    "skeleton": "Short triads on every beat with an accent on 2 and 4, the la pompe pulse. The left hand adds a shell on 2 and 4. Chords are clipped, never sustained, and the comp stays below the violin.",
+    "figure_length_bars": 1,
+    "repetition": "The four-beat pump repeats for the whole tune.",
+    "variation": "An inversion on beat 3, a chromatic passing chord, a stop on beat 4 for a soloist's pickup.",
+    "phrase_ends": "Bar 4 gets a short chromatic chord in beat 4; bar 8 pumps four chords into the next section.",
+    "sections": {
+      "intro": "Four bars of la pompe under a guitar cadenza",
+      "verse": "Pump behind the melody",
+      "pre_chorus": "Not used",
+      "chorus": "Solo: the pump continues, slightly lighter",
+      "bridge": "A minor or key-change section",
+      "breakdown": "Comp out, guitar alone",
+      "solo": "Pump under the violin or guitar",
+      "outro": "Final chord with a flourish"
+    },
+    "dynamics": "6 to 7 on 2 and 4, 5 on 1 and 3.",
+    "register": "MIDI 48..84 (C3 to C6; middle C = 60 = C3)",
+    "harmony": "Triads, sixth chords and dominant sevenths; chromatic passing chords; no rootless jazz voicings.",
+    "interplay": "The pump is the time with the bass; the soloist floats above; the comp never fills the melody's rests.",
+    "fake_signs": [
+      "Sustained jazz voicings instead of clipped la pompe",
+      "Rootless clusters in a hot-club tune",
+      "No accent on 2 and 4",
+      "Comping in the violin's register"
+    ],
+    "references": [
+      {
+        "artist": "Django Reinhardt",
+        "title": "Minor Swing",
+        "why": "La pompe pulse"
+      },
+      {
+        "artist": "Django Reinhardt",
+        "title": "Nuages",
+        "why": "Slow gypsy swing comping"
+      },
+      {
+        "artist": "The Rosenberg Trio",
+        "title": "Caravan",
+        "why": "Modern la pompe"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated gypsy-jazz keyboard method found; the idiom is guitar-led and the keyboard part is an adaptation",
+        "url": "",
+        "supports": "skeleton, sections, interplay, harmony"
+      },
+      {
+        "source": "Michael Dregni, Django: The Life and Music of a Gypsy Legend, 2004",
+        "url": "",
+        "supports": "era_region, references"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "Jazz/Keys/big-band",
+    "genre": "Jazz",
+    "instrument": "Keys",
+    "style": "big-band",
+    "app_id": null,
+    "also_called": [
+      "orchestra piano",
+      "Basie comping",
+      "chart comping"
+    ],
+    "era_region": "US, 1935 to present",
+    "tempo_bpm": [
+      100,
+      260
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "long eighth about 60-66%",
+    "setup": "Acoustic piano, light and percussive, placed in the arrangement's gaps",
+    "skeleton": "Left hand plays a shell on beats 1 and 3, often just root and seventh. Right hand plays two or three short clusters per bar, on the swung 'and' of 2 and the swung 'and' of 3, and stays out of the horn sections. The comp marks the chart's figures rather than filling every bar.",
+    "figure_length_bars": 1,
+    "repetition": "The sparse placement repeats; the voicing follows the chart.",
+    "variation": "A cluster moves to the last triplet of 4 as a set-up, the left hand drops out for a bar, and the comp doubles a written riff.",
+    "phrase_ends": "Bar 4 gets a short right-hand set-up; bar 8 comps the written ensemble figure into the next section.",
+    "sections": {
+      "intro": "Written figure with sparse shells",
+      "verse": "Head or soli with light comping",
+      "pre_chorus": "The last 2 bars follow the written build",
+      "chorus": "Shout: heavier clusters, still sparse",
+      "bridge": "Solo chorus, comping thins further",
+      "breakdown": "Piano lays out",
+      "solo": "The pianist solos, then returns to comping",
+      "outro": "Final written hit and a chord"
+    },
+    "dynamics": "5 to 7, accents on 2 and 4; never louder than the horn section.",
+    "register": "MIDI 40..84 (E2 to C6; middle C = 60 = C3)",
+    "harmony": "Shells and rootless clusters; chart chord qualities including half-diminished and altered dominants; voice leading by step.",
+    "interplay": "The comp marks the written figures and leaves the horn sections clear; it locks with the bass and drums; it never doubles the melody.",
+    "fake_signs": [
+      "Constant comping that muddies the sections",
+      "Full triads in the low register",
+      "No awareness of written figures",
+      "The same voicing for every chord quality"
+    ],
+    "references": [
+      {
+        "artist": "Count Basie Orchestra",
+        "title": "Corner Pocket",
+        "why": "Sparse Basie comping"
+      },
+      {
+        "artist": "Thad Jones and Mel Lewis",
+        "title": "Us",
+        "why": "Modern chart comping"
+      },
+      {
+        "artist": "Duke Ellington",
+        "title": "Cotton Tail",
+        "why": "Piano in a shout chorus"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Sammy Nestico, The Complete Arranger, 1993",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Jazz Trio Database piano MIDI, 2024",
+        "url": "https://github.com/HuwCheston/Jazz-Trio-Database",
+        "supports": "repetition, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "high",
+      "interplay": "high",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Jazz/Keys/jazz-fusion-4-4",
+    "genre": "Jazz",
+    "instrument": "Keys",
+    "style": "jazz-fusion-4-4",
+    "app_id": null,
+    "also_called": [
+      "Rhodes comping",
+      "fusion keys",
+      "electric piano"
+    ],
+    "era_region": "US and UK, 1969 to 1985",
+    "tempo_bpm": [
+      90,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths",
+    "setup": "Fender Rhodes or a warm analog poly synth, chorus and a clean amp; the sound is round, not percussive",
+    "skeleton": "Left hand plays a shell on beats 1 and 2. Right hand plays short clusters on the 'a' of 1 and the 'and' of 3, with 9 and 11 colour. The comp is syncopated and leaves the middle register for the soloist; pads may replace stabs in the head.",
+    "figure_length_bars": 2,
+    "repetition": "The 2-bar vamp repeats for 4 or 8 bars.",
+    "variation": "The second cluster opens to an eleventh, a pad swell replaces the stab, and a two-chord push fills the last beat.",
+    "phrase_ends": "Bar 4 gets a short right-hand push; bar 8 comps a two-chord run into the next section.",
+    "sections": {
+      "intro": "Pad or Rhodes vamp for 4 bars",
+      "verse": "Syncopated stabs under the head",
+      "pre_chorus": "The last 2 bars build with a pad swell",
+      "chorus": "Solo: comping thins to pads and occasional stabs",
+      "bridge": "Half-time or odd-meter section",
+      "breakdown": "Pad alone",
+      "solo": "The keyboardist solos on Rhodes or synth",
+      "outro": "Written hit or a fade over the vamp"
+    },
+    "dynamics": "6 to 8 on stabs, pads 4 to 5; the comp sits under the soloist.",
+    "register": "MIDI 40..88 (E2 to E6; middle C = 60 = C3)",
+    "harmony": "Rootless clusters with 9, 11 and 13; sus chords; dorian and mixolydian; chromatic passing chords.",
+    "interplay": "The comp locks with the bass's 16th syncopations and the kick; it leaves the middle register for the lead; pads fill the gaps without crowding.",
+    "fake_signs": [
+      "Acoustic piano block chords instead of Rhodes stabs",
+      "Comping every beat",
+      "No 9 or 11 colour",
+      "The same voicing under every section"
+    ],
+    "references": [
+      {
+        "artist": "Herbie Hancock",
+        "title": "Chameleon",
+        "why": "Rhodes comping and synth lead"
+      },
+      {
+        "artist": "Weather Report",
+        "title": "Birdland",
+        "why": "Electric piano and synth colours"
+      },
+      {
+        "artist": "Miles Davis",
+        "title": "Bitches Brew",
+        "why": "Electric piano in a fusion texture"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "skeleton, harmony, variation"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, sound"
+      },
+      {
+        "source": "Jazz Trio Database piano MIDI, 2024",
+        "url": "https://github.com/HuwCheston/Jazz-Trio-Database",
+        "supports": "repetition"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "interplay": "medium",
+      "harmony": "high"
+    }
+  },
+  {
+    "id": "Jazz/Keys/jazz-fusion-7-4",
+    "genre": "Jazz",
+    "instrument": "Keys",
+    "style": "jazz-fusion-7-4",
+    "app_id": null,
+    "also_called": [
+      "seven-four fusion keys",
+      "odd-meter Rhodes"
+    ],
+    "era_region": "US, 1970 to 1980",
+    "tempo_bpm": [
+      80,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "7/4",
+        "grouping": "16+12"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths",
+    "setup": "Rhodes or analog poly synth, chorus and a clean amp",
+    "skeleton": "The bar is 4+3. Left hand plays a shell on beat 1 and beat 5. Right hand plays a cluster on beat 4 and beat 7, marking the end of the 4-group and the end of the 3-group. The comp is sparse so the odd meter stays clear.",
+    "figure_length_bars": 2,
+    "repetition": "The 2-bar vamp repeats; the cluster on beat 7 varies.",
+    "variation": "A cluster moves to the 'and' of 6, the left hand adds the ninth, and a pad replaces the stab in the solo.",
+    "phrase_ends": "Bar 4 gets a short push in the 3-group; bar 8 comps three clusters into the next section.",
+    "sections": {
+      "intro": "Rhodes vamp for 4 bars",
+      "verse": "Group-accent comping under the head",
+      "pre_chorus": "The last 2 bars build through the 3-group",
+      "chorus": "Solo: pads and sparse stabs",
+      "bridge": "A 4/4 or half-time section",
+      "breakdown": "Pad alone",
+      "solo": "The keyboardist solos over the 7/4",
+      "outro": "Final group-boundary hit"
+    },
+    "dynamics": "6 to 7 on group starts, 4 to 5 inside.",
+    "register": "MIDI 40..88 (E2 to E6; middle C = 60 = C3)",
+    "harmony": "Rootless clusters with 9 and 11; sus chords; the comp marks the grouping rather than running changes.",
+    "interplay": "The comp marks the 4+3 with the bass and kick; it leaves the soloist's register free; the drummer's tag fill and the keys must not collide.",
+    "fake_signs": [
+      "The band phrases 3+4 instead of 4+3",
+      "Comping every beat",
+      "A 4/4 vamp with one beat missing",
+      "No marking of the 3-group"
+    ],
+    "references": [
+      {
+        "artist": "Mahavishnu Orchestra",
+        "title": "The Dance of Maya",
+        "why": "7/4 fusion with a 4+3 grouping"
+      },
+      {
+        "artist": "Dave Brubeck Quartet",
+        "title": "Unsquare Dance",
+        "why": "7/8 odd-meter language"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated 7/4 fusion keyboard method found; the grouping map and recordings are the support",
+        "url": "",
+        "supports": "skeleton, sections, interplay, harmony"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, sound"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low",
+      "harmony": "low"
+    }
+  },
+  {
+    "id": "Jazz/Keys/jazz-fusion-11-4",
+    "genre": "Jazz",
+    "instrument": "Keys",
+    "style": "jazz-fusion-11-4",
+    "app_id": null,
+    "also_called": [
+      "eleven-four fusion keys",
+      "additive Rhodes"
+    ],
+    "era_region": "US and Europe, 1970 to present",
+    "tempo_bpm": [
+      70,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "11/4",
+        "grouping": "12+12+12+8"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths",
+    "setup": "Rhodes or analog poly synth, chorus and a clean amp",
+    "skeleton": "The bar is 3+3+3+2. Left hand plays a shell on beat 1 and beat 7. Right hand plays a cluster on beat 4 and beat 10, marking the second and third 3-groups and the tag. The comp is sparse and clipped.",
+    "figure_length_bars": 2,
+    "repetition": "The 2-bar vamp repeats; the tag cluster varies.",
+    "variation": "A cluster moves into the tag, the left hand adds the ninth, and a pad replaces the stab in the solo.",
+    "phrase_ends": "Bar 4 gets a short tag push; bar 8 comps two clusters into the next section.",
+    "sections": {
+      "intro": "Rhodes ostinato for 4 bars",
+      "verse": "Group-accent comping under the head",
+      "pre_chorus": "The last 2 bars build through the tag",
+      "chorus": "Solo: pads and sparse stabs",
+      "bridge": "A 4/4 or 7/4 section",
+      "breakdown": "Pad alone",
+      "solo": "The keyboardist solos over the 11/4",
+      "outro": "Final tag hit"
+    },
+    "dynamics": "6 to 7 on group starts, 4 to 5 inside.",
+    "register": "MIDI 40..88 (E2 to E6; middle C = 60 = C3)",
+    "harmony": "Rootless clusters with 9 and 11; sus chords; the comp marks the grouping rather than running changes.",
+    "interplay": "The comp marks the three 3-groups and the tag with the bass and kick; it leaves the soloist's register free.",
+    "fake_signs": [
+      "The bar played as 4+4+3",
+      "Comping through the tag",
+      "A 4/4 vamp with three beats added",
+      "No marking of the group starts"
+    ],
+    "references": [
+      {
+        "artist": "Don Ellis Orchestra",
+        "title": "Bulgarian Bulge",
+        "why": "11/8 additive jazz language"
+      },
+      {
+        "artist": "Mahavishnu Orchestra",
+        "title": "The Dance of Maya",
+        "why": "Odd-meter fusion vocabulary"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated 11/4 fusion keyboard method found; the grouping map and recordings are the support",
+        "url": "",
+        "supports": "skeleton, sections, interplay, harmony"
+      },
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, sound"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "interplay": "low",
+      "harmony": "low"
+    }
+  }
+]

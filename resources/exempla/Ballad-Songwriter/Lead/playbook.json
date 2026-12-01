@@ -1,0 +1,542 @@
+[
+  {
+    "id": "Ballad-Songwriter/Lead/piano-ballad",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Lead",
+    "style": "piano-ballad",
+    "app_id": null,
+    "also_called": [
+      "solo violin ballad",
+      "ballad counter-line"
+    ],
+    "era_region": "US and UK, 1970-present",
+    "tempo_bpm": [
+      60,
+      76
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the line follows the singer's rubato in the intro",
+    "setup": "A solo violin, close-miked with a little room; no vibrato below mezzo-forte, a narrow bow on the long notes, and the line played as a written answer rather than a solo",
+    "skeleton": "A single-line answer: the third of the key on beat 3 held for a beat, then the fifth held to the bar line; beats 1 and 2 stay silent so the voice owns the start of the phrase",
+    "figure_length_bars": 2,
+    "repetition": "The same two-note answer returns after every vocal line; the violin never plays through the verse",
+    "variation": "The beat-4 note rises from the fifth to the sixth, or the phrase ends on the second and tonic",
+    "phrase_ends": "Bar 4 steps fifth, third, second inside the last beat; bar 8 climbs third, fifth, sixth and back to the fifth across the last two beats",
+    "sections": {
+      "intro": "Out; the piano intro is alone",
+      "verse": "Two long notes after each line",
+      "pre_chorus": "The line moves up a third and holds longer",
+      "chorus": "The violin sings with the voice, starting on beat 1 and holding the fifth",
+      "bridge": "Out, or one held note",
+      "breakdown": "Out",
+      "solo": "A full chorus of the line, still sparse",
+      "outro": "A final tonic held with the piano pedal"
+    },
+    "dynamics": "3-5; the entry is soft and the swell is in the bow, not in the attack",
+    "register": "MIDI 55..88 (violin above the vocal; middle C = 60 = C3)",
+    "harmony": "Key-relative degrees; chord tones on the strong beats with the second and sixth as passing notes; no chromatic notes in the verse",
+    "interplay": "Answers the voice in the gaps and holds through the piano's cadence; it never doubles the melody",
+    "fake_signs": [
+      "A continuous solo under the whole verse",
+      "The violin doubling the vocal in unison",
+      "A wide vibrato on every note",
+      "A synth string line instead of a bow"
+    ],
+    "references": [
+      {
+        "artist": "Elton John",
+        "title": "Your Song",
+        "why": "A string line that answers the voice without taking the lead"
+      },
+      {
+        "artist": "Adele",
+        "title": "When We Were Young",
+        "why": "A counter-line that rises under the last chorus"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ivan Galamian, Principles of Violin Playing and Teaching, 1962",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 1982",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Jimmy Kachulis, The Songwriter's Workshop: Harmony, 2004",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "No dedicated study of ballad-songwriter lead-instrument interplay found; the field is inferred from the reference recordings",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Ballad-Songwriter/Lead/acoustic-ballad",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Lead",
+    "style": "acoustic-ballad",
+    "app_id": null,
+    "also_called": [
+      "folk harmonica",
+      "cross-harp answer"
+    ],
+    "era_region": "US, 1962-present",
+    "tempo_bpm": [
+      68,
+      84
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the harp follows the voice and the guitar",
+    "setup": "A diatonic harmonica in second position, cupped close to a dynamic microphone; the note is bent into and the breath is left audible, with no reverb beyond the room",
+    "skeleton": "A breathy answer: the fifth of the key on beat 1 held for three beats, then the sixth on beat 4; the note is bent up to pitch and the line stops where the voice starts",
+    "figure_length_bars": 2,
+    "repetition": "The same long answer after each verse line; the harp plays only in the gaps",
+    "variation": "The beat-4 note falls from the sixth to the third, closing the phrase back on the chord",
+    "phrase_ends": "Bar 4 holds the fifth into the next bar; bar 8 takes the sixth on beat 3 and falls fifth, third",
+    "sections": {
+      "intro": "A four-bar harp line over the guitar",
+      "verse": "One long answer after each line",
+      "pre_chorus": "The line shortens to two notes and rises",
+      "chorus": "The harp doubles the vocal an octave above, or holds a fifth below",
+      "bridge": "Out, or one bent note",
+      "breakdown": "Out",
+      "solo": "A full chorus of the harp over the pattern",
+      "outro": "A final tonic bent into and held"
+    },
+    "dynamics": "4-6; the bend is the accent and the held note is even",
+    "register": "MIDI 60..84",
+    "harmony": "Key-relative degrees with the fifth and sixth as the answers; the third only at a cadence; bends approach the note from below",
+    "interplay": "Enters after the singer's last syllable and leaves the guitar's thumb pattern untouched",
+    "fake_signs": [
+      "A harmonica sample with no breath",
+      "The harp playing continuously through the verse",
+      "A straight, unbent note on every entry",
+      "A synth lead where the style wants a reed"
+    ],
+    "references": [
+      {
+        "artist": "Bob Dylan",
+        "title": "Don't Think Twice, It's All Right",
+        "why": "Harmonica breaks between the sung lines"
+      },
+      {
+        "artist": "Neil Young",
+        "title": "Heart of Gold",
+        "why": "A harmonica answer that sits inside the acoustic arrangement"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Winslow Yerxa, Harmonica For Dummies, 2008",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 1982",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Jimmy Kachulis, The Songwriter's Workshop: Harmony, 2004",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "No dedicated study of ballad-songwriter lead-instrument interplay found; the field is inferred from the reference recordings",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Ballad-Songwriter/Lead/ballad-6-8",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Lead",
+    "style": "ballad-6-8",
+    "app_id": null,
+    "also_called": [
+      "clean electric ballad lead",
+      "six-eight lead guitar"
+    ],
+    "era_region": "US and UK, 1968-present",
+    "tempo_bpm": [
+      60,
+      80
+    ],
+    "meters": [
+      {
+        "meter": "6/8",
+        "grouping": "6+6"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; two long notes per bar",
+    "setup": "A clean electric guitar into a small combo with a little spring reverb and a tremolo arm; the string is bent up to the note and left to ring",
+    "skeleton": "Two long notes per bar: the third of the key on the first dotted-quarter pulse and the fifth on the second, each held for its group; the bends are slow and the vibrato starts only after the note settles",
+    "figure_length_bars": 1,
+    "repetition": "The two-note shape repeats under the verse; the guitar speaks on the two pulses and never fills the 8ths between them",
+    "variation": "The second group rises from the fifth to the sixth, and the phrase ends with a small turn back to the fifth",
+    "phrase_ends": "Bar 4 holds the fifth through the bar line; bar 8 touches the sixth and settles on the fifth with a slight vibrato",
+    "sections": {
+      "intro": "One held third under the arpeggio",
+      "verse": "Two long notes per bar",
+      "pre_chorus": "The line moves up a third and the bends get wider",
+      "chorus": "The guitar answers the vocal at the end of each line, higher",
+      "bridge": "Out, or one sustained note",
+      "breakdown": "Out",
+      "solo": "A full chorus in the same two-note shape, bent harder",
+      "outro": "A final fifth held with the tremolo"
+    },
+    "dynamics": "4-6 with the bend doing the accenting; the held note fades rather than stopping",
+    "register": "MIDI 52..79",
+    "harmony": "Key-relative degrees; third and fifth on the two pulses, sixth as the answer; no chromatic passing notes in the verse",
+    "interplay": "Answers the voice between phrases and stays out of the 8th-note guitar arpeggio's way",
+    "fake_signs": [
+      "A distorted solo in a clean ballad",
+      "The lead playing every 8th",
+      "A keyboard bend instead of a string bend",
+      "No vibrato on a held note"
+    ],
+    "references": [
+      {
+        "artist": "Jeff Buckley",
+        "title": "Hallelujah",
+        "why": "A clean electric guitar framing a slow 6/8 voice"
+      },
+      {
+        "artist": "Chris Isaak",
+        "title": "Wicked Game",
+        "why": "A clean electric line that answers the vocal in a slow ballad"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mick Goodrick, The Advancing Guitarist, 1987",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 1982",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Jimmy Kachulis, The Songwriter's Workshop: Harmony, 2004",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "No dedicated study of ballad-songwriter lead-instrument interplay found; the field is inferred from the reference recordings",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Ballad-Songwriter/Lead/waltz-3-4",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Lead",
+    "style": "waltz-3-4",
+    "app_id": null,
+    "also_called": [
+      "waltz cello",
+      "three-four lead line"
+    ],
+    "era_region": "UK and US, 1965-present",
+    "tempo_bpm": [
+      72,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; two bow strokes per bar",
+    "setup": "A solo cello recorded close, no vibrato on the first note; the bow changes on beat 3 and the line is played as a written counter-melody",
+    "skeleton": "A cello line in the waltz: the third of the key on beat 1 held through beat 2, then the fifth on beat 3 held to the bar line; two bow strokes per bar and no oom-pah",
+    "figure_length_bars": 1,
+    "repetition": "The same two notes per bar for the whole verse; the cello marks the harmony rather than singing a tune",
+    "variation": "The beat-3 note rises to the sixth, a passing tone that leans into the next bar",
+    "phrase_ends": "Bar 4 holds the fifth into the next bar; bar 8 steps from the sixth to the fifth on the 'and' of 3",
+    "sections": {
+      "intro": "Out; the waltz figure is stated by the piano or guitar",
+      "verse": "Third on beat 1, fifth on beat 3",
+      "pre_chorus": "The line moves up a third and the bow changes on beat 2",
+      "chorus": "The cello doubles the bass root an octave above, still two notes",
+      "bridge": "One held note per bar",
+      "breakdown": "Out",
+      "solo": "A full verse of the line with the sixth as the only colour",
+      "outro": "A final tonic held and released on beat 1"
+    },
+    "dynamics": "3-5; the first note is the longer and the beat-3 note is softer",
+    "register": "MIDI 40..72 (cello under the vocal; middle C = 60 = C3)",
+    "harmony": "Third and fifth of the chord with the sixth as a passing tone; no double stops; the line stays below the vocal",
+    "interplay": "The beat-1 note locks with the bass oom and the beat-3 note answers the piano's pah; the verse line never attacks beat 2",
+    "fake_signs": [
+      "A cello playing the vocal melody",
+      "A 4/4 phrase in a three-beat bar",
+      "A synth pad instead of a bow",
+      "Vibrato from the first moment of the note"
+    ],
+    "references": [
+      {
+        "artist": "Nick Drake",
+        "title": "Cello Song",
+        "why": "A cello line that answers an acoustic voice"
+      },
+      {
+        "artist": "Leonard Cohen",
+        "title": "Famous Blue Raincoat",
+        "why": "A waltz that leaves the middle of the bar open"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Louis Potter Jr., The Art of Cello Playing, 1980",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 1982",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Jimmy Kachulis, The Songwriter's Workshop: Harmony, 2004",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "No dedicated study of ballad-songwriter lead-instrument interplay found; the field is inferred from the reference recordings",
+        "url": "",
+        "supports": "interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Ballad-Songwriter/Lead/folk-singer-songwriter",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Lead",
+    "style": "folk-singer-songwriter",
+    "app_id": null,
+    "also_called": [
+      "fiddle lead",
+      "folk fiddle answer"
+    ],
+    "era_region": "US and UK, 1962-present",
+    "tempo_bpm": [
+      72,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the fiddle follows the singer's time",
+    "setup": "A fiddle with a little room, no vibrato on the long notes and a soft bow attack; the tune is played as an answer, not a solo",
+    "skeleton": "A fiddle answer after the sung line: the fifth of the key on beat 3 held to the bar line, with beats 1 and 2 silent; the bow lands softly and the note grows rather than accents",
+    "figure_length_bars": 2,
+    "repetition": "The same answer note after each line of the verse; the fiddle never plays under the voice",
+    "variation": "The answer ends with the sixth on the 'and' of 4 instead of holding the fifth",
+    "phrase_ends": "Bar 4 holds the fifth into the next bar; bar 8 walks sixth, fifth, third and second in the last two beats",
+    "sections": {
+      "intro": "A four-bar fiddle line over the pattern",
+      "verse": "One answer note per line",
+      "pre_chorus": "The line shortens to a two-note pickup",
+      "chorus": "The fiddle doubles the vocal an octave above or adds a third below",
+      "bridge": "Out, or one long note",
+      "breakdown": "Out",
+      "solo": "A full chorus of fiddle over the pattern",
+      "outro": "The fiddle takes the last line and ends on the tonic"
+    },
+    "dynamics": "4-6; the bow attack is soft, the note grows, and nothing accents the first 16th",
+    "register": "MIDI 55..84",
+    "harmony": "Open fifths and thirds around the tune, with the sixth as a passing tone; modal colour where the tune allows; no chromatic runs",
+    "interplay": "Answers the voice in the gaps and locks with the guitar's phrase ends; the rests are part of the arrangement",
+    "fake_signs": [
+      "A fiddle playing continuously under the vocal",
+      "Classical vibrato on a folk line",
+      "The fiddle doubling the guitar's arpeggio",
+      "A synth pad instead of a bow"
+    ],
+    "references": [
+      {
+        "artist": "Bob Dylan",
+        "title": "Hurricane",
+        "why": "A single violin line that answers the vocal"
+      },
+      {
+        "artist": "Fairport Convention",
+        "title": "Matty Groves",
+        "why": "A fiddle carrying the tune between the sung lines"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Marion Thede, The Fiddle Book, 1967",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Ivan Galamian, Principles of Violin Playing and Teaching, 1962",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 1982",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Jimmy Kachulis, The Songwriter's Workshop: Harmony, 2004",
+        "url": "",
+        "supports": "harmony, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Ballad-Songwriter/Lead/chamber-pop",
+    "genre": "Ballad-Songwriter",
+    "instrument": "Lead",
+    "style": "chamber-pop",
+    "app_id": null,
+    "also_called": [
+      "flugelhorn line",
+      "chamber lead"
+    ],
+    "era_region": "US and UK, 1995-present",
+    "tempo_bpm": [
+      65,
+      88
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the written line is played straight",
+    "setup": "A flugelhorn with a straight mute, close-miked; the line is written and returns unchanged, with a soft tongue and no vibrato",
+    "skeleton": "A written flugelhorn motif: the tonic on beat 1, the third on the 'and' of 1 held into beat 2, the second on the 'and' of 2, the third on beat 3, the fifth on beat 4 and the tonic on the 'and' of 4",
+    "figure_length_bars": 2,
+    "repetition": "The motif returns exactly for each verse; the arrangement changes around it rather than the line changing itself",
+    "variation": "The beat-4 note rises from the fifth to the sixth, softening the return to the tonic",
+    "phrase_ends": "Bar 4 ends on the tonic; bar 8 rises to the sixth on beat 3, falls to the fifth and resolves third to tonic",
+    "sections": {
+      "intro": "The motif alone, or with the piano",
+      "verse": "The written motif under the voice",
+      "pre_chorus": "The motif moves up an octave and the rests close",
+      "chorus": "The motif doubled by the viola, still one line",
+      "bridge": "Out, or a single held note",
+      "breakdown": "A written four-bar interlude for the horn",
+      "solo": "The motif developed over the verse harmony",
+      "outro": "The motif returns and ends on the written final note"
+    },
+    "dynamics": "4-6 with written swells only; the tongue is soft and the phrase ends are tapered",
+    "register": "MIDI 54..82",
+    "harmony": "Key-relative degrees with chord tones on the strong beats and the second as a passing note; no chromatic notes except a written approach",
+    "interplay": "Answers the string counter-line and leaves the vocal's phrase openings empty",
+    "fake_signs": [
+      "A synth brass patch on a written line",
+      "Improvised fills where the part is fixed",
+      "A wide vibrato on every note",
+      "The horn doubling the vocal"
+    ],
+    "references": [
+      {
+        "artist": "Belle and Sebastian",
+        "title": "Get Me Away from Here, I'm Dying",
+        "why": "A small horn line inside a chamber-pop arrangement"
+      },
+      {
+        "artist": "Sufjan Stevens",
+        "title": "Chicago",
+        "why": "Horns and voices sharing a written arrangement"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Jean-Baptiste Arban, Complete Conservatory Method for Trumpet, 1864",
+        "url": "",
+        "supports": "skeleton"
+      },
+      {
+        "source": "Samuel Adler, The Study of Orchestration, 1982",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Jimmy Kachulis, The Songwriter's Workshop: Harmony, 2004",
+        "url": "",
+        "supports": "harmony, sections"
+      },
+      {
+        "source": "Andrea Pejrolo and Richard DeRosa, Acoustic and MIDI Orchestration for the Contemporary Composer, 2017",
+        "url": "",
+        "supports": "sections, interplay"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  }
+]

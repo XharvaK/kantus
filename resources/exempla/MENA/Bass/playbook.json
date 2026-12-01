@@ -1,0 +1,987 @@
+[
+ {
+  "id": "MENA/Bass/maqsum",
+  "genre": "MENA",
+  "instrument": "Bass",
+  "style": "maqsum",
+  "app_id": null,
+  "also_called": [
+   "maqsoum",
+   "maksum"
+  ],
+  "era_region": "Egypt and the eastern Arab world, 1900s to present",
+  "tempo_bpm": [
+   90,
+   130
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; the line sits on the grid with a little push into beat 3",
+  "setup": "Electric bass with flatwounds, fingers, tone rolled back; an upright for the acoustic end of the style. Play short enough that the dum speaks and long enough that the bar breathes.",
+  "skeleton": "Root on the first dum (beat 1), held through the first half of the bar; fifth or root on the second dum (beat 3); a b7 or 4 passing tone in the last beat; a chromatic approach (A) into the next bar. The line leaves the teks to the darbuka.",
+  "figure_length_bars": 2,
+  "repetition": "The cell repeats for a whole verse; the approach note changes with the chord.",
+  "variation": "Moves the passing tone from the 'and' of 4 to the last 16th, replaces the fifth with the octave, or drops the second dum note and lets the root ring.",
+  "phrase_ends": "A 5-b7-A walk in the last two beats of bar 8, or a held root into the final dum.",
+  "sections": {
+   "intro": "Silent, or a single root under the drum call.",
+   "verse": "Root on both dums, one passing tone at the end of the bar.",
+   "pre_chorus": "Root, fifth, then a step up to the next root; slightly more motion.",
+   "chorus": "Root on the dums, octave on the second dum, a b7-A approach at the cadence.",
+   "bridge": "A pedal root or a short two-note cell, leaving the taqsim to the lead.",
+   "breakdown": "Silent for 4 bars, or a single root on the downbeat.",
+   "solo": "Holds the chorus shape at verse volume.",
+   "outro": "Final root on the last dum, then silence."
+  },
+  "dynamics": "Root 8 to 9, fifth 6 to 7, passing tones 4 to 5; the only accent is the first dum.",
+  "register": "MIDI 28 to 52",
+  "harmony": "Chord-relative degrees. The tonic is the maqam's qarar; the 3rd and 7th are written b3 and b7 where the maqam lowers them. These are 12-tone approximations, not microtonal claims. The fifth and octave are the safest anchors; the 4 and b7 are passing colors.",
+  "interplay": "Locks with the kick on both dums; leaves beat 2 and beat 4 teks to the darbuka; sits below the oud and the vocal and never doubles the melody.",
+  "fake_signs": [
+   "Root-fifth alternation on every beat",
+   "A note on every 8th under a vocal",
+   "Playing through the teks instead of landing on the dums",
+   "A Western walking line with no maqam color",
+   "Sub-bass only, with no fifth or octave to define the register"
+  ],
+  "references": [
+   {
+    "artist": "Umm Kulthum",
+    "title": "Darit el-Ayyam",
+    "why": "A bass that holds the dums and leaves the vocal space"
+   },
+   {
+    "artist": "Abdel Halim Hafez",
+    "title": "Qari'at al-Fingan",
+    "why": "Short root-and-fifth cells under a dense darbuka"
+   },
+   {
+    "artist": "Fairuz",
+    "title": "Waraqu al-Asfar",
+    "why": "A light maqsum with a simple root motion"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Johnny Farraj, MaqamWorld, iqa' pages, 2001-2018",
+    "url": "https://www.maqamworld.com/en/iqaa.php",
+    "supports": "harmony, phrase_ends"
+   },
+   {
+    "source": "Johnny Farraj and Sami Abu Shumays, Inside Arabic Music, 2019",
+    "url": "",
+    "supports": "harmony, interplay"
+   },
+   {
+    "source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996",
+    "url": "",
+    "supports": "harmony, sections"
+   },
+   {
+    "source": "Scott L. Marcus, Music in Egypt: Experiencing Music, Expressing Culture, 2007",
+    "url": "",
+    "supports": "sections, interplay"
+   },
+   {
+    "source": "No dedicated bass transcription or method for maqsum found; the line is inferred from the iqa', the maqam and the recordings above",
+    "url": "",
+    "supports": "skeleton, variation, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "MENA/Bass/baladi",
+  "genre": "MENA",
+  "instrument": "Bass",
+  "style": "baladi",
+  "app_id": null,
+  "also_called": [
+   "masmoudi saghir",
+   "baladi rhythm"
+  ],
+  "era_region": "Egypt, 1900s to present",
+  "tempo_bpm": [
+   80,
+   120
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; weight on the first dum, no swing",
+  "setup": "Electric bass with flatwounds, fingers, tone rolled back; upright on acoustic dates. Let the first two notes ring into each other so the doubled dum has weight.",
+  "skeleton": "Root on the first dum and the second dum (beats 1 and the 'and' of 1), a fifth before the beat-3 dum, a root on the beat-3 dum, a 4 passing tone on the 'a' of 3, and a b7-A approach at the end. The first dum is the heaviest note in the bar.",
+  "figure_length_bars": 2,
+  "repetition": "The cell repeats; the bass changes the passing tone, not the dum notes.",
+  "variation": "Adds a dead note before the second dum, moves the 4 to the last 16th, or holds the third dum instead of moving.",
+  "phrase_ends": "A two-dum qafla at bar 8, or a 5-b7-A walk into the final refrain.",
+  "sections": {
+   "intro": "Silent, or a single root under the doubled dum.",
+   "verse": "Root on the doubled dum, fifth on beat 3, one passing tone.",
+   "pre_chorus": "Root, fourth, fifth, then a step to the next root.",
+   "chorus": "Root on both dums, octave on beat 3, b7-A at the cadence.",
+   "bridge": "Pedal root under a taqsim, no motion.",
+   "breakdown": "Silent for 4 bars, or a root on the first dum only.",
+   "solo": "Holds the chorus shape at verse volume.",
+   "outro": "Final root on the first dum, then silence."
+  },
+  "dynamics": "First dum 9, second dum 7, fifth 6, passing tones 4 to 5; the first dum is the accent.",
+  "register": "MIDI 28 to 52",
+  "harmony": "Chord-relative degrees. The maqam's lowered 3rd and 7th are written b3 and b7; they are 12-tone approximations. Baladi often leans on the tonic and fifth, with the 4 as a passing tone rather than a chord tone.",
+  "interplay": "Locks with the kick on the doubled dum and beat 3; leaves the teks to the riq; the first dum is the shared accent with the drummer.",
+  "fake_signs": [
+   "Only one dum at the start, which turns baladi into maqsum",
+   "Short pops on the doubled dum instead of weight",
+   "A note on every 8th, crowding the vocal",
+   "No fourth or b7 color at the cadence"
+  ],
+  "references": [
+   {
+    "artist": "Muhammad Abdel Wahab",
+    "title": "'Aziza",
+    "why": "A bass that walks on the doubled dum without crowding it"
+   },
+   {
+    "artist": "Hassan al-Haffar",
+    "title": "Talumuni Wa Lam Tarthu Li Hali",
+    "why": "Slow baladi with long root notes"
+   },
+   {
+    "artist": "Muhammad Khayri",
+    "title": "Qadd Malik Ya Hilwa",
+    "why": "A light baladi with a simple root-fifth cell"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Johnny Farraj, MaqamWorld, iqa' pages, 2001-2018",
+    "url": "https://www.maqamworld.com/en/iqaa.php",
+    "supports": "harmony, phrase_ends"
+   },
+   {
+    "source": "Johnny Farraj and Sami Abu Shumays, Inside Arabic Music, 2019",
+    "url": "",
+    "supports": "harmony, interplay"
+   },
+   {
+    "source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996",
+    "url": "",
+    "supports": "harmony, sections"
+   },
+   {
+    "source": "Scott L. Marcus, Music in Egypt: Experiencing Music, Expressing Culture, 2007",
+    "url": "",
+    "supports": "sections, interplay"
+   },
+   {
+    "source": "No dedicated bass transcription or method for baladi found; the line is inferred from the iqa', the maqam and the recordings above",
+    "url": "",
+    "supports": "skeleton, variation, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "MENA/Bass/saidi",
+  "genre": "MENA",
+  "instrument": "Bass",
+  "style": "saidi",
+  "app_id": null,
+  "also_called": [
+   "sa'idi",
+   "saidii"
+  ],
+  "era_region": "Upper Egypt, 1900s to present",
+  "tempo_bpm": [
+   100,
+   140
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; the middle dum pair is the anchor",
+  "setup": "Electric bass, fingers, medium tone; upright if the ensemble is acoustic. The line needs enough attack to mark the middle dum pair without masking the mizmar.",
+  "skeleton": "Root on the first dum (beat 1), fifth on the 'and' of 2, root on beat 3 (the middle dum pair), a fifth and b7 near the end, and an A approach into the next bar. The middle pair gets two clear notes or one held note.",
+  "figure_length_bars": 2,
+  "repetition": "The cell repeats; the bass ornaments the middle pair but keeps the first dum.",
+  "variation": "Adds a fourth before the middle pair, moves the second middle note to the octave, or holds the first dum through beat 2.",
+  "phrase_ends": "A middle-dum qafla at bar 8, or a 5-b7-A walk into the final refrain.",
+  "sections": {
+   "intro": "Silent, or a root under the mizmar call.",
+   "verse": "Root on beat 1, fifth on the middle pair, one passing tone.",
+   "pre_chorus": "Root, fourth, fifth, then a step up.",
+   "chorus": "Root on the dums, octave on the middle pair, b7-A cadence.",
+   "bridge": "Pedal root under the tahtib break.",
+   "breakdown": "Silent for 4 bars, or a root on the first dum only.",
+   "solo": "Holds the chorus shape at verse volume.",
+   "outro": "Final root on the middle pair, then silence."
+  },
+  "dynamics": "First dum 9, middle pair 7 to 8, fifth 6, passing tones 4 to 5; the middle pair is the accent.",
+  "register": "MIDI 28 to 52",
+  "harmony": "Chord-relative degrees. The maqam's lowered 3rd and 7th are written b3 and b7; they are 12-tone approximations. The 4 is a passing tone, and the fifth is the safe middle-pair anchor.",
+  "interplay": "Locks with the kick on the middle dum pair; leaves the teks to the riq and the mizmar; the bass and claps share the middle accent.",
+  "fake_signs": [
+   "The middle pair played as one long note with no second accent",
+   "A straight 2 and 4 backbeat in the bass",
+   "A note on every 8th under the mizmar",
+   "No approach at the section change"
+  ],
+  "references": [
+   {
+    "artist": "Abdel Halim Hafez",
+    "title": "Sawwah",
+    "why": "A bass that marks the middle dum pair"
+   },
+   {
+    "artist": "Abdel Halim Hafez",
+    "title": "Zayy el-Hawa",
+    "why": "A lively saidi with a clear root motion"
+   },
+   {
+    "artist": "Hossam Ramzy",
+    "title": "Saaidi",
+    "why": "A percussion demonstration to hear the middle pair"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Johnny Farraj, MaqamWorld, iqa' pages, 2001-2018",
+    "url": "https://www.maqamworld.com/en/iqaa.php",
+    "supports": "harmony, phrase_ends"
+   },
+   {
+    "source": "Johnny Farraj and Sami Abu Shumays, Inside Arabic Music, 2019",
+    "url": "",
+    "supports": "harmony, interplay"
+   },
+   {
+    "source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996",
+    "url": "",
+    "supports": "harmony, sections"
+   },
+   {
+    "source": "Scott L. Marcus, Music in Egypt: Experiencing Music, Expressing Culture, 2007",
+    "url": "",
+    "supports": "sections, interplay"
+   },
+   {
+    "source": "No dedicated bass transcription or method for saidi found; the line is inferred from the iqa', the maqam and the recordings above",
+    "url": "",
+    "supports": "skeleton, variation, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "MENA/Bass/malfuf",
+  "genre": "MENA",
+  "instrument": "Bass",
+  "style": "malfuf",
+  "app_id": null,
+  "also_called": [
+   "laff",
+   "malfouf"
+  ],
+  "era_region": "Egypt and the eastern Arab world, 1900s to present",
+  "tempo_bpm": [
+   110,
+   150
+  ],
+  "meters": [
+   {
+    "meter": "2/4",
+    "grouping": "3+3+2"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; short and light",
+  "setup": "Electric bass, fingers, short sustain; the notes should stop before the next tek.",
+  "skeleton": "Root on the dum (beat 1), held for the beat; the 'a' of 1 and the 'and' of 2 are left to the darbuka's teks; a chromatic approach on the last 16th leads into the next bar.",
+  "figure_length_bars": 1,
+  "repetition": "The cell repeats every bar; the bass adds one approach per phrase.",
+  "variation": "Adds a dead note before the second tek, or moves the approach to the 'a' of 1.",
+  "phrase_ends": "A short tag at bar 4; the cell repeated at bar 8; the final bar ends on the root.",
+  "sections": {
+   "intro": "Silent, or a root under the drum cell.",
+   "verse": "Root on beat 1, teks left to the drum, approach at the end",
+   "pre_chorus": "Root, then a step to the next root at the section change.",
+   "chorus": "Root on beat 1, with a b7-A approach at the section end.",
+   "bridge": "Pedal root under the melody.",
+   "breakdown": "Silent for 4 bars.",
+   "solo": "Holds the chorus shape at verse volume.",
+   "outro": "Final root on beat 1, then silence."
+  },
+  "dynamics": "Root 8 to 9, approach 5 to 6; the root is the only accent.",
+  "register": "MIDI 28 to 52",
+  "harmony": "Chord-relative degrees. The root is the anchor; the fifth and b7 are passing tones, written in 12-tone approximation. No microtonal claim.",
+  "interplay": "Locks with the kick on beat 1; leaves the two teks to the drum; the short line lets the melody answer the cell.",
+  "fake_signs": [
+   "A note on every tek",
+   "A long sustained root that covers the whole 2/4 bar",
+   "A Western walking line in a three-stroke cycle",
+   "A samba surdo cell borrowed into the cycle",
+   "No approach at the section change"
+  ],
+  "references": [
+   {
+    "artist": "Fairuz",
+    "title": "Ya Dara Duri Fina",
+    "why": "A short bass cell under a malfuf vocal"
+   },
+   {
+    "artist": "Umm Kulthum",
+    "title": "Amal Hayati",
+    "why": "Malfuf inside a longer form with a simple root motion"
+   },
+   {
+    "artist": "El-Funoun Ensemble",
+    "title": "Tulbah",
+    "why": "A folk ensemble treatment with a light bass"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Johnny Farraj, MaqamWorld, iqa' pages, 2001-2018",
+    "url": "https://www.maqamworld.com/en/iqaa.php",
+    "supports": "harmony, phrase_ends"
+   },
+   {
+    "source": "Johnny Farraj and Sami Abu Shumays, Inside Arabic Music, 2019",
+    "url": "",
+    "supports": "harmony, interplay"
+   },
+   {
+    "source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996",
+    "url": "",
+    "supports": "harmony, sections"
+   },
+   {
+    "source": "No dedicated bass transcription or method for malfuf found; the line is inferred from the iqa', the maqam and the recordings above",
+    "url": "",
+    "supports": "skeleton, variation, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "MENA/Bass/ayoub",
+  "genre": "MENA",
+  "instrument": "Bass",
+  "style": "ayoub",
+  "app_id": null,
+  "also_called": [
+   "ayyub",
+   "zar",
+   "zaar"
+  ],
+  "era_region": "Egypt and the eastern Arab world, 1900s to present",
+  "tempo_bpm": [
+   100,
+   150
+  ],
+  "meters": [
+   {
+    "meter": "2/4",
+    "grouping": "4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; the loop stays even",
+  "setup": "Electric bass, fingers, short sustain; a sub-octave or synth doubling is optional in modern productions, but the acoustic line stays simple.",
+  "skeleton": "Root on both dums (beat 1 and the 'a' of 1), with a b7 on the tek at beat 2 and an A approach at the end. The bass pedals the tonal center rather than following a chord progression.",
+  "figure_length_bars": 2,
+  "repetition": "The 1-bar loop repeats for many bars; the bass changes only the approach note.",
+  "variation": "Adds a passing fourth on the 'and' of 1, a dead note after the tek, or drops out for a bar.",
+  "phrase_ends": "The loop continues at bar 8; the final bar ends on the root or fades.",
+  "sections": {
+   "intro": "Silent, or a root under the frame drum.",
+   "verse": "Root on both dums (beat 1, the 'a' of 1), one approach at the end.",
+   "pre_chorus": "Root, b7, root, approach; slightly more motion.",
+   "chorus": "Root and octave on the dums, b7-A at the cadence.",
+   "bridge": "Pedal root under the chant.",
+   "breakdown": "Silent for 4 bars.",
+   "solo": "Holds the loop at verse volume.",
+   "outro": "Final root on the second dum, then silence."
+  },
+  "dynamics": "Dums 8 to 9, tek 6, approach 7; the two dums carry the weight and the tek answers them.",
+  "register": "MIDI 28 to 52",
+  "harmony": "Chord-relative degrees. The loop is usually on one tonal center, so the root and fifth carry it; the b7 is the main color and is a 12-tone approximation of the maqam's lowered 7th.",
+  "interplay": "Locks with the kick on both dums and with the tek at beat 2; leaves the light kas to the frame drum; the bass stays out of the chant's register.",
+  "fake_signs": [
+   "A chord progression under a one-chord loop",
+   "A note on every stroke, kas included",
+   "A fill every four bars",
+   "No b7 color at the cadence"
+  ],
+  "references": [
+   {
+    "artist": "Noureddine Khourshid",
+    "title": "Atani Zamani",
+    "why": "A Sufi chant over a fixed bass center"
+   },
+   {
+    "artist": "Sheikh Hamza Shakkur",
+    "title": "Tajallat Wa-njalat Laylan",
+    "why": "A zar loop with a pedal bass"
+   },
+   {
+    "artist": "Hossam Ramzy",
+    "title": "Zaar",
+    "why": "The percussion loop the bass locks to"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Johnny Farraj, MaqamWorld, iqa' pages, 2001-2018",
+    "url": "https://www.maqamworld.com/en/iqaa.php",
+    "supports": "harmony, phrase_ends"
+   },
+   {
+    "source": "Johnny Farraj and Sami Abu Shumays, Inside Arabic Music, 2019",
+    "url": "",
+    "supports": "harmony, interplay"
+   },
+   {
+    "source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996",
+    "url": "",
+    "supports": "harmony, sections"
+   },
+   {
+    "source": "No dedicated bass transcription or method for ayoub found; the line is inferred from the iqa', the maqam and the recordings above",
+    "url": "",
+    "supports": "skeleton, variation, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "MENA/Bass/masmoudi",
+  "genre": "MENA",
+  "instrument": "Bass",
+  "style": "masmoudi",
+  "app_id": null,
+  "also_called": [
+   "masmudi",
+   "masmoudi saghir",
+   "masmudi saghir"
+  ],
+  "era_region": "Egypt and the eastern Arab world, 1900s to present",
+  "tempo_bpm": [
+   70,
+   110
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; slow and weighty",
+  "setup": "Electric bass or upright, flatwounds, tone rolled back; long notes with a soft attack. The bass should sound like a foundation, not a pop instrument.",
+  "skeleton": "Masoudi saghir, the 4/4 form (baladi plus one tek); masmoudi kebir is the separate 8-beat cycle. Root on the three dums (beat 1, the 'and' of 1, beat 3), a fifth on the 'a' of 3, a b7 on the last tek, and an A approach at the cadence. The third dum is held, not popped.",
+  "figure_length_bars": 2,
+  "repetition": "The cell repeats; the bass changes the cadence and the length of the third dum.",
+  "variation": "Holds the third dum through beat 4, adds a fourth before the last tek, or moves the approach to the last 16th.",
+  "phrase_ends": "A three-dum qafla at bar 8, or a slow 5-b7-A walk into the final refrain.",
+  "sections": {
+   "intro": "Silent, or a single root under the percussion.",
+   "verse": "Root on the three dums, long notes, one passing tone.",
+   "pre_chorus": "Root, fourth, fifth, then a step up.",
+   "chorus": "Root on the dums, octave on beat 3, b7-A cadence.",
+   "bridge": "Pedal root under the taqsim.",
+   "breakdown": "Silent for 4 bars.",
+   "solo": "Holds the chorus shape at verse volume.",
+   "outro": "Final root on the first dum, then silence."
+  },
+  "dynamics": "Dums 8 to 9, fifth 5 to 6, passing tones 3 to 4; long notes, few attacks.",
+  "register": "MIDI 28 to 52",
+  "harmony": "Chord-relative degrees. The third and seventh are written as b3 and b7 where the maqam lowers them; they are 12-tone approximations. The root and fifth carry the slow cycle.",
+  "interplay": "Locks with the kick on the three dums; leaves the teks to the riq; holds through the bar instead of playing short pops.",
+  "fake_signs": [
+   "Short pops on the dums",
+   "A note on every 8th under a slow vocal",
+   "Missing the third dum",
+   "A busy walking line in a weighty cycle"
+  ],
+  "references": [
+   {
+    "artist": "Muhammad Abdel Wahab",
+    "title": "Bint el-Balad",
+    "why": "A slow bass foundation under a long masmoudi"
+   },
+   {
+    "artist": "Muhammad Abdel Wahab",
+    "title": "Khayyi Khayyi",
+    "why": "Long notes on the three dums"
+   },
+   {
+    "artist": "Umm Kulthum",
+    "title": "Ruba'iyyat al-Khayam",
+    "why": "A tarab setting with a patient bass"
+   },
+   {
+    "artist": "Sabah Fakhri",
+    "title": "Zarani al-Mahbub",
+    "why": "A muwashah with a clear masmoudi bass"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Johnny Farraj, MaqamWorld, iqa' pages, 2001-2018",
+    "url": "https://www.maqamworld.com/en/iqaa.php",
+    "supports": "harmony, phrase_ends"
+   },
+   {
+    "source": "Johnny Farraj and Sami Abu Shumays, Inside Arabic Music, 2019",
+    "url": "",
+    "supports": "harmony, interplay"
+   },
+   {
+    "source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996",
+    "url": "",
+    "supports": "harmony, sections"
+   },
+   {
+    "source": "Ali Jihad Racy, Making Music in the Arab World: The Culture and Artistry of Tarab, 2003",
+    "url": "",
+    "supports": "sections, interplay"
+   },
+   {
+    "source": "No dedicated bass transcription or method for masmoudi found; the line is inferred from the iqa', the maqam and the recordings above",
+    "url": "",
+    "supports": "skeleton, variation, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "MENA/Bass/chaabi",
+  "genre": "MENA",
+  "instrument": "Bass",
+  "style": "chaabi",
+  "app_id": null,
+  "also_called": [
+   "chaabi marocain",
+   "moroccan chaabi"
+  ],
+  "era_region": "Morocco, Casablanca and Rabat, 1920s to present",
+  "tempo_bpm": [
+   90,
+   130
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; a springy push, no triplet swing",
+  "setup": "Electric bass, fingers or pick, bright enough to cut through the oud and qanun; flatwounds if the mix is warm.",
+  "skeleton": "Root on beat 1 and beat 3, a fifth on beat 2, a fourth on the 'a' of 3, and a b7-A approach at the end. The line shifts with the percussion accents rather than sitting on a fixed backbeat.",
+  "figure_length_bars": 2,
+  "repetition": "The cell repeats; the bass re-ornaments the pickup and the cadence every pass.",
+  "variation": "Moves the pickup from the 'a' of 1 to the 'a' of 2, adds a dead note before beat 3, or holds the root through the bar.",
+  "phrase_ends": "A short tag at bar 4; a cadence at bar 8; the final refrain ends on the root.",
+  "sections": {
+   "intro": "Silent, or a root under the oud taqsim.",
+   "verse": "Root on 1 and 3, one pickup, one approach.",
+   "pre_chorus": "Root, fifth, fourth, then a step up.",
+   "chorus": "Root on the dums, octave on the pickup, b7-A cadence.",
+   "bridge": "Pedal root under the qanun solo.",
+   "breakdown": "Silent for 4 bars.",
+   "solo": "Holds the chorus shape at verse volume.",
+   "outro": "Final root on the last dum, then silence."
+  },
+  "dynamics": "Root 8 to 9, fifth 6, passing tones 4 to 5; the syncopated pickup is the second accent.",
+  "register": "MIDI 28 to 52",
+  "harmony": "Chord-relative degrees. The maqam's lowered 3rd and 7th are written b3 and b7; they are 12-tone approximations. The 4 and 5 are the main passing colors.",
+  "interplay": "Locks with the darbuka's shifted accents; leaves the ornaments to the oud and qanun; stays out of the vocal's midrange.",
+  "fake_signs": [
+   "A straight rock root-fifth pattern",
+   "A note on every 8th with no shifted accent",
+   "A long melodic line that competes with the voice",
+   "No approach at the cadence"
+  ],
+  "references": [
+   {
+    "artist": "Nass El Ghiwane",
+    "title": "Essiniya",
+    "why": "A bass that pushes against the vocal"
+   },
+   {
+    "artist": "Hajja El Hamdaouia",
+    "title": "Mahmouma",
+    "why": "A springy chaabi pulse under the voice"
+   },
+   {
+    "artist": "Najat Aatabou",
+    "title": "J'en ai marre",
+    "why": "A modern production with a hard-working bass"
+   },
+   {
+    "artist": "Jil Jilala",
+    "title": "Laayoune Ainiya",
+    "why": "A group treatment of the chaabi root motion"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+    "url": "",
+    "supports": "sections, era_region"
+   },
+   {
+    "source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996",
+    "url": "",
+    "supports": "harmony, sections"
+   },
+   {
+    "source": "No dedicated bass transcription or method for Moroccan chaabi found; the line is inferred from the iqa', the maqam and the recordings above",
+    "url": "",
+    "supports": "skeleton, variation, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "MENA/Bass/khaleeji",
+  "genre": "MENA",
+  "instrument": "Bass",
+  "style": "khaleeji",
+  "app_id": null,
+  "also_called": [
+   "khaliji",
+   "khaleegy",
+   "saudi"
+  ],
+  "era_region": "The Arabian Gulf, 1900s to present",
+  "tempo_bpm": [
+   75,
+   130
+  ],
+  "meters": [
+   {
+    "meter": "6/8",
+    "grouping": "6+6"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; a lilting 6/8, no triplet swing",
+  "setup": "Electric bass, fingers, round tone; an upright on acoustic sawt dates. The line should support the oud and violin without doubling the voice.",
+  "skeleton": "Root on the first dum of each 6/16 group, a fifth on the group's tek, and an A approach at the end of the bar. The two groups get the same root shape, with a small change on the second.",
+  "figure_length_bars": 2,
+  "repetition": "The two-group cell repeats; the bass changes the second group's upper tone.",
+  "variation": "Moves the fifth to the fourth, adds a dead note before the second group, or holds the first root through the group.",
+  "phrase_ends": "A two-group cadence at bar 8; the final refrain ends on the first root.",
+  "sections": {
+   "intro": "Silent, or a root under the oud taqsim.",
+   "verse": "Root on the first dum of each group, fifth on the tek.",
+   "pre_chorus": "Root, fourth, fifth, then a step up.",
+   "chorus": "Root on the dums, octave on the second group, b7-A cadence.",
+   "bridge": "Pedal root under the violin solo.",
+   "breakdown": "Silent for 4 bars.",
+   "solo": "Holds the chorus shape at verse volume.",
+   "outro": "Final root on the first dum, then silence."
+  },
+  "dynamics": "Root 8 to 9, fifth 6, approach 5 to 6; the first dum of each group is the accent.",
+  "register": "MIDI 28 to 52",
+  "harmony": "Chord-relative degrees. The maqam's lowered 3rd and 7th are written b3 and b7; they are 12-tone approximations. The 4 is a common passing tone in Gulf lines.",
+  "interplay": "Locks with the mirwas on the two dums; leaves the teks and claps to the percussion; supports the oud and violin without covering the voice.",
+  "fake_signs": [
+   "A 4/4 pop root-fifth line",
+   "A busy Western bass under a slow sawt",
+   "No second-group change",
+   "No approach at the cadence"
+  ],
+  "references": [
+   {
+    "artist": "Mohammed Abdu",
+    "title": "Al Amaken",
+    "why": "A slow bass foundation under a long khaleeji ballad"
+   },
+   {
+    "artist": "Talal Maddah",
+    "title": "Maqadir",
+    "why": "A classic Saudi song with a simple root motion"
+   },
+   {
+    "artist": "Miami Band",
+    "title": "Shiloha Sheila",
+    "why": "A fast khaleeji dance track with a driving bass"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+    "url": "",
+    "supports": "sections, era_region"
+   },
+   {
+    "source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996",
+    "url": "",
+    "supports": "harmony, sections"
+   },
+   {
+    "source": "No dedicated bass transcription or method for khaleeji found; the line is inferred from the iqa', the maqam and the recordings above",
+    "url": "",
+    "supports": "skeleton, variation, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "MENA/Bass/rai",
+  "genre": "MENA",
+  "instrument": "Bass",
+  "style": "rai",
+  "app_id": null,
+  "also_called": [
+   "raï",
+   "algerian rai"
+  ],
+  "era_region": "Algeria, Oran and the diaspora, 1920s to present",
+  "tempo_bpm": [
+   95,
+   140
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; a hard 2 and 4 with a light push on the syncopated dums",
+  "setup": "Electric bass, fingers or pick, bright tone; a synth bass doubling is common in modern rai, but the acoustic line keeps the cell.",
+  "skeleton": "Root on beat 1, a b3 or 4 on the 'a' of 1, a fifth on the 'and' of 2, root on beat 3, a 4 and b7 in the last two beats, and an A approach. The cell is short and repeats rather than walking.",
+  "figure_length_bars": 2,
+  "repetition": "The 2-bar cell repeats through verse and chorus; the bass changes the upper tone and the approach.",
+  "variation": "Moves the b3 to the 4, adds a dead note before beat 3, or moves the approach to the last 16th.",
+  "phrase_ends": "A short tag at bar 4; a two-beat cadence at bar 8; the final chorus ends on the root.",
+  "sections": {
+   "intro": "Silent, or a root under the synth hook.",
+   "verse": "Root on 1 and 3, b3 or 4 pickup, fifth on the 'and' of 2.",
+   "pre_chorus": "Root, fourth, fifth, then a step up.",
+   "chorus": "Root on the dums, octave on beat 3, b7-A cadence.",
+   "bridge": "Pedal root under the accordion solo.",
+   "breakdown": "Silent for 4 bars.",
+   "solo": "Holds the chorus shape at verse volume.",
+   "outro": "Final root on the last dum, then silence."
+  },
+  "dynamics": "Root 8 to 9, fifth 6, b3 and 4 passing 4 to 5; the 2 and 4 backbeat is the accent.",
+  "register": "MIDI 28 to 52",
+  "harmony": "Chord-relative degrees. Rai often mixes major and minor color; the card uses b3 for the minor side and 3 for the major side, and writes b7 for the lowered seventh. All are 12-tone approximations, not microtonal claims.",
+  "interplay": "Locks with the kick on the 2 and 4 backbeat and the syncopated dums; leaves the midrange to the voice, accordion and synth; plays a cell, not a melody.",
+  "fake_signs": [
+   "A four-on-the-floor disco bass",
+   "A long walking line under a short vocal phrase",
+   "No b3 or b7 color",
+   "Doubling the vocal melody"
+  ],
+  "references": [
+   {
+    "artist": "Khaled",
+    "title": "Didi",
+    "why": "A short bass cell under a hard 2 and 4"
+   },
+   {
+    "artist": "Khaled",
+    "title": "Aicha",
+    "why": "A slower rai with a simple root motion"
+   },
+   {
+    "artist": "Rachid Taha",
+    "title": "Ya Rayah",
+    "why": "A rai-rock bass with a driving cell"
+   },
+   {
+    "artist": "Cheb Mami",
+    "title": "Parisien du Nord",
+    "why": "A rai and hip-hop crossover with a repeating bass"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Marc Schade-Poulsen, Men and Popular Music in Algeria: The Social Significance of Rai, 1999",
+    "url": "",
+    "supports": "sections, era_region"
+   },
+   {
+    "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+    "url": "",
+    "supports": "sections, harmony"
+   },
+   {
+    "source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996",
+    "url": "",
+    "supports": "harmony, sections"
+   },
+   {
+    "source": "No dedicated bass transcription or method for rai found; the line is inferred from the iqa', the maqam and the recordings above",
+    "url": "",
+    "supports": "skeleton, variation, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "MENA/Bass/dabke",
+  "genre": "MENA",
+  "instrument": "Bass",
+  "style": "dabke",
+  "app_id": null,
+  "also_called": [
+   "debke",
+   "dabka"
+  ],
+  "era_region": "Lebanon, Syria, Jordan, Palestine, 1900s to present",
+  "tempo_bpm": [
+   110,
+   150
+  ],
+  "meters": [
+   {
+    "meter": "6/8",
+    "grouping": "6+6"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; a heavy stomp with a light second group",
+  "setup": "Electric bass, fingers, strong attack; the line must cut through the claps and tabla without masking the mijwiz.",
+  "skeleton": "Root on the first and third dums of the stomp (steps 1 and 9), a fifth on the second dum (step 3), a fifth on the teks (steps 5, 7 and 11), and an A approach at the end. The first dum is the heaviest note.",
+  "figure_length_bars": 2,
+  "repetition": "The two-group cell repeats; the bass changes the second group and the cadence.",
+  "variation": "Adds a fourth before the second dum, moves the fifth to the octave, or holds the first root through the group.",
+  "phrase_ends": "A stomp cadence at bar 8; the final refrain ends on the first dum.",
+  "sections": {
+   "intro": "Silent, or a root under the mijwiz call.",
+   "verse": "Root on the first and third dums, fifth on the 'and' of 2.",
+   "pre_chorus": "Root, fourth, fifth, then a step up.",
+   "chorus": "Root on the dums, octave on the second group, b7-A cadence.",
+   "bridge": "Pedal root under the dance break.",
+   "breakdown": "Silent for 4 bars.",
+   "solo": "Holds the chorus shape at verse volume.",
+   "outro": "Final root on the first dum, then silence."
+  },
+  "dynamics": "Stomp 8 to 9, fifth 6 to 7, passing tones 4 to 5; the first dum is the accent.",
+  "register": "MIDI 28 to 52",
+  "harmony": "Chord-relative degrees. Dabke often uses a Hijaz color with a lowered 2nd; the card keeps the b2 out of the bass and leaves that color to the melody, so the bass stays on root, fifth, fourth and b7, all in 12-tone approximation.",
+  "interplay": "Locks with the kick on the three dums; leaves the teks and claps to the percussion; supports the mijwiz without doubling it.",
+  "fake_signs": [
+   "A 4/4 pop root-fifth line",
+   "A bass note on every clap",
+   "A rushed tempo",
+   "No approach at the cadence"
+  ],
+  "references": [
+   {
+    "artist": "Fairuz",
+    "title": "Dal'ouna",
+    "why": "A dabke bass that lands on the stomp"
+   },
+   {
+    "artist": "Fares Karam",
+    "title": "El Tannoura",
+    "why": "A modern Lebanese dabke with a heavy bass"
+   },
+   {
+    "artist": "Najwa Karam",
+    "title": "Saharni",
+    "why": "A dance-floor dabke with a simple root motion"
+   },
+   {
+    "artist": "Omar Souleyman",
+    "title": "Warni Warni",
+    "why": "A fast Syrian dabke with a driving bass"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+    "url": "",
+    "supports": "sections, era_region"
+   },
+   {
+    "source": "Habib Hassan Touma, The Music of the Arabs, trans. Laurie Schwartz, 1996",
+    "url": "",
+    "supports": "harmony, sections"
+   },
+   {
+    "source": "Suhaila Salimpour, Rhythms, suhaila.com/rhythms, 2024",
+    "url": "https://suhaila.com/rhythms/",
+    "supports": "harmony, phrase_ends"
+   },
+   {
+    "source": "No dedicated bass transcription or method for dabke found; the line is inferred from the iqa', the maqam and the recordings above",
+    "url": "",
+    "supports": "skeleton, variation, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "harmony": "medium",
+   "interplay": "low"
+  }
+ }
+]

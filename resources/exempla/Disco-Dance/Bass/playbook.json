@@ -1,0 +1,713 @@
+[
+  {
+    "id": "Disco-Dance/Bass/disco",
+    "genre": "Disco-Dance",
+    "instrument": "Bass",
+    "style": "disco",
+    "app_id": "discoOctave",
+    "also_called": [
+      "octave-disco-bass",
+      "new-york-disco-bass",
+      "disco-pump"
+    ],
+    "era_region": "US (New York, Philadelphia, Miami), 1974-1980",
+    "tempo_bpm": [
+      110,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths, with a light push on the octave rather than a swing)",
+    "setup": "Fender Precision or Jazz Bass with flatwound or fresh roundwound strings, played with fingers near the bridge for a tight, even attack; a short mute or palm damping so the octave does not ring into the next kick",
+    "skeleton": "The root lands with the kick on beat 1 and holds. The octave answers on the 'and' of the beat, then the root returns on beat 2, the octave again, and so on through the bar. The last beat turns with a fifth, the octave and a chromatic approach. Every root is on a kick; every octave is between kicks.",
+    "figure_length_bars": 1,
+    "repetition": "Strict one-bar octave cell repeated for 8 and 16 bars; the chord changes are what the ear follows",
+    "variation": "Adds a dead note on the 'e' before an octave, moves the last-beat fifth to a flat seventh, or drops the octave on beat 4 for a two-beat walk-up in bar 3 and bar 7",
+    "phrase_ends": "A one-beat fifth, sixth and chromatic approach in bar 4; a two-beat walk (fifth, sixth, flat seventh, octave) in bar 8 into the chorus root",
+    "sections": {
+      "intro": "Often tacet for 4 bars, or a filtered root and octave pulse under the percussion",
+      "verse": "Plain octave pump, root on every kick, octave between kicks, no extra notes",
+      "pre_chorus": "The octave drops out and the root holds while the strings climb; the last beat walks up",
+      "chorus": "Denser octave pump with 16th pushes, a fifth or flat seventh at the phrase ends and a higher velocity",
+      "bridge": "Half notes or a two-beat pedal, then the octave returns for the last two bars",
+      "breakdown": "Bass drops out with the kit, or plays a single root per bar under the percussion",
+      "solo": "Full octave pump with extra chromatic approaches under the instrumental",
+      "outro": "Loop continues, the octave thins to root and fifth, then a final root on beat 1"
+    },
+    "dynamics": "Roots accented (8 to 9), octaves slightly lighter (6 to 7), dead notes short and quiet (3 to 4), and a lift of one or two velocity steps in the chorus",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Roots and octaves first, fifth (5) and flat seventh (b7) as passing notes, a sixth (6) and a chromatic approach (A) in the last beat; no thirds in the verse, because the strings and keys carry the chord quality",
+    "interplay": "Locked to the kick: the root on every kick, the octave in the gap. The open hi-hat occupies the same offbeat gap, so the octave and the hat are written to hit together. Leaves the midrange to the strings and the vocal and stays out of the snare's way on 2 and 4.",
+    "fake_signs": [
+      "A root-fifth walk with no octave answer",
+      "Octaves landing on the kick instead of between kicks",
+      "Every note left to ring, so the line smears across the backbeat",
+      "A busy funk line with 16th fills in every bar instead of a plain pump",
+      "No difference between the verse and the chorus register"
+    ],
+    "references": [
+      {
+        "artist": "Chic",
+        "title": "Le Freak",
+        "why": "The octave pump at its clearest, locked to the kick and the open hat"
+      },
+      {
+        "artist": "Sister Sledge",
+        "title": "We Are Family",
+        "why": "Octave bass with a chromatic turn at the phrase end"
+      },
+      {
+        "artist": "The Trammps",
+        "title": "Disco Inferno",
+        "why": "Driving octave line under a live kit"
+      },
+      {
+        "artist": "Donna Summer",
+        "title": "Bad Girls",
+        "why": "Tight root and octave with a guitar interlock"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Toni Bechtold, Rafael Jerjen, Florian Hoesl, Lorenz Kilchenmann and Olivier Senn, The Lucerne Groove Library, Behavior Research Methods, 2026",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "skeleton, repetition, interplay"
+      },
+      {
+        "source": "Ed Friedland, Hal Leonard Bass Method Complete Edition, 1998",
+        "url": "",
+        "supports": "skeleton, harmony, register"
+      },
+      {
+        "source": "Peter Shapiro, Turn the Beat Around: The Secret History of Disco, 2005",
+        "url": "",
+        "supports": "era_region, sections"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "high"
+    }
+  },
+  {
+    "id": "Disco-Dance/Bass/philly-disco",
+    "genre": "Disco-Dance",
+    "instrument": "Bass",
+    "style": "philly-disco",
+    "app_id": null,
+    "also_called": [
+      "philadelphia-disco-bass",
+      "mfsb-bass",
+      "rolling-disco-bass"
+    ],
+    "era_region": "Philadelphia, US, 1973-1979",
+    "tempo_bpm": [
+      108,
+      122
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths with a relaxed, rolling eighth-note surface)",
+    "setup": "Fender Precision or Jazz Bass with flatwounds, played with the fingers and a light touch, tone rolled back; long legato notes with a little slide between positions",
+    "skeleton": "The line rolls in eighth notes through the chord rather than pumping the root. Beat 1 is the root, beat 2 the fifth, beat 3 the octave or the third, beat 4 a passing tone that leads to the next bar. The kick stays plain underneath, and the bass fills the space between kicks with scalar motion.",
+    "figure_length_bars": 1,
+    "repetition": "A one-bar rolling cell repeated, with the fills and the chord changes carrying the interest",
+    "variation": "Moves the third to the fifth, adds a slide into the next root, or turns the last two beats into a scalar run in bar 3 and bar 7",
+    "phrase_ends": "A one-beat scalar turn in bar 4; a two-beat walk with a flat seventh and a chromatic approach in bar 8",
+    "sections": {
+      "intro": "Often a sustained root or a simple root and fifth under the string statement",
+      "verse": "Rolling eighth notes, root on beat 1, fifth and third through the bar, legato",
+      "pre_chorus": "The line climbs stepwise and holds the last note before the chorus",
+      "chorus": "Busier rolling line with octave lifts and fills at the ends of phrases",
+      "bridge": "Sustained roots under the key change, then the roll returns",
+      "breakdown": "Bass and Rhodes feature, with the line exposed and the kit out",
+      "solo": "Rolling line with extra passing tones under the solo",
+      "outro": "The roll thins to root and fifth and ends on a sustained tonic"
+    },
+    "dynamics": "Even, connected eighths (6 to 7), a firm root on beat 1 (8), and fills that rise to 8 rather than jumping out",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Roots, fifths, thirds and octaves with scalar passing tones and chromatic approaches; seventh and ninth colour is left to the Rhodes and strings, so the bass stays on chord tones",
+    "interplay": "The kick is plain and the bass carries the motion, so the two do not fight. The bass rolls under the string and horn answers and leaves the top of the bar for the vocal. The snare backbeat stays clear of the bass attacks on 2 and 4.",
+    "fake_signs": [
+      "Clipped octave eighths instead of a rolling legato line",
+      "A root-only pedal under a chord that changes every bar",
+      "Every note the same length, so the line has no phrase shape",
+      "Busy upper-register fills that collide with the strings",
+      "A hard attack that makes the Philly arrangement sound like New York disco"
+    ],
+    "references": [
+      {
+        "artist": "MFSB",
+        "title": "TSOP (The Sound of Philadelphia)",
+        "why": "Rolling bass under the string and horn hook"
+      },
+      {
+        "artist": "The O'Jays",
+        "title": "I Love Music",
+        "why": "Legato eighth-note line with a lift at the chorus"
+      },
+      {
+        "artist": "Harold Melvin and the Blue Notes",
+        "title": "Bad Luck",
+        "why": "Scalar fills and a rolling groove"
+      },
+      {
+        "artist": "Lou Rawls",
+        "title": "See You When I Git There",
+        "why": "Relaxed Philly bass with a strong beat-1 root"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Toni Bechtold, Rafael Jerjen, Florian Hoesl, Lorenz Kilchenmann and Olivier Senn, The Lucerne Groove Library, Behavior Research Methods, 2026",
+        "url": "https://osf.io/sfwcg/",
+        "supports": "skeleton, repetition"
+      },
+      {
+        "source": "Ed Friedland, Hal Leonard Bass Method Complete Edition, 1998",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Alice Echols, Hot Stuff: Disco and the Remaking of American Culture, 2010",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "No dedicated Philadelphia disco bass method found; the rolling style is described from the disco transcription study and the recordings listed",
+        "url": "",
+        "supports": "variation, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "high",
+      "sections": "medium",
+      "harmony": "high",
+      "interplay": "medium",
+      "variation": "low",
+      "phrase_ends": "low"
+    }
+  },
+  {
+    "id": "Disco-Dance/Bass/hi-nrg",
+    "genre": "Disco-Dance",
+    "instrument": "Bass",
+    "style": "hi-nrg",
+    "app_id": null,
+    "also_called": [
+      "high-energy-bass",
+      "synth-octave-bass",
+      "hi-nrg-pump"
+    ],
+    "era_region": "US (San Francisco) and UK, 1979-1989",
+    "tempo_bpm": [
+      124,
+      140
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (machine-tight straight 16ths)",
+    "setup": "Synth bass (Minimoog, Prophet-5, Juno-60 or a sequenced analog) or a bright active electric bass with a pick; short decay, tight filter, mono, no fret noise",
+    "skeleton": "A straight octave pump in eighth notes: root on the beat, octave on the offbeat, repeated without variation. The root sits with the kick, the octave sits in the gap, and the line does not breathe until the phrase end, where a fifth or a flat seventh turns it around.",
+    "figure_length_bars": 1,
+    "repetition": "Relentless one-bar pump for 8 and 16 bars; the energy comes from the tempo and the synth, not from new notes",
+    "variation": "Adds a 16th on the 'a' of the beat, doubles the octave for one step, or drops the last octave for a clap pickup in bar 3 and bar 7",
+    "phrase_ends": "A one-beat fifth and octave turn in bar 4; a two-beat fifth, sixth, flat seventh and octave run in bar 8 into the chorus",
+    "sections": {
+      "intro": "The pump enters with the drum machine, often filtered or an octave down for 8 bars",
+      "verse": "Straight root and octave eighths, no fills, locked to the kick",
+      "pre_chorus": "The pump drops out for one beat and returns with a 16th push into the chorus",
+      "chorus": "Full pump with 16th pushes at the ends of phrases and a brighter filter",
+      "bridge": "The bass holds a pedal or drops out while the synth carries the break",
+      "breakdown": "Bass out, or a single root per bar under the vocal",
+      "solo": "Full pump under the synth solo, with extra octave doubles",
+      "outro": "The pump thins to root and octave on the beat, then a cold stop"
+    },
+    "dynamics": "Hard even roots (8 to 9), octaves one step lighter (7 to 8), and no ghost notes; the machine does not do subtlety",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Roots, octaves and fifths; a flat seventh and a sixth as the only colour notes, and no thirds, because the synth brass and piano carry the chord",
+    "interplay": "The kick owns the beat and the bass owns the offbeat, so the two interlock without sharing a step. The clap and snare sit on 2 and 4, and the synth arp and brass answer in the gaps the bass leaves at the phrase ends.",
+    "fake_signs": [
+      "A syncopated funk line instead of a straight octave pump",
+      "The octave landing on the kick, which removes the pump",
+      "Long ringing notes that smear the machine-tight grid",
+      "A warm flatwound tone in an arrangement built on synth bass",
+      "No filter change between the verse and the chorus"
+    ],
+    "references": [
+      {
+        "artist": "Sylvester",
+        "title": "You Make Me Feel (Mighty Real)",
+        "why": "Straight octave pump under a live vocal"
+      },
+      {
+        "artist": "Patrick Cowley",
+        "title": "Menergy",
+        "why": "Synth bass locked to a drum machine"
+      },
+      {
+        "artist": "Dead or Alive",
+        "title": "You Spin Me Round (Like a Record)",
+        "why": "Hard pump with a synth hook above it"
+      },
+      {
+        "artist": "Divine",
+        "title": "Native Love (Step by Step)",
+        "why": "Relentless octave bass at hi-NRG tempo"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Hal Leonard Bass Method Complete Edition, 1998",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup"
+      },
+      {
+        "source": "Simon Reynolds, Energy Flash, 1998",
+        "url": "",
+        "supports": "era_region, interplay"
+      },
+      {
+        "source": "No dedicated hi-NRG bass method or dataset found; the pump is described from the recordings listed and from general synth-bass practice",
+        "url": "",
+        "supports": "skeleton, variation, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "variation": "low"
+    }
+  },
+  {
+    "id": "Disco-Dance/Bass/italo-disco",
+    "genre": "Disco-Dance",
+    "instrument": "Bass",
+    "style": "italo-disco",
+    "app_id": null,
+    "also_called": [
+      "italo-bass",
+      "italo-synth-bass",
+      "spaghetti-bass"
+    ],
+    "era_region": "Italy and central Europe, 1983-1989",
+    "tempo_bpm": [
+      100,
+      128
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (drum-machine straight 16ths)",
+    "setup": "Analog synth bass (Juno-60, Jupiter-8, DX7 or a sequenced mono) with a short envelope and a slight filter movement; occasionally a picked electric bass doubled underneath",
+    "skeleton": "The root holds through the beat and the octave answers late, on the 'a' of the beat or on the offbeat after a rest, so the line limps rather than pumps. A fifth or flat seventh turns the last beat, and the pattern repeats exactly with the arpeggio above it.",
+    "figure_length_bars": 1,
+    "repetition": "Strict one-bar machine pattern; the arp and the filter carry the variation",
+    "variation": "Moves the octave from the 'a' to the 'and', adds a fifth before the octave, or doubles the last root in bar 3 and bar 7",
+    "phrase_ends": "A one-beat fifth, sixth and flat seventh turn in bar 4; a two-beat climb to the octave and a chromatic approach in bar 8",
+    "sections": {
+      "intro": "The bass enters with the drum machine, often filtered or an octave down under the arp",
+      "verse": "Sparse syncopated octave figure, root long, octave late, lots of space",
+      "pre_chorus": "The bass holds the root while the arp climbs, then a two-beat fill",
+      "chorus": "Fuller octave figure with a fifth and a brighter filter, locked to the kick",
+      "bridge": "Bass drops to a pedal or out while the arp and pads carry the break",
+      "breakdown": "One root per bar, or silence under the arp",
+      "solo": "Full figure under the synth solo with extra octave doubles",
+      "outro": "The figure repeats with the filter closing, then a hard edit"
+    },
+    "dynamics": "Firm roots (7 to 8), octaves (6 to 7), and a filter that opens in the chorus rather than a velocity change",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Roots, octaves and fifths, with a flat seventh and a sixth in the turn; no thirds in the bass, because the piano and arp state the chord",
+    "interplay": "The bass and the arp divide the bar: the arp runs the 16ths, the bass answers on the offbeats and holds the root. The kick stays plain. The gated snare and clap own 2 and 4, and the bass leaves the last 16th of the bar for the arp to turn.",
+    "fake_signs": [
+      "A straight octave pump with no late octave or rest",
+      "Bass and arp playing the same 16th pattern in the same register",
+      "A natural electric bass tone with fret noise in a machine arrangement",
+      "No filter change between the verse and the chorus",
+      "Every bar filled with notes instead of leaving space for the arp"
+    ],
+    "references": [
+      {
+        "artist": "Baltimora",
+        "title": "Tarzan Boy",
+        "why": "Syncopated synth bass under a continuous arp"
+      },
+      {
+        "artist": "Gazebo",
+        "title": "I Like Chopin",
+        "why": "Sparse bass with a piano and string layer"
+      },
+      {
+        "artist": "Ryan Paris",
+        "title": "Dolce Vita",
+        "why": "Machine bass and arp interlock"
+      },
+      {
+        "artist": "Sabrina",
+        "title": "Boys (Summertime Love)",
+        "why": "Octave bass with a bright filter in the chorus"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Mark Vail, The Synthesizer, 2014",
+        "url": "",
+        "supports": "setup, harmony"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup"
+      },
+      {
+        "source": "Simon Reynolds, Rip It Up and Start Again, 2005",
+        "url": "",
+        "supports": "era_region"
+      },
+      {
+        "source": "No dedicated Italo-disco bass method or dataset found; the figure is described from the recordings listed",
+        "url": "",
+        "supports": "skeleton, variation, interplay, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Disco-Dance/Bass/eurodance",
+    "genre": "Disco-Dance",
+    "instrument": "Bass",
+    "style": "eurodance",
+    "app_id": null,
+    "also_called": [
+      "euro-bass",
+      "offbeat-bass",
+      "90s-dance-bass"
+    ],
+    "era_region": "Germany, Italy, Netherlands and Sweden, 1992-1999",
+    "tempo_bpm": [
+      126,
+      145
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (hard-quantised straight 16ths)",
+    "setup": "Synth bass (Juno, Pulse, Novation Bass Station or a sampled dance bass) with a short plucky envelope, mono, filtered and compressed; often layered with a sub sine",
+    "skeleton": "The bass plays on the offbeat eighths, never with the kick. Every 'and' gets a short root, and the last offbeat of the bar drops to the octave or a flat seventh. The kick owns the beat, the bass owns the gap, and that alternation is the pump.",
+    "figure_length_bars": 1,
+    "repetition": "Strict one-bar pump; the chorus adds a 16th pickup rather than new notes",
+    "variation": "Adds a 16th pickup before beat 1 or beat 3, moves the last offbeat to the flat seventh, or doubles the root for one step in bar 3 and bar 7",
+    "phrase_ends": "A one-beat octave and flat seventh pickup in bar 4; a two-beat climb to the octave and a chromatic approach in bar 8",
+    "sections": {
+      "intro": "The offbeat pump enters with the kick and the hook, filtered for 8 bars",
+      "verse": "Plain offbeat roots, one note per offbeat, no fills",
+      "pre_chorus": "The bass drops out for the last beat and returns with a 16th pickup",
+      "chorus": "Offbeat pump with a 16th push and a brighter filter",
+      "bridge": "The bass holds a pedal or drops out under the piano break",
+      "breakdown": "Bass out, or a single root per bar",
+      "solo": "Full pump under the synth lead, with an extra octave double",
+      "outro": "The pump thins to one root per offbeat and stops on beat 1"
+    },
+    "dynamics": "Even offbeat roots (8), a lift to 9 in the chorus, and no ghost notes; the pump is a machine part",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Roots and octaves, with a flat seventh and a fifth as the only passing notes; thirds are left to the piano stabs",
+    "interplay": "Kick and bass alternate by design: the kick on the beat and the bass on the offbeat, so the low end never crowds. The piano stabs double the bass offbeats, the clap doubles the snare, and the synth lead answers the vocal.",
+    "fake_signs": [
+      "Bass landing on the kick, which flattens the pump",
+      "A long sustained bass note under the offbeat pattern",
+      "A funk or disco octave line with 16th fills in every bar",
+      "A warm electric bass tone in a synth-bass arrangement",
+      "The same bass pattern in the rap verse and the sung chorus"
+    ],
+    "references": [
+      {
+        "artist": "Snap!",
+        "title": "Rhythm Is a Dancer",
+        "why": "Offbeat synth bass under a rap verse and a sung chorus"
+      },
+      {
+        "artist": "Haddaway",
+        "title": "What Is Love",
+        "why": "Piano stabs doubled by an offbeat bass"
+      },
+      {
+        "artist": "Corona",
+        "title": "The Rhythm of the Night",
+        "why": "Pump bass with a piano-led chorus"
+      },
+      {
+        "artist": "2 Unlimited",
+        "title": "No Limit",
+        "why": "Hard offbeat pump at the top of the tempo range"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Hal Leonard Bass Method Complete Edition, 1998",
+        "url": "",
+        "supports": "register, harmony"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual (4th ed.), 2019",
+        "url": "",
+        "supports": "sections, setup"
+      },
+      {
+        "source": "John Seabrook, The Song Machine, 2015",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "No dedicated Eurodance bass method or dataset found; the offbeat pump is described from the recordings listed",
+        "url": "",
+        "supports": "skeleton, variation, dynamics"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "variation": "low"
+    }
+  },
+  {
+    "id": "Disco-Dance/Bass/nu-disco",
+    "genre": "Disco-Dance",
+    "instrument": "Bass",
+    "style": "nu-disco",
+    "app_id": null,
+    "also_called": [
+      "neo-disco-bass",
+      "disco-house-bass",
+      "live-disco-bass"
+    ],
+    "era_region": "Europe and US, 2001-present",
+    "tempo_bpm": [
+      100,
+      124
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (straight 16ths with a played, slightly behind-the-beat feel)",
+    "setup": "Fender Jazz or Precision with roundwounds, fingers, a little compression and a filter pedal or envelope follower; the tone is round and slightly dull rather than bright",
+    "skeleton": "A played line rather than a pump: root on beat 1, a dead note on the 'and', an octave or fifth on the 'e' or 'a' of 2, a rest before beat 3, then a second root and an octave in the last two beats. The line leaves holes and lets the kick and percussion fill them.",
+    "figure_length_bars": 2,
+    "repetition": "A two-bar phrase repeated for 8 bars, with the ghost notes and the octave placement moving at the edges",
+    "variation": "Moves a dead note, adds a 16th octave on the 'a' of 3, or changes the last-beat fifth to a flat seventh in bar 3 and bar 7",
+    "phrase_ends": "A one-beat fifth, sixth and flat seventh in bar 4; a two-beat walk with an octave and a chromatic approach in bar 8",
+    "sections": {
+      "intro": "The bass riff enters after 4 or 8 bars of drums and percussion, often filtered",
+      "verse": "Full played line with dead notes and rests, filter half closed",
+      "pre_chorus": "The line simplifies to root and octave while the filter opens",
+      "chorus": "Busier line with octave pops and a 16th push at the ends",
+      "bridge": "Groove break with the bass exposed, keys out, 8 to 16 bars",
+      "breakdown": "Bass out or filtered to a sub, with delays on the vocal",
+      "solo": "Full line under the solo with extra percussion",
+      "outro": "The riff repeats and the filter closes, open for a DJ mix"
+    },
+    "dynamics": "Firm roots (8), octaves (7), dead notes (3 to 4), and a played unevenness of one velocity step rather than a machine grid",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Roots, octaves, fifths and flat sevenths, with a sixth and a ninth as colour in the fills; the line stays on chord tones under the vocal",
+    "interplay": "The bass leads and the kick follows it as much as the reverse; the bass plays around the kick with dead notes and 16th pickups. Keys and guitar comp in the gaps the bass leaves, and the percussion carries the top.",
+    "fake_signs": [
+      "A quantised root pump with no dead notes or rests",
+      "A line that fills every 16th and leaves no room for the kick",
+      "A bright modern bass tone in a warm, filtered arrangement",
+      "The same line in the verse and the chorus with no register lift",
+      "No ghost notes, so the groove reads as house"
+    ],
+    "references": [
+      {
+        "artist": "Metro Area",
+        "title": "Miura",
+        "why": "Played disco bass with dead notes and a live kit"
+      },
+      {
+        "artist": "Hercules and Love Affair",
+        "title": "Blind",
+        "why": "Bass-led groove under a string arrangement"
+      },
+      {
+        "artist": "Todd Terje",
+        "title": "Inspector Norse",
+        "why": "Loose, melodic bass rather than a machine pump"
+      },
+      {
+        "artist": "Lindstrom",
+        "title": "I Feel Space",
+        "why": "Filtered disco bass with a live percussion top"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ed Friedland, Hal Leonard Bass Method Complete Edition, 1998",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "Peter Shapiro, Turn the Beat Around: The Secret History of Disco, 2005",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Simon Reynolds, Retromania, 2011",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "No dedicated nu-disco bass method or dataset found; the played style is described from the recordings listed",
+        "url": "",
+        "supports": "skeleton, variation, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Disco-Dance/Bass/french-touch",
+    "genre": "Disco-Dance",
+    "instrument": "Bass",
+    "style": "french-touch",
+    "app_id": null,
+    "also_called": [
+      "french-house-bass",
+      "filter-bass",
+      "filtered-disco-bass"
+    ],
+    "era_region": "France, 1995-2008",
+    "tempo_bpm": [
+      100,
+      124
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none (sample-tight straight 16ths)",
+    "setup": "A sampled disco bass loop, or a synth bass or filtered electric bass replaying one; low-pass filter with a slow envelope, mono, and a short gate so the note stops before the next kick",
+    "skeleton": "A sparse octave loop: root on beat 1, octave on the 'and' of 1, root on beat 3, octave on the 'and' of 3. The filter opens across 8 or 16 bars rather than the line changing. The last bar adds a fifth and a flat seventh before the drop.",
+    "figure_length_bars": 1,
+    "repetition": "A one-bar loop repeated without variation; the filter and the mutes are the arrangement",
+    "variation": "Adds a dead note before the octave, moves the second octave to the 'a' of 3, or drops the octave for a bar in bar 3 and bar 7",
+    "phrase_ends": "A one-beat fifth and flat seventh in bar 4; a two-beat octave climb with a chromatic approach in bar 8 before the filter opens",
+    "sections": {
+      "intro": "The loop with the filter closed, root and octave only, 8 to 16 bars",
+      "verse": "Filter opens a little, the loop stays the same, vocal enters",
+      "pre_chorus": "The filter sweeps and the bass drops out for the last beat",
+      "chorus": "Filter open, octave brighter, the loop doubled by a synth",
+      "bridge": "Filter break with the bass narrowed or out, 8 bars",
+      "breakdown": "Dub section with the bass filtered to a low band",
+      "solo": "The loop under the lead with the filter moving",
+      "outro": "The filter closes on the loop, then a hard edit"
+    },
+    "dynamics": "Even loop velocities (7 to 8), no ghost notes, and a filter sweep instead of a crescendo",
+    "register": "MIDI 28..55 (E1 to G3; middle C = 60 = C3)",
+    "harmony": "Roots and octaves with a fifth and a flat seventh at the turn; no thirds, because the filtered chords carry the harmony",
+    "interplay": "The loop is the arrangement, so the bass keeps the sampled record's timing and the kick sits inside it. The filtered chords sit above, and the vocal is treated as another layer of the loop rather than a lead that the bass must follow.",
+    "fake_signs": [
+      "A clean programmed bass with no filter movement",
+      "A busy line that changes every bar instead of looping",
+      "The filter opening and closing at random",
+      "A bright modern bass tone with no low-pass",
+      "A live bass fill where the style needs a mute or a dropout"
+    ],
+    "references": [
+      {
+        "artist": "Daft Punk",
+        "title": "One More Time",
+        "why": "Filtered disco loop with a sparse octave bass"
+      },
+      {
+        "artist": "Stardust",
+        "title": "Music Sounds Better with You",
+        "why": "One loop carried by the filter and the vocal"
+      },
+      {
+        "artist": "Modjo",
+        "title": "Lady (Hear Me Tonight)",
+        "why": "Sampled disco bass under a dry kit"
+      },
+      {
+        "artist": "Cassius",
+        "title": "1999",
+        "why": "Filter-house loop with an octave bass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Ben Cardew, Daft Punk's Discovery: The Future Unfurled, 2021",
+        "url": "",
+        "supports": "era_region, sections, setup"
+      },
+      {
+        "source": "Ed Friedland, Hal Leonard Bass Method Complete Edition, 1998",
+        "url": "",
+        "supports": "register"
+      },
+      {
+        "source": "Simon Reynolds, Retromania, 2011",
+        "url": "",
+        "supports": "era_region, sections"
+      },
+      {
+        "source": "No dedicated French touch bass method or dataset found; the loop-and-filter practice is described from the recordings listed",
+        "url": "",
+        "supports": "skeleton, variation, harmony"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  }
+]

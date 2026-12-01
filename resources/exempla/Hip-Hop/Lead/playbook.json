@@ -1,0 +1,780 @@
+[
+  {
+    "id": "Hip-Hop/Lead/boom-bap",
+    "genre": "Hip-Hop",
+    "instrument": "Lead",
+    "style": "boom-bap",
+    "app_id": null,
+    "also_called": [
+      "sample-horn-line",
+      "vibes-motif",
+      "chopped-lead"
+    ],
+    "era_region": "US East Coast, about 1988-1998",
+    "tempo_bpm": [
+      85,
+      95
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "swung 16ths at about 55-62%; the motif sits on the same triplet grid as the sampled break",
+    "setup": "A sampled vibraphone, Rhodes or muted trumpet line, or a DI guitar playing the same motif; short phrases, dark tone, no vibrato",
+    "skeleton": "A three-note pick-up on beat 1, held, then a b3 on the second triplet of beat 2 and a 4 on beat 3; the line stops before beat 4. It answers the vocal, never doubles it.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar motif repeated at the end of each vocal phrase",
+    "variation": "Every 4 bars the last note moves from 4 to 5 or the motif is shortened to one bar",
+    "phrase_ends": "Bar 4 ends on the root, bar 8 on the b3, both short and dry",
+    "sections": {
+      "intro": "Motif alone, filtered",
+      "verse": "Motif only in the last two bars of each phrase",
+      "pre_chorus": "No separate pre-chorus; the motif rises a fourth",
+      "chorus": "Motif doubles the sample hook",
+      "bridge": "One held note under the DJ cut",
+      "breakdown": "No lead",
+      "solo": "Motif becomes the lead for 8 bars",
+      "outro": "Motif repeats twice and cuts"
+    },
+    "dynamics": "Verse 4-5, chorus 6; accents on the first note of each phrase only",
+    "register": "MIDI 48..84 (C3 to C6; middle C = 60 = C3)",
+    "harmony": "Natural minor and minor pentatonic; root, b3, 4, 5 and b7; no major thirds",
+    "interplay": "Answers the rapper at phrase ends, leaves the downbeat and the middle to the vocal and sample",
+    "fake_signs": [
+      "Lead playing through every vocal line",
+      "A busy bebop line over a two-chord loop",
+      "Long reverb tails on a dry sample",
+      "The same phrase in every section"
+    ],
+    "references": [
+      {
+        "artist": "Nas",
+        "title": "N.Y. State of Mind",
+        "why": "A short sampled motif answering the verse"
+      },
+      {
+        "artist": "Gang Starr",
+        "title": "Mass Appeal",
+        "why": "Horn-like phrase with wide space"
+      },
+      {
+        "artist": "Mobb Deep",
+        "title": "Shook Ones, Pt. II",
+        "why": "Dark two-note motif under the vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Joseph G. Schloss, Making Beats: The Art of Sample-Based Hip-Hop, 2004",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Mark Katz, Groove Music: The Art and Culture of the Hip-Hop DJ, 2012",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated boom-bap lead method or dataset found; the motif is reconstructed from sample-based recordings and phrase practice",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Hip-Hop/Lead/g-funk",
+    "genre": "Hip-Hop",
+    "instrument": "Lead",
+    "style": "g-funk",
+    "app_id": null,
+    "also_called": [
+      "whiny-synth-lead",
+      "portamento-lead",
+      "talk-box-line"
+    ],
+    "era_region": "US West Coast, about 1992-1998",
+    "tempo_bpm": [
+      90,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light, long 16th about 55-60%; the lead sits behind the grid with slow portamento",
+    "setup": "A monophonic analog synth lead with portamento and a bright, whiny filter, or a talk box; high register, slow glide, no vibrato",
+    "skeleton": "A long octave note on beat 1, a fifth on the '&' of 2, and a b3 on beat 3 held through beat 4; the notes slide into each other. The line is call-and-response with the vocal.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar motif repeated through the verse, answered by the vocal",
+    "variation": "Every 4 bars the glide lands on 4 instead of b3, or the last note is held longer",
+    "phrase_ends": "Bar 4 ends on a held fifth, bar 8 on the octave, both with a slow release",
+    "sections": {
+      "intro": "Motif alone, filtered",
+      "verse": "Motif only at phrase ends, long glides",
+      "pre_chorus": "No separate pre-chorus; the lead rises an octave",
+      "chorus": "Motif doubles the vocal hook",
+      "bridge": "Lead holds one note over the 808",
+      "breakdown": "Filtered lead alone",
+      "solo": "Lead takes 8 bars with portamento",
+      "outro": "One held note fades"
+    },
+    "dynamics": "Verse 5, chorus 7; the first note of each phrase is the accent, the rest is legato",
+    "register": "MIDI 55..88 (G3 to E6; middle C = 60 = C3)",
+    "harmony": "Minor pentatonic with a b7 and a 9; the glide passes through 4 and 5, never a major third",
+    "interplay": "Answers the vocal in the gaps, stays an octave above the Rhodes, leaves the 808 the low end",
+    "fake_signs": [
+      "No portamento or pitch bend",
+      "A stiff quantised line with no glide",
+      "Lead in the same octave as the vocal",
+      "A new melody every bar instead of a loop"
+    ],
+    "references": [
+      {
+        "artist": "Dr. Dre",
+        "title": "Nuthin' but a 'G' Thang",
+        "why": "Whiny portamento lead answering the vocal"
+      },
+      {
+        "artist": "2Pac",
+        "title": "California Love",
+        "why": "Talk-box lead over a wide groove"
+      },
+      {
+        "artist": "Warren G",
+        "title": "Regulate",
+        "why": "Smooth synth lead above a deep 808"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Joseph G. Schloss, Making Beats: The Art of Sample-Based Hip-Hop, 2004",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Ben Westhoff, Original Gangstas, 2016",
+        "url": "",
+        "supports": "era_region"
+      },
+      {
+        "source": "No dedicated G-funk lead method or dataset found; the portamento motif is reconstructed from West Coast recordings and synth practice",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Hip-Hop/Lead/southern-bounce",
+    "genre": "Hip-Hop",
+    "instrument": "Lead",
+    "style": "southern-bounce",
+    "app_id": null,
+    "also_called": [
+      "brass-riff",
+      "bounce-lead",
+      "chant-double"
+    ],
+    "era_region": "US New Orleans, about 1991-2005",
+    "tempo_bpm": [
+      92,
+      104
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, the riff is on the front of the beat with the chant",
+    "setup": "A sampled brass stab or a bright square lead doubling the chant; short notes, hard attack, no reverb",
+    "skeleton": "A short root-and-fifth riff that doubles the chant on the offbeats, with a 4 pickup on the 'e' of 4. The lead and chant share the same register.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar riff repeated with the chant",
+    "variation": "Every 4 bars the riff adds a 4 on the 'a' of 4 or drops the second note",
+    "phrase_ends": "Bar 4 ends on a 5, bar 8 on the root, both short",
+    "sections": {
+      "intro": "Riff alone or with the chant",
+      "verse": "Riff on the bounce cell, low in the mix",
+      "pre_chorus": "No separate pre-chorus; the riff doubles",
+      "chorus": "Riff and chant in unison, brighter",
+      "bridge": "Riff trades with the brass",
+      "breakdown": "One bar of riff",
+      "solo": "Riff under the piano solo",
+      "outro": "Riff repeats and cuts"
+    },
+    "dynamics": "Verse 5, chorus 8; accents on 1 and 3, the last note is the loudest",
+    "register": "MIDI 52..84 (E3 to C6; middle C = 60 = C3)",
+    "harmony": "Major pentatonic and mixolydian; root, 3, 5 and b7, no minor third",
+    "interplay": "Locks to the chant and the bell, answers the lead, leaves the downbeat to the kick",
+    "fake_signs": [
+      "A smooth sung lead over a shouted chant",
+      "No call-and-response with the hook",
+      "Long sustained notes in a staccato bounce",
+      "Lead in a different register from the chant"
+    ],
+    "references": [
+      {
+        "artist": "Juvenile",
+        "title": "Back That Azz Up",
+        "why": "Brass riff doubling the chant"
+      },
+      {
+        "artist": "Master P",
+        "title": "Make 'Em Say Uhh!",
+        "why": "Short lead answers under a chant"
+      },
+      {
+        "artist": "Big Tymers",
+        "title": "Still Fly",
+        "why": "Bright riff over a bounce cell"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Joseph G. Schloss, Making Beats: The Art of Sample-Based Hip-Hop, 2004",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Mark Katz, Groove Music: The Art and Culture of the Hip-Hop DJ, 2012",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "No dedicated Southern-bounce lead method or dataset found; the riff is reconstructed from New Orleans recordings and brass practice",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Hip-Hop/Lead/trap",
+    "genre": "Hip-Hop",
+    "instrument": "Lead",
+    "style": "trap",
+    "app_id": null,
+    "also_called": [
+      "dark-bell-lead",
+      "pluck-hook",
+      "flute-line"
+    ],
+    "era_region": "US Atlanta, about 2003-present",
+    "tempo_bpm": [
+      130,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, felt half at 65-80 BPM, no swing",
+    "setup": "A dark bell, pluck or flute lead, narrow and dry, often low-pass filtered; high register, long decay, no vibrato",
+    "skeleton": "An octave note on beat 1, held half a beat, then a 5 on beat 3 and a b3 on the '&' of 4; the middle is empty. The motif is two bars and changes only with the section.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar motif repeated for the whole verse",
+    "variation": "Every 4 bars the answer moves from 5 to b3 or the second bar is left empty",
+    "phrase_ends": "Bar 8 leaves the last beat silent for the vocal",
+    "sections": {
+      "intro": "Motif alone, filtered",
+      "verse": "Sparse motif at phrase ends",
+      "pre_chorus": "No separate pre-chorus; the lead rests for a bar",
+      "chorus": "Motif doubles an octave up",
+      "bridge": "One held note under the 808",
+      "breakdown": "One bar of lead and vocal tag",
+      "solo": "Motif under the bell",
+      "outro": "Motif cuts with the beat"
+    },
+    "dynamics": "Verse 4, chorus 6; no accents except the first note",
+    "register": "MIDI 55..88 (G3 to E6; middle C = 60 = C3)",
+    "harmony": "Natural minor; root, b3, 5 and b7, with 9 as the top colour",
+    "interplay": "Leaves the middle and low end to the vocal and 808, answers only in the gaps",
+    "fake_signs": [
+      "A busy melodic lead over a sparse trap beat",
+      "Bright reverb on a dry bell",
+      "A new melody every bar",
+      "Lead in the same octave as the vocal"
+    ],
+    "references": [
+      {
+        "artist": "T.I.",
+        "title": "24's",
+        "why": "Sparse bell motif under a half-time beat"
+      },
+      {
+        "artist": "Young Jeezy",
+        "title": "Soul Survivor",
+        "why": "Cold pluck lead with wide space"
+      },
+      {
+        "artist": "Future",
+        "title": "Mask Off",
+        "why": "Flute-like lead over a dark minor loop"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Joseph G. Schloss, Making Beats: The Art of Sample-Based Hip-Hop, 2004",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated trap lead method or dataset found; the motif is reconstructed from Atlanta recordings and production practice",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Hip-Hop/Lead/drill",
+    "genre": "Hip-Hop",
+    "instrument": "Lead",
+    "style": "drill",
+    "app_id": null,
+    "also_called": [
+      "cold-bell-lead",
+      "drill-pluck",
+      "narrow-lead"
+    ],
+    "era_region": "US Chicago, about 2011-2016; UK, 2016-present",
+    "tempo_bpm": [
+      135,
+      145
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, felt half at 67-73 BPM, no swing",
+    "setup": "A cold bell or a filtered pluck, mono and narrow; long gaps, no reverb, no vibrato",
+    "skeleton": "One octave note on beat 1, held half a beat, then a 5 on beat 3; the rest is silence. The motif is a two-bar cell that barely changes.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar cell repeated almost unchanged",
+    "variation": "Every 4 bars the answer moves from 5 to b3 or the second bar is silent",
+    "phrase_ends": "Bar 8 stops after beat 1, leaving the ad-lib alone",
+    "sections": {
+      "intro": "Single note under the piano cell",
+      "verse": "Octave and 5, wide gaps",
+      "pre_chorus": "No separate pre-chorus; the lead rests for a bar",
+      "chorus": "One extra answer on beat 4",
+      "bridge": "Lead out",
+      "breakdown": "One bar of lead and ad-lib",
+      "solo": "Single notes under the bell",
+      "outro": "Lead cuts with the beat"
+    },
+    "dynamics": "One note at 4, no accents; the silence is the point",
+    "register": "MIDI 55..88 (G3 to E6; middle C = 60 = C3)",
+    "harmony": "Natural minor; root, b3, 4 and 5, no sevenths",
+    "interplay": "Leaves the sliding 808 and the dry vocal alone; answers only where the vocal stops",
+    "fake_signs": [
+      "Warm wide lead in a cold drill mix",
+      "A note on every beat",
+      "Reverb tails on a dry loop",
+      "Lead doubling the 808 melody"
+    ],
+    "references": [
+      {
+        "artist": "Chief Keef",
+        "title": "I Don't Like",
+        "why": "Cold bell note under a blunt beat"
+      },
+      {
+        "artist": "Pop Smoke",
+        "title": "Dior",
+        "why": "Sparse pluck lead over a cold piano loop"
+      },
+      {
+        "artist": "Headie One",
+        "title": "Know Better",
+        "why": "Narrow lead with wide gaps"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Joseph G. Schloss, Making Beats: The Art of Sample-Based Hip-Hop, 2004",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "No dedicated drill lead method or dataset found; the cold cell is reconstructed from Chicago and UK recordings",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Hip-Hop/Lead/lo-fi",
+    "genre": "Hip-Hop",
+    "instrument": "Lead",
+    "style": "lo-fi",
+    "app_id": null,
+    "also_called": [
+      "soft-melody",
+      "dusty-flute",
+      "chillhop-lead"
+    ],
+    "era_region": "Global, about 2010-present, rooted in 1990s sample-based production",
+    "tempo_bpm": [
+      70,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light, long 16th about 55-60%; the line sits late and the notes decay unevenly",
+    "setup": "A soft Rhodes, guitar or flute line, low-pass filtered and tape-saturated; breathy, close, no vibrato, no reverb",
+    "skeleton": "A root on beat 1, held half a beat, a b3 on beat 2, and a 4 on beat 3; the line is lazy and leaves the middle open.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar motif repeated for the whole track",
+    "variation": "Every 4 bars the last note moves from 4 to 5 or the motif is shortened",
+    "phrase_ends": "The loop ends on a soft b3 with a tape tail",
+    "sections": {
+      "intro": "Motif alone with crackle",
+      "verse": "Soft motif at phrase ends",
+      "pre_chorus": "No separate pre-chorus; the lead drops for a bar",
+      "chorus": "Second layer joins, slightly brighter",
+      "bridge": "One held note under the loop",
+      "breakdown": "One bar of filtered lead",
+      "solo": "Soft line over the loop",
+      "outro": "Lead fades with the tape"
+    },
+    "dynamics": "Verse 3, chorus 4; no accents, let the notes decay",
+    "register": "MIDI 48..79 (C3 to G5; middle C = 60 = C3)",
+    "harmony": "Minor pentatonic with a 9; root, b3, 4, 5 and b7, warm and close",
+    "interplay": "Sits under the vocal and above the bass, leaves the Rhodes its register",
+    "fake_signs": [
+      "Bright, hard lead with no dust",
+      "A busy line under a slow loop",
+      "Hard staccato notes with no tail",
+      "A full modern chorus arrangement"
+    ],
+    "references": [
+      {
+        "artist": "Nujabes",
+        "title": "Feather",
+        "why": "Soft flute-like line over a warm loop"
+      },
+      {
+        "artist": "J Dilla",
+        "title": "Time: The Donut of the Heart",
+        "why": "Dusty melodic fragment with a lazy tail"
+      },
+      {
+        "artist": "DJ Shadow",
+        "title": "Midnight in a Perfect World",
+        "why": "Soft lead under vinyl texture"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Joseph G. Schloss, Making Beats: The Art of Sample-Based Hip-Hop, 2004",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated lo-fi lead method or dataset found; the soft line is reconstructed from lo-fi recordings and sample-based production",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Hip-Hop/Lead/jazz-rap",
+    "genre": "Hip-Hop",
+    "instrument": "Lead",
+    "style": "jazz-rap",
+    "app_id": null,
+    "also_called": [
+      "sampled-horn-line",
+      "flute-lead",
+      "vibes-line"
+    ],
+    "era_region": "US, about 1989-1998",
+    "tempo_bpm": [
+      85,
+      105
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light, long 16th about 56-62%, taken from the sampled jazz break",
+    "setup": "A sampled muted trumpet, flute or vibes line, warm and slightly filtered; short jazz phrases, no vibrato, no reverb",
+    "skeleton": "A root on beat 1, a b3 on the '&' of 1, a 4 on the 'e' of 2, a 5 on the '&' of 2, and a b7 held on beat 3, answered by 4 and root on beat 4. The line swings with the break and stops after the phrase.",
+    "figure_length_bars": 1,
+    "repetition": "One- or two-bar phrase repeated under the verse",
+    "variation": "Every 4 bars a 9 replaces the b7 or the phrase is shortened",
+    "phrase_ends": "Bar 4 ends on a 9, bar 8 on the root, both short",
+    "sections": {
+      "intro": "Horn phrase alone under the break",
+      "verse": "Phrase at phrase ends, light swing",
+      "pre_chorus": "No separate pre-chorus; the lead drops for two bars",
+      "chorus": "Phrase doubles the horn sample",
+      "bridge": "Lead under the horn solo",
+      "breakdown": "One bar of lead and bass",
+      "solo": "Lead takes 8 bars",
+      "outro": "One phrase rings out"
+    },
+    "dynamics": "Verse 4, chorus 6; accents on the first and last note of each phrase",
+    "register": "MIDI 52..86 (E3 to D6; middle C = 60 = C3)",
+    "harmony": "Dorian and natural minor; root, b3, 4, 5, b7 and 9; jazz inflections, no blues bends",
+    "interplay": "Locks to the walking bass and ride, answers the vocal and horn sample, leaves the middle",
+    "fake_signs": [
+      "A straight quantised line under a swung break",
+      "Block-chord comping in a single-line lead",
+      "A new melody every bar",
+      "Bright modern lead with reverb"
+    ],
+    "references": [
+      {
+        "artist": "A Tribe Called Quest",
+        "title": "Check the Rhime",
+        "why": "Horn-like phrase under a swung break"
+      },
+      {
+        "artist": "Digable Planets",
+        "title": "Rebirth of Slick (Cool Like Dat)",
+        "why": "Cool flute lead over upright bass"
+      },
+      {
+        "artist": "Guru",
+        "title": "Jazzmatazz",
+        "why": "Live horn line over a sampled break"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Joseph G. Schloss, Making Beats: The Art of Sample-Based Hip-Hop, 2004",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Mark Katz, Groove Music: The Art and Culture of the Hip-Hop DJ, 2012",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated jazz-rap lead method or dataset found; the phrase is reconstructed from sampled jazz records and jazz phrase practice",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Hip-Hop/Lead/phonk",
+    "genre": "Hip-Hop",
+    "instrument": "Lead",
+    "style": "phonk",
+    "app_id": null,
+    "also_called": [
+      "cowbell-lead",
+      "vocal-chop-lead",
+      "distorted-bell"
+    ],
+    "era_region": "US Memphis, about 1992-2000; global revival, 2015-present",
+    "tempo_bpm": [
+      130,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, felt half at 65-75 BPM, the drag comes from tape saturation",
+    "setup": "A distorted cowbell, bell or vocal-chop lead, mono and tape-saturated; short repeated notes, no reverb",
+    "skeleton": "A two-note root riff on 1 and the '&' of 1, answered by b7 and root on beat 2, repeated on 3 and the '&' of 3, answered by b7 and 5 on beat 4; the riff is the hook and doubles the cowbell.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar riff repeated for the whole track",
+    "variation": "Every 4 bars the low answer drops an octave or one hit is removed",
+    "phrase_ends": "Bar 8 ends with the riff and a tape stop",
+    "sections": {
+      "intro": "Riff alone with hiss",
+      "verse": "Riff on the bounce cell under the cowbell",
+      "pre_chorus": "No separate pre-chorus; the lead drops for a bar",
+      "chorus": "Riff doubles the cowbell and vocal chop",
+      "bridge": "Lead out; 808 alone",
+      "breakdown": "One bar of riff and tape stop",
+      "solo": "Riff under the cowbell",
+      "outro": "Riff slows to a stop"
+    },
+    "dynamics": "Riff at 7, low answer at 4; the riff is the loudest midrange voice",
+    "register": "MIDI 48..84 (C3 to C6; middle C = 60 = C3)",
+    "harmony": "Minor pentatonic; root, b3, 4, 5 and b7, no major third",
+    "interplay": "Locks to the cowbell and the distorted 808, leaves the vocal chop the top",
+    "fake_signs": [
+      "A clean sung lead in a Memphis chop style",
+      "The riff changing every bar",
+      "Reverb on a dry mono lead",
+      "A major third in a minor phonk loop"
+    ],
+    "references": [
+      {
+        "artist": "Three 6 Mafia",
+        "title": "Late Nite Tip",
+        "why": "Cowbell riff as the melodic hook"
+      },
+      {
+        "artist": "Tommy Wright III",
+        "title": "Meet Yo Maker",
+        "why": "Distorted bell riff over a dirty beat"
+      },
+      {
+        "artist": "Freddie Dredd",
+        "title": "GTG",
+        "why": "Tape-saturated riff under a vocal chop"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Joseph G. Schloss, Making Beats: The Art of Sample-Based Hip-Hop, 2004",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Mark Katz, Groove Music: The Art and Culture of the Hip-Hop DJ, 2012",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "No dedicated phonk lead method or dataset found; the riff is reconstructed from Memphis recordings and modern phonk production",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  }
+]

@@ -1,0 +1,719 @@
+[
+  {
+    "id": "Brazilian/Keys/bossa-nova",
+    "genre": "Brazilian",
+    "instrument": "Keys",
+    "style": "bossa-nova",
+    "app_id": null,
+    "also_called": [
+      "bossa piano",
+      "bossa nova piano"
+    ],
+    "era_region": "Brazil, 1958 to present",
+    "tempo_bpm": [
+      120,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a light 52-54% lilt on the offbeat chord stabs",
+    "setup": "Acoustic piano or Rhodes with a soft attack and the sustain pedal used sparingly; left hand low, right hand in the middle register",
+    "skeleton": "Left hand plays root and fifth on beats 1 and 3, held; right hand plays three-note rootless voicings (3, 7, 9) on beat 1, the '&' of 2, the '&' of 3 and the '&' of 4; the comping is soft and behind the vocal.",
+    "figure_length_bars": 2,
+    "repetition": "The two-bar comp repeats with the voicing changing for each chord; the rhythm is steady but the harmony is not",
+    "variation": "The right hand moves a stab from the '&' of 3 to the 'a' of 3, adds a 9 to the top voice, or drops out for a bar under the voice",
+    "phrase_ends": "A two-beat right-hand climb in the last half of bar 4; a wider voicing and a short fill at bar 8 into the chorus",
+    "sections": {
+      "intro": "Solo piano for 4 to 8 bars, rubato in the last bar, stating the batida",
+      "verse": "Left hand root-fifths, right hand sparse stabs, pedal sparing",
+      "pre_chorus": "The right hand moves to eighth-note stabs and the left hand holds",
+      "chorus": "Wider two-hand voicings, more right-hand syncopation, a short fill at the end",
+      "bridge": "Sparse or rubato, often a harmonic detour",
+      "breakdown": "Piano and voice alone",
+      "solo": "The comping thins under a guitar or flute solo",
+      "outro": "A short tag or a held tonic chord with the pedal down"
+    },
+    "dynamics": "Left hand 5 to 7, right hand 4 to 6, the top voice slightly stronger than the inner voices; no accents above 7",
+    "register": "MIDI 36..90 (C2 to F#6; middle C = 60 = C3)",
+    "harmony": "Rootless three-note voicings of maj7, m7, m7b5 and altered dominant chords; ninths and thirteenths color the top voice, and the bass supplies the root",
+    "interplay": "Follows the guitar's batida and the bass's root-fifth frame; leaves the vocal's octave clear and answers only in the gaps",
+    "fake_signs": [
+      "Block triads in root position instead of rootless seventh and ninth voicings",
+      "Both hands in the same octave, muddying the middle register",
+      "A busier comp than the guitar, so the two fight for the same offbeats",
+      "The sustain pedal held through every chord change",
+      "A hard, percussive attack in a style that is played softly"
+    ],
+    "references": [
+      {
+        "artist": "João Gilberto",
+        "title": "Chega de Saudade",
+        "why": "The guitar batida the piano answers"
+      },
+      {
+        "artist": "Antônio Carlos Jobim",
+        "title": "Wave",
+        "why": "Rootless voicings and a through-composed harmony"
+      },
+      {
+        "artist": "Elis Regina and Tom Jobim",
+        "title": "Águas de Março",
+        "why": "A sparse two-hand comp under a conversational vocal"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "skeleton, interplay, fake_signs"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "No dedicated Brazilian keyboard comping method or dataset found; the piano and Rhodes roles here are inferred from the guitar batida and from recordings, so sections, variation and phrase ends are low confidence",
+        "url": "",
+        "supports": "sections, variation, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Brazilian/Keys/samba",
+    "genre": "Brazilian",
+    "instrument": "Keys",
+    "style": "samba",
+    "app_id": null,
+    "also_called": [
+      "samba piano",
+      "cavaquinho-style comp"
+    ],
+    "era_region": "Brazil, 1930s to present",
+    "tempo_bpm": [
+      92,
+      116
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none in the grid; a light long-short lilt in the comping, matching the tamborim",
+    "setup": "Acoustic piano with a bright midrange, or a cavaquinho-style plucked sound; short, muted chords",
+    "skeleton": "Left hand marks the two beats with root and fifth; right hand comps the 3+3+2 cell on the sixteenth grid, three-note voicings, with the last chord of the bar left short so the tamborim is heard.",
+    "figure_length_bars": 2,
+    "repetition": "The 3+3+2 cell repeats, with the second bar answering in a different inversion",
+    "variation": "The cell shifts to the '&' of 1, the top voice moves from the 7 to the 9, the left hand drops to beat 2 only",
+    "phrase_ends": "A one-beat chord push in the last beat of bar 4; a two-beat climb at bar 8 into the chorus",
+    "sections": {
+      "intro": "Cavaquinho or piano alone for 2 to 4 bars, stating the cell",
+      "verse": "The 3+3+2 cell at low volume, left hand on both beats",
+      "pre_chorus": "The cell doubles and the left hand adds the octave",
+      "chorus": "Fuller voicings, the cell louder, a short fill at the end",
+      "bridge": "Long chords or a new cell under the ponte",
+      "breakdown": "Drops out for the parada, re-entering on the last sixteenth",
+      "solo": "The cell continues under a cavaquinho or flute solo",
+      "outro": "A final chord on the parada, or a short tag"
+    },
+    "dynamics": "Left hand 6 to 7, right hand 5 to 7, the cell's first chord stronger than the third",
+    "register": "MIDI 36..88 (C2 to E6; middle C = 60 = C3)",
+    "harmony": "Three-note voicings of the seventh chords, with the third and seventh in the middle and the ninth or fifth on top; the bass and cavaquinho carry the root",
+    "interplay": "Answers the tamborim cell and leaves the caixa's sixteenth stream clear; the left hand locks to the surdo's two beats",
+    "fake_signs": [
+      "A four-on-the-floor chord stab with no 3+3+2 cell",
+      "Sustained pads instead of short, muted chords",
+      "Both hands playing the same rhythm, so the interlock with the tamborim disappears",
+      "A comp that covers the vocal rather than answering it",
+      "Root-position triads with no seventh"
+    ],
+    "references": [
+      {
+        "artist": "Cartola",
+        "title": "As Rosas Não Falam",
+        "why": "A sparse comp under an intimate vocal"
+      },
+      {
+        "artist": "Paulinho da Viola",
+        "title": "Foi um Rio que Passou em Minha Vida",
+        "why": "Cavaquinho and piano sharing the cell"
+      },
+      {
+        "artist": "Clara Nunes",
+        "title": "Conto de Areia",
+        "why": "A fuller samba with the comp pushing the chorus"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "skeleton, interplay, fake_signs"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated Brazilian keyboard comping method or dataset found; the samba piano role is inferred from the cavaquinho and tamborim roles and from recordings, so sections, variation and phrase ends are low confidence",
+        "url": "",
+        "supports": "sections, variation, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Brazilian/Keys/batucada",
+    "genre": "Brazilian",
+    "instrument": "Keys",
+    "style": "batucada",
+    "app_id": null,
+    "also_called": [
+      "bateria keys",
+      "samba batucada keys"
+    ],
+    "era_region": "Brazil, 1930s to present",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none",
+    "setup": "Usually none; when a keyboard or brass joins, a bright piano, organ or horn-like synth doubling the tamborim call, with a short envelope",
+    "skeleton": "Keys are usually absent. When present, the right hand doubles the tamborim's call in an 8th-note figure and the left hand holds the tonic fifth; there is no continuous comping, and the keys stop for every parada.",
+    "figure_length_bars": 2,
+    "repetition": "The call repeats with the bateria's two-bar blocks; the answer changes",
+    "variation": "The call moves to the '&' of 2, the left hand drops out, the keys double the repique instead of the tamborim",
+    "phrase_ends": "The keys stop on the parada and re-enter with the next call",
+    "sections": {
+      "intro": "Absent; the bateria starts alone",
+      "verse": "A short stab doubling the tamborim call, nothing continuous",
+      "pre_chorus": "The stab moves to the repique call",
+      "chorus": "The call doubles at the octave, still short",
+      "bridge": "Absent, or a single held chord",
+      "breakdown": "Absent",
+      "solo": "Absent; a batucada solo is percussion",
+      "outro": "A final chord on the last parada"
+    },
+    "dynamics": "Stabs at 7 to 8, the held fifth at 4 to 5; nothing sustained through a call",
+    "register": "MIDI 48..84 (C3 to C6; middle C = 60 = C3)",
+    "harmony": "A tonic fifth or a single triad; the style has no harmonic comping role",
+    "interplay": "Doubles the tamborim or repique call and then gets out of the way; the percussion owns the sixteenth grid",
+    "fake_signs": [
+      "Continuous piano comping under a batucada",
+      "Sustained pads that blur the percussion",
+      "Keys playing through a parada",
+      "A busy right hand that doubles every caixa stroke",
+      "A keyboard present at all in a passage meant to be unaccompanied percussion"
+    ],
+    "references": [
+      {
+        "artist": "Carlinhos Brown",
+        "title": "A Namorada",
+        "why": "A short keyboard or brass layer inside a percussion arrangement"
+      },
+      {
+        "artist": "Monobloco",
+        "title": "Monobloco Ao Vivo",
+        "why": "A large bateria with minimal harmonic support"
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated batucada keyboard method or dataset found; batucada is unaccompanied percussion and the keys are an optional call doubling, so every field here is inferred from the ensemble role",
+        "url": "",
+        "supports": "skeleton, sections, harmony, variation, phrase_ends, interplay"
+      },
+      {
+        "source": "Ed Uribe, The Essence of Brazilian Percussion and Drum Set, 1993",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Brazilian/Keys/partido-alto",
+    "genre": "Brazilian",
+    "instrument": "Keys",
+    "style": "partido-alto",
+    "app_id": null,
+    "also_called": [
+      "partido alto piano"
+    ],
+    "era_region": "Rio de Janeiro, Brazil, 1930s to present",
+    "tempo_bpm": [
+      96,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "a light long-short lilt, long sixteenth about 55-58%, matching the tamborim on a straight grid",
+    "setup": "Acoustic piano or cavaquinho, bright midrange, short chords with a light mute",
+    "skeleton": "Left hand root and fifth on the two halves of the bar; right hand plays the 3+3+2 cell twice per 4/4 bar (1, 4, 7, 9, 12, 15), three-note voicings, with a light long-short lilt; the piano answers the tamborim, never the voice.",
+    "figure_length_bars": 1,
+    "repetition": "The double cell repeats under the solo verses, with the voicing changing for each chord",
+    "variation": "The second cell shifts a sixteenth later, the top voice moves from the 7 to the 9, the left hand drops out for a bar",
+    "phrase_ends": "A one-beat chord push in the last beat of bar 4; a two-beat climb at bar 8 into the refrain",
+    "sections": {
+      "intro": "Cavaquinho and tamborim alone for 2 to 4 bars",
+      "verse": "The double cell at low volume under the soloist",
+      "pre_chorus": "The cell thickens and the left hand adds the octave",
+      "chorus": "Fuller voicings and a louder cell under the response group",
+      "bridge": "A new cell or long chords under the tamborim call",
+      "breakdown": "Drops out for the surdo and voice",
+      "solo": "The cell continues under the tamborim solo",
+      "outro": "A final chord on the parada"
+    },
+    "dynamics": "Left hand 6, right hand 5 to 7; the first chord of each cell is stronger than the third",
+    "register": "MIDI 36..88 (C2 to E6; middle C = 60 = C3)",
+    "harmony": "Three-note seventh-chord voicings with the ninth on top; the root is left to the bass",
+    "interplay": "Answers the tamborim, leaves the vocal pickup open, and stays out of the caixa and surdo",
+    "fake_signs": [
+      "A straight rock chord pattern with no 3+3+2 cell",
+      "Swing written as triplets and played mechanically",
+      "Sustained chords instead of short, muted ones",
+      "The piano comping on the last sixteenth and covering the vocal pickup",
+      "Root-position triads with no seventh or ninth"
+    ],
+    "references": [
+      {
+        "artist": "Martinho da Vila",
+        "title": "Casa de Bamba",
+        "why": "A piano and cavaquinho comp answering the tamborim"
+      },
+      {
+        "artist": "Candeia",
+        "title": "Dia de Graça",
+        "why": "A light swung cell under a circle of voices"
+      },
+      {
+        "artist": "Chico Buarque",
+        "title": "Partido Alto",
+        "why": "The cell stated clearly in a composed arrangement"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "skeleton, interplay, fake_signs"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated partido-alto keyboard method or dataset found; the piano role is inferred from the tamborim cell and from recordings, so sections, variation and phrase ends are low confidence",
+        "url": "",
+        "supports": "sections, variation, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Brazilian/Keys/baiao",
+    "genre": "Brazilian",
+    "instrument": "Keys",
+    "style": "baiao",
+    "app_id": null,
+    "also_called": [
+      "baião accordion",
+      "sanfona"
+    ],
+    "era_region": "Northeast Brazil, 1940s to present",
+    "tempo_bpm": [
+      100,
+      130
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none in the grid; the accordion's ornaments are heard as triplet turns over a straight bar",
+    "setup": "Accordion (sanfona) with a dry tuning, or a piano emulating it with a short, reedy attack; bass buttons or left-hand roots",
+    "skeleton": "Left hand plays the bom on beats 1 and 2 with root and fifth; right hand holds a three-note chord on beat 1 and repeats it in a quick three-stroke turn on beat 2, the accordion's triplet feel written as 16ths.",
+    "figure_length_bars": 2,
+    "repetition": "The two-beat pattern repeats, with the turn varied at phrase ends",
+    "variation": "The turn moves to beat 1, the chord adds the ninth, the left hand drops to the bom only",
+    "phrase_ends": "A three-stroke turn on the last beat of bar 4; a longer turn and a held chord at bar 8 into the refrain",
+    "sections": {
+      "intro": "Solo accordion for 4 to 8 bars, with the turn stated",
+      "verse": "Chord on beat 1, turn on beat 2, left hand on both boms",
+      "pre_chorus": "The turn moves earlier and the left hand adds the octave",
+      "chorus": "Block chords with turns on both beats, louder",
+      "bridge": "Long held chords or a new turn under the detour",
+      "breakdown": "Accordion and voice alone",
+      "solo": "The accordion solos with the left hand keeping the bom",
+      "outro": "A final turn and a held tonic"
+    },
+    "dynamics": "Left hand 7 to 8, right hand 6 to 7, the turn's first stroke stronger",
+    "register": "MIDI 48..84 (C3 to C6; middle C = 60 = C3)",
+    "harmony": "Three-note chords with the third and fifth, occasional sixths and ninths; the accordion's right hand carries the melody and the chord answers",
+    "interplay": "Leaves the zabumba's tá and the triangle's shimmer alone; answers the vocal in the gaps; the left hand locks to the bom",
+    "fake_signs": [
+      "Sustained pads with no turn or ornament",
+      "A piano comping in the vocal's octave",
+      "Both hands playing the same rhythm, so the accordion loses its independence",
+      "A straight 4/4 pop comp under a 2/4 baião",
+      "No left-hand bom, so the accordion floats free of the zabumba"
+    ],
+    "references": [
+      {
+        "artist": "Luiz Gonzaga",
+        "title": "Asa Branca",
+        "why": "The accordion's turn and the zabumba's bom"
+      },
+      {
+        "artist": "Dominguinhos",
+        "title": "Eu Só Quero um Xodó",
+        "why": "A modern baião with the accordion answering the voice"
+      },
+      {
+        "artist": "Jackson do Pandeiro",
+        "title": "Chiclete com Banana",
+        "why": "A fast Northeast groove with a bright accordion"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "skeleton, interplay, fake_signs"
+      },
+      {
+        "source": "John P. Murphy, Music in Brazil, 2006",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated baião keyboard method or dataset found; the accordion role is inferred from the genre literature and recordings, so its sections, variation and phrase ends are low confidence",
+        "url": "",
+        "supports": "sections, variation, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Brazilian/Keys/forro",
+    "genre": "Brazilian",
+    "instrument": "Keys",
+    "style": "forro",
+    "app_id": null,
+    "also_called": [
+      "forró accordion",
+      "sanfona forro"
+    ],
+    "era_region": "Northeast Brazil, 1950s to present",
+    "tempo_bpm": [
+      110,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the accordion's chords sit slightly behind the zabumba's tá",
+    "setup": "Accordion with a bright, dry tuning, or a piano or organ emulating it; short offbeat chords with the top voice in thirds or sixths",
+    "skeleton": "Left hand alternates root and fifth on the two beats; right hand plays short chords on the beat and the '&' of each beat, three notes, with the top voice moving in thirds or sixths; the comping is continuous and bright.",
+    "figure_length_bars": 2,
+    "repetition": "The offbeat comp repeats under a verse, with the top voice changing for each chord",
+    "variation": "The offbeat moves to the 'a' of each beat, the chord adds the ninth, the left hand walks up to the fifth",
+    "phrase_ends": "A one-beat chord push in the last beat of bar 4; a two-beat climb at bar 8 into the refrain",
+    "sections": {
+      "intro": "Accordion alone for 2 to 4 bars, then the zabumba enters",
+      "verse": "Offbeat chords under the melody, left hand on root and fifth",
+      "pre_chorus": "The offbeats double and the left hand walks",
+      "chorus": "Louder offbeat chords, the top voice in sixths, a short turn at the end",
+      "bridge": "Long chords or a minor-key detour",
+      "breakdown": "A stop-time bar, then the trio re-enters",
+      "solo": "The accordion solos with the left hand keeping the bom",
+      "outro": "A final chord on beat 1 with the zabumba"
+    },
+    "dynamics": "Left hand 7 to 8, right hand 6 to 7, the offbeat chords shorter and brighter than the baião's held chord",
+    "register": "MIDI 48..86 (C3 to D6; middle C = 60 = C3)",
+    "harmony": "Three-note chords in thirds and sixths, with occasional ninths; the accordion answers the voice rather than filling continuously",
+    "interplay": "Leaves the zabumba's bom and tá and the triangle's sixteenths alone; answers the vocal on the offbeats",
+    "fake_signs": [
+      "Sustained pads instead of short offbeat chords",
+      "A piano comping on the beat rather than between the beats",
+      "Both hands in the same register, muddying the melody",
+      "A soft, classical accordion tone with no bite",
+      "No left-hand root-fifth alternation"
+    ],
+    "references": [
+      {
+        "artist": "Luiz Gonzaga",
+        "title": "Asa Branca",
+        "why": "The accordion's offbeat answers under the melody"
+      },
+      {
+        "artist": "Dominguinhos",
+        "title": "Eu Só Quero um Xodó",
+        "why": "A modern forró with a busy accordion comp"
+      },
+      {
+        "artist": "Elba Ramalho",
+        "title": "De Volta pro Aconchego",
+        "why": "A stage forró with the accordion pushing the refrain"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "skeleton, interplay, fake_signs"
+      },
+      {
+        "source": "John P. Murphy, Music in Brazil, 2006",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated forró keyboard method or dataset found; the accordion role is inferred from the genre literature and recordings, so its sections, variation and phrase ends are low confidence",
+        "url": "",
+        "supports": "sections, variation, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Brazilian/Keys/mpb",
+    "genre": "Brazilian",
+    "instrument": "Keys",
+    "style": "mpb",
+    "app_id": null,
+    "also_called": [
+      "música popular brasileira piano",
+      "musica popular brasileira piano"
+    ],
+    "era_region": "Brazil, 1965 to present",
+    "tempo_bpm": [
+      62,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the time follows the lyric, with rubato sections",
+    "setup": "Acoustic piano with a warm, dark tone and the pedal used for legato; the piano is often the lead harmonic and melodic instrument",
+    "skeleton": "Left hand plays root and fifth, or a tenth, in half notes; right hand plays four-note voicings (3, 5, 7, 9) with the melody on top, moving between block chords and arpeggios; the harmony is through-composed, so each bar gets its own voicing.",
+    "figure_length_bars": 2,
+    "repetition": "The figure changes with the harmony and the lyric; MPB avoids a fixed loop",
+    "variation": "An arpeggio replaces a block chord, the left hand moves to a pedal, the right hand drops out under a rubato line",
+    "phrase_ends": "A one-beat arpeggio or chord push in the last beat of bar 4; a wider voicing and a short cadence at bar 8",
+    "sections": {
+      "intro": "Solo piano, often rubato, stating the harmonic world",
+      "verse": "Sparse two-hand comp, pedal for legato, melody in the top voice",
+      "pre_chorus": "The right hand moves to eighth-note chords and the left hand climbs",
+      "chorus": "Fuller voicings, wider register, a counterline under the voice",
+      "bridge": "A harmonic detour, often modal or chromatic, with the left hand in octaves",
+      "breakdown": "Piano and voice alone, no tempo",
+      "solo": "The piano takes the melody over the comp",
+      "outro": "A short tag, a held chord, or a fade on the piano figure"
+    },
+    "dynamics": "Left hand 5 to 8, right hand 5 to 8, the melody note slightly stronger than the inner voices",
+    "register": "MIDI 36..90 (C2 to F#6; middle C = 60 = C3)",
+    "harmony": "Extended and altered voicings: maj7, m9, m11, m7b5, altered dominants, slash chords and chromatic bass motion; rootless voicings where the bass carries the root",
+    "interplay": "Follows the vocal phrasing and the bass's inversions; leaves the middle register to the voice; the piano is the harmonic anchor when the guitar is absent",
+    "fake_signs": [
+      "Plain triads where the style depends on maj7, m9 and altered dominants",
+      "A fixed pop comp under a lyric that changes feel between sections",
+      "No rubato and no dynamic contrast",
+      "Both hands in the same octave, crowding the melody",
+      "A bright, percussive attack in a style that is mostly legato"
+    ],
+    "references": [
+      {
+        "artist": "Chico Buarque",
+        "title": "Construção",
+        "why": "Through-composed harmony and a piano that follows the words"
+      },
+      {
+        "artist": "Milton Nascimento",
+        "title": "Travessia",
+        "why": "Rubato verses and wide, modally colored voicings"
+      },
+      {
+        "artist": "Djavan",
+        "title": "Flor de Lis",
+        "why": "Chromatic bass motion and extended chords"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "skeleton, interplay, fake_signs"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony, register"
+      },
+      {
+        "source": "No dedicated MPB keyboard method or dataset found; the piano role is learned from recordings and general jazz-piano technique, so sections, variation and phrase ends are low confidence",
+        "url": "",
+        "supports": "sections, variation, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Brazilian/Keys/samba-funk",
+    "genre": "Brazilian",
+    "instrument": "Keys",
+    "style": "samba-funk",
+    "app_id": null,
+    "also_called": [
+      "samba rock keys",
+      "samba funk keys"
+    ],
+    "era_region": "Brazil, 1970 to present",
+    "tempo_bpm": [
+      95,
+      120
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; a light long-short lilt on the ghosted chords, with the backbeat straight",
+    "setup": "Rhodes or Clavinet through a wah or a bright amp, short envelope, no reverb; organ pad optional",
+    "skeleton": "Left hand plays shell voicings (root and b7) in syncopated 16ths; right hand plays four-note clusters (3, 5, b7, 9) on the same accents as the bass; the sound is Rhodes or Clavinet with a short envelope.",
+    "figure_length_bars": 1,
+    "repetition": "The stab pattern repeats under a verse, with the voicing changing for each chord",
+    "variation": "A dead note or a muted stab replaces a chord, the right hand moves to the offbeat, the left hand drops out for a bar",
+    "phrase_ends": "A one-beat stab push in the last beat of bar 4; a two-beat climb at bar 8 into the chorus",
+    "sections": {
+      "intro": "Keys tacet or a single sustained chord under the bass riff",
+      "verse": "Short syncopated stabs on the same accents as the bass",
+      "pre_chorus": "The stabs double and the left hand adds the ninth",
+      "chorus": "Fuller clusters, a wah or brighter sound, a short fill at the end",
+      "bridge": "A samba break or a sustained organ pad",
+      "breakdown": "Keys drop out; bass and drums alone",
+      "solo": "The stabs continue under a guitar or horn solo",
+      "outro": "A final stab with the band, or a fade"
+    },
+    "dynamics": "Stabs 6 to 8, dead notes 3 to 4, the first stab of a bar stronger",
+    "register": "MIDI 40..88 (E2 to E6; middle C = 60 = C3)",
+    "harmony": "Shell voicings (root and b7) in the left hand and four-note clusters (3, 5, b7, 9) in the right; sevenths and ninths are essential",
+    "interplay": "Shares the accent map with the bass and kick, leaves the snare ghosts and the vocal clear, and stops when the horns enter",
+    "fake_signs": [
+      "Sustained pads where the style wants short stabs",
+      "Root-position triads with no seventh or ninth",
+      "A clean digital piano with no wah or bite",
+      "Stabs that do not line up with the bass accents",
+      "Keys and horns filling the same midrange at once"
+    ],
+    "references": [
+      {
+        "artist": "Banda Black Rio",
+        "title": "Maria Fumaça",
+        "why": "Rhodes and Clavinet stabs locked to a samba-funk bass"
+      },
+      {
+        "artist": "Jorge Ben",
+        "title": "Ponta de Lança Africano (Umbabarauma)",
+        "why": "A syncopated keyboard layer under a samba groove"
+      },
+      {
+        "artist": "Tim Maia",
+        "title": "Sossego",
+        "why": "Brazilian soul-funk with bright, short chord stabs"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Chris McGowan and Ricardo Pessanha, The Brazilian Sound, 1998",
+        "url": "",
+        "supports": "skeleton, interplay, fake_signs"
+      },
+      {
+        "source": "Mark Levine, The Jazz Piano Book, 1989",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated samba-funk keyboard method or dataset found; the Rhodes and Clavinet role is inferred from recordings, so sections, variation and phrase ends are low confidence",
+        "url": "",
+        "supports": "sections, variation, phrase_ends"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  }
+]

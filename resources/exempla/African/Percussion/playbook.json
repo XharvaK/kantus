@@ -1,0 +1,783 @@
+[
+ {
+  "id": "African/Percussion/afrobeat",
+  "genre": "African",
+  "instrument": "Percussion",
+  "style": "afrobeat",
+  "app_id": null,
+  "also_called": [
+   "afro-beat percussion",
+   "fela percussion"
+  ],
+  "era_region": "Nigeria and Ghana, late 1960s to present",
+  "tempo_bpm": [
+   100,
+   120
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight 16ths, with a 12/8 bell cross-rhythm implied over the 4/4 pulse",
+  "setup": "Shekere, two or three congas or djembes, a dunun with a bell and the gbedu cowbell; hand-played, close-miked and dry.",
+  "skeleton": "The bell states the 12/8 cross-rhythm against the 4/4 pulse. The dunun marks the One, the 'and' of 2, beat 3 and the 'a' of 4, djembe bass answers on the 'e' of 2 and the 'and' of 3, tones fill the 'a' of 1, the 'a' of 2, the 'a' of 3 and the 'and' of 4, and slaps land on the 'and' of 1, the 'e' of 3 and the 'e' of 4. Shekere keeps 16ths underneath.",
+  "figure_length_bars": 2,
+  "repetition": "The bell and shekere repeat for a whole vamp, 16 or 32 bars at a time, and the hand drums are the only parts that speak.",
+  "variation": "Djembe players trade one stroke per cycle, usually the second slap moving between the 'e' and the 'and' of 3, while the bell stays fixed.",
+  "phrase_ends": "Every fourth cycle the dunun adds the 'a' of 4 and the djembes leave beat 4 open for the horn answer.",
+  "sections": {
+   "intro": "Bell and shekere alone, dunun joins after four bars",
+   "verse": "Full interlock under the vocal, slaps soft",
+   "pre_chorus": "Dunun doubles the 'and' of 2, djembes thin to bass and tone",
+   "chorus": "Slaps accent the horn riff, shekere brighter",
+   "bridge": "Hand drums only, bell drops out",
+   "breakdown": "Djembe feature, shekere keeps time",
+   "solo": "Percussion answers the sax phrases",
+   "outro": "Layers drop one by one, bell last"
+  },
+  "dynamics": "Ghosted tones at 2-3, normal strokes at 5-6, slaps and bell at 7-8; the dunun never drops below 6.",
+  "register": "n/a",
+  "harmony": "Unpitched; the djembe bass is tuned a fourth below the tone so the two strokes read as one voice.",
+  "interplay": "Bell against shekere, dunun against bass, slaps in the holes left by the horn riff; the kit is free to answer the bell.",
+  "fake_signs": [
+   "The same velocity on bell and shekere",
+   "Djembe slaps on every beat",
+   "A fill at the end of every four bars",
+   "A quantised shekere with no 12/8 lean"
+  ],
+  "references": [
+   {
+    "artist": "Fela Kuti",
+    "title": "Zombie",
+    "why": "Bell and shekere layer under the horn riff"
+   },
+   {
+    "artist": "Fela Kuti",
+    "title": "Water No Get Enemy",
+    "why": "Dunun and bass conversation through the vamp"
+   },
+   {
+    "artist": "Tony Allen",
+    "title": "No Accommodation for Lagos",
+    "why": "Hand drums answering the kit"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Tony Allen with Michael E. Veal, Tony Allen: An Autobiography of the Master Drummer of Afrobeat, 2013",
+    "url": "",
+    "supports": "skeleton, sections"
+   },
+   {
+    "source": "Michael E. Veal, Fela: The Life and Times of an African Musical Icon, 2000",
+    "url": "",
+    "supports": "interplay, era_region"
+   },
+   {
+    "source": "John Miller Chernoff, African Rhythm and African Sensibility, 1979",
+    "url": "",
+    "supports": "interplay, dynamics"
+   },
+   {
+    "source": "Global Grooves Rhythm Dataset v1.0, Trump et al., 2026",
+    "url": "https://zenodo.org/records/22058189",
+    "supports": "skeleton"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "African/Percussion/afrobeats",
+  "genre": "African",
+  "instrument": "Percussion",
+  "style": "afrobeats",
+  "app_id": null,
+  "also_called": [
+   "afrobeats pop percussion",
+   "lagos pop percussion"
+  ],
+  "era_region": "Lagos and Accra, 2010s to present",
+  "tempo_bpm": [
+   95,
+   115
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight 16ths with a light push, no triplet swing",
+  "setup": "A large shekere or gourd shaker, a woodblock or small cowbell, claves and one low conga; short, dry and mixed close under the vocal.",
+  "skeleton": "Shekere runs even 16ths with a light accent on each beat. The woodblock answers on the 'and' of 2 and the 'and' of 4, the clave plays beat 1, the 'a' of 1, the 'and' of 2, the 'and' of 3 and beat 4, and the low conga marks beat 2 and beat 4.",
+  "figure_length_bars": 1,
+  "repetition": "The shaker and woodblock loop for the whole record; the kit's clap on beat 3 is the anchor and the percussion never competes with it.",
+  "variation": "One woodblock stroke moves per eight bars, usually from the 'and' of 4 to the 'e' of 4, and the shaker accent follows the vocal phrase.",
+  "phrase_ends": "The last bar of a section drops the clave and leaves only shaker and one conga pickup.",
+  "sections": {
+   "intro": "Shaker and woodblock loop, filtered",
+   "verse": "Clave and low conga under the vocal, shaker low",
+   "pre_chorus": "Shaker thickens, woodblock doubles",
+   "chorus": "Full loop, shaker bright, clave louder",
+   "bridge": "Shaker alone or out",
+   "breakdown": "Shaker and voice, one conga answer",
+   "solo": "Loop under the instrumental hook",
+   "outro": "Loop thins to shaker, stop on the One"
+  },
+  "dynamics": "Shaker at 4 with beat accents at 5, woodblock 5-6, clave 5-6, conga 4-5; nothing above 7.",
+  "register": "n/a",
+  "harmony": "Unpitched; the low conga is tuned above the kick so the two do not mask each other.",
+  "interplay": "The layer locks to the kit's clap on beat 3 and leaves the 16th before it to the vocal; it never doubles the kick cell.",
+  "fake_signs": [
+   "A busy 16th conga under the vocal",
+   "Shaker with a heavy accent on every 16th",
+   "A percussion fill at the end of each 8 bars",
+   "Clave and woodblock playing the same figure"
+  ],
+  "references": [
+   {
+    "artist": "Burna Boy",
+    "title": "Ye",
+    "why": "Shaker and woodblock sitting under the vocal"
+   },
+   {
+    "artist": "Davido",
+    "title": "Fall",
+    "why": "Clave answer inside the hook"
+   },
+   {
+    "artist": "Wizkid",
+    "title": "Ojuelegba",
+    "why": "Sparse percussion with one conga voice"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+    "url": "",
+    "supports": "era_region"
+   },
+   {
+    "source": "No dedicated afrobeats percussion method or transcription found; the loop is read from released recordings and production practice",
+    "url": "",
+    "supports": "skeleton, sections, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "low",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "African/Percussion/highlife",
+  "genre": "African",
+  "instrument": "Percussion",
+  "style": "highlife",
+  "app_id": null,
+  "also_called": [
+   "high-life bell",
+   "dance-band highlife percussion"
+  ],
+  "era_region": "Ghana, 1920s to 1990s; palm-wine and dance-band eras",
+  "tempo_bpm": [
+   104,
+   124
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight 8ths on the bell, with the palm-wine lilt carried by the guitar rather than by swing",
+  "setup": "Cowbell, a gourd rattle, claves and one conga; light and dry, with the bell high enough to cut through the guitars.",
+  "skeleton": "The bell plays an 8th-note cycle with the accent on beats 1 and 3 and softer strokes between. The rattle answers on the even 16ths, the claves mark the 'a' of 1 and the 'e' of 4, and the conga plays four soft offbeats on the 'e' of each beat.",
+  "figure_length_bars": 2,
+  "repetition": "Bell and rattle run for the whole number; the bell pattern is the signpost that tells the band where the cycle turns.",
+  "variation": "The conga drops one of its four offbeats in every second bar, and the claves answer the guitar mainline instead of marking the bar.",
+  "phrase_ends": "The last two beats of an eight-bar phrase go to bell alone, then the full layer returns on the One.",
+  "sections": {
+   "intro": "Bell alone, rattle and claves after four bars",
+   "verse": "Light layer under the vocal, conga at 4",
+   "pre_chorus": "Bell doubles its accent, rattle thicker",
+   "chorus": "Full layer, bell at 8, claves answer the horns",
+   "bridge": "Claves and bell only",
+   "breakdown": "Bell and voices",
+   "solo": "Layer under the guitar solo, conga busier",
+   "outro": "Bell and rattle thin, final hit"
+  },
+  "dynamics": "Bell accents 7-8 on beats 1 and 3 and 5 elsewhere, rattle 3-4, claves 5, conga 4.",
+  "register": "n/a",
+  "harmony": "Unpitched; the bell is chosen for a bright pitch that sits above the guitar mainline.",
+  "interplay": "The bell marks the cycle the guitar mainline implies, the rattle fills the 16ths the guitar leaves, and nothing doubles the kit's backbeat.",
+  "fake_signs": [
+   "A rock backbeat under a light bell",
+   "Rattle on every 16th at one velocity",
+   "The bell accenting every 8th equally",
+   "A conga fill at every phrase end"
+  ],
+  "references": [
+   {
+    "artist": "E.T. Mensah",
+    "title": "All for You",
+    "why": "Bell marking the dance-band cycle"
+   },
+   {
+    "artist": "Prince Nico Mbarga",
+    "title": "Sweet Mother",
+    "why": "Rattle and bell under the guitar mainline"
+   },
+   {
+    "artist": "Osibisa",
+    "title": "Sunshine Day",
+    "why": "Percussion layer in a later highlife band"
+   }
+  ],
+  "sources": [
+   {
+    "source": "John Collins, Highlife Time, 1994",
+    "url": "",
+    "supports": "skeleton, sections, interplay"
+   },
+   {
+    "source": "J.H. Kwabena Nketia, The Music of Africa, 1974",
+    "url": "",
+    "supports": "interplay, dynamics"
+   },
+   {
+    "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+    "url": "",
+    "supports": "era_region"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "African/Percussion/juju",
+  "genre": "African",
+  "instrument": "Percussion",
+  "style": "juju",
+  "app_id": null,
+  "also_called": [
+   "dundun percussion",
+   "juju talking drum"
+  ],
+  "era_region": "Nigeria, 1960s to 1980s",
+  "tempo_bpm": [
+   104,
+   124
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight 16ths, the speech inflection comes from the drum, not from swing",
+  "setup": "Shekere, a dundun talking drum, a small bell and claves; the drum is close and vocal, the shekere wide and soft.",
+  "skeleton": "Shekere runs continuous 16ths with the accent on beats 1 and 3. The dundun speaks seven strokes from beat 1 to the 'a' of 4. The bell answers on the 'a' of 1 and the 'a' of 3, and the claves on the 'e' of 2 and the 'e' of 4.",
+  "figure_length_bars": 2,
+  "repetition": "Shekere and bell repeat without change for minutes; the dundun is the only part that varies, because it carries the speech.",
+  "variation": "The dundun repeats its phrase with one pitch bend per cycle and swaps the beat-4 stroke for the 'a' of 4 when the vocal phrase ends.",
+  "phrase_ends": "The dundun answers the last vocal syllable, then the shekere alone carries the next bar.",
+  "sections": {
+   "intro": "Shekere and guitars, dundun calls",
+   "verse": "Shekere and dundun in the gaps, bell soft",
+   "pre_chorus": "Dundun answers every vocal line",
+   "chorus": "Full layer, dundun in the gaps, claves louder",
+   "bridge": "Dundun feature with shekere only",
+   "breakdown": "Voices and shekere",
+   "solo": "Shekere and bell under the guitar",
+   "outro": "Dundun says goodbye, final hit"
+  },
+  "dynamics": "Shekere 4-5, bell 5-6, claves 4, dundun 6-8 with the squeeze stroke at 9.",
+  "register": "n/a",
+  "harmony": "The dundun is pitched speech: its head is tuned to the tonic and fifth, and the strokes bend between them.",
+  "interplay": "Shekere carries the grid, dundun talks over it, bell and claves answer the guitar interlock; the kit is a small frame and never plays a backbeat.",
+  "fake_signs": [
+   "A loud snare backbeat over the dundun",
+   "Shekere quantised to 8ths",
+   "A dundun pattern with no pitch movement",
+   "Bell and claves doubling each other"
+  ],
+  "references": [
+   {
+    "artist": "King Sunny Ade",
+    "title": "Synchro System",
+    "why": "Dundun speech over the guitar interlock"
+   },
+   {
+    "artist": "King Sunny Ade",
+    "title": "Ja Funmi",
+    "why": "Shekere 16ths under the vocal"
+   },
+   {
+    "artist": "Ebenezer Obey",
+    "title": "Aimasiko",
+    "why": "Bell and claves answering the drum"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Christopher Alan Waterman, Juju: A Social History and Ethnography of an African Popular Music, 1990",
+    "url": "",
+    "supports": "skeleton, sections, interplay"
+   },
+   {
+    "source": "J.H. Kwabena Nketia, The Music of Africa, 1974",
+    "url": "",
+    "supports": "interplay, dynamics"
+   },
+   {
+    "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+    "url": "",
+    "supports": "era_region"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "African/Percussion/soukous",
+  "genre": "African",
+  "instrument": "Percussion",
+  "style": "soukous",
+  "app_id": null,
+  "also_called": [
+   "sebene percussion",
+   "congo rumba percussion"
+  ],
+  "era_region": "Congo, 1970s to 1990s",
+  "tempo_bpm": [
+   118,
+   138
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight 16ths with a hard forward drive",
+  "setup": "Cowbell, a large shaker, claves and two congas; bright and dry, with the congas tuned high for the sebene.",
+  "skeleton": "The bell marks the One and the 'and' of every beat. The shaker runs 16ths with a beat accent, the claves play beats 1 to 4, and the congas answer on the 'e' of each beat.",
+  "figure_length_bars": 2,
+  "repetition": "Bell, shaker and claves lock for the whole sebene; the congas are the part that answers the guitars.",
+  "variation": "The congas move one answer per four bars, usually from the 'e' of 4 to the 'and' of 4, and the bell drops its offbeat for one bar before the vocal returns.",
+  "phrase_ends": "The last bar of a sebene phrase leaves the 'and' of 4 to the bell and the congas, then everything lands on the One.",
+  "sections": {
+   "intro": "Rumba layer, bell and shaker",
+   "verse": "Light layer under the vocal, congas low",
+   "pre_chorus": "Bell doubles, congas answer the guitar break",
+   "chorus": "Full sebene layer, shaker bright",
+   "bridge": "Conga feature",
+   "breakdown": "Bell and shaker only",
+   "solo": "Full layer under the guitar solo",
+   "outro": "Layer thins, stop on the One"
+  },
+  "dynamics": "Bell 6-7 on the offbeats and 8 on the One, shaker 4-5, claves 5, congas 6-7.",
+  "register": "n/a",
+  "harmony": "Unpitched; the congas are tuned to the tonic and fifth so their answers sit inside the guitar interlock.",
+  "interplay": "The bell and shaker drive the sebene while the congas answer the guitars; the kit keeps the backbeat and the percussion stays off it.",
+  "fake_signs": [
+   "A soft pop backbeat under the sebene",
+   "Shaker on 8ths when the guitars play 16ths",
+   "A conga fill at every phrase end",
+   "Bell and claves on the same offbeat"
+  ],
+  "references": [
+   {
+    "artist": "Franco and le TPOK Jazz",
+    "title": "Mario",
+    "why": "Bell and shaker under the sebene"
+   },
+   {
+    "artist": "Kanda Bongo Man",
+    "title": "Kwasa Kwasa",
+    "why": "Conga answers inside a fast sebene"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Gary Stewart, Rumba on the River: A History of the Popular Music of the Two Congos, 2000",
+    "url": "",
+    "supports": "skeleton, sections"
+   },
+   {
+    "source": "Bob W. White, Rumba Rules: The Politics of Dance Music in Mobutu's Zaire, 2008",
+    "url": "",
+    "supports": "interplay, sections"
+   },
+   {
+    "source": "Graeme Ewens, Congo Colossus: The Life and Legacy of Franco and OK Jazz, 1994",
+    "url": "",
+    "supports": "era_region, sections"
+   }
+  ],
+  "confidence": {
+   "skeleton": "medium",
+   "sections": "medium",
+   "interplay": "medium"
+  }
+ },
+ {
+  "id": "African/Percussion/mbalax",
+  "genre": "African",
+  "instrument": "Percussion",
+  "style": "mbalax",
+  "app_id": null,
+  "also_called": [
+   "sabar percussion",
+   "tama and sabar"
+  ],
+  "era_region": "Senegal, 1970s to present",
+  "tempo_bpm": [
+   112,
+   128
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight 16ths with a sabar phrasing that implies 12/8 inside the bar",
+  "setup": "Sabar family (nder, mbung mbung, col) played on djembe-style bass, tone and slap strokes, plus a tama talking drum and a light shaker; close and dry.",
+  "skeleton": "The col marks beat 1, the 'and' of 2, beat 3 and the 'and' of 4. The nder tone answers on the 'and' of 1, beat 2, the 'and' of 3 and beat 4, and the nder slap lands on the 'a' of 2 and the 'a' of 4. The tama speaks six strokes from beat 1 to the 'e' of 4. The shaker keeps 8ths.",
+  "figure_length_bars": 2,
+  "repetition": "The col and shaker hold the cycle; the nder and tama are conversational and repeat only in the verse.",
+  "variation": "The nder swaps its beat-4 tone for the 'a' of 3 and the tama adds a squeeze stroke when the vocal phrase lands.",
+  "phrase_ends": "The last bar of a chorus leaves the 'and' of 4 to the tama alone, then the full sabar layer returns.",
+  "sections": {
+   "intro": "Sabar and tama alone, shaker after four bars",
+   "verse": "Steady layer under the vocal, nder in the gaps",
+   "pre_chorus": "Sabar builds, tama busier",
+   "chorus": "Full layer, nder answers the vocal",
+   "bridge": "Tama feature, col and shaker only",
+   "breakdown": "Sabar only",
+   "solo": "Sabar under the sax",
+   "outro": "Layer thins to tama, final hit"
+  },
+  "dynamics": "Col 6-7, nder tones 5-6, slaps 7-8, tama 7-8, shaker 4.",
+  "register": "n/a",
+  "harmony": "Unpitched; the tama is tuned to speech pitches and the sabar heads carry the tonic and fifth.",
+  "interplay": "The kit keeps a plain pulse and the sabar owns the 16th syncopation; the tama answers the vocal, never the kit.",
+  "fake_signs": [
+   "The kit playing the sabar part",
+   "A fixed tama pattern with no speech inflection",
+   "Shaker on every 16th",
+   "A rock fill at every phrase end"
+  ],
+  "references": [
+   {
+    "artist": "Youssou N'Dour",
+    "title": "Immigres",
+    "why": "Sabar conversation under the vocal"
+   },
+   {
+    "artist": "Youssou N'Dour",
+    "title": "Set",
+    "why": "Tama answers inside the chorus"
+   },
+   {
+    "artist": "Etoile de Dakar",
+    "title": "Thiely",
+    "why": "Early mbalax sabar layer"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+    "url": "",
+    "supports": "era_region, sections"
+   },
+   {
+    "source": "No dedicated mbalax percussion method in English; the sabar layer is read from recordings and from the genre literature",
+    "url": "",
+    "supports": "skeleton, interplay"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "African/Percussion/amapiano",
+  "genre": "African",
+  "instrument": "Percussion",
+  "style": "amapiano",
+  "app_id": null,
+  "also_called": [
+   "log-drum percussion",
+   "piano percussion"
+  ],
+  "era_region": "South Africa, 2016 to present",
+  "tempo_bpm": [
+   110,
+   115
+  ],
+  "meters": [
+   {
+    "meter": "4/4",
+    "grouping": "4+4+4+4"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; straight 16ths, laid back, no swing",
+  "setup": "A large shaker, a woodblock or rim click and claves; no hand drum in the classic line-up, everything short and dry.",
+  "skeleton": "The shaker runs continuous 16ths at one soft level with a small accent on beats 1 and 3. The woodblock marks the 'a' of 1 and the 'a' of 3, and the claves answer on the 'a' of 2 and the 'a' of 4. Nothing else: the log drum and the kick own the low end.",
+  "figure_length_bars": 1,
+  "repetition": "The shaker loops for the whole track; the woodblock is the only part that moves, and only between sections.",
+  "variation": "The woodblock drops out for the four bars before a drop and returns with the claves on the 'a' of 4.",
+  "phrase_ends": "The last bar before a drop leaves the shaker alone for the final beat.",
+  "sections": {
+   "intro": "Shaker and woodblock, filtered",
+   "verse": "Shaker under the vocal, woodblock soft",
+   "pre_chorus": "Shaker thickens, woodblock out for one bar",
+   "chorus": "Full layer, woodblock and claves",
+   "bridge": "Shaker alone or out",
+   "breakdown": "Shaker only",
+   "solo": "Full layer under the log-drum solo",
+   "outro": "Shaker thins, stop"
+  },
+  "dynamics": "Shaker 3-4, woodblock 4-5, claves 4; the layer never rises above the vocal.",
+  "register": "n/a",
+  "harmony": "Unpitched; the shaker and woodblock are chosen to sit above the log drum without masking it.",
+  "interplay": "The shaker is the only constant; the woodblock answers the rim on 2 and 4, and the claves stay out of the log drum's three-note cell.",
+  "fake_signs": [
+   "A busy conga part under a log-drum track",
+   "Shaker with hard accents on every 16th",
+   "A percussion fill into every drop",
+   "Woodblock doubling the rim click"
+  ],
+  "references": [
+   {
+    "artist": "Kabza De Small and DJ Maphorisa",
+    "title": "eMcimbini",
+    "why": "Shaker under the log-drum cell"
+   },
+   {
+    "artist": "MFR Souls",
+    "title": "Love You Tonight",
+    "why": "Sparse percussion in the drop"
+   },
+   {
+    "artist": "Kabza De Small",
+    "title": "Sponono",
+    "why": "Woodblock answer against the rim"
+   }
+  ],
+  "sources": [
+   {
+    "source": "No dedicated amapiano percussion method or transcription found; the shaker and woodblock are read from released recordings and South African production practice",
+    "url": "",
+    "supports": "skeleton, interplay"
+   },
+   {
+    "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+    "url": "",
+    "supports": "sections, dynamics"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "African/Percussion/ethio-jazz",
+  "genre": "African",
+  "instrument": "Percussion",
+  "style": "ethio-jazz",
+  "app_id": null,
+  "also_called": [
+   "kebero layer",
+   "ethiopian jazz percussion"
+  ],
+  "era_region": "Ethiopia, 1960s to present",
+  "tempo_bpm": [
+   84,
+   112
+  ],
+  "meters": [
+   {
+    "meter": "6/8",
+    "grouping": "6+6"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; a genuine 6/8 on a 12-step grid, not a triplet shuffle",
+  "setup": "Kebero (conical hand drum) on the bass and tone lanes, a small shaker and a cowbell; warm and roomy, under the horns.",
+  "skeleton": "The kebero bass marks the first and second dotted-quarter beats and the 4th 16th of each group. The kebero tone answers on the 3rd and 5th 16th of each group. The shaker keeps 8ths, and the bell marks the two dotted quarters with a softer answer on the 4th 16th.",
+  "figure_length_bars": 2,
+  "repetition": "The 6/8 cycle repeats without variation for a whole solo; the kebero is a timekeeper here, not a soloist.",
+  "variation": "One tone stroke per four cycles moves from the 5th to the 6th 16th of a group, and the bell drops out for a bar under the piano solo.",
+  "phrase_ends": "The last bar of the head leaves the second group to the shaker, then the kebero returns on the next cycle.",
+  "sections": {
+   "intro": "Shaker and bell, kebero after four bars",
+   "verse": "Light 6/8 under the vocal",
+   "pre_chorus": "Kebero adds the 6th 16th",
+   "chorus": "Full cycle, bell louder",
+   "bridge": "Kebero and shaker under the organ",
+   "breakdown": "Hand drums and bass",
+   "solo": "Cycle under the sax",
+   "outro": "Shaker alone, stop on the tonic"
+  },
+  "dynamics": "Bass strokes 7-8, tone 5-6, shaker 4, bell 6-7.",
+  "register": "n/a",
+  "harmony": "Unpitched; the kebero is tuned to the tonic so the bass strokes sit under the horn head.",
+  "interplay": "The kebero doubles the bass ostinato's two dotted quarters and leaves the 16ths between them to the shaker; the kit plays light ride and snare.",
+  "fake_signs": [
+   "A 4/4 rock beat under a 6/8 head",
+   "Kebero playing every 16th",
+   "A fill at the end of each cycle",
+   "Bell and shaker on the same strokes"
+  ],
+  "references": [
+   {
+    "artist": "Mulatu Astatke",
+    "title": "Yegelle Tezeta",
+    "why": "Kebero under the vibraphone vamp"
+   },
+   {
+    "artist": "Mulatu Astatke",
+    "title": "Yekermo Sew",
+    "why": "6/8 cycle under the horn head"
+   },
+   {
+    "artist": "Hailu Mergia",
+    "title": "Tche Belew",
+    "why": "Hand percussion in a later ethio-jazz band"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Francis Falceto, Ethiopiques series liner notes, Buda Musique, 1994-2013",
+    "url": "",
+    "supports": "sections, era_region"
+   },
+   {
+    "source": "No dedicated ethio-jazz percussion method found; the kebero layer is read from the recordings and the liner notes",
+    "url": "",
+    "supports": "skeleton, interplay"
+   },
+   {
+    "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+    "url": "",
+    "supports": "era_region"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "medium",
+   "interplay": "low"
+  }
+ },
+ {
+  "id": "African/Percussion/gnawa",
+  "genre": "African",
+  "instrument": "Percussion",
+  "style": "gnawa",
+  "app_id": null,
+  "also_called": [
+   "qraqeb",
+   "gnawa iron"
+  ],
+  "era_region": "Morocco, rural gnawa and the 1960s fusion scene",
+  "tempo_bpm": [
+   92,
+   128
+  ],
+  "meters": [
+   {
+    "meter": "6/8",
+    "grouping": "6+6"
+   }
+  ],
+  "feel": "straight",
+  "swing": "none; a 6/8 cycle on a 12-step grid that thickens but never swings or speeds up",
+  "setup": "Qraqeb (iron castanets), a bendir or a low drum in fusion, and a woodblock; the iron is the lead percussion and sits bright.",
+  "skeleton": "The qraqeb keep a continuous metal pattern with a hard stroke on the first and seventh 16ths and light strokes between. The low drum marks the two dotted quarters, and the woodblock answers on the 4th and 10th 16ths. Nothing plays between the strokes.",
+  "figure_length_bars": 2,
+  "repetition": "The qraqeb pattern repeats for the whole cycle, sometimes for twenty minutes; density rises by adding voices, not by changing the iron.",
+  "variation": "The iron accents move from the first to the third 16th of a group when the guembri changes cycle, and the low drum drops out for one cycle.",
+  "phrase_ends": "The cycle does not cadence; the last bar of a movement slows and stops on the low drum.",
+  "sections": {
+   "intro": "Guembri call alone, qraqeb after four bars",
+   "verse": "Qraqeb and vocal response, low drum light",
+   "pre_chorus": "Iron doubles its accents",
+   "chorus": "Full trance layer",
+   "bridge": "Guembri solo over the iron",
+   "breakdown": "Voices and qraqeb",
+   "solo": "Iron under the guembri solo",
+   "outro": "Cycle slows, stops on the dum"
+  },
+  "dynamics": "Iron accents 7-8 on the dotted quarters and 4-5 between, low drum 6-7, woodblock 5.",
+  "register": "n/a",
+  "harmony": "Unpitched; the iron is pitched high and bright, and the low drum is tuned to the guembri's tonic.",
+  "interplay": "The iron is the grid, the low drum doubles the guembri's dum, the voices answer the call, and nothing plays between the strokes.",
+  "fake_signs": [
+   "A 4/4 rock beat under the iron",
+   "Qraqeb quantised into even 8ths with no accent",
+   "A tempo rise instead of a density rise",
+   "A fill at the end of every cycle"
+  ],
+  "references": [
+   {
+    "artist": "Maleem Mahmoud Ghania with Pharoah Sanders",
+    "title": "The Trance of Seven Colors",
+    "why": "Qraqeb under the guembri and sax"
+   },
+   {
+    "artist": "Randy Weston",
+    "title": "Blue Moses",
+    "why": "Gnawa rhythm inside a jazz band"
+   }
+  ],
+  "sources": [
+   {
+    "source": "Randy Weston with Willard Jenkins, African Rhythms: The Autobiography of Randy Weston, 2010",
+    "url": "",
+    "supports": "sections, interplay"
+   },
+   {
+    "source": "No dedicated gnawa percussion method found; the qraqeb pattern is read from recordings and from Weston's account",
+    "url": "",
+    "supports": "skeleton, interplay"
+   },
+   {
+    "source": "Simon Broughton, Mark Ellingham and Jon Lusk (eds.), The Rough Guide to World Music: Africa and the Middle East, 2006",
+    "url": "",
+    "supports": "era_region"
+   }
+  ],
+  "confidence": {
+   "skeleton": "low",
+   "sections": "low",
+   "interplay": "low"
+  }
+ }
+]

@@ -1,0 +1,765 @@
+[
+  {
+    "id": "Hip-Hop/Guitar/boom-bap",
+    "genre": "Hip-Hop",
+    "instrument": "Guitar",
+    "style": "boom-bap",
+    "app_id": null,
+    "also_called": [
+      "sample-chop-guitar",
+      "mpc-guitar-chop",
+      "muted-soul-guitar"
+    ],
+    "era_region": "US East Coast, about 1988-1998",
+    "tempo_bpm": [
+      85,
+      95
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "6+6+6+6"
+      }
+    ],
+    "feel": "swing",
+    "swing": "swung 16ths at about 55-62%; every chop is placed on the same triplet grid as the sampled break",
+    "setup": "A clean or lightly overdriven guitar sampled from a soul or funk record and chopped short, or a DI guitar with the tone rolled off; flatwound strings, short fades, no reverb",
+    "skeleton": "A two- or three-note minor shell (root, b3, b7) chopped on beat 1 and the '&' of 2, repeated on beat 3; the fretting hand damps every chop so the sample tail is cut. The last beat is left empty for the vocal.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar chop repeated with the drum loop; the same voicing and the same three hits",
+    "variation": "Every 4 bars one chop opens to a fifth or a ninth, or the last beat gets a single muted answer; never a new chord",
+    "phrase_ends": "Bar 3 ends with an open fifth on the 'a' of 3; bar 4 drops the third hit and lets the sample tail run into the next bar",
+    "sections": {
+      "intro": "Filtered guitar chop alone or with the loop",
+      "verse": "Three short minor-shell chops, last beat empty",
+      "pre_chorus": "No separate pre-chorus; the chop is filtered for two bars",
+      "chorus": "Four chops, one opened to a ninth, slightly brighter",
+      "bridge": "Guitar drops out or holds one filtered chord",
+      "breakdown": "One bar of naked chop",
+      "solo": "Chop under the DJ scratch",
+      "outro": "Chops thin out with the loop"
+    },
+    "dynamics": "Beat-1 chop at 6, the '&' of 2 at 5, beat 3 at 6; the sample tail is cut, so there are no ringing accents",
+    "register": "MIDI 45..76 (A2 to E5; middle C = 60 = C3)",
+    "harmony": "Minor shell voicings, root, b3 and b7; a fifth or ninth added only as a sample colour; no major thirds in a minor loop",
+    "interplay": "Locks to the sampled kick and snare, stays out of the vocal's middle register, and answers only at the end of a line",
+    "fake_signs": [
+      "Full six-string barre chords on every beat",
+      "Bright reverb tails on a dry sample chop",
+      "A new chord every bar instead of a loop",
+      "Guitar playing through the vocal's last word"
+    ],
+    "references": [
+      {
+        "artist": "Nas",
+        "title": "N.Y. State of Mind",
+        "why": "Filtered guitar and piano chop under the verse"
+      },
+      {
+        "artist": "Gang Starr",
+        "title": "Mass Appeal",
+        "why": "Short dry chord chops with wide space"
+      },
+      {
+        "artist": "Mobb Deep",
+        "title": "Shook Ones, Pt. II",
+        "why": "Dark, filtered sample texture"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Joseph G. Schloss, Making Beats: The Art of Sample-Based Hip-Hop, 2004",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Mark Katz, Groove Music: The Art and Culture of the Hip-Hop DJ, 2012",
+        "url": "",
+        "supports": "interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "No dedicated boom-bap guitar method or dataset found; the chop practice is reconstructed from sample-based recordings and production practice",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Hip-Hop/Guitar/g-funk",
+    "genre": "Hip-Hop",
+    "instrument": "Guitar",
+    "style": "g-funk",
+    "app_id": null,
+    "also_called": [
+      "west-coast-funk-guitar",
+      "wah-scratch",
+      "gfunk-guitar"
+    ],
+    "era_region": "US West Coast, about 1992-1998",
+    "tempo_bpm": [
+      90,
+      100
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light, long 16th about 55-60%; the scratches sit behind the grid and the backbeat is unhurried",
+    "setup": "A clean Strat or Tele through a wah and a bright amp, single-note funk lines with a compressed, glassy tone; no distortion, no reverb",
+    "skeleton": "Single-note funk: root on beat 1, dead-note scratches on the 16ths, fifth and ninth on the offbeats. The hand never stops moving; the dead notes are as loud as the pitches.",
+    "figure_length_bars": 1,
+    "repetition": "One-bar scratch pattern repeated; the pitch choices stay inside the chord",
+    "variation": "Every 4 bars the line climbs to the ninth on the 'a' of 4 or drops a scratch for a rest",
+    "phrase_ends": "Bar 4 ends with a fifth and ninth pickup; bar 8 repeats the pickup an octave down",
+    "sections": {
+      "intro": "Filtered guitar scratch under the lead motif",
+      "verse": "Single-note funk with dead notes, root-fifth-ninth",
+      "pre_chorus": "No separate pre-chorus; the guitar drops for two bars",
+      "chorus": "Denser 16ths and a brighter wah",
+      "bridge": "Guitar out; one chord under the 808",
+      "breakdown": "One bar of scratch and vocal",
+      "solo": "Funk line under the whiny lead",
+      "outro": "Scratch fades with the groove"
+    },
+    "dynamics": "Pitches at 6-7, dead notes at 3; accents on the '&' of 1 and the 'a' of 3, never on the backbeat",
+    "register": "MIDI 52..83 (E3 to B5; middle C = 60 = C3)",
+    "harmony": "Minor pentatonic and dorian lines; root, b3, 4, 5 and b7, with the ninth as the top colour",
+    "interplay": "Locks to the 808 and the dry snare, leaves the Rhodes in the middle, and answers the vocal on the offbeats",
+    "fake_signs": [
+      "Block chords instead of single-note funk",
+      "No dead notes, so the line sounds legato and fake",
+      "Distorted rock tone in a clean West Coast mix",
+      "Guitar playing the same octave as the whiny lead"
+    ],
+    "references": [
+      {
+        "artist": "Dr. Dre",
+        "title": "Nuthin' but a 'G' Thang",
+        "why": "Clean funk guitar under a lazy groove"
+      },
+      {
+        "artist": "2Pac",
+        "title": "California Love",
+        "why": "Wah guitar and a talk-box lead"
+      },
+      {
+        "artist": "Warren G",
+        "title": "Regulate",
+        "why": "Smooth guitar skank behind a deep 808"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Joseph G. Schloss, Making Beats: The Art of Sample-Based Hip-Hop, 2004",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "Ben Westhoff, Original Gangstas, 2016",
+        "url": "",
+        "supports": "era_region"
+      },
+      {
+        "source": "No dedicated G-funk guitar method or dataset found; the scratch pattern is reconstructed from West Coast recordings and funk guitar practice",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Hip-Hop/Guitar/southern-bounce",
+    "genre": "Hip-Hop",
+    "instrument": "Guitar",
+    "style": "southern-bounce",
+    "app_id": null,
+    "also_called": [
+      "bounce-chicken-pick",
+      "new-orleans-guitar",
+      "chant-guitar"
+    ],
+    "era_region": "US New Orleans, about 1991-2005",
+    "tempo_bpm": [
+      92,
+      104
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, the bounce comes from the offbeat placement rather than a swing percentage",
+    "setup": "A clean, slightly twangy guitar through a small amp, chicken-picked single notes; short decay, no reverb, mixed low behind the piano and chant",
+    "skeleton": "Chicken-picked root on the '&' of 1 and the 'e' of 2, with a fifth on the 'a' of 2, repeated on the '&' of 3 and the 'e' of 4 with a fifth on the 'a' of 4; the downbeat is always empty.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar riff repeated under the verse and chant",
+    "variation": "Every 4 bars the riff adds a sixth or drops the last chuck; the rhythm stays the same",
+    "phrase_ends": "Bar 4 ends with a fifth-to-root pull; bar 8 repeats it with a dead-note chuck",
+    "sections": {
+      "intro": "Guitar alone or with the chant",
+      "verse": "Offbeat chicken-pick under the piano stabs",
+      "pre_chorus": "No separate pre-chorus; the guitar drops for two bars",
+      "chorus": "Doubles the piano stabs, brighter",
+      "bridge": "Guitar trades with the brass",
+      "breakdown": "One bar of guitar and chant",
+      "solo": "Chicken-pick under the piano solo",
+      "outro": "Riff thins out and cuts with the chant"
+    },
+    "dynamics": "Offbeats at 5-6, dead notes at 3; the downbeat is always empty",
+    "register": "MIDI 48..79 (C3 to G5; middle C = 60 = C3)",
+    "harmony": "Major pentatonic and mixolydian; root, 3, 5 and 6, with a b7 passing tone",
+    "interplay": "Locks to the piano stabs and the clap, leaves the downbeat to the kick, and answers the chant",
+    "fake_signs": [
+      "Strummed chords on the downbeat",
+      "Long sustained notes in a staccato bounce",
+      "Guitar fighting the piano in the same register",
+      "No dead-note chucks between the pitches"
+    ],
+    "references": [
+      {
+        "artist": "Juvenile",
+        "title": "Back That Azz Up",
+        "why": "Offbeat guitar under a bounce chant"
+      },
+      {
+        "artist": "Master P",
+        "title": "Make 'Em Say Uhh!",
+        "why": "Guitar doubling brass stabs"
+      },
+      {
+        "artist": "Hot Boys",
+        "title": "I Need a Hot Girl",
+        "why": "Fast chicken-pick under a chant"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Joseph G. Schloss, Making Beats: The Art of Sample-Based Hip-Hop, 2004",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated Southern-bounce guitar method or dataset found; the offbeat riff is reconstructed from New Orleans recordings and general guitar practice",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Hip-Hop/Guitar/trap",
+    "genre": "Hip-Hop",
+    "instrument": "Guitar",
+    "style": "trap",
+    "app_id": null,
+    "also_called": [
+      "dark-pluck-guitar",
+      "trap-guitar-loop",
+      "filtered-guitar"
+    ],
+    "era_region": "US Atlanta, about 2003-present",
+    "tempo_bpm": [
+      130,
+      160
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, felt half at 65-80 BPM, no swing",
+    "setup": "A dark, plucked guitar or a sampled guitar loop, low-pass filtered and narrow; long decay, no bright top, mono",
+    "skeleton": "A single-note minor motif on beat 1, held for a beat, answered by a b3 on beat 4; the middle of the bar is empty. The loop changes only when the section changes.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar motif repeated for the whole verse",
+    "variation": "Every 4 bars the answer moves from b3 to 4 or the second bar drops the answer entirely",
+    "phrase_ends": "Bar 8 leaves the last beat silent so the 808 and vocal carry the join",
+    "sections": {
+      "intro": "Filtered guitar motif alone under the bell",
+      "verse": "Sparse motif with a held root and a b3 answer",
+      "pre_chorus": "No separate pre-chorus; the guitar drops for two bars",
+      "chorus": "Motif doubles an octave up, still sparse",
+      "bridge": "Guitar out; one held note",
+      "breakdown": "One bar of guitar and vocal tag",
+      "solo": "Motif under the bell line",
+      "outro": "Motif cuts with the beat"
+    },
+    "dynamics": "Root at 5, answer at 4; no accents, no strums",
+    "register": "MIDI 45..76 (A2 to E5; middle C = 60 = C3)",
+    "harmony": "Natural minor; root, b3, 4 and 5, with b7 as the only extension; no major thirds",
+    "interplay": "Leaves the middle for the vocal and the low end for the 808; the guitar sits above the bell or below it, never in the same octave",
+    "fake_signs": [
+      "Busy strummed chords under a sparse trap verse",
+      "Bright clean guitar with reverb",
+      "A new chord every bar",
+      "Guitar in the same octave as the vocal"
+    ],
+    "references": [
+      {
+        "artist": "T.I.",
+        "title": "24's",
+        "why": "Sparse dark guitar under an early trap beat"
+      },
+      {
+        "artist": "Future",
+        "title": "Mask Off",
+        "why": "Filtered pluck loop over a dark minor bed"
+      },
+      {
+        "artist": "Migos",
+        "title": "Versace",
+        "why": "Minimal loop with rolling hats"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Joseph G. Schloss, Making Beats: The Art of Sample-Based Hip-Hop, 2004",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated trap guitar method or dataset found; the dark loop is reconstructed from Atlanta recordings and hip-hop production practice",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Hip-Hop/Guitar/drill",
+    "genre": "Hip-Hop",
+    "instrument": "Guitar",
+    "style": "drill",
+    "app_id": null,
+    "also_called": [
+      "cold-guitar",
+      "drill-loop",
+      "filtered-pluck"
+    ],
+    "era_region": "US Chicago, about 2011-2016; UK, 2016-present",
+    "tempo_bpm": [
+      135,
+      145
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, felt half at 67-73 BPM, no swing",
+    "setup": "A cold, clean guitar or a bell-like sampled guitar, heavily filtered and mono; long gaps, no reverb, no warmth",
+    "skeleton": "One root note on beat 1, held for half a beat, then a single b3 or 4 on beat 3; the rest is silence. The guitar is a colour, not a riff.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar cell repeated almost unchanged",
+    "variation": "Every 4 bars the answer moves from b3 to 5, or the second bar is left empty",
+    "phrase_ends": "Bar 8 stops after beat 1, leaving the slide and the ad-lib alone",
+    "sections": {
+      "intro": "Filtered guitar note alone under the piano cell",
+      "verse": "One root and one answer, wide gaps",
+      "pre_chorus": "No separate pre-chorus; the guitar rests for a bar",
+      "chorus": "One extra answer on beat 4, still cold",
+      "bridge": "Guitar out",
+      "breakdown": "One bar of guitar and ad-lib",
+      "solo": "Single notes under the bell",
+      "outro": "Guitar cuts with the beat"
+    },
+    "dynamics": "One note at 4, no accents; the silence is the point",
+    "register": "MIDI 45..79 (A2 to G5; middle C = 60 = C3)",
+    "harmony": "Natural minor; root, b3, 4 and 5; no sevenths, no extensions",
+    "interplay": "Leaves the sliding 808 and the dry vocal alone; the guitar answers only where the vocal stops",
+    "fake_signs": [
+      "Warm wide chords in a cold drill mix",
+      "A note on every beat",
+      "Reverb tails on a dry loop",
+      "Guitar doubling the 808 melody"
+    ],
+    "references": [
+      {
+        "artist": "Chief Keef",
+        "title": "I Don't Like",
+        "why": "Cold sparse note under a blunt beat"
+      },
+      {
+        "artist": "Lil Durk",
+        "title": "Dis Ain't What U Want",
+        "why": "One dark loop held under the verse"
+      },
+      {
+        "artist": "Pop Smoke",
+        "title": "Dior",
+        "why": "Cold filtered guitar over a sparse 808"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Joseph G. Schloss, Making Beats: The Art of Sample-Based Hip-Hop, 2004",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "No dedicated drill guitar method or dataset found; the cold note is reconstructed from Chicago and UK recordings and hip-hop production practice",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Hip-Hop/Guitar/lo-fi",
+    "genre": "Hip-Hop",
+    "instrument": "Guitar",
+    "style": "lo-fi",
+    "app_id": null,
+    "also_called": [
+      "dusty-jazz-guitar",
+      "chillhop-guitar",
+      "tape-guitar"
+    ],
+    "era_region": "Global, about 2010-present, rooted in 1990s sample-based production",
+    "tempo_bpm": [
+      70,
+      90
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light, long 16th about 55-60%; the chords sit late and the tails are uneven",
+    "setup": "A dusty jazz box or a sampled guitar through a low-pass filter and tape saturation; flatwounds, soft attack, vinyl noise, no bright top",
+    "skeleton": "A four-note minor seventh chord on beat 1 and a three-note upper shell on beat 3, left to ring; the fretting hand slides into the second chord. No strumming, no 16ths.",
+    "figure_length_bars": 2,
+    "repetition": "Two- or four-bar loop repeated for the whole track",
+    "variation": "Every 4 bars the second chord opens to a ninth or the last chord is left out for a bar",
+    "phrase_ends": "The loop ends on a ninth chord with a soft tape tail, not a fill",
+    "sections": {
+      "intro": "Guitar loop alone with crackle",
+      "verse": "Two soft seventh chords, wide space",
+      "pre_chorus": "No separate pre-chorus; a filter opening",
+      "chorus": "A second guitar layer joins, slightly brighter",
+      "bridge": "Guitar holds one chord while the drums drop",
+      "breakdown": "One bar of filtered guitar",
+      "solo": "Soft single notes over the loop",
+      "outro": "Chord fades with the tape"
+    },
+    "dynamics": "Chords at 4, second chord at 3; no accents, let the tails ring",
+    "register": "MIDI 40..72 (E2 to C5; middle C = 60 = C3)",
+    "harmony": "Minor seventh and ninth chords, occasional major seventh; close, warm voicings with the third on top",
+    "interplay": "Sits under the vocal and above the bass; leaves the Rhodes its own register",
+    "fake_signs": [
+      "Bright clean guitar with no dust",
+      "Busy strumming under a slow loop",
+      "Hard staccato chords with no tail",
+      "A full modern chorus arrangement"
+    ],
+    "references": [
+      {
+        "artist": "Nujabes",
+        "title": "Feather",
+        "why": "Warm guitar chords under a soft loop"
+      },
+      {
+        "artist": "J Dilla",
+        "title": "Time: The Donut of the Heart",
+        "why": "Dusty filtered chord chop with a lazy tail"
+      },
+      {
+        "artist": "DJ Shadow",
+        "title": "Midnight in a Perfect World",
+        "why": "Dark guitar loop under vinyl texture"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Joseph G. Schloss, Making Beats: The Art of Sample-Based Hip-Hop, 2004",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated lo-fi guitar method or dataset found; the soft comp is reconstructed from lo-fi recordings and sample-based production practice",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Hip-Hop/Guitar/jazz-rap",
+    "genre": "Hip-Hop",
+    "instrument": "Guitar",
+    "style": "jazz-rap",
+    "app_id": null,
+    "also_called": [
+      "jazz-guitar-comp",
+      "hollow-body-comp",
+      "sampled-jazz-guitar"
+    ],
+    "era_region": "US, about 1989-1998",
+    "tempo_bpm": [
+      85,
+      105
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "light, long 16th about 56-62%, taken from the sampled jazz break",
+    "setup": "A hollow-body jazz guitar through a clean amp, flatwounds, tone rolled off; comping with the thumb, no pick attack, slight room",
+    "skeleton": "Shell voicings (root, b3, b7) on beat 1, the 'e' of 2 and beat 4; the chords are short and light, with the top note left to ring. The comp answers the horn sample.",
+    "figure_length_bars": 1,
+    "repetition": "One- or two-bar comp repeated under the verse",
+    "variation": "Every 4 bars a ninth or sixth replaces the seventh, or one comp is dropped",
+    "phrase_ends": "Bar 4 ends with a ninth chord on the '&' of 4; bar 8 leaves a single shell to ring",
+    "sections": {
+      "intro": "Guitar alone under the break",
+      "verse": "Light offbeat shells, space for the vocal",
+      "pre_chorus": "No separate pre-chorus; the guitar drops for two bars",
+      "chorus": "Fuller voicings and one more comp per bar",
+      "bridge": "Comp under the horn solo",
+      "breakdown": "One bar of guitar and upright bass",
+      "solo": "Comping under the solo",
+      "outro": "One chord rings out"
+    },
+    "dynamics": "Beat-1 chord at 5, offbeat at 4; no hard accents, the swing comes from the sample",
+    "register": "MIDI 45..84 (A2 to C6; middle C = 60 = C3)",
+    "harmony": "Minor seventh, major seventh, ninth and sixth chords; rootless shells where possible, jazz voicings",
+    "interplay": "Locks to the walking bass and the ride, answers the horn sample, leaves the vocal the middle",
+    "fake_signs": [
+      "Block triads instead of seventh chords",
+      "Stiff straight comping under a swung break",
+      "Dense two-hand voicings in the low register",
+      "Bright modern guitar with reverb"
+    ],
+    "references": [
+      {
+        "artist": "A Tribe Called Quest",
+        "title": "Check the Rhime",
+        "why": "Light jazz guitar comping under a swung break"
+      },
+      {
+        "artist": "De La Soul",
+        "title": "Stakes Is High",
+        "why": "Sampled jazz guitar with space for the vocal"
+      },
+      {
+        "artist": "Digable Planets",
+        "title": "Rebirth of Slick (Cool Like Dat)",
+        "why": "Cool guitar comp under upright bass"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Joseph G. Schloss, Making Beats: The Art of Sample-Based Hip-Hop, 2004",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "Mark Levine, The Jazz Theory Book, 1995",
+        "url": "",
+        "supports": "harmony"
+      },
+      {
+        "source": "No dedicated jazz-rap guitar method or dataset found; the comp is reconstructed from sampled jazz records and general jazz guitar practice",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "medium",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Hip-Hop/Guitar/phonk",
+    "genre": "Hip-Hop",
+    "instrument": "Guitar",
+    "style": "phonk",
+    "app_id": null,
+    "also_called": [
+      "distorted-guitar",
+      "memphis-guitar",
+      "tape-guitar"
+    ],
+    "era_region": "US Memphis, about 1992-2000; global revival, 2015-present",
+    "tempo_bpm": [
+      130,
+      150
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; straight 16ths, felt half at 65-75 BPM, the drag comes from tape saturation",
+    "setup": "A distorted, low-tuned guitar or a sampled power-chord stab, mono and tape-saturated; short decay, no reverb, mixed under the cowbell",
+    "skeleton": "Root-fifth power chords on beat 1 and the '&' of 2, dead-note chucks on the 16ths, and the beat-3 stab repeated. The guitar is a dirty rhythmic layer, not a melody.",
+    "figure_length_bars": 2,
+    "repetition": "Two-bar stab pattern repeated for the whole track",
+    "variation": "Every 4 bars the beat-4 answer drops an octave or the last chuck is left out",
+    "phrase_ends": "Bar 8 ends with a single low power chord and a tape stop",
+    "sections": {
+      "intro": "Distorted guitar stab alone with tape hiss",
+      "verse": "Root-fifth stabs and dead notes under the cowbell",
+      "pre_chorus": "No separate pre-chorus; the guitar drops for a bar",
+      "chorus": "Stabs double with the vocal chop, harder distortion",
+      "bridge": "Guitar out; 808 alone",
+      "breakdown": "One bar of guitar and tape stop",
+      "solo": "Stab pattern under the cowbell riff",
+      "outro": "Guitar slows and cuts with the tape"
+    },
+    "dynamics": "Stabs at 7, dead notes at 3; the low answer is softer than the downbeat",
+    "register": "MIDI 40..76 (E2 to E5; middle C = 60 = C3)",
+    "harmony": "Minor power chords, root and fifth only; the b7 is implied by the 808, never played as a third",
+    "interplay": "Locks to the distorted 808 and the cowbell, leaves the vocal chop the top",
+    "fake_signs": [
+      "Clean undistorted guitar",
+      "Full chords with a major third in a minor phonk loop",
+      "Reverb-heavy wide guitars",
+      "A riff that changes every bar"
+    ],
+    "references": [
+      {
+        "artist": "Three 6 Mafia",
+        "title": "Late Nite Tip",
+        "why": "Dirty guitar stab under a Memphis beat"
+      },
+      {
+        "artist": "Tommy Wright III",
+        "title": "Meet Yo Maker",
+        "why": "Distorted low guitar under a simple riff"
+      },
+      {
+        "artist": "Freddie Dredd",
+        "title": "GTG",
+        "why": "Tape-saturated guitar under a cowbell hook"
+      }
+    ],
+    "sources": [
+      {
+        "source": "Joseph G. Schloss, Making Beats: The Art of Sample-Based Hip-Hop, 2004",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Rick Snoman, Dance Music Manual, 4th ed., 2019",
+        "url": "",
+        "supports": "setup, dynamics"
+      },
+      {
+        "source": "No dedicated phonk guitar method or dataset found; the stab pattern is reconstructed from Memphis recordings and modern phonk production",
+        "url": "",
+        "supports": "skeleton"
+      }
+    ],
+    "confidence": {
+      "skeleton": "low",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "medium"
+    }
+  }
+]

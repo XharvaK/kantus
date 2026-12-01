@@ -1,0 +1,453 @@
+[
+  {
+    "id": "Nordic/Lead/polska",
+    "genre": "Nordic",
+    "instrument": "Lead",
+    "style": "polska",
+    "app_id": null,
+    "also_called": [
+      "polska fiddle",
+      "dance tune lead"
+    ],
+    "era_region": "Sweden, Norway, Denmark, Finland and the Nordic diaspora, 1700s to present",
+    "tempo_bpm": [
+      96,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "aksak",
+    "swing": "none; the tune's beats are unequal (long, short, short) but the grid stays straight 16ths. The lilt is written as note length and accent, never as triplet swing.",
+    "setup": "A fiddle (violin, or hardingfele for the Norwegian repertoire) with a light bow and little vibrato. Ornaments are left-hand trills, mordents and slides, not bow effects. In a band the line may be doubled by a flute, a nyckelharpa or an accordion.",
+    "skeleton": "A long note on the fifth of the mode at beat 1, a turn through 4 and b3 on beat 2, and a short answer on beat 3 that leans toward the tonic without landing. The line follows the tune's long-short-short shape, not three equal beats.",
+    "figure_length_bars": 2,
+    "repetition": "The first phrase of the strain repeats with the same contour for four bars; the dance needs the phrase to be recognisable before it is ornamented.",
+    "variation": "The repeat takes one ornament on the 'a' of 1, or lands on the tonic instead of the fifth at beat 3; the contour stays the same.",
+    "phrase_ends": "The last bar of the strain ends on a chromatic A, the leading tone, on the 'and' of 3, so the next strain begins on the tonic.",
+    "sections": {
+      "intro": "The fiddle states the first phrase alone or over a drone for four bars, with the ornaments plain and the long beat already in place.",
+      "verse": "A part: the plain tune, long beat 1 held, a turn on beat 2 and a short answer on beat 3.",
+      "pre_chorus": "Last two bars of the A part: one extra ornament on the 'a' of 1 and a b3 passing note before the lift.",
+      "chorus": "B part: the tune an octave up or with double stops on the long notes, more ornament and a stronger accent on beat 1.",
+      "bridge": "C part or mode shift: the line drops to the lower octave and to the bare mode, with the ornaments held back.",
+      "breakdown": "Four bars of tune alone over the drone, or a single long note per bar while the drone holds.",
+      "solo": "Spelmans solo on the same cell: the contour stays, the ornaments multiply, and the beat shape is never smoothed.",
+      "outro": "The final strain ends on the tonic with a long note and no ornament, letting the drone ring."
+    },
+    "dynamics": "Long beat 1 at 6 to 7, the beat-2 turn at 4 to 5, the lift at 5. One accent per bar, on beat 1, and every ornament stays below the level of the note it decorates.",
+    "register": "MIDI 55..88 (fiddle G3 to E6, mostly first to third position; middle C = 60 = C3)",
+    "harmony": "Modal D minor with Dorian colour available; the line uses b3, 4, 5 and b7 and takes a raised 7 only as a leading tone at the end of a strain. Degrees are key-relative, so b3 stays the minor third even when the chord below it is major.",
+    "interplay": "Carries the melody and its ornaments; leaves the long beat to the bass and the lift to the harmonium, and expects the guitar and strings to stay out of the octave above the tune.",
+    "fake_signs": [
+      "An even three-beat phrase with the same weight on every beat, which is a waltz, not a polska.",
+      "Triplet swing applied to the eighth notes.",
+      "A pop-style vibrato on every long note.",
+      "Ornaments played on the beat instead of before it or on the 'a'.",
+      "A line that lands on the tonic every bar, so the phrase never leans.",
+      "A quantised melody with no slide between positions."
+    ],
+    "references": [
+      {
+        "artist": "Väsen",
+        "title": "Polska efter Kalle Styfberg",
+        "why": "The phrase shape and where the ornaments sit around the long beat."
+      },
+      {
+        "artist": "Väsen",
+        "title": "Trollrikepolska",
+        "why": "A long beat that leans and a short answer that does not land."
+      },
+      {
+        "artist": "Hedningarna",
+        "title": "Kruspolska",
+        "why": "A harder, band-driven reading of the same dance, with the fiddle still leading."
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Nordic fiddle method found; the phrase shapes and ornament placement here are taken from the recordings named above and from the dance research cited below",
+        "url": "",
+        "supports": "sections, interplay"
+      },
+      {
+        "source": "Mats Nilsson, The Swedish Polska, 2017",
+        "url": "",
+        "supports": "skeleton, feel"
+      },
+      {
+        "source": "Bjørn Aksdal et al., Trollstilt: Lærebok i tradisjonsmusikk, 1998",
+        "url": "",
+        "supports": "harmony, dynamics"
+      },
+      {
+        "source": "Bjørn Aksdal and Sven Nyhus (eds.), Fanitullen: Innføring i norsk og samisk folkemusikk, 1993",
+        "url": "",
+        "supports": "era_region, register"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Nordic/Lead/halling",
+    "genre": "Nordic",
+    "instrument": "Lead",
+    "style": "halling",
+    "app_id": null,
+    "also_called": [
+      "halling fiddle",
+      "spring dance lead"
+    ],
+    "era_region": "Norway, especially Hallingdal, Valdres and Telemark, 1700s to present",
+    "tempo_bpm": [
+      104,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the duple pulse is springy but even, with the lift on the 'and' of 2. No shuffle and no triplet lilt.",
+    "setup": "A fiddle with a short, springy bow and hard accents; the hardingfele version adds sympathetic strings under the same line. The player leans on beat 1 and lets the 'and' of 2 snap.",
+    "skeleton": "The fifth lands on the strong beat 1 and falls through 4 to b3 on beat 2, then a short lift on the 'and' of 2 drops to the tonic. The spring is in the second half of the bar, not on the downbeat.",
+    "figure_length_bars": 2,
+    "repetition": "The two-bar phrase repeats for the strain; the halling tune is short and the dancers expect the same answer every time.",
+    "variation": "The repeat adds a b3 passing note on the 'a' of 1, or a 2 before the tonic on the 'and' of 2; the first beat stays plain.",
+    "phrase_ends": "The last bar of the strain runs b3, 4 and a chromatic A across beat 2 and hands the tonic to the next strain.",
+    "sections": {
+      "intro": "The fiddle states the first phrase alone for four bars, with the lift already in place but no double stops.",
+      "verse": "A part: the plain tune, fifth on beat 1, b3 on beat 2 and the tonic on the 'and' of 2.",
+      "pre_chorus": "Last two bars of the A part: a passing b3 on the 'a' of 1 and a 2 before the tonic.",
+      "chorus": "B part: double stops on the long notes, a stronger attack and the lift accented, with the tune kept in the same octave.",
+      "bridge": "C part or slower halling: the line moves to the lower octave and drops its ornaments.",
+      "breakdown": "Two to four bars of tune alone, or a single long note per bar over a frame drum.",
+      "solo": "Solo dance section over the same cell: the ornaments grow, the spring stays, and no fill is added to the beat.",
+      "outro": "The final phrase ends on the tonic with a short accent on beat 1 and a ring on the last note."
+    },
+    "dynamics": "Beat 1 at 7, beat 2 at 5, the lift at 6. The accent pattern is what tells the dancer when to spring, so it must not flatten into an even pulse.",
+    "register": "MIDI 57..88 (fiddle A3 to E6; middle C = 60 = C3)",
+    "harmony": "Minor or modal, with b3 and 4 as the main colours and a leading tone only at the end of a strain; no major third unless the tune states it. Degrees are key-relative.",
+    "interplay": "Carries the melody and the spring; leaves beat 1 to the kit and the bass and the beat-2 chord to the accordion, and answers the section's double stops only at the phrase turn.",
+    "fake_signs": [
+      "A heavy rock backbeat feel with the accent on beat 2.",
+      "A square bar with no lift on the 'and' of 2.",
+      "Long legato phrasing where the halling needs short strokes.",
+      "A major third in a tune that is modal or minor.",
+      "A crash-like accent on every downbeat, which flattens the spring."
+    ],
+    "references": [
+      {
+        "artist": "Annbjørg Lien",
+        "title": "Halling Etter Mosafinn",
+        "why": "The accent on beat 1 and the snap on the 'and' of 2, with the ornaments kept short."
+      },
+      {
+        "artist": "Annbjørg Lien",
+        "title": "Nordfjordhallingen",
+        "why": "A phrase that leans on the first beat and answers in the second half of the bar."
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Nordic fiddle method found; the halling phrasing is taken from the recordings named above and from the dance description in the textbooks below",
+        "url": "",
+        "supports": "sections, harmony, interplay"
+      },
+      {
+        "source": "Bjørn Aksdal and Sven Nyhus (eds.), Fanitullen: Innføring i norsk og samisk folkemusikk, 1993",
+        "url": "",
+        "supports": "skeleton, feel"
+      },
+      {
+        "source": "Bjørn Aksdal et al., Trollstilt: Lærebok i tradisjonsmusikk, 1998",
+        "url": "",
+        "supports": "dynamics, era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Nordic/Lead/waltz",
+    "genre": "Nordic",
+    "instrument": "Lead",
+    "style": "waltz",
+    "app_id": null,
+    "also_called": [
+      "vals fiddle",
+      "waltz tune lead"
+    ],
+    "era_region": "Sweden, Norway, Denmark, Finland and the Nordic diaspora, 1800s to present",
+    "tempo_bpm": [
+      84,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "3/4",
+        "grouping": "4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; three even beats with one phrase swell, not a bar-by-bar lilt. No polska long-short-short and no swing.",
+    "setup": "A fiddle or accordion lead with a long, even bow or bellows; light vibrato is allowed because the waltz is the modern, sung side of the repertoire. The line sits in first and second position and rarely goes above the fifth position.",
+    "skeleton": "An even, stepwise phrase with one note on each beat and its 'and', and the tonic held through beat 3. Three equal beats, one accent on beat 1 per bar.",
+    "figure_length_bars": 2,
+    "repetition": "The eight-bar strain is stated, then repeated with the same rhythm and one new ornament; the melody, not the accompaniment, carries the waltz.",
+    "variation": "The repeat adds a passing note on the 'e' of 1 or a b3 on the 'a' of 2; the phrase shape and the beat weights stay.",
+    "phrase_ends": "The last bar of the strain climbs 4, 5 and a chromatic A on beat 3 into the next strain; the waltz ends its phrases upward, unlike the polska.",
+    "sections": {
+      "intro": "The fiddle or accordion states the first four bars alone, at a soft level, with the last bar left open for the band to enter.",
+      "verse": "A part: the plain stepwise phrase, tonic held on beat 3, one accent on beat 1.",
+      "pre_chorus": "Last two bars of the A part: a passing 4 on the 'e' of 1 and a b3 on the 'a' of 2.",
+      "chorus": "B part: the tune an octave up or with the accordion doubling it, a wider phrase swell and a brighter tone.",
+      "bridge": "C part or minor waltz: the line drops to the lower octave, with long notes and almost no ornament.",
+      "breakdown": "Two to four bars of tune alone over the harmonium, or one long note per bar.",
+      "solo": "Spelmans solo on the same phrase: the rhythm stays even and the ornaments stay inside the bar.",
+      "outro": "The final phrase ends on the tonic held through beat 3, with the drone left to ring."
+    },
+    "dynamics": "Beat 1 at 6, beats 2 and 3 at 5; the phrase swells over four bars rather than bar by bar, and no single beat is accented hard enough to sound like a backbeat.",
+    "register": "MIDI 55..86 (fiddle G3 to D6; middle C = 60 = C3)",
+    "harmony": "Major or minor by the tune; b3 or 3 is chosen by the tune's mode, with 4 and 5 as the main passing notes. Degrees are key-relative, so the same figure works over a major waltz and a minor one.",
+    "interplay": "Carries the melody over a bass-chord-chord accompaniment; leaves beat 1 to the bass and beats 2 and 3 to the harmonium, and never doubles the guitar's bass note.",
+    "fake_signs": [
+      "The polska's long-short-short lilt played over a waltz.",
+      "A swing feel on the second and third beats.",
+      "A phrase that never leaves the tonic chord, so the waltz stops moving.",
+      "A heavy accent on beat 3, which turns the dance into a polka.",
+      "A pop-style delay or reverb that blurs the phrase ends."
+    ],
+    "references": [
+      {
+        "artist": "Väsen",
+        "title": "Josefins Dopvals",
+        "why": "An even waltz phrase with a clear tonic on beat 3 and no lilt."
+      },
+      {
+        "artist": "Väsen",
+        "title": "Vals efter Gustaf Strutz",
+        "why": "Traditional waltz phrasing, with the melody leading and the accompaniment even."
+      },
+      {
+        "artist": "Hedningarna",
+        "title": "Ful-Valsen",
+        "why": "A minor waltz with long notes and a dark, slow swell."
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Nordic fiddle method found; the waltz phrasing is a general dance-tune practice applied to the repertoire, so its section behaviour is the least certain part of this card",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Bjørn Aksdal et al., Trollstilt: Lærebok i tradisjonsmusikk, 1998",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Bjørn Aksdal and Sven Nyhus (eds.), Fanitullen: Innføring i norsk og samisk folkemusikk, 1993",
+        "url": "",
+        "supports": "interplay, feel"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  },
+  {
+    "id": "Nordic/Lead/schottis",
+    "genre": "Nordic",
+    "instrument": "Lead",
+    "style": "schottis",
+    "app_id": null,
+    "also_called": [
+      "schottische fiddle",
+      "skottis lead"
+    ],
+    "era_region": "Sweden, Norway, Denmark and the Nordic diaspora, 1800s to present",
+    "tempo_bpm": [
+      100,
+      132
+    ],
+    "meters": [
+      {
+        "meter": "2/4",
+        "grouping": "4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; detached notes with the hop on the offbeat. The offbeat accents are not swung.",
+    "setup": "A fiddle with a detached, hopping bow, or an accordion lead with a short bellows. The lead is dry and close, and the offbeat accent is written into the line rather than added by the mix.",
+    "skeleton": "A short hop on 5 with a b3 turn on the 'a' of 1, then 4, 2 and the tonic across beat 2, every note detached. The offbeat carries the accent the dance steps on.",
+    "figure_length_bars": 2,
+    "repetition": "The two-bar phrase repeats for the strain with the same detached articulation; the hop is the identity of the tune.",
+    "variation": "The repeat moves the 'e' of 2 to b3 and ends on the leading tone 7 instead of the tonic, pushing into the next bar.",
+    "phrase_ends": "The last bar climbs R, 2, b3 and 4 across beat 2 and takes a chromatic A on the last 16th into the next strain.",
+    "sections": {
+      "intro": "The fiddle or accordion plays the first phrase alone for four bars, dry and detached, with the hop already audible.",
+      "verse": "A part: the plain hopping phrase, short notes, the tonic at the end of beat 2.",
+      "pre_chorus": "Last two bars of the A part: the 'e' of 2 moves to b3 and the last 16th becomes the leading tone.",
+      "chorus": "B part: the tune an octave up or doubled by the accordion, with a harder bow and a sharper offbeat.",
+      "bridge": "C part or minor schottis: the line drops to the lower octave and slows to long notes for two bars.",
+      "breakdown": "Two to four bars of tune alone, or one short phrase per bar over the bass boom.",
+      "solo": "Spelmans solo on the same cell: the hops get shorter and the ornaments sit on the offbeats.",
+      "outro": "The final phrase ends on the tonic with a short accent and a clipped last note."
+    },
+    "dynamics": "Downbeat at 6, offbeats at 5 to 6 with the second offbeat strongest. The accent is short rather than loud, and the rests between notes matter as much as the notes.",
+    "register": "MIDI 57..88 (fiddle A3 to E6; middle C = 60 = C3)",
+    "harmony": "Major or minor by the tune; the line leans on 5, 4 and b3 and uses the leading tone 7 only as a pickup. Degrees are key-relative.",
+    "interplay": "Carries the melody and the offbeat accent; leaves beat 1 to the bass boom and the first offbeat to the accordion, and never doubles the guitar's chords.",
+    "fake_signs": [
+      "A smooth legato line where the schottis needs detached notes.",
+      "A swing feel on the offbeats.",
+      "A rock backbeat in the arrangement under the tune.",
+      "Long notes that swallow the hop at the end of beat 2.",
+      "A line that stays on the tonic for a whole strain."
+    ],
+    "references": [
+      {
+        "artist": "Väsen",
+        "title": "Skräplandschottis",
+        "why": "A light hopping phrase with a clear offbeat accent and short notes."
+      },
+      {
+        "artist": "Väsen",
+        "title": "Garageschottis",
+        "why": "A loose, playful schottis where the tune keeps the hop even when the band pushes."
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Nordic fiddle method found; the schottis articulation is inferred from the recorded models above and from the dance description, not from a tutor",
+        "url": "",
+        "supports": "sections, harmony, interplay"
+      },
+      {
+        "source": "Bjørn Aksdal et al., Trollstilt: Lærebok i tradisjonsmusikk, 1998",
+        "url": "",
+        "supports": "skeleton, feel"
+      },
+      {
+        "source": "Bjørn Aksdal and Sven Nyhus (eds.), Fanitullen: Innføring i norsk og samisk folkemusikk, 1993",
+        "url": "",
+        "supports": "dynamics, era_region"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "low",
+      "interplay": "low"
+    }
+  },
+  {
+    "id": "Nordic/Lead/drone-tunes",
+    "genre": "Nordic",
+    "instrument": "Lead",
+    "style": "drone-tunes",
+    "app_id": null,
+    "also_called": [
+      "bordun tune",
+      "drone melody lead"
+    ],
+    "era_region": "Sweden, Norway, Finland and the Nordic diaspora, 1700s to present",
+    "tempo_bpm": [
+      60,
+      96
+    ],
+    "meters": [
+      {
+        "meter": "4/4",
+        "grouping": "4+4+4+4"
+      }
+    ],
+    "feel": "straight",
+    "swing": "none; the pulse is steady and open, with no backbeat and no swing. The tune may move freely over the pedal.",
+    "setup": "A fiddle over a harmonium or second-fiddle drone, or a flute or voice alone. Long bows, slow slides between notes, and no vibrato on the drone.",
+    "skeleton": "A slow modal arch from the tonic up to the fourth and back, with the tonic held under it. No leading tone and no cadence; the phrase ends when the melody settles, not when a chord resolves.",
+    "figure_length_bars": 4,
+    "repetition": "The strain repeats over the same drone for as long as the tune runs; the shape returns and the ornaments change.",
+    "variation": "The arch climbs to the fifth on the 'and' of 3 and turns back through the fourth, or the b7 replaces the fifth as the top colour.",
+    "phrase_ends": "The last bar walks down 4, b3, 2 and the tonic and settles; there is no leading tone and no final accent.",
+    "sections": {
+      "intro": "The drone sounds alone for four to eight bars; the melody enters on a pickup with a single long note.",
+      "verse": "A part: the plain modal arch over the pedal, with long notes and one breath per bar.",
+      "pre_chorus": "Last two bars before the B part: the line climbs to the fifth and turns back through the fourth.",
+      "chorus": "B part: the tune moves an octave up or takes a b7 as its top colour, still over the same pedal.",
+      "bridge": "C part or mode shift: the melody restates itself on the new colour while the drone holds the tonic.",
+      "breakdown": "Four to eight bars of melody alone over the drone, with the ornaments removed.",
+      "solo": "A melodic solo over the drone; the line stays modal and never introduces a V-I cadence.",
+      "outro": "The melody settles on the tonic and holds, or fades over the drone with no final accent."
+    },
+    "dynamics": "Soft and even at 4 to 5, with the phrase's peak on the fourth degree. No accent on any beat that would imply a bar of pop harmony.",
+    "register": "MIDI 55..84 (fiddle G3 to C6, mostly first position; middle C = 60 = C3)",
+    "harmony": "Dorian, Aeolian or major with a raised fourth over a tonic pedal; b3 and b7 are modal colours here, not blue notes, and no leading tone or V-I cadence is implied. Degrees are key-relative.",
+    "interplay": "Carries the whole tune over a static pedal; leaves the drone to the harmonium or second fiddle and the bass, and never asks either to change chord under the melody.",
+    "fake_signs": [
+      "A chord change every bar under a tune that should float over a pedal.",
+      "A V-I cadence added at the end of the strain.",
+      "A leading tone before the tonic at every phrase end.",
+      "A pop backbeat or a shaker pulse under the drone.",
+      "A drum-machine quantised melody with no slide or rubato."
+    ],
+    "references": [
+      {
+        "artist": "Annbjørg Lien",
+        "title": "Droneslaget",
+        "why": "A modal line that floats over a drone and never cadences."
+      },
+      {
+        "artist": "Väsen",
+        "title": "Långdrösen",
+        "why": "A long, open tune in which the melody moves while the pedal stays put."
+      },
+      {
+        "artist": "Hedningarna",
+        "title": "Gorrlaus",
+        "why": "A dark processional melody over a static field, with the ornaments kept slow."
+      }
+    ],
+    "sources": [
+      {
+        "source": "No dedicated Nordic drone-tune method found; the modal line and the absence of a cadence are inferred from the recorded models and the folk-music sources below",
+        "url": "",
+        "supports": "sections"
+      },
+      {
+        "source": "Bjørn Aksdal and Sven Nyhus (eds.), Fanitullen: Innføring i norsk og samisk folkemusikk, 1993",
+        "url": "",
+        "supports": "skeleton, harmony"
+      },
+      {
+        "source": "Bjørn Aksdal et al., Trollstilt: Lærebok i tradisjonsmusikk, 1998",
+        "url": "",
+        "supports": "interplay, feel"
+      }
+    ],
+    "confidence": {
+      "skeleton": "medium",
+      "sections": "low",
+      "harmony": "medium",
+      "interplay": "medium"
+    }
+  }
+]
