@@ -840,6 +840,7 @@ public:
     bool ballad = false;
     bool swungGrid = false;
     int drummer = 0;
+    int performanceIndex = -1;            // N8: chosen performance index for in-context fill harvesting
     int performanceBpm = 120;
     double busyRank = 0.5;
     double velRank = 0.5;
@@ -863,6 +864,7 @@ public:
     // Outputs of the rendering.
     std::vector<int> usedPhrases;
     std::vector<int> fillsUsed;
+    int inContextFillsUsed = 0;
 
     bool barLaysOut (int bar) const noexcept
     {
@@ -2400,12 +2402,16 @@ public:
         }
     }
 
-    /** N7B3: the fill plan of each bar, shared with the rules engine. The plan decides the tier and the length; this
-        only places the notes: a micro setup, a drop gesture, or a spliced fill. */
+    /** N7B3 + N8: the fill plan of each bar, shared with the rules engine. Uses the performance's
+        own harvested in-context fills and a seeded SongFillMotif palette (escalating by lift count)
+        with natural-length separate-fill fallback. */
     void applyFills()
     {
         if (fillAmount <= 0.0)
             return;
+
+        harvestInContextFills();
+        buildSongFillMotif();
 
         for (int bar = 0; bar < bars; ++bar)
         {
@@ -2433,10 +2439,32 @@ public:
             const double energyNow = context.energyAt (barStartBeat);
             const double energyNext = context.energyAt (barStartBeat + kBarBeats);
             const bool noCrash = decision.tier == FillTier::phrase && ! plan[static_cast<size_t> (bar)].isSectionEnd;
-            const int fillIndex = pickFill (context.regionStartBar + bar, decision.beats);
+            const int liftIndex = priorLiftCount (bar);
+            const auto chosen = selectMotifFill (decision, liftIndex);
 
-            if (fillIndex >= 0)
-                spliceFill (bar, decision.beats, fillIndex, noCrash, energyNow, energyNext);
+            if (! chosen.valid)
+                continue;
+
+            const int finalCeiling = escalatedCeiling (decision, liftIndex);
+            const int velBoost = escalationVelocityBoost (decision, liftIndex);
+
+            if (chosen.inContext)
+            {
+                if (! spliceHarvestedFill (bar, decision.beats, chosen.index, noCrash, energyNow, energyNext,
+                                           finalCeiling, velBoost))
+                {
+                    const int fallback = pickSeparateFill (decision.beats, fillComplexity, "motif.fallback", -1, -1);
+
+                    if (fallback >= 0)
+                        spliceFill (bar, decision.beats, fallback, noCrash, energyNow, energyNext,
+                                    finalCeiling, velBoost);
+                }
+            }
+            else
+            {
+                spliceFill (bar, decision.beats, chosen.index, noCrash, energyNow, energyNext,
+                            finalCeiling, velBoost);
+            }
         }
     }
 
@@ -2808,6 +2836,37 @@ private:
     const BandContext& context;
     const GrooveLibrary& library;
 
+    struct HarvestedFill
+    {
+        int phraseIndex = -1;
+        int barInPhrase = 0;
+        int startTick = 0;
+        int naturalBeats = 2;
+        int density = 0;
+        int meanVelocity = 90;
+        int sourceBpm = 120;
+        bool sameTake = true;
+        double densityRank = 0.5;
+        std::vector<GrooveEvent> events;
+        std::vector<GrooveEvent> landingEvents;
+    };
+
+    struct FillChoice
+    {
+        bool valid = false;
+        bool inContext = false;
+        int index = -1;
+        int naturalBeats = 2;
+    };
+
+    struct SongFillMotif
+    {
+        bool built = false;
+        FillChoice shortFill;
+        FillChoice longFill;
+        FillChoice climaxFill;
+    };
+
     std::vector<double> ixBar;
     std::vector<double> cxBar;
     std::vector<int> sectionOfBar;
@@ -2819,8 +2878,8 @@ private:
     std::vector<Hit> hits;
     std::map<int, FillPool> pools;
     mutable std::map<int, std::pair<double, double>> chunkTempo; // 2H-A11: sibling take bpm and swing
-    int previousFill = -1;
-    int priorFill = -1;
+    std::vector<HarvestedFill> harvestedFills;
+    SongFillMotif fillMotif;
 
     double msOf (const Hit& hit) const noexcept
     {
@@ -2936,6 +2995,231 @@ private:
              + static_cast<int> (std::lround ((ix - velRank) * 30.0));
     }
 
+    /** N8: harvest in-context fill bars directly from the chosen performance's phrases at run time.
+        A bar counts as an in-context fill when its late toms plus non-backbeat loud snares exceed
+        the performance's median bar by at least 2 (guard from report 52 section 2).
+        When the chosen take has fewer than 2 fill bars in its stored phrases, also harvests from
+        same-drummer, same-family, close-tempo sibling beat takes (with lower weight than same-take). */
+    void harvestInContextFills()
+    {
+        harvestedFills.clear();
+
+        if (performanceIndex < 0 || static_cast<size_t> (performanceIndex) >= library.performances().size()
+            || std::abs (timeScale - 1.0) > 1.0e-6)
+            return;
+
+        const auto& phrases = library.phrases();
+        constexpr int kBarTicks = kBeatsPerBar * kTicksPerBeat; // 1920
+        constexpr int kMinStartTick = 360;                      // beat 0.75
+        constexpr int kMaxStartTick = 1848;                     // beat 3.85
+
+        auto isBackbeatTick = [] (int tick) noexcept
+        {
+            return std::abs (tick - kTicksPerBeat) <= 60 || std::abs (tick - 3 * kTicksPerBeat) <= 60;
+        };
+
+        auto isFillSignalEvent = [&isBackbeatTick] (const GrooveEvent& e, int localTick) noexcept
+        {
+            if (localTick < kMinStartTick || localTick >= kLandingTick)
+                return false;
+
+            if (isTomPiece (e.piece))
+                return true;
+
+            return isSnarePiece (e.piece) && e.velocity >= 45 && ! isBackbeatTick (localTick);
+        };
+
+        auto harvestFromPerformance = [&] (int perfIdx, bool sameTake)
+        {
+            const auto& perf = library.performances()[static_cast<size_t> (perfIdx)];
+
+            struct BarScan
+            {
+                int phraseIndex = -1;
+                int barInPhrase = 0;
+                int signalCount = 0;
+                int firstSignalTick = 0;
+                int meanVelocity = 90;
+            };
+
+            std::vector<BarScan> scans;
+            std::vector<int> signalCounts;
+
+            for (int p = perf.firstPhrase; p < perf.firstPhrase + perf.phraseCount; ++p)
+            {
+                if (p < 0 || static_cast<size_t> (p) >= phrases.size())
+                    continue;
+
+                const auto& phrase = phrases[static_cast<size_t> (p)];
+                const GrooveEvent* events = library.phraseEvents (phrase);
+
+                if (events == nullptr || phrase.eventCount <= 0)
+                    continue;
+
+                for (int localBar = 0; localBar < 2; ++localBar)
+                {
+                    const int barOffset = localBar * kBarTicks;
+                    int totalInBar = 0;
+                    int signal = 0;
+                    int firstTick = kBarTicks;
+
+                    for (int e = 0; e < phrase.eventCount; ++e)
+                    {
+                        const int localTick = static_cast<int> (events[e].tick) - barOffset;
+
+                        if (localTick < 0 || localTick >= kBarTicks)
+                            continue;
+
+                        ++totalInBar;
+
+                        if (isFillSignalEvent (events[e], localTick))
+                        {
+                            ++signal;
+                            firstTick = juce::jmin (firstTick, localTick);
+                        }
+                    }
+
+                    if (totalInBar == 0)
+                        continue;
+
+                    scans.push_back ({ p, localBar, signal, firstTick, juce::jmax (1, phrase.meanVelocity) });
+                    signalCounts.push_back (signal);
+                }
+            }
+
+            if (signalCounts.empty())
+                return;
+
+            std::sort (signalCounts.begin(), signalCounts.end());
+            const int anchorMedian = signalCounts[signalCounts.size() / 2];
+
+            for (const auto& scan : scans)
+            {
+                if (scan.signalCount < anchorMedian + 2)
+                    continue;
+
+                if (scan.firstSignalTick < kMinStartTick || scan.firstSignalTick >= kMaxStartTick)
+                    continue;
+
+                const auto& phrase = phrases[static_cast<size_t> (scan.phraseIndex)];
+                const GrooveEvent* events = library.phraseEvents (phrase);
+
+                if (events == nullptr)
+                    continue;
+
+                const int barOffset = scan.barInPhrase * kBarTicks;
+                HarvestedFill candidate;
+                candidate.phraseIndex = scan.phraseIndex;
+                candidate.barInPhrase = scan.barInPhrase;
+                candidate.startTick = scan.firstSignalTick;
+                candidate.meanVelocity = scan.meanVelocity;
+                candidate.sourceBpm = juce::jmax (40, perf.bpm);
+                candidate.sameTake = sameTake;
+
+                if (candidate.startTick >= 1320)
+                    candidate.naturalBeats = 1;
+                else if (candidate.startTick >= 840)
+                    candidate.naturalBeats = 2;
+                else if (candidate.startTick >= 480)
+                    candidate.naturalBeats = 3;
+                else
+                    candidate.naturalBeats = 4;
+
+                for (int e = 0; e < phrase.eventCount; ++e)
+                {
+                    const int localTick = static_cast<int> (events[e].tick) - barOffset;
+
+                    if (localTick < candidate.startTick || localTick >= kLandingTick)
+                        continue;
+
+                    if (isCrashPiece (events[e].piece))
+                        continue;
+
+                    GrooveEvent rel = events[e];
+                    rel.tick = static_cast<std::int16_t> (localTick);
+                    candidate.events.push_back (rel);
+                }
+
+                if (candidate.events.size() < 2)
+                    continue;
+
+                auto collectLanding = [&candidate] (const GrooveEvent* nextEvents, int count, int targetTick)
+                {
+                    if (nextEvents == nullptr)
+                        return;
+
+                    for (int e = 0; e < count; ++e)
+                    {
+                        const int delta = static_cast<int> (nextEvents[e].tick) - targetTick;
+
+                        if (delta >= -60 && delta <= 60
+                            && (isCrashPiece (nextEvents[e].piece) || nextEvents[e].piece == GroovePiece::kick))
+                        {
+                            GrooveEvent land = nextEvents[e];
+                            land.tick = static_cast<std::int16_t> (kLandingTick);
+                            candidate.landingEvents.push_back (land);
+                        }
+                    }
+                };
+
+                if (scan.barInPhrase == 0)
+                {
+                    collectLanding (events, phrase.eventCount, kBarTicks);
+                }
+                else if (scan.phraseIndex + 1 < perf.firstPhrase + perf.phraseCount
+                         && static_cast<size_t> (scan.phraseIndex + 1) < phrases.size())
+                {
+                    const auto& nextPhrase = phrases[static_cast<size_t> (scan.phraseIndex + 1)];
+
+                    if (nextPhrase.indexInPerformance == phrase.indexInPerformance + 1)
+                        collectLanding (library.phraseEvents (nextPhrase), nextPhrase.eventCount, 0);
+                }
+
+                candidate.density = static_cast<int> (candidate.events.size());
+                harvestedFills.push_back (std::move (candidate));
+            }
+        };
+
+        harvestFromPerformance (performanceIndex, true);
+
+        if (harvestedFills.size() < 2)
+        {
+            const auto& allPerfs = library.performances();
+
+            for (size_t p = 0; p < allPerfs.size(); ++p)
+            {
+                if (static_cast<int> (p) == performanceIndex)
+                    continue;
+
+                const auto& sibling = allPerfs[p];
+
+                if (sibling.drummer != drummer)
+                    continue;
+
+                if (std::find (familyStyles.begin(), familyStyles.end(), sibling.styleIndex) == familyStyles.end())
+                    continue;
+
+                const double ratio = juce::jmax (1.0, static_cast<double> (sibling.bpm)) / realBpm;
+
+                if (ratio < 0.78 || ratio > 1.28)
+                    continue;
+
+                harvestFromPerformance (static_cast<int> (p), false);
+            }
+        }
+
+        std::vector<double> densities;
+        densities.reserve (harvestedFills.size());
+
+        for (const auto& h : harvestedFills)
+            densities.push_back (static_cast<double> (h.density));
+
+        const auto ranks = percentileRanks (densities);
+
+        for (size_t i = 0; i < harvestedFills.size() && i < ranks.size(); ++i)
+            harvestedFills[i].densityRank = ranks[i];
+    }
+
     FillPool& poolFor (int length)
     {
         const auto found = pools.find (length);
@@ -2951,10 +3235,10 @@ private:
         {
             const auto& fill = libraryFills[i];
 
-            if (fill.lengthBeats < length)
+            if (std::find (familyStyles.begin(), familyStyles.end(), fill.styleIndex) == familyStyles.end())
                 continue;
 
-            if (std::find (familyStyles.begin(), familyStyles.end(), fill.styleIndex) == familyStyles.end())
+            if (! fillFitsWindow (static_cast<int> (i), length))
                 continue;
 
             pool.indices.push_back (static_cast<int> (i));
@@ -2984,47 +3268,262 @@ private:
         return false;
     }
 
-    int pickFill (int absBar, int length)
+    /** N8: pick a harvested in-context fill from the chosen performance, keyed by (seed, performanceIndex, slotTag). */
+    int pickHarvestedFill (int minBeats, int maxBeats, double targetCx, const char* slotTag,
+                           int excludeA, int excludeB) const
     {
-        const FillPool& pool = poolFor (length);
-        const auto& libraryFills = library.fills();
+        const auto perfKey = u32 (juce::jmax (0, performanceIndex));
         int best = -1;
-        double bestWeight = 0.0;
+        double bestWeight = -1.0;
 
-        for (size_t j = 0; j < pool.indices.size(); ++j)
+        for (size_t i = 0; i < harvestedFills.size(); ++i)
         {
-            const auto& fill = libraryFills[static_cast<size_t> (pool.indices[j])];
+            const int idx = static_cast<int> (i);
 
-            // A fill must actually write something into the beats it replaces, or the bar
-            // would lose its groove and gain nothing.
-            if (! fillFitsWindow (pool.indices[j], length))
+            if (idx == excludeA || idx == excludeB)
                 continue;
 
-            const double sameDrummer = fill.drummer == drummer ? 1.5 : 1.0;
-            const double ratio = juce::jmax (1.0, static_cast<double> (fill.bpm)) / realBpm;
-            const double logRatio = std::log (ratio) / 0.35;
-            const double tempo = std::exp (-logRatio * logRatio);
-            const double recency = pool.indices[j] == previousFill ? 0.3
-                                 : pool.indices[j] == priorFill ? 0.6 : 1.0;
-            const double weight = sameDrummer * tempo * (1.3 - std::abs (pool.ranks[j] - fillComplexity))
-                                * (0.5 + players::unit (seed, u32 (absBar), players::tag ("fillPick"),
-                                                       u32 (pool.indices[j])))
-                                * recency;
+            const auto& h = harvestedFills[i];
+
+            if (h.naturalBeats < minBeats || h.naturalBeats > maxBeats)
+                continue;
+
+            const auto fillKey = u32 (h.phraseIndex * 2 + h.barInPhrase);
+            const double sameTakeWeight = h.sameTake ? 3.0 : 1.0;
+            const double weight = sameTakeWeight * (1.3 - std::abs (h.densityRank - targetCx))
+                                * (0.5 + players::unit (seed, perfKey, players::tag (slotTag), fillKey));
 
             if (best < 0 || weight > bestWeight)
             {
-                best = pool.indices[j];
+                best = idx;
                 bestWeight = weight;
             }
         }
 
-        if (best >= 0)
+        return best;
+    }
+
+    /** N8: natural-length separate-fill fallback, strongly preferring same drummer and un-cut length.
+        No mutable recency state. */
+    int pickSeparateFill (int length, double targetCx, const char* slotTag, int excludeA, int excludeB)
+    {
+        const FillPool& pool = poolFor (length);
+        const auto& libraryFills = library.fills();
+        const auto perfKey = u32 (juce::jmax (0, performanceIndex));
+
+        auto pickWithExclude = [&] (bool applyExclude)
         {
-            priorFill = previousFill;
-            previousFill = best;
+            int best = -1;
+            double bestWeight = -1.0;
+
+            for (size_t j = 0; j < pool.indices.size(); ++j)
+            {
+                const int idx = pool.indices[j];
+
+                if (applyExclude && (idx == excludeA || idx == excludeB))
+                    continue;
+
+                const auto& fill = libraryFills[static_cast<size_t> (idx)];
+                const double sameDrummer = fill.drummer == drummer ? 3.5 : 1.0;
+                const double lengthFit = fill.lengthBeats == length ? 3.0
+                                       : (fill.lengthBeats < length ? 1.8 : 0.45);
+                const double ratio = juce::jmax (1.0, static_cast<double> (fill.bpm)) / realBpm;
+                const double logRatio = std::log (ratio) / 0.30;
+                const double tempo = std::exp (-logRatio * logRatio);
+                const double weight = sameDrummer * lengthFit * tempo
+                                    * (1.3 - std::abs (pool.ranks[j] - targetCx))
+                                    * (0.5 + players::unit (seed, perfKey, players::tag (slotTag), u32 (idx)));
+
+                if (best < 0 || weight > bestWeight)
+                {
+                    best = idx;
+                    bestWeight = weight;
+                }
+            }
+
+            return best;
+        };
+
+        const int primary = pickWithExclude (true);
+        return primary >= 0 ? primary : pickWithExclude (false);
+    }
+
+    /** N8: pick one seeded 3-slot fill palette (short, long, climax) per performance. */
+    void buildSongFillMotif()
+    {
+        fillMotif = SongFillMotif {};
+        fillMotif.built = true;
+
+        int usedHarvestA = -1;
+        int usedHarvestB = -1;
+        int usedSepA = -1;
+        int usedSepB = -1;
+
+        auto makeHarvestChoice = [this] (int idx) -> FillChoice
+        {
+            FillChoice c;
+            c.valid = true;
+            c.inContext = true;
+            c.index = idx;
+            c.naturalBeats = harvestedFills[static_cast<size_t> (idx)].naturalBeats;
+            return c;
+        };
+
+        auto makeSeparateChoice = [this] (int idx) -> FillChoice
+        {
+            FillChoice c;
+            c.valid = true;
+            c.inContext = false;
+            c.index = idx;
+            c.naturalBeats = juce::jlimit (1, 4, library.fills()[static_cast<size_t> (idx)].lengthBeats);
+            return c;
+        };
+
+        // 1. Short motif (1-2b): internal phrase fills and Chorus 1 (lift 0).
+        int hShort = pickHarvestedFill (1, 2, fillComplexity, "motif.short", -1, -1);
+
+        if (hShort < 0)
+            hShort = pickHarvestedFill (1, 3, fillComplexity, "motif.short", -1, -1);
+
+        if (hShort >= 0)
+        {
+            fillMotif.shortFill = makeHarvestChoice (hShort);
+            usedHarvestA = hShort;
+        }
+        else
+        {
+            int sShort = pickSeparateFill (2, fillComplexity, "motif.short", -1, -1);
+
+            if (sShort < 0)
+                sShort = pickSeparateFill (1, fillComplexity, "motif.short", -1, -1);
+
+            if (sShort >= 0)
+            {
+                fillMotif.shortFill = makeSeparateChoice (sShort);
+                usedSepA = sShort;
+            }
         }
 
-        return best;
+        // 2. Long motif (2-4b): Chorus 2 (lift 1), distinct from short when available.
+        const double longCx = juce::jmin (1.0, fillComplexity + 0.08);
+        int hLong = pickHarvestedFill (2, 4, longCx, "motif.long", usedHarvestA, -1);
+
+        if (hLong < 0)
+            hLong = pickHarvestedFill (1, 4, longCx, "motif.long", usedHarvestA, -1);
+
+        if (hLong >= 0)
+        {
+            fillMotif.longFill = makeHarvestChoice (hLong);
+            usedHarvestB = hLong;
+        }
+        else
+        {
+            int sLong = pickSeparateFill (3, longCx, "motif.long", usedSepA, -1);
+
+            if (sLong < 0)
+                sLong = pickSeparateFill (2, longCx, "motif.long", usedSepA, -1);
+
+            if (sLong >= 0)
+            {
+                fillMotif.longFill = makeSeparateChoice (sLong);
+                usedSepB = sLong;
+            }
+            else
+            {
+                fillMotif.longFill = fillMotif.shortFill;
+            }
+        }
+
+        // 3. Climax motif (2-4b): Final Chorus / 3rd+ lift, escalating density.
+        const double climaxCx = juce::jmin (1.0, fillComplexity + 0.18);
+        int hClimax = pickHarvestedFill (2, 4, climaxCx, "motif.climax", usedHarvestA, usedHarvestB);
+
+        if (hClimax < 0)
+            hClimax = pickHarvestedFill (1, 4, climaxCx, "motif.climax", usedHarvestA, usedHarvestB);
+
+        if (hClimax >= 0)
+        {
+            fillMotif.climaxFill = makeHarvestChoice (hClimax);
+        }
+        else
+        {
+            int sClimax = pickSeparateFill (4, climaxCx, "motif.climax", usedSepA, usedSepB);
+
+            if (sClimax < 0)
+                sClimax = pickSeparateFill (2, climaxCx, "motif.climax", usedSepA, usedSepB);
+
+            if (sClimax >= 0)
+                fillMotif.climaxFill = makeSeparateChoice (sClimax);
+            else
+                fillMotif.climaxFill = fillMotif.longFill;
+        }
+
+        if (! fillMotif.shortFill.valid)
+            fillMotif.shortFill = fillMotif.longFill;
+    }
+
+    /** N8: 0-based count of prior section-end Lift bars before this bar, derived strictly from song form. */
+    int priorLiftCount (int bar) const noexcept
+    {
+        int count = 0;
+
+        for (int b = 0; b < bar && static_cast<size_t> (b) < plan.size(); ++b)
+        {
+            const auto& entry = plan[static_cast<size_t> (b)];
+
+            if (entry.isSectionEnd && entry.direction == TransitionDirection::lift)
+                ++count;
+        }
+
+        return count;
+    }
+
+    /** N8: map FillDecision + liftIndex onto the song's seeded motif palette.
+        Any Lift escalates across liftIndex (0 short, 1 long, 2+ climax); Hold plays the short motif. */
+    FillChoice selectMotifFill (const FillDecision& decision, int liftIndex) const noexcept
+    {
+        if (decision.direction != TransitionDirection::lift)
+            return fillMotif.shortFill.valid ? fillMotif.shortFill : fillMotif.longFill;
+
+        if (liftIndex <= 0)
+            return fillMotif.shortFill.valid ? fillMotif.shortFill : fillMotif.longFill;
+
+        if (liftIndex == 1)
+            return fillMotif.longFill.valid ? fillMotif.longFill : fillMotif.shortFill;
+
+        return fillMotif.climaxFill.valid ? fillMotif.climaxFill
+                                          : (fillMotif.longFill.valid ? fillMotif.longFill : fillMotif.shortFill);
+    }
+
+    /** N8: escalation ceiling (always <= 122, preserving accent headroom from Chorus 1 to Final Chorus). */
+    int escalatedCeiling (const FillDecision& decision, int liftIndex) const
+    {
+        const int bb = backbeatMaximum();
+
+        if (decision.direction != TransitionDirection::lift)
+            return juce::jlimit (76, 110, static_cast<int> (std::lround (0.85 * bb)));
+
+        if (liftIndex <= 0)
+            return juce::jlimit (80, 112, static_cast<int> (std::lround (0.88 * bb)));
+
+        if (liftIndex == 1)
+            return juce::jlimit (84, 118, static_cast<int> (std::lround (0.94 * bb)));
+
+        return juce::jmin (122, juce::jmax (88, bb));
+    }
+
+    static int escalationVelocityBoost (const FillDecision& decision, int liftIndex) noexcept
+    {
+        if (decision.direction != TransitionDirection::lift)
+            return -6;
+
+        if (liftIndex <= 0)
+            return -4;
+
+        if (liftIndex == 1)
+            return 2;
+
+        return 8;
     }
 
     void removeHatsAndRides (int bar, double grid)
@@ -3073,7 +3572,140 @@ private:
                            static_cast<int> (std::lround (stats->quantile (familyIndex, GroovePiece::snare, 12, 0.95))));
     }
 
-    void spliceFill (int bar, int length, int fillIndex, bool noCrash, double energyNow, double energyNext)
+    void applyFillLanding (int bar, bool noCrash, double sourceMeanVelocity,
+                           const std::vector<GrooveEvent>& landingEvents)
+    {
+        const int next = bar + 1;
+
+        if (next >= bars)
+            return;
+
+        const double nextStart = next * kBarBeats;
+        const auto nextIndex = static_cast<size_t> (next);
+        const int landingFloor = backbeatMaximum();
+
+        if (! landingEvents.empty() && ! noCrash)
+        {
+            removeHatsAndRides (next, nextStart);
+            bool landedCrash = false;
+
+            for (const auto& event : landingEvents)
+            {
+                landedCrash = landedCrash || isCrashPiece (event.piece);
+                const int velocity = juce::jmax (performedVelocity (event.velocity, sourceMeanVelocity, ixAt (next)),
+                                                 landingFloor);
+                Hit hit;
+                hit.piece = event.piece;
+                hit.bar = next;
+                hit.tick = event.tick;
+                hit.grid = nextStart;
+                hit.beat = placeBeat (nextStart, 0.0, kStraightSwingRatio, isSnarePiece (event.piece));
+                hit.velocity = velocity;
+                hit.openness = normalisedOpenness (event.piece, event.openness, restOpenness);
+                hit.fill = false;
+                hit.fixed = true;
+                hits.push_back (hit);
+            }
+
+            // N8: an in-context take fill whose original next bar had only a kick still earns a crash
+            // when landing into a new section or at high fill amount (limitCrashes still gates drops).
+            if (! landedCrash && (fillAmount > 0.5 || context.isSectionStartBar (next)))
+            {
+                const int velocity = juce::jmax (96 + static_cast<int> (std::lround (20.0 * ixAt (next))), landingFloor);
+                addFixed (GroovePiece::crash, next, nextStart, velocity, 0, false);
+            }
+
+            landingBar[nextIndex] = true;
+        }
+        else if (! noCrash && (fillAmount > 0.5 || context.isSectionStartBar (next)))
+        {
+            removeHatsAndRides (next, nextStart);
+            const int velocity = juce::jmax (96 + static_cast<int> (std::lround (20.0 * ixAt (next))), landingFloor);
+            addFixed (GroovePiece::crash, next, nextStart, velocity, 0, false);
+            addFixed (GroovePiece::kick, next, nextStart, velocity, 0, false);
+            landingBar[nextIndex] = true;
+        }
+
+        if (noCrash)
+            landingBar[nextIndex] = true;
+    }
+
+    /** N8: splice a fill bar harvested from the chosen performance itself, preserving its natural start
+        and take swing ratio. Returns false if the window holds no fill hits. */
+    bool spliceHarvestedFill (int bar, int maxLength, int harvestedIndex, bool noCrash,
+                              double energyNow, double energyNext, int finalCeiling, int velBoost)
+    {
+        if (harvestedIndex < 0 || static_cast<size_t> (harvestedIndex) >= harvestedFills.size())
+            return false;
+
+        const auto& h = harvestedFills[static_cast<size_t> (harvestedIndex)];
+        const int encodedId = -(h.phraseIndex * 2 + h.barInPhrase + 1);
+
+        const double barStart = bar * kBarBeats;
+        const int clampedLength = juce::jlimit (1, 4, maxLength);
+        const int minWindowTick = (kBeatsPerBar - clampedLength) * kTicksPerBeat - 30;
+        const int effectiveStartTick = h.naturalBeats <= clampedLength ? h.startTick
+                                                                       : juce::jmax (h.startTick, minWindowTick);
+        const double cut = barStart + static_cast<double> (effectiveStartTick) / kTicksPerBeat;
+        const double spanLength = juce::jmax (0.5, (barStart + kBarBeats) - cut);
+        const double rise = juce::jmax (0.0, energyNext - energyNow);
+        const double amplitude = 4.0 + 8.0 * fillAmount + 8.0 * rise;
+        const bool lifting = rise >= 0.10;
+        const int preCeiling = juce::jmax (60, finalCeiling - 8);
+
+        auto crescendo = [cut, spanLength, amplitude, lifting] (Hit& hit)
+        {
+            const double position = juce::jlimit (0.0, 1.0, (hit.beat - cut) / spanLength);
+            const double contour = lifting ? (0.84 + 0.16 * position) : 1.0;
+            const double shaped = static_cast<double> (hit.velocity) * contour;
+            const double target = shaped + amplitude * std::pow (position, 1.5) - amplitude * 0.35;
+            hit.velocity = juce::jlimit (1, 127, static_cast<int> (std::lround (lifting ? target : std::max (shaped, target))));
+        };
+
+        std::vector<Hit> fillHits;
+
+        for (const auto& event : h.events)
+        {
+            if (event.tick < effectiveStartTick || event.tick >= kLandingTick)
+                continue;
+
+            auto point = gridFor (event.tick, swungGrid, h.sourceBpm);
+
+            if (point.tick > kLandingCeilingTick)
+                point = GridPoint { kLandingCeilingTick, offsetMsFor (event.tick, kLandingCeilingTick, h.sourceBpm) };
+
+            Hit hit;
+            hit.piece = event.piece;
+            hit.bar = bar;
+            hit.tick = event.tick;
+            hit.grid = barStart + static_cast<double> (point.tick) / kTicksPerBeat;
+            hit.beat = placeBeat (hit.grid, point.offsetMs, sourceSwingRatio, isSnarePiece (event.piece));
+            const int baseVel = performedVelocity (event.velocity, h.meanVelocity, ixAt (bar)) + velBoost;
+            hit.velocity = juce::jlimit (1, preCeiling, baseVel);
+            hit.openness = normalisedOpenness (event.piece, event.openness, restOpenness);
+            hit.fill = true;
+            crescendo (hit);
+            hit.velocity = juce::jmin (hit.velocity, finalCeiling);
+            fillHits.push_back (hit);
+        }
+
+        if (fillHits.empty())
+            return false;
+
+        fillsUsed.push_back (encodedId);
+        ++inContextFillsUsed;
+
+        for (auto& hit : hits)
+            if (! hit.dead && ! hit.fixed && ! hit.fill && hit.bar == bar && hit.grid >= cut - 1.0e-6)
+                hit.dead = true;
+
+        hits.insert (hits.end(), fillHits.begin(), fillHits.end());
+        applyFillLanding (bar, noCrash, static_cast<double> (h.meanVelocity), h.landingEvents);
+        return true;
+    }
+
+    void spliceFill (int bar, int length, int fillIndex, bool noCrash, double energyNow, double energyNext,
+                     int finalCeiling, int velBoost)
     {
         const auto& fill = library.fills()[static_cast<size_t> (fillIndex)];
         const GrooveEvent* events = library.fillEvents (fill);
@@ -3081,29 +3713,28 @@ private:
         if (events == nullptr)
             return;
 
-        fillsUsed.push_back (fillIndex);
-
         const double barStart = bar * kBarBeats;
-        const double cut = barStart + (kBeatsPerBar - length);
-        const bool fillSwung = isSwungFamily (library.styles()[fill.styleIndex]);
-        const double fillSwingRatio = fillSwung ? kTripletSwingRatio : kStraightSwingRatio;
-        const int threshold = (kBeatsPerBar - length) * kTicksPerBeat - 30;
+        const int effectiveLength = juce::jlimit (1, 4, juce::jmin (length, juce::jmax (1, fill.lengthBeats)));
+        const double cut = barStart + (kBeatsPerBar - effectiveLength);
+        // N8: re-quantise fallback fills to the take's own swing ratio rather than the fill's style family.
+        const bool fillSwung = swungGrid;
+        const double fillSwingRatio = sourceSwingRatio;
+        const int threshold = (kBeatsPerBar - effectiveLength) * kTicksPerBeat - 30;
 
-        // A2-04 (R20 DR5): the crescendo. A = 6 + 14F + 12 * max(0, energyNext - energyNow),
-        // and each hit is raised toward v + A * ((t - t0) / L)^1.5 - A / 2. The recorded
-        // shape is kept: a hit is only ever raised, never flattened.
         const double spanStart = cut;
-        const double spanLength = static_cast<double> (juce::jmax (1, length));
-        // N7A2: a gentler crescendo (4 + 8F + 8 * rise), and a non-landing fill hit never exceeds 122.
-        const double amplitude = 4.0 + 8.0 * fillAmount + 8.0 * juce::jmax (0.0, energyNext - energyNow);
-        const int fillCeiling = juce::jmin (122, backbeatMaximum() - 6);
+        const double spanLength = static_cast<double> (juce::jmax (1, effectiveLength));
+        const double rise = juce::jmax (0.0, energyNext - energyNow);
+        const double amplitude = 4.0 + 8.0 * fillAmount + 8.0 * rise;
+        const bool lifting = rise >= 0.10;
+        const int preCeiling = juce::jmax (60, finalCeiling - 8);
 
-        auto crescendo = [this, spanStart, spanLength, amplitude] (Hit& hit)
+        auto crescendo = [spanStart, spanLength, amplitude, lifting] (Hit& hit)
         {
             const double position = juce::jlimit (0.0, 1.0, (hit.beat - spanStart) / spanLength);
-            const double target = static_cast<double> (hit.velocity)
-                                  + amplitude * std::pow (position, 1.5) - amplitude / 2.0;
-            hit.velocity = juce::jlimit (1, 127, juce::jmax (hit.velocity, static_cast<int> (std::lround (target))));
+            const double contour = lifting ? (0.84 + 0.16 * position) : 1.0;
+            const double shaped = static_cast<double> (hit.velocity) * contour;
+            const double target = shaped + amplitude * std::pow (position, 1.5) - amplitude * 0.35;
+            hit.velocity = juce::jlimit (1, 127, static_cast<int> (std::lround (lifting ? target : std::max (shaped, target))));
         };
 
         std::vector<GrooveEvent> landingEvents;
@@ -3133,11 +3764,12 @@ private:
             hit.tick = event.tick;
             hit.grid = barStart + static_cast<double> (point.tick) / kTicksPerBeat;
             hit.beat = placeBeat (hit.grid, point.offsetMs, fillSwingRatio, isSnarePiece (event.piece));
-            hit.velocity = juce::jmin (performedVelocity (event.velocity, fill.meanVelocity, ixAt (bar)), fillCeiling);
+            const int baseVel = performedVelocity (event.velocity, fill.meanVelocity, ixAt (bar)) + velBoost;
+            hit.velocity = juce::jlimit (1, preCeiling, baseVel);
             hit.openness = normalisedOpenness (event.piece, event.openness, restOpenness);
             hit.fill = true;
             crescendo (hit);
-            hit.velocity = juce::jmin (hit.velocity, 122);
+            hit.velocity = juce::jmin (hit.velocity, finalCeiling);
             fillHits.push_back (hit);
         }
 
@@ -3145,58 +3777,15 @@ private:
         if (fillHits.empty())
             return;
 
+        fillsUsed.push_back (fillIndex);
+
         // Groove events of this bar from beat 4 - L on are replaced by the fill.
         for (auto& hit : hits)
             if (! hit.dead && ! hit.fixed && ! hit.fill && hit.bar == bar && hit.grid >= cut - 1.0e-6)
                 hit.dead = true;
 
         hits.insert (hits.end(), fillHits.begin(), fillHits.end());
-
-        const int next = bar + 1;
-
-        if (next >= bars)
-            return;
-
-        const double nextStart = next * kBarBeats;
-        const auto nextIndex = static_cast<size_t> (next);
-        const int landingFloor = backbeatMaximum();
-
-        if (! landingEvents.empty() && ! noCrash)
-        {
-            removeHatsAndRides (next, nextStart);
-
-            for (const auto& event : landingEvents)
-            {
-                const int velocity = juce::jmax (performedVelocity (event.velocity, fill.meanVelocity, ixAt (next)),
-                                                 landingFloor);
-                Hit hit;
-                hit.piece = event.piece;
-                hit.bar = next;
-                hit.tick = event.tick;
-                hit.grid = nextStart;
-                hit.beat = placeBeat (nextStart, 0.0, kStraightSwingRatio, isSnarePiece (event.piece));
-                hit.velocity = velocity;
-                hit.openness = normalisedOpenness (event.piece, event.openness, restOpenness);
-                hit.fill = ! isCrashPiece (event.piece);
-                hit.fixed = true;
-                hits.push_back (hit);
-            }
-
-            landingBar[nextIndex] = true;
-        }
-        else if (! noCrash && (fillAmount > 0.5 || context.isSectionStartBar (next)))
-        {
-            removeHatsAndRides (next, nextStart);
-            const int velocity = juce::jmax (96 + static_cast<int> (std::lround (20.0 * ixAt (next))), landingFloor);
-            addFixed (GroovePiece::crash, next, nextStart, velocity, 0, false);
-            addFixed (GroovePiece::kick, next, nextStart, velocity, 0, false);
-            landingBar[nextIndex] = true;
-        }
-
-        // A drop transition lands without a crash, so the section start stays open for the
-        // band instead of being crowned (A2-04: "no crash on the landing").
-        if (noCrash)
-            landingBar[nextIndex] = true;
+        applyFillLanding (bar, noCrash, static_cast<double> (fill.meanVelocity), landingEvents);
     }
 
     static int victimRank (const Hit& hit) noexcept
@@ -3421,6 +4010,7 @@ std::vector<DrumNote> DrumGrooveEngine::generate (const DrummerRequest& request,
     renderer.ballad = lowerTrimmed (request.style) == "ballad";
     renderer.swungGrid = renderer.sourceSwingRatio >= kSwungSwingRatio;
     renderer.drummer = perf.drummer;
+    renderer.performanceIndex = pick.performance;
     renderer.performanceBpm = perf.bpm;
     renderer.busyRank = pick.busyRank;
     renderer.velRank = pick.velRank;
@@ -3461,6 +4051,7 @@ std::vector<DrumNote> DrumGrooveEngine::generate (const DrummerRequest& request,
     result.sourceBpm = perf.bpm;
     result.phraseIndices = renderer.usedPhrases;
     result.fillIndices = renderer.fillsUsed;
+    result.inContextFillsUsed = renderer.inContextFillsUsed;
 
     return notes;
 }
