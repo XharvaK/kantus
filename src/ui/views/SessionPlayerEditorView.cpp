@@ -3404,21 +3404,21 @@ void SessionPlayerEditorView::paint(juce::Graphics& g)
         const int firstStep = drumPreviewFirstBar * 16;
         const int lastStep = firstStep + 32;
 
-        juce::String title = playerType == "bass" ? "Bass Voicing"
-                           : playerType == "synth" ? "Synth Pattern"
-                           : playerType == "guitar" ? "Guitar Voicing"
-                           : playerType == "strings" ? "SATB Strings"
-                           : playerType == "horns" ? "Horns Section"
-                           : playerType == "percussion" ? "Percussion Pattern"
-                           : "Two Hand Voicing";
+        juce::String previewTitle = playerType == "bass" ? "Bass Voicing"
+                                  : playerType == "synth" ? "Synth Pattern"
+                                  : playerType == "guitar" ? "Guitar Voicing"
+                                  : playerType == "strings" ? "SATB Strings"
+                                  : playerType == "horns" ? "Horns Section"
+                                  : playerType == "percussion" ? "Percussion Pattern"
+                                  : "Two Hand Voicing";
         if (! steps.empty())
-            title += "  " + steps.front().chordSymbol;
+            previewTitle += "  " + steps.front().chordSymbol;
         if (barCount > 1)
-            title += "  BAR " + juce::String(drumPreviewFirstBar + 1) + "/" + juce::String(barCount);
+            previewTitle += "  BAR " + juce::String(drumPreviewFirstBar + 1) + "/" + juce::String(barCount);
 
         g.setColour(NormaLookAndFeel::colour(t.text_tertiary));
         g.setFont(laf.makeFont(norma::core::text::meta));
-        g.drawText(title, header, juce::Justification::centredLeft, false);
+        g.drawText(previewTitle, header, juce::Justification::centredLeft, false);
 
         int lowest = playerType == "bass" ? currentBassLo : 36;
         int highest = playerType == "bass" ? currentBassHi : 84;

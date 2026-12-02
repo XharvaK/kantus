@@ -195,17 +195,20 @@ void writeTempWavFile(const juce::File& file,
                       const juce::AudioBuffer<float>& buffer,
                       double sampleRate)
 {
-    juce::WavAudioFormat wav;
-    std::unique_ptr<juce::FileOutputStream> stream(file.createOutputStream());
-    if (stream == nullptr)
+    auto fileStream = file.createOutputStream();
+    if (fileStream == nullptr)
         return;
 
-    std::unique_ptr<juce::AudioFormatWriter> writer(wav.createWriterFor(
-        stream.get(), sampleRate, static_cast<unsigned int>(buffer.getNumChannels()), 16, {}, 0));
-    if (writer != nullptr) {
-        stream.release();
+    std::unique_ptr<juce::OutputStream> stream(std::move(fileStream));
+    juce::WavAudioFormat wav;
+    auto writer = wav.createWriterFor(
+        stream,
+        juce::AudioFormatWriterOptions()
+            .withSampleRate(sampleRate)
+            .withNumChannels(buffer.getNumChannels())
+            .withBitsPerSample(16));
+    if (writer != nullptr)
         writer->writeFromAudioSampleBuffer(buffer, 0, buffer.getNumSamples());
-    }
 }
 
 juce::AudioBuffer<float> synthesizeBalkan78Hijaz(double sampleRate)

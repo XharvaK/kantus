@@ -4628,8 +4628,6 @@ void ArrangeTimelineComponent::resized()
         updateSnapButtonLabel();
     }
 
-    const int currentSnapW = juce::jmax(px(kSpace24 + kSpace6),
-                                        MenuComboButton::widthFor(laf, snapBtn.getButtonText()));
     const int snapAvailable = juce::jmax(0, toolbarRight.getWidth() - gap4 - toolW);
     const int snapPreferred = compactSnap ? compactSnapW : preferredSnapW;
     const int snapW = juce::jlimit(ctrlSm, preferredSnapW,
